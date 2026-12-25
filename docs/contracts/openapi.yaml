@@ -9753,7 +9753,8 @@ paths:
       - {kind: stop, stopResult: 이미출고, state: 출고확인중, marketplaceCancellation: completed, transitions: [TRN-CAN-26, TRN-ORD-15, TRN-ORD-31], resultingCancelState: 출고됨}
       x-cancel-answer-guards:
         appliesTo: {kind: stop, state: 판매자확인필요}
-        alsoAccepted: {kind: stop, state: 출고확인중, supplier: unregistered, transitions: [TRN-CAN-25, TRN-CAN-26]}
+        alsoAccepted: {kind: stop, state: 출고확인중, notifiedBy: seller, transitions: [TRN-CAN-25, TRN-CAN-26]}
+        withoutDeliveredMark: accepted
         marketplaceCancellation: stored_after_lock
         clientSelectsTransition: false
         atomic: true
@@ -9762,7 +9763,7 @@ paths:
         marketplaceWrite: none
         alreadyAnswered: {stateNotIn: [판매자확인필요, 출고확인중], status: 409, code: INVALID_TRANSITION}
         staleRevision: {status: 412, code: VERSION_CONFLICT}
-        description: 이 가드는 판매자확인필요에서 취소 물음에 답하는 사례에만 적용한다. 출고확인중에서 미가입 공급처의 답을 판매자가 기록하는 TRN-CAN-25·26은 alsoAccepted이며 이 가드로 거부하지 않는다. 접수한 요청을 잠근 뒤 저장된 판매처 상태로 pending·completed를 가른다. 클레임이 시작된 까닭이나 요청 값으로 가르지 않는다. 사례 한 줄의 전이는 한 transaction에 모두 저장하거나 모두 저장하지 않는다. TRN-CAN-29·ORD-28의 중지 시각은 판매처가 준 취소 완료 시각이고 없으면 취소 완료를 처음 확인한 수집 시각이다(DB §26.3). 판매자가 답한 시각을 쓰지 않는다. 응답 Claim.cancelState로 판매처에서 승인할 일이 남았는지 안다.
+        description: 이 가드는 판매자확인필요에서 취소 물음에 답하는 사례에만 적용한다. 출고확인중에서 판매자가 직접 알려야 하는 공급처(미가입이거나 살아 있는 거래 연결로 올리지 않은 발주, BR-024)의 답을 판매자가 기록하는 TRN-CAN-25·26은 alsoAccepted이며 이 가드로 거부하지 않는다. 전하지 않은 채 기한이 지난 뒤(TRN-CAN-27) 전달함(TRN-CAN-47) 없이 온 답도 받는다(R416). 접수한 요청을 잠근 뒤 저장된 판매처 상태로 pending·completed를 가른다. 클레임이 시작된 까닭이나 요청 값으로 가르지 않는다. 사례 한 줄의 전이는 한 transaction에 모두 저장하거나 모두 저장하지 않는다. TRN-CAN-29·ORD-28의 중지 시각은 판매처가 준 취소 완료 시각이고 없으면 취소 완료를 처음 확인한 수집 시각이다(DB §26.3). 판매자가 답한 시각을 쓰지 않는다. 응답 Claim.cancelState로 판매처에서 승인할 일이 남았는지 안다.
       x-guard: 이미 출고는 송장, 검수 이상은 사진 필수. 공급사 불응 직접 확인/카톡 공급처 답 기록과 출처 구분. 판매처 승인/거부를 대신하지 않는다.
       x-error-codes:
         '400':
@@ -23637,7 +23638,7 @@ paths:
       x-error-codes:
         '409': [INVALID_TRANSITION]
       summary: 공급처에 직접 전할 취소·반품 안내 조회
-      description: 서버가 판매자전달대기의 출고 중지 문구는 상점명·주문번호·상품·수량, 판매자회수안내대기의 회수 문구는 상점명·주문번호·상품·수량·사유·회수 송장으로 만든다. 판매자확인필요는 전하지 않은 채 기한이 지나 들어온 때(TRN-CAN-27)에만 판매자전달대기와 같은 출고 중지 문구로 답하고, 전한 뒤 기한이 지난 때(TRN-CAN-06)와 직접 출고(TRN-CAN-28)는 409 INVALID_TRANSITION이다. 어느 쪽인지는 그 클레임이 판매자확인필요로 들어온 마지막 상태 전이 사건으로 가린다(T277-168). 사유는 허용된 정형 사유만 사용하며 고객이 쓴 자유 글 사유 원문을 넣지 않는다. 고객철회됨이나 취소거부됨으로 끝난 취소는 그 취소로 생긴 다시 보내 달라고 알리기(shipment_resume_notice)가 열려 있을 때만 다시 보내 달라는 문구를 상점명·주문번호·상품·수량으로 만든다(T277-168). 그 할 일이 닫혔으면 409 INVALID_TRANSITION이다. 돌려보내기에는 전할 문구가 없어 409다. 수취인 이름·연락처·주소를 넣지 않는다. 공급처 연락처는 저장할 자리(supplier_contacts)가 있지만 암호화와 읽는 worker(T277-63)가 아직 없어 null과 이유를 반환한다. 위에 적은 때가 모두 아니면 409 INVALID_TRANSITION이다. 읽기만 하며 클레임 상태를 바꾸거나 전달 여부를 기록하거나 공유 시도를 만들지 않는다.
+      description: 서버가 판매자전달대기의 출고 중지 문구는 상점명·주문번호·상품·수량, 판매자회수안내대기의 회수 문구는 상점명·주문번호·상품·수량·사유·회수 송장으로 만든다. 판매자확인필요는 전하지 않은 채 기한이 지나 들어온 때(TRN-CAN-27)에만 판매자전달대기와 같은 출고 중지 문구로 답하고, 전한 뒤 기한이 지난 때(TRN-CAN-06), 기한이 지난 뒤 전달함을 누른 때(TRN-CAN-47), 직접 출고(TRN-CAN-28)는 409 INVALID_TRANSITION이다. 어느 쪽인지는 그 클레임이 판매자확인필요로 들어온 마지막 상태 전이 사건으로 가린다(T277-168). 사유는 허용된 정형 사유만 사용하며 고객이 쓴 자유 글 사유 원문을 넣지 않는다. 고객철회됨이나 취소거부됨으로 끝난 취소는 그 취소로 생긴 다시 보내 달라고 알리기(shipment_resume_notice)가 열려 있을 때만 다시 보내 달라는 문구를 상점명·주문번호·상품·수량으로 만든다(T277-168). 그 할 일이 닫혔으면 409 INVALID_TRANSITION이다. 돌려보내기에는 전할 문구가 없어 409다. 수취인 이름·연락처·주소를 넣지 않는다. 공급처 연락처는 저장할 자리(supplier_contacts)가 있지만 암호화와 읽는 worker(T277-63)가 아직 없어 null과 이유를 반환한다. 위에 적은 때가 모두 아니면 409 INVALID_TRANSITION이다. 읽기만 하며 클레임 상태를 바꾸거나 전달 여부를 기록하거나 공유 시도를 만들지 않는다.
       tags: [owner]
       security: [{SellerSession: []}]
       x-fr-ids: [FR-005, FR-012]
@@ -23666,7 +23667,7 @@ paths:
         '409': [IDEMPOTENCY_KEY_REUSED, INVALID_TRANSITION]
         '412': [VERSION_CONFLICT]
       summary: 판매자가 직접 전한 취소·반품 안내 표시
-      description: 대표가 미가입 공급처에 직접 전한 사실을 표시한다. 공유 시도는 요구하지 않으며 seller_mark·대표·사건 시각을 한 번 기록한다. 현재 소유권과 클레임 판을 검증하고 같은 키·같은 입력은 현재 권한 검사 후 판 검사보다 먼저 기존 성공을 재생한다. 같은 키·다른 입력은 409 IDEMPOTENCY_KEY_REUSED다. 다른 키의 경합도 업무 기록은 한 번이며 DB 40001은 412 VERSION_CONFLICT로 바꾼다. 공급처가 실제로 받거나 이행했다는 뜻이 아니다.
+      description: '대표가 공급처에 직접 전한 사실을 표시한다. 미가입 공급처이거나 살아 있는 거래 연결로 올리지 않은 발주다(BR-024, T277-285). 지금 연결된 공급처인지로 거절하지 않는다. 공유 시도는 요구하지 않으며 seller_mark·대표·사건 시각을 한 번 기록한다. 판매자전달대기와 판매자회수안내대기에서 받고, 전하지 않은 채 기한이 지난 판매자확인필요(그 클레임의 마지막 상태 전이 사건이 TRN-CAN-27)에서도 한 번 받는다(TRN-CAN-47, R416). 이때 클레임 상태는 판매자확인필요 그대로이고 판만 오른다. 새 기한을 세지 않고 할 일은 급한 일로 남으며, 이때부터 공급처는 멈춘 상태다(x-claim-followup-contract). 한 번 누른 뒤(TRN-CAN-47), 전했지만 답이 없어 기한이 지난 때(TRN-CAN-06), 직접 출고(TRN-CAN-28)와 그 밖의 상태는 409 INVALID_TRANSITION이다. 순서는 현재 권한, 같은 요청의 재생(멱등), 표시할 수 없는 상태(409), 판(412)이다. 상태가 맞지 않으면 판이 달라도 409를 먼저 낸다. 같은 키·같은 입력은 최초 결과를 재생하고 같은 키·다른 입력은 409 IDEMPOTENCY_KEY_REUSED다. 다른 키의 경합도 업무 기록은 한 번이며 DB 40001은 412 VERSION_CONFLICT로 바꾼다. 공급처가 실제로 받거나 이행했다는 뜻이 아니다.'
       tags: [owner]
       security: [{SellerSession: [], SellerCsrf: []}]
       x-fr-ids: [FR-005, FR-012]
@@ -23681,7 +23682,9 @@ paths:
         ttl: 미완료 명령은 TTL로 제거하지 않으며 종료 뒤 기간은 수렴 대기
       x-state-transitions:
         - {id: TRN-CAN-24, behavior: BEH-CANCEL, from: 판매자전달대기, to: 출고확인중}
+        - {id: TRN-CAN-47, behavior: BEH-CANCEL, from: 판매자확인필요, to: 판매자확인필요}
         - {id: TRN-RET-18, behavior: BEH-RETURN, from: 판매자회수안내대기, to: 회수진행}
+      x-cas-contract: X-Expected-Revision은 Claim.revision이다. 재인가 뒤 기존 receipt가 CAS보다 먼저, 최초 누락428/충돌412. 표시할 수 없는 상태(409)는 판(412)보다 먼저다.
       parameters:
         - {name: claimId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 100}}
         - {$ref: '#/components/parameters/IdempotencyKey'}
@@ -23707,7 +23710,7 @@ paths:
     post:
       operationId: markClaimResumeDelivered
       summary: 다시 보내 달라고 전했다고 표시
-      description: '미가입 공급처에 다시 보내 달라고 직접 전한 판매자가 "전달함"을 누른다(T277-168, R398). 경로의 클레임은 고객철회됨이나 취소거부됨으로 끝난 취소이며 HomeTaskDetail.claimId다. 본문은 없다. 그 취소로 생긴 열린 할 일 shipment_resume_notice을 닫고 누른 시각과 사람을 한 번 남긴다. 이 시각부터 공급처는 멈춘 상태가 아니고, 그 발주 줄의 확인 기한도 이 시각부터 센다(SERVICE_SPEC 확인 기한, 저장은 T277-266). 클레임, 이행, 발주서의 상태는 바뀌지 않고 판매처와 공급처에는 아무것도 보내지 않는다. 공급처가 실제로 받았다는 뜻이 아니다. 순서는 현재 권한, 같은 요청의 재생(멱등), 닫을 수 없는 사유(409), 판(412)이다. 사유가 있으면 판이 달라도 409를 먼저 낸다. 같은 키를 다시 보내면 최초 결과를 재생한다. 다른 키로 이미 누른 할 일을 다시 누르면 409 INVALID_TRANSITION과 FOLLOWUP_ALREADY_COMPLETED이고 시각은 바뀌지 않는다. 누르기 전에 취소가 다시 와서 저절로 닫혔으면 409와 FOLLOWUP_AUTO_CLOSED이고, 공급처는 여전히 멈춘 상태로 남는다. 새 취소의 저장과 이 요청이 겹치면 먼저 잠근 쪽대로다. 두 요청이 겹치면 상품주문을 잠근 뒤 다시 보아 한 건만 저장하고 DB 40001은 412 VERSION_CONFLICT로 바꾼다. 남의 클레임, 없는 클레임, 보관 기간이 지나 지운 클레임은 모두 404다. 누른 것을 되돌리는 요청은 없다.'
+      description: '살아 있는 거래 연결로 올리지 않은 발주(미가입 공급처 포함)의 공급처에 다시 보내 달라고 직접 전한 판매자가 "전달함"을 누른다(T277-168, T277-285, R398, R421). 경로의 클레임은 고객철회됨이나 취소거부됨으로 끝난 취소이며 HomeTaskDetail.claimId다. 본문은 없다. 그 취소로 생긴 열린 할 일 shipment_resume_notice을 닫고 누른 시각과 사람을 한 번 남긴다. 이 시각부터 공급처는 멈춘 상태가 아니고, 그 발주 줄의 확인 기한도 이 시각부터 센다(SERVICE_SPEC 확인 기한, 저장은 T277-266). 클레임, 이행, 발주서의 상태는 바뀌지 않고 판매처와 공급처에는 아무것도 보내지 않는다. 공급처가 실제로 받았다는 뜻이 아니다. 순서는 현재 권한, 같은 요청의 재생(멱등), 닫을 수 없는 사유(409), 판(412)이다. 사유가 있으면 판이 달라도 409를 먼저 낸다. 같은 키를 다시 보내면 최초 결과를 재생한다. 다른 키로 이미 누른 할 일을 다시 누르면 409 INVALID_TRANSITION과 FOLLOWUP_ALREADY_COMPLETED이고 시각은 바뀌지 않는다. 누르기 전에 취소가 다시 오거나, 송장이 들어오거나, 판매처에서 이미 발송됐거나, 공급처가 품절로 답해 저절로 닫혔으면 409와 FOLLOWUP_AUTO_CLOSED이고 전한 것으로 기록하지 않는다. 취소가 다시 와서 닫힌 것이면 공급처는 여전히 멈춘 상태로 남는다. 새 취소의 저장과 이 요청이 겹치면 먼저 잠근 쪽대로다. 두 요청이 겹치면 상품주문을 잠근 뒤 다시 보아 한 건만 저장하고 DB 40001은 412 VERSION_CONFLICT로 바꾼다. 남의 클레임, 없는 클레임, 보관 기간이 지나 지운 클레임은 모두 404다. 누른 것을 되돌리는 요청은 없다.'
       tags: [owner]
       security: [{SellerSession: [], SellerCsrf: []}]
       x-fr-ids: [FR-005, FR-012]
@@ -23717,7 +23720,7 @@ paths:
       x-state-changing: true
       x-contract-availability: 확인 기한의 저장(T277-266)과 서버 구현, 권한·경합 검증 전 비개방인 API 초안
       x-privacy: 받는 사람 정보를 읽거나 돌려주지 않는다. 가린 주문에서도 같다. 응답은 no-store다.
-      x-guard: 이 취소로 생긴 열린 다시 보내 달라고 알리기만. 멈춘 상태를 푸는 것은 이 요청뿐이며 beginException과 revalidateException으로는 닫히지 않는다.
+      x-guard: 이 취소로 생긴 열린 다시 보내 달라고 알리기만. 판매자가 멈춘 상태를 푸는 요청은 이것뿐이며 beginException과 revalidateException으로는 닫히지 않는다.
       x-state-transitions:
         - {id: TRN-EXC-01, behavior: BEH-EXC, from: 열림, to: 담당중}
         - {id: TRN-EXC-06, behavior: BEH-EXC, from: 긴급, to: 담당중}
@@ -23765,7 +23768,7 @@ paths:
     post:
       operationId: markClaimItemSentBack
       summary: 회수한 물건을 고객에게 돌려보냈다고 표시
-      description: '도착이나 검수 기록이 있는 반품·교환이 철회되거나 거부된 뒤, 판매자가 물건을 고객에게 돌려보냈다고 "돌려보냈어요"로 표시한다(T277-168, TRN-RET-09·24·25). 경로의 클레임은 고객철회됨이나 거부완료로 끝난 반품·교환이며 HomeTaskDetail.claimId다. 본문은 없다. 연결된 공급처와 미가입 공급처가 같다. 그 클레임으로 생긴 열린 할 일 send_back_to_customer를 닫고 누른 시각과 사람을 한 번 남긴다. 받는 사람 정보를 가린 뒤에도 누를 수 있고 가린 정보를 다시 보이지 않는다. 클레임, 이행, 가림 시각은 바뀌지 않고 판매처와 공급처에는 아무것도 보내지 않는다. 순서는 현재 권한, 같은 요청의 재생(멱등), 닫을 수 없는 사유(409), 판(412)이다. 사유가 있으면 판이 달라도 409를 먼저 낸다. 같은 키를 다시 보내면 최초 결과를 재생한다. 다른 키로 이미 누른 할 일을 다시 누르면 409 INVALID_TRANSITION과 FOLLOWUP_ALREADY_COMPLETED이고 시각은 바뀌지 않는다. 두 요청이 겹치면 상품주문을 잠근 뒤 다시 보아 한 건만 저장하고 DB 40001은 412 VERSION_CONFLICT로 바꾼다. 남의 클레임, 없는 클레임, 보관 기간이 지나 지운 클레임은 모두 404다. 누른 것을 되돌리는 요청은 없다.'
+      description: '도착이나 검수 기록이 있는 반품·교환이 철회되거나 거부된 뒤, 판매자가 물건을 고객에게 돌려보냈다고 "돌려보냈어요"로 표시한다(T277-168, TRN-RET-09·15·16·23·24·25). 도착이나 검수 기록은 이 클레임의 것이거나, 돌려보냈다고 표시하지 않은 앞 클레임의 것이다(R421). 경로의 클레임은 고객철회됨이나 거부완료로 끝난 반품·교환이며 HomeTaskDetail.claimId다. 본문은 없다. 연결된 공급처와 미가입 공급처가 같다. 그 클레임으로 생긴 열린 할 일 send_back_to_customer를 닫고 누른 시각과 사람을 한 번 남긴다. 받는 사람 정보를 가린 뒤에도 누를 수 있고 가린 정보를 다시 보이지 않는다. 클레임, 이행, 가림 시각은 바뀌지 않고 판매처와 공급처에는 아무것도 보내지 않는다. 순서는 현재 권한, 같은 요청의 재생(멱등), 닫을 수 없는 사유(409), 판(412)이다. 사유가 있으면 판이 달라도 409를 먼저 낸다. 같은 키를 다시 보내면 최초 결과를 재생한다. 다른 키로 이미 누른 할 일을 다시 누르면 409 INVALID_TRANSITION과 FOLLOWUP_ALREADY_COMPLETED이고 시각은 바뀌지 않는다. 누르기 전에 같은 주문에 반품이나 교환이 다시 들어와 저절로 닫혔으면 409와 FOLLOWUP_AUTO_CLOSED이고 돌려보낸 것으로 기록하지 않는다. 두 요청이 겹치면 상품주문을 잠근 뒤 다시 보아 한 건만 저장하고 DB 40001은 412 VERSION_CONFLICT로 바꾼다. 남의 클레임, 없는 클레임, 보관 기간이 지나 지운 클레임은 모두 404다. 누른 것을 되돌리는 요청은 없다.'
       tags: [owner]
       security: [{SellerSession: [], SellerCsrf: []}]
       x-fr-ids: [FR-009, FR-012]
@@ -23775,7 +23778,7 @@ paths:
       x-state-changing: true
       x-contract-availability: 서버 구현과 권한·경합 검증 전 비개방인 API 초안
       x-privacy: 받는 사람 정보를 읽거나 돌려주지 않는다. 가린 주문에서도 같다. 응답은 no-store다.
-      x-guard: 이 클레임으로 생긴 열린 돌려보내기만. 저절로 닫히지 않으며 beginException과 revalidateException으로도 닫히지 않는다.
+      x-guard: 이 클레임으로 생긴 열린 돌려보내기만. 같은 주문에 반품이나 교환이 다시 들어오면 저절로 닫힌다. beginException과 revalidateException으로는 닫히지 않는다.
       x-state-transitions:
         - {id: TRN-EXC-01, behavior: BEH-EXC, from: 열림, to: 담당중}
         - {id: TRN-EXC-09, behavior: BEH-EXC, from: 미룸, to: 열림}
@@ -28059,8 +28062,16 @@ components:
       x-db-status: 수렴 필요. 이 알림의 종류와 대상(받은 발주)을 notifications에 저장할 자리가 없다.
     ClaimEndNotice:
       type: string
-      enum: [stop_unsent_withdrawn, stop_unsent_rejected]
-      description: '출고 중지를 전했다고 표시하지 않은 채 취소가 없어진 까닭(T277-168, TRN-CAN-35·37, 전하지도 표시하지도 않고 기한만 지난 TRN-CAN-27 뒤의 TRN-CAN-30·36). stop_unsent_withdrawn은 고객이 취소를 철회함, stop_unsent_rejected는 판매처에서 취소를 거부함이다. 뒤 문장은 둘이 같다. 화면이 모르는 값이면 줄을 보이지 않는다.'
+      enum: [stop_unsent_withdrawn, stop_unsent_rejected, collection_unsent_withdrawn]
+      description: '공급처에 전했다고 표시하지 않은 채 클레임이 없어진 까닭(T277-168, T277-285). stop_unsent_withdrawn은 출고 중지를 전하기 전에 고객이 취소를 철회함(TRN-CAN-37, 전하지도 표시하지도 않고 기한만 지난 TRN-CAN-27 뒤의 TRN-CAN-30), stop_unsent_rejected는 판매처에서 취소를 거부함(TRN-CAN-35, TRN-CAN-27 뒤의 TRN-CAN-36)이다. 뒤 문장은 둘이 같다. collection_unsent_withdrawn은 회수를 안내하기 전에 고객이 반품이나 교환을 철회함(TRN-RET-23)이다. 화면이 모르는 값이면 줄을 보이지 않는다.'
+    PriorReturn:
+      type: object
+      additionalProperties: false
+      required: [claimType]
+      properties:
+        claimType: {type: string, enum: [return, exchange], description: '앞 클레임이 반품인지 교환인지. 새 클레임의 종류가 아니다. 화면은 "앞 반품"과 "앞 교환"을 이 값으로 고른다.'}
+        supplier: {$ref: '#/components/schemas/HomeTaskSupplier', description: '앞 물건을 받은 공급처. 필드가 없으면 직접 출고라 판매자가 받은 것이다. 공급처를 확인하지 못했으면 이 객체를 주지 않고 priorReturn 필드 자체를 뺀다.'}
+      description: '앞 반품·교환으로 받은 물건이 아직 돌아가지 않았을 수 있다는 사실(T277-285, R421). 철회나 거부로 끝난 앞 클레임에 도착이나 검수 기록이 있고 그 뒤 "돌려보냈어요"를 누르지 않은 채 반품이나 교환이 다시 들어왔을 때만 준다. 새 클레임이 앞의 도착이나 검수를 이어받았다는 뜻이 아니다. 받은 시각과 받는 사람 정보는 주지 않는다. 글은 x-claim-followup-contract의 priorReturn에 있다.'
     ClaimFollowupResult:
       type: object
       additionalProperties: false
@@ -28094,7 +28105,7 @@ components:
                 properties:
                   path: {const: /claimId}
                   code: {enum: [FOLLOWUP_ALREADY_COMPLETED, FOLLOWUP_AUTO_CLOSED, STATE_NOT_ELIGIBLE]}
-      description: 할 일을 닫지 못한 사유 하나(T277-168). FOLLOWUP_ALREADY_COMPLETED는 이미 누른 할 일, FOLLOWUP_AUTO_CLOSED는 누르기 전에 저절로 닫힌 할 일(취소가 다시 왔거나 판매처에서 이미 발송됨), STATE_NOT_ELIGIBLE은 그 클레임으로 이 할 일이 열린 적이 없는 것이다. 화면은 홈을 다시 읽어 지금 할 일을 보인다. 세 사유의 문구(R418)는 T277-285가 더한다. message에 받는 사람 정보를 넣지 않는다.
+      description: 할 일을 닫지 못한 사유 하나(T277-168). FOLLOWUP_ALREADY_COMPLETED는 이미 누른 할 일, FOLLOWUP_AUTO_CLOSED는 누르기 전에 저절로 닫힌 할 일(취소나 반품·교환이 다시 왔거나, 송장이 들어왔거나, 판매처에서 이미 발송됐거나, 공급처가 품절로 답함), STATE_NOT_ELIGIBLE은 그 클레임으로 이 할 일이 열린 적이 없는 것이다. 화면은 홈을 다시 읽어 지금 할 일을 보이고, 사유의 글(x-claim-followup-contract의 writes.reasonLines, R418)을 다시 읽은 뒤에도 보인다. 글은 code로 고르고 message를 그대로 보이지 않는다. message에 받는 사람 정보를 넣지 않는다.
     ClaimManualMessage:
       x-content-contract:
         cancellationFields: [store_name, order_number, product, quantity]
@@ -31515,8 +31526,13 @@ components:
           x-db-status: 수렴 필요. 끝난 까닭과 판매처 발송 시각, 공급처가 보낸 것이 아니라고 누른 기록의 저장은 T277-242다.
         claimEndNotice:
           anyOf: [{$ref: '#/components/schemas/ClaimEndNotice'}, {type: 'null'}]
-          description: '출고 중지를 전했다고 표시하기 전에 취소가 없어진 주문에 보일 한 줄의 까닭(T277-168). 할 일이 아니며 "먼저 확인할 일"과 "남은 할 일"에 세지 않는다. 마지막 취소가 그렇게 끝났고 미가입 공급처가 멈춘 상태가 아니며 이행이 발주전송됨인 동안만 준다. 새 취소가 오거나 공급처의 답이나 송장이 와서 이행이 바뀌면 null이다. null은 보일 줄이 없는 것이고 모름이 아니다. 필드가 없으면 옛 서버이거나 이력을 확인하지 못한 것이며 줄을 보이지 않는다.'
-          x-db-source: 그 주문의 마지막 취소 종결 사건과 앞선 TRN-CAN-24·07, 다시 보내 달라고 알리기의 TRN-EXC-02에서 파생
+          description: '공급처에 전했다고 표시하기 전에 클레임이 없어진 주문에 보일 한 줄의 까닭(T277-168, T277-285). 할 일이 아니며 "먼저 확인할 일"과 "남은 할 일"에 세지 않는다. stop_unsent_*는 마지막 취소가 그렇게 끝났고 공급처가 멈춘 상태가 아니며 이행이 발주전송됨인 동안만 준다. 새 취소가 오거나 공급처의 답이나 송장이 와서 이행이 바뀌면 null이다. collection_unsent_withdrawn은 마지막 반품·교환이 TRN-RET-23으로 끝난 동안 주고 새 반품이나 교환이 오면 null이다. null은 보일 줄이 없는 것이고 모름이 아니다. 필드가 없으면 옛 서버이거나 이력을 확인하지 못한 것이며 줄을 보이지 않는다.'
+          x-db-source: 그 주문의 마지막 클레임 종결 사건과 x-claim-followup-contract의 supplierStopped·notifyPath에서 파생. stop_unsent_*는 supplierStopped가 아닐 때만이라 할 일과 함께 나오지 않는다
+          x-db-status: 대응/파생
+        priorReturn:
+          anyOf: [{$ref: '#/components/schemas/PriorReturn'}, {type: 'null'}]
+          description: '반품이나 교환이 다시 들어온 주문에 앞 물건이 아직 있을 수 있는지(T277-285, R421). 새 클레임이 열려 있고 그 클레임에 도착이나 검수 기록이 없는 동안만 준다. null은 보일 줄이 없는 것이고 모름이 아니다. 필드가 없으면 옛 서버이거나 이력이나 공급처를 확인하지 못한 것이며 줄을 보이지 않는다.'
+          x-db-source: 그 주문의 반품·교환 사건 TRN-RET-02·03·19·20·05·07과 돌려보내기의 TRN-EXC-02에서 파생
           x-db-status: 대응/파생
       allOf:
       - x-marketplace-dispatch-guard: true
@@ -31544,7 +31560,13 @@ components:
         then: {properties: {tracking: {anyOf: [{type: 'null'}, {type: object, required: [source], properties: {source: {const: marketplace}}}]}}}
       - x-claim-followup-guard: true
         if: {required: [claimEndNotice], properties: {claimEndNotice: {type: string}}}
-        then: {properties: {fulfillmentState: {const: 발주전송됨}, supplierId: {type: string}}}
+        then: {properties: {supplierId: {type: string}}}
+      - x-claim-followup-guard: true
+        if: {required: [claimEndNotice], properties: {claimEndNotice: {enum: [stop_unsent_withdrawn, stop_unsent_rejected]}}}
+        then: {properties: {fulfillmentState: {const: 발주전송됨}}}
+      - x-claim-followup-guard: true
+        if: {required: [priorReturn], properties: {priorReturn: {type: object}}}
+        then: {properties: {claimIds: {minItems: 2}}}
       description: 판매처 원 상태·이행·클레임은 별도 축. 교환 원 연결 ID가 없으면 추측 병합하지 않고 중복 의심으로 자동 발주를 멈춘다.
     BatchLine:
       type: object
@@ -32708,8 +32730,8 @@ components:
           x-db-status: 대응/파생
         claimEndNotice:
           anyOf: [{$ref: '#/components/schemas/ClaimEndNotice'}, {type: 'null'}]
-          description: '출고 중지를 전했다고 표시하기 전에 취소가 없어졌다는 알림이면 그 까닭(T277-168). OrderItem.claimEndNotice와 같은 값이다. 할 일이 생기지 않은 알림이라 targetType은 order_item이고 dueAt과 resolvedAt은 null이다. null은 그런 알림이 아닌 것이고, 필드가 없으면 옛 서버다.'
-          x-db-source: notifications.event_id가 가리키는 취소 종결 사건(TRN-CAN-30·35·36·37)과 비어 있는 exception_id에서 파생
+          description: '공급처에 전했다고 표시하기 전에 취소나 반품·교환이 없어졌다는 알림이면 그 까닭(T277-168, T277-285). OrderItem.claimEndNotice와 같은 값이다. 할 일이 생기지 않은 알림이라 targetType은 order_item이고 dueAt과 resolvedAt은 null이다. null은 그런 알림이 아닌 것이고, 필드가 없으면 옛 서버다.'
+          x-db-source: notifications.event_id가 가리키는 클레임 종결 사건(TRN-CAN-30·35·36·37, TRN-RET-23), 비어 있는 exception_id, x-claim-followup-contract의 supplierStopped·notifyPath에서 파생. stop_unsent_*는 supplierStopped가 아닐 때만이라 할 일과 함께 나오지 않는다
           x-db-status: 대응/파생
       allOf:
       - x-claim-followup-guard: true
@@ -37343,7 +37365,7 @@ components:
         state:
           type: string
           enum: [before_order, self_ship, needs_delivery, waiting, answered, not_asked]
-          description: before_order는 발주 전이라 물을 공급처가 없음(R376). 화면이 승인을 권하는 근거라 보내는 중에 온 취소, 이미 출고됨, 취소된 주문 출고, 클레임 확인 필요에는 주지 않는다(BR-005). self_ship은 판매자가 직접 답함, needs_delivery는 미가입 공급처에 아직 전하지 않음, waiting은 전했지만 답이 없음, answered는 답을 받음, not_asked는 송장이 먼저 와서 물은 적이 없음(T277-251). not_asked이면 화면은 답 대신 shipment.receivedAt을 받은 시각으로 적는다.
+          description: before_order는 발주 전이라 물을 공급처가 없음(R376). 화면이 승인을 권하는 근거라 보내는 중에 온 취소, 이미 출고됨, 취소된 주문 출고, 클레임 확인 필요에는 주지 않는다(BR-005). self_ship은 판매자가 직접 답함, needs_delivery는 판매자가 직접 알려야 하는 공급처(미가입이거나 살아 있는 거래 연결로 올리지 않은 발주)에 아직 전하지 않음, waiting은 전했지만 답이 없음(기한이 지난 뒤 전달함을 누른 TRN-CAN-47도 같음), answered는 답을 받음, not_asked는 송장이 먼저 와서 물은 적이 없음(T277-251). not_asked이면 화면은 답 대신 shipment.receivedAt을 받은 시각으로 적는다.
         result: {type: [string, 'null'], enum: [out_of_stock, stopped, already_shipped, null]}
         answeredAt: {type: [string, 'null'], format: date-time, pattern: 'Z$', description: '답한 시각. 답은 있지만 시각을 모르면 null이다.'}
         reasonCode: {type: [string, 'null'], enum: [sold_out, discontinued, undeliverable_area, custom, null], description: '품절 답의 까닭. 모르면 null이며 sold_out으로 채우지 않는다.'}
@@ -37509,7 +37531,11 @@ components:
           description: 이미 출고됨, 취소된 주문 출고, 송장 확인, 송장 반영 확인의 송장. null은 송장을 읽지 못한 것이다.
         marketplaceDispatched: {type: [boolean, 'null'], description: '이미 출고됨에서 판매처가 이미 발송 처리했는지. true면 발송 기한을 기한으로 쓰지 않고, 화면은 거부가 확인되면 송장을 이어서 올린다는 말을 뺀다. null은 모르는 것이고 화면은 그 말을 하지 않는다.'}
         replacement: {type: [string, 'null'], enum: [none, stopped, shipped, null], description: '교환의 클레임 확인 필요에서 재발송이 어떻게 됐는지. none은 재발송이 없거나 멈추지도 보내지도 않음, stopped는 재발송을 멈춤, shipped는 이미 보냄. shipped일 때만 supplier를 함께 준다. null은 모르는 것이다.'}
-        recipientMasked: {type: [boolean, 'null'], description: '돌려보내기에서 받는 사람 정보를 가렸는지(T277-168, R401). RecipientView.masked와 같은 뜻이다. true면 화면은 "돌려보냈어요" 바로 위에 "받는 사람 정보를 가렸어요. 주소는 판매처에서 확인해 주세요"를 보인다. 할 일과 버튼은 그대로 둔다. false면 아직 가리지 않은 것이고, null은 모르는 것이라 그 글을 보이지 않는다. 가린 시각과 받는 사람 정보는 주지 않는다. 미리 알리지 않으므로 가릴 예정도 주지 않는다. 필드가 없으면 돌려보내기가 아니다.'}
+        recipientMasked: {type: [boolean, 'null'], description: '돌려보내기에서 받는 사람 정보를 가렸는지(T277-168, R401). RecipientView.masked와 같은 뜻이다. true면 화면은 "돌려보냈어요" 바로 위에 "받는 사람 정보를 가렸어요. 주소는 판매처에서 확인해 주세요"를 보인다. 할 일과 버튼은 그대로 둔다. false면 아직 가리지 않은 것이고, null은 모르는 것이라 그 글을 보이지 않는다. 가린 시각과 받는 사람 정보는 주지 않는다. 미리 알리지 않으므로 가릴 예정도 주지 않는다. 처음 읽을 때 이미 발송되어 받는 사람 정보를 가져오지 않은 주문은 가린 적이 없으므로 false이고, 30일이 지나도 false다. 그 사실은 getOrder(target.id)의 recipient.notCollected로 알고, 화면은 그것을 먼저 보아 true면 "이미 발송된 주문이라 받는 사람 정보를 가져오지 않았어요. 주소는 판매처에서 확인해 주세요"를 같은 자리에 보인다(T277-285, R425). 필드가 없으면 돌려보내기가 아니다.'}
+        sentOutsideConnection: {type: [boolean, 'null'], description: '지금 연결된 공급처인데 그 발주를 살아 있는 거래 연결로 올리지 않아 판매자가 직접 알려야 하는지(T277-285, BR-024, R421). true면 화면은 "연결로 보낸 발주가 아니라서 앱으로 알릴 수 없어요"를 보인다. 연결 전에 파일로 전했거나 끊긴 옛 연결로 올린 발주다. false면 그 줄이 없다. 미가입이거나 지금 연결이 끊긴 공급처도 false다. null은 모르는 것이고 줄을 보이지 않는다. 취소 차단, 다시 보내 달라고 알리기, 회수 안내에만 준다. 다시 보내 달라고 알리기에는 필수이고, 나머지 둘에서 필드가 없으면 옛 서버다.'}
+        priorReturn:
+          anyOf: [{$ref: '#/components/schemas/PriorReturn'}, {type: 'null'}]
+          description: '회수 안내와 회수 지연에서 앞 반품·교환으로 받은 물건이 아직 있을 수 있는지(T277-285, R421). OrderItem.priorReturn과 같은 뜻이다. null은 보일 줄이 없는 것이고 모름이 아니다. 필드가 없으면 옛 서버이거나 확인하지 못한 것이며 줄을 보이지 않는다.'
         trackingIssue:
           anyOf: [{$ref: '#/components/schemas/HomeTaskTrackingIssue'}, {type: 'null'}]
           description: 송장 확인의 까닭. null은 모르는 것이다.
@@ -38019,7 +38045,7 @@ components:
             group: {const: stock_claim}
             target: {properties: {kind: {const: order_item}}}
             claim: {properties: {shipped: {enum: [false, null]}}}
-            detail: {required: [claimId, claimState, supplier], properties: {claimState: {enum: [고객철회됨, 취소거부됨, null]}, supplierAnswer: {type: 'null'}}}
+            detail: {required: [claimId, claimState, supplier, sentOutsideConnection], properties: {claimState: {enum: [고객철회됨, 취소거부됨, null]}, supplierAnswer: {type: 'null'}}}
           anyOf:
           - {properties: {dueAt: {type: string}, deadline: {type: object, properties: {kind: {enum: [shipping, exchange_claim]}}}}}
           - {properties: {dueAt: {type: 'null'}, deadline: {type: 'null'}, urgent: {const: false}}}
@@ -38047,6 +38073,15 @@ components:
       - x-claim-followup-guard: true
         if: {required: [detail], properties: {detail: {type: object, required: [recipientMasked]}}}
         then: {properties: {detail: {required: [claimTask], properties: {claimTask: {const: send_back_to_customer}}}}}
+      - x-claim-followup-guard: true
+        if: {required: [detail], properties: {detail: {type: object, required: [sentOutsideConnection]}}}
+        then: {properties: {detail: {required: [claimTask], properties: {claimTask: {enum: [cancel_before_shipping, collection_notice, shipment_resume_notice]}}}}}
+      - x-claim-followup-guard: true
+        if: {required: [detail], properties: {detail: {type: object, required: [sentOutsideConnection], properties: {sentOutsideConnection: {const: true}}}}}
+        then: {properties: {detail: {required: [supplier], properties: {supplier: {type: object}, supplierAnswer: {anyOf: [{type: 'null'}, {type: object, properties: {state: {not: {enum: [before_order, self_ship]}}}}]}}}}}
+      - x-claim-followup-guard: true
+        if: {required: [detail], properties: {detail: {type: object, required: [priorReturn]}}}
+        then: {properties: {detail: {required: [claimTask], properties: {claimTask: {enum: [collection_notice, collection_delayed]}}}}}
       description: 한 건은 현재 처리 화면의 한 줄. seller + processingAction + 정본 대상을 같은 snapshot에서 불투명 ID 하나로 투영한다. 연결은 같은 SCR-05 원문 키의 전체 구성행·영향 주문·예외를 먼저 결합해 한 줄, 주문별 송장/클레임/양식 입력은 각각의 처리 줄이다. 예외 ID·영향 수·누락 칸 수를 건수로 쓰지 않는다. 같은 처리 줄의 근거가 하나라도 긴급이면 줄 전체를 긴급에만 귀속한다. action 분류는 기존 처리 화면/원인 registry와 일치시키고 미정의 근거를 임의 기본값으로 묶지 않는다. relation은 NULL productId로 추정하지 않고 실제 처리 대상으로 판정한다. ID와 target은 읽기용이며 기존 쓰기의 revision/인가 확인을 생략하지 않는다.
     HomeTaskRow:
       type: object
@@ -41432,15 +41467,56 @@ x-marketplace-dispatched-contract:
 
 x-claim-followup-contract:
   task: T277-168
-  planning: [SCN-CAN-29, SCN-CAN-44, SCN-CAN-45, SCN-RET-12, SCN-RET-13, TRN-CAN-07·17~19·24·27·30·32~37, TRN-RET-07·09·24·25·26, TRN-ORD-05·06·08·18·29·30·45·53·54·56·57, TRN-PO-14·17, R263, R275, R282, R397, R398, R401, R410, R417, R419, R421]
+  extendedBy: T277-285
+  planning: [SCN-CAN-29, SCN-CAN-44, SCN-CAN-45, SCN-CAN-46, SCN-CAN-47, SCN-CAN-48, SCN-RET-12, SCN-RET-13, SCN-RET-20, BR-024, TRN-CAN-03·07·17~20·23·24·27·30·32~37·47, TRN-RET-01·02·03·05·07·09·15~17·19·20·23~26, TRN-ORD-05·06·08·10·11·15~18·29·30·40·41·45·53·54·56·57, TRN-PO-14·17, R263, R275, R282, R397, R398, R401, R410, R416, R417, R418, R419, R421, R425]
   scope: 공개 계약·생성 타입·계약 시험만. 서버·DB·화면 구현을 뜻하지 않는다.
   sameString: [HomeTaskDetail.claimTask, HomeTask.processingAction, Exception.kind, ClaimFollowupResult.taskKind]
+  notifyPath:
+    decision: [R421]
+    policy: BR-024
+    rule: 출고 중지, 출고 재개, 회수를 앱이 알릴지 판매자가 직접 알릴지는 지금 연결됐는지가 아니라 그 발주를 전한 길로 정한다. 지금 살아 있는 거래 연결로 올린 발주면 앱이고 아니면 판매자다. 자체 출고는 알릴 공급처가 없어 이 표를 쓰지 않는다.
+    judgedAt: 알리는 때마다 다시 본다. 올릴 때 살아 있던 연결이 지금 끊겼으면 판매자다.
+    storedAs: 그 발주서의 trade_link_batches 행이 있고 그 행이 가리키는 trade_links.state가 활성이면 앱이다. 행이 없거나 회수됐으면 판매자다. 새 열을 만들지 않는다. 이 표가 생기기 전(T277-144)에는 연결로 올린 발주가 없으므로 모두 판매자다. 공급처 카드의 지금 연결로 가리지 않는다. 지난 사건 때 앱이 알렸는지는 그 사건의 recorded_at이 그 발주서를 그 연결로 올린 posted_at과 같거나 뒤이고 그 연결의 revoked_at보다 앞인지로 안다. 파일로 전한 차수를 나중에 연결로 다시 보냈으면 posted_at 앞의 사건은 앱이 알린 것이 아니다. 사건의 순서와 revoked_at 비교는 recorded_at으로 하고 occurred_at은 쓰지 않는다. occurred_at은 판매처가 준 지난 시각일 수 있다.
+    appWhen: {row: trade_link_batches, linkState: [활성], pastEvent: {clock: recorded_at, atOrAfter: posted_at, before: revoked_at, neverUse: occurred_at}}
+    cases:
+    - {posted: live_connection, now: connected, by: app}
+    - {posted: live_connection, now: disconnected, by: seller}
+    - {posted: revoked_connection, now: reconnected, by: seller, reasonLine: true}
+    - {posted: file, now: connected, by: seller, reasonLine: true}
+    - {posted: file, now: unregistered, by: seller}
+    transitions:
+      app: {stop: [TRN-CAN-03, TRN-CAN-20], resume: [TRN-ORD-29, TRN-ORD-30], collection: [TRN-RET-01]}
+      seller: {stop: [TRN-CAN-23], resume: [shipment_resume_notice], collection: [TRN-RET-17]}
+    sellerRecordsAnswer: 판매자가 직접 알린 발주는 공급처의 답도 판매자가 적는다(TRN-CAN-25·26, TRN-RET-19). 지금 연결된 공급처여도 같다.
+    reasonLine: {field: HomeTaskDetail.sentOutsideConnection, line: 연결로 보낸 발주가 아니라서 앱으로 알릴 수 없어요, claimTasks: [cancel_before_shipping, shipment_resume_notice, collection_notice], onlyWhen: 지금 연결된 공급처}
+  lateDelivered:
+    decision: [R416]
+    operation: markClaimManualDelivered
+    transition: TRN-CAN-47
+    from: 판매자확인필요
+    to: 판매자확인필요
+    when: 그 클레임의 마지막 상태 전이 사건이 TRN-CAN-27이고 판매자가 직접 알려야 하는 발주임
+    lastEvent: [TRN-CAN-27]
+    once: true
+    records: [전달 시각, 판매자 표시]
+    revision: 클레임의 판이 오른다. 상태는 그대로다.
+    deadline: 새 기한을 세지 않는다. 급한 일로 남는다.
+    detailAfter: {sameAs: TRN-CAN-06, supplierAnswerState: waiting, line: 공급처가 출고를 멈췄는지 아직 답하지 않았어요. 공급처에 직접 확인해 주세요, buttons: [출고를 멈췄대요, 이미 보냈대요]}
+    withoutMark: 전달함을 누르지 않고 온 답(TRN-CAN-07·08·29)도 받는다. 공급처가 있는 주문의 TRN-CAN-29는 T277-235가 열 때부터다.
   supplierStopped:
-    decision: [R398, R419]
+    decision: [R398, R416, R418, R419, R421, R425]
     storedAs: 저장된 사건으로 정하고 새 열을 만들지 않는다. 클레임 상태만 보고 가리지 않는다. 판매자확인필요에는 TRN-CAN-06(전한 뒤 기한 지남)과 TRN-CAN-27(전하지 않고 기한 지남)이 섞여 있다.
-    stoppedBy: [TRN-CAN-24, TRN-CAN-07]
-    releasedBy: {exceptionKind: shipment_resume_notice, transition: TRN-EXC-02}
-    rule: 그 상품주문의 취소들에 남은 stoppedBy 사건 가운데 마지막 것이, 그 상품주문을 대상으로 한 releasedBy 사건 가운데 마지막 것보다 뒤면 멈춘 상태다. releasedBy가 없으면 stoppedBy가 하나라도 있으면 멈춘 상태다.
+    stoppedBy: [TRN-CAN-03, TRN-CAN-20, TRN-CAN-24, TRN-CAN-47, TRN-CAN-07]
+    stoppedByApp: 앱이 출고 중지 요청을 전한 때(TRN-CAN-03·20)부터다. 공급처가 답하지 않았어도 멈춘 것으로 본다.
+    releasedBy:
+    - {by: seller, transitions: [TRN-EXC-02], exceptionKind: shipment_resume_notice, meaning: 다시 보내 달라고 알리기의 전달함}
+    - {by: app, transitions: [TRN-ORD-29, TRN-ORD-30], onlyWhen: notifyPath가 app, meaning: 앱이 출고 재개나 요청 철회를 전함}
+    - {by: tracking, transitions: [TRN-ORD-10, TRN-ORD-11, TRN-ORD-15, TRN-ORD-41], meaning: 송장이 들어옴}
+    - {by: marketplace, transitions: [TRN-ORD-53, TRN-ORD-54, TRN-ORD-56, TRN-ORD-57], meaning: 판매처에서 이미 발송됨}
+    - {by: supplier, transitions: [TRN-ORD-40], meaning: 품절로 답한 것을 보낼 수 있어요로 고침. 할 일을 다시 열지 않고 그 뒤 새로 온 취소의 중지를 전하면 새로 멈춘 것이다, basis: R425}
+    rule: 그 상품주문에 남은 stoppedBy 사건 가운데 마지막 것이 releasedBy 사건 가운데 마지막 것보다 뒤면 멈춘 상태다. releasedBy가 없으면 stoppedBy가 하나라도 있으면 멈춘 상태다. 사건의 순서와 revoked_at 비교는 recorded_at으로 하고 occurred_at은 쓰지 않는다. occurred_at은 판매처가 준 지난 시각일 수 있다.
+    orderBy: recorded_at
+    judgedBefore: 할 일을 열지는 취소를 끝내는 사건 바로 앞까지로 정한다. TRN-ORD-29·30은 앱이 알릴 때만 푼 것이다. 판매자가 알려야 하는 발주에서는 이행만 되돌린 것이라 멈춘 상태가 남는다.
     withinRun: 멈춘 상태는 공급처에 전한 발주 줄마다 따로 본다(R419). 지금 끝나지 않은 발주 줄의 주문이 발주전송됨이 된 사건(그 이행의 마지막 TRN-ORD-08) 뒤의 사건만 본다. 원래 주문의 멈춤은 교환 재발송에, 앞 공급처의 멈춤은 대체 공급처(TRN-ORD-18)로 새로 전한 줄에 이어지지 않는다. 같은 줄을 다시 보낸 것(TRN-PO-14·17)은 새 줄이 아니므로 멈춤이 남는다.
     withinRunEvents: {unit: 공급처에 전한 발주 줄, startsAfter: TRN-ORD-08, pick: last, sameRunOnly: true, notNewLine: [TRN-PO-14, TRN-PO-17]}
     notReleasedBy: [TRN-EXC-04, TRN-EXC-07, TRN-EXC-11, TRN-EXC-12]
@@ -41454,8 +41530,8 @@ x-claim-followup-contract:
     target: order_item
     cause: {domain: claim, id: 그 할 일을 연 끝난 취소}
     maxOpenPerOrderItem: 1
-    supplier: unregistered_only
-    openWhen: supplierStopped
+    notifiedBy: seller
+    openWhen: supplierStopped이고 취소가 끝난 때 notifyPath가 seller
     recancelEndedAtOnce: 새 취소가 감지됨에서 바로 철회(TRN-CAN-17)되거나 거부(TRN-CAN-32)되어도, 이미 전달된 발주 줄이고 멈춘 상태면 새 취소를 원인으로 연다. 이행은 발주전송됨 그대로다.
     opens:
     - {transition: TRN-CAN-17, from: 감지됨, to: 고객철회됨, with: null, fulfillment: 발주전송됨 그대로}
@@ -41468,11 +41544,13 @@ x-claim-followup-contract:
     - {transition: TRN-CAN-35, from: 판매자전달대기, to: 취소거부됨, with: TRN-ORD-30}
     - {transition: TRN-CAN-36, from: 판매자확인필요, to: 취소거부됨, with: TRN-ORD-30}
     - {transition: TRN-CAN-37, from: 판매자전달대기, to: 고객철회됨, with: TRN-ORD-30}
-    neverOpens: [연결된 공급처, 자체 출고, 멈춘 상태가 아님, 판매처에서 이미 발송되어 끝난 주문(TRN-ORD-56·57), 발주하기 전 주문, 공급처가 품절로 답한 주문]
+    neverOpens: [지금 살아 있는 거래 연결로 올린 발주, 자체 출고, 멈춘 상태가 아님, 판매처에서 이미 발송되어 끝난 주문(TRN-ORD-53·54·56·57), 발주하기 전 주문, 공급처가 품절로 답한 주문]
     closes: {operation: markClaimResumeDelivered, button: 전달함}
     autoCloses:
     - {when: 같은 상품주문에 취소가 다시 옴, supplierStillStopped: true, basis: R398}
-    - {when: 판매처에서 이미 발송되어 주문이 끝남(TRN-ORD-53·54), supplierStillStopped: null, basis: 열린 할 일을 닫음}
+    - {when: 송장이 들어옴(TRN-ORD-10·11), supplierStillStopped: false, basis: R418}
+    - {when: 판매처에서 이미 발송되어 주문이 끝남(TRN-ORD-53·54), supplierStillStopped: false, basis: R418}
+    - {when: 그 공급처가 품절로 답함(TRN-ORD-16·17), supplierStillStopped: true, basis: R418, remains: 품절 할 일만}
     deadline: {kind: [shipping, exchange_claim], urgentAt: 판매처 발송 기한 당일 15시(기한이 이르면 BR-014대로 더 일찍). 교환 재발송이면 교환 처리 기한 4시간 전, unknown: null이고 급하지 않음}
     message: {operation: getClaimManualMessage, template: '{상점명}입니다. 출고 중지를 부탁드린 주문 {주문번호} {상품} {n}개는 취소가 없어졌습니다. 다시 보내 주세요', supplierName: HomeTaskDetail.supplier.name}
     confirmationDeadline: {startsAt: ClaimFollowupResult.completedAt, whileOpen: 세지 않음, storage: T277-266}
@@ -41487,25 +41565,67 @@ x-claim-followup-contract:
     maxOpenPerOrderItem: 1
     supplier: any
     supplierMeaning: 돌아온 물건이 있는 원래 공급처다. 교환 재발송을 맡은 다른 공급처가 아니다. 직접 출고면 필드를 주지 않는다.
-    openWhen: 그 클레임에 도착(TRN-RET-02)이나 검수(TRN-RET-03·19·20) 기록이 있음
+    openWhen: itemHeld
+    itemHeld:
+      decision: [R418, R421, R425]
+      heldBy: [TRN-RET-02, TRN-RET-03, TRN-RET-19, TRN-RET-20]
+      releasedBy:
+      - {transitions: [TRN-EXC-02], exceptionKind: send_back_to_customer, meaning: 돌려보냈어요를 누름}
+      - {transitions: [TRN-RET-05, TRN-RET-07], meaning: 반품이나 교환이 처리완료로 끝나 공급처가 갖는 물건. 그 클레임과 그보다 앞의 기록은 보지 않는다, basis: R425}
+      rule: 그 상품주문의 반품·교환에 남은 heldBy 사건 가운데 마지막 것이 releasedBy 사건 가운데 마지막 것보다 뒤면 아직 돌려보내지 않은 물건이 있다. 지금 끝난 클레임과 앞 클레임을 함께 본다. 사건의 순서는 recorded_at으로 하고 occurred_at은 쓰지 않는다. occurred_at은 판매처가 준 지난 시각일 수 있다.
+      orderBy: recorded_at
+      autoClosedIsNotReleased: 저절로 닫힌 것은 돌려보낸 것이 아니다.
+    noCarryOver: 새 클레임은 앞 회수의 도착과 검수 기록을 이어받지 않는다. 보통의 흐름(TRN-RET-01·17)으로 시작하고 도착과 검수를 새로 받는다. 앞 기록은 이 할 일을 다시 열지와 priorReturn에만 쓴다.
     opens:
     - {transition: TRN-RET-09, from: 판매처처리대기, to: 거부완료}
+    - {transition: TRN-RET-15, from: 접수감지, to: 고객철회됨}
+    - {transition: TRN-RET-16, from: 회수진행, to: 고객철회됨}
+    - {transition: TRN-RET-23, from: 판매자회수안내대기, to: 고객철회됨}
     - {transition: TRN-RET-24, from: 검수대기, to: 고객철회됨}
     - {transition: TRN-RET-25, from: 판매처처리대기, to: 고객철회됨}
-    neverOpens: [도착과 검수 기록이 모두 없음, 재발송대기에서 온 철회와 거부(exchangeCheck)]
+    neverOpens: [아직 돌려보내지 않은 물건이 없음(itemHeld가 아님), 재발송대기에서 온 철회와 거부(exchangeCheck)]
     closes: {operation: markClaimItemSentBack, button: 돌려보냈어요}
-    autoCloses: []
+    autoCloses:
+    - {when: 같은 상품주문에 반품이나 교환이 다시 들어옴, itemStillHeld: true, basis: R421}
     deadline: {kind: [], urgentAt: null, unknown: null이고 급하지 않음}
+    lines:
+      supplier:
+        summary: {고객철회됨: '고객이 철회했어요. 물건은 {공급처}에 있어요', 거부완료: '판매처에서 거부됐어요. 물건은 {공급처}에 있어요'}
+        detail: {고객철회됨: 고객이 철회했어요. 공급처에 있는 물건을 고객에게 돌려보내 주세요, 거부완료: 판매처에서 거부됐어요. 공급처에 있는 물건을 고객에게 돌려보내 주세요}
+        labels: [주문번호, 공급처, 연락처]
+      selfShip:
+        when: detail.supplier 필드가 없음. null은 공급처를 모르는 것이라 직접 출고로 보지 않는다
+        summary: {고객철회됨: 고객이 철회했어요. 물건은 직접 받았어요, 거부완료: 판매처에서 거부됐어요. 물건은 직접 받았어요}
+        detail: {고객철회됨: 고객이 철회했어요. 받은 물건을 고객에게 돌려보내 주세요, 거부완료: 판매처에서 거부됐어요. 받은 물건을 고객에게 돌려보내 주세요}
+        labels: [주문번호]
+      done: 돌려보냈다고 표시했어요
+    recipientNotCollected: {knownBy: getOrder의 recipient.notCollected, line: 이미 발송된 주문이라 받는 사람 정보를 가져오지 않았어요. 주소는 판매처에서 확인해 주세요, position: 돌려보냈어요 버튼 바로 위, recipientMasked: false, after30Days: 그대로. 가린 것이 아니므로 가렸다는 글로 바꾸지 않는다, selfShip: 같음, basis: R425}
+    recipientLineOrder:
+      rule: 위에서부터 처음 맞는 하나만 보인다. 맞는 것이 없으면 글이 없다.
+      lines: [recipientNotCollected, recipient]
     recipient: {field: HomeTaskDetail.recipientMasked, line: 받는 사람 정보를 가렸어요. 주소는 판매처에서 확인해 주세요, position: 돌려보냈어요 버튼 바로 위, maskedAfter: 클레임이 끝나고 30일. 이행이 더 늦게 끝났으면 그때부터. 할 일이 열려 있어도 늦추지 않는다, notice: 미리 알리지 않는다}
+  priorReturn:
+    decision: [R421, R425]
+    fields: [OrderItem.priorReturn, HomeTaskDetail.priorReturn]
+    claimTasks: [collection_notice, collection_delayed]
+    when: 반품이나 교환이 다시 들어왔고, 앞 클레임까지로 보아 itemHeld임
+    until: {rule: 새 클레임이 끝나거나 그 클레임에 도착이나 검수 기록이 생길 때까지. 주문 상세와 회수 안내·회수 지연의 상세가 같다, basis: R425}
+    claimType: 앞 물건의 마지막 도착이나 검수 기록이 있는 클레임의 종류
+    lines:
+      supplier: {return: '앞 반품으로 받은 물건이 아직 {공급처}에 있을 수 있어요. 고객에게 보냈는지 확인해 주세요', exchange: '앞 교환으로 받은 물건이 아직 {공급처}에 있을 수 있어요. 고객에게 보냈는지 확인해 주세요'}
+      selfShip: {return: 앞 반품으로 받은 물건이 있어요. 고객에게 보냈는지 확인해 주세요, exchange: 앞 교환으로 받은 물건이 있어요. 고객에게 보냈는지 확인해 주세요}
+    countedAsTask: false
   endNotice:
     fields: [OrderItem.claimEndNotice, Notification.claimEndNotice]
     countedAsTask: false
-    supplier: unregistered_only
-    when: 미가입 공급처가 멈춘 상태가 아닌데 전했다고 표시하지 않은 취소가 없어짐
+    notifiedBy: seller
+    when: 멈춘 상태가 아닌데 전했다고 표시하지 않은 취소가 없어지거나(stop_unsent_*), 회수를 안내했다고 표시하지 않은 반품·교환이 철회됨(collection_unsent_withdrawn)
     reasons:
     - {reason: stop_unsent_withdrawn, transitions: [TRN-CAN-37, TRN-CAN-30], line: 고객이 취소를 철회했어요. 이미 출고 중지를 요청했다면 다시 보내 달라고 알려 주세요}
     - {reason: stop_unsent_rejected, transitions: [TRN-CAN-35, TRN-CAN-36], line: 판매처에서 취소를 거부했어요. 이미 출고 중지를 요청했다면 다시 보내 달라고 알려 주세요}
-    afterExpiry: TRN-CAN-30·36은 전하지도 표시하지도 않고 기한만 지난 뒤(TRN-CAN-27)에만 이 줄이다
+    - {reason: collection_unsent_withdrawn, transitions: [TRN-RET-23], line: 고객이 철회했어요. 이미 회수를 안내했다면 취소됐다고 알려 주세요}
+    afterExpiry: TRN-CAN-30·36은 전하지도 표시하지도 않고 기한만 지난 뒤(TRN-CAN-27)에만 이 줄이다. 그 뒤 전달함(TRN-CAN-47)을 눌렀으면 멈춘 상태라 할 일을 연다
+    withSendBack: TRN-RET-23에서 앞 물건 때문에 돌려보내기를 다시 열어도 이 줄은 그대로 준다. 서로 다른 사실이다
   exchangeCheck:
     decision: [R263, R275, R282]
     claimTask: claim_check
@@ -41520,24 +41640,30 @@ x-claim-followup-contract:
     handedFile: 받은 발주 파일에 든 재발송 건은 파일을 전했는지 답한 뒤에만 이 할 일을 보인다(TRN-RET-26)
   manualMessage:
     operation: getClaimManualMessage
-    decision: [R398, R406, R415]
-    rule: 위에서부터 처음 맞는 줄을 쓴다. enteredBy는 그 클레임이 지금 상태로 들어온 마지막 상태 전이 사건이고 openTask는 그 클레임이 원인인 열린 할 일이다.
+    decision: [R398, R406, R415, R416]
+    rule: 위에서부터 처음 맞는 줄을 쓴다. enteredBy는 그 클레임의 마지막 상태 전이 사건(같은 상태로 남는 TRN-CAN-47 포함)이고 openTask는 그 클레임이 원인인 열린 할 일이다.
     answers:
     - {claimStates: [판매자전달대기], status: 200, fields: cancellationFields}
     - {claimStates: [판매자회수안내대기], status: 200, fields: returnFields}
     - {claimStates: [판매자확인필요], enteredBy: [TRN-CAN-27], status: 200, fields: cancellationFields}
-    - {claimStates: [판매자확인필요], enteredBy: [TRN-CAN-06, TRN-CAN-28], status: 409}
+    - {claimStates: [판매자확인필요], enteredBy: [TRN-CAN-06, TRN-CAN-28, TRN-CAN-47], status: 409}
     - {claimStates: [고객철회됨, 취소거부됨], openTask: shipment_resume_notice, status: 200, fields: resumeFields}
     otherwise: 409
     readOnly: 클레임 상태, 할 일, 전달 기록을 바꾸지 않는다.
-    markDelivered: markClaimManualDelivered는 지금대로 판매자전달대기와 판매자회수안내대기에서만 받고 판매자확인필요에서는 409다. 기한이 지난 뒤 전달함을 받는 것(TRN-CAN-47, R416)은 T277-285가 더한다.
+    markDelivered: 문구를 주는 때와 markClaimManualDelivered가 받는 때가 같다. 판매자확인필요는 마지막 사건이 TRN-CAN-27일 때만이다(TRN-CAN-47, R416). 다시 보내 달라는 글의 전달함만 markClaimResumeDelivered다.
   writes:
     operations: [markClaimResumeDelivered, markClaimItemSentBack]
     body: 없음
     checkOrder: [authorization, replay, reason_409, revision_412]
+    sameCheckOrder: [markClaimManualDelivered]
     reasons:
       markClaimResumeDelivered: [FOLLOWUP_ALREADY_COMPLETED, FOLLOWUP_AUTO_CLOSED, STATE_NOT_ELIGIBLE]
-      markClaimItemSentBack: [FOLLOWUP_ALREADY_COMPLETED, STATE_NOT_ELIGIBLE]
+      markClaimItemSentBack: [FOLLOWUP_ALREADY_COMPLETED, FOLLOWUP_AUTO_CLOSED, STATE_NOT_ELIGIBLE]
+    reasonLines:
+      decision: R418
+      keepAfterReload: true
+      markClaimResumeDelivered: {FOLLOWUP_ALREADY_COMPLETED: 이미 전달했다고 표시했어요, FOLLOWUP_AUTO_CLOSED: 그사이 주문이 바뀌어 이 할 일은 닫혔어요. 지금 할 일을 확인해 주세요, STATE_NOT_ELIGIBLE: 지금은 없는 할 일이에요. 지금 할 일을 확인해 주세요}
+      markClaimItemSentBack: {FOLLOWUP_ALREADY_COMPLETED: 이미 돌려보냈다고 표시했어요, FOLLOWUP_AUTO_CLOSED: 그사이 주문이 바뀌어 이 할 일은 닫혔어요. 지금 할 일을 확인해 주세요, STATE_NOT_ELIGIBLE: 지금은 없는 할 일이에요. 지금 할 일을 확인해 주세요}
     reasonSource: 그 클레임이 원인인 같은 종류의 마지막 할 일. 해결됨이면 ALREADY_COMPLETED, 자동해소됨이면 AUTO_CLOSED, 없으면 STATE_NOT_ELIGIBLE이다.
     transitions: {열림: [TRN-EXC-01, TRN-EXC-02], 긴급: [TRN-EXC-06, TRN-EXC-02], 미룸: [TRN-EXC-09, TRN-EXC-01, TRN-EXC-02], 담당중: [TRN-EXC-02]}
     unchanged: [claims, fulfillment_runs, purchase_orders, order_recipients]
@@ -41547,15 +41673,24 @@ x-claim-followup-contract:
     reread: 끝난 클레임을 다시 읽거나 같은 값을 다시 수집해도 또 만들지 않는다. 이미 닫힌 할 일도 다시 열지 않는다.
     target: exception_targets.order_item_id에 그 상품주문을 꼭 적는다. 없으면 5년 파기에서 빠진다.
     onePerOrderItem: 열린 원인의 UNIQUE는 클레임마다라 막지 못한다. 서버가 상품주문을 잠그고 확인한다.
-    reopened: 취소가 다시 와서 닫힌 뒤 새 취소가 끝나면 새 취소를 원인으로 새 행을 만든다. 닫힌 행을 되살리지 않는다.
+    reopened: 취소가 다시 와서 닫힌 뒤 새 취소가 끝나면 새 취소를 원인으로 새 행을 만든다. 반품·교환이 다시 와서 닫힌 돌려보내기도 같다. 닫힌 행을 되살리지 않는다.
+    autoClose: 할 일을 닫는 사건(다시 온 클레임, 송장, 판매처 발송, 품절 답)과 같은 transaction에서 닫는다. 전달함과 겹치면 먼저 잠근 쪽대로다.
+    connectionRace: 앱이 알릴지는 취소를 끝내는 transaction에서 그 발주서의 연결을 잠그고 정한다. 연결 끊기가 먼저면 할 일을 열고, 나중이면 앱이 알린다. 둘 다 하거나 둘 다 빠뜨리지 않는다. 사건의 recorded_at과 연결의 posted_at·revoked_at은 그 연결을 잠근 뒤의 clock_timestamp()로 적는다. now()는 transaction이 시작한 때라 잠금을 기다린 쪽의 앞뒤가 뒤집힌다.
   enableOrder: [contract, storage, web, server_read_home, server_write_actions, server_open_tasks]
   storage:
     ready: [exceptions, exception_targets, state_events, notifications]
     needed:
     - {what: 홈 snapshot의 할 일 종류 목록에 두 값을 더함, where: 'read_snapshot_tasks_claim_task_check(PR #301)', owner: T277-286}
     - {what: 홈 snapshot에 받는 사람 정보를 가렸는지 고정함, where: 'read_snapshot_tasks의 새 열과 CHECK·read_snapshot_task_facts_known(PR #301)·DB.md §30', owner: T277-286}
+    - {what: 홈 snapshot에 앱으로 알릴 수 없는 까닭과 앞 물건의 종류·공급처를 고정함, where: 'read_snapshot_tasks의 새 열(sentOutsideConnection, priorReturn)과 종류별 CHECK·read_snapshot_task_facts_known(PR #301)·DB.md §30', owner: T277-286}
+    - {what: 기한이 지난 뒤의 전달함(TRN-CAN-47)을 허용 전이와 판매자 표시로 받음, where: 'so_transition_rules의 허용 전이·판을 올리는 함수·delivery_attempts의 전달함 기록과 그 검사(지금은 TRN-PO-17·CAN-24·RET-18만 받음)', owner: T277-286}
+    - {what: 그 발주를 어느 거래 연결로 올렸는지 읽음, where: trade_link_batches·trade_links(DB.md §19에 있고 migration은 아직 없음), owner: T277-144}
     - {what: 전달함 시각부터 확인 기한을 셈, where: so_confirmation_started_at·so_confirmation_wait_guard, owner: T277-266}
-    - {what: 반품·교환의 철회 전이와 재발송의 멈춤·재개를 받음, where: 클레임과 이행의 상태 전이 함수, owner: T277-253}
+    - {what: 반품·교환의 철회 전이(TRN-RET-15·16·23·24·25)와 재발송의 멈춤·재개를 받음, where: 클레임과 이행의 상태 전이 함수, owner: T277-253}
+    - {what: 연결된 공급처가 답을 고치는 전이(TRN-CAN-41·TRN-ORD-40·TRN-ORD-41·TRN-RET-20)를 받음, where: so_transition_rules의 허용 전이. 지금은 없음, owner: T277-144}
+    - {what: 판매처에서 이미 발송된 주문을 끝내는 전이(TRN-ORD-53·54·56·57)를 받음, where: so_transition_rules의 허용 전이. 지금은 없음, owner: T277-242}
+    - {what: 교환 재발송의 완료(TRN-ORD-45)를 받음, where: so_transition_rules의 허용 전이. 지금은 없음, owner: T277-253}
+    - {what: 파일로 전한 차수를 나중에 연결로 다시 보낼 때 올린 시각과 전달 경로를 적음, where: trade_link_batches.posted_at과 DB.md §23.8(아직 정하지 않음), owner: T277-155}
 
 x-home-v2-contract:
   task: T277-227

@@ -140,6 +140,16 @@ test("취소가 없어진 까닭이 와도 주문 목록이 그대로 보인다 
   await expect(rows.nth(0)).toContainText("발주전송됨");
 });
 
+test("회수 안내 전 철회와 앞 물건의 값이 와도 주문 목록이 그대로 보인다 (T277-285)", async ({ page }) => {
+  const withdrawn = { ...orders[0]!, supplierId: "supplier-1", claimEndNotice: "collection_unsent_withdrawn" } satisfies components["schemas"]["OrderItem"];
+  const again = { ...orders[1]!, claimIds: ["claim-1", "claim-2"], priorReturn: { claimType: "return" } } satisfies components["schemas"]["OrderItem"];
+  await page.route("**/v1/orders?*", route => route.fulfill({ json: { items: [withdrawn, again], asOf: productPage.asOf, hasMore: false, nextCursor: null } }));
+  await page.goto("/sales/orders");
+  const rows = page.getByRole("region", { name: "주문 결과", exact: true }).locator("tbody tr");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText(withdrawn.fulfillmentState); await expect(rows.nth(1)).toContainText(again.fulfillmentState);
+});
+
 test("홈 숫자와 다른 화면의 메뉴 수는 같은 홈 요약에서 오고 홈에서만 판매처 상태를 읽는다", async ({ page }) => {
   let dashboards = 0, summaries = 0;
   await page.route("**/v1/dashboard?*", route => { dashboards++; return route.fulfill({ json: dashboard }); });

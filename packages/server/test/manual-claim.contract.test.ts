@@ -30,6 +30,7 @@ describe("직접 전달 클레임 계약 초안", () => {
     expect(op.parameters).toContainEqual({ $ref: "#/components/parameters/ExpectedRevision" });
     expect(op["x-state-transitions"]).toEqual([
       { id: "TRN-CAN-24", behavior: "BEH-CANCEL", from: "판매자전달대기", to: "출고확인중" },
+      { id: "TRN-CAN-47", behavior: "BEH-CANCEL", from: "판매자확인필요", to: "판매자확인필요" },
       { id: "TRN-RET-18", behavior: "BEH-RETURN", from: "판매자회수안내대기", to: "회수진행" },
     ]);
     expect(op.description).toContain("공유 시도는 요구하지 않으며");
