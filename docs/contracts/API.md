@@ -3340,7 +3340,7 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 TRN-ORD-53·54"�
 
 | 새 값 | 지금 웹이 받으면 |
 | --- | --- |
-| 할 일 두 종류(`processingAction`, `detail.claimTask`, `detail.recipientMasked`, `detail.sentOutsideConnection`, `detail.priorReturn`) | **목록을 거부하지 않는다.** 할 일 페이지와 줄 페이지가 그대로 읽히고 배지(취소 확인, 반품 확인, 교환 확인)와 기한이 보인다. `detail`은 읽지 않고 버리므로 까닭은 서버가 준 `reason`이고 버튼은 없다 |
+| 할 일 두 종류(`processingAction`, `detail.claimTask`, `detail.recipientMasked`, `detail.sentOutsideConnection`, `detail.priorReturn`) | **목록을 거부하지 않는다.** 할 일 페이지와 줄 페이지가 그대로 읽히고 배지(취소 확인, 반품 확인, 교환 확인)와 기한이 보인다. `detail`에서 주문번호, 공급처, 답은 읽지만(T277-252) `claimTask`, `recipientMasked`, `sentOutsideConnection`, `priorReturn`은 읽지 않고 버린다. 상세는 "아직 만들지 않은 종류"로 열려 까닭은 서버가 준 `reason`이고 버튼은 없다 |
 | `OrderItem.claimEndNotice`, `OrderItem.priorReturn` | 주문 목록이 그대로 보인다. 한 줄은 보이지 않는다 |
 | `Notification.claimEndNotice` | 알림을 읽는 화면이 아직 없다 |
 | 두 닫는 요청, 넓어진 `getClaimManualMessage` | 부르는 화면이 아직 없다 |
