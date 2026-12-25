@@ -4,7 +4,7 @@ name: 할 일 상세
 kind: 블록
 status: 후보
 figma: https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1051-50157
-tokens: [size.photo.detail, space.stack, size.photo.detail-mobile, space.related, color.status.urgent-fg, color.status.caution-fg, color.status.urgent-bg, color.status.caution-bg, size.icon.sm, typography.label-medium, color.text.tertiary, typography.title, color.text.primary, typography.item, typography.label, typography.item-strong, color.text.link, typography.label-strong, color.text.secondary, color.status.ok, color.action.primary-bg, color.action.primary-fg, size.control.button, size.control.button-mobile, color.action.outline-bg, color.action.outline-border, color.action.outline-fg, radius.control, space.button-inner, color.bg.selected, border.width.default, border.color.subtle, color.bg.surface, size.layout.detail, space.page, space.group-detail, size.sheet.header, size.control.touch-min, color.action.quiet-bg, color.action.quiet-fg, size.row.detail, size.row.detail-mobile, space.tight, size.row.list, space.row-inner, border.color.field, color.bg.canvas, color.action.primary-bg-hover, color.action.outline-bg-hover, border.width.focus, color.border.focus, border.offset.focus, color.action.primary-bg-pressed, color.action.outline-bg-pressed, color.action.disabled-bg, color.action.disabled-fg, space.box-inner, space.group, layout.stack-below]
+tokens: [size.photo.detail, space.stack, size.photo.detail-mobile, space.related, color.status.urgent-fg, color.status.caution-fg, color.status.urgent-bg, color.status.caution-bg, size.icon.sm, typography.label-medium, color.text.tertiary, typography.title, color.text.primary, typography.item, typography.label, typography.item-strong, typography.item-regular, color.text.link, typography.label-strong, color.text.secondary, color.status.ok, color.action.primary-bg, color.action.primary-fg, size.control.button, size.control.button-mobile, color.action.outline-bg, color.action.outline-border, color.action.outline-fg, radius.control, space.button-inner, color.bg.selected, border.width.default, border.color.subtle, color.bg.surface, size.layout.detail, space.page, space.group-detail, size.sheet.header, size.control.touch-min, color.action.quiet-bg, color.action.quiet-fg, size.row.detail, size.row.detail-mobile, space.tight, size.row.list, space.row-inner, border.color.field, color.bg.canvas, color.action.primary-bg-hover, color.action.outline-bg-hover, border.width.focus, color.border.focus, border.offset.focus, color.action.primary-bg-pressed, color.action.outline-bg-pressed, color.action.disabled-bg, color.action.disabled-fg, space.box-inner, space.group, layout.stack-below]
 states: [기본, 고르는 중, 입력 전, 입력함, 입력 오류, 누른 동안, 알림, 처리한 뒤, 할 일 여럿, 가리킴, 초점, 누름, 비활성]
 code: 없음
 owner: 웹디자이너
@@ -81,9 +81,9 @@ owner: 웹디자이너
 
 판매처나 거래처에서 바뀐 값을 정보 줄 하나에 "전 → 지금"으로 적는다. 바뀐 것만 적는다.
 
-- 지금 쪽에서 달라진 낱말만 `typography.item-strong`이다. 나머지는 모두 보통 굵기에 글자 15px, 줄 높이 21px이고 맞는 토큰이 아직 없다
+- 지금 쪽에서 달라진 낱말만 `typography.item-strong`이다. 나머지는 모두 `typography.item-regular`다
 - 전은 `color.text.secondary`, 화살표와 지금은 `color.text.primary`다
-- 낱말은 띄어쓰기로 나누고 같은 순서의 낱말끼리 견준다. 전과 지금의 낱말 수가 다를 때는 그림에 없어 아직 정하지 않음
+- 낱말은 띄어쓰기로 나눈다. 전과 지금의 낱말 수가 같으면 같은 순서의 낱말끼리 견준다. 수가 다르면 앞에서부터 같은 낱말과 뒤에서부터 같은 낱말을 빼고, 지금 쪽에 남은 낱말만 굵게 한다. 남은 낱말이 없으면(빠지기만 했으면) 굵게 하지 않는다
 - 한 줄에 들어가지 않으면 줄을 바꿔 "→ 지금"을 적는다. 줄이 길어진 모양은 아래 "간격과 크기"에 있다
 
 ### 버튼
@@ -93,7 +93,7 @@ owner: 웹디자이너
 | 주 버튼 | 할 일을 끝내는 버튼 하나. `color.action.primary-bg`, `color.action.primary-fg`, 높이 `size.control.button`, 폭은 글자에 맞춤 | 같은 색. 높이 `size.control.button-mobile`, 안쪽 폭을 모두 채움 |
 | 나머지 버튼 | 테두리 버튼. `color.action.outline-bg`, `color.action.outline-border`, `color.action.outline-fg`, 높이는 주 버튼과 같음 | 같음 |
 | 두 버튼의 배치 | 나란히, 사이 `space.related`. 주 버튼이 왼쪽 | 위아래, 사이 `space.related`. 주 버튼이 위 |
-| 사실을 묻거나 맞는지 확인을 묻는 두 버튼(보냈는지, 거래처 상품 바뀜, 연결 확인, 재고 확인) | 둘 다 테두리 버튼이고 폭이 같다. 나란히, 사이 `space.related` | 둘 다 테두리 버튼이고 폭이 같다. 나란히, 사이 `space.related`. 글이 한 줄에 들어가지 않으면 둘 다 위아래로 쌓는다 |
+| 사실을 묻거나 맞는지 확인을 묻는 두 버튼(보냈는지, 거래처 상품 바뀜, 연결 확인, 재고 확인) | 둘 다 테두리 버튼이고 폭이 같다. 나란히, 사이 `space.related` | 둘 다 테두리 버튼이고 폭이 같다. 나란히, 사이 `space.related`. 폭 360에서도 두 글이 저마다 한 줄에 들어가면(글의 좌우에 `space.button-inner`) 나란히, 하나라도 안 들어가면 둘 다 위아래로 쌓는다. 같은 할 일은 휴대폰 폭이 달라져도 놓는 방식이 바뀌지 않는다. 연결 확인은 위아래다 |
 | 놓이는 자리 | 제자리. 칸 아래로 밀려 안 보이면 칸 아래에 붙는다(결정표 J) | 늘 창 아래에 고정. 할 일이 여럿이면 펼친 상자 안 |
 
 묻는 두 버튼의 한쪽을 칠하면 견주지 않고 칠한 쪽을 누르기 때문에 둘 다 테두리로 둔다.
