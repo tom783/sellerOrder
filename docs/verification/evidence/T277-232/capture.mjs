@@ -27,7 +27,7 @@ const today_dispatch = "/?homeFilter=today_dispatch";
 const click = async (page, role, name) => { const target = page.getByRole(role, { name }).first(); if (await target.isVisible()) await target.click(); };
 const all = [1440, 1024, 768, 390, 360, 320], two = [1440, 390];
 const look = async (page, word) => { const input = page.locator(".home-search input:visible"); await input.fill(word); await input.press("Enter"); await page.waitForTimeout(300); };
-const away = async page => { for (const name of ["남은 할 일", "보낼 발주"]) await page.getByRole("button", { name: `${name}로 상품 거르기`, exact: true }).click(); await page.waitForTimeout(500); };
+const away = async page => { for (const name of ["남은 할 일", "보낼 발주"]) { await page.getByRole("button", { name: `${name}로 상품 거르기`, exact: true }).click(); await page.locator(`button[aria-pressed=true][aria-label="${name}로 상품 거르기"]`).waitFor(); } await page.waitForTimeout(500); };
 // 이름, 주소, 자료, 그림을 남길 폭, 화면을 연 뒤 하는 일. 넘침은 모든 장면을 여섯 폭에서 잰다.
 const scenes = [
   ["dispatch", today_dispatch, {}, all, page => click(page, "button", /^여수예시수산/)],

@@ -395,7 +395,7 @@ for (const viewport of [{ width: 1440, height: 900 }, phone]) test(`한 번 읽�
   const scene = await dispatchApi(page), title = summary(page).getByRole("heading", { level: 2 });
   const expire = async () => {
     await page.route("**/v1/home/dispatches?*", route => route.fulfill({ status: 410, json: problem("CURSOR_EXPIRED", 410) }), { times: 1 });
-    await page.getByRole("button", { name: "남은 할 일로 상품 거르기", exact: true }).click(); await cell(page).click();
+    await leaveAndReturn(page);
     await expect(page.locator(".metric-unknown")).toHaveText(["확인 못 함", "확인 못 함", "확인 못 함", "확인 못 함"]);
   };
   await page.goto(path); await expect(title).toHaveText("보낼 발주 3장");
@@ -416,6 +416,11 @@ for (const viewport of [{ width: 1440, height: 900 }, phone]) test(`한 번 읽�
 
 const unchecked = "발주가 나갔는지도 지금은 알 수 없어요. 두 번 나가지 않게 다시 확인한 뒤 보내 주세요";
 const cell = (page: Page) => page.getByRole("button", { name: "보낼 발주로 상품 거르기", exact: true });
+/** 다른 칸을 다녀온다. 칸은 주소가 바뀐 뒤에 바뀌므로 바뀐 것을 보고 돌아온다. */
+const leaveAndReturn = async (page: Page) => {
+  const other = page.getByRole("button", { name: "남은 할 일로 상품 거르기", exact: true });
+  for (const target of [other, cell(page)]) { await target.click(); await expect(target).toHaveAttribute("aria-pressed", "true"); }
+};
 for (const viewport of [{ width: 1440, height: 900 }, phone]) {
   test(`보낼 발주를 확인하는 중이면 목록과 요약에 빈 줄만 보인다(${viewport.width})`, async ({ page }) => {
     await page.setViewportSize(viewport);
@@ -458,7 +463,7 @@ for (const viewport of [{ width: 1440, height: 900 }, phone]) {
     // 기준이 만료되면 홈을 다시 읽는다. 그 길로 확인 못 함을 만든다.
     Object.assign(scene, nothingRead, { check: "failed", snapshot: "next-snapshot" });
     await page.route("**/v1/home/dispatches?*", route => route.fulfill({ status: 410, json: problem("CURSOR_EXPIRED", 410) }), { times: 1 });
-    await page.getByRole("button", { name: "남은 할 일로 상품 거르기", exact: true }).click(); await cell(page).click();
+    await leaveAndReturn(page);
     await expect(summary(page).getByRole("alert")).toHaveText("14:20에 확인한 내용이에요다시 확인하기");
     await expect(summary(page).getByRole("heading", { level: 2 })).toHaveText("보낼 발주 3장");
     await expect(list(page).getByRole("link")).toHaveCount(9);
