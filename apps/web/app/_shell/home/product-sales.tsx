@@ -15,8 +15,8 @@ const firstRows = 6;
 const number = (value: number) => value.toLocaleString("ko-KR");
 const optionText = (value: number | null | undefined) => typeof value === "number" ? number(value) : statusCopy.unknown;
 const canceled = (revenue: Revenue) => revenue ? number(revenue.cancelCount + revenue.returnCount) : statusCopy.unknown;
-/** 모르는 것과 하나도 없다고 확인된 것을 나눈다(R431). none은 없을 때의 말이다. */
-const channels = (value: Sales["items"][number]["salesChannels"], none: string) => value ? value.map(channel => channel.name).join(", ") || none : statusCopy.unknown;
+/** 모르는 것과 하나도 없다고 확인된 것을 나눈다(R431). none은 없을 때, unknown은 모를 때의 말이다. */
+const channels = (value: Sales["items"][number]["salesChannels"], none: string, unknown: string) => value ? value.map(channel => channel.name).join(", ") || none : unknown;
 /** 금액과, 그 금액에 들지 않은 주문이 있으면 그 수. */
 function Amount({ revenue }: { revenue: Revenue }) {
   return <>{revenue?.salesAmount ? `${number(revenue.salesAmount.amount)}원` : statusCopy.unknown}{revenue && revenue.unknownAmountCount > 0 && <small>{statusCopy.someUnknown(revenue.unknownAmountCount)}</small>}</>;
@@ -56,11 +56,11 @@ export function ProductSales({ rest: unread, data, zero, linked }: { rest: Sales
       <div className="sales-scroll" tabIndex={stacked ? undefined : 0} role={stacked ? undefined : "group"} aria-label={stacked ? undefined : `${statusCopy.sales} 스크롤`}>
         {table ? <table><thead><tr>{statusCopy.columns.map(column => <th key={column} scope="col">{column}</th>)}</tr></thead>
           <tbody>{rows.map(row => <tr key={row.productId}><th scope="row"><Link href={href(row.productId)} scroll={false}>{row.productName}</Link><Doubt coverage={row.coverage} revenue={row.revenue} /></th>
-            <td>{optionText(row.salesOptionCount)}</td><td>{channels(row.salesChannels, statusCopy.noChannels)}</td><td><Amount revenue={row.revenue} /></td><td>{canceled(row.revenue)}</td></tr>)}</tbody>
+            <td>{optionText(row.salesOptionCount)}</td><td>{channels(row.salesChannels, statusCopy.noChannels, statusCopy.unknown)}</td><td><Amount revenue={row.revenue} /></td><td>{canceled(row.revenue)}</td></tr>)}</tbody>
           {more && <tbody><tr><td colSpan={statusCopy.columns.length}>{more}</td></tr></tbody>}
           <tfoot><tr><th scope="row">{name}<Doubt coverage={data.coverage} revenue={data.totals} /></th><td>{options}</td><td /><td><Amount revenue={data.totals} /></td><td>{canceled(data.totals)}</td></tr></tfoot>
         </table> : <ul>{rows.map(row => <li key={row.productId}><Link href={href(row.productId)} scroll={false}><strong>{row.productName}</strong>
-          <span>{[channels(row.salesChannels, statusCopy.noChannelsNamed), `옵션 ${optionText(row.salesOptionCount)}`, `취소·반품 ${canceled(row.revenue)}`].join(" · ")}<Doubt coverage={row.coverage} revenue={row.revenue} /></span>
+          <span>{[channels(row.salesChannels, statusCopy.noChannelsNamed, statusCopy.unknownChannelsNamed), `옵션 ${optionText(row.salesOptionCount)}`, `취소·반품 ${canceled(row.revenue)}`].join(" · ")}<Doubt coverage={row.coverage} revenue={row.revenue} /></span>
           <span className="sales-amount"><Amount revenue={row.revenue} /></span></Link></li>)}</ul>}
       </div>
       {partial}
