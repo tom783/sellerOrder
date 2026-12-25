@@ -6,16 +6,18 @@
 
 | 장면 | 무엇 |
 |---|---|
-| sold-out | 품절 |
+| sold-out · sold-out-custom | 품절 · 공급처가 직접 쓴 긴 글(R406) |
 | cancel-stopped · cancel-self-ship · cancel-undelivered | 취소 차단: 공급처가 출고를 멈춤 · 직접 보내는 주문 · 연결되지 않은 공급처에 보낼 문구 |
-| return-checked · unreadable | 반품 확인 · 판매채널, 반품 까닭, 사진 수를 모르고 처리 기한이 없음 |
+| cancel-self-ship-kept · cancel-unanswered · cancel-unanswered-shipping · cancel-undelivered-late | R406: 직접 보내는 주문에 "아직 안 보냈어요"라고 답함 · 공급처가 기한까지 답하지 않음 · 그때 취소 처리 기한을 몰라 발송 기한을 둠 · 공급처에 전하지 않은 채 기한이 지남(문구를 읽지 못함) |
+| return-checked · return-no-photo · return-photo-unknown | 반품 확인: 사진 둘 · 사진 없음 · 사진 수를 모름(R406) |
+| unreadable | 반품 확인에서 판매채널, 반품 까닭, 사진 수를 모르고 처리 기한이 없음 |
 | missing-supplier | 공급처 없음 |
 | tracking-input · sheet-blank | 송장 입력 · 발주서 빈칸(저장할 서버가 없어 칸과 버튼이 없음) |
 | no-response · no-response-seven · no-response-seven-open | 공급처 응답 없음: 상품 셋 · 일곱 · 나머지를 펼침 |
 | shipping-time · shipping-date | 발송 마감: 시각을 아는 기한 · 날짜만 아는 기한 |
 | several | 할 일 셋에서 둘째를 펼침 |
-| unrelated · unrelated-partial | 상품과 무관한 할 일 · 다 확인하지 못함 |
-| part-tracking · part-blank · part-connection | 제품 화면에 아직 길이 없는 부품만 띄운 것(`tests/e2e/task-fields-mount.ts`). part-connection의 "상품 연결하기"는 앱의 길이 있어야 그려져 이 그림에는 없다 |
+| unrelated · unrelated-partial | 상품과 무관한 할 일(주문, 클레임, 상품 목록) · 다 확인하지 못했고 한 번도 읽지 못한 줄이 있음(R406) |
+| part-tracking · part-blank · part-connection | 제품 화면에 아직 길이 없는 부품만 띄운 것(`tests/e2e/task-fields-mount.ts`). 글꼴 파일은 앱의 틀이 불러와 이 그림들의 글꼴은 시스템 글꼴이다. part-connection의 "상품 연결하기"는 앱의 길이 있어야 그려져 이 그림에는 없다 |
 | part-time-missing · part-time-missing-undated | 발주 시각이 없어 기다리는 주문(R407): 기한이 있음 · 없음. 목록 줄에서 여는 길이 생길 때까지 부품만 띄웠다 |
 
 - `lint.json`: 장면별 화면 검사 결과.
