@@ -54,11 +54,13 @@ test("지금 계약으로는 기한의 종류를 알 수 없어 기한이 있어
   }
 });
 
-test("기한이 같으면 배지 표의 순서로 품절을 송장보다 먼저 펼친다", async ({ page }) => {
-  await detailApi(page, { tasks: [tracking, soldOut] });
+test("한 줄에 모인 일의 기한이 같으면 배지 표의 순서로 품절을 송장보다 먼저 펼친다", async ({ page }) => {
+  // 묶음이 다르면 줄도 달라 목록이 고른 줄의 일이 먼저다(home-task-list의 "목록이 고른 줄과 펼친 상세").
+  await detailApi(page, { tasks: [tracking, { ...soldOut, group: tracking.group }] });
   await page.goto(home);
-  await expect(detail(page).locator(".task-fold button")).toHaveText(["품절 · 취소·반품 · 1건오늘 15:00", "발송 마감 임박 · 1건오늘 15:00"]);
-  await expect(reason(page)).toHaveText(soldOut.reason);
+  const folds = detail(page).locator(".task-fold button");
+  await expect(folds).toHaveText(["발송 마감 임박 · 1건오늘 15:00", "발송 마감 임박 · 1건오늘 15:00"]);
+  await expect(folds.first()).toHaveAttribute("aria-expanded", "true"); await expect(reason(page)).toHaveText(soldOut.reason);
 });
 
 test("안전재고 부족은 재고 줄만 보이고 옵션이 둘 이상이면 판매 옵션을 맨 앞에 둔다", async ({ page }) => {
