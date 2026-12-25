@@ -2,7 +2,7 @@ import { connectionRequired, timeMissing, timeMissingSupplier } from "./task-kin
 
 // 제품 화면에 아직 길이 없는 부품. 입력 칸은 저장할 서버가 없어(R371), 연결 필요 상세는 줄이 상품 연결 화면으로 가서(R393) 실제 부품만 띄워 본다. 발주 시각이 없어 기다리는 주문은 줄에서 여는 길이 아직 없다.
 export const mount = `
-import "/app/tokens.css"; import "/app/globals.css"; import "/app/_shell/work-shell.css";
+import "/app/tokens.css"; import "/app/globals.css"; import "/app/_shell/work-shell.css"; import "/app/_shell/home/product-panel.css";
 import { createElement as h, useState } from "react"; import { createRoot } from "react-dom/client";
 import { taskKindView } from "/app/_shell/home/task-kinds.tsx";
 import { TaskHead, TaskRows } from "/app/_shell/home/task-detail.tsx";
