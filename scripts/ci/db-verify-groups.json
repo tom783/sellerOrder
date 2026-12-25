@@ -171,6 +171,10 @@
     ],
     [
       "node",
+      "scripts/verify-home-snapshot-facts.ts"
+    ],
+    [
+      "node",
       "scripts/verify-file-inspection.ts"
     ],
     [
