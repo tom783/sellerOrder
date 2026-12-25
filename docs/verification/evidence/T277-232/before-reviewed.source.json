@@ -1,0 +1,158 @@
+{
+ "label": "앞",
+ "head": "bfc6b32efd688f5c7a1d917becbec1ac19ac8259",
+ "base": "a1979300f1180fce096c9080d2c533d0c4f6ee20",
+ "dirty": false,
+ "buildId": "6g6jxfdVwdiOqjNeZqclb",
+ "buildAt": "2026-12-25T04:13:07.605Z",
+ "startedAt": "2026-12-25T04:13:08.582Z",
+ "browser": "160.0.8195.19",
+ "observedAt": "2026-12-25T04:13:16.117Z",
+ "errors": [],
+ "observations": [
+  {
+   "name": "dispatch-recheck-new",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-recheck-new",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-recheck-new",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-recheck-new",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-recheck-new",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-recheck-new",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-recheck-none",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-recheck-none",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-recheck-none",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-recheck-none",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-recheck-none",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-recheck-none",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-list-error",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-list-error",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-list-error",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-list-error",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-list-error",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-list-error",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-product-sent-unknown",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-product-sent-unknown",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-product-sent-unknown",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-product-sent-unknown",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-product-sent-unknown",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-product-sent-unknown",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  }
+ ]
+}

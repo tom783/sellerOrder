@@ -11,15 +11,15 @@ export const taskGroups = [
 
 /**
  * 줄을 누르면 갈 곳(R393). 홈 안에서 열 수 있는 줄인지를 정하는 한 곳이다.
- * "product"는 홈의 상세를 열고 "away"는 다른 화면으로 간다. PC에서 저절로 여는 첫 줄은 "away"인 줄을 건너뛴다.
+ * "product"는 상품의 할 일을, "batch"는 발주 요약의 그 발주서를 홈에서 열고 "away"는 다른 화면으로 간다. PC에서 저절로 여는 첫 줄은 "away"인 줄을 건너뛴다.
  * T277-252가 supplier와 unlinked_claim의 상세를 만들면 여기만 바꾼다. unlinked_sale은 정해진 갈 곳이라 그대로 둔다.
  */
-export type RowOpens = { in: "home"; productId: string } | { in: "away"; path: string };
+export type RowOpens = { in: "product"; productId: string } | { in: "batch"; batchId: string } | { in: "away"; path: string };
 export function rowOpens(row: TaskRow): RowOpens {
   switch (row.kind) {
-    case "product": case "shared": return { in: "home", productId: row.representativeProductId! };
-    case "dispatch": return { in: "away", path: `/sales/batches/${encodeURIComponent(row.dispatch!.id)}` };
-    case "supplier": return { in: "away", path: row.supplierTask!.taskKind === "dispatch_after_due" ? `/sales/batches/${encodeURIComponent(row.target!.id!)}` : "/products/suppliers" };
+    case "product": case "shared": return { in: "product", productId: row.representativeProductId! };
+    case "dispatch": return { in: "batch", batchId: row.dispatch!.id };
+    case "supplier": return row.supplierTask!.taskKind === "dispatch_after_due" ? { in: "batch", batchId: row.target!.id! } : { in: "away", path: "/products/suppliers" };
     case "unlinked_claim": return { in: "away", path: "/sales/claims" };
     case "unlinked_sale": return { in: "away", path: "/products/mapping" };
   }

@@ -12,6 +12,7 @@ import { useWorkData } from "../work-data.tsx";
 import { workHref } from "../navigation.ts";
 import { MenuIcon } from "../menu-icon.tsx";
 import { AllClear } from "./all-clear.tsx";
+import { useDispatchState } from "./dispatch-state.tsx";
 import { useHomeFilter } from "./filter-state.ts";
 import { SearchEmpty } from "./search-empty.tsx";
 import { useHomeSelection } from "./selection-state.tsx";
@@ -25,16 +26,23 @@ type RowPage = z.infer<typeof homeTaskRowPageSchema>;
 /** 옛 서버는 표시줄을 주지 않는다. 그때는 상품 목록을 그대로 보인다. */
 const unsupportedServer = "BAD_REQUEST";
 
+/** 서버는 이 모양이 아닌 발주서 번호를 거절한다. 주소에 잘못 적힌 번호 때문에 목록까지 못 읽지 않게 보내지 않는다. */
+const batchIds = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
+
 /** 손대야 할 일 목록(T277-230). */
 export function TaskList({ products }: { products: ProductIndexProps }) {
   const { home, productQuery: query } = useWorkData();
   const { homeFilter } = useHomeFilter();
-  const { productId, row: opened, unrelated: unrelatedOpen, selectUnrelated, clearUnrelated, suggest, expanded, setExpanded } = useHomeSelection();
+  const { productId, batchId, row: opened, unrelated: unrelatedOpen, selectUnrelated, clearUnrelated, suggest, expanded, setExpanded } = useHomeSelection();
   const { reportTasks } = useHomeTaskCheck();
   const now = useNow();
   const summary = home.state.status === "ready" ? home.state.data : null;
   const filter = homeFilter === "urgent" || homeFilter === "remaining_todos" ? homeFilter : "all";
   const params = new URLSearchParams({ view: "rows", expandDispatch: String(expanded) });
+  // 이미 연 목록은 다시 확인하는 동안 그대로 둔다. 다른 칸이나 다른 검색어의 줄은 보이지 않는다.
+  const place = `${filter}|${query}`;
+  const [pin, setPin] = useState({ place, batchId });
+  if (pin.batchId && batchIds.test(pin.batchId)) params.set("selectedBatchId", pin.batchId);
   if (summary) params.set("homeSnapshot", summary.snapshot);
   if (filter !== "all") params.set("filter", filter);
   if (query) params.set("q", query);
@@ -46,26 +54,30 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
   const live = matched ? answer : null;
   useEffect(() => { if (answer) reportTasks(answer.snapshot, answer.unsupported); }, [answer, reportTasks]);
 
-  // 이미 연 목록은 다시 확인하는 동안 그대로 둔다. 다른 칸이나 다른 검색어의 줄은 보이지 않는다.
-  const place = `${filter}|${query}`;
   const [kept, setKept] = useState<{ place: string; page: RowPage } | null>(null);
   if (live && (kept?.page !== live || kept.place !== place)) setKept({ place, page: live });
   const failed = home.state.status === "error" || read.state.status === "error" || Boolean(answer && !matched);
   const data = live ?? (!failed && kept?.place === place ? kept.page : null);
   const old = read.state.status === "error" && read.state.error.code === unsupportedServer;
   const rows = data?.items.filter((row): row is TaskRow & { unsupported: false } => !row.unsupported) ?? [];
+  const own = rows.filter(row => { const opens = rowOpens(row); return opens.in === "product" ? opens.productId === productId : opens.in === "batch" && opens.batchId === batchId; });
+  // 고른 발주서가 접힌 자리에 있을 때만 서버에 접지 말라고 한다. 누를 때마다 보내면 목록을 처음부터 다시 읽는다.
+  if (pin.place !== place) setPin({ place, batchId });
+  else if (data && batchId !== null && pin.batchId !== batchId && !own.length) setPin({ place, batchId });
+  const toggleFold = () => { if (expanded && batchId !== null) setPin({ place, batchId }); setExpanded(!expanded); };
   const sum = [summary?.unrelatedUrgent.value ?? null, summary?.unrelatedRemaining.value ?? null];
   const unrelated = filter === "urgent" ? sum[0]! : filter === "remaining_todos" ? sum[1]! : sum[0] === null || sum[1] === null ? null : sum[0]! + sum[1]!;
 
   // 처음 연 상세. 홈 안에서 열 수 있는 첫 줄, 없으면 상품과 무관한 할 일이다(R393).
-  const first = live && !old ? rows.find(row => rowOpens(row).in === "home") : undefined;
-  const target = first && rowOpens(first), firstId = target?.in === "home" ? target.productId : null, firstKey = first ? rowKey(first) : null;
+  const first = live && !old ? rows.find(row => rowOpens(row).in !== "away") : undefined;
+  const target = first && rowOpens(first), firstProduct = target?.in === "product" ? target.productId : null, firstBatch = target?.in === "batch" ? target.batchId : null, firstKey = first ? rowKey(first) : null;
   const settled = Boolean(live) || old || failed, any = rows.length > 0;
   useEffect(() => {
     if (!settled) return;
-    if (firstId !== null) suggest({ kind: "product", productId: firstId, row: firstKey! });
+    if (firstProduct !== null) suggest({ kind: "product", productId: firstProduct, row: firstKey! });
+    else if (firstBatch !== null) suggest({ kind: "batch", batchId: firstBatch, row: firstKey! });
     else suggest({ kind: !old && !failed && unrelated ? "unrelated" : !old && !failed && any ? "nothing" : "empty" });
-  }, [settled, firstId, firstKey, old, failed, unrelated, any, suggest]);
+  }, [settled, firstProduct, firstBatch, firstKey, old, failed, unrelated, any, suggest]);
 
   const scroll = useRef<HTMLDivElement>(null);
   useEffect(() => { if (scroll.current) scroll.current.scrollTop = 0; }, [place]);
@@ -75,9 +87,8 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
   const checking = data !== null && data.coverage !== "complete" && !data.unsupported && (home.state.status !== "ready" || home.state.data.taskCheckState === "checking");
   const partial = data !== null && (data.coverage !== "complete" || data.unsupported) && !checking;
   const incomplete = checking || partial;
-  const unrelatedSelected = unrelatedOpen && productId === null;
-  // 줄을 적지 않은 주소이거나 그 줄이 없어졌으면 같은 상품의 첫 줄을 고른 것으로 본다.
-  const own = productId === null ? [] : rows.filter(row => { const opens = rowOpens(row); return opens.in === "home" && opens.productId === productId; });
+  const unrelatedSelected = unrelatedOpen && productId === null && batchId === null;
+  // 줄을 적지 않은 주소이거나 그 줄이 없어졌으면 같은 상품이나 발주서의 첫 줄을 고른 것으로 본다.
   const selected = own.find(row => rowKey(row) === opened) ?? own[0];
   const count = (group: typeof taskGroups[number][0]) => data!.groupCounts?.[group]?.value
     // 다 확인하기 전에는 다 읽은 묶음만 건수를 적는다. 보낼 발주는 홈 요약이 따로 확인한다.
@@ -99,7 +110,7 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
           if (!items.length && !fold?.foldedBatchCount) return null;
           return <section key={group} className="task-group"><h2>{label}{number ? ` ${number.toLocaleString("ko-KR")}${unit}` : ""}</h2>
             <ul>{items.map(row => <li key={row.id}><Row row={row} now={now} selected={row === selected} onOpen={clearUnrelated} /></li>)}</ul>
-            {fold !== null && fold.foldedBatchCount > 0 && <Fold fold={fold} expanded={expanded} now={now} onToggle={() => setExpanded(!expanded)} />}
+            {fold !== null && fold.foldedBatchCount > 0 && <Fold fold={fold} expanded={expanded} now={now} onToggle={toggleFold} />}
           </section>;
         })}
         {checking && <Skeleton rows={any ? 2 : 6} />}
@@ -114,9 +125,11 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
 /** 한 줄. 홈 안에서 여는 줄만 고른 표시가 생긴다. */
 function Row({ row, now, selected, onOpen }: { row: TaskRow; now: number; selected: boolean; onOpen: () => void }) {
   const search = useSearchParams();
-  const opens = rowOpens(row), { name, extra } = rowName(row), note = rowNote(row, now);
-  const href = opens.in === "home" ? workHref("/", new URLSearchParams(search), opens.productId, rowKey(row)) : workHref(opens.path, new URLSearchParams(search), null);
-  return <Link className="task-row" href={href} scroll={false} aria-current={selected || undefined} onClick={opens.in === "home" ? onOpen : undefined}>
+  const { openBatch } = useDispatchState();
+  const opens = rowOpens(row), { name, extra } = rowName(row), note = rowNote(row, now), params = new URLSearchParams(search);
+  const href = opens.in === "away" ? workHref(opens.path, params, null) : workHref("/", params, opens.in === "product" ? opens.productId : null, { row: rowKey(row), batchId: opens.in === "batch" ? opens.batchId : undefined });
+  const open = () => { onOpen(); if (opens.in === "batch") openBatch(opens.batchId); };
+  return <Link className="task-row" href={href} scroll={false} aria-current={selected || undefined} onClick={opens.in === "away" ? undefined : open}>
     <span className="task-row-text"><strong>{name}{extra && <span> {extra}</span>}</strong>
       {note && <span className="task-note" data-shape={note.shape} data-urgent={row.urgent || undefined}>{note.text}</span>}</span>
     {selected && <MenuIcon name="check" />}

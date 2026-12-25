@@ -44,8 +44,7 @@
 .task-fold-note[data-urgent] { color: var(--color-status-urgent-fg); }
 
 .task-list-recheck { padding: 0 var(--space-row-inner); }
-.task-list-recheck .primary-action { margin-top: var(--space-group-detail); border-color: transparent; font-size: var(--typography-item-strong-font-size); line-height: var(--typography-item-strong-line-height); }
-.task-list-recheck .primary-action:disabled { background: var(--color-action-disabled-bg); color: var(--color-action-disabled-fg); }
+.task-list-recheck .primary-action { margin-top: var(--space-group-detail); }
 .task-list-recheck p { margin-top: var(--space-group); color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
 .task-list-recheck h2 + p { margin-top: var(--space-related); }
 .task-results .search-empty { padding: 0 var(--space-row-inner); }

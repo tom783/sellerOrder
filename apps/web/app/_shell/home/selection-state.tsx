@@ -6,10 +6,10 @@ import { useHomeFilter } from "./filter-state.ts";
 import { useStacked } from "./use-stacked.ts";
 
 /**
- * 고른 칸을 열었을 때 목록이 저절로 고른 것(SCR-01, R393). product와 unrelated는 한 번 정하면 목록이 바뀌어도 그대로 둔다.
+ * 고른 칸을 열었을 때 목록이 저절로 고른 것(SCR-01, R393). product·batch·unrelated는 한 번 정하면 목록이 바뀌어도 그대로 둔다.
  * nothing은 줄은 있지만 홈 안에서 열 것이 없음, empty는 보일 줄이 하나도 없음이다. null이면 아직 목록을 읽는 중이다.
  */
-export type AutoSelection = { kind: "product"; productId: string; row: string } | { kind: "unrelated" } | { kind: "nothing" } | { kind: "empty" };
+export type AutoSelection = { kind: "product"; productId: string; row: string } | { kind: "batch"; batchId: string; row: string } | { kind: "unrelated" } | { kind: "nothing" } | { kind: "empty" };
 type Place = { home: boolean; homeFilter: string | null };
 type State = Place & { unrelated: boolean; auto: AutoSelection | null; /** 접힌 보낼 발주를 펼쳤는가. 칸을 바꿔도 남고 홈을 떠나면 접힌다. */ expanded: boolean };
 const SelectionContext = createContext<{ state: State; setUnrelated: (value: boolean) => void; suggest: (choice: AutoSelection) => void; setExpanded: (value: boolean) => void } | null>(null);
@@ -19,29 +19,29 @@ export function HomeSelectionProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>({ home, homeFilter, unrelated: false, auto: null, expanded: false });
   if (state.home !== home || state.homeFilter !== homeFilter) setState({ home, homeFilter, unrelated: false, auto: null, expanded: home && state.expanded });
   const setUnrelated = useCallback((unrelated: boolean) => setState(value => ({ ...value, unrelated })), []);
-  const suggest = useCallback((choice: AutoSelection) => setState(value => value.auto?.kind === "product" || value.auto?.kind === "unrelated" || value.auto?.kind === choice.kind ? value : { ...value, auto: choice }), []);
+  const suggest = useCallback((choice: AutoSelection) => setState(value => value.auto && ["product", "batch", "unrelated", choice.kind].includes(value.auto.kind) ? value : { ...value, auto: choice }), []);
   const setExpanded = useCallback((expanded: boolean) => setState(value => ({ ...value, expanded })), []);
   return <SelectionContext.Provider value={{ state, setUnrelated, suggest, setExpanded }}>{children}</SelectionContext.Provider>;
 }
 /**
- * 가운데 목록에서 고른 것. 직접 누른 상품은 주소의 product와 row에 두고, 저절로 고른 상품은 주소에 적지 않는다.
- * 주소에 적으면 뒤로 가기 이력이 늘고 다른 메뉴의 링크에도 누르지 않은 상품이 따라간다.
+ * 가운데 목록에서 고른 것. 직접 누른 상품과 발주서는 주소의 product·batch와 row에 두어 새로고침·뒤로 가기·새 탭에서 다시 열린다.
+ * 저절로 고른 것은 적지 않는다. 적으면 뒤로 가기 이력이 늘고 다른 메뉴의 링크에도 누르지 않은 상품이 따라간다.
  */
 export function useHomeSelection() {
   const context = useContext(SelectionContext);
   if (!context) throw new Error("홈에서 고른 줄의 상태가 필요합니다.");
   const search = useSearchParams(), router = useRouter(), stacked = useStacked();
   const { state, setUnrelated, suggest } = context;
-  const picked = search.get("product");
-  const auto = !stacked && picked === null && !state.unrelated && state.homeFilter !== "today_dispatch" ? state.auto : null;
+  const product = search.get("product"), batch = product === null && state.home ? search.get("batch") : null, picked = product !== null || batch !== null;
+  const open = !stacked && !picked && !state.unrelated && state.homeFilter !== "today_dispatch", auto = open ? state.auto : null;
   return {
-    productId: picked ?? (auto?.kind === "product" ? auto.productId : null), row: picked === null ? auto?.kind === "product" ? auto.row : null : search.get("row"),
-    /** 상품을 고르지 않았을 때만 뜻이 있다. */
-    unrelated: state.unrelated || auto?.kind === "unrelated",
+    productId: product ?? (auto?.kind === "product" ? auto.productId : null), batchId: batch ?? (auto?.kind === "batch" ? auto.batchId : null),
+    row: picked ? search.get("row") : auto?.kind === "product" || auto?.kind === "batch" ? auto.row : null,
+    unrelated: !picked && (state.unrelated || auto?.kind === "unrelated"),
     /** 상세가 옆에 있는 폭에서 아직 열 것을 정하지 않았거나 열 것이 없다. 다른 것으로 채우지 않고 비워 둔다. */
-    blank: !stacked && picked === null && !state.unrelated && state.homeFilter !== "today_dispatch" && (state.auto === null || state.auto.kind === "nothing"),
+    blank: open && (state.auto === null || state.auto.kind === "nothing"),
     suggest, expanded: state.expanded, setExpanded: context.setExpanded,
-    selectUnrelated: () => { setUnrelated(true); if (picked !== null) router.replace(workHref("/", new URLSearchParams(search), null), { scroll: false }); },
+    selectUnrelated: () => { setUnrelated(true); if (picked) router.replace(workHref("/", new URLSearchParams(search), null), { scroll: false }); },
     clearUnrelated: () => setUnrelated(false),
   };
 }

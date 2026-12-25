@@ -64,8 +64,9 @@ export function indexQuery(search: URLSearchParams, query = "") {
   result.set("limit", "100");
   return result;
 }
-/** row는 홈 목록에서 고른 줄이다. 홈에서 상품을 고를 때만 담고 다른 화면의 주소에는 남기지 않는다. */
-export function workHref(path: string, search: URLSearchParams, productId: string | null, row: string | null = null) {
+/** 홈 목록에서 누른 줄(row)과 발주서(batchId). 홈의 주소에만 담고 다른 것을 고르거나 다른 화면으로 가면 지운다. */
+export type HomePick = { row?: string; batchId?: string };
+export function workHref(path: string, search: URLSearchParams, productId: string | null, pick: HomePick = {}) {
   const result = new URLSearchParams(search);
   result.delete("cursor");
   result.delete("q"); result.delete("snapshot"); result.delete("homeSnapshot"); result.delete("salesSnapshot");
@@ -73,7 +74,7 @@ export function workHref(path: string, search: URLSearchParams, productId: strin
   if (!path.startsWith("/sales/")) result.delete("productId");
   if (productId && workRoute(path).productId === null) result.set("product", productId);
   else result.delete("product");
-  if (path === "/" && productId && row) result.set("row", row); else result.delete("row");
+  for (const [key, value] of [["row", pick.row], ["batch", pick.batchId]] as const) if (path === "/" && value) result.set(key, value); else result.delete(key);
   return `${path}${result.size ? `?${result}` : ""}`;
 }
 
