@@ -1,10 +1,14 @@
 import { readFileSync } from "node:fs";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
+import { resumeNotice, sendBack } from "../../../../../packages/server/test/fixtures/claim-followup.ts";
 import * as data from "../../../../../tests/e2e/task-kind-data.ts";
 import { homeTaskSchema } from "../home-api.ts";
+import { CancelBlock } from "./claim-tasks.tsx";
 import type { DetailTask } from "./product-tasks.ts";
 import { taskKindView } from "./task-kinds.tsx";
 import { taskDue } from "./task-format.ts";
@@ -47,10 +51,22 @@ describe("종류별 상세(T277-252)", () => {
     // 회수 안내·지연·돌려보내기, 확인 전, 재발송 품절, 확인 결과를 모름.
     for (const patch of [{ claimState: "판매자회수안내대기" }, { claimState: "회수진행" }, { claimState: "재발송대기" }, { claimState: null }, { inspection: null }, { inspection: { ...detail.inspection!, state: "not_checked" as const } },
       { supplierAnswer: { state: "answered" as const, result: "out_of_stock" as const, answeredAt: null, reasonCode: null, reasonText: null } }]) expect(opens({ ...returned, detail: { ...detail, ...patch } }), JSON.stringify(patch)).toBe("UnbuiltTask");
+    // 클레임이 끝난 뒤의 두 할 일(T277-168).
+    expect([resumeNotice, sendBack].map(task => opens(read(task)))).toEqual(["UnbuiltTask", "UnbuiltTask"]);
     // 재고 품절과 거래처 재고 품절은 공급사 품절이 아니다.
     expect(opens({ ...read(data.soldOutTask), taskKind: "inventory_out_of_stock" })).toBe("UnbuiltTask");
     // 새 종류는 배지가 무엇이든 열지 않는다.
     expect(opens({ ...read(data.soldOutTask), newer: true })).toBe("UnbuiltTask");
+  });
+  it.each([["직접 보내는 주문", data.cancelSelfShipKept, []], ["발주하기 전인 주문", data.cancelBeforeOrder, ["판매자확인필요"]], ["공급처가 멈춘 주문", data.cancelStopped, ["판매자확인필요"]]] as const)("%s의 취소는 판매처에서 처리할 수 있는 상태일 때만 승인할 수 있다고 하고, 아니면 서버의 까닭을 보인다", (_name, source, more) => {
+    const server = "판매처의 취소 상태를 확인해 주세요.", product = { status: "failed" } as const;
+    const reason = (claimState: string | null) => {
+      const task = read({ ...source, reason: server, detail: { ...source.detail, claimState } });
+      expect(opens(task)).toBe("CancelBlock");
+      return /class="task-reason".*?<span>(.*?)<\/span>/.exec(renderToStaticMarkup(createElement(CancelBlock, { task, productId: "product-1", product, recent: product, single: true, now, round: 0 })))?.[1];
+    };
+    expect(reason("판매처처리가능")).toContain("판매처에서 취소를 승인할 수 있어요");
+    for (const state of [null, "감지됨", "판매자전달대기", "출고확인중", "출고됨", "고객철회됨", ...more]) expect(reason(state), String(state)).toBe(server);
   });
   it("새 필드를 읽을 수 없어도 할 일을 버리지 않고 그 값만 모르는 것으로 읽는다", () => {
     const odd = read({ ...data.soldOutTask, badgeKind: "brand_new", deadline: { kind: "새 기한" }, orderedAt: 3, salesChannels: "토스", products: [{ ...data.soldOutTask.products[0], orderCount: -1 }],
