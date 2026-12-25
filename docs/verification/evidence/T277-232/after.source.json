@@ -1,13 +1,13 @@
 {
  "label": "뒤",
- "head": "4066dabe9cf3c325beef6aee65b011072fb56d04",
- "base": "60769daef95a08f960aed99b4fca2d5046c84bba",
+ "head": "9b5210577e09a45e68707a1f98478bebcea143b7",
+ "base": "a1979300f1180fce096c9080d2c533d0c4f6ee20",
  "dirty": false,
- "buildId": "pu1vb3QUdKUMgE4JxELwA",
- "buildAt": "2026-12-25T03:07:22.173Z",
- "startedAt": "2026-12-25T03:15:23.887Z",
+ "buildId": "P36ORGu16K9VO2KrA3a9n",
+ "buildAt": "2026-12-25T04:14:07.999Z",
+ "startedAt": "2026-12-25T04:14:28.638Z",
  "browser": "160.0.8195.19",
- "observedAt": "2026-12-25T03:15:48.386Z",
+ "observedAt": "2026-12-25T04:15:12.172Z",
  "errors": [],
  "observations": [
   {
@@ -510,6 +510,150 @@
   },
   {
    "name": "dispatch-product-partial",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-recheck-new",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-recheck-new",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-recheck-new",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-recheck-new",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-recheck-new",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-recheck-new",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-recheck-none",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-recheck-none",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-recheck-none",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-recheck-none",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-recheck-none",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-recheck-none",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-list-error",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-list-error",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-list-error",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-list-error",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-list-error",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-list-error",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-product-sent-unknown",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-product-sent-unknown",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-product-sent-unknown",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-product-sent-unknown",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-product-sent-unknown",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "dispatch-product-sent-unknown",
    "width": 320,
    "scrollWidth": 320,
    "overflow": []

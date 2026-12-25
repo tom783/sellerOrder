@@ -1,5 +1,5 @@
 {
- "head": "56c2924f6520a3142679bf22a00dbbf927770067",
+ "head": "9b5210577e09a45e68707a1f98478bebcea143b7",
  "screens": {
   "dispatch": "검사: FAIL 0 · 경고 3 · 예외 0",
   "dispatch-product": "검사: FAIL 0 · 경고 2 · 예외 0",
@@ -8,6 +8,7 @@
   "dispatch-failed": "검사: FAIL 0 · 경고 1 · 예외 0",
   "dispatch-partial": "검사: FAIL 0 · 경고 3 · 예외 0",
   "dispatch-partial-checking": "검사: FAIL 0 · 경고 3 · 예외 0",
+  "dispatch-list-error": "검사: FAIL 0 · 경고 3 · 예외 0",
   "dispatch-search-empty": "검사: FAIL 0 · 경고 3 · 예외 0",
   "dispatch-partial-search": "검사: FAIL 0 · 경고 3 · 예외 0"
  }
