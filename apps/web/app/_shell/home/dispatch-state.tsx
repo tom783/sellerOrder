@@ -10,9 +10,10 @@ import { useHomeSelection } from "./selection-state.tsx";
 
 export type DispatchPage = z.infer<typeof homeDispatchPageSchema>;
 type Place = { home: boolean; homeFilter: string | null; productId: string | null; unrelated: boolean };
-type State = { batchId: string | null; open: Record<string, boolean>; confirmed: DispatchPage | null; seen: { query: string; page: IndexPage } | null };
-const empty: State = { batchId: null, open: {}, confirmed: null, seen: null };
-type Store = State & { selectBatch: (id: string) => void; setOpen: (key: string, open: boolean) => void; confirm: (page: DispatchPage) => void; remember: (query: string, page: IndexPage) => void };
+/** confirmed와 seen은 마지막으로 읽은 요약과 목록, nothing은 발주 요약에서 읽은 줄이 하나도 없던 홈 기준이다. */
+type State = { batchId: string | null; open: Record<string, boolean>; confirmed: DispatchPage | null; seen: { query: string; page: IndexPage } | null; nothing: string | null };
+const empty: State = { batchId: null, open: {}, confirmed: null, seen: null, nothing: null };
+type Store = State & { selectBatch: (id: string) => void; setOpen: (key: string, open: boolean) => void; confirm: (page: DispatchPage) => void; remember: (query: string, page: IndexPage) => void; foundNothing: (snapshot: string) => void };
 const DispatchContext = createContext<Store | null>(null);
 
 /** 발주 요약의 화면 상태(T277-232). 상품이나 다른 칸을 보고 와도 남고 홈을 떠나면 처음으로 돌아간다. */
@@ -31,8 +32,9 @@ export function DispatchStateProvider({ children }: { children: ReactNode }) {
   const setOpen = useCallback((key: string, open: boolean) => setState(value => ({ ...value, open: { ...value.open, [key]: open } })), []);
   const confirm = useCallback((page: DispatchPage) => setState(value => value.confirmed === page ? value : { ...value, confirmed: page }), []);
   const remember = useCallback((query: string, page: IndexPage) => setState(value => value.seen?.page === page && value.seen.query === query ? value : { ...value, seen: { query, page } }), []);
+  const foundNothing = useCallback((snapshot: string) => setState(value => value.nothing === snapshot ? value : { ...value, nothing: snapshot }), []);
   const selectBatch = (id: string) => { clearUnrelated(); setState(value => ({ ...value, batchId: id, open: { ...value.open, [id]: true } })); };
-  return <DispatchContext.Provider value={{ ...state, selectBatch, setOpen, confirm, remember }}>{children}</DispatchContext.Provider>;
+  return <DispatchContext.Provider value={{ ...state, selectBatch, setOpen, confirm, remember, foundNothing }}>{children}</DispatchContext.Provider>;
 }
 export function useDispatchState() {
   const context = useContext(DispatchContext);
@@ -40,18 +42,16 @@ export function useDispatchState() {
   return context;
 }
 
-/** 요약 띠의 보낼 발주 칸과 같은 판정으로, 목록과 요약을 확인 중이나 확인 못 함으로 바꿀지 정한다(R385). null이면 읽은 것을 보인다. */
-export function pendingCheck(home: ReadState<HomeSummary>): "checking" | "failed" | null {
-  // 로그인이나 권한이 없을 때는 다시 확인해도 소용없으므로 그 까닭을 그대로 보인다.
+/**
+ * 요약 띠의 보낼 발주 칸과 같은 판정(R385). null이면 다 확인했거나, 로그인·권한처럼 다시 확인해도 소용없는 오류라 그 까닭을 그대로 보인다.
+ * "old"는 taskCheckState를 주지 않는 옛 응답이다. 띠처럼 "확인 중"이지만 정말 확인하고 있는지 알 수 없어, 나머지를 확인하고 있다고 말하지 않는다.
+ */
+export function pendingCheck(home: ReadState<HomeSummary>): "checking" | "failed" | "old" | null {
   if (home.status === "error" && !home.error.retryable) return null;
   const metrics = home.status === "ready" ? homeMetrics(home.data) : unreadMetrics(home.status === "loading" ? "checking" : "failed");
   const { status } = metrics.find(metric => metric.filter === "today_dispatch")!;
-  // taskCheckState를 주지 않는 옛 응답은 확인 중인지 일부만 읽고 끝났는지 알 수 없어, 읽은 줄을 가리지 않는다.
-  if (status === "known" || home.status === "ready" && !home.data.taskCheckState) return null;
-  return status;
+  return status === "known" ? null : home.status === "ready" && !home.data.taskCheckState ? "old" : status;
 }
-/** 읽은 줄이 없고 다 읽었는지도 모르는 발주. 없다고 말하지 않고 빈 줄로 둔다. */
-export const nothingYet = (page: DispatchPage) => page.items.length === 0 && page.pendingDispatch.pendingBatchCount === null;
 
 const watchOnline = (notify: () => void) => { for (const name of ["online", "offline"]) window.addEventListener(name, notify); return () => { for (const name of ["online", "offline"]) window.removeEventListener(name, notify); }; };
 /** 기기의 인터넷이 끊긴 것을 아는지. */

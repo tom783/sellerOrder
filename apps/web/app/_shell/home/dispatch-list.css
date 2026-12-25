@@ -12,8 +12,12 @@
 .dispatch-index-group li > .dispatch-row:not([aria-current]):active { background: var(--color-bg-row-pressed); }
 .dispatch-none { padding: 0 var(--space-row-inner); }
 .dispatch-none p, .dispatch-index-note { margin-top: var(--space-related); color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
+.dispatch-index .dispatch-partial { margin: 18px 0 var(--space-tight); padding: 0 var(--space-row-inner); }
+.dispatch-index .dispatch-partial-checking { margin: var(--space-tight) 0 var(--space-group-detail); color: var(--color-text-secondary); }
+.dispatch-index .dispatch-partial-time { margin-top: calc(18px + var(--space-tight)); color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
+.dispatch-index-group + .dispatch-index-skeleton { margin-top: var(--space-section); }
 .dispatch-index .search-empty { padding: 0 var(--space-row-inner); }
-.dispatch-unchecked + .search-empty { margin-top: var(--space-section); }
+:is(.dispatch-unchecked, .dispatch-partial) + .search-empty { margin-top: var(--space-section); }
 .search-empty + .dispatch-index-skeleton { margin-top: var(--space-group); }
 .dispatch-index-note { margin: 0 0 var(--space-group); padding: 0 var(--space-row-inner); }
 .dispatch-index > .dispatch-index-note { margin: var(--space-group) var(--space-group) 0; }
@@ -39,6 +43,9 @@
   .dispatch-summary + .dispatch-index { margin-top: var(--space-stack); }
   .dispatch-recheck { min-height: var(--size-control-button-mobile); }
   .dispatch-unchecked { margin-top: 0; }
+  .dispatch-index .dispatch-partial { margin: 0 0 var(--space-group); }
+  .dispatch-index .dispatch-partial .dispatch-recheck { margin-top: var(--space-group-mobile); }
+  .dispatch-index .dispatch-partial-time { margin-top: var(--space-group); }
   .dispatch-unchecked p { margin-top: var(--space-group-mobile); }
   .dispatch-unchecked .dispatch-recheck { margin-top: var(--space-group-mobile); }
   .work-surface:has(.dispatch-index) > .work-area { margin-top: var(--space-stack); padding-inline: var(--space-group-detail); border-top: 0; }

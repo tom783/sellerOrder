@@ -6,7 +6,7 @@
 .dispatch-summary > header > :first-child:focus { outline: none; }
 .dispatch-time { white-space: nowrap; }
 .dispatch-title { margin-top: var(--space-group); color: var(--color-text-primary); }
-.dispatch-stale { margin-top: var(--space-group); }
+.dispatch-stale, .dispatch-summary > .dispatch-partial { margin-top: var(--space-group); }
 .dispatch-group { margin-top: var(--space-section); }
 .dispatch-title + .dispatch-group { margin-top: var(--space-group); }
 .dispatch-group h3 { margin: 0; font-size: var(--typography-label-strong-font-size); font-weight: var(--typography-label-strong-font-weight); line-height: var(--typography-label-strong-line-height); }
@@ -50,8 +50,8 @@
 
 @media (width < 960px) {
   .dispatch-title, .dispatch-group, .dispatch-title + .dispatch-group, .dispatch-skeleton { margin-top: var(--space-group-detail); }
-  .dispatch-stale { margin-top: var(--space-stack); }
-  .dispatch-stale > button { justify-content: center; width: 100%; margin-top: var(--space-group-mobile); }
+  .dispatch-stale, .dispatch-summary > .dispatch-partial { margin-top: var(--space-stack); }
+  :is(.dispatch-stale, .dispatch-summary > .dispatch-partial, .product-dispatch > .dispatch-partial) > button { justify-content: center; width: 100%; margin-top: var(--space-group-mobile); }
   /* 할 일에서 연 요약도 카드와 같은 안쪽 여백을 쓴다. */
   .work-content > .dispatch-summary { margin-inline: calc(-1 * var(--space-box-inner)); padding-inline: var(--space-group-detail); }
   .dispatch-sheet { margin-top: var(--space-tight); padding-block: 0 var(--space-stack); }

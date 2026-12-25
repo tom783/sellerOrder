@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { startSmokeWeb } from "../../../../apps/web/smoke-server.ts";
-import { allSent, counts, dispatchApi, file, overdue, today, unknownCounts } from "../../../../tests/e2e/dispatch-fixture.ts";
+import { allSent, counts, dispatchApi, file, nothingRead, overdue, productDispatches, today, unknownCounts } from "../../../../tests/e2e/dispatch-fixture.ts";
 import { problem } from "../../../../tests/e2e/fixtures.ts";
 
 const [label, output] = process.argv.slice(2);
@@ -33,14 +33,17 @@ const scenes = [
   ["dispatch", today_dispatch, {}, all, page => click(page, "button", /^여수예시수산/)],
   ["dispatch-product", `${today_dispatch}&product=product-6`, {}, all],
   ["dispatch-sent", today_dispatch, allSent, all, page => click(page, "button", /^오늘 보낸 발주/)],
-  ["dispatch-checking", today_dispatch, { check: "checking", counts: unknownCounts }, two],
-  ["dispatch-failed", today_dispatch, { check: "failed", counts: unknownCounts }, two],
+  ["dispatch-checking", today_dispatch, { ...nothingRead, check: "checking" }, two],
+  ["dispatch-failed", today_dispatch, { ...nothingRead, check: "failed" }, two],
   ["dispatch-first-read", today_dispatch, { dispatches: "wait" }, two],
   ["dispatch-stale", today_dispatch, {}, two, async (page, scene) => { scene.dispatches = "fail"; await away(page); }],
   ["dispatch-stale-home", today_dispatch, {}, two, async (page, scene) => { scene.home = "fail"; await page.route("**/v1/home/dispatches?*", route => route.fulfill({ status: 410, json: problem("CURSOR_EXPIRED", 410) }), { times: 1 }); await away(page); }],
   ["dispatch-search-empty", today_dispatch, {}, two, page => look(page, "수박")],
-  ["dispatch-partial", today_dispatch, { check: "complete", listCoverage: "partial" }, two],
-  ["dispatch-partial-search", today_dispatch, { check: "complete", listCoverage: "partial" }, two, page => look(page, "수박")],
+  ["dispatch-partial", today_dispatch, { check: "failed", counts: unknownCounts }, two],
+  ["dispatch-partial-checking", today_dispatch, { check: "checking", counts: unknownCounts }, two],
+  ["dispatch-partial-search", today_dispatch, { check: "failed", counts: unknownCounts }, two, page => look(page, "수박")],
+  ["dispatch-partial-list", today_dispatch, { check: "complete", listCoverage: "partial" }, two],
+  ["dispatch-product-partial", `${today_dispatch}&product=product-6`, { product: index => ({ ...productDispatches(index), coverage: "partial" }) }, two],
   ["task-row", "/", { tasks: true }, two, async page => { await page.getByRole("link", { name: /^여수예시수산/ }).click(); }],
   ["products", "/products", {}, all], ["product-detail", "/products/product-1", {}, all],
 ];
@@ -53,7 +56,7 @@ try {
   await Promise.all(Array.from({ length: 6 }, async () => { for (let job; (job = jobs.shift());) {
     const { name, path, patch: { tasks: rows, ...patch }, width, act, shot } = job;
     // 넓은 폭은 칸 안이 따로 넘어가므로 요약 끝까지 보이게 창을 높인다.
-    const page = await browser.newPage({ viewport: { width, height: width < 960 ? 844 : ["dispatch", "dispatch-sent", "dispatch-stale", "task-row"].includes(name) ? 1500 : 840 } });
+    const page = await browser.newPage({ viewport: { width, height: width < 960 ? 844 : ["dispatch", "dispatch-sent", "dispatch-stale", "dispatch-partial", "dispatch-partial-checking", "task-row"].includes(name) ? 1500 : 840 } });
     page.on("pageerror", error => errors.push(`${name} ${width}: ${error}`));
     const scene = await dispatchApi(page, patch);
     if (rows) await page.route("**/v1/home/tasks?*", route => { const query = new URL(route.request().url()).searchParams; return query.get("view") === "rows" ? route.fulfill({ json: { ...tasks, snapshot: query.get("homeSnapshot") } }) : route.fallback(); });
@@ -63,6 +66,7 @@ try {
     if (act) { await act(page, scene); await page.waitForLoadState("networkidle"); }
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(400); // 펼침 움직임이 끝난 뒤 찍는다.
+    await page.evaluate(() => window.scrollTo(0, 0));
     observations.push({ name, width, ...await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth,
       overflow: [...document.querySelectorAll(".work-surface, .work-list, .work-area, .dispatch-summary, .dispatch-index, .dispatch-skeleton > div, .dispatch-index-skeleton > div, .search-empty, .product-dispatch")].filter(el => el.scrollWidth > el.clientWidth).map(el => el.className) })) });
     if (shot) await page.screenshot({ path: join(output, `${name}-${width}.png`), fullPage: width < 960 && !name.startsWith("product") });

@@ -229,7 +229,7 @@ test("일부만 확인한 발주는 확인한 줄을 그대로 보인다", async
   await openSent(page);
   await expect(dispatchLines(page)).toHaveCount(2);
   await expect(dispatchSummary(page).getByRole("heading", { level: 2 })).toHaveText("보낼 발주 확인 중");
-  await expect(page.getByRole("region", { name: "상품 목록", exact: true })).toContainText("할 일을 다 확인하지 못했어요");
+  await expect(page.getByRole("region", { name: "상품 목록", exact: true })).toContainText("발주를 다 확인하지 못했어요");
 });
 
 test("보낼 발주를 고른 채 다시 읽어 값을 모르게 돼도 고른 칸과 초점이 남고 나머지 세 칸으로 나간다", async ({ page }) => {

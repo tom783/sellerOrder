@@ -5,6 +5,7 @@
 .product-dispatch-head { display: flex; align-items: center; gap: var(--space-row-inner); margin: var(--space-stack) 0 var(--space-group-detail); }
 .product-dispatch-head h1 { margin: 0; }
 .product-dispatch-head img { flex: 0 0 var(--size-photo-detail); width: var(--size-photo-detail); height: var(--size-photo-detail); border-radius: var(--radius-control); object-fit: cover; }
+.product-dispatch > .dispatch-partial { margin-bottom: var(--space-group-detail); color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
 .product-dispatch dl { margin: 0; }
 .product-dispatch dl > div { display: flex; align-items: center; gap: var(--space-row-inner); min-height: var(--size-row-detail); padding-block: var(--space-related); border-bottom: var(--border-width-default) solid var(--border-color-subtle); }
 .product-dispatch dt { flex: 0 0 124px; color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }

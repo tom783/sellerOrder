@@ -78,3 +78,5 @@ export async function dispatchApi(page: Page, patch: Partial<Scene> = {}): Promi
   return scene;
 }
 export const allSent: Partial<Scene> = { counts: { ...counts, pendingBatchCount: 0, pendingOrderCount: 0, overdueBatchCount: 0, sendButtonBatchCount: 0 }, rows: [...sent, ...automatic, ...future], products: dispatchProducts.slice(5) };
+/** 이번에 읽은 발주가 하나도 없는 장면. */
+export const nothingRead: Partial<Scene> = { counts: unknownCounts, rows: [], products: [] };

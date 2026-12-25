@@ -9,6 +9,7 @@ import { workHref } from "../navigation.ts";
 import { ReadStatus } from "../read-status.tsx";
 import { useApiRead } from "../use-api-read.ts";
 import { useWorkData } from "../work-data.tsx";
+import { DispatchPartial } from "./dispatch-partial.tsx";
 import { useStacked } from "./dispatch-state.tsx";
 import { dayTime } from "./dispatch-time.ts";
 
@@ -59,8 +60,8 @@ function Dispatches({ productId, name, items, complete }: { productId: string; n
   const options = [...new Set(items.map(optionKey))].map(key => ({ key, rows: items.filter(item => optionKey(item) === key) }));
   return <>
     <header className="product-dispatch-head">{product?.thumbnailUrl && <img src={product.thumbnailUrl} alt="" />}<h1>{name}</h1></header>
-    {!complete && <p role="status">일부 발주를 확인하지 못했어요.</p>}
-    {items.length === 0 && <p>{complete ? "보낼 발주와 오늘 보낸 발주가 없어요." : "확인된 발주 내역이 없어요."}</p>}
+    {!complete && <DispatchPartial />}
+    {complete && items.length === 0 && <p>보낼 발주와 오늘 보낸 발주가 없어요</p>}
     <dl>
       {options.map(({ key, rows }) => <Fragment key={key}>
         <div><dt>판매 옵션</dt><dd>{rows[0]!.salesOptionName || "옵션 이름 없음"}</dd></div>

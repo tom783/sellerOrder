@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { allRows, allSent, automatic, counts, dispatchApi, dispatchProducts, file, future, overdue, productDispatches, row, sent, today, unknownCounts } from "./dispatch-fixture.ts";
+import { allRows, allSent, automatic, counts, dispatchApi, dispatchProducts, file, future, nothingRead, overdue, productDispatches, row, sent, today, unknownCounts } from "./dispatch-fixture.ts";
 import { problem } from "./fixtures.ts";
 
 const path = "/?homeFilter=today_dispatch";
@@ -217,13 +217,69 @@ test("기준이 다른 응답·권한 없음·처음부터 실패는 발주로 �
   await expect(summary(page).getByRole("heading")).toHaveCount(0);
 });
 
-test("일부만 확인했으면 장 수를 단정하지 않고 읽은 발주만 보인다", async ({ page }) => {
-  await dispatchApi(page, { counts: unknownCounts }); await page.goto(path);
-  await expect(summary(page).getByRole("heading", { level: 2 })).toHaveText("보낼 발주 확인 중");
-  await expect(summary(page).getByRole("heading", { level: 3 }).last()).toHaveText("오늘 보낸 발주");
-  await expect(list(page)).toContainText("할 일을 다 확인하지 못했어요");
-  await expect(list(page).getByRole("button", { name: "다시 확인하기", exact: true })).toBeVisible();
-});
+const partialText = "발주를 다 확인하지 못했어요", checkingText = "확인한 발주부터 보여 드려요. 나머지는 확인하고 있어요";
+for (const viewport of [{ width: 1440, height: 900 }, phone]) {
+  test(`보낼 발주를 일부만 읽었으면 읽은 줄과 다 확인하지 못했다는 말을 함께 보이고 다시 확인하면 회복한다(${viewport.width})`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    const scene = await dispatchApi(page, { check: "failed", counts: unknownCounts }), title = summary(page).getByRole("heading", { level: 2 });
+    await page.goto("/"); await cell(page).click();
+    await expect(page.locator(".metric-grid").getByRole("region", { name: "보낼 발주", exact: true }).locator(".metric-quantity")).toHaveText("확인 못 함");
+    await expect(title).toHaveText("보낼 발주 확인 못 함");
+    await expect(list(page).getByRole("heading", { level: 2 })).toHaveText(partialText);
+    await expect(list(page).locator(".dispatch-partial-time")).toHaveText("오늘 14:20에 확인");
+    await expect(list(page).getByRole("link")).toHaveCount(9);
+    await expect(summary(page).locator(".dispatch-sheet")).toHaveCount(7);
+    // 수를 모르면 접힌 묶음 이름에도 적지 않고, 휴대폰에서는 접지 않는다.
+    await expect(summary(page).getByRole("heading", { level: 3 })).toHaveText(["밀린 발주", "오늘 보낼 발주", "저절로 나갈 발주", "내일 이후", "오늘 보낸 발주"]);
+    await expect(summary(page).locator(".dispatch-fold")).toHaveCount(viewport === phone ? 0 : 1);
+    if (viewport === phone) await expect(summary(page).locator(".dispatch-sent")).toHaveCount(3);
+    await expect(page.locator(".work-surface")).not.toContainText(/\d장|모두 보냈|발주가 없어요|확인 중|보낼 발주를 확인하지 못했/);
+    // 다시 확인하는 동안에도, 일부만 확인된 동안에도 읽은 줄은 그대로다.
+    scene.check = "checking"; scene.snapshot = "next-snapshot";
+    await summary(page).locator(".dispatch-partial").getByRole("button", { name: "다시 확인하기", exact: true }).click();
+    await expect(title).toHaveText("보낼 발주 확인 중");
+    await expect(list(page).getByRole("link")).toHaveCount(9);
+    await page.reload();
+    for (const place of [list(page), summary(page)]) { await expect(place.locator(".dispatch-partial")).toHaveText(checkingText); await expect(place.getByRole("button", { name: "다시 확인하기" })).toHaveCount(0); }
+    await expect(title).toHaveText("보낼 발주 확인 중");
+    await expect(list(page).getByRole("link")).toHaveCount(9);
+    await expect(page.locator(".work-surface")).not.toContainText(/\d장|모두 보냈|발주가 없어요|못했어요/);
+    scene.check = "failed"; await page.reload();
+    scene.check = "complete"; scene.counts = counts; scene.snapshot = "last-snapshot";
+    await list(page).getByRole("button", { name: "다시 확인하기", exact: true }).click();
+    await expect(title).toHaveText("보낼 발주 3장");
+    await expect(page.locator(".dispatch-partial")).toHaveCount(0);
+  });
+
+  test(`목록과 요약 가운데 하나만 읽었어도 읽은 것을 보이고 없다고 말하지 않는다(${viewport.width})`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    const scene = await dispatchApi(page, { ...nothingRead, rows: allRows, check: "failed" }); await page.goto(path);
+    await expect(summary(page).locator(".dispatch-sheet")).toHaveCount(7);
+    await expect(list(page).getByRole("heading", { level: 2 })).toHaveText(partialText);
+    await expect(list(page).getByRole("link")).toHaveCount(0);
+    await expect(page.locator(".work-surface")).not.toContainText(/발주가 없어요|모두 보냈|보낼 발주를 확인하지 못했/);
+    scene.rows = []; scene.products = dispatchProducts; await page.reload();
+    await expect(list(page).getByRole("link")).toHaveCount(9);
+    await expect(summary(page).getByRole("heading", { level: 2 })).toHaveText("보낼 발주 확인 못 함");
+    await expect(summary(page).locator(".dispatch-partial")).toContainText(partialText);
+    await expect(page.locator(".work-surface")).not.toContainText(/발주가 없어요|모두 보냈|보낼 발주를 확인하지 못했/);
+    // 발주 요약을 읽지 못해도 목록에서 읽은 줄은 남는다.
+    scene.rows = allRows; scene.dispatches = "fail"; await page.reload();
+    await expect(list(page).getByRole("link")).toHaveCount(9);
+    await expect(summary(page).getByRole("heading", { level: 2 })).toHaveText("보낼 발주 확인 못 함");
+  });
+
+  test(`확인 못 함이어도 응답을 읽기 전에는 실패 화면을 먼저 보이지 않는다(${viewport.width})`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    const scene = await dispatchApi(page, { ...nothingRead, check: "failed", dispatches: "wait" }); await page.goto(path);
+    await expect(page.locator(".metric-unknown").first()).toHaveText("확인 못 함");
+    await expect(list(page).locator(".dispatch-index-skeleton")).toBeVisible();
+    await expect(page.locator(".work-surface")).not.toContainText(/못했어요|없어요/);
+    scene.dispatches = undefined; await page.reload();
+    await expect(list(page).getByRole("alert")).toContainText("보낼 발주를 확인하지 못했어요");
+    await expect(summary(page)).toHaveCount(0);
+  });
+}
 
 test("찾는 상품이 없으면 요약은 그대로 두고 까닭과 검색어 지우기를 보인다", async ({ page }) => {
   const scene = await dispatchApi(page); await page.goto(path);
@@ -239,7 +295,7 @@ test("찾는 상품이 없으면 요약은 그대로 두고 까닭과 검색어 
   await expect(input).toHaveValue(""); await expect(input).toBeFocused();
   // 확인하지 못한 동안에도 걸린 검색어를 말하고 지울 수 있다.
   await input.fill("수박"); await input.press("Enter");
-  scene.counts = unknownCounts; scene.check = "failed"; await page.reload();
+  Object.assign(scene, nothingRead, { check: "failed" }); await page.reload();
   await input.fill("수박"); await input.press("Enter");
   await expect(list(page).getByRole("alert")).toContainText("보낼 발주를 확인하지 못했어요");
   await expect(list(page)).toContainText("확인한 할 일에는 “수박”에 맞는 상품이 없어요");
@@ -261,7 +317,7 @@ for (const [name, patch] of [["요약은 읽고 상품 목록만 일부일 때",
     for (const [query, links] of [["", 9], ["한라봉", 1], ["수박", 0]] as const) {
       if (query) { await input.fill(query); await input.press("Enter"); }
       await expect(list(page).getByRole("link")).toHaveCount(links);
-      await expect(list(page)).toContainText("할 일을 다 확인하지 못했어요");
+      await expect(list(page)).toContainText(partialText);
       await expect(list(page).getByRole("button", { name: "다시 확인하기", exact: true })).toBeVisible();
     }
     await expect(list(page)).toContainText("확인한 할 일에는 “수박”에 맞는 상품이 없어요");
@@ -312,20 +368,26 @@ test("요약 띠·상품 목록·발주 요약은 같은 응답에서 같은 상
     await expect(band).toHaveText("3장"); await expect(title).toHaveText("보낼 발주 3장"); await expect(list(page).getByRole("link")).toHaveCount(9);
   }
   // 확인 중과, 확인 상태가 없는 옛 응답에서 읽은 줄이 없을 때.
-  for (const patch of [{ check: "checking" as const }, { rows: [], products: [] as unknown as typeof scene.products }]) {
+  for (const patch of [{ ...nothingRead, check: "checking" as const }, nothingRead]) {
     await show(patch);
     await expect(band).toHaveText("확인 중"); await expect(page.locator(skeletons)).toHaveCount(2); await expect(title).toHaveCount(0);
     await expect(page.locator(".work-surface")).not.toContainText(/없어요|못했어요/);
   }
-  for (const patch of [{ check: "failed" as const }, { check: "complete" as const }, { home: "fail" as const }]) {
+  for (const patch of [{ ...nothingRead, check: "failed" as const }, { ...nothingRead, check: "complete" as const }, { home: "fail" as const }]) {
     await show(patch);
     await expect(band).toHaveText("확인 못 함"); await expect(list(page).getByRole("alert")).toContainText("보낼 발주를 확인하지 못했어요");
     await expect(summary(page)).toHaveCount(0); await expect(page.locator(skeletons)).toHaveCount(0);
     await expect(page.locator(".work-surface")).not.toContainText("확인 중");
   }
+  // 일부만 읽었으면 띠는 그대로 확인 못 함이나 확인 중이고, 읽은 줄은 가리지 않는다(R389).
+  for (const [check, text] of [["failed", "확인 못 함"], ["complete", "확인 못 함"], ["checking", "확인 중"]] as const) {
+    await show({ check });
+    await expect(band).toHaveText(text); await expect(title).toHaveText(`보낼 발주 ${text}`); await expect(list(page).getByRole("link")).toHaveCount(9);
+  }
   // 옛 응답에서 읽은 줄이 있으면 띠는 확인 중이고 읽은 줄을 가리지 않는다.
   await show({});
   await expect(band).toHaveText("확인 중"); await expect(title).toHaveText("보낼 발주 확인 중"); await expect(list(page).getByRole("link")).toHaveCount(9);
+  for (const place of [list(page), summary(page)]) { await expect(place.locator(".dispatch-partial")).toContainText(partialText); await expect(place.getByRole("button", { name: "다시 확인하기", exact: true })).toBeVisible(); }
 });
 
 for (const viewport of [{ width: 1440, height: 900 }, phone]) test(`한 번 읽은 뒤 홈 요약을 읽지 못해도 발주 요약이 남고 다시 확인하면 회복한다(${viewport.width})`, async ({ page }) => {
@@ -348,7 +410,7 @@ for (const viewport of [{ width: 1440, height: 900 }, phone]) test(`한 번 읽�
   // 일부만 읽은 내용을 다시 읽지 못했으면 확인하는 중이라고 하지 않는다.
   scene.home = "fail"; await expire();
   await expect(summary(page).getByRole("alert")).toContainText("에 확인한 내용이에요");
-  await expect(title).toHaveCount(0);
+  await expect(title).toHaveText("보낼 발주 확인 못 함");
   await expect(summary(page)).not.toContainText("보낼 발주 확인 중");
 });
 
@@ -357,21 +419,21 @@ const cell = (page: Page) => page.getByRole("button", { name: "보낼 발주로 
 for (const viewport of [{ width: 1440, height: 900 }, phone]) {
   test(`보낼 발주를 확인하는 중이면 목록과 요약에 빈 줄만 보인다(${viewport.width})`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    const scene = await dispatchApi(page, { check: "checking", counts: unknownCounts }); await page.goto("/"); await cell(page).click();
+    const scene = await dispatchApi(page, { ...nothingRead, check: "checking" }); await page.goto("/"); await cell(page).click();
     await expect(list(page).locator(".dispatch-index-skeleton > div")).toHaveCount(8);
     await expect(summary(page)).toHaveText("발주 요약");
     await expect(summary(page).locator(".dispatch-skeleton > div")).toHaveCount(3);
     await expect(list(page).getByRole("link")).toHaveCount(0);
     await expect(page.locator(".work-surface")).not.toContainText(/0장|모두 보냈|발주가 없어요|확인하지 못했/);
     // 할 일은 확인 중이어도 보낼 발주를 먼저 확인했으면 그대로 보인다.
-    scene.counts = counts; await page.reload();
+    Object.assign(scene, { counts, rows: allRows, products: dispatchProducts }); await page.reload();
     await expect(summary(page).getByRole("heading", { level: 2 })).toHaveText("보낼 발주 3장");
     await expect(list(page).getByRole("link")).toHaveCount(9);
   });
 
   test(`보낼 발주를 확인하지 못했으면 요약을 숨기고 다시 확인하면 회복한다(${viewport.width})`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    const scene = await dispatchApi(page, { check: "failed", counts: unknownCounts }); await page.goto("/"); await cell(page).click();
+    const scene = await dispatchApi(page, { ...nothingRead, check: "failed" }); await page.goto("/"); await cell(page).click();
     const alert = list(page).getByRole("alert");
     for (const check of ["failed", "complete"] as const) {
       scene.check = check; if (check === "complete") await page.reload();
@@ -381,7 +443,7 @@ for (const viewport of [{ width: 1440, height: 900 }, phone]) {
       await expect(page.locator(".work-surface")).not.toContainText(/0장|모두 보냈|발주가 없어요/);
       await expect(list(page).getByRole("link")).toHaveCount(0);
     }
-    scene.counts = counts; scene.snapshot = "next-snapshot";
+    Object.assign(scene, { counts, rows: allRows, products: dispatchProducts, snapshot: "next-snapshot" });
     await alert.getByRole("button", { name: "다시 확인하기", exact: true }).click();
     await expect(summary(page).getByRole("heading", { level: 2 })).toHaveText("보낼 발주 3장");
     await expect(list(page).getByRole("link")).toHaveCount(9);
@@ -394,7 +456,7 @@ for (const viewport of [{ width: 1440, height: 900 }, phone]) {
     await expect(list(page).getByRole("link")).toHaveCount(9);
     await expect(summary(page).getByRole("heading", { level: 2 })).toHaveText("보낼 발주 3장");
     // 기준이 만료되면 홈을 다시 읽는다. 그 길로 확인 못 함을 만든다.
-    scene.check = "failed"; scene.counts = unknownCounts; scene.snapshot = "next-snapshot";
+    Object.assign(scene, nothingRead, { check: "failed", snapshot: "next-snapshot" });
     await page.route("**/v1/home/dispatches?*", route => route.fulfill({ status: 410, json: problem("CURSOR_EXPIRED", 410) }), { times: 1 });
     await page.getByRole("button", { name: "남은 할 일로 상품 거르기", exact: true }).click(); await cell(page).click();
     await expect(summary(page).getByRole("alert")).toHaveText("14:20에 확인한 내용이에요다시 확인하기");
