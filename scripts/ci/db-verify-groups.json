@@ -254,6 +254,14 @@
     [
       "node",
       "scripts/verify-send-result-concurrency.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-claim-followup.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-claim-followup-concurrency.ts"
     ]
   ]
 }

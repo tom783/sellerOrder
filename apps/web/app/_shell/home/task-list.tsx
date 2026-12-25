@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { z } from "zod";
 import type { ReadFailure } from "../api.ts";
-import { homeTaskRowPageSchema, sameHomeSnapshot, taskCheck, type HomeSummary, type TaskRow } from "../home-api.ts";
+import { homeTaskRowPageSchema, sameHomeSnapshot, staleZero, taskCheck, type HomeSummary, type TaskRow } from "../home-api.ts";
 import { IndexFrame, ProductIndexContent, productFrame, type ProductIndexProps } from "../product-index.tsx";
 import { ReadStatus } from "../read-status.tsx";
 import { usePagedRead } from "../use-paged-read.ts";
@@ -89,8 +89,10 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
   // 할 일을 다 읽었어도 보낼 발주를 확인하지 못했으면 보일 줄이 없을 때 할 일이 없다고 하지 않는다.
   const unsure = !any && basis !== null && basis.pendingDispatch.state !== "known";
   const partial = data !== null && (data.coverage !== "complete" || data.unsupported || unsure) && !checking;
-  // 할 일이 정말 0건인가. 검색 결과가 없거나 고른 칸만 빈 것은 할 일이 없는 것이 아니다(R393).
+  // 읽은 할 일이 0건인가. 검색 결과가 없거나 고른 칸만 빈 것은 할 일이 없는 것이 아니다(R393).
   const zero = basis !== null && !data?.unsupported && basis.pendingDispatch.state === "known" && basis.urgent.value === 0 && basis.remainingTodos.value === 0;
+  // 0건이지만 최근 값이 아니면 할 일이 없다고 하지 않고 다시 확인하게 한다(R439). 오른쪽은 0건인 날과 같다.
+  const stale = zero && staleZero(basis);
   // 이번에 확인한 할 일이 하나도 없다. 다른 칸이나 검색어에 가려진 할 일이 있을 수 있으면 하나도 없다고 하지 않는다.
   const blankPage = partial && data.coverage !== "complete" && !any && !data.hasMore && !unrelated && !homeFilter && !query && !data.unsupported && !data.dispatchFold?.foldedBatchCount && !basis?.pendingDispatch.pendingBatchCount;
   if (blankPage && !live) setKept(null);
@@ -108,12 +110,12 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
 
   if (old) return <IndexFrame {...productFrame(products)}><ProductIndexContent {...products} /></IndexFrame>;
 
-  const incomplete = checking || partial;
+  const incomplete = checking || partial || stale;
   const unrelatedSelected = unrelatedOpen && productId === null && batchId === null;
   const count = (group: typeof taskGroups[number][0]) => data!.groupCounts?.[group]?.value
     // 다 확인하기 전에는 다 읽은 묶음만 건수를 적는다. 보낼 발주는 홈 요약이 따로 확인한다.
     ?? (group === "pending_dispatch" && filter === "all" && !query ? summary?.pendingDispatch.pendingBatchCount ?? null : null);
-  const automatic = !homeFilter && !query && data?.coverage === "complete" && !data.unsupported ? basis?.automaticProductCount?.value : null;
+  const automatic = !homeFilter && !query && !stale && data?.coverage === "complete" && !data.unsupported ? basis?.automaticProductCount?.value : null;
   const unchecked = (error?: ReadFailure) => <TaskUnchecked error={error} dispatchKnown={summary?.pendingDispatch.state === "known"} onRetry={home.retry} />;
   return <IndexFrame label="할 일 표시줄" search={products.search} top={<div className="task-list-top">
     {missed !== null && <p className="task-list-checking" role="status">보던 할 일은 처리됐거나 없어졌어요</p>}
@@ -126,9 +128,9 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
       {home.notice && <p className="task-list-note" role="status">{home.notice}</p>}
       {!data ? failed ? unchecked(home.state.status === "error" ? home.state.error : read.state.status === "error" ? read.state.error : undefined)
         : <><Checking /><Skeleton rows={8} /></> : blankPage ? unchecked() : <>
-        {partial && <TaskRecheck time={confirmedLabel(data.asOf, now)} onRetry={home.retry} />}
-        {!any && !data.hasMore && (query ? <SearchEmpty incomplete={incomplete} /> : incomplete ? checking && <Checking />
-          : zero ? <AllClear summary={basis!}>{Boolean(automatic) && <Normal count={automatic!} />}</AllClear> : homeFilter && unrelated === 0 && <NoneHere filter={homeFilter} />)}
+        {(partial || stale) && <TaskRecheck time={partial ? confirmedLabel(data.asOf, now) : undefined} onRetry={home.retry} />}
+        {!any && !data.hasMore && (query ? <SearchEmpty incomplete={incomplete} /> : checking || partial ? checking && <Checking />
+          : zero ? <AllClear summary={basis!} stale={stale}>{Boolean(automatic) && <Normal count={automatic!} />}</AllClear> : homeFilter && unrelated === 0 && <NoneHere filter={homeFilter} />)}
         {taskGroups.map(([group, label, unit]) => {
           const items = rows.filter(row => row.group === group), fold = group === "pending_dispatch" ? data.dispatchFold : null, number = count(group);
           if (!items.length && !fold?.foldedBatchCount) return null;

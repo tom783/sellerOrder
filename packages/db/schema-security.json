@@ -179,6 +179,18 @@
     {
       "file": "20261227020100_send_start.sql",
       "sha256": "9817955c579854f0768d5a9f77eb24dd6ea6e7b99a3d17fd1747229f42be5176"
+    },
+    {
+      "file": "20261228010000_late_delivery.sql",
+      "sha256": "ebcfb9515e26ba3094519186421aad50383961fcf395c12f2feaf6084a309f94"
+    },
+    {
+      "file": "20261228020000_home_followup_facts.sql",
+      "sha256": "8b7388430fd9ed986cb3aab8188be9f1ab09811cdf31eccc3ade22e8a0897d5b"
+    },
+    {
+      "file": "20261228020100_home_followup_validate.sql",
+      "sha256": "167ab25fc49dfdc554befd87962fbfb3a9895e0b4fc1a87c421dd6f7c716352a"
     }
   ],
   "schema": [
@@ -2735,6 +2747,14 @@
     {
       "proname": "so_job_input_identity",
       "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_late_delivery_guard",
+      "prosecdef": true,
       "owner": "sellerorder_owner",
       "acl": [
         "sellerorder_owner=X/sellerorder_owner"

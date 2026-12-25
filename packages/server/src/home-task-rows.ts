@@ -1,12 +1,13 @@
 import { ApiError } from "./problem.ts";
 import { deadlineUrgentAt } from "./dispatch-calendar.ts";
+import { deadlineWhen, isDateOnly, selectBadge } from "./home-task-facts.ts";
 import { digest, scalarCompare } from "./read-request.ts";
 import type { S } from "./read-model.ts";
 
 type Group = Exclude<S["HomeTaskGroup"], "pending_dispatch">;
 type Filter = S["HomeTaskPage"]["filter"];
 type Product = { id: string; name: string; revenue: S["Money"] | null };
-export type HomeRowFact = { task: S["HomeTask"]; group: Group; unlinkedName?: string };
+export type HomeRowFact = { task: S["HomeTask"]; group: Group; unlinkedName?: string; supplier?: { id: string; name: string } };
 
 const groupRank: Record<Group, number> = { shipping_deadline: 0, stock_claim: 1, connection_inventory: 2, other: 3 };
 const normal = (value: string) => value.normalize("NFC").toLowerCase();
@@ -19,40 +20,67 @@ const productOrder = (a: Product, b: Product) => Number(a.revenue === null) - Nu
   || (a.revenue && b.revenue ? b.revenue.amount - a.revenue.amount : 0)
   || scalarCompare(a.name.normalize("NFC"), b.name.normalize("NFC")) || scalarCompare(a.id, b.id);
 
+const deadlineTime = (when: S["DispatchDeadline"] | null) => when === null ? Infinity : Date.parse(when.at ?? `${when.date}T23:59:59.999+09:00`);
+/**
+ * 공급처 줄끼리의 순서(R442·R444). 이름은 스냅샷에 고정돼 있지 않아 쓰지 않는다. 쪽을 넘기는 사이 이름이 바뀌면 줄이 빠지거나 겹친다.
+ * 발송 기한을 넘기는 발주는 발주 시각, 발주 시각이 없어 기다리는 주문은 그 뒤에 가장 이른 발송 기한 순이다. 비어 있으면 끝이고 같으면 할 일 ID다.
+ */
+function supplierOrder(a: S["HomeTaskRow"], b: S["HomeTaskRow"]) {
+  const rank = (row: S["HomeTaskRow"]) => row.supplierTask?.taskKind === "dispatch_time_missing" ? 1 : 0;
+  const time = (row: S["HomeTaskRow"]) => rank(row) ? deadlineTime(row.supplierTask?.earliestDeadline ?? null) : row.supplierTask?.scheduledAt ? Date.parse(row.supplierTask.scheduledAt) : Infinity;
+  const left = time(a), right = time(b);
+  return rank(a) - rank(b) || (left === right ? 0 : left - right) || scalarCompare(a.id, b.id);
+}
+/** 표시줄의 순서(API.md "홈 기본 목록 보강"의 "공유 일 대표" 문단). 모두 같은 스냅샷에 고정된 값이다. */
+export function homeRowOrder(a: S["HomeTaskRow"], b: S["HomeTaskRow"]) {
+  const suppliers = Number(a.kind === "supplier") - Number(b.kind === "supplier");
+  return groupRank[a.group as Group] - groupRank[b.group as Group] || Number(b.urgent) - Number(a.urgent) || suppliers
+    || (a.kind === "supplier" ? supplierOrder(a, b) : Number(a.sortRevenue === null) - Number(b.sortRevenue === null) || (a.sortRevenue && b.sortRevenue ? b.sortRevenue.amount - a.sortRevenue.amount : 0)
+      || scalarCompare(a.displayName.normalize("NFC"), b.displayName.normalize("NFC")) || scalarCompare(a.id, b.id));
+}
+
 /** Build the product-related part of the complete selected snapshot before pagination. */
 export function projectHomeTaskRows(snapshot: string, facts: readonly HomeRowFact[], products: readonly Product[], filter: Filter, search?: string) {
   const productById = new Map(products.map(product => [product.id, product]));
   const grouped = new Map<string, S["HomeTaskRow"]>();
-  const seenTasks = new Set<string>();
+  const seenTasks = new Set<string>(), members = new Map<S["HomeTaskRow"], S["HomeTask"][]>();
+  const start = (key: string, row: S["HomeTaskRow"], task: S["HomeTask"]) => { grouped.set(key, row); members.set(row, [task]); };
   const q = search ? normal(search.trim()) : "";
-  for (const { task, group, unlinkedName } of facts) {
+  for (const { task, group, unlinkedName, supplier } of facts) {
     if (seenTasks.has(task.id)) throw new ApiError("TEMPORARILY_UNAVAILABLE");
     seenTasks.add(task.id);
     if (task.relation === "unrelated" || filter !== "all" && task.urgent !== (filter === "urgent")) continue;
     if (task.relation === "unlinked_sale") {
       if (unlinkedName === undefined || task.target.kind !== "listing_connection" || !task.target.listingIdentity) throw new ApiError("TEMPORARILY_UNAVAILABLE");
       if (q && !normal(unlinkedName).includes(q)) continue;
-      grouped.set(`task:${task.id}`, { id: task.id, kind: "unlinked_sale", group, displayName: displaySaleName(unlinkedName),
+      start(`task:${task.id}`, { id: task.id, kind: "unlinked_sale", group, displayName: displaySaleName(unlinkedName),
         representativeProductId: null, productCount: 0, matchedProductName: null, taskCount: 1, urgent: task.urgent,
-        sortRevenue: null, taskId: task.id, target: task.target, processingAction: task.processingAction, optionName: task.target.listingIdentity.optionText });
+        sortRevenue: null, taskId: task.id, target: task.target, processingAction: task.processingAction, optionName: task.target.listingIdentity.optionText }, task);
       continue;
     }
     const ids = [...new Set(task.products.map(product => product.productId))];
     if (!ids.length) throw new ApiError("TEMPORARILY_UNAVAILABLE");
-    const members = ids.map(id => { const product = productById.get(id); if (!product) throw new ApiError("TEMPORARILY_UNAVAILABLE"); return product; }).sort(productOrder);
-    const representative = members[0]!, matched = q ? members.find(product => normal(product.name).includes(q)) : undefined;
+    const related = ids.map(id => { const product = productById.get(id); if (!product) throw new ApiError("TEMPORARILY_UNAVAILABLE"); return product; }).sort(productOrder);
+    const representative = related[0]!, matched = q ? related.find(product => normal(product.name).includes(q)) : undefined;
     if (q && !matched) continue;
-    const shared = members.length > 1, key = shared ? `task:${task.id}` : JSON.stringify([group, representative.id]);
+    // 발송 기한을 넘기는 발주는 상품 줄이 아니라 공급처 줄 하나다(API.md §21 "줄의 배지"). 배지 자리도 없다.
+    const late = task.taskKind === "dispatch_after_due" ? task.dispatchAttention : undefined;
+    if (late && supplier) {
+      grouped.set(`task:${task.id}`, { id: task.id, kind: "supplier", group, displayName: supplier.name, representativeProductId: null, productCount: related.length,
+        matchedProductName: matched?.name ?? null, taskCount: 1, urgent: task.urgent, sortRevenue: null, taskId: task.id, target: task.target, processingAction: task.processingAction,
+        supplierTask: { taskKind: "dispatch_after_due", supplierId: supplier.id, supplierName: supplier.name, orderCount: late.lateOrderCount, scheduledAt: late.scheduledAt, earliestDeadline: late.earliestDeadline } });
+      continue;
+    }
+    const shared = related.length > 1, key = shared ? `task:${task.id}` : JSON.stringify([group, representative.id]);
     const previous = grouped.get(key);
-    if (previous) { previous.taskCount++; previous.urgent ||= task.urgent; continue; }
-    grouped.set(key, { id: shared ? task.id : digest([snapshot, group, representative.id]).toString("hex"), kind: shared ? "shared" : "product", group,
-      displayName: representative.name, representativeProductId: representative.id, productCount: members.length,
+    if (previous) { previous.taskCount++; previous.urgent ||= task.urgent; members.get(previous)!.push(task); continue; }
+    start(key, { id: shared ? task.id : digest([snapshot, group, representative.id]).toString("hex"), kind: shared ? "shared" : "product", group,
+      displayName: representative.name, representativeProductId: representative.id, productCount: related.length,
       matchedProductName: matched && matched.id !== representative.id ? matched.name : null, taskCount: 1, urgent: task.urgent, sortRevenue: representative.revenue,
-      ...(shared ? { taskId: task.id, target: task.target, processingAction: task.processingAction } : {}) });
+      ...(shared ? { taskId: task.id, target: task.target, processingAction: task.processingAction } : {}) }, task);
   }
-  const rows = [...grouped.values()].sort((a, b) => groupRank[a.group as Group] - groupRank[b.group as Group] || Number(b.urgent) - Number(a.urgent)
-    || Number(a.sortRevenue === null) - Number(b.sortRevenue === null) || (a.sortRevenue && b.sortRevenue ? b.sortRevenue.amount - a.sortRevenue.amount : 0)
-    || scalarCompare(a.displayName.normalize("NFC"), b.displayName.normalize("NFC")) || scalarCompare(a.id, b.id));
+  for (const [row, tasks] of members) row.badge = selectBadge(row.group, tasks);
+  const rows = [...grouped.values()].sort(homeRowOrder);
   const counts: Partial<Record<Group, number>> = {};
   for (const row of rows) counts[row.group as Group] = (counts[row.group as Group] ?? 0) + row.taskCount;
   return { rows, counts };
@@ -73,15 +101,13 @@ export function dispatchAttention(scheduledAt: Date, earliestDeadline: Date | nu
   if (!Number.isSafeInteger(lateOrderCount) || lateOrderCount < 0 || !Number.isFinite(scheduledAt.getTime()) || !Number.isFinite(asOf.getTime())
     || earliestDeadline !== null && !Number.isFinite(earliestDeadline.getTime())
     || lateOrderCount > 0 && earliestDeadline === null || lateOrderCount === 0 && earliestDeadline !== null && earliestDeadline < scheduledAt) throw new ApiError("TEMPORARILY_UNAVAILABLE");
-  const local = earliestDeadline === null ? null : new Date(earliestDeadline.getTime() + 9 * 60 * 60_000).toISOString();
-  const dateOnly = local?.endsWith("T23:59:59.999Z") ?? false;
+  const dateOnly = earliestDeadline !== null && isDateOnly(earliestDeadline);
   const deadlineAt = earliestDeadline === null ? Infinity : deadlineUrgentAt(earliestDeadline, dateOnly).getTime();
   const scheduleAt = scheduledAt.getTime() - 30 * 60_000;
   const reason = lateOrderCount > 0 || deadlineAt <= asOf.getTime() ? "shipping_deadline" as const
     : scheduleAt <= asOf.getTime() ? "dispatch_schedule" as const : "none" as const;
   return { taskKind: lateOrderCount > 0 ? "dispatch_after_due" as const : null, scheduledAt: scheduledAt.toISOString(), urgentReason: reason,
-    earliestDeadline: reason === "shipping_deadline" && earliestDeadline && local ? { precision: dateOnly ? "date" as const : "datetime" as const,
-      date: local.slice(0, 10), at: dateOnly ? null : earliestDeadline.toISOString() } : null,
+    earliestDeadline: reason === "shipping_deadline" && earliestDeadline ? deadlineWhen(earliestDeadline, dateOnly) : null,
     lateOrderCount, canWait: false, urgentAgainAt: null };
 }
 
