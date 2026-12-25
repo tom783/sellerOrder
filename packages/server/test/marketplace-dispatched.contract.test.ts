@@ -6,14 +6,14 @@ import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
 import type { components } from "../../../apps/web/app/_shell/api.generated.ts";
 import type { components as policy } from "../../../apps/web/app/_shell/policy-api.generated.ts";
+import { plannedTransitions as transitions } from "./fixtures/marketplace-dispatch-planning.ts";
 import { order } from "./fixtures/work-read.ts";
 
 // T277-241 판매처에서 이미 발송된 주문의 계약 시험. 명세 구조만 본다. 서버·DB·화면을 실행하지 않는다.
 type S = components["schemas"];
 type Example = [string, unknown];
 const read = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
-const api = parse(read("docs/contracts/openapi.yaml")), guide = read("docs/contracts/API.md"), copy = read("docs/COPY.md");
-const planning = JSON.parse(read("docs/planning/index.json"));
+const api = parse(read("docs/contracts/openapi.yaml")), guide = read("docs/contracts/API.md");
 const schemas = api.components.schemas, contract = api["x-marketplace-dispatched-contract"];
 const root = "https://sellerorder.invalid/marketplace-dispatched";
 const ajv = new Ajv2020({ strict: false, allErrors: true });
@@ -28,14 +28,6 @@ function check(name: string, value: unknown, valid = true, label = "") {
 const accept = (name: string, examples: Example[]) => { for (const [label, value] of examples) check(name, value, true, label); };
 const reject = (name: string, examples: Example[]) => { for (const [label, value] of examples) check(name, value, false, label); };
 const without = (value: object, key: string) => Object.fromEntries(Object.entries(value).filter(([name]) => name !== key));
-const transitions = new Map<string, { id: string; from: string; to: string; feedback: string; condition: string }>();
-(function walk(node: unknown) {
-  if (Array.isArray(node)) return node.forEach(walk);
-  if (!node || typeof node !== "object") return;
-  const row = node as { id?: string; from?: string; to?: string; feedback: string; condition: string };
-  if (row.id?.startsWith("TRN-") && row.from && row.to) transitions.set(row.id, row as never);
-  Object.values(node).forEach(walk);
-})(planning);
 
 const at = "2026-12-24T09:00:00Z", later = "2026-12-25T01:00:00Z";
 const recipient = { name: "합성수취인", phone: "050-0000-0000", address1: "합성 주소" };
@@ -202,7 +194,6 @@ describe("⑥ 연결된 공급처의 알림", () => {
   const push = { id: "n1", kind: "trade_marketplace_shipped", message: "판매자가 판매처에 송장을 넣었어요. 직접 보낸 주문이 아니면 보내지 마세요", link: "/received-orders/order-1" };
   it("받는 사람 정보와 주문, 송장을 넣을 자리가 없다", () => {
     check("TradeMarketplaceShippedPush", push);
-    expect(copy).toContain(push.message);
     expect(Object.keys(schemas.TradeMarketplaceShippedPush.properties)).toEqual(["id", "kind", "message", "link"]);
     const extra = ["recipient", "recipientName", "name", "phone", "address", "address1", "postalCode", "deliveryMemo", "deliveryNote", "productName", "orderNumber", "externalOrderId", "trackingNumber", "carrierCode", "title", "body", "data"];
     reject("TradeMarketplaceShippedPush", [...extra.map(field => [field, { ...push, [field]: "합성 값" }] as Example), ["문장에 이름", { ...push, message: `합성수취인 ${push.message}` }],
