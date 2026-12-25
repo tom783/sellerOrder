@@ -34,7 +34,7 @@ h2 { font-size: var(--typography-title-font-size); font-weight: var(--typography
 .product-index-row[aria-current] .product-flags { color: var(--color-text-link); }
 .product-photo { display: flex; justify-content: center; align-items: center; width: 40px; height: 40px; flex-shrink: 0; border-radius: var(--radius-control); overflow: hidden; background: var(--color-bg-canvas); color: var(--color-icon-default); }
 .product-photo img { width: 100%; height: 100%; object-fit: cover; }
-.product-photo-detail { width: 154px; height: 154px; }
+.product-photo-detail { width: var(--size-photo-detail); height: var(--size-photo-detail); }
 .product-text { min-width: 0; display: flex; flex-direction: column; gap: var(--space-tight); }
 .product-text strong { font-size: var(--typography-item-font-size); font-weight: var(--typography-item-font-weight); line-height: var(--typography-item-line-height); letter-spacing: var(--typography-item-letter-spacing); }
 .product-text > span, .product-flags { color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
