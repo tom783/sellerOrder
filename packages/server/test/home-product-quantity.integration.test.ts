@@ -82,6 +82,8 @@ it("홈 snapshot의 상품주문 구성원은 유지되지만 동결 전 발주 
     await pg.setup.query("UPDATE po_lines SET quantity=2 WHERE batch_id=$1 AND order_item_id=$2", [batch, target]);
     const changed = await pg.setup.query("INSERT INTO suppliers(seller_id,name,kind,contact_ref,delivery_channel,send_mode,confirmation_due_rule) VALUES($1,'바뀐 합성 공급처','supplier','합성','manual','manual','기존 규칙') RETURNING id", [owner.sellerId]);
     await pg.setup.query("UPDATE purchase_orders SET supplier_id=$2 WHERE id=$1", [batch, changed.rows[0].id]);
+    // 이행의 공급처도 함께 바꾼다. 끝나지 않은 줄과 이행의 공급처가 다르면 DB가 거부한다(DB.md §27.6.1).
+    await pg.setup.query("UPDATE fulfillment_runs f SET supplier_id=$2 FROM po_lines l WHERE l.batch_id=$1 AND f.id=l.fulfillment_id", [batch, changed.rows[0].id]);
     await pg.setup.query("UPDATE po_lines SET supplier_id=$2 WHERE batch_id=$1", [batch, changed.rows[0].id]);
     await pg.setup.query("COMMIT");
   } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }

@@ -80,11 +80,11 @@ try {
   await good.query(preflight);
   await run(["dbmate", "--migrations-dir", "./migrations", "--no-dump-schema", "migrate", "--strict"], goodUrl);
   const after = (await good.query(catalogSql)).rows; const known = new Set(before.map(r => r.transition_id));
-  // TRN-ORD-34는 이 판이, 나머지는 T277-140(DB.md §24.4)과 T277-157(§23.2), T277-184(§27.6)가 더했다.
-  assert.deepEqual(after.filter(r => !known.has(r.transition_id)).map(r => r.transition_id).sort(), ["TRN-CAN-28", "TRN-CAN-29", "TRN-CAN-30", "TRN-CAN-32", "TRN-CAN-33", "TRN-CAN-34", "TRN-CAN-35", "TRN-CAN-36", "TRN-CAN-37", "TRN-ORD-34", "TRN-ORD-37", "TRN-ORD-38", "TRN-ORD-39", "TRN-PO-30", "TRN-PO-33", "TRN-PO-34", "TRN-PO-35", "TRN-PO-36", "TRN-PO-37", "TRN-PO-38", "TRN-PO-39", "TRN-PO-40", "TRN-PO-41"]);
+  // TRN-ORD-34는 이 판이, 나머지는 T277-140(DB.md §24.4)과 T277-157(§23.2), T277-184·T277-206(§27.6)가 더했다.
+  assert.deepEqual(after.filter(r => !known.has(r.transition_id)).map(r => r.transition_id).sort(), ["TRN-CAN-28", "TRN-CAN-29", "TRN-CAN-30", "TRN-CAN-32", "TRN-CAN-33", "TRN-CAN-34", "TRN-CAN-35", "TRN-CAN-36", "TRN-CAN-37", "TRN-ORD-34", "TRN-ORD-35", "TRN-ORD-36", "TRN-ORD-37", "TRN-ORD-38", "TRN-ORD-39", "TRN-ORD-46", "TRN-ORD-47", "TRN-PO-30", "TRN-PO-33", "TRN-PO-34", "TRN-PO-35", "TRN-PO-36", "TRN-PO-37", "TRN-PO-38", "TRN-PO-39", "TRN-PO-40", "TRN-PO-41", "TRN-PO-42"]);
   assert.deepEqual(after.filter(r => known.has(r.transition_id)), before);
   assert.deepEqual((await good.query(functionSql)).rows[0], functionBefore);
-  assert.deepEqual((await good.query("SELECT row_to_json(e) original FROM state_events e ORDER BY id")).rows, eventsBefore);
+  assert.deepEqual((await good.query("SELECT to_jsonb(e)-'switch_snapshot' original FROM state_events e ORDER BY id")).rows, eventsBefore);
   assert.equal((await good.query("SELECT count(*)::int n FROM schema_migrations")).rows[0].n, latestHistory);
   await good.query(preflight); await run(["dbmate", "--migrations-dir", "./migrations", "--no-dump-schema", "migrate", "--strict"], goodUrl);
   await run([process.execPath, "scripts/schema-snapshot.ts"], goodUrl); await run([process.execPath, "scripts/generate-types.ts", "--check"], goodUrl);
