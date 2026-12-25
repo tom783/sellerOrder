@@ -1011,6 +1011,10 @@ export interface components {
             connectionSummary: components["schemas"]["ListingConnectionSummary"];
             /** @description 새 공급자가 제공하는 할 일이 없는 판매 중 상품 수. 상품 범위와 새 종류를 포함한 할 일을 모두 확인하기 전에는 uncollected/null이며 확인된 0과 구별한다. taskCoverage가 complete가 아니면 반드시 미확인이다. 기존 activeProductCount는 근거가 아니다. 상품과 무관한 일은 수를 줄이지 않는다. 0 또는 미확인이면 안내를 숨긴다. */
             automaticProductCount?: components["schemas"]["CountObservation"];
+            /** @description 숫자 조건과 검색에 상관없이 전체 할 일의 묶음별 건수(T277-251). 키는 HomeTaskGroup의 이름이고, 화면이 모르는 새 묶음 이름도 그대로 담는다. 모르는 이름이 있으면 화면은 메뉴의 홈 수를 확인 못 함으로 둔다. 0건인 묶음은 넣지 않고 빈 객체는 확인된 0건이다. 상품과 무관한 일은 묶음이 없어 넣지 않으므로 합은 urgent와 remainingTodos의 합에서 unrelatedUrgent와 unrelatedRemaining을 뺀 수다. 필드가 없으면 옛 서버이고 null은 모르는 것이다. */
+            taskGroupCounts?: {
+                [key: string]: number;
+            } | null;
             /** @description 먼저 확인할 일 칸의 "가장 가까운 마감"(T277-227). 필드가 없으면 옛 서버다. */
             nearestDeadline?: components["schemas"]["HomeNearestDeadline"];
         } & (unknown & unknown & unknown & unknown & unknown & unknown);
@@ -1162,7 +1166,7 @@ export interface components {
             listing?: components["schemas"]["HomeTaskListing"];
             /** @description 상세 정보 줄의 값. 필드가 없으면 옛 서버이거나 더 줄 값이 없는 할 일이다. */
             detail?: components["schemas"]["HomeTaskDetail"];
-        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
         /** @description 읽기용 처리 대상. listing_connection은 DB §3.2/Q03의 seller/source와 두 원문 정확값 영역을 재사용하며 저장행 UUID·parent 승인 UUID를 그룹 키로 쓰지 않는다. 다른 대상은 기존의 현재 인가된 실체 ID다. connection.id는 범위를 합성하지 않은 기존 연결 ID이며 범위가 필요한 원인에만 scope를 넣고 나머지는 null 대신 생략한다. 처리 action은 안정된 동작 분류이며 scope를 문자열에 붙이지 않는다. 새 영속 테이블이나 쓰기 capability가 아니다. */
         HomeTaskTarget: {
             /** @enum {string} */
@@ -1446,6 +1450,25 @@ export interface components {
             templateMissingColumns?: components["schemas"]["TemplateMissingColumn"][] | null;
             /** @description 발주서 빈칸 할 일의 다음 발주. 기존 NextDispatch로 정해진 시각(scheduled), 확인된 없음(none), 모름(unknown)을 가른다. */
             nextDispatch?: components["schemas"]["NextDispatch"];
+            /** @description 클레임 할 일의 종류. 필드가 없으면 옛 서버이거나 클레임이 아니거나 이 목록에 없는 종류다. null은 모르는 것이다. */
+            claimTask?: components["schemas"]["HomeTaskClaimKind"] | null;
+            /** @description 클레임 할 일의 클레임. 취소된 주문 출고처럼 target.kind가 claim이 아니어도 getClaim과 recordReturnHandling을 부를 수 있게 준다. target.kind가 claim이면 target.id와 같다. 모르면 그 할 일을 확인하지 못한 것이다(HomeCoverage). */
+            claimId?: string;
+            /** @description 이미 출고됨, 취소된 주문 출고, 송장 확인, 송장 반영 확인의 송장. null은 송장을 읽지 못한 것이다. */
+            shipment?: components["schemas"]["HomeTaskShipment"] | null;
+            /** @description 이미 출고됨에서 판매처가 이미 발송 처리했는지. true면 발송 기한을 기한으로 쓰지 않고, 화면은 거부가 확인되면 송장을 이어서 올린다는 말을 뺀다. null은 모르는 것이고 화면은 그 말을 하지 않는다. */
+            marketplaceDispatched?: boolean | null;
+            /**
+             * @description 교환의 클레임 확인 필요에서 재발송이 어떻게 됐는지. none은 재발송이 없거나 멈추지도 보내지도 않음, stopped는 재발송을 멈춤, shipped는 이미 보냄. shipped일 때만 supplier를 함께 준다. null은 모르는 것이다.
+             * @enum {string|null}
+             */
+            replacement?: "none" | "stopped" | "shipped" | null;
+            /** @description 송장 확인의 까닭. null은 모르는 것이다. */
+            trackingIssue?: components["schemas"]["HomeTaskTrackingIssue"] | null;
+            /** @description 연결 확인의 까닭과 바뀐 것. null은 모르는 것이다. */
+            connectionCheck?: components["schemas"]["HomeTaskConnectionCheck"] | null;
+            /** @description 거래처 상품 바뀜과 연결 끊김의 상품 연결. null은 모르는 것이고 화면은 그 연결을 고치는 버튼을 쓸 수 없다. */
+            supplyLink?: components["schemas"]["HomeTaskSupplyLink"] | null;
             /**
              * Format: date-time
              * @description 수집 지연 할 일에서 마지막으로 성공한 읽기 시각. null은 아직 한 번도 성공하지 않은 것이고 모름이 아니다. 읽기 기록을 확인하지 못했으면 그 할 일을 확인하지 못한 것이다(HomeCoverage).
@@ -1460,10 +1483,10 @@ export interface components {
         /** @description 공급처의 답과 답한 시각. 이 상품주문의 지금 유효한 답 하나이며 지난 답의 기록이 아니다. */
         HomeTaskSupplierAnswer: {
             /**
-             * @description before_order는 발주 전이라 물을 공급처가 없음(R376), self_ship은 판매자가 직접 답함, needs_delivery는 미가입 공급처에 아직 전하지 않음, waiting은 전했지만 답이 없음, answered는 답을 받음.
+             * @description before_order는 발주 전이라 물을 공급처가 없음(R376), self_ship은 판매자가 직접 답함, needs_delivery는 미가입 공급처에 아직 전하지 않음, waiting은 전했지만 답이 없음, answered는 답을 받음, not_asked는 송장이 먼저 와서 물은 적이 없음(T277-251). not_asked이면 화면은 답 대신 shipment.receivedAt을 받은 시각으로 적는다.
              * @enum {string}
              */
-            state: "before_order" | "self_ship" | "needs_delivery" | "waiting" | "answered";
+            state: "before_order" | "self_ship" | "needs_delivery" | "waiting" | "answered" | "not_asked";
             /** @enum {string|null} */
             result: "out_of_stock" | "stopped" | "already_shipped" | null;
             /**
@@ -1494,6 +1517,105 @@ export interface components {
             /** Format: date-time */
             checkedAt: string | null;
         } & unknown;
+        /**
+         * @description 클레임 할 일의 까닭과 버튼을 가르는 종류(T277-251). cancel_before_shipping은 나가기 전의 취소, cancel_while_sending은 발주를 보냈는지 확인하는 중에 온 취소(TRN-CAN-46), already_shipped는 이미 출고됨, canceled_shipment는 취소된 주문 출고, claim_check는 클레임 확인 필요, collection_notice는 회수 안내, collection_delayed는 회수 지연, marketplace_processing은 판매처에서 처리할 반품·교환이다. "다시 보내 달라고 알리기"와 "돌려보내기"는 여기에 없고 T277-168이 할 일을 여는 조건과 함께 더한다.
+         * @enum {string}
+         */
+        HomeTaskClaimKind: "cancel_before_shipping" | "cancel_while_sending" | "already_shipped" | "canceled_shipment" | "claim_check" | "collection_notice" | "collection_delayed" | "marketplace_processing";
+        /** @description 그 상품주문의 지금 송장(T277-251). 회수 송장이 아니다. 회수 송장은 getClaim.collectionTracking이다. */
+        HomeTaskShipment: {
+            /** @description Tracking.carrierCode와 같은 값이다. */
+            carrierCode: string;
+            /** @description Tracking.trackingNumber와 같은 값이다. */
+            trackingNumber: string;
+            /**
+             * Format: date-time
+             * @description 송장을 받은 시각(shipments.observed_at). null은 모르는 것이다.
+             */
+            receivedAt: string | null;
+            /** @description 이 송장의 저장 판. requestShipmentSync의 shipmentRevision에 그대로 넣는다. */
+            shipmentRevision: number;
+            /** @description 그 상품주문의 판. OrderItem.revision과 같은 값이며 recordTracking과 requestShipmentSync의 X-Expected-Revision에 넣는다. 홈에서 개인정보가 든 getOrder를 읽지 않게 준다. */
+            orderRevision: components["schemas"]["Revision"];
+            /**
+             * Format: date-time
+             * @description 이 송장을 판매처에 올리기 시작한 시각. 송장 반영 확인에서만 준다. null은 모르는 것이고 올린 적이 없다는 뜻이 아니다.
+             */
+            uploadedAt?: string | null;
+        };
+        /** @description 송장 확인의 까닭과 겹친 주문(T277-251, BR-010). */
+        HomeTaskTrackingIssue: {
+            /**
+             * @description format은 자릿수나 글자가 맞지 않음, carrier_mismatch는 고른 택배사의 번호가 아닌 것으로 보임, duplicate는 같은 송장번호가 다른 주문에도 있음. null은 까닭을 모르는 것이다.
+             * @enum {string|null}
+             */
+            reason: "format" | "carrier_mismatch" | "duplicate" | null;
+            /**
+             * @description 송장을 고쳐야 하는 쪽을 가르는 값. 연결된 공급처, 미가입 공급처, 직접 보낸 주문이다. null은 모르는 것이다.
+             * @enum {string|null}
+             */
+            sentBy: "connected_supplier" | "unregistered_supplier" | "seller" | null;
+            /** @description 같은 송장번호를 쓰는 다른 주문. 빈 목록은 겹치지 않은 것이고 null은 모르는 것이다. */
+            duplicates: {
+                /** @description 누르면 열 주문. 같은 판매자의 주문만 준다. */
+                orderItemId: string;
+                /** @description 판매처 주문번호 원문. null은 판매처 주문번호가 없는 주문(직접·SNS)이고 모름이 아니다. */
+                orderNumber: string | null;
+                /** @description 이미 판매처에 올라갔는지. null은 모르는 것이고 올라가지 않은 것으로 보지 않는다. */
+                uploaded: boolean | null;
+            }[] | null;
+        } & (unknown & unknown & unknown);
+        /** @description 연결 확인의 까닭과 바뀐 것(T277-251). */
+        HomeTaskConnectionCheck: {
+            /**
+             * @description renamed는 판매처에서 이름이나 옵션이 바뀜, first_seen은 처음 보는 이름, sales_stopped는 판매처에서 판매를 멈춤, product_removed는 연결된 내 상품이 삭제됨. null은 까닭을 모르는 것이다.
+             * @enum {string|null}
+             */
+            reason: "renamed" | "first_seen" | "sales_stopped" | "product_removed" | null;
+            /** @description 판매처 상품명의 전과 지금. 필드가 없으면 바뀌지 않은 것이다. */
+            productName?: components["schemas"]["HomeTaskTextChange"];
+            /** @description 판매처 옵션의 전과 지금. 필드가 없으면 바뀌지 않은 것이다. */
+            optionName?: components["schemas"]["HomeTaskTextChange"];
+            /** @description 연결됐던 내 상품과 판매 옵션의 이름. 내 상품이 삭제됐을 때만 준다. null은 모르는 것이고 화면은 줄을 숨긴다. */
+            previousProduct?: {
+                productName: string;
+                /** @description 옵션이 없던 상품이면 빈 문자열이다. */
+                optionName: string;
+            } | null;
+        } & (unknown & unknown);
+        /** @description 바뀐 글 하나의 전과 지금(T277-251). 바뀐 것만 준다. 앞 값을 모르면 바뀌지 않았다고 적지 않는다. */
+        HomeTaskTextChange: {
+            /** @description 앞 값. null은 앞 값을 모르는 것이다. 전에 값이 없었던 것은 빈 문자열이다. */
+            before: string | null;
+            /** @description 지금 값. 지금 값이 없으면 빈 문자열이다. */
+            now: string;
+        };
+        /** @description 거래처 상품 할 일의 상품 연결과 바뀐 내용(T277-251, BR-021). */
+        HomeTaskSupplyLink: {
+            /** @description 거래 연결. 거래처 상품 operation의 경로에 넣는다. */
+            connectionId: string;
+            /** @description 이 할 일을 만든 상품 연결. SupplyProductLink.id와 같은 값이다. */
+            linkId: string;
+            /** @description 지금 수량 배수. SupplyProductLink.quantityMultiplier와 같은 값이다. 거래처 상품 바뀜에서만 준다. null은 모르는 것이며 1로 채우지 않는다. */
+            quantityMultiplier?: number | null;
+            /** @description 바뀐 규격이나 구성의 전과 지금. 거래처 상품 바뀜에서만 준다. null은 무엇이 바뀌었는지 모르는 것이다. */
+            changes?: components["schemas"]["HomeTaskTextChange"][] | null;
+            /**
+             * Format: date-time
+             * @description 끊긴 시각. SupplyProductLink.unlinkedAt과 같은 때다. 거래처 상품 연결 끊김에서만 준다. null은 모르는 것이다.
+             */
+            unlinkedAt?: string | null;
+            /**
+             * @description 끊은 쪽. seller는 나, trading_partner는 거래처다. 거래처 상품 연결 끊김에서만 준다. null은 모르는 것이며 거래처로 보지 않는다.
+             * @enum {string|null}
+             */
+            unlinkedBy?: "seller" | "trading_partner" | null;
+            /**
+             * Format: date-time
+             * @description 끊긴 뒤 내가 다시 요청해 아직 답을 기다리는 요청의 시각. 거래처 상품 연결 끊김에서만 준다. null은 기다리는 요청이 없는 것이고 모름이 아니다. 요청을 읽지 못했으면 supplyLink 전체를 null로 준다.
+             */
+            requestedAt?: string | null;
+        };
         /** @description total은 접힘 이전 표시줄 수, groupCounts는 접힌 발주서를 포함한 묶음별 할 일 건수다. 검색 없는 complete에서 모든 표시된 페이지의 taskCount 합에 접힌 발주서 장 수와 해당 상품과 무관한 일 수를 더하면 해당 칸 숫자와 같다. 펼치면 발주서가 items에 포함되므로 접힌 장 수를 다시 더하지 않는다. 선택한 일로만 줄과 건수·긴급 여부를 만들고 0건인 줄과 묶음은 반환하지 않는다. 묶음 순서→선택된 일의 긴급 먼저→대표 최근 30일 판매 금액 내림차순(미상 마지막)→NFC 이름의 Unicode scalar 순→안정 ID 순으로 최초 snapshot에서 고정한다. 줄을 나눠 페이지하지 않는다. cursor는 seller·권한·snapshot·view·정규화 검색과 숫자 조건에 묶고 hasMore는 nextCursor 존재와 같다. taskCoverage가 미확인이면 total과 groupCounts는 미확인이며 기존 확인된 줄은 읽을 수 있다. */
         HomeTaskRowPage: {
             /** @constant */

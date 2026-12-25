@@ -430,7 +430,7 @@ R17 즉시 권한 지시도 반영했다: 판매자당 대표 한 계정·활성
 - 명시하지 않은 null과 누락은 같지 않다. `required` 필드는 null 허용 스키마일 때만 null이다. 미상 금액은 null, 실제 0원은 0. 원 단위 정수·KRW, JSON 안전 정수 범위 ±9,007,199,254,740,991 이내다. 단가/합계 PoC 전 토스 금액을 추측하지 않는다.
 - 서버는 요청의 알 수 없는 필드를 422로 거절한다. 외부 API의 새 필드는 어댑터가 수용하고 새 **상태 값**은 원문 보존·자동 진행 중지로 처리한다. 공개 응답의 새 enum/error는 클라이언트가 일반 미확인 상태로 표시하며 자동 쓰기를 재시도하지 않는다.
 - 오류 매체는 `application/problem+json`: 필수 `type,title,status,code,traceId,retryable`; 선택 `detail,currentRevision,retryAfterSeconds,errors[],accountClosure`. accountClosure는 ACCOUNT_CLOSURE_PENDING에서만 필수이며 다른 code에는 금지한다. `errors[].path`는 JSON Pointer/행·열 위치다. 오류/로그에 PII·자격·원 파일 내용을 넣지 않는다. 429는 `Retry-After` 초를 보낸다. code가 `CLAIM_REFRESH_COOLDOWN`이면 `retryAfterSeconds`도 필수이고 1 이상이며 헤더와 같은 값이다(§21). retryable은 전송 재요청 가능성이지 외부 쓰기 반복 허가가 아니다.
-- 자원 최초 변경은 정규 `X-Expected-Revision: version` 또는 일괄 행 `expectedRevision`으로 CAS한다. 미제출 428, 오래된 버전 412 `VERSION_CONFLICT`. 예외는 `syncClaim`과 `syncOrder` 둘이다. 판매처 값을 다시 읽어 달라는 요청이고 홈의 할 일에는 판이 없어 판을 받지 않는다(R380, §21). 같은 멱등 요청 재생은 버전 재검사보다 먼저 기존 접수 결과를 확인한다. 단 인증/권한/가림은 매 요청 다시 검사한다. createOrderForm은 원 capability를 저장하지 않아 재생201의 publicUrl=null이고, 동의 성공 receipt 확인200은 쿠키/CSRF 없는 비PII 결과만 반환한다. 합성 root mutation_revision은 T277-17 저장 선행이며 상태 version·전체 표상 ETag로 바꾸어 쓰지 않는다.
+- 자원 최초 변경은 정규 `X-Expected-Revision: version` 또는 일괄 행 `expectedRevision`으로 CAS한다. 미제출 428, 오래된 버전 412 `VERSION_CONFLICT`. 예외는 `syncClaim`과 `syncOrder` 둘이다. 판매처 값을 다시 읽어 달라는 요청이고 홈의 할 일에는 판이 없어 판을 받지 않는다(R380, §21). `requestShipmentSync`는 `action=recheck`여도 판을 받는다. 같은 멱등 요청 재생은 버전 재검사보다 먼저 기존 접수 결과를 확인한다. 단 인증/권한/가림은 매 요청 다시 검사한다. createOrderForm은 원 capability를 저장하지 않아 재생201의 publicUrl=null이고, 동의 성공 receipt 확인200은 쿠키/CSRF 없는 비PII 결과만 반환한다. 합성 root mutation_revision은 T277-17 저장 선행이며 상태 version·전체 표상 ETag로 바꾸어 쓰지 않는다.
 
 ### 쓰기 판·합성 CAS·HTTP validator (R42/R43)
 
@@ -553,7 +553,7 @@ TTL은 접근권 종료다. session/receipt/OIDC의 FK·감사·미완료 이력
 
 | 화면 | 호출 operationId |
 | --- | --- |
-| SCR-01 홈 | `downloadBasicOrderFile`, `prepareBatchHandoffFile`, `resolveBatchHandoffCancellation`, `getClaimManualMessage`, `markClaimManualDelivered`, `getSellerBusinessName`, `updateSellerBusinessName`, `beginException`, `cancelBatch`, `claimJob`, `collectConnection`, `decidePreflightFailure`, `deferException`, `dispatchBatch`, `dispatchBatches`, `getBatch`, `getClaim`, `getCommand`, `getDashboard`, `getException`, `getJob`, `getManualAction`, `getOrder`, `getProduct`, `getSession`, `listActivities`, `listBatches`, `listClaims`, `listConnections`, `listExceptions`, `listHumanChecks`, `listJobs`, `listListings`, `listNotifications`, `listProducts`, `markBatchDelivered`, `markClaimMessageSent`, `markNotificationRead`, `prepareBatchShare`, `prepareBatches`, `prepareClaimMessage`, `reconcileJob`, `recordClaimSupplierFact`, `recordReturnHandling`, `recordSupplierFact`, `recordTracking`, `registerDesktopSubscription`, `removeDesktopSubscription`, `replaceSupplier`, `reportJobProgress`, `requestHumanCheck`, `requestShipmentSync`, `retryBatchDelivery`, `revalidateException`, `streamNotifications`, `submitJobResult`, `syncClaim`, `syncOrder`, `chooseDispatchWait`, `advanceDispatchBatch` |
+| SCR-01 홈 | `downloadBasicOrderFile`, `prepareBatchHandoffFile`, `resolveBatchHandoffCancellation`, `getClaimManualMessage`, `markClaimManualDelivered`, `getSellerBusinessName`, `updateSellerBusinessName`, `beginException`, `cancelBatch`, `claimJob`, `collectConnection`, `decidePreflightFailure`, `deferException`, `dispatchBatch`, `dispatchBatches`, `getBatch`, `getClaim`, `getCommand`, `getDashboard`, `getException`, `getJob`, `getManualAction`, `getOrder`, `getProduct`, `getSession`, `listActivities`, `listBatches`, `listClaims`, `listConnections`, `listExceptions`, `listHumanChecks`, `listJobs`, `listListings`, `listNotifications`, `listProducts`, `markBatchDelivered`, `markClaimMessageSent`, `markNotificationRead`, `prepareBatchShare`, `prepareBatches`, `prepareClaimMessage`, `reconcileJob`, `recordClaimSupplierFact`, `recordReturnHandling`, `recordSupplierFact`, `recordTracking`, `registerDesktopSubscription`, `removeDesktopSubscription`, `replaceSupplier`, `reportJobProgress`, `requestHumanCheck`, `requestShipmentSync`, `retryBatchDelivery`, `revalidateException`, `streamNotifications`, `submitJobResult`, `syncClaim`, `syncOrder`, `saveOrderTemplateValues`, `chooseDispatchWait`, `advanceDispatchBatch` |
 | SCR-02 주문함/상세 | `getActivity`, `getCommand`, `getJob`, `getOrder`, `getSession`, `listActivities`, `listDeliveryCompanies`, `listJobs`, `listNotifications`, `listOrders`, `listProducts`, `markNotificationRead`, `reconcileJob`, `recordSupplierFact`, `recordTracking`, `registerDesktopSubscription`, `removeDesktopSubscription`, `replaceSupplier`, `requestShipmentSync`, `streamNotifications`, `submitJobResult` |
 | SCR-03 판매처 연결 | `completeRunnerCommand`, `createConnection`, `createPairingCode`, `disconnectConnection`, `focusHumanCheck`, `getCommand`, `getConnection`, `getConnectionCapabilities`, `getJob`, `getRunnerBudgets`, `getScheduleSettings`, `getSession`, `heartbeatRunner`, `listConnections`, `listJobs`, `listNotifications`, `listProducts`, `listRunnerCommands`, `listRunners`, `markNotificationRead`, `openRunnerHintChannel`, `pairRunner`, `refreshProductList`, `registerDesktopSubscription`, `removeDesktopSubscription`, `streamNotifications`, `testConnection`, `updateConnectionMethods`, `updateScheduleSettings` |
 | SCR-04 일정·공급처 설정 | `collectConnection`, `configureSupplierPlatform`, `createSupplier`, `getCommand`, `getConnection`, `getFile`, `getFileContent`, `getScheduleSettings`, `getSession`, `getSupplierPlatformConnection`, `listConnections`, `listNotifications`, `listProducts`, `listSuppliers`, `markNotificationRead`, `openSupplierPlatformLogin`, `registerDesktopSubscription`, `removeDesktopSubscription`, `streamNotifications`, `updateProductFulfillment`, `updateScheduleSettings`, `updateSupplier`, `uploadFile`, `getSupplierTemplate`, `inspectSupplierTemplate`, `previewSupplierTemplate`, `saveSupplierTemplate`, `getDispatchCalendar`, `previewDispatchCalendar`, `saveDispatchCalendar`, `previewDispatchSupplierChange`, `chooseDispatchWait`, `advanceDispatchBatch` |
@@ -665,7 +665,7 @@ Job.decisionCode/decisionPolicyRevision/decisionReason은 같은 수용 판정 �
 | order.collect | GET /orders/v2 + /orders/products/{id}. 31일 분할·cursor 끝까지·열린 주문 재훑기·상품주문 ID 멱등. | 실행기 토스 수집 없음. 날짜 필터의 주문일/변경일 의미는 P-03 전 추측하지 않음. |
 | order.ack | PUT /orders/products/status, PREPARING_PRODUCT만, 100건 묶음/건별 실패+재조회. | 클레임 승인/판매 취소 값을 동일 API로 보내지 못하게 허용 목록 제한. 발주 확인이 취소 방지 보장 아님. |
 | shipment.write/update | 직전 GET 취소/클레임 조회→PUT /orders/products/delivery→단건 GET 송장·상태 확인. | 송장 등록과 수정이 같은 외부 호출이라 동일 업무 키/재시도 제한 필수. 교환 클레임 재배송 입력은 판매자 직접. |
-| claim.read | claim-groups/claims/detail + 주문 상태 취소 감지. 빈 items여도 hasNext면 계속, 중복 묶음 제거. | 정기 목록 15분 하한, 지금 확인은 상품주문 1건 60초 하한(`syncClaim`과 `syncOrder`를 합쳐 센다). 토스 반영 시차 동안 기존 상태 유지. |
+| claim.read | claim-groups/claims/detail + 주문 상태 취소 감지. 빈 items여도 hasNext면 계속, 중복 묶음 제거. | 정기 목록 15분 하한, 지금 확인은 상품주문 1건 60초 하한(`syncClaim`, `syncOrder`, `requestShipmentSync`의 `action=recheck`를 합쳐 센다). 토스 반영 시차 동안 기존 상태 유지. |
 | product.list | products/v2, product-items/grouped-by-products 및 상세, 전체 읽기 비교. | 옵션 ID 유지는 PoC 전 보조 값, 옵션 문자열 변경은 재확인. 웹 판매처 가격/상태 쓰기 없음. |
 | supplier.upload/tracking | 공급사 플랫폼 공식 API가 검증된 경우만 worker. | API 없으면 등록 Mac의 공급사 플랫폼 전용 브라우저, 안 되면 판매자 직접 파일. 1단계 브라우저 예시는 토스가 아닌 공급사 플랫폼. |
 | AI | 서버는 가린 AI 일감·결과 검증만. | AI는 판매자 버튼·로컬 예약·도구 0개. 서버 AI 호출 없음. 카카오 엑셀 공유는 DEC-043으로 제외. |
@@ -1311,6 +1311,7 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | getClaim | GET /claims/{claimId} | owner | 없음 | 200:Claim |
 | syncClaim | POST /claims/{claimId}/sync | owner | 없음 | 202:CommandReceipt |
 | syncOrder | POST /orders/{orderItemId}/sync | owner | 없음 | 202:CommandReceipt |
+| saveOrderTemplateValues | PUT /orders/{orderItemId}/template-values | owner | OrderTemplateValuesInput | 200:OrderTemplateValuesResult |
 | recordClaimSupplierFact | POST /claims/{claimId}/supplier-facts | owner | SupplierFact | 200:Claim |
 | getClaimManualMessage | GET /claims/{claimId}/manual-message | owner | 없음 | 200:ClaimManualMessage |
 | markClaimManualDelivered | POST /claims/{claimId}/manual-delivered | owner | 없음 | 200:Claim |
@@ -1457,12 +1458,13 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | markClaimManualDelivered | X-Expected-Revision | TRN-CAN-24·TRN-RET-18 | 공유 시도 없이 대표·시각을 한 번 기록한다. |
 | markBatchDelivered | X-Expected-Revision | TRN-PO-17 전달실패→전달됨 | 미가입 또는 연결이 끊긴 차수의 manual_file을 허용한다. 같은 판매자·차수·현재 파일 판의 다운로드 감사 기록을 확인하고 판매자 직접 전달 표시를 기록한다. 전달 이력이 없고 현재 판의 주문이 발주대기이며 취소 감지됨이면 전달 표시를 막고 이미 전했는지 묻는다. 다운로드만으로는 전이하지 않으며 이후 확인완료 경계는 유지한다(SCN-PO-07). |
 | confirmKakaoRoom | X-Expected-Revision | TRN-PO-21 방확인대기→전달됨; TRN-PO-22 방확인대기→판매자발송대기 | 현재 시도의 방확인대기만. 확인은 비교용 방 ID 갱신, 재전송은 잘못 보낸 이력 보존. 방 이름을 추측하지 않는다. |
-| syncClaim | Idempotency-Key만(판 없음, R380) | TRN-CAN-09 판매처처리가능→취소완료; TRN-CAN-10 출고됨→취소거부됨; TRN-CAN-17 감지됨→고객철회됨; TRN-CAN-18 판매처처리가능→고객철회됨; TRN-CAN-19 출고확인중→고객철회됨; TRN-RET-05 판매처처리대기→처리완료; TRN-RET-06 판매처처리대기→재발송대기; TRN-RET-07 재발송대기→처리완료; TRN-RET-09 판매처처리대기→거부완료 | 상품주문 단건·묶음 상세 읽기, 목록 재폴링 아님. 같은 상품주문 60초 하한은 syncOrder와 합쳐 처음 접수한 때(Command.acceptedAt)부터 세고 429 CLAIM_REFRESH_COOLDOWN+Retry-After. 조회 반영 전 상태 유지. 교환은원 주문/클레임 연계 확인, 자체/판매처 재발송 중복은 자동 발주 차단. |
-| syncOrder | Idempotency-Key만(판 없음, R380) | TRN-ORD-19 공급사불가→이행중단; TRN-CAN-39 감지됨→판매처처리가능; TRN-CAN-40 감지됨→취소완료 | 상품주문 하나의 주문 상태와 클레임을 함께 읽음. 이미 있는 클레임은 거절하지 않고 syncClaim과 같은 전이로 옮김. 60초 하한은 syncClaim과 합쳐 처음 접수한 때(Command.acceptedAt)부터 센다. 조회 반영 전 상태 유지. 서버는 T277-218. |
+| syncClaim | Idempotency-Key만(판 없음, R380) | TRN-CAN-09 판매처처리가능→취소완료; TRN-CAN-10 출고됨→취소거부됨; TRN-CAN-17 감지됨→고객철회됨; TRN-CAN-18 판매처처리가능→고객철회됨; TRN-CAN-19 출고확인중→고객철회됨; TRN-RET-05 판매처처리대기→처리완료; TRN-RET-06 판매처처리대기→재발송대기; TRN-RET-07 재발송대기→처리완료; TRN-RET-09 판매처처리대기→거부완료 | 상품주문 단건·묶음 상세 읽기, 목록 재폴링 아님. 같은 상품주문 60초 하한은 syncOrder, requestShipmentSync의 action=recheck와 합쳐 처음 접수한 때(Command.acceptedAt)부터 세고 429 CLAIM_REFRESH_COOLDOWN+Retry-After. 조회 반영 전 상태 유지. 교환은원 주문/클레임 연계 확인, 자체/판매처 재발송 중복은 자동 발주 차단. |
+| syncOrder | Idempotency-Key만(판 없음, R380) | TRN-ORD-19 공급사불가→이행중단; TRN-CAN-39 감지됨→판매처처리가능; TRN-CAN-40 감지됨→취소완료 | 상품주문 하나의 주문 상태와 클레임을 함께 읽음. 이미 있는 클레임은 거절하지 않고 syncClaim과 같은 전이로 옮김. 60초 하한은 syncClaim, requestShipmentSync의 action=recheck와 합쳐 처음 접수한 때(Command.acceptedAt)부터 센다. 조회 반영 전 상태 유지. 서버는 T277-218. |
+| saveOrderTemplateValues | X-Expected-Revision(OrderItem.revision) | 없음. 상품주문은 발주대기로 남음(BR-019) | 지금 빠진 칸 전부를 한 번에 저장. 이 주문의 발주 파일에만 쓰고 양식, 상품 기본값, 판매처는 바꾸지 않는다. 응답, 오류, 로그에 값을 넣지 않는다. |
 | recordClaimSupplierFact | X-Expected-Revision | TRN-CAN-07 판매자확인필요→판매처처리가능; TRN-CAN-08 판매자확인필요→출고됨; TRN-CAN-29 판매자확인필요→취소완료; TRN-ORD-14 출고중지요청→출고중지됨; TRN-ORD-15 출고중지요청→송장수령; TRN-ORD-28 출고중지됨→이행중단; TRN-ORD-31 송장수령→이행중단; TRN-CAN-25 출고확인중→판매처처리가능; TRN-CAN-26 출고확인중→출고됨; TRN-RET-02 회수진행→검수대기; TRN-RET-19 회수진행→판매처처리대기; TRN-RET-08 재발송대기→판매처처리대기 | 이미 출고는 송장, 검수 이상은 사진 필수. 공급사 불응 직접 확인/카톡 공급처 답 기록과 출처 구분. 판매처 승인/거부를 대신하지 않는다. 취소 물음의 답과 출고확인중의 TRN-CAN-25·26이 어떤 전이를 함께 저장하는지는 [§20](#20-자체-출고-할-일과-취소-물음의-답-t277-146)을 따른다. |
 | prepareClaimMessage | X-Expected-Revision | [폐기된 이력: 현재 경로 없음] 카톡 엑셀 공급처에 판매자가 보낼 문구만 생성. 상점·주문·상품·수량·사유·회수 송장까지, 수취인 정보 없음. Mac 공유 창 명령은 판매자 클릭에만 생성. | 카톡 엑셀 공급처에 판매자가 보낼 문구만 생성. 상점·주문·상품·수량·사유·회수 송장까지, 수취인 정보 없음. Mac 공유 창 명령은 판매자 클릭에만 생성. |
 | markClaimMessageSent | X-Expected-Revision | [폐기된 이력: 현재 경로 없음] TRN-CAN-24 판매자전달대기→출고확인중; TRN-RET-18 판매자회수안내대기→회수진행 | 판매자전달대기/판매자회수안내대기에서 현재 공유 시도만. 방 식별/전달을 서버 확인했다고 과장하지 않는다. 회수 철회 안내는 종료 상태 바꾸지 않고 감사만. |
-| recordReturnHandling | X-Expected-Revision | TRN-CAN-22 출고됨→출고후취소확인 | 이미 판매처 취소 완료+출고됨의 판매자 수동 사실만. 송장을 판매처에 반영하지 않는다. |
+| recordReturnHandling | X-Expected-Revision | TRN-CAN-22 출고됨→출고후취소확인 | 이미 판매처 취소 완료+출고됨의 판매자 수동 사실만. 송장을 판매처에 반영하지 않는다. `note`는 선택이다(T277-251). |
 | createReturnPortalLink | X-Expected-Revision | RETURN/EXCHANGE 한 클레임+상품주문·같은 공급처. 원 링크 재개 없음. 회수/도착/검수/사진만, 수취인 없음, 클레임 종결+7일. 링크는 등록 휴대폰 인증 뒤만. 카톡 엑셀 공급처에는 DEC-030 직접 문구 경로. | RETURN/EXCHANGE 한 클레임+상품주문·같은 공급처. 원 링크 재개 없음. 회수/도착/검수/사진만, 수취인 없음, 클레임 종결+7일. 링크는 등록 휴대폰 인증 뒤만. 카톡 엑셀 공급처에는 DEC-030 직접 문구 경로. |
 | beginException | X-Expected-Revision | TRN-EXC-01 열림→담당중; TRN-EXC-06 긴급→담당중 | GET은 상태를 바꾸지 않는다. 화면을 열어 처리 시작할 때 별도 POST로 담당중 기록. |
 | deferException | X-Expected-Revision | TRN-EXC-08 열림→미룸 | 열림에서만. until<urgentAt. immediate=true는 미루기 불가. 현재 시각·기한을 서버가 검사한다. |
@@ -2240,7 +2242,7 @@ R323: 서버는 이번 확인을 끝낸 뒤 `complete` 또는 `failed`만 응답
 
 `HomeSummary.automaticProductCount`는 판매 중인 상품 중 긴급·열림·담당중·미룸 할 일이 하나도 없는 상품 수다. SCR-05 준비 M/N의 N과 동일하게 판매 중지·삭제는 제외하고 직접·SNS 전용 상품은 포함한다. 상품과 무관한 일은 이 수를 줄이지 않는다. taskCoverage가 부분·미확인이면 `uncollected`/null이고 0은 확인된 0이다. 수가 0이거나 미확인이면 안내를 숨긴다. 이 안내는 전체 할 일 선택에서만 보인다. 기존 공급자의 필드 생략은 미지원이지 확인된 0이 아니며 새 공급자는 값을 제공한다. 같은 호환 경계로 이전 응답에 `group`이 없어도 그 자체는 빈 목록이 아니다.
 
-재고 품절·안전재고 부족·재고 불일치·재고 재확인은 모두 발주·상품 종류이고 판매 옵션 하나당 한 건이다. 같은 옵션은 재고 재확인→재고 불일치→재고 품절→안전재고 부족 순으로 하나만 센다. 안전재고 부족의 추천 발주 수량이 0이면 세지 않는다. 이 일들은 스스로 긴급이 되지 않으며 별도로 발주 시각·발송 기한에 걸린 주문의 일은 긴급이 될 수 있다. 새 `taskKind`와 `target.kind=product|sale_option`은 각각 상품별 발주 준비와 옵션별 재고의 정본 단위를 나타낸다. 기존 처리 줄에 taskKind가 없는 것은 유지한다.
+재고 품절·안전재고 부족·재고 불일치·재고 재확인은 모두 발주·상품 종류이고 판매 옵션 하나당 한 건이다. 같은 옵션은 재고 재확인→재고 불일치→재고 품절→안전재고 부족 순으로 하나만 센다. 안전재고 부족의 추천 발주 수량이 0이면 세지 않는다. 이 일들은 스스로 긴급이 되지 않는다. 다만 원인에 거래처가 든 재고 품절은 기다리는 주문이 있으면 긴급이 될 수 있다(BR-014, §21). 이와 별도로 발주 시각·발송 기한에 걸린 주문의 일은 긴급이 될 수 있다. 새 `taskKind`와 `target.kind=product|sale_option`은 각각 상품별 발주 준비와 옵션별 재고의 정본 단위를 나타낸다. 기존 처리 줄에 taskKind가 없는 것은 유지한다.
 
 발주 준비 안 됨은 판매 중인 상품 하나가 한 건이다. SKU·공급처·발주 시각·필수일 때 공급처 품목명을 살핀다. 열린 매칭 필요·공급처 품목명 누락·공급 상품 연결 해제·재확인이 특정한 옵션은 그 옵션 전체를 후보에서 제외하고 나머지 옵션 중 하나라도 누락이 있을 때 상품당 한 건이다. 매칭이 닫힌 뒤에도 누락이면 그때 센다. 연결된 같은 옵션의 SKU·공급처·발주 시각 누락 매칭 필요는 여러 연결 줄에 걸쳐도 옵션당 한 건이며 연결 자체를 정하거나 다시 확인할 일은 연결 줄마다 한 건이다. 옵션을 특정하지 못한 연결 줄은 발주 준비 안 됨과 중복되지 않는다. 사업자명 누락은 이 집계·나머지 N·준비 M/N과 매칭 중복 판단에서 제외한다.
 
@@ -2426,7 +2428,7 @@ TRN-CAN-45와 TRN-CAN-29의 넓힌 행위자는 기획 문서와 DB 전이가 �
 
 그래서 새 종류를 아는 웹 → 새 종류를 읽는 서버 → 예외를 만드는 서버 순으로 켠다. 되돌릴 때는 만드는 쪽을 먼저 끄고, 열린 예외와 마지막 홈 snapshot(900초)이 남지 않았는지 본 뒤 읽는 쪽을 되돌린다. 화면·operation 표의 SCR-01과 SCR-08에는 `recordTracking`과 `recordClaimSupplierFact`가 이미 있어 더할 것이 없다.
 
-## 21. 새 홈 조회 값 (T277-227)
+## 21. 새 홈 조회 값 (T277-227, 할 일 상세 T277-251)
 
 근거: 기획 [SERVICE_SPEC](../SERVICE_SPEC.md) SCR-01의 "줄의 배지", "할 일의 상세", "먼저 확인할 일의 아래 줄", BR-009·BR-014·BR-019·BR-020, TRN-ORD-48, TRN-PO-35, TRN-RET-27, SCN-EXC-08·11, SCN-CAN-41과 [COPY](../COPY.md), 기획 답 R371·R374·R375·R376·R381·R391·R392와 개발 결정 R380이다. 화면은 Figma 652:1190(PC)·892:50048(휴대폰)이다. 기계가 읽는 원본은 openapi의 `x-home-v2-contract`다. 서버·DB·화면은 이 계약에서 만들지 않는다.
 
@@ -2434,8 +2436,8 @@ TRN-CAN-45와 TRN-CAN-29의 넓힌 행위자는 기획 문서와 DB 전이가 �
 
 | null의 뜻 | 필드 |
 | --- | --- |
-| **모름**뿐이다. 없음은 다른 값으로 준다 | `HomeTaskRow.badge`, `badgeKind`, `claim.shipped`, `orderedAt`, `salesChannels`(없음은 빈 목록), `products[].orderCount`, `recommendedOrderQuantity`, `detail`의 `supplier`·`supplierAnswer`·`claimState`·`inspection`·`missingFields`·`waitingOrderCount`·`templateMissingColumns`, 판매 현황 줄의 `salesOptionCount`·`salesChannels` |
-| **없음**뿐이다. 읽지 못했으면 그 줄이나 할 일을 확인하지 못한 것이다 | `detail.orderNumber`(직접·SNS 주문이라 판매처 주문번호가 없음), `detail.lastCollectedAt`(아직 한 번도 성공하지 않음), 빠진 주문 줄의 `productId`(연결된 상품이 없음), `supplierTask.scheduledAt`(발주 시각이 없어 기다리는 주문) |
+| **모름**뿐이다. 없음은 다른 값으로 준다 | `HomeTaskRow.badge`, `badgeKind`, `claim.shipped`, `orderedAt`, `salesChannels`(없음은 빈 목록), `products[].orderCount`, `recommendedOrderQuantity`, `detail`의 `supplier`·`supplierAnswer`·`claimState`·`inspection`·`missingFields`·`waitingOrderCount`·`templateMissingColumns`·`claimTask`·`shipment`·`marketplaceDispatched`·`replacement`·`trackingIssue`·`connectionCheck`·`supplyLink`, `shipment`의 `receivedAt`·`uploadedAt`(올린 적이 없다는 뜻이 아님), `trackingIssue`의 `reason`·`sentBy`·`duplicates`(겹치지 않음은 빈 목록)·`duplicates[].uploaded`, `connectionCheck`의 `reason`·`previousProduct`, `supplyLink`의 `quantityMultiplier`·`changes`·`unlinkedAt`·`unlinkedBy`, 전과 지금의 `before`(전에 값이 없었음은 빈 문자열), `HomeSummary.taskGroupCounts`(확인된 0건은 빈 객체), `OptionInventory.hasOpenReplenishment`, `InventoryLedgerEntry.recountedAfterDispatch`, 판매 현황 줄의 `salesOptionCount`·`salesChannels` |
+| **없음**뿐이다. 읽지 못했으면 그 줄이나 할 일을 확인하지 못한 것이다 | `detail.orderNumber`(직접·SNS 주문이라 판매처 주문번호가 없음), `detail.lastCollectedAt`(아직 한 번도 성공하지 않음), `detail.supplyLink.requestedAt`(답을 기다리는 요청이 없음), `detail.trackingIssue.duplicates[].orderNumber`(직접·SNS 주문이라 판매처 주문번호가 없음), 빠진 주문 줄의 `productId`(연결된 상품이 없음), `supplierTask.scheduledAt`(발주 시각이 없어 기다리는 주문) |
 | **함께 온 값이 가른다** | 빠진 주문 줄의 `taskId`(`taskState`), 빠진 주문의 `orderCount`·`items`·`omittedOrderCount`(`state`), `nearestDeadline.deadline`(`state`), `supplierAnswer`의 답과 시각(`state`), `inspection`의 결과·장수·시각(`state`), `marketplaceCheck.checkedAt`(`result`), `detail.nextDispatch.at`(`state`), `detail.earliestShippingDeadline`(`waitingOrderCount`가 0이면 센 주문이 없음, 1 이상이면 아는 기한이 없음, null이면 모름) |
 | **없음과 모름이 함께** 들어 있다. 화면이 둘을 똑같이 보인다 | `deadline`과 `badge.deadline`(기한 줄을 숨김), `selfShipCarrierCode`(칸을 비워 둠), `supplierTask.earliestDeadline`(기한을 적지 않음) |
 
@@ -2484,7 +2486,7 @@ TRN-CAN-45와 TRN-CAN-29의 넓힌 행위자는 기획 문서와 DB 전이가 �
 | 13 | 공급처 응답 없음 | `supplier_no_response` | 없음 | 발주 확인의 공급사 무응답 |
 
 - **여러 칸이 빠진 발주 준비**는 공급처 → 발주 시각 → 품목명 → 상품 코드 순서로 처음 것 하나가 `kind`다. 빠진 칸 전부는 `HomeTaskDetail.missingFields`가 같은 순서로 준다.
-- **묶음마다 드는 배지가 정해져 있다**(SERVICE_SPEC "묶음 정하기"). 어긋나면 틀린 응답이다. 재고 셋은 스스로 급해지지 않아 발송 마감 임박에 들지 않는다.
+- **묶음마다 드는 배지가 정해져 있다**(SERVICE_SPEC "묶음 정하기"). 어긋나면 틀린 응답이다. 안전재고 부족, 재고 불일치, 재고 확인은 스스로 급해지지 않아 발송 마감 임박에 들지 않는다. 재고 품절은 원인에 거래처가 있으면 급해질 수 있지만 묶음은 늘 `stock_claim`이다.
 
   | `group` | 받는 `kind` |
   | --- | --- |
@@ -2514,6 +2516,7 @@ TRN-CAN-45와 TRN-CAN-29의 넓힌 행위자는 기획 문서와 DB 전이가 �
 | 배지를 모르는 취소(`badgeKind`가 null이거나 없음) | `cancel_claim`, `shipping` |
 | 반품 | `return_claim` |
 | 교환 | `exchange_claim` |
+| 재고 품절 할 일(`taskKind=inventory_out_of_stock`) | 원인에 거래처가 있을 때만 `shipping`, `dispatch_schedule` |
 | 클레임이 아닌 할 일의 배지 | `shipping`, `dispatch_schedule`, `exchange_claim` |
 
 - 취소 확인의 `exchange_claim`은 교환 재발송에 "다시 보내 달라고 알리기"를 할 때다. SERVICE_SPEC의 "먼저 확인할 일이 되는 때"가 이 기한을 쓴다. 이 기한을 아는 서버는 그 할 일이 무엇인지도 알아서 `cancel_check`를 준다. 그래서 배지를 모르는 취소에는 받지 않는다.
@@ -2553,12 +2556,12 @@ SCR-01 "할 일의 상세" 표의 정보 줄마다 어디서 읽는지 적는다
 | 취소 확인: 이미 출고됨 | 취소 처리 기한. 모르면 발송 기한 | **`deadline`**. 이름표는 `kind`로 고른다. `cancel_claim`은 취소 처리 기한, `shipping`은 발송 기한이다. 취소 처리 기한을 모르고 이미 판매처에서 발송 처리된 주문이면 서버가 `shipping`을 주지 않고 null을 준다. 화면은 null이면 줄을 숨긴다 |
 | 취소 확인: 클레임 확인 필요 | 처리 기한. 모르면 발송 기한 | **`deadline`**. 위와 같이 `kind`로 이름표를 고르고 null이면 숨긴다 |
 | 취소 확인: 다시 보내 달라고 알리기 | 발송 기한 | **`deadline`**(`shipping`, 교환 재발송이면 `exchange_claim`) |
-| 취소 확인: 취소된 주문 출고 | 없음 | 기한 줄이 없다. `deadline`은 null이다. "바로 처리해 주세요"는 기존 `processingAction=canceled_shipment`로 고른다. `claimState`는 "이미 출고됨"과 같은 `출고됨`이라 둘을 가르지 못한다 |
+| 취소 확인: 취소된 주문 출고 | 없음 | 기한 줄이 없다. `deadline`은 null이다. "바로 처리해 주세요"는 `detail.claimTask=canceled_shipment`로 고른다. 옛 서버면 기존 `processingAction=canceled_shipment`를 쓴다. `claimState`는 "이미 출고됨"과 같은 `출고됨`이라 둘을 가르지 못한다 |
 | 반품·교환 확인 | 주문번호 | **`detail.orderNumber`** |
 | 반품·교환 확인 | 반품 까닭 | 기존 `getClaim.reason`. 고객이 쓴 글이라 홈 응답에 넣지 않는다 |
 | 반품·교환 확인 | 확인 결과와 사진 | **`detail.inspection`**(결과, 장수, 시각). 사진은 기존 `getClaim.photoFileIds` |
 | 반품·교환 확인 | 처리 기한 | **`deadline`**(`return_claim`·`exchange_claim`). null이면 줄을 숨긴다. 판매처에서 이미 끝난 교환이면 서버가 null을 준다 |
-| 클레임 모두 | 까닭 한 줄과 버튼을 고르는 상태 | **`detail.claimState`** |
+| 클레임 모두 | 까닭 한 줄과 버튼을 고르는 종류와 상태 | **`detail.claimTask`**, **`detail.claimState`** |
 | 공급처·발주 시각·품목명·상품 코드 없음 | 비어 있는 칸 | **`detail.missingFields`** |
 | 연결 필요 | 기다리는 주문 수, 가장 이른 발송 기한 | **`detail.waitingOrderCount`**, **`detail.earliestShippingDeadline`** |
 | 송장 입력 | 주문번호 | **`detail.orderNumber`** |
@@ -2574,23 +2577,75 @@ SCR-01 "할 일의 상세" 표의 정보 줄마다 어디서 읽는지 적는다
 | 여러 상품에 걸친 한 건 | 상품마다 주문 수 | **`products[].orderCount`**. `products`는 대표 상품이 먼저이고 그다음은 최근 30일 판매 금액이 많은 순이다 |
 | 수집 지연 | 마지막으로 읽은 시각 | **`detail.lastCollectedAt`** |
 
-**PR #275·#276·#278로 확정된 상세 줄.** 이 계약을 쓰는 동안 main의 상세 표에 할 일이 더해졌다. 앞의 네 행은 이미 있는 값으로 채우고, 나머지는 아직 어느 계약에도 없다.
+**PR #275·#276·#278로 확정된 상세 줄(T277-251).** 새로 더한 값은 굵은 글씨다.
 
 | 할 일 | 정보 줄 | 읽는 곳 |
 | --- | --- | --- |
-| 연결 확인, 거래처 재고 품절·상품 바뀜·연결 끊김 | 기다리는 주문 수, 가장 이른 발송 기한 | **`detail.waitingOrderCount`**, **`detail.earliestShippingDeadline`** |
-| 거래처 재고 품절·상품 바뀜·연결 끊김 | 거래처 | **`detail.supplier`** |
+| 연결 확인, 거래처 재고 품절·상품 바뀜·연결 끊김 | 기다리는 주문 수, 가장 이른 발송 기한 | `detail.waitingOrderCount`, `detail.earliestShippingDeadline` |
+| 연결 확인 | 까닭, 바뀐 이름이나 옵션의 전과 지금 | **`detail.connectionCheck`**의 `reason`, `productName`, `optionName`. 바뀐 것만 있다 |
+| 연결 확인: 내 상품이 삭제됨 | 이름, 판매처 옵션 | 기존 `listing`. `relation=unlinked_sale`이고 줄은 `kind=unlinked_sale`, `sortRevenue=null`이다. 배지는 그대로 `connection_check`다 |
+| 연결 확인: 내 상품이 삭제됨 | 연결됐던 상품 | **`detail.connectionCheck.previousProduct`** |
+| 거래처 재고 품절·상품 바뀜·연결 끊김 | 거래처 | `detail.supplier` |
+| 거래처 상품 바뀜 | 바뀐 내용의 전과 지금, 수량 배수 | **`detail.supplyLink`**의 `changes`, `quantityMultiplier` |
+| 거래처 상품 바뀜 | 배수를 고칠 때 적용될 주문 수 | 기존 `previewTradeSupplyMultiplier`의 `pendingOrderCount`. 경로의 `connectionId`와 `linkId`는 **`detail.supplyLink`** |
+| 거래처 상품 연결 끊김 | 끊긴 때와 끊은 쪽, 다시 요청한 시각 | **`detail.supplyLink`**의 `unlinkedAt`, `unlinkedBy`, `requestedAt` |
 | 재고 확인, 재고 불일치 | 끄기 전 재고, 지금 재고 | 기존 `getOptionInventory`의 `previousQuantity`, `quantity` |
-| 회수 안내, 회수 지연, 클레임 확인 필요 | 회수 송장, 판매처 상태와 확인한 시각 | 기존 `getClaim`의 `collectionTracking`, `rawState`, `observedAt` |
-| 연결 확인 | 바뀐 이름이나 옵션의 전과 지금, 연결됐던 상품 | 없음 |
-| 거래처 상품 바뀜 | 바뀐 내용의 전과 지금 | 없음. 수량 배수는 기존 `SupplyProductLink.quantityMultiplier` |
-| 거래처 상품 연결 끊김 | 끊은 쪽, 다시 요청한 시각 | 없음. 끊긴 시각은 기존 `SupplyProductLink.unlinkedAt` |
-| 송장 확인, 송장 반영 확인 | 겹친 주문의 주문번호와 이미 판매처에 올라갔는지, 올린 시각 | 없음. 받은 송장과 시각은 기존 `getOrder`의 `tracking` |
-| 이미 출고됨, 취소된 주문 출고 | 송장 | 없음 |
-| 이미 출고됨 | 공급처에 물은 적이 없을 때의 "송장 받음 · 시각" | 없음 |
-| 이미 출고됨 | "거부가 확인되면 송장을 이어서 올려요"를 뺄지 정하는 값(이미 판매처에서 발송 처리됐는지) | 없음. 기한 줄은 위 표대로 `deadline`만으로 정해진다 |
+| 송장 확인 | 받은 송장과 시각 | **`detail.shipment`** |
+| 송장 확인 | 까닭, 보낸 쪽, 겹친 주문의 주문번호와 이미 판매처에 올라갔는지 | **`detail.trackingIssue`** |
+| 송장 반영 확인 | 송장, 올린 시각 | **`detail.shipment`**, `detail.shipment.uploadedAt` |
+| 이미 출고됨, 취소된 주문 출고 | 송장 | **`detail.shipment`** |
+| 이미 출고됨 | 공급처에 물은 적이 없을 때의 "송장 받음 · 시각" | **`detail.supplierAnswer.state=not_asked`**와 `detail.shipment.receivedAt` |
+| 이미 출고됨 | "거부가 확인되면 송장을 이어서 올려요"를 뺄지 | **`detail.marketplaceDispatched`** |
+| 취소 확인: 발주를 보내는 중에 온 취소 | 보냈는지 확인하고 있다는 까닭 | **`detail.claimTask=cancel_while_sending`** |
+| 회수 안내, 회수 지연 | 회수 송장 | 기존 `getClaim.collectionTracking` |
+| 클레임 확인 필요 | 판매처 상태와 확인한 시각 | 기존 `getClaim`의 `rawState`, `observedAt` |
+| 클레임 확인 필요(교환) | 재발송을 멈췄는지 이미 보냈는지, 보냈으면 공급처 | **`detail.replacement`**, `detail.supplier` |
+| 다시 보내 달라고 알리기, 돌려보내기 | 주문번호, 공급처, 발송 기한 | 기존 `detail.orderNumber`, `detail.supplier`, `deadline`. 더할 값이 없다. 할 일을 여는 종류와 조건은 T277-168이 정한다 |
+| 연락처가 있는 모든 할 일 | 연락처 | 취소 차단과 회수 안내는 `getClaimManualMessage`의 자리, 나머지는 기존 `listSuppliers`의 `Supplier` 연락처다. 홈 응답에는 넣지 않는다. 읽는 worker(T277-63)가 들어오기 전에는 값을 받을 수 없다 |
 
-"없음"인 값은 이 계약에 넣지 않았고 T277-251이 더한다.
+**클레임 할 일의 종류(`detail.claimTask`).** 상태(`claimState`)만으로는 같은 `출고됨`이나 `감지됨`에 드는 할 일을 가를 수 없어 더했다.
+
+| `claimTask` | 할 일 | 구분 | 배지 | 급함과 기한 |
+| --- | --- | --- | --- | --- |
+| `cancel_before_shipping` | 나가기 전의 취소 | 취소 | `cancel_block` | `cancel_claim` 또는 `shipping` |
+| `cancel_while_sending` | 발주를 보냈는지 확인하는 중에 온 취소(TRN-CAN-46) | 취소 | `cancel_check` | 취소 처리 기한 4시간 전까지 모를 때만 생겨서 늘 급하고 `cancel_claim`이다 |
+| `already_shipped` | 이미 출고됨 | 취소 | `cancel_check` | `cancel_claim`, 모르면 `shipping`. 판매처에서 이미 발송 처리됐으면(`marketplaceDispatched=true`, 받는 사람을 가린 뒤 포함) `cancel_claim`만 쓰고 모르면 급하지 않다(R387) |
+| `canceled_shipment` | 취소된 주문 출고 | 취소 | `cancel_check` | 생길 때부터 급하다. 기한은 null이다 |
+| `claim_check` | 클레임 확인 필요 | 취소, 교환 | `cancel_check`, `exchange_check` | 취소는 `cancel_claim`, 모르면 `shipping`. 교환은 `exchange_claim`만. 판매처에서 끝난 교환이면 기한이 null이고 급하지 않다 |
+| `collection_notice` | 회수 안내 | 반품, 교환 | `return_check`, `exchange_check` | 처리 기한. 모르면 급하지 않다 |
+| `collection_delayed` | 회수 지연 | 반품, 교환 | `return_check`, `exchange_check` | 생길 때부터 급하다. 처리 기한은 알 때만 준다 |
+| `marketplace_processing` | 판매처에서 처리할 반품·교환 | 반품, 교환 | `return_check`, `exchange_check` | 처리 기한 |
+
+- "생길 때부터 급하다"는 할 일의 `state`가 `열림`일 수 없다는 뜻이다. 맡거나 미룬 것은 받는다.
+- 화면은 급한지를 계산하지 않는다. `urgent`와 `state`를 그대로 쓴다. 기다리는 주문이 0건으로 확인되면(`waitingOrderCount=0`) 급하지 않고 기한도 null이다.
+- `claimId`는 취소된 주문 출고처럼 `target.kind`가 `claim`이 아닌 클레임 할 일에서 `getClaim`과 `recordReturnHandling`을 부르는 데 쓴다.
+- `marketplaceDispatched=null`이면 화면은 송장을 이어서 올린다는 말을 하지 않는다.
+- `before=null`은 앞 값을 모르는 것이고 지금 값은 그대로 준다. 앞 값을 모를 때의 문구는 기획이 정한다.
+- 삭제된 내 상품과 판매 옵션의 이름은 `products`와 `sale_options`의 행이 `retired_at`만 적히고 남아 있어 읽을 수 있다. 지금 이름이며 삭제할 때의 이름을 따로 남기지 않는다. 찾지 못하면 null이다.
+
+**버튼과 operation(T277-251).** 여기에 적지 않은 버튼은 기존 operation 그대로다.
+
+| 버튼 | operation |
+| --- | --- |
+| 송장 고치기 | 기존 `recordTracking`. 판은 `detail.shipment.orderRevision` |
+| 송장 반영 확인의 지금 확인, 다시 올리기 | `requestShipmentSync`의 `recheck`, `retry_confirmed_absent`. 판은 `detail.shipment`의 `orderRevision`과 `shipmentRevision` |
+| 반송 처리했어요 | `recordReturnHandling`. 화면에 메모 칸이 없어 `note`를 선택으로 풀었다. 메모를 보내던 요청은 그대로 받는다 |
+| 발주서 빈칸의 저장하기 | **`saveOrderTemplateValues`** |
+| 맞아요, 상품 연결 끊기, 다시 요청하기 | 기존 `reconfirmTradeSupplyProduct`, `unlinkTradeSupplyProduct`, `proposeTradeSupplyProduct`. 경로는 `detail.supplyLink` |
+| 공급처 응답 없음의 확인했다고 표시하기 | 기존 `recordSupplierFact`의 `acknowledged`. 발주서의 답을 기다리는 상품주문마다 부른다 |
+| 연결이 맞아요 | 없음. T277-265 |
+| 다른 상품에 연결하기 | 없음. T277-265. 연결 줄 전체를 바꾸는 쓰기라 같은 경계에 든다 |
+| 돌려보냈어요 | 없음. T277-168 |
+| 다시 보내 달라고 알리기의 문구와 전달함 | 없음. T277-168 |
+
+- **연결 버튼 둘**은 별도 그룹 API 개정판이 맡는다. T277-79의 저장 계약은 수렴됐고, [인계 문서](../db/T277-79-mapping-handoff.md)와 DB.md §17이 이름 목록과 판, 전체 집합 확인, 이름 추가 접수를 함께 갖춘 개정판을 요구한다. 기존 `updateMapping`은 구성행 하나의 쓰기다. 계약과 서버가 생기기 전까지 화면은 위 표에서 "없음"인 버튼을 그리지 않는다.
+- **`saveOrderTemplateValues`**는 양식 필수 칸이 비어 발주 파일에서 빠진 상품주문 한 건에 쓴다(BR-019). `templateMissingColumns`의 `templateVersionId`, `templateRevision`, `position`과 적은 값을 보낸다. 지금 빠진 칸 전부가 있어야 하고 모자라거나 빠지지 않은 칸이 있으면 422다. 빠진 칸이 없으면 409 `INVALID_TRANSITION`, 상품주문의 판이나 양식판이 다르면 412다. 값은 이 주문의 발주 파일에만 쓰고 "판매자 입력"으로 기록한다. 양식, 상품 기본값, 다른 주문, 판매처는 바꾸지 않는다. 저장하면 상품주문은 발주대기로 남고 응답의 `nextDispatch`가 함께 갈 다음 발주다. 직접·SNS 주문은 주문 입력(SCR-10)에서 고친다.
+- 칸 값에는 받는 사람 정보가 들 수 있다. 응답은 no-store이고 응답, 오류, 로그, 접수 기록에 값을 넣지 않는다. 저장 자리는 아직 없다(`x-db-status: 수렴 필요`).
+- 이미 보냈거나 보내는 중인 발주서의 주문에 저장하려 할 때를 따로 정한 문장은 BR-019에 없다. 기획이 정하면 더한다.
+
+**홈 메뉴의 확인 못 함.** `HomeSummary.taskGroupCounts`는 숫자 조건과 상관없는 전체 할 일의 묶음별 건수다. 화면이 모르는 묶음 이름도 그대로 담으므로, 화면은 목록을 읽지 않고도 모르는 묶음이 있는지 안다. 모르는 이름이 있으면 메뉴의 홈 수를 확인 못 함으로 둔다. 합은 `urgent`와 `remainingTodos`의 합에서 `unrelatedUrgent`와 `unrelatedRemaining`을 뺀 수이고 서버가 지킨다. `taskCoverage`가 `complete`가 아니면 null이다.
+
+**재고 상세(R360).** `OptionInventory.hasOpenReplenishment`는 열린 보충 발주 기록이 있는지다. true일 때만 "발주 진행 중"을 쓴다. 추천 0과 들어올 수량 0의 값은 그대로다. `InventoryLedgerEntry.recountedAfterDispatch`는 그 출고 뒤에 수량을 다시 센 기록이 있는지다. 상품주문마다 다른 값이라 옵션이 아니라 원장의 출고 줄(`kind=dispatch`)에 둔다. 판매자와 거래처가 각자 자기 원장에서 같은 뜻으로 읽는다.
 
 - **주문한 날(`orderedAt`)**은 `target.kind=order_item`일 때만 준다. 원천은 `orders.ordered_at`이다. `getOrder`에도 주문 시각이 있지만 홈 상세를 열 때마다 개인정보가 든 응답을 읽지 않도록 할 일에 둔다.
 - **택배사(`selfShipCarrierCode`)**는 할 일마다 되풀이하지 않고 `view=tasks` 응답에 한 번 준다. 사업장에 하나인 값이라 줄마다 두면 서로 어긋날 수 있다. 이 사업장이 **직접 출고한** 주문에 마지막으로 넣은 송장의 택배사이고 공급처가 보낸 송장은 보지 않는다. 기록이 없거나 모르면 null이고 화면은 비워 둔다.
@@ -2689,9 +2744,10 @@ SCR-05의 `ListingConnectionRow.waitingOrderCount`는 이 규칙으로 세기로
 | `HomeTask.target.kind` | operation | 읽는 것 |
 | --- | --- | --- |
 | `claim` | `syncClaim` | 그 클레임과 주문 상태 |
-| `order_item` | `syncOrder`(`POST /orders/{orderItemId}/sync`, 본문 없음) | 그 상품주문의 주문 상태와 클레임. 이미 클레임이 있어도 거절하지 않는다 |
+| `order_item`, 품절 | `syncOrder`(`POST /orders/{orderItemId}/sync`, 본문 없음) | 그 상품주문의 주문 상태와 클레임. 이미 클레임이 있어도 거절하지 않는다 |
+| `order_item`, 송장 반영 확인 | `requestShipmentSync`의 `action=recheck`(T277-251) | 판매처에 송장이 올라갔는지. 읽기만 하고 송장을 올리지 않는다 |
 
-둘 다 `202 CommandReceipt`를 주고 `getCommand`로 끝을 본다. **202는 접수이지 취소 확정이 아니다.** 끝난 `Command`의 선택 필드 `marketplaceCheck`가 결과다.
+취소 확인과 회수 지연도 `target.kind=claim`이면 `syncClaim`이다. 셋 다 `202 CommandReceipt`를 주고 `getCommand`로 끝을 본다. **202는 접수이지 취소 확정이 아니다.** 끝난 `Command`의 선택 필드 `marketplaceCheck`가 결과다.
 
 | 결과 | `Command.state` | `marketplaceCheck` | 화면 |
 | --- | --- | --- | --- |
@@ -2700,11 +2756,12 @@ SCR-05의 `ListingConnectionRow.waitingOrderCount`는 이 규칙으로 세기로
 | 확인 못 함 | `failed` | `result=unconfirmed`, `checkedAt=null`, `retryAfterSeconds` 필수 | 다시 확인하게 한다. 남은 초가 0이 될 때까지는 누를 수 없고 남은 초를 보인다. "아직"으로 바꾸지 않는다 |
 | 1분 제한 | 접수하지 않음 | 없음 | `429 CLAIM_REFRESH_COOLDOWN`의 남은 초 |
 
-- **확인됨**은 그 할 일이 기다리던 결과를 판매처에서 본 것이다. 품절은 그 상품주문의 취소가 **끝난** 것이고, 취소 요청만 있으면 아직 반영 안 됨이다. 고객이 철회한 것도 기다리던 결과가 아니므로 아직 반영 안 됨이다. 모르는 상태 값이 오면 확인 못 함이다.
+- **확인됨**은 그 할 일이 기다리던 결과를 판매처에서 본 것이다. 품절은 그 상품주문의 취소가 **끝난** 것이고, 취소 요청만 있으면 아직 반영 안 됨이다. 고객이 철회한 것도 기다리던 결과가 아니므로 아직 반영 안 됨이다. 송장 반영 확인은 판매처에 송장이 올라간 것이 확인됨(TRN-ORD-27)이고, 아직 송장이 없으면 아직 반영 안 됨이다. 이때만 "다시 올리기"(`retry_confirmed_absent`)를 보인다. 모르는 상태 값이 오면 확인 못 함이다.
 - `accepted`와 `running`에는 `marketplaceCheck`가 없다. 다른 operation의 `Command`에도 없고, 필드 없는 기존 `Command`는 그대로 맞다.
 - **확인이 끝나면 화면은 결과와 상관없이 홈을 다시 읽는다**(`homeSnapshot` 없는 `getHomeSummary`). 그 사이 발송 같은 다른 까닭으로 할 일이 없어졌을 수 있다.
-- **판을 요구하지 않는다.** 홈의 할 일에는 판이 없고 다시 읽어 달라는 요청이기 때문이다. `X-Expected-Revision`은 `syncOrder`에 두지 않았고 `syncClaim`에서도 뺐다. `Idempotency-Key`와 CSRF는 그대로다. 읽은 결과를 저장할 때의 판 검사는 서버가 한다. `syncClaim`을 구현하거나 부르는 코드는 아직 없다(`packages`·`apps`·`scripts` 전체에서 `syncClaim`을 찾으면 이 계약의 검사 코드 주석과 계약 시험 자료뿐이다).
-- **1분 제한**은 상품주문마다 `syncClaim`과 `syncOrder`를 합쳐 센다. 접수한 `Command.acceptedAt`부터 60초이고, 결과가 확인됨, 아직, 확인 못 함 가운데 무엇이든 같다. 확인이 오래 걸려도 끝난 때부터 다시 세지 않는다.
+- **`syncClaim`과 `syncOrder`는 판을 요구하지 않는다.** 홈의 할 일에는 판이 없고 다시 읽어 달라는 요청이기 때문이다. `X-Expected-Revision`은 `syncOrder`에 두지 않았고 `syncClaim`에서도 뺐다. `Idempotency-Key`와 CSRF는 그대로다. 읽은 결과를 저장할 때의 판 검사는 서버가 한다. `syncClaim`을 구현하거나 부르는 코드는 아직 없다(`packages`·`apps`·`scripts` 전체에서 `syncClaim`을 찾으면 이 계약의 검사 코드 주석과 계약 시험 자료뿐이다).
+- **송장 재확인은 판을 받는다.** `requestShipmentSync`는 `action`이 무엇이든 `X-Expected-Revision`과 `shipmentRevision`이 필수인 기존 모양을 그대로 둔다. 두 판은 `detail.shipment`로 준다. 412면 홈을 다시 읽는다. `apply`와 `retry_confirmed_absent`의 `Command`에는 `marketplaceCheck`가 없고 1분 제한도 없다.
+- **1분 제한**은 상품주문마다 `syncClaim`, `syncOrder`, `requestShipmentSync`의 `action=recheck`를 합쳐 센다. 접수한 `Command.acceptedAt`부터 60초이고, 결과가 확인됨, 아직, 확인 못 함 가운데 무엇이든 같다. 확인이 오래 걸려도 끝난 때부터 다시 세지 않는다.
 - **같은 상품주문을 동시에 요청하면** 하나만 접수하고 나머지는 429다. 같은 `Idempotency-Key`를 다시 보내면 429가 아니라 처음 접수한 `Command`를 준다.
 - **남은 초는 서버가 준다.** 화면은 `acceptedAt`과 기기 시계로 계산하지 않는다. 기기 시계가 틀릴 수 있기 때문이다. 받은 초에서 줄여 가며 보인다. 자리는 둘이고 받는 값이 다르다.
 
@@ -2714,22 +2771,23 @@ SCR-05의 `ListingConnectionRow.waitingOrderCount`는 이 규칙으로 세기로
 | `Problem.retryAfterSeconds` | 1분 안에 다시 눌러 429일 때 | **1 이상**이다. 남은 초가 0이면 429가 아니라 접수한다 |
 
 - **429의 남은 초.** `code=CLAIM_REFRESH_COOLDOWN`이면 `retryAfterSeconds`가 필수이고 1 이상이며 `Retry-After` 헤더와 같은 값이다. 다른 code는 종전과 같다. 이 변경은 **기존 응답의 필수 여부를 좁힌다**. 그래도 깨지는 응답은 없다. 이 오류를 내는 서버 코드가 아직 없기 때문이다(`CLAIM_REFRESH_COOLDOWN`을 `packages`·`apps`·`scripts` 전체에서 찾으면 오류 등록부·생성 타입·시험 자료뿐이고, 던지는 곳이 없다).
-- **저장은 수렴이 필요하다**(`x-db-status: 수렴 필요`). `marketplaceCheck`를 어디에 두는지, 두 operation을 합친 1분을 어떻게 세는지, 클레임 없이 취소된 주문을 `claim.read` 결과에 어떻게 담는지가 DB·Job 계약에 없다. Job은 새 종류를 만들지 않고 `claim.read`의 `selectedItems`(상품주문 1건)를 먼저 쓴다.
+- **저장은 수렴이 필요하다**(`x-db-status: 수렴 필요`). `marketplaceCheck`를 어디에 두는지, 세 operation을 합친 1분을 어떻게 세는지, 클레임 없이 취소된 주문을 `claim.read` 결과에 어떻게 담는지가 DB·Job 계약에 없다. Job은 새 종류를 만들지 않고 `claim.read`의 `selectedItems`(상품주문 1건)를 먼저 쓴다.
 - 서버는 T277-218(CLM-1)이 만든다. **그 전까지 홈에 "지금 확인"을 그리지 않는다.** 눌러도 404가 되는 버튼이기 때문이다.
 
 ### 호환과 켜는 순서
 
-기존 필드의 뜻과 필수 여부는 위 두 곳(`syncClaim`의 판, 1분 제한의 남은 초)만 바뀌었다. 지금 웹(`home-api.ts`)에 새 값을 넣어 읽어 본 결과다.
+기존 필드의 뜻과 필수 여부는 위 두 곳(`syncClaim`의 판, 1분 제한의 남은 초)과 T277-251의 두 곳만 바뀌었다. T277-251은 `recordReturnHandling.note`를 선택으로 풀고, 원인에 거래처가 든 재고 품절이 급해지거나 기한을 가질 수 있게 풀었다. 지금 웹(`home-api.ts`)에 새 값을 넣어 읽어 본 결과다.
 
 | 새 값 | 지금 웹이 받으면 |
 | --- | --- |
 | `HomeTask`·`HomeTaskPage`·`HomeSummary`·`HomeDispatchPage`·`HomeProductSalesRow`의 새 필드 | 새 필드만 버리고 그대로 보인다 |
+| 급하거나 `dueAt`이 있는 재고 품절(원인에 거래처가 있음, T277-251) | **할 일 페이지 전체를 거부한다.** 급하지 않고 기한이 없는 것은 그대로 보인다 |
 | `HomeTaskRow`의 새 필드(`badge`, `listing`, `supplierTask`) | **표시줄 페이지 전체를 거부한다.** 줄 하나에만 있어도 같다 |
 | `HomeTaskRow.kind`의 `supplier`, `unlinked_claim` | **표시줄 페이지 전체를 거부한다** |
 | `HomeTask.relation=unlinked_claim` | **할 일 페이지 전체를 거부한다** |
 | `HomeTask.target.kind=supplier`(전부터 있던 값) | `taskKind`가 모르는 값이면 그 줄만 지원하지 않는 줄이 되고, 아니면 할 일 페이지 전체를 거부한다 |
 
-그래서 **계약(T277-227)을 병합하고, 새 값을 받는 웹(T277-230)이 배포된 뒤에, 새 값을 내는 서버(T277-228)를 켠다.** 웹을 병합한 것만으로는 부족하다. 서버를 먼저 켜면 홈 목록이 통째로 보이지 않는다. 새 웹이 배포된 뒤에도 옛 화면이 열려 있던 탭은 새로 읽기 전까지 목록이 확인 못 함이 될 수 있다. 되돌릴 때는 서버를 먼저 되돌리고, 새 값이 든 홈 snapshot(900초)이 남지 않은 뒤에 웹을 되돌린다. 새 웹은 새 필드가 없는 옛 서버의 응답도 읽어야 한다.
+그래서 **계약(T277-227, T277-251)을 병합하고, 새 값을 받는 웹(T277-230)이 배포된 뒤에, 새 값을 내는 서버(T277-228)를 켠다.** 웹을 병합한 것만으로는 부족하다. 서버를 먼저 켜면 홈 목록이 통째로 보이지 않는다. 새 웹이 배포된 뒤에도 옛 화면이 열려 있던 탭은 새로 읽기 전까지 목록이 확인 못 함이 될 수 있다. 되돌릴 때는 서버를 먼저 되돌리고, 새 값이 든 홈 snapshot(900초)이 남지 않은 뒤에 웹을 되돌린다. 새 웹은 새 필드가 없는 옛 서버의 응답도 읽어야 한다.
 
 ## 파일 검사 결과 부록 — T277-164·201 / file-inspection-v1·v2
 
@@ -2787,7 +2845,7 @@ SCR-05의 `ListingConnectionRow.waitingOrderCount`는 이 규칙으로 세기로
 
 직접 출고의 `confirmInventoryOrderNotShipped`는 판매자 소유 상품주문과 원 출고, 전량 취소 확인을 기준으로 남은 수량만 복원한다. 요청에 수량·원장 ID·취소 사건 ID를 받지 않으며 출고 원장 줄을 멱등 원천으로 사용한다. 이미 복원했다면 다른 키여도 추가 효과 없이 현재 재고를 반환한다. 출고 후 판매처가 상품주문을 분할해 새 주문에 원 출고 줄이 없으면 거절하고 센 수량으로 맞춘다. 직접 출고는 T277-126과 취소·출고 확정 시각 기록 서버 경로를 선행하며 T277-114는 필요 없다(R358). 직배송은 출고 주체 B만 복원할 수 있고 A에는 표시하지 않는다. 거래 연결이 끊겨 받은 발주가 닫혔다면 B가 센 수량으로 맞춘다. B의 접수·전용 조회와 저장·결과 코드는 승인된 DB §19.25.3을 따르며 실제 개방은 T277-126 → T277-144 → T277-155와 서버 기록·B 차감 경로가 필요하다.
 
-재확인 화면의 바뀐 내용은 T277-155 저장 계약을 기다린다. 직접 출고 주문에 나가지 않았어요 버튼을 표시할 수 있는지 알려 주는 조회 값은 T277-126 뒤 정한다. 배수 변경 시 확인한 미게시 주문 수가 달라지면 409와 새 건수를 주고 다시 확인받는다.
+재확인 화면의 바뀐 내용은 `HomeTask.detail.supplyLink.changes`로 준다(§21). 저장은 T277-155 저장 계약을 기다린다. 직접 출고 주문에 나가지 않았어요 버튼을 표시할 수 있는지 알려 주는 조회 값은 T277-126 뒤 정한다. 배수 변경 시 확인한 미게시 주문 수가 달라지면 409와 새 건수를 주고 다시 확인받는다.
 
 `activateOptionInventory`의 `resume`은 재개 후 재확인 대기에 머무르며 이때만 `previousQuantity`로 음수를 포함한 이전 잔액을 제공한다. 음수 잔액은 그대로 유지할 수 없다. 보충 발주 추가에는 예상 판이 필요 없으며 이미 입고된 수량 미만으로 수정하면 422와 입고 수량을, 닫힌 기록을 수정하면 409를 돌려준다. 공급 요청 최종 승인에서 배수를 생략하면 요청 때 값을 유지하고 옵션이 다르면 거부한다. 공급 측이 제안한 상품을 처음 승인할 때 배수를 생략하면 1이다. 공급가 제안은 합의한 가격이 있을 때만 그 값과 비교한다.
 

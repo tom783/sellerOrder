@@ -2065,8 +2065,10 @@ export interface components {
             /** @enum {string} */
             stockStatus: "unknown" | "normal" | "low_stock" | "out_of_stock" | "discrepancy";
             recommendation: components["schemas"]["InventoryRecommendation"] | null;
+            /** @description 열린 보충 발주 기록이 있는지(T277-251, R360). true일 때만 화면이 "발주 진행 중"을 쓴다. 필드가 없으면 옛 서버이고 null은 기록을 읽지 못한 것이다. 추천 0과 들어올 수량 0의 값은 그대로다. 관리를 꺼도 열린 기록은 남으므로 관리 상태와 상관없이 준다. */
+            hasOpenReplenishment?: boolean | null;
             revision: components["schemas"]["Revision"];
-        } & (unknown & unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown & unknown & unknown);
         /** @description 품절·안전재고 부족 시 표시 전용. max(기준 목표 - 현재고 - 미입고 발주, 0). 기존 목표가 없거나 안전재고 이하면 목표를 없는 것으로 보고 안전재고의 두 배를 쓴다. 안전재고도 없으면 기준이 없어 recommendation은 null이다. */
         InventoryRecommendation: {
             quantity: number;
@@ -2111,7 +2113,9 @@ export interface components {
             /** @description DB source_ref. 호출 판매자 소유 주문줄·수신 행·클레임의 참조만 제공하며 수동·재개는 null이다. 상대 테넌트 ID는 제공하지 않는다. */
             sourceId: string | null;
             recordedAt: string | null;
-        } & (unknown & unknown);
+            /** @description 이 출고 뒤에 수량을 다시 센 기록이 있는지(T277-251, R360). kind=dispatch인 줄에만 준다. true면 화면이 "나가지 않았어요" 위에 다시 센 수량에 이미 들어 있을 수 있다고 알린다. 판매자와 거래처가 각자 자기 원장에서 같은 뜻으로 읽는다. 필드가 없으면 옛 서버이거나 출고 줄이 아니고 null은 모르는 것이다. */
+            recountedAfterDispatch?: boolean | null;
+        } & (unknown & unknown & unknown);
         InventoryValidationProblem: {
             /** Format: uri */
             type: string;
