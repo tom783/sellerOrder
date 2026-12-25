@@ -60,7 +60,7 @@ try {
     { const x = await got(), r = await race(x, db => h.detect(db, x, x.items[0]!.item), db => resend(db, x)); h.rejected(r.error, "감지 → 다시 보내기", { by: event, message: "다시 보낼 수 없음" }); assert.equal(await state(x), "전달실패"); }
     { const x = await got(), r = await race(x, db => resend(db, x), db => h.detect(db, x, x.items[0]!.item)); assert.ifError(r.error); assert.equal(await state(x), "전송중"); assert.equal(await cancelState(r.value), "감지됨");
       await run(x, db => h.fail(db, x)); assert.equal(await h.asking(root, x), 1, "실패하면 묻는 중"); }
-    { const x = await got(), r = await race(x, db => resend(db, x), async db => { const c = await h.detect(db, x, x.items[0]!.item); await h.drop(db, x, (await h.waiting(db, x)).find(w => w.id === c)!); }); h.rejected(r.error, "다시 보내는 중 취소 진행", { by: event, message: "취소를 진행할 수 없음" }); } }
+    { const x = await got(), r = await race(x, db => resend(db, x), async db => { const c = await h.detect(db, x, x.items[0]!.item); await h.drop(db, x, (await h.waiting(db, x)).find(w => w.id === c)!); }); h.rejected(r.error, "다시 보내는 중 취소 진행", { by: "so_send_result_guard", message: "취소를 진행할 수 없음" }); } }
   ok("CC06 PO-08과 취소 감지. 감지가 먼저면 거부, 뒤면 감지됨에 남고 실패하면 묻는 중");
 
   // CC07 받기 ↔ 빼기(PO-39). 받기는 앱 확인 없이 판만 넣는 가장 약한 쪽이다.
