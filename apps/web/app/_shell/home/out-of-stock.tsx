@@ -12,7 +12,7 @@ import { UnbuiltTask } from "./unbuilt-task.tsx";
 import { useInventory } from "./use-inventory.ts";
 
 /** 품절 가운데 내 재고(BR-020)와 거래처 재고(BR-021)의 상세. 공급처가 품절로 답한 주문은 order-tasks.tsx의 SoldOut이다. */
-const own = ["재고가 없어요.", "들어온 물건이 있으면 입고를 넣어 주세요"], partner = ["거래처 상품이 품절이에요.", "풀리면 기다리던 주문이 다음 발주에 들어가요"];
+const own = ["재고가 없어요.", "들어온 물건이 있으면 입고를 넣어 주세요"], ownToo = ["내 재고도 없어요.", own[1]], partner = ["거래처 상품이 품절이에요.", "풀리면 기다리던 주문이 다음 발주에 들어가요"];
 export const isPartnerSoldOut = ({ stockCauses }: DetailTask) => !!stockCauses?.includes("trading_partner");
 
 /**
@@ -39,12 +39,16 @@ export function PartnerSoldOut(props: TaskBodyProps) {
     <TaskRows rows={[...supplyRows(props), ...waitingRows(task, now)]} />
   </>;
 }
-/** 내 재고와 거래처 재고가 함께 품절인 한 건. 까닭은 둘 다 보이고 둘 다 풀려야 닫힌다(SERVICE_SPEC). */
+/**
+ * 내 재고와 거래처 재고가 함께 품절인 한 건. 기다리는 주문이 못 나가는 까닭인 거래처를 먼저 적고, 재고는 지금 재고와 추천 발주만 둔다(R447).
+ * 하나만 풀리면 남은 쪽의 상세로 바뀐다. 버튼이 생기면 "공급처 바꾸기"가 주된 버튼이고 "재고 확인하기"가 다음이다.
+ */
 export function BothSoldOut(props: TaskBodyProps) {
   const { task, productId, recent, now, round } = props, read = useInventory(task, productId, round);
+  const stock = soldOutStockRows(read.value, recent).filter(row => row && ["지금 재고", "추천 발주"].includes(row[0]));
   return <>
-    <TaskReason urgent={task.urgent} icon="inventory"><Sentences apart parts={[<Sentences key="own" parts={own} />, <Sentences key="partner" parts={partner} />]} /></TaskReason>
-    <TaskRows rows={[...supplyRows(props), ...waitingRows(task, now), ...soldOutStockRows(read.value, recent)]} />
+    <TaskReason urgent={task.urgent} icon="products"><Sentences apart parts={[<Sentences key="partner" parts={partner} />, <Sentences key="own" parts={ownToo} />]} /></TaskReason>
+    <TaskRows rows={[...supplyRows(props), ...waitingRows(task, now), ...stock]} />
     <ReadRecheck reads={[read]} />
   </>;
 }

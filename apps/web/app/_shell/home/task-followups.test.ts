@@ -37,7 +37,7 @@ describe("확정 그림이 없는 종류의 상세(T277-257)", () => {
     const cases: [object, string, string, boolean, string[][]][] = [
       [data.stockSoldOut, own, "inventory", false, [option, ...stock]],
       [data.partnerSoldOut, partner, "products", true, waiting],
-      [data.bothSoldOut, `${own} ${partner}`, "inventory", true, [...waiting, ...stock]],
+      [data.bothSoldOut, `${partner} 내 재고도 없어요. 들어온 물건이 있으면 입고를 넣어 주세요`, "products", true, [...waiting, ["지금 재고", checking], ["추천 발주", checking]]],
       [data.resumeNotice, "취소가 없어졌어요. 공급처에 다시 보내 달라고 알려 주세요", "sales", true, [...order("취소 확인", "한라봉 / 2kg", "TS-100281"), ...supplier("통영예시수산"), ["발송 기한", "오늘 17:00"]]],
       [data.collectionNotice, "반품 요청이 왔어요. 공급처에 회수를 안내해 주세요", "sales", false, [...order("반품 확인", "곶감 / 1kg", "TS-100219"), ...supplier("상주예시농원"), ["회수 송장", checking], ["처리 기한", "12월 26일(토) 18:00"]]],
       [data.collectionDelayed, "회수가 늦어지고 있어요. 판매처에서 처리 기한을 확인해 주세요", "sales", true, [...order("교환 확인", "곶감 / 1kg", "TS-100222"), ...supplier("상주예시농원"), ["회수 송장", checking], ["처리 기한", "오늘 18:00"]]],

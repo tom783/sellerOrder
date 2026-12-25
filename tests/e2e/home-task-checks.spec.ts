@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { claimCheckCancel, claimCheckExchange, claimRead, orderRead, connectionLong, connectionRenamed, minusInventory, pausedInventory, productRemoved, productRemovedRow, stockCheck, stockDiscrepancy, supplyChanged, supplyRemoved, supplyRequested, trackingDuplicate, trackingFormat } from "./task-check-data.ts";
 import { detailProduct, inventory, lowStock } from "./task-detail-data.ts";
-import { bothSoldOut, collecting, collectionNoticeAgain, emptyInventory, sendBackOwn, stockSoldOut } from "./task-followup-data.ts";
+import { bothSoldOut, collecting, collectionNoticeAgain, emptyInventory, emptyOrdered, emptyUnset, sendBackOwn, stockSoldOut } from "./task-followup-data.ts";
 import { batch, kindApi, noResponseSeven } from "./task-kind-data.ts";
 import { cancelRow, deadlineRow, listApi, productRow, tasks, unlinkedSaleRow } from "./task-list-data.ts";
 
@@ -30,6 +30,12 @@ test("재고와 판매처 상태는 따로 읽은 값으로 적고, 읽지 못�
   expect(await after(stockDiscrepancy, { inventory: minusInventory, product: detailProduct({ optionCount: 2 }) })).toEqual(["재고가 -3개로 맞지 않아요. 빠뜨린 입고를 넣거나 지금 수량을 세어 넣어 주세요", ["지금 재고", "-3개"]]);
   expect((await rows(page))[0]).toEqual(["판매 옵션", "녹차 티백 / 50개입"]);
   expect(await after(stockDiscrepancy, {})).toEqual([stockDiscrepancy.reason, ["지금 재고", "확인 못 함"]]);
+  // 거래처와 내 재고가 함께 품절이면 재고의 줄은 둘뿐이고, 목표도 안전재고도 정하지 않았으면 추천이 없다(R447).
+  const due = ["가장 이른 발송 기한", "오늘 17:00"], both = async (inventory: object | null) => { await after(bothSoldOut, { inventory }); return (await rows(page)).slice(4); };
+  expect(await both(emptyInventory)).toEqual([due, ["지금 재고", "0개"], ["추천 발주", "30개"]]);
+  expect(await both(emptyOrdered)).toEqual([due, ["지금 재고", "0개"], ["추천 발주", "발주 진행 중(30개)"]]);
+  expect(await both(emptyUnset)).toEqual([due, ["지금 재고", "0개"]]);
+  expect(await both(null)).toEqual([due, ["지금 재고", "확인 못 함"], ["추천 발주", "확인 못 함"]]);
   // 판매처 상태는 클레임이 아니라 그 주문의 것이다. 클레임의 rawState(DELIVERING)를 쓰면 "배송 중"이 된다.
   await after(claimCheckCancel, { claim: claimRead, order: orderRead("CLAIM_REQUESTED_CANCEL") });
   expect((await rows(page)).at(-2)).toEqual(["판매처 상태", "취소 요청 · 오늘 13:50에 확인"]);

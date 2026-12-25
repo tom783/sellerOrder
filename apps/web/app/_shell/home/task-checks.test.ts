@@ -48,11 +48,19 @@ describe("확인할 일의 상세(T277-257)", () => {
       expect(value.html, name).not.toMatch(/<(button|a|input|select)\b/);
     }
   });
-  it("바뀐 값에 지금 값이 비어 있으면 화살표로 끝내지 않고 그 변경을 뺀다", () => {
+  it("거래처 상품의 지금 값이 없어졌으면 화살표로 끝내지 않고 그 변경을 뺀다. 계약이 어느 칸인지 주지 않는다", () => {
     const changed = (...changes: { before: string | null; now: string }[]) => shown(read(checks.supplyChanged, {}, { supplyLink: { changes } })).rows["바뀐 내용"];
     expect(changed({ before: "1팩 10개", now: "1팩 5개" }, { before: "냉장", now: "" })).toBe("1팩 10개 → 1팩 5개");
     for (const now of ["", " "]) expect(changed({ before: "냉장", now }), JSON.stringify(now)).toBeUndefined();
-    for (const now of ["", " "]) expect(shown(read(checks.connectionRenamed, {}, { connectionCheck: { reason: "renamed", optionName: { before: "곶감 / 1kg", now } } })).rows["판매처 옵션"], JSON.stringify(now)).toBeUndefined();
+  });
+  it("판매처 옵션이 없어졌거나 없던 것이 생겼으면 옵션 없음이라 적고, 전을 모르거나 그대로면 화살표가 없다(R447)", () => {
+    const option = (before: string | null, now: string) => shown(read(checks.connectionRenamed, {}, { connectionCheck: { reason: "renamed", productName: { before: "상주 곶감", now: "상주 반건시" }, optionName: { before, now } } })).rows["판매처 옵션"];
+    expect([option("빨강 / L", ""), option("빨강 / L", " "), option("", "빨강 / L"), option(null, ""), option("", ""), option("빨강 / L", "빨강 / L")])
+      .toEqual(["빨강 / L → 옵션 없음", "빨강 / L → 옵션 없음", "옵션 없음 → 빨강 / L", "옵션 없음", "옵션 없음", "빨강 / L"]);
+    // 상품명이 비어 있는 때의 글은 정하지 않아 줄을 뺀다.
+    expect(shown(read(checks.connectionRenamed, {}, { connectionCheck: { reason: "renamed", productName: { before: "상주 곶감", now: "" } } })).rows["판매처 상품명"]).toBeUndefined();
+    // 옵션이 바뀌지 않아 받지 않았으면 없다고 적지 않는다.
+    expect(shown(read(checks.connectionRenamed, {}, { connectionCheck: { reason: "renamed", productName: { before: "상주 곶감", now: "상주 반건시" } } })).rows["판매처 옵션"]).toBeUndefined();
   });
   it("이미 출고됨은 판매처에서 발송 처리되지 않은 것이 확인됐을 때만 송장을 이어서 올린다고 하고, 발송 처리됐으면 발송 기한으로 채우지 않는다", () => {
     const after = (marketplaceDispatched: boolean | null, patch = {}) => { const value = shown(read(checks.alreadyShipped, patch, { marketplaceDispatched })); return [value.reason, Object.entries(value.rows).at(-1)]; };
