@@ -607,9 +607,11 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
     expect((await get(`/home/summary?homeSnapshot=${s.snapshot}`, other.token)).status).toBe(400);
     await pg.setup.query("UPDATE products SET retired_at=clock_timestamp() WHERE id=$1", [data.productIds[124]]);
     for (const path of [`/home/summary?homeSnapshot=${s.snapshot}`, `/home/tasks?filter=urgent&homeSnapshot=${s.snapshot}`, `/home/dispatches?homeSnapshot=${s.snapshot}`]) expect((await get(path)).status).toBe(400);
+    const maskItem = (await pg.setup.query("SELECT id FROM order_items i WHERE sale_option_id=$1 AND NOT EXISTS(SELECT 1 FROM fulfillment_runs f WHERE f.order_item_id=i.id) LIMIT 1", [data.optionIds[0]])).rows[0].id;
+    // 주문보다 일찍 끝난 이행은 저장되지 않는다(DB.md §29.5). 가림만 시험하도록 주문한 때를 snapshot보다 먼저 옮긴다.
+    await pg.setup.query("UPDATE orders SET ordered_at='2025-01-01T00:00:00Z' WHERE id=(SELECT order_id FROM order_items WHERE id=$1)", [maskItem]);
     const fresh = await summary(); expect(fresh.snapshot).not.toBe(s.snapshot);
     const sales = await body<S["HomeProductSalesPage"]>("/home/product-sales?limit=1");
-    const maskItem = (await pg.setup.query("SELECT id FROM order_items i WHERE sale_option_id=$1 AND NOT EXISTS(SELECT 1 FROM fulfillment_runs f WHERE f.order_item_id=i.id) LIMIT 1", [data.optionIds[0]])).rows[0].id;
     // Reuse the retention suite's original terminal-event path; do not forge mask_due_at.
     await pg.setup.query("BEGIN");
     try {

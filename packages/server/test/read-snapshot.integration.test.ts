@@ -206,8 +206,10 @@ describe("T277-88 상품 snapshot 실제 HTTP", () => {
     expect(await response.json()).toMatchObject({ code: "INVALID_CURSOR" });
   });
   it("현재 가림 경계가 바뀌면 이전 snapshot을 재사용하지 않는다", async () => {
-    const first = await body("/products?limit=1");
     const item = (await pg.setup.query("SELECT id FROM order_items i WHERE sale_option_id=$1 AND NOT EXISTS(SELECT 1 FROM fulfillment_runs f WHERE f.order_item_id=i.id) LIMIT 1", [data.optionIds[0]])).rows[0].id;
+    // 주문보다 일찍 끝난 이행은 저장되지 않는다(DB.md §29.5). 가림만 시험하도록 주문한 때를 snapshot보다 먼저 옮긴다.
+    await pg.setup.query("UPDATE orders SET ordered_at='2025-01-01T00:00:00Z' WHERE id=(SELECT order_id FROM order_items WHERE id=$1)", [item]);
+    const first = await body("/products?limit=1");
     // Reuse the retention suite's original terminal-event path; do not forge mask_due_at.
     await pg.setup.query("BEGIN");
     try {
