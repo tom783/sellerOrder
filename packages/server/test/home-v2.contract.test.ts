@@ -490,7 +490,7 @@ describe("판매처 지금 확인 (R380)", () => {
       expect(operation["x-db-status"]).toBe("수렴 필요");
     }
     expect(contract.marketplaceCheck.operationByTarget).toEqual({ claim: "syncClaim", order_item: "syncOrder" });
-    expect(contract.marketplaceCheck.cooldown).toMatchObject({ seconds: 60, startsAt: "Command.acceptedAt", dependsOnResult: false, unit: "order_item", sharedBy: ["syncClaim", "syncOrder"], replayIsNotCooldown: true });
+    expect(contract.marketplaceCheck.cooldown).toMatchObject({ seconds: 60, startsAt: "Command.acceptedAt", dependsOnResult: false, unit: "order_item", sharedBy: ["syncClaim", "syncOrder", "requestShipmentSync.recheck"], replayIsNotCooldown: true });
     expect(api["x-screen-operations"]["SCR-01"]).toContain("syncOrder");
   });
   const valid = [[{ result: "confirmed", checkedAt: at }, "succeeded"], [{ result: "not_reflected", checkedAt: at, retryAfterSeconds: 42 }, "succeeded"], [{ result: "unconfirmed", checkedAt: null, retryAfterSeconds: 0 }, "failed"]] as const;
