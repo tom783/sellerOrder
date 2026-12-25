@@ -1,0 +1,28 @@
+{
+ "head": "828b1d532546050a10509dbf4ab7e84d37d09de1",
+ "screens": {
+  "already-shipped": "검사: FAIL 0 · 경고 4 · 예외 0",
+  "already-shipped-dispatched": "검사: FAIL 0 · 경고 4 · 예외 0",
+  "cancel-while-sending": "검사: FAIL 0 · 경고 4 · 예외 0",
+  "canceled-shipment": "검사: FAIL 0 · 경고 4 · 예외 0",
+  "claim-check-cancel": "검사: FAIL 0 · 경고 4 · 예외 0",
+  "claim-check-exchange": "검사: FAIL 0 · 경고 4 · 예외 0",
+  "claim-check-unread": "검사: FAIL 0 · 경고 4 · 예외 0",
+  "connection-first-seen": "검사: FAIL 0 · 경고 5 · 예외 0",
+  "connection-long": "검사: FAIL 0 · 경고 7 · 예외 0",
+  "connection-option": "검사: FAIL 0 · 경고 5 · 예외 0",
+  "connection-removed": "검사: FAIL 0 · 경고 6 · 예외 0",
+  "several": "검사: FAIL 0 · 경고 7 · 예외 0",
+  "stock-check": "검사: FAIL 0 · 경고 5 · 예외 0",
+  "stock-check-minus": "검사: FAIL 0 · 경고 5 · 예외 0",
+  "stock-discrepancy": "검사: FAIL 0 · 경고 5 · 예외 0",
+  "stock-discrepancy-unread": "검사: FAIL 0 · 경고 5 · 예외 0",
+  "supply-changed": "검사: FAIL 0 · 경고 5 · 예외 0",
+  "supply-removed": "검사: FAIL 0 · 경고 5 · 예외 0",
+  "supply-requested": "검사: FAIL 0 · 경고 5 · 예외 0",
+  "task-gone": "검사: FAIL 0 · 경고 3 · 예외 0",
+  "tracking-apply": "검사: FAIL 0 · 경고 4 · 예외 0",
+  "tracking-duplicate": "검사: FAIL 0 · 경고 4 · 예외 0",
+  "tracking-format": "검사: FAIL 0 · 경고 5 · 예외 0"
+ }
+}
