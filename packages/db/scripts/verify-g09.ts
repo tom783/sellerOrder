@@ -317,7 +317,7 @@ try {
     await transition(a.seller, "exceptions", "state", general, "exception", "exception_id", "TRN-EXC-12", "담당중", "자동해소됨", { resolved_at: now }, { reason_code: "합성 일반 원인 해소" });
   });
   await check("R51 최초 취소 수집 fallback·취소완료 교차 축·과거 run 대체 거부", async () => {
-    const other = await insert("order_items", { seller_id: a.seller, order_id: order, sales_source_id: channelSource, external_order_item_id: id(), quantity: 1, name_snapshot: "취소 합성", option_snapshot: "합성", external_status_raw: "CANCELLED", external_order_type: "SALE", external_observed_at: now });
+    const other = await insert("order_items", { seller_id: a.seller, order_id: order, sales_source_id: channelSource, external_order_item_id: id(), quantity: 1, name_snapshot: "취소 합성", option_snapshot: "합성", external_status_raw: "CANCELLED", external_order_type: "SALE", external_observed_at: now, cancel_confirmed_at: now });
     const f = await insert("fulfillment_runs", { seller_id: a.seller, order_item_id: other, kind: "primary", state: "신규", option_snapshot: {}, components_snapshot: [] });
     const claim = await insert("claims", { seller_id: a.seller, order_item_id: other, sales_source_id: channelSource, connection_id: connection, external_claim_key: id(), origin: "channel", kind: "cancel", external_status_raw: "CANCELLED", observed_at: now, cancel_state: "감지됨" });
     await rejects("23514", () => transition(a.seller, "claims", "cancel_state", claim, "cancel", "claim_id", "TRN-CAN-01", "감지됨", "취소완료", { closed_at: now }));
