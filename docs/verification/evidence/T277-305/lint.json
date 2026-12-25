@@ -1,0 +1,12 @@
+{
+ "head": "b6c2f4c49316a19495ce2051bf6f67c37f28af6d",
+ "screens": {
+  "stale-tasks": "검사: FAIL 0 · 경고 3 · 예외 0",
+  "stale-zero": "검사: FAIL 0 · 경고 1 · 예외 0",
+  "stale-zero-dispatch-unread": "검사: FAIL 0 · 경고 1 · 예외 0",
+  "stale-zero-plain": "검사: FAIL 0 · 경고 1 · 예외 0",
+  "stale-zero-record": "검사: FAIL 0 · 경고 1 · 예외 0",
+  "stale-zero-search": "검사: FAIL 0 · 경고 1 · 예외 0",
+  "zero": "검사: FAIL 0 · 경고 1 · 예외 0"
+ }
+}
