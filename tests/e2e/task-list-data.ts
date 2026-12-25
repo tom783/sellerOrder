@@ -61,6 +61,8 @@ export const tasks = {
   deadline: task("deadline", 1, { group: "shipping_deadline", category: "송장", processingAction: "tracking_input", urgent: true, state: "긴급", dueAt: kst(24, "15:00"), badgeKind: "tracking_check", deadline: due("shipping", 24, "15:00"), reason: "오늘 15:00까지 발송을 확인해 주세요" }),
   soldOut: (index = 1) => task("sold-out", index, { group: "stock_claim", processingAction: "supplier_resolution", urgent: true, state: "긴급", badgeKind: "out_of_stock", deadline: null, reason: "품절 상품의 발주를 확인해 주세요" }),
   returned: (index = 1) => task("returned", index, { group: "stock_claim", category: "클레임", processingAction: "claim_confirmation", dueAt: kst(26, "18:00"), badgeKind: "return_check", deadline: due("return_claim", 26, "18:00"), reason: "반품 요청을 확인해 주세요" }),
+  lowStock: (index = 1) => task("low-stock", index, { group: "connection_inventory", processingAction: "inventory_low_stock", taskKind: "inventory_low_stock", recommendedOrderQuantity: null, target: { kind: "sale_option", id: `option-${index}`, salesSourceId: null, listingIdentity: null }, badgeKind: "low_stock", deadline: null, reason: "안전재고를 확인해 주세요" }),
+  applyCheck: (index = 1) => task("apply-check", index, { group: "other", category: "송장", processingAction: "tracking_confirmation", dueAt: kst(26, "18:00"), badgeKind: "tracking_apply_check", deadline: due("shipping", 26, "18:00"), reason: "송장 반영을 확인해 주세요" }),
   blank: (index = 1) => task("blank", index, { group: "other", badgeKind: "order_sheet_blank", deadline: null, reason: "발주서의 빈칸을 채워 주세요" }),
 };
 

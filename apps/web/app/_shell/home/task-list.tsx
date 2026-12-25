@@ -33,7 +33,7 @@ const batchIds = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
 export function TaskList({ products }: { products: ProductIndexProps }) {
   const { home, productQuery: query } = useWorkData();
   const { homeFilter } = useHomeFilter();
-  const { productId, batchId, row: opened, unrelated: unrelatedOpen, selectUnrelated, clearUnrelated, suggest, expanded, setExpanded } = useHomeSelection();
+  const { productId, batchId, row: opened, settleRow, unrelated: unrelatedOpen, selectUnrelated, clearUnrelated, suggest, expanded, setExpanded } = useHomeSelection();
   const { reportTasks } = useHomeTaskCheck();
   const now = useNow();
   const summary = home.state.status === "ready" ? home.state.data : null;
@@ -69,16 +69,22 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
   const sum = [summary?.unrelatedUrgent.value ?? null, summary?.unrelatedRemaining.value ?? null];
   const unrelated = filter === "urgent" ? sum[0]! : filter === "remaining_todos" ? sum[1]! : sum[0] === null || sum[1] === null ? null : sum[0]! + sum[1]!;
 
+  // 줄을 적지 않은 주소이거나 그 줄이 없어졌으면 같은 상품이나 발주서의 첫 줄을 고른 것으로 보고, 상세도 그 줄의 일을 펴게 알린다. 적힌 줄이 아직 읽지 않은 쪽에 있을 수 있으면 정하지 않는다.
+  const selected = own.find(row => rowKey(row) === opened) ?? (opened === null || !data?.hasMore ? own[0] : undefined), selectedKey = selected ? rowKey(selected) : null;
+  useEffect(() => { if (selectedKey !== null && selectedKey !== opened) settleRow(selectedKey); }, [selectedKey, opened, settleRow]);
+
   // 처음 연 상세. 홈 안에서 열 수 있는 첫 줄, 없으면 상품과 무관한 할 일이다(R393).
   const first = live && !old ? rows.find(row => rowOpens(row).in !== "away") : undefined;
   const target = first && rowOpens(first), firstProduct = target?.in === "product" ? target.productId : null, firstBatch = target?.in === "batch" ? target.batchId : null, firstKey = first ? rowKey(first) : null;
   const settled = Boolean(live) || old || failed, any = rows.length > 0;
+  // 검색 결과가 없는 것은 할 일이 없는 것이 아니다. 할 일이 정말 0건인 날에만 판매 현황을 보인다(R393).
+  const searching = Boolean(query) && !(summary?.urgent.value === 0 && summary.remainingTodos.value === 0);
   useEffect(() => {
     if (!settled) return;
     if (firstProduct !== null) suggest({ kind: "product", productId: firstProduct, row: firstKey! });
     else if (firstBatch !== null) suggest({ kind: "batch", batchId: firstBatch, row: firstKey! });
-    else suggest({ kind: !old && !failed && unrelated ? "unrelated" : !old && !failed && any ? "nothing" : "empty" });
-  }, [settled, firstProduct, firstBatch, firstKey, old, failed, unrelated, any, suggest]);
+    else suggest({ kind: !old && !failed && unrelated ? "unrelated" : !old && !failed && (any || searching) ? "nothing" : "empty" });
+  }, [settled, firstProduct, firstBatch, firstKey, old, failed, unrelated, any, searching, suggest]);
 
   const scroll = useRef<HTMLDivElement>(null);
   useEffect(() => { if (scroll.current) scroll.current.scrollTop = 0; }, [place]);
@@ -90,8 +96,6 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
   const partial = data !== null && (data.coverage !== "complete" || data.unsupported) && !checking;
   const incomplete = checking || partial;
   const unrelatedSelected = unrelatedOpen && productId === null && batchId === null;
-  // 줄을 적지 않은 주소이거나 그 줄이 없어졌으면 같은 상품이나 발주서의 첫 줄을 고른 것으로 본다.
-  const selected = own.find(row => rowKey(row) === opened) ?? own[0];
   const count = (group: typeof taskGroups[number][0]) => data!.groupCounts?.[group]?.value
     // 다 확인하기 전에는 다 읽은 묶음만 건수를 적는다. 보낼 발주는 홈 요약이 따로 확인한다.
     ?? (group === "pending_dispatch" && filter === "all" && !query ? summary?.pendingDispatch.pendingBatchCount ?? null : null);
@@ -104,9 +108,9 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
     <div className="product-results task-results" ref={scroll} tabIndex={0} role="group" aria-label="할 일 목록 스크롤" aria-busy={!live && !failed}>
       {home.notice && <p className="task-list-note" role="status">{home.notice}</p>}
       {!data ? failed ? <TaskRecheck failed text="할 일을 확인하지 못했어요" error={home.state.status === "error" ? home.state.error : read.state.status === "error" ? read.state.error : undefined} onRetry={home.retry} />
-        : <Skeleton rows={6} label="할 일을 확인하고 있어요" /> : <>
+        : <><Checking /><Skeleton rows={6} /></> : <>
         {partial && <TaskRecheck text={any || query || data.unsupported ? "할 일을 다 확인하지 못했어요" : "할 일을 확인하지 못했어요"} time={confirmedLabel(data.asOf, now)} onRetry={home.retry} />}
-        {!any && !data.hasMore && (query ? <SearchEmpty incomplete={incomplete} /> : incomplete ? checking && <p className="task-list-note" role="status">할 일을 확인하고 있어요</p> : <AllClear incomplete={false} />)}
+        {!any && !data.hasMore && (query ? <SearchEmpty incomplete={incomplete} /> : incomplete ? checking && <Checking /> : <AllClear incomplete={false} />)}
         {taskGroups.map(([group, label, unit]) => {
           const items = rows.filter(row => row.group === group), fold = group === "pending_dispatch" ? data.dispatchFold : null, number = count(group);
           if (!items.length && !fold?.foldedBatchCount) return null;
@@ -150,7 +154,9 @@ function Normal({ count }: { count: number }) {
   const search = useSearchParams();
   return <p className="task-normal"><MenuIcon name="circle-check" /><span className="task-normal-text"><span>나머지 {count.toLocaleString("ko-KR")}개 상품 정상 자동 처리 중</span><span className="task-normal-dot" aria-hidden="true"> · </span><Link href={workHref("/products", new URLSearchParams(search), null)}>상품 메뉴로 가기</Link></span></p>;
 }
+/** 확인한 할 일이 아직 하나도 없을 때의 제목(확정 그림 782:7233). */
+const Checking = () => <div className="task-list-loading" role="status"><h2>할 일을 확인하고 있어요</h2></div>;
 /** 아직 확인하지 않은 줄의 자리. */
-function Skeleton({ rows, label }: { rows: number; label?: string }) {
-  return <div className="task-skeleton">{label && <p className="sr-only" role="status">{label}</p>}{Array.from({ length: rows }, (_, index) => <div key={index} aria-hidden="true"><i /><i /><i /></div>)}</div>;
+function Skeleton({ rows }: { rows: number }) {
+  return <div className="task-skeleton">{Array.from({ length: rows }, (_, index) => <div key={index} aria-hidden="true"><i /><i /><i /></div>)}</div>;
 }

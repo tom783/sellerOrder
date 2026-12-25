@@ -47,6 +47,7 @@
 .task-fold-note[data-urgent] { color: var(--color-status-urgent-fg); }
 
 .task-list-recheck { padding: 0 var(--space-row-inner); }
+.task-list-loading { margin: 22px 0 36px; padding: 0 var(--space-row-inner); }
 .task-list-recheck .primary-action { margin-top: var(--space-group-detail); }
 .task-list-recheck p { margin-top: var(--space-group); color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
 .task-list-recheck h2 + p { margin-top: var(--space-related); }
@@ -78,6 +79,7 @@
   .task-amount { grid-column: 3; }
   .task-row .menu-icon + .task-amount { margin-left: 0; }
   .task-list-recheck .primary-action { min-height: var(--size-control-button-mobile); margin-top: var(--space-group-mobile); }
+  .task-list-loading { margin: 0 0 var(--space-related); }
   .task-list-more { justify-content: center; width: 100%; min-height: var(--size-control-button-mobile); }
   .task-normal-dot { display: none; }
   .task-normal { margin-top: var(--space-group-mobile); }

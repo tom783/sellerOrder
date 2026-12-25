@@ -85,9 +85,26 @@ test.describe("읽는 중과 읽지 못함", () => {
     let release!: () => void; const scene = await listApi(page, { hold: new Promise<void>(resolve => { release = resolve; }) }); await page.goto("/");
     await expect(list(page).locator(".task-skeleton > div")).toHaveCount(6);
     await expect(list(page).getByRole("status")).toHaveText("할 일을 확인하고 있어요");
+    const title = list(page).getByRole("heading", { name: "할 일을 확인하고 있어요", exact: true });
+    await expect(title).toBeInViewport({ ratio: 1 }); expect((await title.boundingBox())!.height).toBeGreaterThan(20); // 화면 읽기 프로그램만이 아니라 눈에도 보인다(782:7233).
     await expect(page.locator(".work-content")).toBeEmpty(); // 무엇을 열지 정하기 전에는 다른 것으로 채우지 않는다.
     scene.hold = undefined; release();
-    await expect(rows(page)).toHaveCount(allRows.length); await expect(detail(page)).toBeVisible();
+    await expect(rows(page)).toHaveCount(allRows.length); await expect(detail(page)).toBeVisible(); await expect(title).toHaveCount(0);
+  });
+
+  test("상품을 고른 주소로 열어 목록과 상세를 함께 읽는 동안에도 확인하고 있다는 말은 한 번만 알린다", async ({ page }) => {
+    let release!: () => void; const hold = new Promise<void>(resolve => { release = resolve; }); await listApi(page, { hold, tasks: [tasks.deadline, tasks.soldOut()] });
+    await page.route("**/v1/home/tasks?scope=all*", async route => { await hold; return route.fallback(); });
+    await page.goto("/?product=product-1&row=shipping_deadline");
+    await expect(page.locator(".work-content").getByText("할 일을 확인하고 있어요")).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "할 일을 확인하고 있어요" })).toHaveCount(1);
+    release(); await expect(detail(page).locator(".task-fold")).toHaveCount(2);
+  });
+
+  test("확인한 것이 아직 없으면 같은 제목과 빈 줄을 보인다", async ({ page }) => {
+    await listApi(page, { partial: true, check: "checking", items: [], unrelated: [0, 0] }); await page.goto("/");
+    await expect(list(page).getByRole("heading", { name: "할 일을 확인하고 있어요", exact: true })).toBeVisible();
+    await expect(list(page).getByRole("status")).toHaveCount(1); await expect(list(page).locator(".task-skeleton > div")).toHaveCount(6);
   });
 
   test("일부만 확인했으면 확인한 줄부터 보이고 건수 대신 확인하고 있거나 다 확인하지 못했다고 한다", async ({ page }) => {
@@ -169,6 +186,21 @@ test.describe("첫 줄을 저절로 연다", () => {
     await expect(rows(page).first()).toHaveAttribute("aria-current", "true"); await expect(opened(page)).toHaveText(/하우스 고당도 감귤/);
   });
 
+  test("검색 결과가 없는 채로 칸을 오가도 할 일이 있으면 판매 현황으로 채우지 않는다", async ({ page }) => {
+    const scene = await listApi(page, { unrelated: [0, 0] }); await page.goto("/"); await expect(detail(page)).toBeVisible();
+    await search(page).fill("수박"); await search(page).press("Enter"); await expect(list(page).locator(".search-empty")).toBeVisible();
+    await cell(page, "남은 할 일").click(); await expect(list(page)).toContainText("남은 할 일에 없어요");
+    await cell(page, "전체 할 일").click(); await expect(list(page)).toContainText("전체 할 일에 없어요");
+    await page.waitForLoadState("networkidle"); await expect(page.locator(".work-content")).toBeEmpty();
+    // 검색을 풀면 첫 줄이 열린다.
+    await list(page).getByRole("button", { name: "검색어 지우기", exact: true }).click();
+    await expect(opened(page)).toHaveText(/하우스 고당도 감귤/); await expect(detail(page)).toBeVisible();
+    // 할 일이 정말 0건인 날은 검색해도 판매 현황이 그대로다.
+    scene.items = []; await page.reload(); const sales = page.getByRole("heading", { name: "상품별 판매 현황", exact: true });
+    await expect(sales).toBeVisible(); await search(page).fill("수박"); await search(page).press("Enter");
+    await expect(list(page).locator(".search-empty")).toBeVisible(); await expect(sales).toBeVisible();
+  });
+
   test("다른 메뉴로 가는 링크에는 저절로 고른 상품이 따라가지 않는다", async ({ page }) => {
     await listApi(page); await page.goto("/"); await expect(detail(page)).toBeVisible();
     await page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: "주문·발주", exact: true }).click();
@@ -227,6 +259,42 @@ test.describe("고른 칸과 상세", () => {
     await page.reload(); await expect(opened(page)).toHaveText(/발주서 빈칸/); await expect(folds(page).first()).toHaveText(/^발주서 빈칸/);
     // 칸을 바꾸면 앞 칸에서 누른 줄이 풀리고 새 칸의 일이 먼저 온다.
     await cell(page, "먼저 확인할 일").click(); await expect(folds(page)).toHaveText([/^품절/, /^반품 확인/, /^발주서 빈칸/]);
+  });
+
+  test.describe("목록이 고른 줄과 펼친 상세는 늘 같은 할 일이다", () => {
+    // 화면에서는 안전재고 줄이 먼저지만 배지 순서로는 기한이 있는 송장 반영 확인이 먼저다.
+    const low = productRow(3, name, "connection_inventory", 729000, { badge: { kind: "low_stock", multipleKinds: false, deadline: null, recommendedOrderQuantity: null } });
+    const apply = productRow(3, name, "other", 729000, { badge: { kind: "tracking_apply_check", multipleKinds: false, deadline: due("shipping", 26, "18:00") } });
+    const scene = { items: [low, apply], tasks: [tasks.lowStock(3), tasks.applyCheck(3)] };
+    const same = async (page: Page, badge: RegExp) => { await expect(opened(page)).toHaveCount(1); await expect(opened(page)).toHaveText(badge); await expect(folds(page)).toHaveCount(2); await expect(folds(page).first()).toHaveText(badge); await expect(folds(page).first()).toHaveAttribute("aria-expanded", "true"); };
+
+    for (const [when, path] of [["줄을 적지 않은", "/?product=product-3"], ["없어진 줄을 적은", "/?product=product-3&row=stock_claim"]] as const) test(`${when} 주소`, async ({ page }) => {
+      await listApi(page, scene); await page.goto(path); await same(page, /안전재고/);
+      await rows(page).nth(1).click(); await same(page, /송장 반영 확인/);
+      await page.goBack(); await same(page, /안전재고/);
+    });
+
+    test("상품 화면에서 메뉴의 홈으로 올 때", async ({ page }) => {
+      await listApi(page, scene); await page.goto("/products/product-3");
+      await page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: /^홈/ }).click();
+      await expect(page).toHaveURL(url => url.pathname === "/" && url.searchParams.get("product") === "product-3"); await same(page, /안전재고/);
+    });
+
+    test("상세를 먼저 읽어도 목록이 줄을 정할 때까지 다른 일을 펼치지 않고, 목록을 읽지 못하면 배지 순서로 편다", async ({ page }) => {
+      let release!: () => void; const live = await listApi(page, { ...scene, hold: new Promise<void>(resolve => { release = resolve; }) });
+      await page.goto("/?product=product-3"); await expect.poll(() => live.asked.tasks).toBeGreaterThan(0); await page.waitForTimeout(500);
+      await expect(folds(page)).toHaveCount(0); await expect(detail(page)).toContainText("할 일을 확인하고 있어요");
+      release(); await same(page, /안전재고/);
+      live.hold = undefined; live.status = 503; await page.reload();
+      await expect(list(page)).toContainText("할 일을 확인하지 못했어요"); await expect(folds(page).first()).toHaveText(/송장 반영 확인/);
+    });
+
+    test("고른 줄이 다시 확인한 뒤 없어지면 목록과 상세가 함께 옮긴다", async ({ page }) => {
+      const live = await listApi(page, { ...scene, unknownRow: true }); await page.goto("/?product=product-3&row=other"); await same(page, /송장 반영 확인/);
+      live.items = [low]; live.tasks = [tasks.lowStock(3), tasks.blank(8)]; live.unknownRow = false;
+      await list(page).getByRole("button", { name: "다시 확인하기", exact: true }).click();
+      await expect(rows(page)).toHaveCount(1); await expect(opened(page)).toHaveText(/안전재고/); await expect(detail(page)).toContainText("안전재고");
+    });
   });
 });
 
