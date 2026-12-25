@@ -156,8 +156,8 @@ test("옛 검색 주소는 홈으로 이어지고 검색어는 홈 검색 칸에
   const input = page.getByRole("searchbox", { name: "상품명 검색", exact: true });
   await expect(input).toHaveValue("사과");
   await expect(input).toHaveAttribute("placeholder", "상품명으로 검색");
-  await expect(page.locator(".product-index-row")).toHaveCount(2);
-  expect(reads.some(url => url.pathname === "/v1/products" && url.searchParams.get("q") === "사과")).toBe(true);
+  await expect(page.locator(".task-row")).toHaveCount(2);
+  expect(reads.some(url => url.pathname === "/v1/home/tasks" && url.searchParams.get("q") === "사과")).toBe(true);
   // 주문번호·수취인 검색은 둘 다 들어오기 전이라 홈에서 주문을 찾지 않는다.
   expect(reads.some(url => url.pathname === "/v1/orders")).toBe(false);
   const kept = async (query: string) => {
@@ -170,12 +170,12 @@ test("옛 검색 주소는 홈으로 이어지고 검색어는 홈 검색 칸에
   await kept("사과");
   // 칸에 직접 넣은 검색어도 같은 경계를 지킨다.
   await input.fill("  해남  "); await input.press("Enter");
-  await expect(page.locator(".product-index-row").first()).toContainText("해남");
-  expect(reads.at(-1)!.searchParams.get("q")).toBe("해남");
+  await expect(page.locator(".task-row").first()).toContainText("해남");
+  expect(reads.filter(url => url.searchParams.get("view") === "rows").at(-1)!.searchParams.get("q")).toBe("해남");
   await kept("해남");
   await page.reload(); await expect(input).toHaveValue("");
   await page.goto("/search"); await expect(page).toHaveURL(/\/$/);
-  await expect(page.locator(".product-index-row")).toHaveCount(12);
+  await expect(page.locator(".task-row")).toHaveCount(12);
 });
 
 test("주문함은 볼 수 있는 수취인만 보이고 가린 이름은 가려짐으로 적는다", async ({ page }) => {

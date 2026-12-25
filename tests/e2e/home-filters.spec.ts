@@ -45,8 +45,8 @@ test("표시줄 묶음과 발주 접기·펼치기를 실제 화면에서 사용
   await page.goto("/");
   await expect(page.getByRole("region", { name: "할 일 표시줄" })).toContainText("연결 · 안전재고 확인 1건");
   await expect(page.getByRole("link", { name: /사과.*할 일 1건/ })).toBeVisible();
-  await page.getByRole("button", { name: "나머지 발주 2장 더 보기" }).click();
-  await expect(page.getByRole("button", { name: "발주 접기" })).toBeVisible();
+  await page.getByRole("button", { name: /^나머지 발주 2장 보기 · / }).click();
+  await expect(page.getByRole("button", { name: "접기", exact: true })).toHaveAttribute("aria-expanded", "true");
   await expect.poll(() => queries.at(-1)?.searchParams.get("expandDispatch")).toBe("true");
   await expect(page.getByRole("region", { name: "할 일 표시줄" }).getByRole("link")).toHaveCount(4);
 });

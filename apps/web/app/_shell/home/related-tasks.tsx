@@ -21,7 +21,7 @@ const categoryLabel = (category: string) => category === "연결·실행기" ? "
 export function RelatedTasks() {
   const { home, setConnectionSnapshot } = useWorkData();
   const { homeFilter } = useHomeFilter();
-  const { unrelated, clearUnrelated } = useHomeSelection();
+  const { unrelated, unrelatedClosable, clearUnrelated } = useHomeSelection();
   const { reportTasks } = useHomeTaskCheck();
   const homeTaskScope = unrelated ? "unrelated" : "all";
   const search = useSearchParams();
@@ -29,7 +29,7 @@ export function RelatedTasks() {
   const query = new URLSearchParams({ scope: homeTaskScope });
   if (filter !== "all") query.set("filter", filter);
   if (home.state.status === "ready") query.set("homeSnapshot", home.state.data.snapshot);
-  const read = usePagedRead(home.state.status === "ready" ? `/v1/home/tasks?${query}` : null, homeTaskPageSchema, (a, b) => sameHomeSnapshot(a, b) && a.filter === b.filter && a.scope === b.scope && a.category === b.category && JSON.stringify(a.total) === JSON.stringify(b.total), home.retry);
+  const read = usePagedRead(home.state.status === "ready" ? `/v1/home/tasks?${query}` : null, homeTaskPageSchema, (a, b) => sameHomeSnapshot(a, b) && a.filter === b.filter && a.scope === b.scope && a.category === b.category && JSON.stringify(a.total) === JSON.stringify(b.total), home.expire);
   const checked = read.state.status === "ready" ? read.state.data : null;
   useEffect(() => { if (checked) reportTasks(checked.snapshot, checked.items.some(row => row.unsupported)); }, [checked, reportTasks]);
   const label = homeTaskScope === "unrelated" ? "상품과 무관한 할 일" : homeFilters.find(value => value.value === filter)?.label ?? "전체 할 일";
@@ -49,10 +49,9 @@ export function RelatedTasks() {
     return workHref(row.category === "클레임" ? "/sales/claims" : row.category === "송장" ? "/sales/orders" : "/sales/exceptions", new URLSearchParams(search), null);
   };
   const more = <>{data.hasMore && <button type="button" onClick={read.loadMore} disabled={read.pageStatus.loading}>할 일 더 보기</button>}
-    {read.notice && <p role="status">{read.notice}</p>}
     {read.pageStatus.error && <ReadStatus label="다음 할 일" error={read.pageStatus.error} onRetry={read.pageStatus.error.restartList ? home.retry : read.loadMore} />}</>;
   // "선택 풀기"는 휴대폰 창의 "닫기"(T277-234)가 들어올 때까지의 임시 자리다.
-  if (unrelated) return <UnrelatedTasks tasks={supported} total={incomplete ? null : data.total.value} back={<button type="button" onClick={clearUnrelated}>선택 풀기</button>}
+  if (unrelated) return <UnrelatedTasks tasks={supported} total={incomplete ? null : data.total.value} back={unrelatedClosable && <button type="button" onClick={clearUnrelated}>선택 풀기</button>}
     notice={incomplete && <p role="status">할 일을 다 확인하지 못했어요. <button type="button" onClick={home.retry}>다시 확인하기</button></p>}>
     {more}
   </UnrelatedTasks>;

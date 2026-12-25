@@ -5,7 +5,8 @@ import { readApi, ReadFailure } from "./api.ts";
 import type { ReadState } from "./use-api-read.ts";
 
 type Page = { items: { id: string }[]; nextCursor: string | null; hasMore: boolean; asOf: string };
-export function usePagedRead<T extends Page>(url: string | null, schema: z.ZodType<T>, sameSnapshot?: (a: T, b: T) => boolean, onExpire?: () => void) {
+/** onExpire가 true면 부른 쪽이 새 기준으로 다시 읽기 시작했고 안내도 맡는다. false면 저절로 다시 읽지 않고 오류로 끝낸다. */
+export function usePagedRead<T extends Page>(url: string | null, schema: z.ZodType<T>, sameSnapshot?: (a: T, b: T) => boolean, onExpire?: (code?: string) => boolean | void) {
   const [version, setVersion] = useState(0);
   const [notice, setNotice] = useState("");
   const key = `${url}|${version}`;
@@ -19,7 +20,9 @@ export function usePagedRead<T extends Page>(url: string | null, schema: z.ZodTy
     readApi(url, schema, controller.signal).then(data => setResult({ key, state: { status: "ready", data } })).catch(error => {
       if (!controller.signal.aborted) {
         if (error instanceof ReadFailure && error.restartList && onExpire && ["snapshot", "homeSnapshot", "salesSnapshot"].some(name => new URL(url, "http://local.invalid").searchParams.has(name))) {
-          onExpire(); setVersion(value => value + 1); setNotice(error.code === "CURSOR_EXPIRED" ? "목록 기준이 만료되어 처음부터 다시 확인합니다." : "목록 기준이 바뀌어 처음부터 다시 확인합니다.");
+          const restarted = onExpire(error.code);
+          if (restarted === false) { setResult({ key, state: { status: "error", error } }); return; }
+          setVersion(value => value + 1); if (restarted === undefined) setNotice(error.code === "CURSOR_EXPIRED" ? "목록 기준이 만료되어 처음부터 다시 확인합니다." : "목록 기준이 바뀌어 처음부터 다시 확인합니다.");
         } else setResult({ key, state: { status: "error", error } });
       }
     });
@@ -42,8 +45,9 @@ export function usePagedRead<T extends Page>(url: string | null, schema: z.ZodTy
       setPageStatus({ key, loading: false });
     } catch (error) {
       if (!signal.aborted) {
-        if (error instanceof ReadFailure && error.restartList) {
-          setNotice(error.code === "CURSOR_EXPIRED" ? "목록 기준이 만료되어 처음부터 다시 확인합니다." : "목록 기준이 바뀌어 처음부터 다시 확인합니다."); onExpire?.(); retry();
+        const restarted = error instanceof ReadFailure && error.restartList ? onExpire?.(error.code) : false;
+        if (error instanceof ReadFailure && error.restartList && restarted !== false) {
+          if (restarted === undefined) setNotice(error.code === "CURSOR_EXPIRED" ? "목록 기준이 만료되어 처음부터 다시 확인합니다." : "목록 기준이 바뀌어 처음부터 다시 확인합니다."); retry();
         } else setPageStatus({ key, loading: false, error: error instanceof ReadFailure ? error : new ReadFailure("다음 목록을 불러오지 못했습니다.", true) });
       }
     } finally { if (!signal.aborted) loadingMore.current = false; }

@@ -1,11 +1,12 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { z } from "zod";
-import { ReadFailure, homeCoverage, observation, readApi } from "../api.ts";
+import { ReadFailure, homeCoverage, observation, readApi, type HomeFilter } from "../api.ts";
 import { hasNewName, homeTaskSchema, newNames, sameHomeSnapshot, type BadgeKind, type HomeSummary, type TaskDeadline, type TaskFields } from "../home-api.ts";
 import { useWorkData } from "../work-data.tsx";
 import { useHomeTaskCheck } from "./task-check.tsx";
 import { byBadgeOrder } from "./task-format.ts";
+import { inFilter, taskInRow } from "./task-rows.ts";
 
 const { products, urgent, dueAt, reason, badgeKind, deadline } = homeTaskSchema.shape;
 /** 이 화면이 아직 모르는 종류. 버리지 않고 이름과 까닭만 받아 "아직 만들지 않은 종류"로 보인다. */
@@ -42,23 +43,28 @@ export async function readTasks(home: { snapshot: string; asOf: string }, signal
   } while (cursor);
   return { asOf: home.asOf, complete: complete && total === items.size, items: [...items.values()] };
 }
-/** 상품 하나의 할 일을 배지와 같은 순서로 고른다. 보낼 발주는 발주서의 줄이라 상품 상세에 넣지 않는다(DEC-046). */
-export const tasksOf = (check: TaskCheck, productId: string) => check.items
-  .filter(task => task.group !== "pending_dispatch" && task.products.some(product => product.productId === productId)).sort(byBadgeOrder);
+/**
+ * 상품 하나의 할 일을 보일 순서(R392). 첫 건이 펼쳐진다: 고른 줄의 배지에 적힌 할 일 → 고른 칸에 드는 나머지 → 들지 않는 것이고, 저마다 배지와 같은 순서다.
+ * 고른 줄이 없어졌으면 고른 칸에 드는 첫 건을 편다. 보낼 발주는 발주서의 줄이라 상품 상세에 넣지 않는다(DEC-046).
+ */
+export function tasksOf(check: TaskCheck, productId: string, filter: HomeFilter | null = null, row: string | null = null) {
+  const tasks = check.items.filter(task => task.group !== "pending_dispatch" && task.products.some(product => product.productId === productId)).sort(byBadgeOrder);
+  const first = row === null ? undefined : tasks.find(task => inFilter(task, filter) && taskInRow(task, row));
+  const place = (task: DetailTask) => task === first ? 0 : inFilter(task, filter) ? 1 : 2;
+  return tasks.sort((a, b) => place(a) - place(b));
+}
 
 /** 이번 홈 요약과 같은 기준으로 읽은 할 일. */
 function useTaskCheck() {
   const { home } = useWorkData();
   const { reportTasks } = useHomeTaskCheck();
-  const data = home.state.status === "ready" ? home.state.data : null, reload = home.retry;
+  const data = home.state.status === "ready" ? home.state.data : null, { retry: reload, expire } = home;
   const [result, setResult] = useState<{ home: HomeSummary; check: TaskCheck | null } | null>(null);
-  const restarted = useRef(false);
   useEffect(() => {
     if (!data) return;
     const controller = new AbortController();
     readTasks(data, controller.signal).then(check => {
       if (controller.signal.aborted) return;
-      restarted.current = false;
       setResult({ home: data, check });
       // 모르는 종류가 있으면 띠와 메뉴의 수도 믿을 수 없다. 없다는 말은 끝까지 읽었을 때만 한다.
       const unknown = check.items.some(task => task.newer);
@@ -66,11 +72,10 @@ function useTaskCheck() {
     }).catch(error => {
       if (controller.signal.aborted) return;
       // 목록 기준이 만료됐으면 홈부터 한 번만 다시 읽는다.
-      if (error instanceof ReadFailure && error.restartList && !restarted.current) { restarted.current = true; reload(); }
-      else setResult({ home: data, check: null });
+      if (!(error instanceof ReadFailure && error.restartList && expire(error.code))) setResult({ home: data, check: null });
     });
     return () => controller.abort();
-  }, [data, reload, reportTasks]);
+  }, [data, expire, reportTasks]);
   const current = result && result.home === data ? result : null;
   return { check: current?.check ?? null, failed: home.state.status === "error" || current?.check === null, retry: reload };
 }

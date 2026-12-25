@@ -30,6 +30,8 @@ test.beforeEach(async ({ page }) => { await bandApi(page); });
 const cell = (page: Page, label: string) => page.getByRole("button", { name: `${label}로 상품 거르기`, exact: true });
 const section = (page: Page, label: string) => page.locator(".metric-grid").getByRole("region", { name: label, exact: true });
 const list = (page: Page) => page.getByRole("region", { name: "할 일 표시줄", exact: true });
+/** 가운데 목록에서 고른 줄. */
+const opened = (page: Page) => list(page).locator(".task-row[aria-current]");
 const right = (page: Page) => page.locator("#home-tasks-title");
 const searchInput = (page: Page) => page.getByRole("searchbox", { name: "상품명 검색", exact: true });
 const menu = (page: Page, name: string) => page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name });
@@ -52,19 +54,19 @@ test("칸을 고르면 가운데 목록과 오른쪽이 함께 바뀌고 앞 칸
   await cell(page, "먼저 확인할 일").click();
   await expect(list(page)).toContainText("급한 사과 1");
   await expect(list(page)).not.toContainText("전체 고구마");
-  await expect(right(page)).toHaveText("먼저 확인할 일 127건");
-  await expect(page.getByRole("region", { name: "선택한 상품", exact: true })).toHaveCount(0);
+  // 새 칸의 첫 줄이 저절로 열리고 주소에는 적지 않는다(R393).
+  await expect(opened(page)).toHaveText(/급한 사과 1/);
   await expect(page).toHaveURL(/\/\?homeFilter=urgent$/);
   await cell(page, "남은 할 일").click();
-  await expect(list(page)).toContainText("남은 감귤 1");
-  await expect(right(page)).toHaveText("남은 할 일 128건");
+  await expect(opened(page)).toHaveText(/남은 감귤 1/);
   await cell(page, "보낼 발주").click();
   await expect(page.getByRole("region", { name: "상품 목록", exact: true }).locator(".dispatch-row")).toHaveCount(12);
   await openSent(page);
   await expect(dispatchLines(page)).toHaveCount(100);
   await cell(page, "전체 할 일").click();
   await expect(list(page)).toContainText("전체 고구마 1");
-  await expect(page.locator(".home-sales")).toBeVisible();
+  await expect(opened(page)).toHaveText(/전체 고구마 1/);
+  await expect(page.getByRole("region", { name: "선택한 상품", exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
 });
 
@@ -143,15 +145,15 @@ test("늦게 온 앞 칸의 목록은 새로 고른 칸을 덮지 않는다", as
   await page.goto("/");
   await expect(list(page)).toContainText("전체 고구마 1");
   await cell(page, "먼저 확인할 일").click();
-  await expect(list(page)).toContainText("할 일 불러오는 중");
+  await expect(list(page)).toContainText("할 일을 확인하고 있어요");
   await expect(list(page)).not.toContainText("전체 고구마");
   await cell(page, "남은 할 일").click();
   await expect(list(page)).toContainText("남은 감귤 1");
   release();
-  await expect.poll(() => sent).toBe(2);
+  await expect.poll(() => sent).toBe(1);
   await expect(list(page)).toContainText("남은 감귤 1");
   await expect(list(page)).not.toContainText("급한 사과");
-  await expect(right(page)).toHaveText("남은 할 일 128건");
+  await expect(opened(page)).toHaveText(/남은 감귤 1/);
 });
 
 test("키보드로 네 칸을 차례로 옮기고 초점 선이 칸 안에 보인다", async ({ page }) => {
@@ -387,7 +389,7 @@ test("홈의 거르기는 다른 화면의 목록·주소·검색에 번지지 �
   await page.goto("/");
   await expect(list(page)).toContainText("전체 고구마 1");
   await cell(page, "먼저 확인할 일").click();
-  await expect(right(page)).toBeVisible();
+  await expect(opened(page)).toHaveText(/급한 사과 1/);
   await menu(page, "상품").click();
   await expect(page).toHaveURL(url => url.pathname === "/products");
   await expect(page.locator(".product-index-row")).toHaveCount(products.length);
@@ -410,11 +412,13 @@ test("홈의 거르기는 다른 화면의 목록·주소·검색에 번지지 �
 
 test("상품과 무관한 할 일은 0건이면 숨고 있으면 오른쪽 목록으로 이어진다", async ({ page }) => {
   await page.goto("/");
-  await list(page).getByRole("button", { name: "상품과 무관한 할 일 3건", exact: true }).click();
+  await list(page).getByRole("button", { name: /^상품과 무관한 할 일 3건/ }).click();
   await expect(page.locator(".unrelated-detail li")).toHaveCount(3);
   await cell(page, "먼저 확인할 일").click();
-  await expect(list(page).getByRole("button", { name: "상품과 무관한 할 일 1건", exact: true })).toBeVisible();
-  await expect(right(page)).toHaveText("먼저 확인할 일 127건");
+  await expect(list(page).getByRole("button", { name: /^상품과 무관한 할 일 1건/ })).toBeVisible();
+  await expect(opened(page)).toHaveText(/급한 사과 1/);
+  await list(page).getByRole("button", { name: /^상품과 무관한 할 일 1건/ }).click();
+  await expect(right(page)).toBeVisible();
   await page.route("**/v1/home/summary", route => route.fulfill({ json: { ...summary, unrelatedUrgent: known(0), unrelatedRemaining: known(0) } }));
   await page.reload();
   await expect(list(page)).toContainText("급한 사과 1");

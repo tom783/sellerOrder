@@ -24,9 +24,10 @@ export function ProductIndexRow({ product, selected, href }: { product: IndexPro
 }
 
 /** 할 일 표시줄과 상품 목록이 함께 쓰는 틀. 같은 자리에서 내용만 바꾸면 검색 입력칸이 그대로 남아 초점과 글자 조합이 끊기지 않는다. */
-export function IndexFrame({ label, title, search, children }: { label: string; title: string; search: ReactNode; children: ReactNode }) {
+export function IndexFrame({ label, title, top, search, children }: { label: string; title?: string; top?: ReactNode; search: ReactNode; children: ReactNode }) {
   return <section className="product-index" aria-label={label}>
-    <div className="index-heading"><h2>{title}</h2></div>
+    {title && <div className="index-heading"><h2>{title}</h2></div>}
+    {top}
     <div className="index-search">{search}</div>
     {children}
   </section>;

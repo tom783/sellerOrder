@@ -219,7 +219,7 @@ for (const viewport of [{ width: 1440, height: 900 }, phone]) test(`다시 확�
   scene.dispatches = "fail";
   // 상품을 보고 돌아오면 요약을 다시 읽는다. 휴대폰은 다른 칸을 다녀온다.
   if (viewport.width > 960) { await list(page).getByRole("link", { name: /통영 건멸치/ }).click(); await detail(page).getByRole("link", { name: "발주 요약 보기", exact: true }).click(); }
-  else for (const name of ["먼저 확인할 일", "보낼 발주"]) await page.getByRole("button", { name: `${name}로 상품 거르기`, exact: true }).click();
+  else await leaveAndReturn(page);
   await expect(summary(page).getByRole("alert")).toHaveText("14:20에 확인한 내용이에요다시 확인하기");
   await expect(summary(page).locator(".dispatch-time")).toHaveCount(0);
   await expect(summary(page).getByRole("heading", { level: 2 })).toHaveText("보낼 발주 3장");

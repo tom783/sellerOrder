@@ -5,6 +5,8 @@
 .dispatch-summary > header > :first-child { font-weight: var(--typography-label-medium-font-weight); }
 .dispatch-summary > header > :first-child:focus { outline: none; }
 .dispatch-time { white-space: nowrap; }
+/* 발주 요약의 이름 바로 아래. */
+.dispatch-missing { margin-top: var(--space-related); color: var(--color-text-primary); }
 .dispatch-title { margin-top: var(--space-group); color: var(--color-text-primary); }
 .dispatch-stale, .dispatch-summary > .dispatch-partial { margin-top: var(--space-group); }
 .dispatch-group { margin-top: var(--space-section); }
@@ -38,7 +40,7 @@
 .dispatch-sent { display: grid; grid-template-columns: 220fr 171fr 120fr; align-items: center; height: var(--size-row-fold-mobile); border-bottom: var(--border-width-default) solid var(--border-color-subtle); white-space: nowrap; }
 .dispatch-sent > :first-child { padding-right: var(--space-related); overflow: hidden; text-overflow: ellipsis; }
 .dispatch-sent > :last-child { color: var(--color-text-secondary); font-size: var(--typography-item-font-size); font-weight: var(--typography-item-font-weight); line-height: var(--typography-item-line-height); text-align: right; }
-.dispatch-more, .dispatch-notice, .dispatch-summary > .read-status { margin-top: var(--space-group-detail); }
+.dispatch-more, .dispatch-summary > .read-status { margin-top: var(--space-group-detail); }
 
 .dispatch-skeleton { margin-top: var(--space-group); }
 .dispatch-skeleton > div { display: grid; grid-template: 12px 12px / minmax(0, 1fr) 80px; gap: var(--space-stack); height: var(--size-row-list); }
