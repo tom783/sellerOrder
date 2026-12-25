@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { z } from "zod";
 import { homeSummarySchema, taskCheck } from "./home-api.ts";
 import type { components } from "./seller-api.generated.ts";
@@ -15,11 +15,13 @@ export function useBusinessName(): BusinessNameView {
   return state.data.businessName === null ? { state: "unset" } : { state: "set", name: state.data.businessName };
 }
 
-/** 홈 요약. 홈을 드나들 때마다 새로 읽고, 답이 오기 전에는 지난번 값을 돌려주지 않는다. */
+/** 홈 요약. 홈을 드나들 때마다 새로 읽고, 답이 오기 전에는 지난번 값을 돌려주지 않는다. round는 홈을 읽은 회차다. 홈과 함께 새로 읽을 것이 이 값을 쓴다. */
 export function useHomeSummary(active: boolean) {
-  const [visit, setVisit] = useState({ active, count: 0 });
-  if (visit.active !== active) setVisit({ active, count: visit.count + 1 });
-  return useApiRead(active ? "/v1/home/summary" : null, homeSummarySchema, visit.count);
+  const [visit, setVisit] = useState({ active, round: 0 });
+  if (visit.active !== active) setVisit({ active, round: visit.round + 1 });
+  const { state } = useApiRead(active ? "/v1/home/summary" : null, homeSummarySchema, visit.round);
+  const retry = useCallback(() => setVisit(value => ({ ...value, round: value.round + 1 })), []);
+  return { state, retry, round: visit.round };
 }
 
 /** 메뉴에 붙일 먼저 확인할 일. 0이거나 확인 중이면 null이라 아무것도 보이지 않는다. */

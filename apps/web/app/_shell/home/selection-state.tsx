@@ -7,9 +7,14 @@ import { useStacked } from "./use-stacked.ts";
 
 /**
  * 고른 칸을 열었을 때 목록이 저절로 고른 것(SCR-01, R393). product·batch·task·unrelated는 한 번 정하면 목록이 바뀌어도 그대로 둔다.
- * nothing은 줄은 있지만 홈 안에서 열 것이 없음, empty는 보일 줄이 하나도 없음이다. null이면 아직 목록을 읽는 중이다.
+ * nothing은 줄은 있지만 홈 안에서 열 것이 없음, none은 고른 칸에만 줄이 없음, empty는 할 일이 정말 0건, unread는 할 일을 하나도 확인하지 못함이다.
+ * reading은 목록을 읽는 중, checking은 읽었지만 서버가 아직 확인하고 있어 보일 줄이 없음이다. old는 줄을 주지 않는 옛 서버라 할 일이 있는데도 고를 줄이 없음이다. null이면 목록이 아직 말하지 않았다.
  */
-export type AutoSelection = { kind: "product"; productId: string; row: string } | { kind: "batch"; batchId: string; row: string } | { kind: "task"; key: string } | { kind: "unrelated" } | { kind: "nothing" } | { kind: "empty" };
+export type AutoSelection = { kind: "product"; productId: string; row: string } | { kind: "batch"; batchId: string; row: string } | { kind: "task"; key: string } | { kind: "unrelated" } | { kind: "nothing" | "none" | "empty" | "unread" | "reading" | "checking" | "old" };
+/** 한 번 정하면 그대로 두는 것. */
+const fixed = ["product", "batch", "task", "unrelated"];
+/** 검색어만 바꿔 목록을 다시 읽는 동안에는 상세 자리를 비우지 않는다. 비우면 보던 목록과 넘긴 자리가 사라진다. */
+const steady = [...fixed, "nothing", "none", "empty", "old"];
 type Place = { home: boolean; homeFilter: string | null };
 /** 주소만으로는 어느 줄인지 정해지지 않을 때(줄을 적지 않았거나 그 줄이 없어짐) 목록이 고른 줄. asked는 그때 고른 것이라 다른 것을 고르면 쓰지 않는다. */
 type SettledRow = { asked: string; row: string };
@@ -24,7 +29,7 @@ export function HomeSelectionProvider({ children }: { children: ReactNode }) {
   const setUnrelated = useCallback((unrelated: boolean) => setState(value => ({ ...value, unrelated, missed: null })), []);
   const suggest = useCallback((choice: AutoSelection, snapshot: string | null) => setState(value => {
     const auto: AutoSelection = choice.kind === "task" && choice.key === value.gone?.key && snapshot === value.gone.snapshot ? { kind: "nothing" } : choice;
-    return value.auto && ["product", "batch", "task", "unrelated", auto.kind].includes(value.auto.kind) ? value : { ...value, auto };
+    return value.auto && (value.auto.kind === auto.kind || (auto.kind === "reading" ? steady : fixed).includes(value.auto.kind)) ? value : { ...value, auto };
   }), []);
   const forget = useCallback((key: string, snapshot: string) => setState(value => ({ ...value, gone: { key, snapshot }, auto: value.auto?.kind === "task" && value.auto.key === key ? null : value.auto })), []);
   const setSettledRow = useCallback((settledRow: SettledRow) => setState(value => ({ ...value, settledRow })), []);
@@ -54,13 +59,17 @@ export function useHomeSelection() {
     /** 고른 줄(rowKey). 목록의 고른 표시와 상세에서 펼치는 일이 이 값 하나를 쓴다. */
     row: settled ?? row,
     /** 목록이 고른 줄을 정했거나 정할 수 없음을 안다. 그 전에는 row가 바뀔 수 있다. */
-    rowSettled: settled !== null || state.auto !== null,
+    rowSettled: settled !== null || state.auto !== null && state.auto.kind !== "reading",
     settleRow: useCallback((value: string) => setSettledRow({ asked, row: value }), [asked, setSettledRow]),
     unrelated: !picked && (state.unrelated || auto?.kind === "unrelated"),
     /** 상세가 옆에 있는 폭에서 아직 열 것을 정하지 않았거나 열 것이 없다. 다른 것으로 채우지 않고 비워 둔다. */
-    blank: open && (state.auto === null || state.auto.kind === "nothing"),
+    blank: open && (state.auto === null || ["nothing", "none", "reading", "checking"].includes(state.auto.kind)),
+    /** 목록을 읽거나 확인하고 있어 아직 무엇을 열지 모른다. */
+    waiting: state.auto === null || state.auto.kind === "reading" || state.auto.kind === "checking",
+    /** 가운데 목록의 형편. 상세 자리에 판매처 상태와 판매 현황을 보일지 이 값으로 정한다. */
+    listed: state.auto?.kind ?? null,
     /** 고른 것을 풀면 처음 화면으로 돌아가는 때. 상세가 옆에 있고 열 줄이 있으면 늘 한 줄이 열려 있어 풀 것이 없다. */
-    clearable: stacked || state.auto?.kind === "empty",
+    clearable: stacked || state.auto !== null && ["empty", "unread", "none", "old"].includes(state.auto.kind),
     /** 상품과 무관한 할 일을 닫으면 다른 것이 열리는 때. 저절로 열린 것이 그 목록이면 닫아도 그대로다. */
     unrelatedClosable: state.unrelated && (stacked || state.auto?.kind !== "unrelated"),
     /** 고른 칸에서 아직 저절로 고른 적이 없거나 고른 것이 없어졌다. */

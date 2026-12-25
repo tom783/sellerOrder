@@ -1,0 +1,24 @@
+{
+ "head": "390dc25414f98405e7974bbc36a1b7cb8f3251b0",
+ "screens": {
+  "cell": "검사: FAIL 0 · 경고 1 · 예외 0",
+  "checking": "검사: FAIL 0 · 경고 2 · 예외 0",
+  "dispatch-unread": "검사: FAIL 0 · 경고 1 · 예외 0",
+  "dispatch-unread-all": "검사: FAIL 0 · 경고 1 · 예외 0",
+  "sales-part": "검사: FAIL 0 · 경고 1 · 예외 0",
+  "sales-part-few": "검사: FAIL 0 · 경고 2 · 예외 0",
+  "tasks-day": "검사: FAIL 0 · 경고 7 · 예외 0",
+  "unread": "검사: FAIL 0 · 경고 1 · 예외 0",
+  "unread-all": "검사: FAIL 0 · 경고 1 · 예외 0",
+  "unread-partial": "검사: FAIL 0 · 경고 1 · 예외 0",
+  "zero": "검사: FAIL 0 · 경고 1 · 예외 0",
+  "zero-dispatch-part": "검사: FAIL 0 · 경고 1 · 예외 0",
+  "zero-dispatch-unread": "검사: FAIL 0 · 경고 1 · 예외 0",
+  "zero-empty": "검사: FAIL 0 · 경고 1 · 예외 0",
+  "zero-long": "검사: FAIL 0 · 경고 8 · 예외 0",
+  "zero-plain": "검사: FAIL 0 · 경고 1 · 예외 0",
+  "zero-shops": "검사: FAIL 0 · 경고 2 · 예외 0",
+  "zero-status-unread": "검사: FAIL 0 · 경고 1 · 예외 0",
+  "zero-two-times": "검사: FAIL 0 · 경고 1 · 예외 0"
+ }
+}

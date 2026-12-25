@@ -24,7 +24,7 @@ function documented(label: string, names: string[], change?: [from: string, to: 
   return (client: pg.Client, ...values: unknown[]) => client.query(text, values);
 }
 const onSaleSql = documented("on-sale", ["seller", "stopped"]);
-const preparationSql = documented("preparation", ["seller", "on_sale_options"]);
+const preparationSql = documented("preparation", ["seller", "on_sale_options", "waiting_items"]);
 // 전달 경로 열은 다음 판(T277-140)이 더한다. 이 시험은 그 앞 판에서 돌므로 그 조건만 빼고, 전체 식은 verify-self-dispatch.ts가 실행한다.
 const remainingSql = documented("remaining", ["seller", "snapshot"], ["\n                      AND coalesce(d.channel_snapshot, '') NOT IN ('trade_link', 'manual', 'self')", "\n                      AND false"]);
 
@@ -445,7 +445,7 @@ try {
   // HT06의 발주 준비(DB.md §22.6)
   await db.query("BEGIN"); await templateContext(db, a, "sellerorder_owner");
   // 발주 준비의 SQL은 T277-184의 일정 표를 읽으므로 최신 판에서 돌린다. 기본 fixture의 상품은 공급처와 SKU만 있다. 한 칸씩 채우며 판정을 본다.
-  async function check(option = a.option, query = preparationSql) { const row = (await query(db, a.seller, [option])).rows[0]; return [row.sku_missing, row.supplier_missing, row.schedule_missing, row.supplier_item_name_missing, row.excluded, row.schedule_counted_elsewhere]; }
+  async function check(option = a.option, query = preparationSql) { const row = (await query(db, a.seller, [option], [])).rows[0]; return [row.sku_missing, row.supplier_missing, row.schedule_missing, row.supplier_item_name_missing, row.excluded, row.schedule_counted_elsewhere]; }
   assert.deepEqual(await check(), [false, false, true, false, false, false]);
   const schedule = await insert(db, "product_schedules", { ...s, product_id: a.product, timezone: "Asia/Seoul", enabled: true, revision: 0 });
   await db.query("UPDATE products SET default_schedule_id=$1 WHERE id=$2", [schedule, a.product]); assert.equal((await check())[2], true, "시각 없는 스케줄");
@@ -488,7 +488,7 @@ try {
   ];
   for (const [label, arrange, at, wanted, from, to] of lacking) {
     await db.query("SAVEPOINT lacking"); await arrange(); const kept = await check(); assert.equal(kept[at], wanted, label);
-    const broken = await check(a.option, documented("preparation", ["seller", "on_sale_options"], [from, to])); assert.equal(broken[at], !wanted, `${label} 조건을 뺀 판정`);
+    const broken = await check(a.option, documented("preparation", ["seller", "on_sale_options", "waiting_items"], [from, to])); assert.equal(broken[at], !wanted, `${label} 조건을 뺀 판정`);
     await db.query("ROLLBACK TO SAVEPOINT lacking");
   }
   const resolve = (key: string) => db.query("UPDATE exceptions SET state='자동해소됨',version=version+1,resolved_at=clock_timestamp() WHERE id=$1", [key]);
@@ -505,11 +505,11 @@ try {
   await db.query("UPDATE schedule_slots SET enabled=false WHERE id=$1", [line]); assert.equal((await check())[2], true, "공급처의 시각을 모두 끔");
   // R315: 그 공급처에 열린 "발주 시각이 없어 기다리는 주문"이 있으면 발주 시각 칸은 거기서 센다. 다른 칸은 그대로 센다.
   const counted = (row: Row) => row.excluded === false && Boolean(row.sku_missing || row.supplier_missing || row.supplier_item_name_missing || row.schedule_missing && !row.schedule_counted_elsewhere);
-  const count = async (query = preparationSql) => counted((await query(db, a.seller, [a.option])).rows[0]), wait = (supplier: string) => insert(db, "exceptions", { ...s, kind: "dispatch_time_missing", cause_domain: "supplier", cause_id: supplier, category: "발주", immediate_action: false, state: "열림" });
+  const count = async (query = preparationSql) => counted((await query(db, a.seller, [a.option], [])).rows[0]), wait = (supplier: string) => insert(db, "exceptions", { ...s, kind: "dispatch_time_missing", cause_domain: "supplier", cause_id: supplier, category: "발주", immediate_action: false, state: "열림" });
   await name(db, a, "공급처 품목"); assert.deepEqual([await count(), (await check())[5]], [true, false], "기다리는 주문이 없음");
   await wait(a.secondSupplier!); assert.deepEqual([await count(), (await check())[5]], [true, false], "다른 공급처의 할 일");
   const elsewhereCounted: [string, string, string][] = [["공급처", "\n                 AND w.cause_id = t.supplier_id", ""], ["할 일의 종류", "w.kind = 'dispatch_time_missing' AND ", ""], ["끝난 할 일", " AND w.state NOT IN ('해결됨', '자동해소됨')", ""]];
-  const looser = (at: number) => documented("preparation", ["seller", "on_sale_options"], [elsewhereCounted[at]![1], elsewhereCounted[at]![2]]);
+  const looser = (at: number) => documented("preparation", ["seller", "on_sale_options", "waiting_items"], [elsewhereCounted[at]![1], elsewhereCounted[at]![2]]);
   assert.equal(await count(looser(0)), false, "공급처 조건을 뺀 판정");
   const waitingTask = await wait(a.supplier!); assert.deepEqual([(await check())[2], await count()], [true, false], "같은 까닭은 한 번만 센다. 칸은 빠진 채다");
   await db.query("SAVEPOINT more"); await db.query("DELETE FROM option_components WHERE sale_option_id=$1", [a.option]); assert.equal(await count(), true, "SKU도 빠짐"); await db.query("ROLLBACK TO SAVEPOINT more");

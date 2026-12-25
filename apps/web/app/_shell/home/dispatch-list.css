@@ -25,7 +25,7 @@
 .dispatch-unchecked p { margin-top: var(--space-stack); color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
 .dispatch-unchecked p > span { display: block; }
 .dispatch-recheck { border-color: transparent; font-size: var(--typography-item-strong-font-size); line-height: var(--typography-item-strong-line-height); }
-.dispatch-recheck:disabled { background: var(--color-action-disabled-bg); color: var(--color-action-disabled-fg); }
+.dispatch-recheck:disabled, .dispatch-recheck:disabled:hover { background: var(--color-action-disabled-bg); color: var(--color-action-disabled-fg); }
 .work-list:has(.dispatch-unchecked):has(+ .work-area > .work-content:empty) { border-right-color: transparent; }
 .dispatch-index-skeleton > div { display: grid; grid-template: 12px 12px / minmax(0, 1fr) 80px; align-content: center; gap: var(--space-stack); height: var(--size-row-list); padding: 0 var(--space-row-inner); }
 .dispatch-index-skeleton i { width: 212px; max-width: 100%; border-radius: var(--radius-badge); background: var(--color-bg-skeleton); }

@@ -13,6 +13,7 @@ import { HomeSearch } from "./home/home-search.tsx";
 import { useHomeRestart } from "./home/home-restart.ts";
 import { HomeStateProvider } from "./home/home-state.tsx";
 import { HomeTop } from "./home/home-top.tsx";
+import { useSalesRead } from "./home/sales-read.ts";
 import { useHomeFilter } from "./home/filter-state.ts";
 import { useHomeSelection } from "./home/selection-state.tsx";
 import { useHomeTaskCheck } from "./home/task-check.tsx";
@@ -45,7 +46,7 @@ function WorkFrame({ children }: { children: ReactNode }) {
   const home = useHomeRestart(isHome, homeFilter, useHomeSummary(isHome));
   const period = new URLSearchParams();
   for (const key of ["from", "to"]) if (search.get(key)) period.set(key, search.get(key)!);
-  const dashboard = useApiRead(isHome ? `/v1/dashboard?${period}` : null, dashboardSchema);
+  const dashboard = useApiRead(isHome ? `/v1/dashboard?${period}` : null, dashboardSchema, home.round), sales = useSalesRead(home.round);
   const productParams = indexQuery(params, productQuery);
   if (homeFilter && home.state.status === "ready") {
     productParams.set("homeFilter", homeFilter);
@@ -76,7 +77,7 @@ function WorkFrame({ children }: { children: ReactNode }) {
   };
   const menuLabel = workMenus.find(item => item.id === route.section)!.label;
   const menu = { section: route.section, pathname, href, businessName, urgent, onSelect: (path: string) => { if (path === "/products/mapping") setConnectionSnapshot(undefined); } };
-  return <WorkDataContext.Provider value={{ dashboard, productQuery, setProductQuery, connectionSnapshot, setConnectionSnapshot, home }}>
+  return <WorkDataContext.Provider value={{ dashboard, sales, productQuery, setProductQuery, connectionSnapshot, setConnectionSnapshot, home }}>
     <a className="skip-link" href="#work-content">본문으로 이동</a>
     <SearchDraftProvider query={productQuery} home={isHome} taskBar={isHome && homeFilter !== "today_dispatch"}>
       <div className="work-shell">

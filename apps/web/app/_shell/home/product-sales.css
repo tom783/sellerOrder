@@ -1,8 +1,56 @@
-.home-sales { margin-top: var(--space-group-detail); }
-.home-sales h2 { font-size: var(--typography-label-strong-font-size); font-weight: var(--typography-label-strong-font-weight); line-height: var(--typography-label-strong-line-height); }
-.home-sales > p { margin-top: var(--space-related); color: var(--color-text-tertiary); }
-.home-sales table { width: 100%; border-collapse: collapse; margin-top: var(--space-box-inner); }
-.home-sales th, .home-sales td { padding: var(--space-box-inner) var(--space-related); border-bottom: var(--border-width-default) solid var(--border-color-subtle); text-align: right; vertical-align: top; }
-.home-sales th:first-child { text-align: left; width: 40%; }
-.home-sales thead th { color: var(--color-text-tertiary); font-weight: var(--typography-label-font-weight); }
-.home-sales small { display: block; margin-top: var(--space-tight); color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); line-height: var(--typography-label-line-height); font-weight: var(--typography-label-font-weight); }
+/* 상품별 판매 현황(T277-233, 654:1190·900:1460). px로 적은 값은 확정 화면에 토큰이 없는 값이다. */
+.home-sales { min-width: 0; font-variant-numeric: tabular-nums; }
+.home-sales > header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-stack); }
+.home-sales h2 { margin: 0; }
+.home-sales > :is(header > p, p[role=status]), .home-sales > header > p { color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
+.home-sales > p[role=status] { margin-top: var(--space-stack); }
+.home-sales small { display: block; color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
+.sales-scroll { margin-top: var(--space-stack); }
+/* 고정한 줄의 테두리가 넘길 때 사라지지 않게 칸마다 그린다. */
+.home-sales table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+.home-sales :is(th, td) { padding: var(--space-related); font-size: var(--typography-item-font-size); font-weight: var(--typography-item-font-weight); line-height: var(--typography-item-line-height); text-align: right; overflow-wrap: anywhere; }
+.home-sales :is(th:first-child, td[colspan]) { text-align: left; }
+.home-sales thead th { position: sticky; top: 0; height: var(--size-row-detail); padding-block: var(--space-tight); border-bottom: var(--border-width-default) solid var(--border-color-subtle); background: var(--color-bg-surface); color: var(--color-text-tertiary); font-size: var(--typography-label-strong-font-size); font-weight: var(--typography-label-strong-font-weight); line-height: var(--typography-label-strong-line-height); overflow-wrap: normal; }
+.home-sales :is(th, td):nth-child(2) { padding-left: var(--space-tight); }
+.home-sales thead th:nth-child(2) { width: 64px; }
+.home-sales thead th:nth-child(3) { width: 64px; }
+.home-sales thead th:nth-child(4) { width: 124px; }
+.home-sales thead th:nth-child(5) { width: 80px; }
+.home-sales thead th:nth-child(-n + 4) { text-wrap: balance; }
+.home-sales tbody :is(th, td:not([colspan])) { height: 54px; }
+.home-sales tbody td:nth-child(3) { font-size: var(--typography-label-medium-font-size); font-weight: var(--typography-label-medium-font-weight); line-height: var(--typography-label-medium-line-height); }
+.home-sales :is(thead th, tbody td):nth-child(3) { padding-inline: var(--space-tight); text-align: center; }
+.home-sales tbody tr:nth-child(odd) > :not([colspan]) { background: var(--color-bg-canvas); }
+.home-sales td[colspan] { padding: 0; }
+.home-sales tfoot :is(th, td) { position: sticky; bottom: 0; height: var(--size-row-detail); background: var(--color-bg-band); font-weight: var(--typography-item-strong-font-weight); }
+/* 줄 어디를 눌러도 그 상품이 열린다. */
+.home-sales tbody tr { position: relative; }
+.home-sales tbody a { color: inherit; }
+.home-sales tbody a::after { content: ""; position: absolute; inset: 0; }
+.home-sales tbody a:focus-visible { outline: none; }
+.home-sales tbody a:focus-visible::after { outline: var(--border-width-focus) solid var(--color-border-focus); outline-offset: calc(-1 * var(--border-offset-focus)); }
+
+.home-sales[data-shape=list] > header { display: block; }
+.home-sales[data-shape=list] > header > p { margin-top: var(--space-tight); }
+.home-sales ul { margin: 0; padding: 0; list-style: none; }
+.home-sales li > a, .sales-total { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; align-items: center; gap: var(--space-tight) var(--space-related); min-height: var(--size-row-list); padding: var(--space-related) var(--space-row-inner); border-radius: var(--radius-control); color: var(--color-text-primary); }
+.home-sales li:nth-child(odd) > a { background: var(--color-bg-canvas); }
+.home-sales li > a:focus-visible { outline-offset: calc(-1 * var(--border-offset-focus)); }
+.home-sales :is(li, .sales-total) strong { grid-column: 1 / -1; font-size: var(--typography-item-font-size); font-weight: var(--typography-item-font-weight); line-height: var(--typography-item-line-height); overflow-wrap: anywhere; }
+.home-sales :is(li, .sales-total) span { color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
+.home-sales :is(li, .sales-total) .sales-amount { color: inherit; font-size: var(--typography-item-font-size); font-weight: var(--typography-item-font-weight); line-height: var(--typography-item-line-height); text-align: right; }
+.home-sales .sales-total { margin: 0; background: var(--color-bg-band); }
+.home-sales .sales-total span { color: var(--color-text-primary); }
+.home-sales .sales-total :is(strong, .sales-amount) { font-weight: var(--typography-item-strong-font-weight); }
+.sales-more { display: flex; align-items: center; width: 100%; min-height: var(--size-control-touch-min); padding: 0 var(--space-row-inner); border: 0; background: transparent; color: var(--color-text-link); font-size: var(--typography-label-strong-font-size); font-weight: var(--typography-label-strong-font-weight); line-height: var(--typography-label-strong-line-height); text-align: left; }
+.sales-more:active, .home-sales li > a:active, .home-sales tbody tr:active > :not([colspan]) { background: var(--color-bg-row-pressed); }
+.sales-more:focus-visible { outline-offset: calc(-1 * var(--border-offset-focus)); }
+.sales-partial { display: flex; flex-wrap: wrap; align-items: center; min-height: var(--size-control-touch-min); padding: 0 var(--space-row-inner); color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); white-space: pre-wrap; }
+/* 표의 칸 안쪽과 글의 시작을 맞춘다. */
+.home-sales[data-shape=table] .sales-partial { padding-inline: var(--space-related); }
+.recheck-inline { min-height: var(--size-control-touch-min); padding: 0; border: 0; background: transparent; color: var(--color-text-link); font-size: var(--typography-label-strong-font-size); font-weight: var(--typography-label-strong-font-weight); line-height: var(--typography-label-strong-line-height); }
+.recheck-inline:is(:disabled, [aria-disabled=true]) { color: var(--color-text-tertiary); cursor: default; }
+@media (hover: hover) and (pointer: fine) {
+  .home-sales a:hover { text-decoration: none; }
+  .home-sales tbody tr:not(:active):has(a):hover > :not([colspan]), .home-sales li > a:not(:active):hover, .sales-more:not(:active):hover { background: var(--color-bg-row-hover); }
+}

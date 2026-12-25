@@ -207,6 +207,8 @@ export const homeProductSalesPageSchema = z.object({ ...page, scope: z.literal("
   workSort: z.object({ sort: z.literal("work_priority"), period }).optional(),
   items: z.array(z.object({ productId: z.string().min(1), productName: z.string(), coverage: homeCoverage, revenue: revenueSchema.nullable(),
     workSortRevenue: revenueSchema.optional(), lastCheckedAt: z.iso.datetime().nullable(),
+    // T277-227. 필드가 없거나 null이면 모름이고 빈 목록은 확인된 없음이다.
+    salesOptionCount: count.nullable().optional(), salesChannels: z.array(z.object({ salesSourceId: z.string().min(1), name: z.string().min(1) })).max(100).nullable().optional(),
   }).refine(value => (value.coverage === "uncollected") === (value.revenue === null)).transform(value => ({ ...value, id: value.productId }))).max(100),
 }).refine(validPage).refine(value => (value.coverage === "uncollected") === (value.totals === null))
   .refine(value => [value.totals, ...value.items.map(row => row.revenue)].every(revenue => !revenue || (JSON.stringify(revenue.period) === JSON.stringify(value.period) && revenue.asOf === value.asOf)));
@@ -238,7 +240,7 @@ export function homeMetrics(data: HomeSummary, unknownTasks = false): HomeMetric
   // 서버가 할 일 확인을 끝냈는데 발주만 모르면 더 기다려도 나오지 않으므로 "확인 중"이라고 하지 않는다.
   const dispatchCheck: CheckState = dispatch.state === "known" ? "known" : data.taskCheckState === "complete" || data.taskCheckState === "failed" ? "failed" : "checking";
   const values = [
-    tasks(Number.isSafeInteger(sum) ? sum : null, sum === 0 ? ["지금 할 일 없음"] : breakdown(data.todoBreakdown)),
+    tasks(Number.isSafeInteger(sum) ? sum : null, sum === 0 ? data.pendingDispatch.state === "known" ? ["지금 할 일 없음"] : [] : breakdown(data.todoBreakdown)),
     // "가장 가까운 마감"은 조회 계약에 아직 값이 없어 비운다(T277-227).
     tasks(data.urgent.value, []),
     { value: dispatch.pendingBatchCount, status: dispatchCheck, note: dispatchNote(dispatch) },

@@ -1,4 +1,6 @@
-# sellerOrder DB 계약 — 0.1.0-draft.47 보내는 중에 온 취소를 지키는 판
+# sellerOrder DB 계약 — 0.1.0-draft.48 시각 하나로 함께 풀리는 할 일만 한 번 세는 판
+
+> T277-255는 "발주 시각이 없어 기다리는 주문"의 할 일이 열려 있을 때 "발주 준비 안 됨"에서 무엇을 빼는지 바꿨다(R373·R429·R430). 공급처의 시각을 모두 껐을 때만 공급처 단위로 빼고, 켜져 있거나 정한 적이 없으면 기다리는 주문과 같은 시각으로 풀리는 상품만 뺀다. 식은 **§22.6**의 `schedule_counted_elsewhere`이고 인자 `:waiting_items`가 늘었다. 규칙과 경우의 표는 **§27.14**, 시험과 잰 시간은 §22.10이다. 이 값은 저장하지 않고 서버가 조회문으로 구하므로 DB 객체가 바뀌지 않으며 migration이 없다. 이미 만든 스냅샷은 그대로 읽힌다. 격리 PG17 시험까지이며 식을 쓰는 서버(T277-228)는 포함하지 않는다.
 
 > T277-256은 발주서를 보내는 중에 알게 된 취소를 저장만 하게 했다(TRN-CAN-46). 보내기의 결과가 나오기 전에는 그 주문을 보류하거나, 발주서에서 빼거나, 취소를 진행하는 저장을 DB가 거부한다. 보류됐거나 연결되지 않은 주문이 남은 발주서의 보내기 시작도 거부한다. 규칙, 조합 표, 두 세션의 결과, 할 일 "취소 확인"에 쓸 값, 이미 있는 자료의 조회, 적용과 되돌리기는 **§31**이다. §23·§24.4·§27.6.1·§29의 어긋난 문장은 그 자리에서 고쳤다. 새 표·열·색인·전이는 없다. 격리 PG17 시험까지이며 서버와 운영 실행은 포함하지 않는다.
 
@@ -5247,7 +5249,7 @@ FROM judged j
 
 ### 22.6 발주 준비 네 칸
 
-판매 중 옵션마다 빠진 칸과 뺄 옵션인지를 낸다. `:on_sale_options`는 §22.5에서 판매 중인 옵션 ID다.
+판매 중 옵션마다 빠진 칸과 뺄 옵션인지를 낸다. `:on_sale_options`는 §22.5에서 판매 중인 옵션 ID다. `:waiting_items`는 열려 있는 모든 "발주 시각이 없어 기다리는 주문"(§27.14)의 **지금 대상 주문**의 상품주문 ID다. 홈 줄의 건수와 `product_ids`를 만든 그 목록을 같은 transaction에서 그대로 넣고, 없으면 빈 배열이다. `exception_targets`의 행을 넣지 않는다.
 
 <!-- sql:preparation -->
 ```sql
@@ -5278,6 +5280,14 @@ WITH target AS (
   WHERE e.seller_id = :seller AND e.kind = 'template_required_missing' AND e.cause_domain = 'order_item'
     AND e.state NOT IN ('해결됨', '자동해소됨')
     AND (x ->> 'position')::int = c.column_position AND x ->> 'binding' = 'supplier_item_name'
+), waiting AS (
+  -- 지금 기다리는 주문의 공급처와 상품, 그 옵션이 "공급처와 같게"인지. 조건은 서버가 이미 골랐다
+  SELECT r.supplier_id, u.product_id, coalesce(u.schedule_override_id, y.default_schedule_id) IS NULL AS follows
+  FROM unnest(:waiting_items::uuid[]) AS i(id)
+  JOIN order_items n ON n.seller_id = :seller AND n.id = i.id
+  JOIN fulfillment_runs r ON r.seller_id = n.seller_id AND r.order_item_id = n.id AND r.ended_at IS NULL
+  JOIN sale_options u ON u.seller_id = n.seller_id AND u.id = n.sale_option_id
+  JOIN products y ON y.seller_id = u.seller_id AND y.id = u.product_id
 )
 SELECT t.option_id, t.product_id,
        NOT EXISTS (SELECT 1 FROM option_components c
@@ -5293,10 +5303,22 @@ SELECT t.option_id, t.product_id,
            AND NOT EXISTS (SELECT 1 FROM schedule_slots q
                            WHERE q.seller_id = :seller AND q.schedule_id = d.schedule_id
                              AND q.enabled AND q.retired_at IS NULL)) AS schedule_missing,
-       -- 그 공급처의 "발주 시각이 없어 기다리는 주문"이 열려 있으면 거기서 센다
-       EXISTS (SELECT 1 FROM exceptions w
+       -- "발주 시각이 없어 기다리는 주문"에서 세는지. 시각 하나로 함께 풀리는 것만 참이다
+       coalesce(CASE
+         -- 공급처의 시각을 모두 끔: 그 공급처에 할 일이 열려 있으면 공급처의 옵션 모두
+         WHEN d.schedule_id IS NOT NULL
+              AND NOT EXISTS (SELECT 1 FROM schedule_slots z
+                              WHERE z.seller_id = :seller AND z.schedule_id = d.schedule_id
+                                AND z.enabled AND z.retired_at IS NULL)
+           THEN EXISTS (SELECT 1 FROM exceptions w
                WHERE w.seller_id = :seller AND w.kind = 'dispatch_time_missing' AND w.cause_domain = 'supplier'
-                 AND w.cause_id = t.supplier_id AND w.state NOT IN ('해결됨', '자동해소됨')) AS schedule_counted_elsewhere,
+                 AND w.cause_id = t.supplier_id AND w.state NOT IN ('해결됨', '자동해소됨'))
+         -- 따로 정한 시각을 씀: 그 상품에 기다리는 주문이 있을 때만. 어느 공급처의 주문인지는 묻지 않는다
+         WHEN t.schedule_id IS NOT NULL THEN t.product_id IN (SELECT product_id FROM waiting)
+         -- 공급처와 같게: 지금 공급처에 이 상품의 주문이나 "공급처와 같게"인 옵션의 주문이 기다릴 때
+         ELSE (t.supplier_id, t.product_id) IN (SELECT supplier_id, product_id FROM waiting)
+              OR t.supplier_id IN (SELECT supplier_id FROM waiting WHERE follows)
+       END, false) AS schedule_counted_elsewhere,
        EXISTS (SELECT 1 FROM suppliers s
                JOIN supplier_template_versions v ON v.seller_id = s.seller_id AND v.id = s.current_template_version_id
                CROSS JOIN LATERAL jsonb_array_elements(v.column_specs) x
@@ -5311,7 +5333,7 @@ LEFT JOIN supplier_dispatch_sources d ON d.seller_id = :seller AND d.supplier_id
 ```
 
 - **발주 시각 칸:** `schedule_missing`은 §27.3의 식과 같다. 켜진 줄만 보고 쉬는 날은 보지 않는다. 시험이 이 SQL을 문서에서 읽어 그대로 돌리고, 두 식이 같은지도 견준다.
-- **발주 준비 안 됨 한 건:** 판매 중 상품에 `excluded=false`이고 빠진 칸이 하나라도 있는 옵션이 있을 때다. 발주 시각 칸은 `schedule_missing`이면서 `schedule_counted_elsewhere`가 아닐 때만 빠진 것으로 센다(R315 답). 그 공급처에 열린 "발주 시각이 없어 기다리는 주문"(§27.14)과 한 까닭을 두 번 세지 않기 위해서다. 다른 칸도 빠졌으면 그대로 한 건이고, 그 할 일이 닫혔는데 시각이 여전히 없으면 다시 센다. 옵션이 여럿이어도 상품 하나가 한 건이다.
+- **발주 준비 안 됨 한 건:** 판매 중 상품에 `excluded=false`이고 빠진 칸이 하나라도 있는 옵션이 있을 때다. 발주 시각 칸은 `schedule_missing`이면서 `schedule_counted_elsewhere`가 아닐 때만 빠진 것으로 센다(R315·R373 답). "발주 시각이 없어 기다리는 주문"(§27.14)과 한 까닭을 두 번 세지 않기 위해서다. 규칙과 경우마다의 결과는 §27.14의 표다. 시각이 빠지지 않은 옵션에서는 이 열을 읽지 않는다. 다른 칸도 빠졌으면 그대로 한 건이고, 그 할 일이 닫혔는데 시각이 여전히 없으면 다시 센다. 옵션이 여럿이어도 상품 하나가 한 건이다.
 - **매칭 필요가 가리키는 옵션:** 판매 줄이 있는 주문은 그 줄의 활성 규칙이 가리키는 옵션이다. 재확인할 줄도 활성 규칙이 남아 있으면 그 옵션을 뺀다. 연결을 해제한 주문은 어느 옵션인지 모르므로 아무 옵션도 빼지 않는다(TRN-MAP-07). 주문에 남은 옛 `sale_option_id`는 보지 않는다. 판매 줄이 없는 직접 주문만 주문의 `sale_option_id`를 쓴다.
 - **준비된 상품 수 M(DB-INVARIANT-10):** 판매 중 상품 가운데 네 칸이 빠진 판매 중 옵션이 하나도 없는 상품이다. 여기서는 `excluded`와 `schedule_counted_elsewhere`를 보지 않는다. 네 칸의 `missing`만 본다. 다른 할 일로 센 옵션도 준비된 것은 아니다.
 - 공급처 품목명은 그 공급처의 현재 양식에서 필수 칸일 때만 본다. 양식이 없거나 필수가 아니면 빠진 것이 아니다.
@@ -5422,6 +5444,20 @@ RLS를 받지 않는 superuser로 직접 넣으면 두 경우에 이름이 남�
 | `product`, 읽기에서 판정 | 0.47~0.78(고치기 전 1.13~1.20) |
 
 새 종류는 기존 종류와 비슷하다. 한 줄의 시간은 snapshot에 든 상품 수에 따라 늘고, 상품 1,001개에서는 `order_item`이 0.42~0.45ms였다. 할 일이 10,000건이면 저장에만 약 10초가 든다. 이 비용은 §24.7에서 고쳤고, 위 표의 한 줄 시간은 고치기 전 값이다.
+
+**기다리는 주문과 한 번만 세기(T277-255).** `verify-schedule-count.ts`(SN01~05, `db:verify`에 포함)가 §27.14의 두 표와 경우마다의 값 81칸, 조건을 하나씩 바꾼 변이 23종, 시각과 주문이 바뀐 뒤 다시 세기, 앞의 식으로 만든 스냅샷이 그대로인 것, 판매자 격리를 본다. 변이는 바뀌는 칸이 적어 둔 것과 꼭 같아야 통과한다. 대상 주문은 서버의 대역(`dispatch-calendar-ref.sql`의 `so_missing_dispatch_items`)이 구한다.
+
+조회 시간은 `node scripts/measure-schedule-count.ts <견줄 DB.md> [상품] [주문] [횟수]`로 2026-12-25에 격리 PG 17.12, 앱 역할(RLS 적용)에서 쟀다. 같은 자료에서 앞의 식과 번갈아 돌린 중앙값이고, 상품마다 옵션이 둘이며 1분 부하는 6~7이다.
+
+| 상품 / 기다리는 주문 | 표 통계 | 앞의 식 | 지금 |
+| --- | --- | --- | --- |
+| 1,000 / 5,000 | 있음(15번) | 13.4ms | 24.7ms |
+| 5,000 / 10,000 | 있음(15번) | 44.4ms | 71.4ms |
+| 1,000 / 5,000 | 없음(3번) | 60.8ms | 81.4ms |
+| 5,000 / 10,000 | 없음(3번) | 43.9ms | 96.3ms |
+
+- 늘어난 것은 받은 주문의 이행, 옵션, 상품을 읽는 시간이다. 기다리는 주문의 수에 따라 는다. 계획은 표마다 한 번 읽는 hash join이고 `waiting`은 한 번만 만든다. 색인은 더하지 않았다. 스냅샷 만들기에서 달라지는 문장은 이것 하나다.
+- `:waiting_items`를 `n.id = ANY (…)`로 쓰면 통계가 없을 때 주문마다 배열을 다시 훑어 5,000건에 4.8초가 걸렸다. `unnest`를 조인하는 모양을 지킨다.
 
 인덱스는 더하지 않았다. 서버 조회와 HTTP 응답은 구현 전이라 시험하지 않았다. 지금 서버의 `preparation`은 모든 활성 상품을 세고 공급처 품목명을 보지 않으므로 §22.6과 다르다.
 
@@ -7762,7 +7798,41 @@ WHERE day_rule <> 'daily' OR extract(second FROM local_time) <> 0 OR local_time 
 
 발주 시각을 끄면 `dispatch_after_due`가 발주서와 함께 닫히고 이 할 일이 열린다. 다시 켜면 반대다. 한 주문이 두 할 일에 함께 들지 않는다.
 
-**"발주 준비 안 됨"과 한 번만 센다**(R315 답). 이 할 일이 열려 있는 공급처의 판매 옵션은 발주 시각 칸을 빠진 것으로 보지 않는다. SKU나 공급처 품목명도 빠졌으면 "발주 준비 안 됨"(`order_preparation`)이 그대로 상품마다 1건이다. 기다리는 주문이 없어져 이 할 일이 닫혔는데 시각이 여전히 없으면 다시 센다. §22.6의 `schedule_counted_elsewhere`가 이것이다. DB는 두 줄을 모두 받으므로 서버가 그 열로 거른다. "1년 안에 없음"은 준비 상태가 쉬는 날을 보지 않으므로 겹치지 않는다.
+**"발주 준비 안 됨"과 한 번만 센다**(R315·R373 답). 이 할 일로 센 판매 옵션은 발주 시각 칸을 빠진 것으로 보지 않는다. §22.6의 `schedule_counted_elsewhere`가 이것이다. SKU나 공급처 품목명도 빠졌으면 "발주 준비 안 됨"(`order_preparation`)이 그대로 상품마다 1건이다. 기다리는 주문이 없어졌는데 시각이 여전히 없으면 다시 센다. DB는 두 줄을 모두 받으므로 서버가 그 열로 거른다.
+
+**시각 하나로 함께 풀리는 것만 뺀다**(근거: R429, R430 기획 확정). "공급처"는 옵션의 지금 공급처이고, 대상 주문은 언제나 지금의 대상 주문이다.
+
+| 공급처의 시각 | 옵션이 따로 정한 시각을 씀 | 옵션이 "공급처와 같게" |
+| --- | --- | --- |
+| 모두 끔 | 그 공급처에 할 일이 열려 있으면 참 | 왼쪽과 같음 |
+| 켜져 있음, 정한 적 없음 | 그 **상품**에 대상 주문이 있으면 참. 할 일이 어느 공급처의 것인지 묻지 않는다 | 그 공급처의 대상 주문 가운데 이 상품의 주문이나 "공급처와 같게"인 옵션의 주문이 있으면 참 |
+
+P와 Q는 따로 정한 시각을 모두 껐고 R과 S는 "공급처와 같게"일 때 "발주 준비 안 됨"으로 세는 상품은 아래와 같다. 공급처가 켜져 있으면 R과 S는 빠진 칸이 없어 어느 때도 세지 않는다.
+
+| 기다리는 주문 | 정한 적 없음 | 켜져 있음 | 모두 끔 |
+| --- | --- | --- | --- |
+| P만 | Q, R, S | Q | 없음 |
+| R만 | P, Q | P, Q("1년 안에 없음"일 때) | 없음 |
+| P와 R | Q | Q | 없음 |
+
+| 경우 | 결과 |
+| --- | --- |
+| 할 일은 Q 때문에 열려 있고 P의 주문은 보류, 취소, 연결 해제, 발주로 빠짐 | P는 거짓. `exception_targets`에는 빠진 주문도 남으므로 그 행으로 정하지 않는다 |
+| 주문이 하나이고 상품이 여럿 | 상품주문마다 본다. 기다리는 상품주문의 상품만 참이다 |
+| 한 상품의 두 옵션이 서로 다른 시각을 모두 껐고 한 옵션에만 대상 주문이 있음 | 두 옵션 모두 참. 할 일의 줄이 상품을 가리키므로 상품으로 본다. 기다리던 주문이 풀리면 남은 옵션 때문에 다시 센다 |
+| 한 옵션은 "공급처와 같게"이고 "1년 안에 없음"으로 기다림, 같은 상품의 다른 옵션은 모두 끔 | 위와 같은 까닭으로 둘 다 참 |
+| P의 지금 공급처는 B이고(켜져 있거나 정한 적 없음) 대상 주문은 다른 공급처 A에 있음(대체 공급처를 고른 주문, 옛 공급처에 두는 주문) | P가 따로 정한 시각을 모두 껐으면 A의 시각과 상관없이 참. P의 시각은 어느 공급처에서나 P의 것이고, P는 A의 할 일 줄에 있다 |
+| 위와 같은데 P가 "공급처와 같게"이고 B는 정한 적 없음 | 거짓. A의 시각을 정해도 B의 시각은 그대로 비어 있다 |
+| 위와 같은데 B의 시각이 모두 꺼졌고 B에 열린 할 일이 없음 | 거짓. 공급처 단위로 보는 때이고 A의 할 일로는 B의 시각이 정해지지 않는다 |
+
+**대상 주문을 두 번 정하지 않는다.** §22.6은 대상 주문의 목록(`:waiting_items`)을 인자로 받는다. 서버는 홈 줄의 건수와 `product_ids`를 만들 때 이 목록을 이미 구한다.
+
+| 안 | 판단 |
+| --- | --- |
+| **서버가 구한 대상 주문을 받음(고름)** | 실을 수 있는 주문의 조건은 서버 함수 하나라는 §27.6을 지킨다. 홈 줄과 언제나 같은 주문을 보므로 상품이 두 곳에서 다 빠지지 않는다. 다음 발주 시각이 없는지까지 본 목록이다. 약점은 빈 배열을 잘못 넣어도 DB가 모른다는 것이다. 그때는 상품이 두 줄에 보이고, 숨지는 않는다 |
+| 조건을 §22.6에 SQL로 다시 씀 | 상태, 취소, 배정, 빈 칸, 거래처 상품의 조건이 두 곳에 있어 한쪽만 고치면 상품이 숨는다. "1년 안에 없음"은 SQL로 계산할 수 없다 |
+| 서버가 구한 `product_ids`만 받음 | 위 표의 "공급처와 같게인 옵션의 주문"과 주문의 공급처를 알 수 없다. 서버가 갈라 주면 규칙이 두 곳으로 나뉜다 |
+| `exception_targets`의 상품 | 빠진 주문도 남아 R373의 문제가 다시 생긴다 |
 
 ## 28. 자리를 비운 동안의 안내: 마지막으로 홈을 연 때와 이번 안내 (T277-186)
 

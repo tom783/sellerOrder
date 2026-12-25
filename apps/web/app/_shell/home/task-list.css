@@ -47,10 +47,15 @@
 .task-fold-note[data-urgent] { color: var(--color-status-urgent-fg); }
 
 .task-list-recheck { padding: 0 var(--space-row-inner); }
+.task-unchecked { margin-top: 22px; padding: 0 var(--space-row-inner); }
+.task-unchecked p { margin-top: var(--space-stack); color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
+.task-unchecked p > span { display: block; }
+.task-unchecked .dispatch-recheck { margin-top: var(--space-group-detail); }
+/* 하나도 확인하지 못했고 오른쪽에도 읽은 것이 없으면 카드 하나로 보인다(652:1191). */
+.work-list:has(.task-unchecked):has(+ .work-area > .work-content:empty) { border-right-color: transparent; }
 .task-list-loading { margin: 22px 0 36px; padding: 0 var(--space-row-inner); }
 .task-list-recheck .primary-action { margin-top: var(--space-group-detail); }
 .task-list-recheck p { margin-top: var(--space-group); color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
-.task-list-recheck h2 + p { margin-top: var(--space-related); }
 .task-results .search-empty { padding: var(--space-related) var(--space-row-inner) 0; }
 .task-list-recheck + .search-empty { margin-top: var(--space-section); padding-top: 0; }
 .task-skeleton > div { display: grid; grid-template: 12px 12px / minmax(0, 1fr) 80px; align-content: center; gap: var(--space-stack); height: var(--size-row-list); padding: 0 var(--space-row-inner); }
@@ -79,6 +84,8 @@
   .task-amount { grid-column: 3; }
   .task-row .menu-icon + .task-amount { margin-left: 0; }
   .task-list-recheck .primary-action { min-height: var(--size-control-button-mobile); margin-top: var(--space-group-mobile); }
+  .task-unchecked { margin-top: 0; }
+  .task-unchecked :is(p, .dispatch-recheck) { margin-top: var(--space-group-mobile); }
   .task-list-loading { margin: 0 0 var(--space-related); }
   .task-list-more { justify-content: center; width: 100%; min-height: var(--size-control-button-mobile); }
   .task-normal-dot { display: none; }

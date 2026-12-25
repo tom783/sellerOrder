@@ -1,0 +1,33 @@
+/* 판매처 상태와 상품별 판매 현황의 자리(T277-233). 줄이 많으면 판매 현황의 목록만 안에서 넘기고 열 이름과 합계는 그대로 보인다. */
+.home-status { display: flex; flex-direction: column; gap: var(--space-group-detail); }
+.home-status-skeleton > div { display: grid; grid-template: 12px 12px / minmax(0, 1fr) 80px; gap: var(--space-stack); height: var(--size-row-list); }
+.home-status-skeleton i { width: 212px; max-width: 100%; border-radius: var(--radius-badge); background: var(--color-bg-skeleton); }
+.home-status-skeleton i:nth-child(2) { grid-area: 1 / 2; width: 80px; }
+.home-status-skeleton i:nth-child(3) { width: 88px; }
+.home-status-skeleton > div:nth-child(2) i:first-child { width: 156px; }
+.home-status-skeleton > div:nth-child(2) i:last-child { width: 116px; }
+.work-content:has(> .home-status) { height: 100%; }
+.home-status { height: 100%; }
+.home-status-side { flex-shrink: 0; }
+.home-status-side:has(> .home-sales) { flex: 1; min-height: 0; }
+.home-status-side > .home-sales { display: flex; flex-direction: column; height: 100%; }
+.status-unread { margin-top: var(--space-stack); }
+.status-unread p { color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
+.status-unread .dispatch-recheck { margin-top: var(--space-stack); }
+.home-sales > :not(.sales-scroll) { flex-shrink: 0; }
+.sales-scroll { flex: 0 1 auto; min-height: calc(4 * var(--size-row-detail)); overflow-y: auto; }
+/* 안쪽에 그리면 줄의 배경에 가려 끊긴다. */
+.sales-scroll:focus-visible { outline-offset: 0; }
+@media (width < 960px) {
+  /* 쌓는 폭은 화면 전체를 넘긴다. */
+  .work-content:has(> .home-status), .home-status { height: auto; }
+  .home-status-side > .home-sales { display: block; height: auto; }
+  .sales-scroll { min-height: 0; overflow: visible; }
+  /* 할 일 카드와 판매처·판매 현황 카드를 12 띄운다(900:1460). */
+  .work-surface:has(.home-status) { overflow: visible; border-radius: 0; background: transparent; }
+  .work-surface:has(.home-status) > :is(.work-list, .work-area) { border-radius: var(--radius-surface); background: var(--color-bg-surface); }
+  .work-surface:has(.home-status) > .work-area { margin-top: var(--space-stack); padding: var(--space-group-detail) var(--space-row-inner) var(--space-group); border-top: 0; }
+  /* 화면 전체를 넘기는 폭에서는 합계가 창 아래에 붙어 열 이름을 덮지 않게 제자리에 둔다. */
+  .home-sales .sales-scroll :is(thead, tfoot) :is(th, td) { position: static; }
+  .connection-status, .home-sales > :is(header, h2, p[role=status], .status-unread, .home-status-skeleton) { padding-inline: var(--space-row-inner); }
+}
