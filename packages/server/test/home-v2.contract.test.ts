@@ -1,0 +1,336 @@
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { Ajv2020 } from "ajv/dist/2020.js";
+import type { FormatsPlugin } from "ajv-formats";
+import { parse } from "yaml";
+import { describe, expect, it } from "vitest";
+import { commandSchema, problemSchema } from "@sellerorder/contracts";
+import type { components } from "../../../apps/web/app/_shell/api.generated.ts";
+import { asOf, known, uncollected } from "./fixtures/work-read.ts";
+import { partialSummary, remainingTasks, snapshot, summary, taskPage, urgentTasks, zeroSummary, dispatchPage } from "./fixtures/home-filter.ts";
+import { homeV2Fields } from "./fixtures/home-v2-projection.ts";
+import { salesPage } from "./fixtures/home-product-sales.ts";
+
+// T277-227 새 홈 조회 값의 계약 시험. 명세 구조만 본다. 서버·DB·화면을 실행하지 않는다.
+type S = components["schemas"];
+type Example = [string, unknown];
+const read = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
+const api = parse(read("docs/contracts/openapi.yaml")), guide = read("docs/contracts/API.md"), copy = read("docs/COPY.md");
+const contract = api["x-home-v2-contract"], schemas = api.components.schemas;
+const root = "https://sellerorder.invalid/home-v2";
+const ajv = new Ajv2020({ strict: false, allErrors: true });
+(createRequire(import.meta.url)("ajv-formats") as FormatsPlugin)(ajv);
+ajv.addSchema({ ...api, $id: root, $schema: "https://json-schema.org/draft/2020-12/schema" });
+const validators = new Map<string, ReturnType<typeof ajv.compile>>();
+function check(name: string, value: unknown, valid = true, label = "") {
+  const validate = validators.get(name) ?? ajv.compile({ $ref: `${root}#/components/schemas/${name}` });
+  validators.set(name, validate);
+  // JSON으로 나가는 값만 본다. undefined는 필드가 없는 것과 같다.
+  expect(validate(JSON.parse(JSON.stringify(value))), `${label} ${JSON.stringify(validate.errors?.slice(0, 5))}`).toBe(valid);
+}
+const reject = (name: string, examples: Example[]) => { for (const [label, value] of examples) check(name, value, false, label); };
+
+const at = "2026-12-24T09:00:00Z", money = { currency: "KRW" as const, amount: 0 };
+const time = (kind: S["HomeTaskDeadline"]["kind"], value = at): S["HomeTaskDeadline"] => ({ kind, when: { precision: "datetime", date: "2026-12-24", at: value } });
+const day = (kind: S["HomeTaskDeadline"]["kind"]): S["HomeTaskDeadline"] => ({ kind, when: { precision: "date", date: "2026-12-24", at: null } });
+const target = (kind: S["HomeTaskTarget"]["kind"], id = `${kind}-1`): S["HomeTaskTarget"] => ({ kind, id, salesSourceId: null, listingIdentity: null });
+const identity: S["ListingConnectionIdentity"] = { kind: "external_product_id", externalProductId: "sale-1", productNameRaw: null, optionText: "3kg" };
+const listing: S["HomeTaskListing"] = { salesSourceId: "source-1", listingIdentity: identity, productName: "제주 감귤", optionName: "3kg" };
+const channels: S["HomeSalesChannel"][] = [{ salesSourceId: "source-1", name: "토스쇼핑" }];
+const base: S["HomeTask"] = { id: "task-1", processingAction: "tracking_confirmation", target: target("order_item"), category: "송장", group: "other", urgent: false, relation: "product",
+  products: [{ productId: "p1", productName: "사과", salesOptionId: "o1", optionName: "3kg" }], state: "열림", dueAt: null, reason: "합성 근거", affectedCount: 1, actions: [] };
+const claimTask: S["HomeTask"] = { ...base, processingAction: "claim_confirmation", target: target("claim"), category: "클레임", group: "stock_claim", dueAt: at, deadline: time("cancel_claim"),
+  badgeKind: "cancel_block", claim: { type: "cancel", shipped: false }, salesChannels: channels,
+  detail: { orderNumber: "2026122400001", supplier: { supplierId: "s1", name: "온담푸드" }, claimState: "판매처처리가능",
+    supplierAnswer: { state: "answered", result: "stopped", answeredAt: at, reasonCode: null, reasonText: null } } };
+const returnTask: S["HomeTask"] = { ...claimTask, deadline: day("return_claim"), badgeKind: "return_check", claim: { type: "return", shipped: true },
+  detail: { orderNumber: "2026122400001", claimState: "판매처처리대기", inspection: { state: "checked", result: "이상", photoCount: 2, checkedAt: at } } };
+const soldOut: S["HomeTask"] = { ...base, processingAction: "supplier_resolution", category: "발주·상품", group: "stock_claim", dueAt: at, deadline: time("shipping"), badgeKind: "out_of_stock", orderedAt: at,
+  detail: { orderNumber: "2026122400001", supplier: { supplierId: "s1", name: "온담푸드" }, supplierAnswer: { state: "answered", result: "out_of_stock", answeredAt: at, reasonCode: "custom", reasonText: "산지 사정" } } };
+const selfShip: S["HomeTask"] = { ...base, processingAction: "self_ship_tracking_required", taskKind: "self_ship_tracking_required", badgeKind: "tracking_input", deadline: null, orderedAt: at, detail: { orderNumber: null } };
+const unlinkedClaim: S["HomeTask"] = { ...claimTask, relation: "unlinked_claim", products: [], listing,
+  detail: { orderNumber: "2026122400001", claimState: "판매처처리가능", supplierAnswer: { state: "before_order", result: null, answeredAt: null, reasonCode: null, reasonText: null } } };
+const connection: S["HomeTask"] = { ...base, processingAction: "mapping", category: "발주·상품", group: "connection_inventory", relation: "unlinked_sale", products: [], affectedCount: 0, badgeKind: "connection_required",
+  target: { kind: "listing_connection", id: null, salesSourceId: "source-1", listingIdentity: identity }, listing, salesChannels: channels, detail: { waitingOrderCount: 0, earliestShippingDeadline: null } };
+
+const productRow: S["HomeTaskRow"] = { id: "row-1", kind: "product", group: "other", displayName: "사과", representativeProductId: "p1", productCount: 1, matchedProductName: null, taskCount: 1, urgent: false, sortRevenue: null };
+const badge = (kind: S["HomeTaskBadgeKind"], patch: Partial<S["HomeTaskBadge"]> = {}): S["HomeTaskBadge"] => ({ kind, multipleKinds: false, deadline: null, ...patch });
+const unlinkedRow: S["HomeTaskRow"] = { ...productRow, kind: "unlinked_claim", group: "stock_claim", displayName: "제주 감귤", representativeProductId: null, productCount: 0, taskCount: 2, optionName: "3kg", listing,
+  badge: badge("cancel_block", { deadline: time("cancel_claim"), claim: { type: "cancel", shipped: false } }) };
+const supplierRow: S["HomeTaskRow"] = { ...productRow, kind: "supplier", group: "shipping_deadline", displayName: "온담푸드", representativeProductId: null, urgent: true, taskId: "task-9", processingAction: "send_batch", target: target("batch"),
+  supplierTask: { taskKind: "dispatch_after_due", supplierId: "s1", supplierName: "온담푸드", orderCount: 3, scheduledAt: at, earliestDeadline: { precision: "date", date: "2026-12-24", at: null } } };
+
+describe("옛 응답 호환", () => {
+  it("새 필드가 전부 빠진 옛 응답이 그대로 통과한다", () => {
+    for (const [name, value] of [["HomeSummary", summary], ["HomeSummary", partialSummary], ["HomeSummary", zeroSummary], ["HomeTaskPage", taskPage("urgent")], ["HomeTaskPage", taskPage("all", 100)],
+      ["HomeDispatchPage", dispatchPage()], ["HomeProductSalesPage", salesPage()], ["HomeTaskRow", productRow],
+      ["Command", { id: "c1", state: "succeeded", resourceId: "claim-1", jobIds: [], acceptedAt: at, completedAt: at, errors: [] }]] as [string, unknown][]) {
+      // 필드 이름은 그 스키마의 객체에서만 본다. remainingByCategory.claim처럼 이름이 같은 기존 값이 있다.
+      const rows = (value as { items?: object[] }).items ?? [], item = ({ HomeTaskPage: "HomeTask", HomeProductSalesPage: "HomeProductSalesRow" } as Record<string, string>)[name];
+      for (const field of homeV2Fields[name as keyof typeof homeV2Fields] ?? []) expect(value, `${name}.${field}`).not.toHaveProperty(field);
+      for (const field of homeV2Fields[item as keyof typeof homeV2Fields] ?? []) for (const row of rows) expect(row, `${item}.${field}`).not.toHaveProperty(field);
+      check(name, value, true, name);
+    }
+    for (const row of [...urgentTasks.slice(0, 3), ...remainingTasks.slice(-3)]) check("HomeTask", row);
+  });
+  it("새 필드는 모두 선택이고 있음·없음·null의 뜻을 설명에 적는다", () => {
+    for (const [name, fields] of Object.entries(homeV2Fields)) for (const field of fields) {
+      expect(schemas[name].required, `${name}.${field}`).not.toContain(field);
+      expect(schemas[name].properties[field].description, `${name}.${field}`).toMatch(/옛 서버|T277-227|연결 줄|문구 재료/);
+    }
+  });
+});
+
+describe("배지 재료 (R371)", () => {
+  it("종류 21개가 COPY의 배지 이름과 1대1이고 순서가 기획 표와 같다", () => {
+    const badges = contract.badges as { kind: string; order: number; label: string }[];
+    expect(badges.map(row => row.kind)).toEqual(schemas.HomeTaskBadgeKind.enum);
+    expect(copy.match(/^\| 배지 이름 \|[^|]*\| ([^|]+?) \|$/m)![1]!.split(" · ")).toEqual(badges.map(row => row.label));
+    expect(badges.map(row => row.order)).toEqual([...badges.map(row => row.order)].sort((a, b) => a - b));
+    for (const row of badges) expect(guide, row.label).toContain(`| \`${row.kind}\` |`);
+  });
+  it("표의 모든 배지를 재료만으로 서로 다른 문구로 가른다", () => {
+    const labels = new Map((contract.badges as { kind: string; label: string }[]).map(row => [row.kind, row.label]));
+    // 합성 문구 함수. 재료만 받는다. 실제 화면 구현이 아니다.
+    const text = (row: S["HomeTaskRow"]) => {
+      const { kind, multipleKinds, deadline, recommendedOrderQuantity } = row.badge!;
+      if (row.group === "shipping_deadline") return `${contract.deadlineLabels[deadline!.kind]} · ${deadline!.when.at ?? deadline!.when.date}${row.taskCount > 1 ? ` · ${row.taskCount}건` : ""}`;
+      if (kind === "low_stock" && row.taskCount === 1 && recommendedOrderQuantity) return `안전재고 · 발주 ${recommendedOrderQuantity}개 추천 · 1건`;
+      return `${labels.get(kind)}${multipleKinds ? " 외" : ""} · ${row.taskCount}건`;
+    };
+    const rows: S["HomeTaskRow"][] = (schemas.HomeTaskBadgeKind.enum as S["HomeTaskBadgeKind"][]).map(kind => {
+      const claimType = (contract.badges as { kind: string; claimType?: S["HomeTaskClaim"]["type"] }[]).find(row => row.kind === kind)!.claimType;
+      return { ...productRow, group: claimType || kind === "out_of_stock" ? "stock_claim" : kind.startsWith("tracking") || ["order_sheet_blank", "supplier_no_response"].includes(kind) ? "other" : "connection_inventory",
+        badge: badge(kind, { ...(claimType ? { claim: { type: claimType, shipped: kind !== "cancel_block" } } : {}), ...(kind === "low_stock" ? { recommendedOrderQuantity: null } : {}) }) };
+    });
+    const low = rows.find(row => row.badge!.kind === "low_stock")!;
+    rows.push({ ...low, badge: { ...low.badge!, recommendedOrderQuantity: 12 } }, { ...low, taskCount: 3, badge: { ...low.badge!, multipleKinds: true, recommendedOrderQuantity: 12 } });
+    for (const deadline of [time("shipping"), day("shipping"), time("dispatch_schedule"), time("exchange_claim")]) rows.push({ ...productRow, group: "shipping_deadline", urgent: true, badge: badge("tracking_input", { deadline }) });
+    for (const row of rows) check("HomeTaskRow", row, true, text(row));
+    expect(new Set(rows.map(text)).size).toBe(21 + 2 + 4);
+    expect(text(low)).toBe("안전재고 부족 · 1건");
+    expect(rows.map(text)).toContain("발송 마감 · 2026-12-24");
+    check("HomeTaskRow", { ...productRow, badge: null }, true, "재료를 모름");
+  });
+  it("배지의 틀린 재료를 거부한다", () => {
+    const row = (value: unknown, patch: Partial<S["HomeTaskRow"]> = {}): unknown => ({ ...productRow, ...patch, badge: value });
+    const claim = { type: "cancel", shipped: false }, stock = { group: "stock_claim" } as const, urgent = { group: "shipping_deadline", urgent: true } as const;
+    reject("HomeTaskRow", [
+      ["모르는 종류", row(badge("unknown" as never))],
+      ["종류가 여럿인지 없음", row({ kind: "tracking_check", deadline: null })],
+      ["기한 자리가 없음", row({ kind: "tracking_check", multipleKinds: false })],
+      ["한 건인데 종류가 여럿", row(badge("tracking_check", { multipleKinds: true }))],
+      ["기한 종류 없이 시각만", row({ ...badge("tracking_input"), deadline: { when: time("shipping").when } }, urgent)],
+      ["모르는 기한 종류", row({ ...badge("tracking_input"), deadline: { kind: "urgent_at", when: time("shipping").when } }, urgent)],
+      ["날짜만 아는데 시각이 있음", row({ ...badge("tracking_input"), deadline: { kind: "shipping", when: { precision: "date", date: "2026-12-24", at } } }, urgent)],
+      ["시각을 안다면서 비움", row({ ...badge("tracking_input"), deadline: { kind: "shipping", when: { precision: "datetime", date: "2026-12-24", at: null } } }, urgent)],
+      ["발주 시각이 날짜만", row(badge("tracking_input", { deadline: day("dispatch_schedule") }), urgent)],
+      ["발송 마감 임박인데 기한이 없음", row(badge("tracking_input"), urgent)],
+      ["발송 마감 임박인데 취소 처리 기한", row(badge("tracking_input", { deadline: time("cancel_claim") }), urgent)],
+      ["클레임 구분이 없음", row(badge("cancel_block"), stock)],
+      ["나간 물건의 취소 차단", row({ ...badge("cancel_block"), claim: { ...claim, shipped: true } }, stock)],
+      ["나갔는지 빠짐", row({ ...badge("cancel_block"), claim: { type: "cancel" } }, stock)],
+      ["반품인데 교환 구분", row({ ...badge("return_check"), claim: { type: "exchange", shipped: true } }, stock)],
+      ["클레임이 아닌데 구분이 있음", row({ ...badge("tracking_check"), claim })],
+      ["클레임 묶음의 다른 종류", row(badge("tracking_check"), stock)],
+      ["다른 묶음의 클레임", row({ ...badge("cancel_block"), claim })],
+      ["추천 수량 자리가 없음", row(badge("low_stock"), { group: "connection_inventory" })],
+      ["추천 수량 0", row(badge("low_stock", { recommendedOrderQuantity: 0 }), { group: "connection_inventory" })],
+      ["안전재고가 아닌데 추천 수량", row(badge("stock_check", { recommendedOrderQuantity: 3 }), { group: "connection_inventory" })],
+      ["문구를 서버가 만듦", row({ ...badge("tracking_check"), text: "송장 확인 · 1건" })],
+    ]);
+    check("HomeTaskRow", row({ ...badge("cancel_block"), claim: { ...claim, shipped: null } }, stock), true, "나갔는지 모름");
+  });
+  it("연결 필요 줄의 배지는 연결 필요와 연결 확인뿐이다", () => {
+    const row: S["HomeTaskRow"] = { ...productRow, kind: "unlinked_sale", group: "connection_inventory", displayName: "제주 감귤", representativeProductId: null, productCount: 0, optionName: "3kg", taskId: "task-1", processingAction: "mapping", target: connection.target };
+    for (const kind of ["connection_required", "connection_check", "stock_check", "missing_supplier"] as const) check("HomeTaskRow", { ...row, badge: badge(kind) }, kind.startsWith("connection"), kind);
+    check("HomeTaskRow", { ...row, badge: null });
+  });
+  it("배지가 없는 줄 셋은 줄의 종류로 가르고 배지를 받지 않는다", () => {
+    const waiting: S["HomeTaskRow"] = { ...supplierRow, group: "other", urgent: false, processingAction: "dispatch_time_missing", target: target("supplier"),
+      supplierTask: { ...supplierRow.supplierTask!, taskKind: "dispatch_time_missing", scheduledAt: null, earliestDeadline: null } };
+    const dispatch = { ...productRow, kind: "dispatch", group: "pending_dispatch", dispatch: { ...dispatchPage().items[0]! } };
+    for (const row of [supplierRow, waiting, dispatch]) { check("HomeTaskRow", row); check("HomeTaskRow", { ...row, badge: badge("tracking_check") }, false); check("HomeTaskRow", { ...row, badge: null }, false); }
+    expect(Object.keys(contract.rowsWithoutBadge)).toEqual(["pending_dispatch", "dispatch_after_due", "dispatch_time_missing"]);
+    const change = (patch: object): unknown => ({ ...supplierRow, supplierTask: { ...supplierRow.supplierTask!, ...patch } });
+    reject("HomeTaskRow", [
+      ["공급처 재료 없음", { ...supplierRow, supplierTask: undefined }], ["상품 줄에 공급처 재료", { ...productRow, supplierTask: supplierRow.supplierTask }],
+      ["기한을 넘기는데 기한 없음", change({ earliestDeadline: null })], ["기한을 넘기는데 다음 발주 없음", change({ scheduledAt: null })],
+      ["발주 시각이 없는데 시각이 있음", { ...waiting, supplierTask: { ...waiting.supplierTask!, scheduledAt: at } }],
+      ["기한을 넘기는데 다른 묶음", { ...supplierRow, group: "other" }], ["기한을 넘기는데 급하지 않음", { ...supplierRow, urgent: false }], ["기한을 넘기는데 대상이 공급처", { ...supplierRow, target: target("supplier") }],
+      ["기다리는 주문의 대상이 발주서", { ...waiting, target: target("batch") }],
+      ["주문 0건", change({ orderCount: 0 })], ["음수 주문", change({ orderCount: -1 })], ["모르는 종류", change({ taskKind: "other" })],
+      ["처리 대상 없음", { ...supplierRow, target: undefined }], ["판매 금액 0원", { ...supplierRow, sortRevenue: money }],
+    ]);
+  });
+});
+
+describe("할 일의 기한·주문한 날·상세", () => {
+  it("맞는 할 일을 받고 교환 처리 기한을 발송 기한과 가른다 (R375)", () => {
+    const exchange: S["HomeTask"] = { ...selfShip, urgent: true, state: "긴급", group: "shipping_deadline", dueAt: at, deadline: time("exchange_claim") };
+    for (const [label, task] of Object.entries({ claimTask, returnTask, soldOut, selfShip, exchange, unlinkedClaim, connection })) check("HomeTask", task, true, label);
+    check("HomeTask", { ...exchange, deadline: time("dispatch_schedule") }, false, "직접 출고의 기한이 발주 시각");
+    check("HomeTask", { ...exchange, deadline: null }, true, "종류를 모름");
+    expect(guide).toContain("교환 처리 기한으로 급해진 직접 출고 재발송도 `shipping_deadline` 묶음");
+    expect(guide).not.toContain("서버를 만들기 전에 기획에 묻는다");
+  });
+  it("할 일의 틀린 값을 거부한다", () => {
+    const detail = (task: S["HomeTask"], patch: object): unknown => ({ ...task, detail: { ...task.detail, ...patch } });
+    const answer = (patch: object) => detail(soldOut, { supplierAnswer: { ...soldOut.detail!.supplierAnswer!, ...patch } });
+    reject("HomeTask", [
+      ["기한이 없는데 종류가 있음", { ...selfShip, deadline: time("shipping") }], ["기한 종류 없음", { ...soldOut, deadline: { when: time("shipping").when } }],
+      ["클레임이 아닌데 취소 처리 기한", { ...soldOut, deadline: time("cancel_claim") }],
+      ["모르는 배지 종류", { ...base, badgeKind: "other" }], ["배지 종류와 할 일 종류가 다름", { ...selfShip, badgeKind: "tracking_check" }],
+      ["클레임 구분 없음", { ...claimTask, claim: undefined }], ["클레임이 아닌데 구분", { ...base, claim: { type: "cancel", shipped: false } }], ["나간 물건의 취소 차단", { ...claimTask, claim: { type: "cancel", shipped: true } }],
+      ["보낼 발주의 배지", { ...base, processingAction: "send_batch", target: target("batch"), category: "발주·상품", group: "pending_dispatch", badgeKind: "supplier_no_response" }],
+      ["상품주문이 아닌데 주문한 날", { ...claimTask, orderedAt: at }], ["상품주문이 아닌데 주문한 날이 비어 있음", { ...claimTask, orderedAt: null }], ["주문한 날이 날짜만", { ...soldOut, orderedAt: "2026-12-24" }],
+      ["발주서 하나에 주문번호", { ...base, target: target("batch"), detail: { orderNumber: "1" } }], ["빈 주문번호", detail(soldOut, { orderNumber: "" })],
+      ["수취인 이름", detail(soldOut, { recipientName: "가명" })], ["공급처 연락처", detail(soldOut, { supplier: { supplierId: "s1", name: "온담푸드", phone: "010" } })],
+      ["답이 있는데 결과 없음", answer({ result: null })], ["기다리는데 결과 있음", answer({ state: "waiting" })], ["모르는 까닭", answer({ reasonCode: "other" })], ["정해진 까닭인데 직접 쓴 글", answer({ reasonCode: "sold_out" })],
+      ["멈췄다는 답에 품절 까닭", answer({ result: "stopped", reasonText: null })],
+      ["취소에 반품 상태", detail(claimTask, { claimState: "회수진행" })], ["취소에 검수 결과", detail(claimTask, { inspection: returnTask.detail!.inspection })],
+      ["확인 전인데 결과", detail(returnTask, { inspection: { ...returnTask.detail!.inspection!, state: "not_checked" } })], ["음수 사진", detail(returnTask, { inspection: { ...returnTask.detail!.inspection!, photoCount: -1 } })],
+      ["연결 필요가 아닌데 기다리는 주문", detail(soldOut, { waitingOrderCount: 1 })], ["음수 기다리는 주문", detail(connection, { waitingOrderCount: -1 })],
+      ["0건인데 발송 기한", detail(connection, { earliestShippingDeadline: day("shipping").when })], ["수 없이 발송 기한만", { ...connection, detail: { earliestShippingDeadline: day("shipping").when } }],
+      ["상품 할 일의 수집 시각", detail(soldOut, { lastCollectedAt: at })], ["걸린 주문 0건인 상품", { ...base, products: [{ ...base.products[0]!, orderCount: 0 }] }],
+    ]);
+  });
+  it("할 일 종류와 클레임 구분마다 배지가 정해져 있다", () => {
+    const stock = { target: target("sale_option"), category: "발주·상품" as const, group: "connection_inventory" as const, products: [{ ...base.products[0]! }] };
+    const kinds: [NonNullable<S["HomeTask"]["taskKind"]>, S["HomeTaskBadgeKind"][], Partial<S["HomeTask"]>][] = [
+      ["order_preparation", ["missing_supplier", "missing_order_time", "missing_item_name", "missing_sku"], { target: target("product") }],
+      ["mapping_missing_fields", ["missing_supplier", "missing_order_time", "missing_item_name", "missing_sku"], {}],
+      ["supplier_item_name_missing", ["missing_item_name"], { dueAt: at }], ["supply_connection_removed", ["supply_connection_removed"], {}], ["supply_product_reconfirmation", ["supply_product_changed"], {}],
+      ["inventory_out_of_stock", ["out_of_stock"], { group: "stock_claim", stockCauses: ["own"] }], ["inventory_low_stock", ["low_stock"], { recommendedOrderQuantity: 3 }],
+      ["inventory_discrepancy", ["stock_discrepancy"], {}], ["inventory_reconfirmation", ["stock_check"], {}]];
+    for (const [taskKind, allowed, patch] of kinds) {
+      const task: S["HomeTask"] = { ...base, ...stock, processingAction: taskKind, taskKind, ...patch };
+      for (const badgeKind of schemas.HomeTaskBadgeKind.enum as S["HomeTaskBadgeKind"][]) {
+        if (["cancel_block", "cancel_check", "return_check", "exchange_check"].includes(badgeKind)) continue;
+        check("HomeTask", { ...task, badgeKind }, allowed.includes(badgeKind), `${taskKind} ${badgeKind}`);
+      }
+      check("HomeTask", { ...task, badgeKind: null }, true, `${taskKind} 모름`);
+    }
+    for (const [badgeKind, type] of [["cancel_check", "cancel"], ["return_check", "return"], ["exchange_check", "exchange"]] as const)
+      for (const other of ["cancel", "return", "exchange"] as const) check("HomeTask", { ...claimTask, deadline: null, detail: undefined, badgeKind, claim: { type: other, shipped: true } }, other === type, `${badgeKind} ${other}`);
+    check("HomeTask", { ...returnTask, detail: { claimState: "취소완료" } }, false, "반품에 취소 상태");
+  });
+  it("비어 있는 칸은 배지와 같은 칸부터 모두 준다", () => {
+    const task: S["HomeTask"] = { ...base, processingAction: "order_preparation", taskKind: "order_preparation", target: target("product"), category: "발주·상품", group: "connection_inventory", badgeKind: "missing_order_time", detail: { missingFields: ["order_time", "sku"] } };
+    check("HomeTask", task);
+    check("HomeTask", { ...task, detail: { missingFields: null } }, true, "칸을 모름");
+    const order = ["supplier", "order_time", "item_name", "sku"] as const, kinds = ["missing_supplier", "missing_order_time", "missing_item_name", "missing_sku"] as const;
+    kinds.forEach((badgeKind, i) => order.forEach((field, j) => check("HomeTask", { ...task, badgeKind, detail: { missingFields: [field] } }, i === j, `${badgeKind} ${field}`)));
+    reject("HomeTask", [["첫 칸이 배지와 다름", { ...task, badgeKind: "missing_sku" }], ["빈 목록", { ...task, detail: { missingFields: [] } }], ["모르는 칸", { ...task, detail: { missingFields: ["order_time", "price"] } }],
+      ["같은 칸 두 번", { ...task, detail: { missingFields: ["order_time", "order_time"] } }], ["다른 할 일의 빈칸", { ...soldOut, detail: { missingFields: ["sku"] } }]]);
+    const column = { templateVersionId: "t1", templateRevision: 1, position: 3, header: "우편번호", binding: "recipient_postal_code", code: "TEMPLATE_REQUIRED_VALUE_MISSING" } as const;
+    const blank: S["HomeTask"] = { ...base, processingAction: "template_input", category: "발주·상품", badgeKind: "order_sheet_blank", detail: { orderNumber: "1", templateMissingColumns: [column], scheduledAt: at } };
+    check("HomeTask", blank);
+    check("HomeTask", { ...blank, detail: { templateMissingColumns: [{ ...column, value: "12345" }] } }, false, "빈칸 옆에 값");
+    check("HomeTask", { ...blank, badgeKind: "tracking_check" }, false, "다른 할 일의 발주서 빈칸");
+  });
+  it("여러 상품에 걸친 한 건과 수집 지연에 필요한 값을 받는다", () => {
+    check("HomeTask", { ...base, processingAction: "batch_confirmation", target: target("batch"), category: "발주·상품", badgeKind: "supplier_no_response", products: [{ ...base.products[0]!, orderCount: 2 }, { ...base.products[0]!, productId: "p2", orderCount: null }] });
+    const delayed = { ...remainingTasks.find(row => row.relation === "unrelated")!, salesChannels: channels, detail: { lastCollectedAt: null } };
+    check("HomeTask", delayed);
+    check("HomeTask", { ...delayed, badgeKind: null }, false, "상품과 무관한 할 일의 배지");
+  });
+  it("송장 입력에서 미리 고를 택배사는 목록 응답에 한 번 준다", () => {
+    const page = taskPage("all");
+    for (const value of ["CJ", null]) check("HomeTaskPage", { ...page, selfShipCarrierCode: value });
+    check("HomeTaskPage", { ...page, selfShipCarrierCode: "" }, false);
+    expect(contract.selfShipCarrier.excludes).toEqual(["supplier_tracking"]);
+  });
+});
+
+describe("상품과 연결되지 않은 주문의 클레임 (R376)", () => {
+  it("할 일과 표시줄이 같은 연결 줄로 이어지고 금액과 상품을 짐작하지 않는다", () => {
+    check("HomeTask", unlinkedClaim); check("HomeTaskRow", unlinkedRow);
+    expect(unlinkedRow.listing).toEqual(unlinkedClaim.listing);
+    expect([unlinkedClaim.listing!.salesSourceId, unlinkedClaim.listing!.listingIdentity]).toEqual([connection.target.salesSourceId, connection.target.listingIdentity]);
+    reject("HomeTask", [
+      ["연결 줄 없음", { ...unlinkedClaim, listing: undefined }], ["상품이 있음", { ...unlinkedClaim, products: base.products }], ["다른 묶음", { ...unlinkedClaim, group: "other" }],
+      ["대상이 연결 줄", { ...unlinkedClaim, target: connection.target }], ["다른 종류", { ...unlinkedClaim, category: "발주·상품" }],
+      ["모르는 공급처의 답", { ...unlinkedClaim, detail: claimTask.detail }], ["확인 결과", { ...unlinkedClaim, badgeKind: "return_check", claim: { type: "return", shipped: true }, detail: returnTask.detail }],
+      ["연결된 할 일의 연결 줄", { ...claimTask, listing }], ["모르는 관계", { ...unlinkedClaim, relation: "unlinked" }],
+    ]);
+    reject("HomeTaskRow", [
+      ["판매 금액 0원", { ...unlinkedRow, sortRevenue: money }], ["상품 ID", { ...unlinkedRow, representativeProductId: "p1" }], ["상품 수", { ...unlinkedRow, productCount: 1 }],
+      ["연결 줄 없음", { ...unlinkedRow, listing: undefined }], ["옵션 없음", { ...unlinkedRow, optionName: undefined }], ["다른 묶음", { ...unlinkedRow, group: "connection_inventory", badge: null }],
+      ["한 할 일만 가리킴", { ...unlinkedRow, taskId: "task-1" }], ["품절 배지", { ...unlinkedRow, badge: badge("out_of_stock") }], ["0건", { ...unlinkedRow, taskCount: 0 }], ["상품 줄의 연결 줄", { ...productRow, listing }],
+    ]);
+  });
+  it("기다리는 주문이 0건이어도 연결 필요 할 일이 남고 모름과 가른다", () => {
+    check("HomeTask", connection);
+    check("HomeTask", { ...connection, detail: { waitingOrderCount: null, earliestShippingDeadline: null } });
+    check("HomeTask", { ...connection, detail: { waitingOrderCount: 2, earliestShippingDeadline: day("shipping").when } });
+    expect(contract.waitingOrders).toEqual({ decision: "R376", excludes: ["open_cancel", "return_original", "exchange_original"], includes: ["exchange_replacement"], zeroKeepsRow: true });
+  });
+});
+
+describe("요약과 판매 현황", () => {
+  it("가장 가까운 마감의 있음·없음·확인 못 함을 가른다", () => {
+    const none = { state: "none", deadline: null }, unknown = { state: "uncollected", deadline: null };
+    for (const nearestDeadline of [{ state: "scheduled", deadline: time("shipping") }, { state: "scheduled", deadline: day("shipping") }, { state: "scheduled", deadline: time("cancel_claim") }, none, unknown]) check("HomeSummary", { ...summary, nearestDeadline });
+    check("HomeSummary", { ...zeroSummary, nearestDeadline: none }); check("HomeSummary", { ...partialSummary, nearestDeadline: unknown });
+    reject("HomeSummary", [["확인 못 했는데 없음", { ...partialSummary, nearestDeadline: none }], ["확인 못 했는데 기한", { ...partialSummary, nearestDeadline: { state: "scheduled", deadline: time("shipping") } }],
+      ["있다면서 비움", { ...summary, nearestDeadline: { state: "scheduled", deadline: null } }], ["없다면서 기한", { ...summary, nearestDeadline: { state: "none", deadline: time("shipping") } }],
+      ["먼저 확인할 일 0건인데 기한", { ...zeroSummary, nearestDeadline: { state: "scheduled", deadline: time("shipping") } }], ["종류 없는 기한", { ...summary, nearestDeadline: { state: "scheduled", deadline: { when: time("shipping").when } } }]]);
+  });
+  it("일부만 확인과 하나도 확인 못 함은 기존 taskCoverage로 가른다", () => {
+    expect(contract.coverage).toEqual({ partial: "일부만 확인", uncollected: "하나도 확인 못 함" });
+    for (const taskCoverage of ["partial", "uncollected"]) check("HomeSummary", { ...partialSummary, taskCoverage, taskCheckState: "failed", automaticProductCount: uncollected });
+    check("HomeSummary", { ...summary, taskCheckState: "failed" }, false);
+    expect(schemas.HomeTaskCheckState.enum).toEqual(["checking", "failed", "complete"]);
+    expect(guide).toContain("`taskCoverage=uncollected`");
+  });
+  it("판매 옵션 수와 판매처는 모름·없음·값을 가른다", () => {
+    const row = salesPage().items[0]!;
+    for (const value of [{ salesOptionCount: 2, salesChannels: channels }, { salesOptionCount: 0, salesChannels: [] }, { salesOptionCount: null, salesChannels: null }]) check("HomeProductSalesRow", { ...row, ...value });
+    reject("HomeProductSalesRow", [["음수 옵션 수", { ...row, salesOptionCount: -1 }], ["이름만 있는 판매처", { ...row, salesChannels: ["토스쇼핑"] }], ["같은 판매처 두 번", { ...row, salesChannels: [...channels, ...channels] }]]);
+    expect(known(0).value).toBe(0);
+  });
+});
+
+describe("판매처 지금 확인 (R380)", () => {
+  const command = { id: "c1", state: "succeeded", resourceId: "order-1", jobIds: ["j1"], acceptedAt: at, completedAt: at, errors: [] };
+  const problem = { type: "about:blank", title: "CLAIM_REFRESH_COOLDOWN", status: 429, code: "CLAIM_REFRESH_COOLDOWN", traceId: "t1", retryable: true };
+  it("syncOrder와 syncClaim은 본문과 판 헤더 없이 같은 규칙으로 접수한다", () => {
+    const order = api.paths["/orders/{orderItemId}/sync"].post, claim = api.paths["/claims/{claimId}/sync"].post;
+    expect(order.operationId).toBe("syncOrder");
+    for (const operation of [order, claim]) {
+      expect(operation.requestBody).toBeUndefined();
+      expect(operation.parameters.map((row: { $ref?: string; name?: string }) => row.$ref ?? row.name).slice(1)).toEqual(["#/components/parameters/IdempotencyKey"]);
+      expect(operation.security).toEqual([{ SellerSession: [], SellerCsrf: [] }]);
+      expect(operation.responses["202"].content["application/json"].schema.$ref).toBe("#/components/schemas/CommandReceipt");
+      for (const status of ["412", "428"]) { expect(operation.responses[status]).toBeUndefined(); expect(operation["x-error-codes"][status]).toBeUndefined(); }
+      expect(operation["x-error-codes"]["429"]).toContain("CLAIM_REFRESH_COOLDOWN");
+      expect(operation["x-poll-operationId"]).toBe("getCommand");
+      expect(operation["x-db-status"]).toBe("수렴 필요");
+    }
+    expect(contract.marketplaceCheck.operationByTarget).toEqual({ claim: "syncClaim", order_item: "syncOrder" });
+    expect(contract.marketplaceCheck.cooldown).toMatchObject({ seconds: 60, unit: "order_item", sharedBy: ["syncClaim", "syncOrder"], replayIsNotCooldown: true });
+    expect(api["x-screen-operations"]["SCR-01"]).toContain("syncOrder");
+  });
+  const valid = [[{ result: "confirmed", checkedAt: at }, "succeeded"], [{ result: "not_reflected", checkedAt: at }, "succeeded"], [{ result: "unconfirmed", checkedAt: null }, "failed"]] as const;
+  const wrong: Example[] = [
+    ...["accepted", "running", "partial", "needs_confirmation"].flatMap(state => valid.map(([marketplaceCheck]): Example => [`${state}인데 결과 있음`, { ...command, state, marketplaceCheck }])),
+    ["확인됨인데 실패", { ...command, state: "failed", marketplaceCheck: valid[0][0] }], ["아직인데 실패", { ...command, state: "failed", marketplaceCheck: valid[1][0] }], ["확인 못 함인데 성공", { ...command, marketplaceCheck: valid[2][0] }],
+    ["확인됨인데 시각 없음", { ...command, marketplaceCheck: { result: "confirmed", checkedAt: null } }], ["아직인데 시각 없음", { ...command, marketplaceCheck: { result: "not_reflected", checkedAt: null } }],
+    ["확인 못 함인데 시각", { ...command, state: "failed", marketplaceCheck: { result: "unconfirmed", checkedAt: at } }], ["모르는 결과", { ...command, marketplaceCheck: { result: "maybe", checkedAt: at } }],
+    ["끝난 시각 없음", { ...command, completedAt: null, marketplaceCheck: valid[0][0] }],
+  ];
+  it("세 결과와 명령 상태의 짝을 openapi와 실행 schema가 똑같이 지킨다", () => {
+    const right: Example[] = [...valid.map(([marketplaceCheck, state]): Example => [marketplaceCheck.result, { ...command, state, marketplaceCheck }]),
+      ...["accepted", "running", "failed"].map((state): Example => [`${state}, 결과 없음`, { ...command, state, completedAt: state === "failed" ? at : null }])];
+    for (const [label, value] of right) { check("Command", value, true, label); expect(commandSchema.safeParse(value).success, label).toBe(true); }
+    for (const [label, value] of wrong) { check("Command", value, false, label); expect(commandSchema.safeParse(value).success, label).toBe(false); }
+  });
+  it("1분 제한에는 1 이상의 남은 초가 있고 다른 오류는 그대로다", () => {
+    const cases: [string, unknown, boolean][] = [["남은 초", { ...problem, retryAfterSeconds: 42 }, true], ["1초", { ...problem, retryAfterSeconds: 1 }, true], ["남은 초 없음", problem, false], ["0초", { ...problem, retryAfterSeconds: 0 }, false],
+      ["다른 429는 없어도 됨", { ...problem, title: "RATE_LIMITED", code: "RATE_LIMITED" }, true], ["다른 429의 0초", { ...problem, title: "RATE_LIMITED", code: "RATE_LIMITED", retryAfterSeconds: 0 }, true]];
+    for (const [label, value, ok] of cases) { check("Problem", value, ok, label); expect(problemSchema.safeParse(value).success, label).toBe(ok); }
+  });
+  it("snapshot token을 응답 시험에 그대로 쓰고 새 token을 만들지 않는다", () => expect(taskPage("all").snapshot).toBe(snapshot));
+  void asOf;
+});

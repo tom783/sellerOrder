@@ -29,8 +29,10 @@ const ajv = new Ajv2020({ strict: false, allErrors: true, coerceTypes: false, us
 const addFormats = createRequire(import.meta.url)("ajv-formats") as FormatsPlugin;
 addFormats(ajv);
 ajv.addSchema({ ...api, $id: root, $schema: "https://json-schema.org/draft/2020-12/schema" });
+const validators = new Map<string, ReturnType<typeof ajv.compile>>();
 function check(name: string, value: unknown, expected = true) {
-  const validate = ajv.compile({ $ref: `${root}#/components/schemas/${name}` });
+  const validate = validators.get(name) ?? ajv.compile({ $ref: `${root}#/components/schemas/${name}` });
+  validators.set(name, validate);
   expect(validate(value), JSON.stringify(validate.errors?.slice(0, 5))).toBe(expected);
 }
 const scalar = (a: string, b: string) => {

@@ -185,7 +185,7 @@ export interface components {
             retryAfterSeconds?: number;
             errors?: components["schemas"]["FieldError"][];
             accountClosure?: components["schemas"]["AccountClosureStatus"];
-        } & (unknown & unknown & unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown & unknown & unknown);
         /** @description path는 JSON Pointer 또는 엑셀 행/열 위치. 입력 원문·PII는 오류 message에 넣지 않는다. */
         FieldError: {
             path: string;
@@ -324,7 +324,7 @@ export interface components {
             headers: {
                 /** @description 추적 ID */
                 "X-Request-ID"?: string;
-                /** @description 초 단위 재시도 가능 시점. 외부 쓰기 재실행 허가는 아님. */
+                /** @description 초 단위 재시도 가능 시점. 외부 쓰기 재실행 허가는 아님. CLAIM_REFRESH_COOLDOWN이면 본문 retryAfterSeconds와 같은 1 이상의 값이다. */
                 "Retry-After"?: number;
                 [name: string]: unknown;
             };

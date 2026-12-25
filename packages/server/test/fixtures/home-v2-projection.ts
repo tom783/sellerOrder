@@ -1,0 +1,58 @@
+import { deepStrictEqual } from "node:assert/strict";
+import type { parse } from "yaml";
+
+type Clause = Record<string, unknown>;
+const guard = "x-home-v2-guard";
+/** 이 작업이 더한 선택 필드. 여기에 없는 필드가 생기면 이전 계약의 해시 시험이 실패한다. */
+export const homeV2Fields: Record<string, readonly string[]> = {
+  HomeTask: ["deadline", "badgeKind", "claim", "orderedAt", "salesChannels", "listing", "detail"],
+  HomeTaskRow: ["badge", "listing", "supplierTask"],
+  HomeTaskProduct: ["orderCount"],
+  HomeTaskPage: ["selfShipCarrierCode"],
+  HomeSummary: ["nearestDeadline"],
+  HomeProductSalesRow: ["salesOptionCount", "salesChannels"],
+  Command: ["marketplaceCheck"],
+};
+export const homeV2Guards: Record<string, number> = { HomeTask: 34, HomeTaskRow: 9, HomeSummary: 2, Command: 3, Problem: 1 };
+const schemas = ["HomeTaskBadgeKind", "HomeTaskDeadline", "HomeTaskClaim", "HomeTaskBadge", "HomeSalesChannel", "HomeTaskListing", "HomeTaskSupplier", "HomeTaskSupplierAnswer",
+  "HomeTaskInspection", "HomeTaskDetail", "HomeNearestDeadline", "MarketplaceCheck"];
+
+/** T277-227의 추가분만 확인하고 뗀 계약. 나머지는 이전 기준과 계속 대조한다. 현재 모양은 home-v2.contract.test.ts가 검증한다. */
+export function withoutHomeV2(source: ReturnType<typeof parse>) {
+  const api = structuredClone(source), all = api.components.schemas;
+  delete api["x-home-v2-contract"];
+  for (const name of schemas) { deepStrictEqual(typeof all[name], "object", name); delete all[name]; }
+  for (const [name, fields] of Object.entries(homeV2Fields)) for (const field of fields) {
+    deepStrictEqual(all[name].required.includes(field), false, `${name}.${field}는 선택 필드`);
+    deepStrictEqual(typeof all[name].properties[field], "object", `${name}.${field}`);
+    delete all[name].properties[field];
+  }
+  for (const [name, count] of Object.entries(homeV2Guards)) {
+    const clauses = all[name].allOf as Clause[];
+    deepStrictEqual(clauses.filter(row => row[guard]).length, count, `${name}의 조건 수`);
+    all[name].allOf = clauses.filter(row => !row[guard]);
+  }
+  deepStrictEqual(all.Command.allOf, []);
+  delete all.Command.allOf;
+  deepStrictEqual(all.HomeTask.properties.relation.enum.pop(), "unlinked_claim");
+  deepStrictEqual(all.HomeTaskRow.properties.kind.enum.splice(-2), ["supplier", "unlinked_claim"]);
+  delete all.HomeTaskRow.properties.kind.description;
+  all.HomeProductSalesRow.description = all.HomeProductSalesRow.description.replace(/오너가 확정한 홈 v2의 .*$/, "옵션 수/판매처 열 등 기획의 제안 표를 필수 화면으로 만들지 않는다.");
+  api["x-home-product-sales-contract"].state = api["x-home-product-sales-contract"].state.replace("옵션 수와 판매처 열은 확정 홈 v2에 따라 선택 필드로 줌(T277-227).", "표현 방식은 기획의 제안 표를 필수 화면으로 승격하지 않음.");
+  const retry = api.components.responses.Error429.headers["Retry-After"];
+  retry.description = retry.description.replace(" CLAIM_REFRESH_COOLDOWN이면 본문 retryAfterSeconds와 같은 1 이상의 값이다.", "");
+  // 판매처 "지금 확인"(R380): 새 operation을 떼고 syncClaim의 판 헤더를 이전 모양으로 되돌린다.
+  delete api.paths["/orders/{orderItemId}/sync"];
+  api["x-screen-operations"]["SCR-01"] = api["x-screen-operations"]["SCR-01"].filter((name: string) => name !== "syncOrder");
+  const sync = api.paths["/claims/{claimId}/sync"].post;
+  delete sync["x-marketplace-check-contract"];
+  delete sync["x-db-status"];
+  sync.description = sync.description.replace(" 60초 하한은 syncOrder와 합쳐 상품주문마다 센다. 결과는 Command.marketplaceCheck로 준다.", "");
+  sync["x-cas-contract"] = "X-Expected-Revision, JSON 배열은 행별 expectedRevision. 단순 root/state 판이며 HTTP ETag 아님. 재인가 뒤 기존 receipt가 CAS보다 먼저, 최초 누락428/충돌412.";
+  sync.parameters.push({ $ref: "#/components/parameters/ExpectedRevision" });
+  const insert = (target: Record<string, unknown>, after: string, key: string, value: unknown) =>
+    Object.fromEntries(Object.entries(target).flatMap(entry => entry[0] === after ? [entry, [key, value]] : [entry]));
+  sync.responses = insert(insert(sync.responses, "410", "412", { $ref: "#/components/responses/Error412" }), "422", "428", { $ref: "#/components/responses/Error428" });
+  sync["x-error-codes"] = insert(insert(sync["x-error-codes"], "410", "412", ["VERSION_CONFLICT"]), "422", "428", ["PRECONDITION_REQUIRED"]);
+  return api;
+}
