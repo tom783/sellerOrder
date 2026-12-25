@@ -30,7 +30,7 @@ export function TaskActions({ children }: { children: ReactNode }) {
   return <><div className="task-actions" data-stuck={stuck || undefined}>{children}</div><span ref={end} className="task-actions-end" /></>;
 }
 
-export type FoldItem = { id: string; name: string; due: { at: string; label: string } | null; body: ReactNode };
+export type FoldItem = { id: string; name: string; due: { at: string; label: string } | null; /** 먼저 확인할 일인가. 접혀 있어도 급한 색을 쓴다. */ urgent?: boolean; body: ReactNode };
 /** 한 상품에 할 일이 여럿일 때. 첫 건을 펼치고, 접힌 줄을 누르면 그 줄이 펼쳐지고 펼쳐 있던 줄이 접힌다. */
 export function TaskFolds({ items }: { items: FoldItem[] }) {
   const id = useId();
@@ -41,7 +41,7 @@ export function TaskFolds({ items }: { items: FoldItem[] }) {
     const expanded = item.id === open, body = `${id}-${index}`;
     // 줄이 바뀔 때 화살표만 떨어지지 않게 마지막 낱말과 묶는다.
     const tail = item.name.lastIndexOf(" ") + 1;
-    return <section key={item.id} className="task-fold" data-open={expanded || undefined}>
+    return <section key={item.id} className="task-fold" data-open={expanded || undefined} data-urgent={item.urgent || undefined}>
       <h2><button type="button" aria-expanded={expanded} aria-controls={expanded ? body : undefined} onClick={() => setPicked(expanded ? null : item.id)}>
         <span className="task-fold-name">{item.name.slice(0, tail)}<span>{item.name.slice(tail)}<MenuIcon name="chevron" /></span></span>{item.due && <time dateTime={item.due.at}>{item.due.label}</time>}
       </button></h2>

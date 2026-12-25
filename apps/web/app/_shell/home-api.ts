@@ -31,41 +31,75 @@ export const homeSummarySchema = z.object({ ...snapshot, taskCoverage: homeCover
   .refine(value => value.taskCoverage === "complete" || !value.automaticProductCount || value.automaticProductCount.state === "uncollected");
 export type HomeSummary = z.infer<typeof homeSummarySchema>;
 const taskProduct = z.object({ productId: z.string().min(1), productName: z.string().min(1), salesOptionId: z.string().nullable(), optionName: z.string().nullable() });
-const target = z.object({ kind: z.enum(["listing_connection", "order_item", "claim", "batch", "connection", "device", "intake", "job", "ai_task", "fulfillment", "product", "sale_option"]),
+const listingIdentity = z.object({ kind: z.enum(["external_product_id", "product_name"]), externalProductId: z.string().nullable(), productNameRaw: z.string().nullable(), optionText: z.string() });
+const targetKind = z.enum(["listing_connection", "order_item", "claim", "batch", "connection", "device", "intake", "job", "ai_task", "fulfillment", "product", "sale_option", "supplier"]);
+const target = z.object({ kind: targetKind,
   id: z.string().min(1).nullable(), salesSourceId: z.string().min(1).nullable(),
   scope: z.discriminatedUnion("kind", [z.object({ kind: z.literal("read"), readKind: z.enum(["order.collect", "claim.read", "product.list"]) }), z.object({ kind: z.literal("job"), jobKind: z.enum(["order.collect", "order.ack", "shipment.write", "shipment.update", "claim.read", "product.list", "supplier.upload", "supplier.tracking"]) })]).optional(),
-  listingIdentity: z.object({ kind: z.enum(["external_product_id", "product_name"]), externalProductId: z.string().nullable(), productNameRaw: z.string().nullable(), optionText: z.string() }).nullable(),
+  listingIdentity: listingIdentity.nullable(),
 }).refine(value => !value.scope || value.kind === "connection").refine(value => value.kind === "listing_connection" ? value.id === null && value.salesSourceId !== null && value.listingIdentity !== null : value.id !== null && value.salesSourceId === null && value.listingIdentity === null);
+export type HomeTaskTarget = z.infer<typeof target>;
 const taskGroup = z.enum(["shipping_deadline", "pending_dispatch", "stock_claim", "connection_inventory", "other"]);
-const taskKind = z.enum(["order_preparation", "inventory_out_of_stock", "inventory_low_stock", "inventory_discrepancy", "inventory_reconfirmation", "mapping_missing_fields", "supplier_item_name_missing", "supply_connection_removed", "supply_product_reconfirmation"]);
+const taskKind = z.enum(["order_preparation", "inventory_out_of_stock", "inventory_low_stock", "inventory_discrepancy", "inventory_reconfirmation", "mapping_missing_fields", "supplier_item_name_missing", "supply_connection_removed", "supply_product_reconfirmation",
+  "dispatch_after_due", "dispatch_time_missing", "self_ship_tracking_required"]);
+const taskRelation = z.enum(["product", "unlinked_sale", "unrelated", "unlinked_claim"]);
+const dispatchDeadline = z.object({ precision: z.enum(["date", "datetime"]), date: z.iso.date(), at: z.iso.datetime().nullable() })
+  .refine(value => value.precision === "date" ? value.at === null : value.at !== null);
+/** SERVICE_SPEC "줄의 배지" 표의 순서. 급함과 기한이 같으면 앞의 것을 고른다. 이름은 home/task-format.ts에 있다. */
+export const badgeKinds = ["out_of_stock", "cancel_block", "cancel_check", "return_check", "exchange_check", "connection_required", "connection_check",
+  "missing_supplier", "missing_order_time", "missing_item_name", "missing_sku", "supply_connection_removed", "supply_product_changed", "low_stock",
+  "stock_discrepancy", "stock_check", "tracking_check", "tracking_input", "tracking_apply_check", "order_sheet_blank", "supplier_no_response"] as const satisfies readonly components["schemas"]["HomeTaskBadgeKind"][];
+export type BadgeKind = typeof badgeKinds[number];
+const taskDeadline = z.object({ kind: z.enum(["shipping", "dispatch_schedule", "cancel_claim", "return_claim", "exchange_claim"]), when: dispatchDeadline });
+export type TaskDeadline = z.infer<typeof taskDeadline>;
+const listing = z.object({ salesSourceId: z.string().min(1), listingIdentity, productName: z.string(), optionName: z.string() });
+/**
+ * T277-227이 더한 선택 필드. 옛 서버는 주지 않는다. 배지와 기한은 보이는 글의 재료일 뿐이라,
+ * 이 웹이 모르는 종류가 오면 줄을 버리지 않고 모르는 값(null)으로 읽는다.
+ */
+const badgeFields = { badgeKind: z.enum(badgeKinds).nullable().optional().catch(null), deadline: taskDeadline.nullable().optional().catch(null) };
+const taskBadge = z.object({ kind: z.enum(badgeKinds), multipleKinds: z.boolean(), deadline: taskDeadline.nullable(), recommendedOrderQuantity: z.number().int().min(1).nullable().optional() });
+export type TaskBadge = z.infer<typeof taskBadge>;
 const dispatchAttention = z.object({ taskKind: z.literal("dispatch_after_due").nullable(), scheduledAt: z.iso.datetime(), urgentReason: z.enum(["shipping_deadline", "dispatch_schedule", "none"]),
-  earliestDeadline: z.object({ precision: z.enum(["date", "datetime"]), date: z.iso.date(), at: z.iso.datetime().nullable() })
-    .refine(value => value.precision === "date" ? value.at === null : value.at !== null).nullable(), lateOrderCount: count, canWait: z.boolean(), urgentAgainAt: z.iso.datetime().nullable() })
+  earliestDeadline: dispatchDeadline.nullable(), lateOrderCount: count, canWait: z.boolean(), urgentAgainAt: z.iso.datetime().nullable() })
   .refine(value => value.urgentReason !== "shipping_deadline" || value.earliestDeadline !== null);
+/** 제 대상과 묶음을 저마다 따로 확인하는 종류. */
+const laterKinds = new Set<string>(["dispatch_after_due", "dispatch_time_missing", "self_ship_tracking_required"]);
+/** 원인에 거래처가 든 재고 품절. 재고 할 일 가운데 이것만 기다리는 주문의 기한으로 급해진다(R390, T277-251). */
+const supplierSoldOut = (value: { taskKind?: string; stockCauses?: string[] }) => value.taskKind === "inventory_out_of_stock" && !!value.stockCauses?.includes("trading_partner");
 export const homeTaskSchema = z.object({ id: z.string().min(1), processingAction: z.string().min(1), target, category, urgent: z.boolean(),
   group: taskGroup.optional(),
   taskKind: taskKind.optional(),
   dispatchAttention: dispatchAttention.optional(),
   stockCauses: z.array(z.enum(["own", "trading_partner"])).min(1).optional(), recommendedOrderQuantity: z.number().int().min(1).nullable().optional(),
-  relation: z.enum(["product", "unlinked_sale", "unrelated"]), products: z.array(taskProduct), state: z.enum(["열림", "긴급", "담당중", "미룸"]),
+  relation: taskRelation, products: z.array(taskProduct), ...badgeFields, listing: listing.optional(), state: z.enum(["열림", "긴급", "담당중", "미룸"]),
   dueAt: z.iso.datetime().nullable(), reason: z.string().min(1), affectedCount: count, actions: z.array(z.string()),
 }).refine(value => (value.relation === "product") === (value.products.length > 0))
   .refine(value => value.relation !== "unrelated" || value.category === "연결·실행기" && ["connection", "device"].includes(value.target.kind))
   .refine(value => value.relation !== "unrelated" || value.group === undefined)
-  .refine(value => !value.taskKind || value.category === "발주·상품" && value.relation === "product" && value.group !== undefined && (["mapping_missing_fields", "supplier_item_name_missing", "supply_connection_removed", "supply_product_reconfirmation"].includes(value.taskKind) || !value.urgent && value.dueAt === null))
-  .refine(value => !value.taskKind || (value.taskKind === "order_preparation" ? value.target.kind === "product" : value.target.kind === "sale_option"))
-  .refine(value => !value.taskKind || ["mapping_missing_fields", "supplier_item_name_missing", "supply_connection_removed", "supply_product_reconfirmation"].includes(value.taskKind) || value.group === (value.taskKind === "inventory_out_of_stock" ? "stock_claim" : "connection_inventory"))
+  .refine(value => !value.taskKind || laterKinds.has(value.taskKind) || value.category === "발주·상품" && value.relation === "product" && value.group !== undefined && (["mapping_missing_fields", "supplier_item_name_missing", "supply_connection_removed", "supply_product_reconfirmation"].includes(value.taskKind) || supplierSoldOut(value) || !value.urgent && value.dueAt === null))
+  .refine(value => !supplierSoldOut(value) || !value.urgent || value.dueAt !== null)
+  .refine(value => value.taskKind !== "dispatch_after_due" || value.category === "발주·상품" && value.relation === "product" && value.group === "shipping_deadline" && value.urgent && value.target.kind === "batch")
+  .refine(value => value.taskKind !== "dispatch_time_missing" || value.category === "발주·상품" && value.relation === "product" && value.group !== undefined && value.target.kind === "supplier")
+  .refine(value => value.taskKind !== "self_ship_tracking_required" || value.category === "송장" && value.relation === "product" && value.group !== undefined && value.target.kind === "order_item")
+  .refine(value => !value.taskKind || laterKinds.has(value.taskKind) || (value.taskKind === "order_preparation" ? value.target.kind === "product" : value.target.kind === "sale_option"))
+  .refine(value => !value.taskKind || laterKinds.has(value.taskKind) || ["mapping_missing_fields", "supplier_item_name_missing", "supply_connection_removed", "supply_product_reconfirmation"].includes(value.taskKind) || value.group === (value.taskKind === "inventory_out_of_stock" ? "stock_claim" : "connection_inventory"))
   .refine(value => !["order_preparation", "inventory_reconfirmation"].includes(value.taskKind ?? "") || value.state === "열림")
   .refine(value => value.taskKind !== "inventory_out_of_stock" || !!value.stockCauses && new Set(value.stockCauses).size === value.stockCauses.length)
   .refine(value => value.taskKind !== "inventory_low_stock" || value.recommendedOrderQuantity !== undefined)
   .refine(value => value.taskKind !== "supplier_item_name_missing" || value.dueAt !== null && value.group === (value.urgent ? "shipping_deadline" : "connection_inventory"))
   .refine(value => value.relation !== "unlinked_sale" || value.target.kind === "listing_connection")
+  .refine(value => value.relation !== "unlinked_claim" || value.category === "클레임" && value.group === "stock_claim" && value.target.kind === "claim" && value.listing !== undefined)
   .refine(value => !["listing_connection", "intake"].includes(value.target.kind) || value.category === "발주·상품")
   .refine(value => !["connection", "device"].includes(value.target.kind) || value.category === "연결·실행기")
   .refine(value => value.target.kind !== "claim" || value.category === "클레임")
   .refine(value => new Set(value.products.map(row => JSON.stringify([row.productId, row.salesOptionId]))).size === value.products.length);
-const unknownTask = z.object({ id: z.string().min(1), group: z.string().min(1).optional(), taskKind: z.string().min(1).optional() })
-  .refine(value => value.group !== undefined && !taskGroup.safeParse(value.group).success || value.taskKind !== undefined && !taskKind.safeParse(value.taskKind).success)
+const newName = (known: z.ZodType, value: string | undefined) => value !== undefined && !known.safeParse(value).success;
+/** 이 웹이 모르는 종류의 할 일. 줄 하나만 숨기고 나머지는 보인다. 아는 종류의 모순은 여기로 오지 않고 거부된다. */
+export const hasNewName = (value: { group?: string; taskKind?: string; relation?: string; target?: { kind?: string } }) => newName(taskGroup, value.group)
+  || newName(taskKind, value.taskKind) || newName(taskRelation, value.relation) || newName(targetKind, value.target?.kind);
+export const newNames = { group: z.string().min(1).optional(), taskKind: z.string().min(1).optional(), relation: z.string().min(1).optional(), target: z.object({ kind: z.string().min(1) }).optional() };
+const unknownTask = z.object({ id: z.string().min(1), ...newNames }).refine(hasNewName)
   .transform(value => ({ id: value.id, unsupported: true as const }));
 const pageTask = z.union([homeTaskSchema.transform(value => ({ ...value, unsupported: false as const })), unknownTask]);
 export const homeTaskPageSchema = z.object({ ...page, items: z.array(pageTask).max(100), filter: z.enum(["all", "urgent", "remaining_todos"]), scope: z.enum(["all", "unrelated"]), category: category.nullable(), total: observation })
@@ -78,20 +112,31 @@ const dispatchRow = z.object({ id: z.string().min(1), supplierId: z.string().min
   productPreview: z.object({ products: z.array(z.object({ productId: z.string().min(1), name: z.string().min(1), orderCount: count.min(1) })).min(1).max(3), remainingProductCount: count, remainingOrderCount: count }).nullable(),
 }).refine(value => (value.group === "overdue" || value.group === "today") === (value.productPreview !== null));
 const dispatchFold = z.object({ foldedBatchCount: count, overdueBatchCount: count, earliestScheduledAt: z.iso.datetime().nullable(),
-  sameScheduledAt: z.boolean().nullable(), hasUrgent: z.boolean().nullable() }).strict()
+  sameScheduledAt: z.boolean().nullable(), hasUrgent: z.boolean().nullable() })
   .refine(value => value.overdueBatchCount <= value.foldedBatchCount)
   .refine(value => value.foldedBatchCount === 0 ? value.overdueBatchCount === 0 && value.earliestScheduledAt === null && value.sameScheduledAt === null && value.hasUrgent === null
     : value.foldedBatchCount >= 2 && value.earliestScheduledAt !== null && value.sameScheduledAt !== null && value.hasUrgent !== null);
-const taskRow = z.object({ id: z.string().min(1), kind: z.enum(["product", "shared", "unlinked_sale", "dispatch"]), group: taskGroup,
+const rowKind = z.enum(["product", "shared", "unlinked_sale", "dispatch", "supplier", "unlinked_claim"]);
+const supplierTaskKind = z.enum(["dispatch_after_due", "dispatch_time_missing"]);
+const supplierTask = z.object({ taskKind: supplierTaskKind, supplierId: z.string().min(1), supplierName: z.string().min(1), orderCount: count.min(1), scheduledAt: z.iso.datetime().nullable(), earliestDeadline: dispatchDeadline.nullable() })
+  .refine(value => value.taskKind !== "dispatch_after_due" || value.scheduledAt !== null && value.earliestDeadline !== null);
+// 새 선택 필드가 더 와도 쪽 전체를 거부하지 않도록 모르는 필드는 버리고 읽는다.
+const taskRow = z.object({ id: z.string().min(1), kind: rowKind, group: taskGroup,
   displayName: z.string().min(1).max(200), representativeProductId: z.string().min(1).nullable(), productCount: count,
   matchedProductName: z.string().min(1).max(200).nullable(), taskCount: count.min(1), urgent: z.boolean(),
   sortRevenue: z.object({ amount: z.number().int().safe(), currency: z.literal("KRW") }).nullable(),
   taskId: z.string().min(1).optional(), target: target.optional(), processingAction: z.string().min(1).optional(), optionName: z.string().optional(), dispatch: dispatchRow.optional(),
-}).strict().refine(row => row.kind === "dispatch" ? row.group === "pending_dispatch" && row.taskCount === 1 && row.dispatch !== undefined
+  badge: taskBadge.nullable().optional().catch(null), listing: listing.optional(), supplierTask: supplierTask.optional(),
+}).refine(row => row.kind === "dispatch" ? row.group === "pending_dispatch" && row.taskCount === 1 && row.dispatch !== undefined
   : row.group !== "pending_dispatch" && row.dispatch === undefined)
   .refine(row => row.kind !== "product" || row.representativeProductId !== null && row.productCount === 1 && row.matchedProductName === null && !row.taskId && !row.target && !row.processingAction && row.optionName === undefined)
   .refine(row => row.kind !== "shared" || row.representativeProductId !== null && row.productCount >= 2 && row.taskCount === 1 && !!row.taskId && !!row.target && !!row.processingAction)
-  .refine(row => row.kind !== "unlinked_sale" || row.representativeProductId === null && row.productCount === 0 && row.matchedProductName === null && row.sortRevenue === null && row.taskCount === 1 && !!row.taskId && !!row.processingAction && row.optionName !== undefined && row.target?.kind === "listing_connection" && row.target.listingIdentity?.optionText === row.optionName);
+  .refine(row => row.kind !== "unlinked_sale" || row.representativeProductId === null && row.productCount === 0 && row.matchedProductName === null && row.sortRevenue === null && row.taskCount === 1 && !!row.taskId && !!row.processingAction && row.optionName !== undefined && row.target?.kind === "listing_connection" && row.target.listingIdentity?.optionText === row.optionName)
+  .refine(row => row.kind === "supplier" ? row.taskCount === 1 && row.representativeProductId === null && row.sortRevenue === null && !!row.taskId && !!row.processingAction && row.optionName === undefined && row.supplierTask !== undefined
+    && (row.supplierTask.taskKind === "dispatch_after_due" ? row.group === "shipping_deadline" && row.urgent && row.target?.kind === "batch" : row.target?.kind === "supplier") : row.supplierTask === undefined)
+  .refine(row => row.kind === "unlinked_claim" ? row.group === "stock_claim" && row.representativeProductId === null && row.productCount === 0 && row.matchedProductName === null && row.sortRevenue === null && !row.taskId && !row.target && !row.processingAction && row.optionName !== undefined && row.listing !== undefined
+    : row.listing === undefined);
+export type TaskRow = z.infer<typeof taskRow>;
 const knownGroupCount = observation.refine(value => value.state === "known" && value.value !== null && value.value > 0);
 const groupCounts = z.object({ shipping_deadline: knownGroupCount.optional(), pending_dispatch: knownGroupCount.optional(), stock_claim: knownGroupCount.optional(),
   connection_inventory: knownGroupCount.optional(), other: knownGroupCount.optional() }).catchall(knownGroupCount);
@@ -102,10 +147,11 @@ const displayableTaskRow = z.preprocess(input => {
   return { ...input, displayName: name };
 }, taskRow);
 const rowProjection = z.union([displayableTaskRow.transform(row => ({ ...row, unsupported: false as const })),
-  z.object({ id: z.string().min(1), group: z.string().min(1) }).refine(row => !taskGroup.safeParse(row.group).success)
-    .transform(row => ({ ...row, unsupported: true as const }))]);
+  z.object({ id: z.string().min(1), group: z.string().min(1), kind: z.string().min(1).optional(), target: newNames.target, supplierTask: z.object({ taskKind: z.string().min(1) }).optional() })
+    .refine(row => newName(taskGroup, row.group) || newName(rowKind, row.kind) || newName(targetKind, row.target?.kind) || newName(supplierTaskKind, row.supplierTask?.taskKind))
+    .transform(row => ({ id: row.id, group: row.group, unsupported: true as const }))]);
 export const homeTaskRowPageSchema = z.object({ ...page, view: z.literal("rows"), items: z.array(rowProjection).max(100), filter: z.enum(["all", "urgent", "remaining_todos"]),
-  total: observation, groupCounts: groupCounts.nullable(), dispatchFold: dispatchFold.nullable() }).strict()
+  total: observation, groupCounts: groupCounts.nullable(), dispatchFold: dispatchFold.nullable() })
   .refine(validPage)
   .refine(value => value.coverage === "complete" ? value.total.state === "known" && value.groupCounts !== null : value.total.state === "uncollected" && value.groupCounts === null)
   .refine(value => value.coverage !== "complete" || value.total.value! >= value.items.length && value.items.every(row => value.groupCounts?.[row.group] !== undefined))

@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { dashboard, homeSummary, fixtureApi, problem, productPage, products, r138ProductExceptions } from "./fixtures.ts";
+import { dashboard, homeSummary, fixtureApi, oldRows, problem, productPage, products, r138ProductExceptions } from "./fixtures.ts";
 
 test.beforeEach(async ({ page }) => { await fixtureApi(page); });
 
-test("홈은 같은 제품 목록을 쓰고 키보드 선택·풀기·뒤로 가기에도 숫자와 홈 위치를 유지한다", async ({ page }) => {
+test("표시줄이 없는 옛 서버의 홈은 같은 제품 목록을 쓰고 키보드 선택·풀기·뒤로 가기에도 숫자와 홈 위치를 유지한다", async ({ page }) => {
+  await oldRows(page);
   const requests: URL[] = [];
   page.on("request", request => { if (/\/v1\/(products|dashboard)\?/.test(request.url())) requests.push(new URL(request.url())); });
   const filters = "from=2026-11-15T15%3A00%3A00Z&to=2026-12-15T15%3A00%3A00Z&salesChannel=토스쇼핑&groupBy=supplier";
@@ -51,17 +52,19 @@ test("홈은 같은 제품 목록을 쓰고 키보드 선택·풀기·뒤로 가
 });
 
 test("홈 검색은 선택 상품과 독립이며 풀기·제품 화면 전환에도 검색과 순서를 유지한다", async ({ page }) => {
+  await page.setViewportSize({ width: 959, height: 900 }); // "선택 풀기"는 한 칸으로 쌓는 폭에 있다.
   await page.goto("/?product=product-1&salesChannel=토스쇼핑");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(products[0]!.name);
   const search = page.getByRole("searchbox", { name: "상품명 검색", exact: true });
   await search.fill("사과"); await search.press("Enter");
-  await expect(page.locator(".product-index-row")).toHaveCount(2);
+  await expect(page.locator(".task-row")).toHaveCount(2);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(products[0]!.name);
   await page.getByRole("link", { name: "선택 풀기", exact: true }).click();
   await expect(search).toHaveValue("사과");
   await expect(page.locator(".metric-value")).toHaveText(["255", "127", "63", "128"]);
-  await page.locator(".product-index-row").first().click();
+  await page.locator(".task-row").first().click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(products[1]!.name);
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: "상품", exact: true }).click();
   await expect(page).toHaveURL(url => url.pathname === "/products"); // 홈의 줄을 누르지 않게 화면이 바뀐 뒤에 누른다.
   await expect(search).toHaveValue("사과");
@@ -80,10 +83,11 @@ test("홈 상세의 늦은 응답과 선택 풀기는 최신 선택이나 기본
   const requested = new Promise<void>(resolve => { started = resolve; });
   const finished = new Promise<void>(resolve => { settled = resolve; });
   await page.route("**/v1/products/product-1*", async route => { started(); await pending; await route.fulfill({ json: products[0] }).catch(() => {}); settled(); });
+  await page.setViewportSize({ width: 959, height: 900 });
   await page.goto("/");
-  await page.locator(".product-index-row").nth(0).click(); await requested;
+  await page.locator(".task-row").nth(0).click(); await requested;
   await expect(page.getByRole("region", { name: "선택한 상품", exact: true })).toContainText("상품 상세 불러오는 중");
-  await page.locator(".product-index-row").nth(1).click();
+  await page.locator(".task-row").nth(1).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(products[1]!.name);
   release(); await finished;
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(products[1]!.name);
@@ -110,7 +114,8 @@ test("홈 선택 상세는 홈 요약 실패와 독립이고 세 숫자 자리�
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(products[0]!.name);
 });
 
-test("홈 목록의 빈 검색·조회 실패·인가 거부는 상세와 수량을 대체하지 않는다", async ({ page }) => {
+test("옛 서버에서 홈 목록의 빈 검색·조회 실패·인가 거부는 상세와 수량을 대체하지 않는다", async ({ page }) => {
+  await oldRows(page);
   let release!: () => void;
   const pending = new Promise<void>(resolve => { release = resolve; });
   await page.route("**/v1/products?*", async route => { await pending; await route.fulfill({ json: productPage }); });
@@ -136,7 +141,8 @@ test("홈 목록의 빈 검색·조회 실패·인가 거부는 상세와 수량
   await expect(list).toContainText("등록된 상품이 없습니다.");
 });
 
-for (const invalid of [400, 410, "snapshot"] as const) test(`홈 목록은 정상 cursor를 추가하고 ${invalid} 변경 때 검색을 보존해 재시작한다`, async ({ page }) => {
+for (const invalid of [400, 410, "snapshot"] as const) test(`옛 서버의 홈 목록은 정상 cursor를 추가하고 ${invalid} 변경 때 검색을 보존해 재시작한다`, async ({ page }) => {
+  await oldRows(page);
   const seen: URL[] = []; let expired = false;
   await page.route("**/v1/products?*", route => {
     const url = new URL(route.request().url()); seen.push(url);
@@ -171,6 +177,7 @@ test("홈 연결 필요와 명시적 상세 이동은 각 화면의 메뉴·조�
     await expect(page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: menu, exact: true })).toHaveAttribute("aria-current", menu === "상품" ? "page" : "true");
     if (menu === "주문·발주") expect(new URL(page.url()).searchParams.get("productId")).toBe("product-1");
   }
+  await oldRows(page);
   await page.goto("/");
   await page.getByRole("button", { name: "연결 필요 37개", exact: true }).click();
   await expect(page).toHaveURL(url => url.pathname === "/products/mapping");
@@ -190,7 +197,8 @@ test("홈 좁은 폭에서도 세 자리 수량은 토큰 크기의 한 줄이�
   }
 });
 
-test("R138 상품 연결 일은 발주·상품으로 읽고 검색·선택에서도 전체 연결 필요와 수량을 유지한다", async ({ page }) => {
+test("R138 상품 연결 일은 발주·상품으로 읽고 검색·선택에서도 전체 연결 필요와 수량을 유지한다(옛 서버)", async ({ page }) => {
+  await oldRows(page);
   await page.route("**/v1/exceptions?*", route => {
     const productId = new URL(route.request().url()).searchParams.get("productId") ?? "product-1";
     const product = products.find(row => row.id === productId)!;
