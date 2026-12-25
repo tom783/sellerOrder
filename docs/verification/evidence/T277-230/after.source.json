@@ -1,13 +1,13 @@
 {
  "label": "뒤",
- "head": "3456de7124750f0edb24c2b4d56f15ab3000dad8",
- "base": "28f09f747f7cc7569dd82789c56cd425127d458e",
+ "head": "78390d3317636bc2f8fabdf253629eba776e7236",
+ "base": "ff86ffa5ec0b172152ed65f9df3ee88ad7cc7082",
  "dirty": false,
- "buildId": "Ll0keUB1kTWPQJjogjRPe",
- "buildAt": "2026-12-25T05:00:11.328Z",
- "startedAt": "2026-12-25T05:03:17.547Z",
+ "buildId": "3IdQXIb7DPqpUvWz1pDLi",
+ "buildAt": "2026-12-25T06:10:41.838Z",
+ "startedAt": "2026-12-25T06:13:02.754Z",
  "browser": "160.0.8195.19",
- "observedAt": "2026-12-25T05:03:58.870Z",
+ "observedAt": "2026-12-25T06:13:40.279Z",
  "errors": [],
  "observations": [
   {
@@ -371,6 +371,42 @@
    "overflow": []
   },
   {
+   "name": "search-cells",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "search-cells",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "search-cells",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "search-cells",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "search-cells",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "search-cells",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
    "name": "partial",
    "width": 1440,
    "scrollWidth": 1440,
@@ -690,6 +726,78 @@
   },
   {
    "name": "row-order",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
+   "name": "row-default",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "row-default",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "row-default",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "row-default",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "row-default",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "row-default",
+   "width": 320,
+   "scrollWidth": 320,
+   "overflow": []
+  },
+  {
+   "name": "row-gone",
+   "width": 1440,
+   "scrollWidth": 1440,
+   "overflow": []
+  },
+  {
+   "name": "row-gone",
+   "width": 1024,
+   "scrollWidth": 1024,
+   "overflow": []
+  },
+  {
+   "name": "row-gone",
+   "width": 768,
+   "scrollWidth": 768,
+   "overflow": []
+  },
+  {
+   "name": "row-gone",
+   "width": 390,
+   "scrollWidth": 390,
+   "overflow": []
+  },
+  {
+   "name": "row-gone",
+   "width": 360,
+   "scrollWidth": 360,
+   "overflow": []
+  },
+  {
+   "name": "row-gone",
    "width": 320,
    "scrollWidth": 320,
    "overflow": []
