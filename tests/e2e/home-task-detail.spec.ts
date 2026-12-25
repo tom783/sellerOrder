@@ -35,11 +35,12 @@ test("까닭 글의 색은 종류가 아니라 먼저 확인할 일에 드는지
 
 test("제 상세가 있는 종류는 발송 마감 묶음에 있어도 제 까닭과 처리할 일을 보인다", async ({ page }) => {
   const live = await detailApi(page, { tasks: [] });
-  for (const task of [nameMissing, tracking, trackingSent, { ...claim, group: "shipping_deadline" }]) {
+  // 급해도 종류를 알면 그 이름이고, 모르는 동안에는 묶음 이름이다(R433).
+  for (const [task, name] of [[nameMissing, "품목명 없음"], [tracking, "발송 마감 임박"], [trackingSent, "발송 마감 임박"], [{ ...claim, group: "shipping_deadline" }, "발송 마감 임박"]] as const) {
     live.tasks = [task];
     await page.goto(home);
     await expect(reason(page)).toHaveText(task.reason);
-    await expect.poll(() => rows(page)).toEqual([["처리할 일", "발송 마감 임박 · 1건"], ["다음 발주", "오늘 16:00"]]);
+    await expect.poll(() => rows(page)).toEqual([["처리할 일", `${name} · 1건`], ["다음 발주", "오늘 16:00"]]);
   }
 });
 
