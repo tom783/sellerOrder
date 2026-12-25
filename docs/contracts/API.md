@@ -2612,7 +2612,7 @@ SCR-01 "할 일의 상세" 표의 정보 줄마다 어디서 읽는지 적는다
 | 이미 출고됨 | "거부가 확인되면 송장을 이어서 올려요"를 뺄지 | **`detail.marketplaceDispatched`** |
 | 취소 확인: 발주를 보내는 중에 온 취소 | 주문번호, 공급처, 연락처, 취소 처리 기한(모르면 발송 기한, 둘 다 모르면 줄을 숨김). 버튼은 없다(R400, R404) | **`detail.claimTask=cancel_while_sending`**, 기존 `detail.orderNumber`, `detail.supplier`, `deadline`. 연락처는 기존 `Supplier` 값이다 |
 | 회수 안내, 회수 지연 | 회수 송장 | 기존 `getClaim.collectionTracking` |
-| 클레임 확인 필요 | 판매처 상태와 확인한 시각 | 기존 `getClaim`의 `rawState`, `observedAt` |
+| 클레임 확인 필요 | 판매처 상태와 확인한 시각 | 기존 `getOrder`의 `rawState`, `lastCheckedAt`. 주문 번호는 `target`이 `order_item`이면 그 `id`, `claim`이면 `getClaim.orderItemId`다 |
 | 클레임 확인 필요(교환) | 재발송을 멈췄는지 이미 보냈는지, 보냈으면 공급처 | **`detail.replacement`**, `detail.supplier` |
 | 다시 보내 달라고 알리기, 돌려보내기 | 주문번호, 공급처, 발송 기한 | 기존 `detail.orderNumber`, `detail.supplier`, `deadline`. 여닫는 조건은 §23(T277-168) |
 | 다시 보내 달라고 알리기 | 공급처에 전할 글 | 기존 `getClaimManualMessage`. 경로는 `detail.claimId` |
