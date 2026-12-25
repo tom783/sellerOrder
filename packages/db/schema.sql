@@ -2138,7 +2138,7 @@ CREATE FUNCTION public.so_handoff_mark_guard() RETURNS trigger
     AS $$ BEGIN
  IF TG_OP='UPDATE' THEN
   IF (to_jsonb(NEW)-'updated_at') IS DISTINCT FROM (to_jsonb(OLD)-'updated_at') THEN RAISE EXCEPTION '전달함 기록 수정 금지' USING ERRCODE='23514'; END IF;
- ELSIF NOT EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=NEW.seller_id AND e.id=NEW.mark_event_id AND e.transition_id IN ('TRN-PO-17','TRN-CAN-24','TRN-RET-18')
+ ELSIF NOT EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=NEW.seller_id AND e.id=NEW.mark_event_id AND e.transition_id IN ('TRN-PO-17','TRN-CAN-24','TRN-CAN-47','TRN-RET-18')
    AND (e.batch_id,e.claim_id) IS NOT DISTINCT FROM (NEW.batch_id,NEW.claim_id) AND e.transaction_id=pg_current_xact_id()) THEN
   RAISE EXCEPTION '전달함 기록에 같은 transaction의 전달함 사건 필요' USING ERRCODE='23514'; END IF;
  RETURN NULL;
@@ -2459,6 +2459,26 @@ CREATE FUNCTION public.so_job_input_identity() RETURNS trigger
   RAISE EXCEPTION '읽기 인수 한계 확대 금지' USING ERRCODE='23514'; END IF;
  RETURN NEW;
 END $$;
+
+
+--
+-- Name: so_late_delivery_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_late_delivery_guard() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE d public.delivery_attempts; BEGIN
+ -- 검사를 IMMEDIATE로 당기고 사건을 먼저 쓰면 뒤에 무엇이 바뀌는지 보지 못한다. 판이 오른 뒤에만 센다.
+ IF NOT EXISTS(SELECT 1 FROM public.claims c WHERE c.seller_id=NEW.seller_id AND c.id=NEW.claim_id AND c.version>=NEW.aggregate_version) THEN
+  RAISE EXCEPTION '사건은 상태를 바꾼 뒤에 기록' USING ERRCODE='23514'; END IF;
+ SELECT * INTO d FROM public.delivery_attempts WHERE seller_id=NEW.seller_id AND mark_event_id=NEW.id;
+ IF d.id IS NULL OR NEW.actor_type<>'owner' OR NOT isfinite(NEW.occurred_at) OR (d.confirmed_by,d.confirmed_at,d.batch_id,d.claim_id) IS DISTINCT FROM (NEW.actor_id,NEW.occurred_at,NEW.batch_id,NEW.claim_id) THEN
+  RAISE EXCEPTION '전달함 사건과 판매자 표시 기록 불일치' USING ERRCODE='23514'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=NEW.seller_id AND e.domain='cancel' AND e.claim_id=NEW.claim_id AND e.aggregate_version=NEW.aggregate_version-1 AND e.transition_id='TRN-CAN-27') THEN
+  RAISE EXCEPTION '늦은 전달함은 전달함 없이 기한이 지난 취소에 한 번만 가능' USING ERRCODE='23514'; END IF;
+ RETURN NULL; END $$;
 
 
 --
@@ -5810,6 +5830,7 @@ CREATE FUNCTION public.so_transition_rules() RETURNS TABLE(transition_id text, d
 ('TRN-CAN-42','cancel','감지됨','출고됨','claims','cancel_state','claim_id'),
 ('TRN-CAN-43','cancel','감지됨','취소완료','claims','cancel_state','claim_id'),
 ('TRN-CAN-44','cancel','감지됨','감지됨','claims','cancel_state','claim_id'),
+('TRN-CAN-47','cancel','판매자확인필요','판매자확인필요','claims','cancel_state','claim_id'),
 ('TRN-ORD-46','fulfillment','발주대기','발주대기','fulfillment_runs','state','fulfillment_id'),
 ('TRN-ORD-47','fulfillment','발주보류','발주보류','fulfillment_runs','state','fulfillment_id'),
 ('TRN-CAN-32','cancel','감지됨','취소거부됨','claims','cancel_state','claim_id'),
@@ -8337,6 +8358,11 @@ CREATE TABLE public.read_snapshot_tasks (
     shipment_id uuid,
     order_revision bigint,
     stock_causes text[],
+    recipient_masked boolean,
+    sent_outside_connection boolean,
+    prior_return_type text,
+    prior_return_supplier_id uuid,
+    prior_return_self_ship boolean,
     CONSTRAINT read_snapshot_task_answer CHECK ((((num_nonnulls(supplier_answer_result, supplier_answered_at) = 0) OR ((supplier_answer_state = 'answered'::text) AND ((supplier_answered_at IS NULL) OR isfinite(supplier_answered_at)))) IS TRUE)),
     CONSTRAINT read_snapshot_task_claim CHECK ((((num_nonnulls(claim_state, claim_shipped) = 0) OR ((claim_type IS NOT NULL) AND ((claim_state IS NULL) OR (claim_state = ANY (
 CASE claim_type
@@ -8348,7 +8374,12 @@ END))))) IS TRUE)),
     CONSTRAINT read_snapshot_task_collected CHECK (isfinite(last_collected_at)),
     CONSTRAINT read_snapshot_task_connection_check CHECK (((connection_check_reason IS NULL) OR (NOT (badge_kind IS DISTINCT FROM 'connection_check'::text)))),
     CONSTRAINT read_snapshot_task_deadline CHECK ((((num_nonnulls(deadline_kind, due_date_only) = 0) OR (isfinite(due_at) AND ((due_date_only IS NULL) OR (due_date_only = (((due_at AT TIME ZONE 'Asia/Seoul'::text))::time without time zone = '23:59:59.999'::time without time zone))))) IS TRUE)),
-    CONSTRAINT read_snapshot_task_facts_known CHECK (((facts_version IS NOT NULL) OR (num_nonnulls(badge_kind, deadline_kind, due_date_only, missing_fields, ordered_at, claim_type, claim_state, claim_shipped, supplier_answer_state, supplier_answer_result, supplier_answered_at, detail_supplier_id, waiting_order_count, earliest_shipping_due_at, last_collected_at, claim_task, claim_id, marketplace_dispatched, replacement_state, connection_check_reason, shipment_id, order_revision, stock_causes) = 0))),
+    CONSTRAINT read_snapshot_task_facts_known CHECK (((facts_version IS NOT NULL) OR (num_nonnulls(badge_kind, deadline_kind, due_date_only, missing_fields, ordered_at, claim_type, claim_state, claim_shipped, supplier_answer_state, supplier_answer_result, supplier_answered_at, detail_supplier_id, waiting_order_count, earliest_shipping_due_at, last_collected_at, claim_task, claim_id, marketplace_dispatched, replacement_state, connection_check_reason, shipment_id, order_revision, stock_causes, recipient_masked, sent_outside_connection, prior_return_type, prior_return_supplier_id, prior_return_self_ship) = 0))),
+    CONSTRAINT read_snapshot_task_followup CHECK ((((claim_task IS NULL) OR (claim_task <> ALL (ARRAY['shipment_resume_notice'::text, 'send_back_to_customer'::text])) OR ((target_kind = 'order_item'::text) AND (claim_id IS NOT NULL) AND
+CASE claim_task
+    WHEN 'shipment_resume_notice'::text THEN ((claim_type = 'cancel'::text) AND ((claim_state IS NULL) OR (claim_state = ANY (ARRAY['고객철회됨'::text, '취소거부됨'::text]))) AND (claim_shipped IS DISTINCT FROM true) AND (supplier_answer_state IS NULL))
+    ELSE ((claim_type = ANY (ARRAY['return'::text, 'exchange'::text])) AND ((claim_state IS NULL) OR (claim_state = ANY (ARRAY['고객철회됨'::text, '거부완료'::text]))) AND (claim_shipped IS DISTINCT FROM false))
+END)) IS TRUE)),
     CONSTRAINT read_snapshot_task_missing_fields CHECK ((((missing_fields IS NULL) OR ((cardinality(missing_fields) > 0) AND (missing_fields = array_remove(ARRAY[
 CASE
     WHEN ('supplier'::text = ANY (missing_fields)) THEN 'supplier'::text
@@ -8367,6 +8398,13 @@ CASE
     ELSE NULL::text
 END], NULL::text)))) IS TRUE)),
     CONSTRAINT read_snapshot_task_ordered CHECK ((((ordered_at IS NULL) OR (isfinite(ordered_at) AND (target_kind = 'order_item'::text))) IS TRUE)),
+    CONSTRAINT read_snapshot_task_prior_return CHECK (((((prior_return_type IS NULL) OR (claim_task = ANY (ARRAY['collection_notice'::text, 'collection_delayed'::text]))) AND (prior_return_self_ship IS DISTINCT FROM false) AND (num_nonnulls(prior_return_supplier_id, prior_return_self_ship) =
+CASE
+    WHEN (prior_return_type = ANY (ARRAY['return'::text, 'exchange'::text])) THEN 1
+    ELSE 0
+END)) IS TRUE)),
+    CONSTRAINT read_snapshot_task_recipient_masked CHECK (((recipient_masked IS NULL) OR (NOT (claim_task IS DISTINCT FROM 'send_back_to_customer'::text)))),
+    CONSTRAINT read_snapshot_task_sent_outside CHECK ((((sent_outside_connection IS NULL) OR ((claim_task = ANY (ARRAY['cancel_before_shipping'::text, 'collection_notice'::text, 'shipment_resume_notice'::text])) AND ((NOT sent_outside_connection) OR ((detail_supplier_id IS NOT NULL) AND (COALESCE(supplier_answer_state, ''::text) <> ALL (ARRAY['before_order'::text, 'self_ship'::text])))))) IS TRUE)),
     CONSTRAINT read_snapshot_task_shipment CHECK ((num_nonnulls(shipment_id, order_revision) = ANY (ARRAY[0, 2]))),
     CONSTRAINT read_snapshot_task_stock CHECK (((((stock_causes IS NULL) OR ((action_key = 'inventory_out_of_stock'::text) AND ((stock_causes = ARRAY['own'::text]) OR (stock_causes = ARRAY['trading_partner'::text]) OR (stock_causes = ARRAY['own'::text, 'trading_partner'::text])))) AND ((action_key <> 'inventory_out_of_stock'::text) OR ((NOT urgent) AND (due_at IS NULL)) OR ('trading_partner'::text = ANY (stock_causes)))) IS TRUE)),
     CONSTRAINT read_snapshot_task_unlinked_claim CHECK ((((relation <> 'unlinked_claim'::text) OR ((target_kind = 'claim'::text) AND (category = '클레임'::text) AND (claim_type IS NOT NULL))) IS TRUE)),
@@ -8378,7 +8416,7 @@ END], NULL::text)))) IS TRUE)),
     CONSTRAINT read_snapshot_tasks_check1 CHECK (((relation = 'product'::text) = (cardinality(product_ids) > 0))),
     CONSTRAINT read_snapshot_tasks_check2 CHECK ((((target_kind = ANY (ARRAY['collection_scope'::text, 'operation_scope'::text])) AND (operation_kind IS NOT NULL)) OR ((target_kind <> ALL (ARRAY['collection_scope'::text, 'operation_scope'::text])) AND (operation_kind IS NULL)))),
     CONSTRAINT read_snapshot_tasks_check3 CHECK (((target_kind <> 'collection_scope'::text) OR (operation_kind = ANY (ARRAY['order.collect'::text, 'claim.read'::text, 'product.list'::text])))),
-    CONSTRAINT read_snapshot_tasks_claim_task_check CHECK ((claim_task = ANY (ARRAY['cancel_before_shipping'::text, 'cancel_while_sending'::text, 'already_shipped'::text, 'canceled_shipment'::text, 'claim_check'::text, 'collection_notice'::text, 'collection_delayed'::text, 'marketplace_processing'::text]))),
+    CONSTRAINT read_snapshot_tasks_claim_task_check CHECK ((claim_task = ANY (ARRAY['cancel_before_shipping'::text, 'cancel_while_sending'::text, 'already_shipped'::text, 'canceled_shipment'::text, 'claim_check'::text, 'collection_notice'::text, 'collection_delayed'::text, 'marketplace_processing'::text, 'shipment_resume_notice'::text, 'send_back_to_customer'::text]))),
     CONSTRAINT read_snapshot_tasks_claim_type_check CHECK ((claim_type = ANY (ARRAY['cancel'::text, 'return'::text, 'exchange'::text]))),
     CONSTRAINT read_snapshot_tasks_connection_check_reason_check CHECK ((connection_check_reason = ANY (ARRAY['renamed'::text, 'first_seen'::text, 'sales_stopped'::text, 'product_removed'::text]))),
     CONSTRAINT read_snapshot_tasks_deadline_kind_check CHECK ((deadline_kind = ANY (ARRAY['shipping'::text, 'dispatch_schedule'::text, 'cancel_claim'::text, 'return_claim'::text, 'exchange_claim'::text]))),
@@ -8395,6 +8433,7 @@ CASE target_kind
     END
 END),
     CONSTRAINT read_snapshot_tasks_position_check CHECK (("position" > 0)),
+    CONSTRAINT read_snapshot_tasks_prior_return_type_check CHECK ((prior_return_type = ANY (ARRAY['none'::text, 'return'::text, 'exchange'::text]))),
     CONSTRAINT read_snapshot_tasks_relation_check CHECK ((relation = ANY (ARRAY['product'::text, 'unlinked_sale'::text, 'unlinked_claim'::text, 'unrelated'::text]))),
     CONSTRAINT read_snapshot_tasks_replacement_state_check CHECK ((replacement_state = ANY (ARRAY['none'::text, 'stopped'::text, 'shipped'::text]))),
     CONSTRAINT read_snapshot_tasks_supplier CHECK (((supplier_id IS NULL) OR ((action_key = 'supplier_item_name_missing'::text) AND (target_kind = 'sale_option'::text)))),
@@ -15525,6 +15564,13 @@ CREATE TRIGGER jobs_immutable_snapshot BEFORE UPDATE ON public.jobs FOR EACH ROW
 
 
 --
+-- Name: state_events late_delivery; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER late_delivery AFTER INSERT ON public.state_events DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((new.transition_id = 'TRN-CAN-47'::text)) EXECUTE FUNCTION public.so_late_delivery_guard();
+
+
+--
 -- Name: fulfillment_runs line_supplier; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -19929,6 +19975,14 @@ ALTER TABLE ONLY public.read_snapshot_tasks
 
 
 --
+-- Name: read_snapshot_tasks read_snapshot_task_prior_supplier; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.read_snapshot_tasks
+    ADD CONSTRAINT read_snapshot_task_prior_supplier FOREIGN KEY (seller_id, prior_return_supplier_id) REFERENCES public.suppliers(seller_id, id) DEFERRABLE;
+
+
+--
 -- Name: read_snapshot_tasks read_snapshot_task_shipment_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -22644,4 +22698,7 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261226020100'),
     ('20261226020200'),
     ('20261227020000'),
-    ('20261227020100');
+    ('20261227020100'),
+    ('20261228010000'),
+    ('20261228020000'),
+    ('20261228020100');
