@@ -1,11 +1,12 @@
 "use client";
+import { useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 import { productSchema } from "../api.ts";
 import { ProductOverview } from "../product-detail.tsx";
 import { ReadStatus } from "../read-status.tsx";
 import { useHomeFilter } from "./filter-state.ts";
 import { tasksOf, useShownTasks } from "./product-tasks.ts";
-import { inFilter, taskInRow } from "./task-rows.ts";
+import { inFilter, taskIdentity, taskInRow } from "./task-rows.ts";
 import { productHead, SelectionHead } from "./selection-head.tsx";
 import { useHomeSelection } from "./selection-state.tsx";
 import { TaskActions, TaskFolds, TaskHead } from "./task-detail.tsx";
@@ -13,11 +14,12 @@ import { taskDue, taskName } from "./task-format.ts";
 import { taskKindView, type TaskBodyProps } from "./task-kinds.tsx";
 import { latest, useCheckedRead } from "./use-checked-read.ts";
 import { useNow } from "./use-now.ts";
-import { useRecheck } from "./use-recheck.tsx";
+import { focusList, useRecheck } from "./use-recheck.tsx";
+import { useViewed } from "./use-viewed.ts";
 
 /** 고른 상품의 할 일 상세. 할 일이 없는 상품은 상품 화면과 같은 상세를 보인다. 할 일이 하나면 머리도 그 종류의 글을 쓴다. */
 export function ProductTasksPanel({ productId }: { productId: string }) {
-  const { homeFilter } = useHomeFilter(), { row, rowSettled } = useHomeSelection();
+  const { homeFilter } = useHomeFilter(), { row, rowSettled, dropProduct } = useHomeSelection();
   const search = useSearchParams(), now = useNow();
   const shown = useShownTasks(productId), { check, failed, round, fresh } = shown;
   const path = `/v1/products/${encodeURIComponent(productId)}`;
@@ -33,6 +35,11 @@ export function ProductTasksPanel({ productId }: { productId: string }) {
   const name = product?.name ?? tasks[0]?.products.find(value => value.productId === productId)?.productName;
 
   const { panel, notice } = useRecheck(shown, now);
+  // 보던 할 일이 모두 끝났으면 상품만 남겨 두지 않는다. 보던 자리에 있던 초점은 목록에 둔다.
+  const onOpen = useViewed(productId, tasks, shown, !waiting && check !== null && check.complete && !check.items.some(task => task.newer), useCallback(() => {
+    if (document.activeElement === document.body || panel.current?.contains(document.activeElement)) focusList();
+    dropProduct();
+  }, [dropProduct, panel]));
   // 보이는 내용이 이번 확인의 것이 아니면 새 확인 시각을 그 위에 적지 않는다.
   const behind = check !== null && (!fresh || !tasks.length && read.value.status === "loading") ? "" : undefined;
 
@@ -55,7 +62,7 @@ export function ProductTasksPanel({ productId }: { productId: string }) {
     <SelectionHead label={view?.head ?? productHead} />
     <TaskHead name={view?.title?.(tasks[0]!) ?? name!} photo={view?.photo ? product?.thumbnailUrl : null} />
     {notice}
-    {single ? <div className="task-single">{body(tasks[0]!)}</div>
-      : <TaskFolds key={`${productId} ${homeFilter} ${row}`} items={tasks.map(task => ({ id: task.id, name: `${taskName(task)} · 1건`, due: taskDue(task, now), urgent: task.urgent, body: body(task) }))} />}
+    {single ? <div key={productId} className="task-single">{body(tasks[0]!)}</div>
+      : <TaskFolds key={`${productId} ${homeFilter} ${row}`} onOpen={onOpen} items={tasks.map(task => ({ id: taskIdentity(task), name: `${taskName(task)} · 1건`, due: taskDue(task, now), urgent: task.urgent, body: body(task) }))} />}
   </div>;
 }

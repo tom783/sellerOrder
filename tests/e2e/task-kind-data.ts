@@ -6,14 +6,14 @@ import { detailApi, kst, now, summary, task, type Scene } from "./task-detail-da
 /** 종류별 상세(T277-252)의 합성 할 일. 새 필드를 주는 서버(T277-228)의 응답 모양이고 값은 확정 그림과 같다. 실제 주문이나 공급처가 아니다. */
 type S = components["schemas"];
 type Task = S["HomeTask"];
-const due = (kind: S["HomeTaskDeadline"]["kind"], day: number, time: string | null): Pick<Task, "deadline" | "dueAt"> => ({
+export const due = (kind: S["HomeTaskDeadline"]["kind"], day: number, time: string | null): Pick<Task, "deadline" | "dueAt"> => ({
   deadline: { kind, when: { precision: time ? "datetime" : "date", date: `2026-12-${day}`, at: time && kst(day, time) } }, dueAt: kst(day, time ?? "15:00") });
-const product = (productName: string, optionName: string | null, orderCount: number | null = 1, productId = "product-1") => ({ productId, productName, salesOptionId: optionName && `option-${productId}`, optionName, orderCount });
-const toss = { salesChannels: [{ salesSourceId: "source-1", name: "토스쇼핑" }] };
-const urgent = { urgent: true, state: "긴급" } as const;
-const order = { target: { kind: "order_item", id: "order-1", salesSourceId: null, listingIdentity: null } } as const;
-const claimTarget = { target: { kind: "claim", id: "claim-1", salesSourceId: null, listingIdentity: null } } as const;
-const answer = (patch: Partial<S["HomeTaskSupplierAnswer"]>): S["HomeTaskSupplierAnswer"] => ({ state: "answered", result: null, answeredAt: null, reasonCode: null, reasonText: null, ...patch });
+export const product = (productName: string, optionName: string | null, orderCount: number | null = 1, productId = "product-1") => ({ productId, productName, salesOptionId: optionName && `option-${productId}`, optionName, orderCount });
+export const toss = { salesChannels: [{ salesSourceId: "source-1", name: "토스쇼핑" }] };
+export const urgent = { urgent: true, state: "긴급" } as const;
+export const order = { target: { kind: "order_item", id: "order-1", salesSourceId: null, listingIdentity: null } } as const;
+export const claimTarget = { target: { kind: "claim", id: "claim-1", salesSourceId: null, listingIdentity: null } } as const;
+export const answer = (patch: Partial<S["HomeTaskSupplierAnswer"]>): S["HomeTaskSupplierAnswer"] => ({ state: "answered", result: null, answeredAt: null, reasonCode: null, reasonText: null, ...patch });
 
 export const soldOutTask = task("sold-out", { ...order, ...toss, ...urgent, ...due("shipping", 24, "17:00"), group: "stock_claim", badgeKind: "out_of_stock", processingAction: "supplier_resolution", orderedAt: kst(23, "10:12"),
   products: [product("성주 참외 가정용 2kg", "가정용 / 2kg")], reason: "품절 상품의 발주를 확인해 주세요.",
@@ -83,7 +83,7 @@ export const claimMessage = { message: "가나다상회입니다. 주문 TS-1002
   supplierContact: null, supplierContactUnavailableReason: "supplier_contact_storage_pending" };
 export const batch = { deliveredAt: kst(24, "09:00"), includedCount: 17, confirmationDueAt: kst(24, "11:00") } satisfies Pick<S["Batch"], "deliveredAt" | "includedCount" | "confirmationDueAt">;
 
-export type KindScene = Scene & { claim?: { reason: string } | null; message?: object | null; batch?: object | null; /** 상품과 무관한 할 일. */ unrelated?: Task[]; unrelatedCoverage?: S["HomeCoverage"] };
+export type KindScene = Scene & { claim?: object | null; message?: object | null; batch?: object | null; /** 상품과 무관한 할 일. */ unrelated?: Task[]; unrelatedCoverage?: S["HomeCoverage"] };
 /** 장면을 붙인다. claim·message·batch가 없거나 null이면 지금 서버처럼 그 읽기가 없다. 돌려준 객체를 고치면 다음 요청부터 바뀐다. */
 export async function kindApi(page: Page, scene: KindScene) {
   const live: Awaited<ReturnType<typeof detailApi>> & KindScene = await detailApi(page, scene);

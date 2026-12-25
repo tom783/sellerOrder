@@ -18,10 +18,12 @@ import { useHomeFilter } from "./filter-state.ts";
 import { SearchEmpty } from "./search-empty.tsx";
 import { useHomeSelection } from "./selection-state.tsx";
 import { useHomeTaskCheck } from "./task-check.tsx";
+import { useShownTasks } from "./product-tasks.ts";
 import { confirmedLabel } from "./task-format.ts";
 import { TaskRecheck, TaskUnchecked } from "./task-recheck.tsx";
 import { foldText, rowKey, rowName, rowNote, rowOpens, taskGroups } from "./task-rows.ts";
 import { useNow } from "./use-now.ts";
+import { useReturned } from "./use-viewed.ts";
 
 type RowPage = z.infer<typeof homeTaskRowPageSchema>;
 /** 옛 서버는 표시줄을 주지 않는다. 그때는 상품 목록을 그대로 보인다. */
@@ -34,7 +36,7 @@ const batchIds = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
 export function TaskList({ products }: { products: ProductIndexProps }) {
   const { home, productQuery: query } = useWorkData();
   const { homeFilter } = useHomeFilter();
-  const { productId, batchId, taskKey, row: opened, settleRow, unrelated: unrelatedOpen, selectUnrelated, clearUnrelated, undecided, suggest, expanded, setExpanded } = useHomeSelection();
+  const { productId, batchId, taskKey, row: opened, settleRow, unrelated: unrelatedOpen, selectUnrelated, clearUnrelated, undecided, suggest, expanded, setExpanded, missed } = useHomeSelection();
   const { reportTasks } = useHomeTaskCheck();
   const now = useNow();
   const summary = home.state.status === "ready" ? home.state.data : null;
@@ -114,6 +116,8 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
   const automatic = !homeFilter && !query && data?.coverage === "complete" && !data.unsupported ? basis?.automaticProductCount?.value : null;
   const unchecked = (error?: ReadFailure) => <TaskUnchecked error={error} dispatchKnown={summary?.pendingDispatch.state === "known"} onRetry={home.retry} />;
   return <IndexFrame label="할 일 표시줄" search={products.search} top={<div className="task-list-top">
+    {missed !== null && <p className="task-list-checking" role="status">보던 할 일은 처리됐거나 없어졌어요</p>}
+    {missed !== null && (homeFilter === "today_dispatch" || productId === null && taskKey === null) && <ReturnCheck />}
     {checking && (any || query) && <p className="task-list-checking" role="status">확인한 할 일부터 보여 드려요. 나머지는 확인하고 있어요</p>}
     {data && summary && unrelated !== 0 && !blankPage && <button type="button" className="task-unrelated" aria-current={unrelatedSelected || undefined} onClick={selectUnrelated}>
       <MenuIcon name="plug" /><span>상품과 무관한 할 일{unrelated === null ? "" : ` ${unrelated.toLocaleString("ko-KR")}건`}</span>{unrelatedSelected && <MenuIcon name="check" />}<span className="task-unrelated-tag">연결</span></button>}
@@ -142,6 +146,11 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
   </IndexFrame>;
 }
 
+/** 할 일을 읽는 상세가 열려 있지 않을 때(휴대폰에서 닫힘, 발주 요약) 없어졌다고 알린 할 일이 다시 생겼는지 본다. */
+function ReturnCheck() {
+  useReturned(useShownTasks(""));
+  return null;
+}
 /** 한 줄. 홈 안에서 여는 줄만 고른 표시가 생긴다. */
 function Row({ row, now, selected, onOpen }: { row: TaskRow; now: number; selected: boolean; onOpen: () => void }) {
   const search = useSearchParams();

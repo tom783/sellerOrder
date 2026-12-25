@@ -1,0 +1,18 @@
+/* 할 일 상세의 까닭 문장과 전과 지금(design/blocks/task-detail.md). 한 줄에 들어가면 이어 적고, 아니면 덩어리째 줄을 바꾼다. */
+/* 덩어리가 두 줄이어도 이름표와 아이콘은 첫 줄에 맞춘다. */
+.task-sentence, .task-change-before, .task-change-now { display: inline-block; vertical-align: top; }
+.task-sentence[data-apart] { display: block; }
+.task-change { color: var(--color-text-primary); font-size: var(--typography-item-regular-font-size); font-weight: var(--typography-item-regular-font-weight); line-height: var(--typography-item-regular-line-height); overflow-wrap: anywhere; }
+.task-change-before { color: var(--color-text-secondary); }
+.task-change b { font-weight: var(--typography-item-strong-font-weight); }
+.task-value-line { display: block; }
+/* 값 아래의 안내 한 줄. 휴대폰에서는 이름표 옆에 둔 채 값과 함께 오른쪽에 맞춘다. */
+.task-value-note { display: block; margin-top: var(--space-tight); color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
+.task-value-line:has(.task-value-note) + .task-value-line { margin-top: var(--space-related); }
+/* 버튼이 있던 자리의 결과 글. 넓은 화면은 옆에 설 버튼과 가운데를 맞춘 높이다. */
+.task-result { display: flex; align-items: center; gap: var(--space-related); min-height: var(--size-control-button); margin-top: var(--space-group-detail); color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
+.task-result .menu-icon { flex-basis: var(--size-icon-sm); width: var(--size-icon-sm); height: var(--size-icon-sm); background: var(--color-status-ok); }
+@media (width < 960px) {
+  .task-result { min-height: 0; }
+  .task-rows dd:has(.task-value-note) { flex: 1 1 0; text-align: right; }
+}

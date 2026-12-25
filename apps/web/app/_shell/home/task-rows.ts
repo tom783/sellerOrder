@@ -1,5 +1,6 @@
 import type { HomeTaskTarget, TaskBadge, TaskDeadline, TaskRow } from "../home-api.ts";
 import type { HomeFilter } from "../api.ts";
+import { shownName } from "../home-api.ts";
 import { badgeNames, dayLabel, deadlinePassed, whenLabel } from "./task-format.ts";
 import type { DetailTask } from "./product-tasks.ts";
 
@@ -12,17 +13,32 @@ export const taskGroups = [
 /**
  * 상품으로 찾을 수 없는 할 일을 주소에 적는 값. 할 일의 id는 이번 확인에서만 쓸 수 있어 처리 대상으로 적는다.
  * 발주 시각이 없어 기다리는 주문은 공급처마다, 상품과 연결되지 않은 취소·반품은 같은 연결 줄(판매처·상품·옵션)끼리 한 줄이다(API.md §21).
+ * 연결됐던 내 상품이 삭제된 연결 확인은 판매처 상품 하나가 한 줄이다. 연결 필요는 여기서 열지 않고 상품 연결로 간다.
  */
 const supplierPrefix = "supplier:";
 const supplierKey = (target: { id?: string | null }) => `${supplierPrefix}${target.id}`;
-const claimKey = ({ salesSourceId, listingIdentity: { kind, externalProductId, productNameRaw, optionText } }: NonNullable<TaskRow["listing"]>) =>
-  `claim:${JSON.stringify([salesSourceId, kind, externalProductId, productNameRaw, optionText])}`;
+type Listed = Pick<NonNullable<TaskRow["listing"]>, "salesSourceId" | "listingIdentity">;
+const listingKey = ({ salesSourceId, listingIdentity: { kind, externalProductId, productNameRaw, optionText } }: Listed) => JSON.stringify([salesSourceId, kind, externalProductId, productNameRaw, optionText]);
+const claimKey = (listing: Listed) => `claim:${listingKey(listing)}`;
+/** 연결 확인으로 온 연결 없는 판매처 상품이면 그 값. */
+const saleKey = (badge: string | null | undefined, target: DetailTask["target"]) => badge === "connection_check" && target?.salesSourceId && target.listingIdentity
+  ? `sale:${listingKey({ salesSourceId: target.salesSourceId, listingIdentity: target.listingIdentity })}` : null;
 export const isSupplierKey = (key: string) => key.startsWith(supplierPrefix);
 /** 상품이 아니라 제 줄로만 여는 할 일이면 그 값, 아니면 null. */
-export function taskKey(task: Pick<DetailTask, "taskKind" | "target" | "relation" | "listing">) {
+export function taskKey(task: Pick<DetailTask, "taskKind" | "target" | "relation" | "listing" | "badgeKind">) {
   if (task.taskKind === "dispatch_time_missing" && task.target) return supplierKey(task.target);
+  if (task.relation === "unlinked_sale") return saleKey(task.badgeKind, task.target);
   return task.relation === "unlinked_claim" && task.listing ? claimKey(task.listing) : null;
 }
+
+/** 상품과 연결되지 않은 할 일의 이름. 판매처 상품명이다. */
+export const listedName = ({ listing, target }: Pick<DetailTask, "listing" | "target">) => {
+  const name = listing?.productName ?? target?.listingIdentity?.productNameRaw;
+  return typeof name === "string" ? shownName(name) : "확인 못 함";
+};
+/** 다시 확인해도 같은 할 일을 가리키는 값. 할 일의 id는 확인할 때마다 바뀌고, 처리 종류와 대상이 같으면 한 건이다. */
+export const taskIdentity = ({ id, processingAction, target }: Pick<DetailTask, "id" | "processingAction" | "target">) => !processingAction || !target ? id
+  : JSON.stringify([processingAction, target.kind, target.id ?? null, target.salesSourceId && target.listingIdentity ? listingKey({ salesSourceId: target.salesSourceId, listingIdentity: target.listingIdentity }) : null]);
 
 /**
  * 줄을 누르면 갈 곳(R393). 홈 안에서 열 수 있는 줄인지를 정하는 한 곳이다.
@@ -35,7 +51,10 @@ export function rowOpens(row: TaskRow): RowOpens {
     case "dispatch": return { in: "batch", batchId: row.dispatch!.id };
     case "supplier": return row.supplierTask!.taskKind === "dispatch_after_due" ? { in: "batch", batchId: row.target!.id! } : { in: "task", key: supplierKey(row.target!) };
     case "unlinked_claim": return { in: "task", key: claimKey(row.listing!) };
-    case "unlinked_sale": return { in: "away", path: "/products/mapping" };
+    case "unlinked_sale": {
+      const key = saleKey(row.badge?.kind, row.target);
+      return key ? { in: "task", key } : { in: "away", path: "/products/mapping" };
+    }
   }
 }
 

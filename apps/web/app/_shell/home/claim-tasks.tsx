@@ -4,16 +4,16 @@ import type { DetailTask } from "./product-tasks.ts";
 import { TaskMessage, TaskReason, TaskRows } from "./task-detail.tsx";
 import { whenLabel } from "./task-format.ts";
 import type { TaskBodyProps } from "./task-kinds.tsx";
-import { channelRow, claimDueRow, optionRow, orderRow, shippingDueRow, supplierName, taskRow, unknown } from "./task-values.ts";
+import { cancelDueRow, channelRow, claimDueRow, optionRow, orderRow, supplierName, taskRow, unknown } from "./task-values.ts";
 import { useCheckedRead, valueText, type Value } from "./use-checked-read.ts";
 
 /** 취소·반품·교환의 할 일 상세. 까닭은 클레임의 지금 상태와 공급처의 답으로 고르고, 정한 글이 없는 상태는 서버가 준 까닭을 보인다. */
 
 const claimSchema = z.object({ reason: z.string() });
 const messageSchema = z.object({ message: z.string().min(1), supplierContact: z.string().min(1).nullable() });
-/** 클레임 하나를 따로 읽는다. 할 일의 대상이 클레임이 아니면 확인하지 못한 것이다. */
-function useClaimRead<T>(task: DetailTask, path: string, schema: z.ZodType<T>, round: number): Value<T> {
-  const id = task.target?.kind === "claim" ? task.target.id : null;
+/** 클레임 하나를 따로 읽는다. 주문에 묶인 할 일은 서버가 클레임을 따로 알려 준다. 어느 클레임인지 모르면 확인하지 못한 것이다. */
+export function useClaimRead<T>(task: DetailTask, path: string, schema: z.ZodType<T>, round: number): Value<T> {
+  const id = task.target?.kind === "claim" ? task.target.id : task.detail?.claimId;
   const { value } = useCheckedRead(id ? `/v1/claims/${encodeURIComponent(id)}${path}` : null, schema, round);
   return id ? value : { status: "failed" };
 }
@@ -25,7 +25,7 @@ export function CancelUndelivered({ task, productId, product, single, now, round
     <TaskReason urgent={task.urgent} icon="sales">공급처에 출고 중지를 요청해 주세요</TaskReason>
     {/* 지금 계약의 빈 연락처는 "없음"이 아니라 아직 읽지 못하는 것이다. 없음을 알려 주는 계약이 생기면 "적어 둔 연락처 없음"을 쓴다. */}
     <TaskRows rows={[single && taskRow(task), optionRow(task, productId), channelRow(task, product), orderRow(task),
-      ["공급처", supplierName(task)], ["연락처", valueText(manual, data => data.supplierContact)], claimDueRow("취소 처리 기한", task, now)]} />
+      ["공급처", supplierName(task)], ["연락처", valueText(manual, data => data.supplierContact)], cancelDueRow("취소 처리 기한", task, now)]} />
     <TaskMessage text={valueText(manual, data => data.message)} />
   </>;
 }
@@ -50,12 +50,14 @@ export function CancelBlock({ task, productId, product, single, now }: TaskBodyP
     <TaskReason urgent={task.urgent} icon="sales">{cancelReason(task)}</TaskReason>
     <TaskRows rows={[single && taskRow(task), optionRow(task, productId), channelRow(task, product), orderRow(task),
       asked && (answer?.result === "stopped" ? ["공급처 답", `${supplierName(task)} · ${at}출고 중지`] : ["공급처", supplierName(task)]),
-      unanswered && ["연락처", unknown], claimDueRow("취소 처리 기한", task, now), unanswered && task.deadline?.kind === "shipping" && shippingDueRow(task, now)]} />
+      unanswered && ["연락처", unknown], cancelDueRow("취소 처리 기한", task, now)]} />
   </>;
 }
 
 /** 공급처나 판매자가 돌아온 물건을 보고 판매처에서 처리하면 되는 반품·교환인가. 회수 안내·지연·돌려보내기 등은 T277-257이 만든다. */
 export function isReturnReady({ relation, detail }: DetailTask) {
+  // 종류를 주는 서버면 판매처에서 처리할 때만이다. 다른 종류에 확인 결과의 글이 나오면 안 된다.
+  if (detail?.claimTask !== undefined && detail.claimTask !== "marketplace_processing") return false;
   if (detail?.claimState !== "판매처처리대기") return false;
   return relation === "unlinked_claim" || detail.inspection?.state === "checked" && detail.supplierAnswer?.result !== "out_of_stock";
 }

@@ -32,10 +32,13 @@ describe("할 일 상세의 문구(COPY)", () => {
     // 문구가 없는 기한과 모르는 기한은 서버의 까닭을 쓴다.
     expect([text("exchange_claim", kst(24, "15:00")), text("cancel_claim", kst(24, "15:00")), deadlineText(null, now), deadlineText(undefined, now)]).toEqual([null, null, null, null]);
   });
-  it("이름은 배지와 1대1인 종류만 배지 이름이고 나머지는 묶음 이름이다", () => {
+  it("이름은 급해도 배지 이름이고 종류를 모르면 묶음 이름이다(R433)", () => {
     const name = (group: string | undefined, taskKind?: string) => taskName(task({ group, taskKind }));
     expect(name("shipping_deadline")).toBe("발송 마감 임박");
-    expect(name("shipping_deadline", "supplier_item_name_missing")).toBe("발송 마감 임박");
+    expect([name("shipping_deadline", "supplier_item_name_missing"), name("shipping_deadline", "supply_connection_removed")]).toEqual(["품목명 없음", "거래처 상품 연결 끊김"]);
+    // 지금 서버의 급한 송장은 종류를 몰라 묶음 이름이고, 서버가 배지 종류를 주면 그 이름이 된다.
+    const urgent = { processingAction: "tracking_input", group: "shipping_deadline", urgent: true };
+    expect([taskName(task(urgent)), taskName(task({ ...urgent, badgeKind: null })), taskName(task({ ...urgent, badgeKind: "tracking_check" })), taskName(task({ ...urgent, badgeKind: "connection_required" }))]).toEqual(["발송 마감 임박", "발송 마감 임박", "송장 확인", "연결 필요"]);
     expect(name("stock_claim", "inventory_out_of_stock")).toBe("품절");
     expect(["inventory_low_stock", "inventory_discrepancy", "inventory_reconfirmation", "supplier_item_name_missing", "supply_connection_removed", "supply_product_reconfirmation"].map(kind => name("connection_inventory", kind)))
       .toEqual(["안전재고 부족", "재고 불일치", "재고 확인", "품목명 없음", "거래처 상품 연결 끊김", "거래처 상품 바뀜"]);
