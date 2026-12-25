@@ -24,20 +24,22 @@ for (const width of [959, 390, 320]) test(`${width} 폭에서 키보드로 상�
 
 test("상세가 늦게 와도 제목이 나타날 때 초점이 가고, 그 사이 사용자가 옮긴 초점은 빼앗지 않는다", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 });
-  let release = () => {};
-  await page.route("**/v1/products/product-1*", async route => { await new Promise<void>(resolve => { release = resolve; }); await route.fulfill({ json: products[0] }); });
+  const held: (() => void)[] = [];
+  await page.route("**/v1/products/product-1*", async route => { await new Promise<void>(resolve => { held.push(resolve); }); await route.fulfill({ json: products[0] }); });
+  // 불러오는 중 화면은 요청이 가짜 응답에 닿기 전에도 보인다. 붙잡은 요청이 있는 것을 확인하고 놓아준다.
+  const release = async () => { await expect.poll(() => held.length).toBe(1); held.shift()!(); };
   await page.goto("/products");
   const row = page.locator(".product-index-row").first(), title = page.getByRole("heading", { level: 1 });
   await row.focus(); await page.keyboard.press("Enter");
   await expect(page.locator(".work-area")).toContainText("상품 상세 불러오는 중");
-  release();
+  await release();
   await expect(title).toBeFocused();
   await page.goBack();
   await expect(row).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.locator(".work-area")).toContainText("상품 상세 불러오는 중");
   await page.locator(".product-back").focus();
-  release();
+  await release();
   await expect(title).toHaveText(products[0]!.name);
   await expect(page.locator(".product-back")).toBeFocused();
 });

@@ -139,6 +139,7 @@ test("홈 숫자와 다른 화면의 메뉴 수는 같은 홈 요약에서 오�
   await expect(page.getByRole("region", { name: "보낼 발주", exact: true })).toContainText("주문 63건");
   const home = page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: /^홈/ });
   await expect(home).toHaveText("홈");
+  await expect.poll(() => dashboards).toBe(1); // 판매처 상태는 홈 요약보다 늦게 물을 수 있다.
   expect([dashboards, summaries]).toEqual([1, 1]);
   for (const name of ["상품", "주문·발주", "설정"]) {
     await page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name, exact: true }).click();
