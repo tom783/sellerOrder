@@ -50,12 +50,11 @@ test("공급처가 답한 까닭마다 그 말로 적고, 까닭을 모르면 �
   }
 });
 
-test("공급처가 답하지 않은 취소는 취소 처리 기한을 모르면 발송 기한을, 둘 다 모르면 줄을 두지 않는다", async ({ page }) => {
+test("취소 차단은 취소 처리 기한을 모르면 발송 기한을, 둘 다 모르면 줄을 두지 않는다", async ({ page }) => {
   const live = await kindApi(page, { tasks: [] });
   const shippingDue = { kind: "shipping", when: { precision: "date", date: "2026-12-26", at: null } };
   for (const [task, last] of [[cancelUnanswered, ["취소 처리 기한", "오늘 17:30"]], [{ ...cancelUnanswered, deadline: shippingDue }, ["발송 기한", "12월 26일(토)"]], [{ ...cancelUnanswered, deadline: null }, ["연락처", "확인 못 함"]],
-    // 다른 취소는 발송 기한으로 채우지 않는다.
-    [{ ...cancelStopped, deadline: shippingDue }, ["공급처 답", "해남예시농산 · 오늘 13:05에 출고 중지"]]] as const) {
+    [{ ...cancelStopped, deadline: shippingDue }, ["발송 기한", "12월 26일(토)"]]] as const) {
     live.tasks = [task];
     await page.goto(home);
     await expect.poll(async () => (await rows(page)).at(-1)).toEqual(last);
@@ -101,7 +100,7 @@ test("모르는 값은 그 줄만 모른다고 하고, 모르는 처리 기한�
   const live = await kindApi(page, { tasks: [] });
   const unknown = "확인 못 함";
   const after = async (task: object) => { live.tasks = [task]; await page.goto(home); await expect(detail(page).locator(".task-rows > div").first()).toBeVisible(); await expect.poll(async () => (await rows(page)).flat()).not.toContain("확인 중"); return (await rows(page)).slice(3); };
-  expect(await after({ ...soldOutTask, deadline: null, detail: { orderNumber: null, supplier: null, supplierAnswer: null } })).toEqual([["공급처", unknown], ["발송 기한", unknown]]);
+  expect(await after({ ...soldOutTask, deadline: null, detail: { orderNumber: null, supplier: null, supplierAnswer: null } })).toEqual([["공급처", unknown]]);
   expect(await after({ ...cancelStopped, deadline: null })).toEqual([["주문번호", "TS-100243"], ["공급처 답", "해남예시농산 · 오늘 13:05에 출고 중지"]]);
   expect(await after({ ...returnChecked, deadline: null, detail: { ...returnChecked.detail, inspection: { state: "checked", result: "정상", photoCount: null, checkedAt: null } } }))
     .toEqual([["주문번호", "TS-100219"], ["반품 까닭", unknown], ["확인 결과", "정상 · 사진 확인 못 함"]]);
