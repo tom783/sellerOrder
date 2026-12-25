@@ -1,12 +1,12 @@
 {
  "label": "뒤",
- "head": "cdb27759b4f5c1f45165a9160310d1230c97bc99",
+ "head": "deb300d6af7e05d2d0a645d6b8190169de025ca8",
  "dirty": false,
- "buildId": "AzJIiBXl83xOR_wOopP3Q",
- "buildAt": "2026-12-25T02:39:26.089Z",
- "startedAt": "2026-12-25T02:39:27.196Z",
+ "buildId": "kD6PLQxkencT6EAT2jB1m",
+ "buildAt": "2026-12-25T03:16:37.270Z",
+ "startedAt": "2026-12-25T03:16:38.202Z",
  "browser": "160.0.8195.19",
- "observedAt": "2026-12-25T02:39:41.944Z",
+ "observedAt": "2026-12-25T03:16:55.955Z",
  "errors": [],
  "observations": [
   {
@@ -466,6 +466,90 @@
   },
   {
    "name": "long",
+   "width": 320,
+   "height": 568,
+   "scrollWidth": 320,
+   "detailOverflow": 0
+  },
+  {
+   "name": "tracking",
+   "width": 1440,
+   "height": 900,
+   "scrollWidth": 1440,
+   "detailOverflow": 0
+  },
+  {
+   "name": "tracking",
+   "width": 1024,
+   "height": 768,
+   "scrollWidth": 1024,
+   "detailOverflow": 0
+  },
+  {
+   "name": "tracking",
+   "width": 768,
+   "height": 1024,
+   "scrollWidth": 768,
+   "detailOverflow": 0
+  },
+  {
+   "name": "tracking",
+   "width": 390,
+   "height": 844,
+   "scrollWidth": 390,
+   "detailOverflow": 0
+  },
+  {
+   "name": "tracking",
+   "width": 360,
+   "height": 780,
+   "scrollWidth": 360,
+   "detailOverflow": 0
+  },
+  {
+   "name": "tracking",
+   "width": 320,
+   "height": 568,
+   "scrollWidth": 320,
+   "detailOverflow": 0
+  },
+  {
+   "name": "long-value",
+   "width": 1440,
+   "height": 900,
+   "scrollWidth": 1440,
+   "detailOverflow": 0
+  },
+  {
+   "name": "long-value",
+   "width": 1024,
+   "height": 768,
+   "scrollWidth": 1024,
+   "detailOverflow": 0
+  },
+  {
+   "name": "long-value",
+   "width": 768,
+   "height": 1024,
+   "scrollWidth": 768,
+   "detailOverflow": 0
+  },
+  {
+   "name": "long-value",
+   "width": 390,
+   "height": 844,
+   "scrollWidth": 390,
+   "detailOverflow": 0
+  },
+  {
+   "name": "long-value",
+   "width": 360,
+   "height": 780,
+   "scrollWidth": 360,
+   "detailOverflow": 0
+  },
+  {
+   "name": "long-value",
    "width": 320,
    "height": 568,
    "scrollWidth": 320,
