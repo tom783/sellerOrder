@@ -662,7 +662,7 @@ export interface components {
                 urgentAt: string;
                 currentFileId: components["schemas"]["BasicOrderFileId"] | null;
                 cancelledOrderCount: number;
-                /** @description 받은 현재 파일 안에서 판매처가 이미 발송한 주문 수(TRN-ORD-61, T277-241). 취소가 열린 주문은 이미 발송됐어도 cancelledOrderCount에만 센다. 두 수에 함께 드는 주문은 없다. 0은 확인된 0건이다. 필드가 없으면 옛 서버이거나 아직 세지 않는 것이다. 1 이상이면 requiresDecision=true다. */
+                /** @description 받은 현재 파일 안에서 판매처가 이미 발송한 주문 수(TRN-ORD-61, T277-241). 아직 발주하기 전이므로 반품이나 교환만 들어온 주문도 센다. 취소가 열린 주문은 이미 발송됐어도 cancelledOrderCount에만 센다. 두 수에 함께 드는 주문은 없다. 0은 확인된 0건이다. 필드가 없으면 옛 서버이거나 아직 세지 않는 것이다. 1 이상이면 requiresDecision=true다. */
                 marketplaceShippedOrderCount?: number;
                 /** @description 취소된 주문이나 이미 발송된 주문이 하나라도 있으면 true다. 둘 다 있어도 물음은 하나이고 답도 resolveBatchHandoffCancellation 한 번이다. */
                 requiresDecision: boolean;

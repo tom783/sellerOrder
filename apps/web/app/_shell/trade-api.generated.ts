@@ -651,7 +651,7 @@ export interface paths {
         put?: never;
         /**
          * 판매자 직접 파일 전달 기록
-         * @description 확정된 manual 차수 또는 trade_link 확정 뒤 연결이 비활성인 차수의 manual_file만 허용한다. 자체 출고와 활성 연결 차수(활성 상태 게시 최종 실패 포함)는 409 INVALID_TRANSITION이며 상태 변경이 없다. 기본 파일 GET 또는 파일 준비 POST 성공 응답의 X-File-Id를 downloadFileId로 받아 현재 판매자의 소유권과 같은 판매자·차수의 동결 파일 다운로드 감사 기록을 서버가 다시 확인한 뒤 전달실패를 전달됨(판매자 직접)으로 기록한다. 파일명·저장 경로·Batch.previewFileId에서 ID를 추정하지 않는다. GET 다운로드만으로 전이하지 않으며 기존 확인완료 경계를 유지한다 (TRN-PO-17, SCN-PO-07). X-File-Id와 downloadFileId는 발주서의 현재 불변 파일 판을 가리킨다. 전달 이력이 없고 현재 판에 감지됨인 취소와 발주대기 주문이 있으면 전달 표시를 막고 이미 전했는지 묻는다. 과거 전달 뒤 ORD-18로 발주대기에 돌아간 주문은 이전 판에 있어도 다시 묻지 않는다. 고객 철회 CAN-17 뒤에는 물음이 사라지고 동일 판을 유지한다. 이미 전달한 뒤 재전송 실패한 발주의 발주전송된 주문은 물음 없이 CAN-23으로 간다. 공급처→상품주문 UUID 순→발주서를 잠그고 다시 읽으며, 판매자·시각·파일 판을 공유 시도 없이 seller_mark로 한 번 남긴다. 같은 키는 기존 결과를 재생하고 다른 키의 경합도 기록은 한 번이다. DB 40001은 412 VERSION_CONFLICT다. 대체 판은 409 INVALID_TRANSITION, 보관 기한이 지난 판은 410 FILE_EXPIRED로 구분하며 파기된 원본은 재생성하지 않는다. 현재 판의 취소 물음이 있으면 409 CLAIM_OPEN이며 답변 전 승인 안내도 보류한다. 취소 없이 이미 발송된 주문만 있어 묻는 중이면 409 INVALID_TRANSITION이고 errors[0].code는 HANDOFF_ANSWER_REQUIRED다(T277-241). 각 쓰기는 현재 대표·대상 소유권을 재검사하고 같은 키·다른 입력은 409 IDEMPOTENCY_KEY_REUSED다. 같은 키·같은 입력은 revision 검사보다 먼저 최초 성공을 재생하며 다른 키로 동시에 진 요청은 412 VERSION_CONFLICT다.
+         * @description 확정된 manual 차수 또는 trade_link 확정 뒤 연결이 비활성인 차수의 manual_file만 허용한다. 자체 출고와 활성 연결 차수(활성 상태 게시 최종 실패 포함)는 409 INVALID_TRANSITION이며 상태 변경이 없다. 기본 파일 GET 또는 파일 준비 POST 성공 응답의 X-File-Id를 downloadFileId로 받아 현재 판매자의 소유권과 같은 판매자·차수의 동결 파일 다운로드 감사 기록을 서버가 다시 확인한 뒤 전달실패를 전달됨(판매자 직접)으로 기록한다. 파일명·저장 경로·Batch.previewFileId에서 ID를 추정하지 않는다. GET 다운로드만으로 전이하지 않으며 기존 확인완료 경계를 유지한다 (TRN-PO-17, SCN-PO-07). X-File-Id와 downloadFileId는 발주서의 현재 불변 파일 판을 가리킨다. 전달 이력이 없고 현재 판에 감지됨인 취소와 발주대기 주문이 있으면 전달 표시를 막고 이미 전했는지 묻는다. 과거 전달 뒤 ORD-18로 발주대기에 돌아간 주문은 이전 판에 있어도 다시 묻지 않는다. 고객 철회 CAN-17 뒤에는 물음이 사라지고 동일 판을 유지한다. 그 주문이 이미 발송됐으면 발송 물음(TRN-ORD-61)으로 바뀌어 계속 묻는다. 이미 전달한 뒤 재전송 실패한 발주의 발주전송된 주문은 물음 없이 CAN-23으로 간다. 공급처→상품주문 UUID 순→발주서를 잠그고 다시 읽으며, 판매자·시각·파일 판을 공유 시도 없이 seller_mark로 한 번 남긴다. 같은 키는 기존 결과를 재생하고 다른 키의 경합도 기록은 한 번이다. DB 40001은 412 VERSION_CONFLICT다. 대체 판은 409 INVALID_TRANSITION, 보관 기한이 지난 판은 410 FILE_EXPIRED로 구분하며 파기된 원본은 재생성하지 않는다. 현재 판의 취소 물음이 있으면 409 CLAIM_OPEN이며 답변 전 승인 안내도 보류한다. 취소 없이 이미 발송된 주문만 있어 묻는 중이면 409 INVALID_TRANSITION이고 errors[0].code는 HANDOFF_ANSWER_REQUIRED다(T277-241). 각 쓰기는 현재 대표·대상 소유권을 재검사하고 같은 키·다른 입력은 409 IDEMPOTENCY_KEY_REUSED다. 같은 키·같은 입력은 revision 검사보다 먼저 최초 성공을 재생하며 다른 키로 동시에 진 요청은 412 VERSION_CONFLICT다.
          */
         post: operations["markBatchDelivered"];
         delete?: never;
@@ -1723,7 +1723,7 @@ export interface components {
         CancelState: "감지됨" | "판매자전달대기" | "출고확인중" | "판매자확인필요" | "판매처처리가능" | "출고됨" | "취소완료" | "취소거부됨" | "고객철회됨" | "출고후취소확인";
         /** @enum {string} */
         ReturnState: "접수감지" | "판매자회수안내대기" | "회수진행" | "검수대기" | "판매처처리대기" | "재발송대기" | "처리완료" | "거부완료" | "고객철회됨";
-        /** @description source=marketplace면 판매처에 이미 들어가 있는 값이라 겹치거나 형식이 달라도 멈추지 않는다(BR-010). 그래서 검사 결과는 늘 미검증이고 오류는 없으며, receivedAt은 우리가 읽은 시각, confirmedAt은 판매처에서 발송을 확인한 시각이다. 택배사와 송장번호를 둘 다 읽었을 때만 만들고 하나라도 모르면 만들지 않는다. 그 밖의 송장은 공백/하이픈 정규화 뒤 같은 송장번호가 다른 상품주문에 있으면 차단. 택배사가 달라도 중복 검사를 건너뛰지 않는다(DEC-016). */
+        /** @description source=marketplace면 판매처에 이미 들어가 있는 값이라 겹치거나 형식이 달라도 멈추지 않는다(BR-010). 우리가 올린 송장으로 끝난 주문도 판매처에 다른 송장이 들어 있으면 판매처의 것이 지금 송장이고 우리 것은 이력이다(TRN-ORD-24·27). 검사 결과는 늘 미검증이고 오류는 없으며, receivedAt은 우리가 읽은 시각, confirmedAt은 판매처에서 발송을 확인한 시각이다. 택배사와 송장번호를 둘 다 읽었을 때만 만들고 하나라도 모르면 만들지 않는다. 그 밖의 송장은 공백/하이픈 정규화 뒤 같은 송장번호가 다른 상품주문에 있으면 차단. 택배사가 달라도 중복 검사를 건너뛰지 않는다(DEC-016). */
         Tracking: {
             carrierCode: string;
             trackingNumber: string;
@@ -1829,7 +1829,7 @@ export interface components {
                 urgentAt: string;
                 currentFileId: components["schemas"]["BasicOrderFileId"] | null;
                 cancelledOrderCount: number;
-                /** @description 받은 현재 파일 안에서 판매처가 이미 발송한 주문 수(TRN-ORD-61, T277-241). 취소가 열린 주문은 이미 발송됐어도 cancelledOrderCount에만 센다. 두 수에 함께 드는 주문은 없다. 0은 확인된 0건이다. 필드가 없으면 옛 서버이거나 아직 세지 않는 것이다. 1 이상이면 requiresDecision=true다. */
+                /** @description 받은 현재 파일 안에서 판매처가 이미 발송한 주문 수(TRN-ORD-61, T277-241). 아직 발주하기 전이므로 반품이나 교환만 들어온 주문도 센다. 취소가 열린 주문은 이미 발송됐어도 cancelledOrderCount에만 센다. 두 수에 함께 드는 주문은 없다. 0은 확인된 0건이다. 필드가 없으면 옛 서버이거나 아직 세지 않는 것이다. 1 이상이면 requiresDecision=true다. */
                 marketplaceShippedOrderCount?: number;
                 /** @description 취소된 주문이나 이미 발송된 주문이 하나라도 있으면 true다. 둘 다 있어도 물음은 하나이고 답도 resolveBatchHandoffCancellation 한 번이다. */
                 requiresDecision: boolean;
@@ -3795,7 +3795,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description 취소 답변을 반영한 현재 차수 */
+            /** @description 파일을 이미 전했는지에 대한 답을 취소된 주문과 이미 발송된 주문에 함께 반영한 현재 발주서 */
             200: {
                 headers: {
                     "Cache-Control"?: "no-store";

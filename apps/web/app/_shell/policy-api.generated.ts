@@ -281,7 +281,7 @@ export interface components {
             /** @description 확인된 줄 금액 합계와 자동 포함되는 음수 조정 합계를 더한 값. */
             knownTotalKrw: number;
             unknownLineCount: number;
-            /** @description 완료 전 후보 줄. "공급처가 보낸 것이 아니에요"를 누른 줄은 여기에 없다. */
+            /** @description 완료 전 후보 줄. 완료 전에 "공급처가 보낸 것이 아니에요"를 누른 줄은 여기에 없다. 완료한 뒤에 누른 줄은 그 완료를 취소하면 여기로 돌아오고 marketplaceTracking.supplierDidNotShip.markedAt에 값이 있다(BR-023). 아직 정산하지 않은 음수 조정과 함께 보이므로 서로 지워진다. 눌렀다는 이유로 이 줄을 빼면 음수 조정만 남는다. */
             lines: components["schemas"]["PayoutLine"][];
             adjustments: components["schemas"]["PayoutAdjustment"][];
         };
@@ -297,7 +297,7 @@ export interface components {
             /** @description 발주한 뒤 공급처의 송장 없이 판매처에서 발송되어 끝난 줄(TRN-ORD-53·54·56)이면 값이 있고 화면은 "판매처에서 읽은 송장"이라고 표시한다. null은 그런 줄이 아닌 것이다. 공급처가 송장을 넣은 줄(TRN-ORD-58·59)도 null이다. 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이다(T277-241). */
             marketplaceTracking?: components["schemas"]["PayoutMarketplaceTracking"] | null;
         };
-        /** @description 송금 줄의 "판매처에서 읽은 송장" 표시와 "공급처가 보낸 것이 아니에요" 버튼의 재료(T277-241). 완료 전 줄은 누르면 목록에서 빠지므로 markedAt이 늘 null이고, 완료한 줄은 원 완료에 그대로 남아 markedAt이 있을 수 있다. 완료 때 고정한 금액이 아니라 지금 상태다. 받는 사람 정보와 송장번호는 담지 않는다. */
+        /** @description 송금 줄의 "판매처에서 읽은 송장" 표시와 "공급처가 보낸 것이 아니에요" 버튼의 재료(T277-241). 완료 전에 누르면 목록에서 빠지고, 완료한 뒤에 누른 줄은 원 완료에 그대로 남아 markedAt이 있을 수 있다. 완료를 취소해 후보로 돌아온 줄도 markedAt이 있을 수 있으므로 후보 줄의 markedAt을 늘 null로 보지 않는다. 완료 때 고정한 금액이 아니라 지금 상태다. 받는 사람 정보와 송장번호는 담지 않는다. */
         PayoutMarketplaceTracking: {
             /** @description markSupplierDidNotShip의 경로에 넣는다. OrderItem.id와 같은 값이다. */
             orderItemId: string;
