@@ -159,7 +159,7 @@ describe("R98 공급처 양식 신규6개 operation 계약", () => {
 describe("R98 제외 enum·구조화 목록·기획68 수용 사례", () => {
   const line = api.components.schemas.BatchLine.examples[0];
   const excluded = api.components.schemas.BatchLine.examples[1];
-  const expected = ["CLAIM_OPEN", "ORDER_CANCELED", "MAPPING_INCOMPLETE", "PREFLIGHT_FAILED", "EXCHANGE_DUPLICATE_SUSPECTED", "TEMPLATE_REQUIRED_EMPTY"];
+  const expected = ["CLAIM_OPEN", "ORDER_CANCELED", "MAPPING_INCOMPLETE", "PREFLIGHT_FAILED", "EXCHANGE_DUPLICATE_SUSPECTED", "TEMPLATE_REQUIRED_EMPTY", "SHIP_CHECK_REQUIRED", "RECIPIENT_UNAVAILABLE"];
   it.each(expected)("기존/신규 공개 제외 코드 %s를 수용한다", reason => {
     check(schema("BatchLine"), reason === "TEMPLATE_REQUIRED_EMPTY" ? excluded : { ...line, included: false, exclusionReason: reason });
   });

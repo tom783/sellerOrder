@@ -150,7 +150,7 @@ describe("①-1 발송 판정", () => {
     // 취소가 거부되거나 철회되어 발주보류에서 발주대기로 온 주문(TRN-ORD-06)이다.
     for (const seen of [{ rawState: "CLAIM_REJECTED_CANCEL", trackingNumber: "1" }, { rawState: "PAID", trackingNumber: "1", claims: [{ kind: "CANCEL" as const, open: false }] }, { rawState: "REQUESTED_EXCHANGE", orderType: "EXCHANGE_REPLACEMENT" as const, claims: [{ kind: "CANCEL" as const, open: false }] }]) expect(judge(seen).result).toBe("hold");
     expect(judged.hold.state).toContain("TRN-ORD-06으로 발주대기가 된 주문도 다시 판정해 이 경우면 그때부터 \"발송 확인\"의 답이 있을 때까지 발주서에 넣지 않는다");
-    expect(judged.hold.outOfScope).toContain("T277-276");
+    expect(judged.hold.askedBy).toBe("x-ship-check-contract");
     for (const text of ["멈추는 것은 6과 8 둘이다", "답이 있을 때까지 발주서에 넣지 않는다"]) expect(section).toContain(text);
   });
   it("API.md의 표가 계약과 같은 순서이고 판정과 null이 같다", () => {
@@ -180,7 +180,7 @@ describe("①-1 발송 판정", () => {
       expect(row.condition.includes("판매처가 새로 만든 교환 재발송이 아닌 주문에 반품이나 교환이 들어옴"), id).toBe([49, 50, 51, 52, 61].includes(Number(id.slice(8))));
     }
     expect(transitions.get("TRN-ORD-49")!.condition).toContain("상품 연결과 클레임보다 먼저 봄");
-    expect(transitions.get("TRN-ORD-51")!.condition).toContain("보내는 중인 발주서에 든 주문은 보내기 결과가 나온 뒤이고, 보냈으면 TRN-ORD-53·54");
+    expect(transitions.get("TRN-ORD-51")!.condition).toContain("보내는 중인 발주서에 든 주문은 보내기 결과가 나온 뒤이고, 보냈으면 조건에 맞을 때 TRN-ORD-53·54");
     const { before, openCancel, whileSending } = contract.judgement;
     expect(before).toContain("상품 연결과 클레임보다 먼저");
     expect(openCancel).toContain("열린 취소가 없을 때만");
@@ -249,7 +249,10 @@ describe("③ 송장의 출처", () => {
   it("판매처에서 읽은 송장은 검사 결과와 오류가 없고 확인한 시각이 있다", () => {
     check("Tracking", tracking);
     reject("Tracking", [["통과", { ...tracking, validationState: "통과" }], ["오류", { ...tracking, validationState: "오류" }], ["오류 목록", { ...tracking, validationErrors: [{ path: "/trackingNumber", code: "DUPLICATE", message: "겹침" }] }],
-      ["확인 시각 없음", { ...tracking, confirmedAt: null }], ["모르는 출처", { ...tracking, source: "toss" }], ["택배사 모름", { ...tracking, carrierCode: null }], ["번호 모름", { ...tracking, trackingNumber: null }], ["넣은 사람", { ...tracking, submittedBy: null }]]);
+      ["모르는 출처", { ...tracking, source: "toss" }], ["택배사 모름", { ...tracking, carrierCode: null }], ["번호 모름", { ...tracking, trackingNumber: null }], ["넣은 사람", { ...tracking, submittedBy: null }]]);
+    // 확인 시각이 없는 판매처 송장은 이미 보냈다고 답해 끝난 주문에만 온다(T277-276). 그 밖의 주문에서는 거부한다.
+    check("OrderItem", closed);
+    check("OrderItem", { ...closed, tracking: { ...tracking, confirmedAt: null } }, false, "확인 시각 없음");
     for (const source of ["portal", "seller", "file", "platform"]) accept("Tracking", [["확인 전", { ...tracking, source, confirmedAt: null }], ["오류", { ...tracking, source, validationState: "오류" }]]);
   });
   it("공급처 송장과 회수 송장 자리에는 새 출처가 들어오지 않는다", () => {
@@ -279,7 +282,7 @@ describe("③ 송장의 출처", () => {
     expect(schemas.MarketplaceCheck.properties.result.description).toContain("송장이 없거나 우리 것과 다른 송장이 있음");
     check("MarketplaceCheck", { result: rule.recheck.result, checkedAt: later, retryAfterSeconds: 60 });
     // 새 상태 코드나 오류 형식이 아니라 이 operation이 이미 내던 409 가운데 하나다.
-    expect(rule.retryConfirmedAbsent).toEqual({ status: 409, code: "INVALID_TRANSITION", unchanged: ["판매처의 송장", "우리 송장", "반영확인필요"] });
+    expect(rule.retryConfirmedAbsent).toEqual({ status: 409, code: "INVALID_TRANSITION", reason: "MARKETPLACE_TRACKING_DIFFERS", unchanged: ["판매처의 송장", "우리 송장", "반영확인필요"] });
     expect(sync["x-error-codes"]["409"]).toContain(rule.retryConfirmedAbsent.code);
     check("Problem", { type: "about:blank", title: "다시 올릴 수 없음", status: rule.retryConfirmedAbsent.status, code: rule.retryConfirmedAbsent.code, traceId: "t", retryable: false });
     expect(sync.description).toContain("우리 것과 다른 송장이 판매처에 있으면 409 INVALID_TRANSITION");
@@ -306,9 +309,9 @@ describe("③ 송장의 출처", () => {
 
 describe("④ 공급처가 보낸 것이 아니에요", () => {
   const operation = api.paths["/orders/{orderItemId}/supplier-did-not-ship"].post;
-  it("60과 62를 본문 없는 요청 하나로 받고 두 전이는 상태를 바꾸지 않는다", () => {
+  it("60과 62를 확인한 금액이 든 요청 하나로 받고 두 전이는 상태를 바꾸지 않는다", () => {
     expect(operation.operationId).toBe("markSupplierDidNotShip");
-    expect(operation.requestBody).toBeUndefined();
+    expect(operation.requestBody).toEqual({ required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/SupplierDidNotShipDeduction" } } } });
     expect(operation["x-state-transitions"].map((row: { id: string; from: string; to: string }) => [row.id, row.from, row.to])).toEqual(["TRN-ORD-60", "TRN-ORD-62"].map(id => [id, transitions.get(id)!.from, transitions.get(id)!.to]));
     for (const row of operation["x-state-transitions"]) expect(row.from).toBe(row.to);
     expect(contract.supplierDidNotShip).toMatchObject({ operation: "markSupplierDidNotShip", oncePerOrder: true, undo: "없음", checkOrder: ["authorization", "replay", "reason_409", "revision_412"], unchanged: ["fulfillmentState", "maskAt", "recipient"] });
@@ -398,7 +401,10 @@ describe("⑤ 받은 파일의 물음 하나", () => {
       expect(planned.feedback.includes(notice)).toBe(row.supplierNotice !== false);
       if (row.evidence === returnOnly) expect(planned.condition).toContain("반품이나 교환이 들어옴");
     }
-    for (const text of [rule.planningNote, contract.judgement.planningNote, guide.slice(guide.indexOf("### 받은 파일의 물음"))]) expect(text).toContain("개발 총괄 확인, 다음 기획 문서 PR에서 문서를 고침");
+    // 기획 문서가 같은 조건을 적었으므로 계약이 더 적었다고 말하지 않는다.
+    expect(transitions.get("TRN-ORD-61")!.effects).toContain("조건에 맞으면 TRN-ORD-53, 맞지 않으면(반품·교환만 있음) 끝내지 않고 공급처에 알리지 않으며");
+    expect([rule.planningNote, contract.judgement.planningNote]).toEqual(["TRN-ORD-61과 TRN-PO-17의 결과에 적힌 조건과 같다.", "TRN-ORD-51에 적힌 '보냈으면 조건에 맞을 때 TRN-ORD-53·54'와 같다."]);
+    for (const text of [guide, JSON.stringify(api)]) expect(text).not.toContain("다음 기획 문서 PR에서 문서를 고침");
     expect(rule.counted).toContain("반품·교환만 들어온 주문도 센다");
     expect(schemas.Batch.properties.manualHandoff.properties.marketplaceShippedOrderCount.description).toContain("반품이나 교환만 들어온 주문도 센다");
     const asking = guide.slice(guide.indexOf("### 받은 파일의 물음"));

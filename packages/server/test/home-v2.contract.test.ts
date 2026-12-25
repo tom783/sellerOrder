@@ -120,12 +120,12 @@ describe("지금 웹이 새 값을 읽는 방법 (API.md §21 표)", () => {
 });
 
 describe("배지 재료 (R371)", () => {
-  it("종류 21개가 확정된 배지 이름과 1대1이고 순서가 기획 표와 같다", () => {
+  it("종류 22개가 확정된 배지 이름과 1대1이고 순서가 기획 표와 같다", () => {
     const badges = contract.badges as { kind: string; order: number; label: string }[];
     expect(badges.map(row => row.kind)).toEqual(schemas.HomeTaskBadgeKind.enum);
     // COPY "배지 이름"(기획 R371)을 옮겨 적은 값이다.
     expect(badges.map(row => row.label)).toEqual(["품절", "취소 차단", "취소 확인", "반품 확인", "교환 확인", "연결 필요", "연결 확인", "공급처 없음", "발주 시각 없음", "품목명 없음", "상품 코드 없음",
-      "거래처 상품 연결 끊김", "거래처 상품 바뀜", "안전재고 부족", "재고 불일치", "재고 확인", "송장 확인", "송장 입력", "송장 반영 확인", "발주서 빈칸", "공급처 응답 없음"]);
+      "거래처 상품 연결 끊김", "거래처 상품 바뀜", "안전재고 부족", "재고 불일치", "재고 확인", "송장 확인", "송장 입력", "송장 반영 확인", "발송 확인", "발주서 빈칸", "공급처 응답 없음"]);
     expect(badges.map(row => row.order)).toEqual([...badges.map(row => row.order)].sort((a, b) => a - b));
     for (const row of badges) expect(guide, row.label).toContain(`| \`${row.kind}\` |`);
   });
@@ -140,14 +140,14 @@ describe("배지 재료 (R371)", () => {
     };
     const rows: S["HomeTaskRow"][] = (schemas.HomeTaskBadgeKind.enum as S["HomeTaskBadgeKind"][]).map(kind => {
       const claimType = (contract.badges as { kind: string; claimType?: S["HomeTaskClaim"]["type"] }[]).find(row => row.kind === kind)!.claimType;
-      return { ...productRow, group: claimType || kind === "out_of_stock" ? "stock_claim" : kind.startsWith("tracking") || ["order_sheet_blank", "supplier_no_response"].includes(kind) ? "other" : "connection_inventory",
+      return { ...productRow, group: claimType || kind === "out_of_stock" ? "stock_claim" : kind.startsWith("tracking") || ["ship_check", "order_sheet_blank", "supplier_no_response"].includes(kind) ? "other" : "connection_inventory",
         badge: badge(kind, { ...(claimType ? { claim: { type: claimType, shipped: kind !== "cancel_block" } } : {}), ...(kind === "low_stock" ? { recommendedOrderQuantity: null } : {}) }) };
     });
     const low = rows.find(row => row.badge!.kind === "low_stock")!;
     rows.push({ ...low, badge: { ...low.badge!, recommendedOrderQuantity: 12 } }, { ...low, taskCount: 3, badge: { ...low.badge!, multipleKinds: true, recommendedOrderQuantity: 12 } });
     for (const deadline of [time("shipping"), day("shipping"), time("dispatch_schedule"), time("exchange_claim")]) rows.push({ ...productRow, group: "shipping_deadline", urgent: true, badge: badge("tracking_input", { deadline }) });
     for (const row of rows) check("HomeTaskRow", row, true, text(row));
-    expect(new Set(rows.map(text)).size).toBe(21 + 2 + 4);
+    expect(new Set(rows.map(text)).size).toBe(22 + 2 + 4);
     expect(text(low)).toBe("안전재고 부족 · 1건");
     expect(rows.map(text)).toContain("발송 마감 · 2026-12-24");
     check("HomeTaskRow", { ...productRow, badge: null }, true, "재료를 모름");
@@ -182,11 +182,14 @@ describe("배지 재료 (R371)", () => {
     check("HomeTaskRow", row({ ...badge("cancel_block"), claim: { ...claim, shipped: null } }, stock), true, "나갔는지 모름");
   });
   // SERVICE_SPEC "묶음 정하기"와 "줄의 배지" 표를 옮겨 적은 값이다. 재고 셋은 급해지지 않아 발송 마감 임박에 들지 않는다.
-  const stockClaim = ["out_of_stock", "cancel_block", "cancel_check", "return_check", "exchange_check"], other = ["tracking_check", "tracking_input", "tracking_apply_check", "order_sheet_blank", "supplier_no_response"];
+  const stockClaim = ["out_of_stock", "cancel_block", "cancel_check", "return_check", "exchange_check"], other = ["tracking_check", "tracking_input", "tracking_apply_check", "ship_check", "order_sheet_blank", "supplier_no_response"];
   const setup = ["connection_required", "connection_check", "missing_supplier", "missing_order_time", "missing_item_name", "missing_sku", "supply_connection_removed", "supply_product_changed"], inventory = ["low_stock", "stock_discrepancy", "stock_check"];
   const allowed: Record<S["HomeTaskGroup"], string[]> = { stock_claim: stockClaim, pending_dispatch: [], shipping_deadline: [...setup, ...other], connection_inventory: [...setup, ...inventory], other };
   const claimTypes: Partial<Record<S["HomeTaskBadgeKind"], S["HomeTaskClaim"]["type"]>> = { cancel_block: "cancel", cancel_check: "cancel", return_check: "return", exchange_check: "exchange" };
   const claimOf = (kind: S["HomeTaskBadgeKind"]) => claimTypes[kind] ? { claim: { type: claimTypes[kind], shipped: kind === "cancel_block" ? false : true } } : {};
+  // 발송 확인은 배지와 함께 상세가 있어야 한다. 그 밖의 조건은 ship-check.contract.test.ts가 본다.
+  const shipCheck = (deadline: S["HomeTaskDeadline"] | null): Partial<S["HomeTask"]> => ({ taskKind: "ship_check", processingAction: "ship_check", deadline: deadline ?? time("shipping"),
+    detail: { orderNumber: "1", shipCheck: { stage: "asking", reason: "tracking_only", tracking: { carrierCode: null, trackingNumber: "1" }, marketplaceState: "PAID", marketplaceCheckedAt: at, shippingDeadline: null, orderRevision: 1 } } });
   it("묶음마다 드는 배지만 표시줄과 할 일에 같게 받는다", () => {
     expect(Object.keys(allowed).sort()).toEqual([...schemas.HomeTaskGroup.enum].sort());
     expect([...stockClaim, ...setup, ...inventory, ...other].sort()).toEqual([...schemas.HomeTaskBadgeKind.enum].sort());
@@ -195,7 +198,7 @@ describe("배지 재료 (R371)", () => {
       for (const kind of schemas.HomeTaskBadgeKind.enum as S["HomeTaskBadgeKind"][]) {
         const ok = kinds.includes(kind), claim = claimOf(kind);
         check("HomeTaskRow", { ...productRow, group, urgent, badge: { ...badge(kind, { deadline }), ...claim, ...(kind === "low_stock" ? { recommendedOrderQuantity: null } : {}) } }, ok, `줄 ${group} ${kind}`);
-        check("HomeTask", { ...base, group, urgent, ...(urgent ? { state: "긴급" } : {}), dueAt: at, category: "claim" in claim ? "클레임" : "발주·상품", badgeKind: kind, ...claim }, ok, `할 일 ${group} ${kind}`);
+        check("HomeTask", { ...base, group, urgent, ...(urgent ? { state: "긴급" } : {}), dueAt: at, category: "claim" in claim ? "클레임" : "발주·상품", badgeKind: kind, ...claim, ...(kind === "ship_check" ? shipCheck(deadline) : {}) }, ok, `할 일 ${group} ${kind}`);
       }
       for (const [name, value] of [["HomeTaskRow", { ...productRow, group, urgent, badge: null }], ["HomeTask", { ...base, group, urgent, badgeKind: null }]] as Example[]) check(name, value, group !== "pending_dispatch", `${name} ${group} 모름`);
     }
@@ -397,7 +400,7 @@ describe("상품과 연결되지 않은 주문의 클레임 (R376)", () => {
     check("HomeTask", connection);
     check("HomeTask", { ...connection, detail: { waitingOrderCount: null, earliestShippingDeadline: null } });
     check("HomeTask", { ...connection, detail: { waitingOrderCount: 2, earliestShippingDeadline: day("shipping").when } });
-    expect(contract.waitingOrders).toEqual({ decision: "R376", excludes: ["open_cancel", "return_original", "exchange_original"], includes: ["exchange_replacement"], zeroKeepsRow: true });
+    expect(contract.waitingOrders).toEqual({ decision: "R376", excludes: ["open_cancel", "return_original", "exchange_original", "ship_check_unanswered"], includes: ["exchange_replacement"], zeroKeepsRow: true });
   });
 });
 
@@ -409,18 +412,18 @@ describe("이번 발주에서 빠진 주문 (R381)", () => {
   const excluded = (items: Row[], omittedOrderCount = 0): S["HomeExcludedOrders"] => ({ state: "known", orderCount: items.reduce((sum, row) => sum + row.orderCount, omittedOrderCount), items, omittedOrderCount });
   const unknown: S["HomeExcludedOrders"] = { state: "uncollected", orderCount: null, items: null, omittedOrderCount: null };
   const reasons = contract.excludedOrders.reasons as { reason: Row["reason"]; order: number; ended: boolean; label: string }[];
-  it("문구 열한 개를 계약 값만으로 가르고 순서가 기획과 같다", () => {
+  it("문구 열세 개를 계약 값만으로 가르고 순서가 기획과 같다", () => {
     expect(reasons.map(row => row.reason)).toEqual(schemas.HomeExcludedReason.enum);
-    expect(reasons.map(row => row.order)).toEqual([1, 2, 3, 3, 4, 5, 6, 7, 8, 9, 10]);
-    // 기획 PR #284(690c3ef) COPY "빠진 까닭"을 옮겨 적은 값이다.
-    expect(reasons.map(row => row.label)).toEqual(["판매처에서 취소되어 보내지 않음", "판매처에서 이미 발송되어 보내지 않음", "취소 요청이 있어 보내지 않음", "교환을 확인해야 해서 보내지 않음", "상품 연결이 안 되어 보내지 않음",
+    expect(reasons.map(row => row.order)).toEqual([1, 2, 3, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    // 기획 PR #284(690c3ef)와 #304의 COPY "빠진 까닭"을 옮겨 적은 값이다.
+    expect(reasons.map(row => row.label)).toEqual(["판매처에서 취소되어 보내지 않음", "판매처에서 이미 발송되어 보내지 않음", "취소 요청이 있어 보내지 않음", "교환을 확인해야 해서 보내지 않음", "이미 보냈는지 확인해야 해서 보내지 않음", "받는 사람 정보를 가져오지 못해 보내지 않음", "상품 연결이 안 되어 보내지 않음",
       "공급처가 정해지지 않아 보내지 않음", "거래처 상품 연결이 끊겨 보내지 않음", "거래처 상품이 바뀌어 보내지 않음", "거래처 상품이 품절이라 보내지 않음", "양식 필수 칸 비어 있음: {칸 이름}", "판매처에서 확인하지 못해 보내지 않음"]);
     for (const { reason, order, label } of reasons) expect(guide, reason).toContain(`| ${order} | \`${reason}\` | ${label} |`);
     // 합성 문구 함수. 줄의 값만 받는다. 실제 화면 구현이 아니다.
     const text = (row: Row) => reasons.find(item => item.reason === row.reason)!.label.replace("{칸 이름}", row.missingColumnNames?.join(", ") ?? "");
     const rows = reasons.map<Row>(({ reason, ended }) => ({ ...held, reason, ...(ended ? { taskState: "none", taskId: null } : {}), ...(reason === "template_required_empty" ? { missingColumnNames: ["받는분우편번호"] } : {}) }));
     for (const row of rows) check("HomeExcludedOrderRow", row, true, text(row));
-    expect(new Set(rows.map(text)).size).toBe(11);
+    expect(new Set(rows.map(text)).size).toBe(13);
     expect(rows.map(text)).toContain("양식 필수 칸 비어 있음: 받는분우편번호");
   });
   it("필드 없음·확인 못 함·0건·있음을 가르고 발주 요약 전체에 하나를 둔다", () => {
@@ -476,8 +479,8 @@ describe("이번 발주에서 빠진 주문 (R381)", () => {
     expect(reasons.filter(row => row.ended).map(row => row.reason)).toEqual(["marketplace_canceled", "marketplace_shipped"]);
     for (const row of reasons) expect(guide.split("\n").find(line => line.includes(`| \`${row.reason}\` | ${row.label}`))).toContain(row.ended ? "끝난 것을 확인한 날(한국 날짜)에만" : row.reason === "recheck_failed" ? "재조회에 성공했거나 그 주문이 든 발주가 나갈 때까지" : "풀릴 때까지");
     expect(contract.excludedOrders.ended).toContain("끝난 것을 확인한 날(한국 날짜)에만"); expect(contract.excludedOrders.recheckFailed).toContain("다음 발주로 옮겨진 것만으로는 빼지 않는다");
-    // 기존 발주서 줄의 까닭은 그대로다.
-    expect(schemas.BatchLine.properties.exclusionReason.anyOf[0].enum).toEqual(["CLAIM_OPEN", "ORDER_CANCELED", "MAPPING_INCOMPLETE", "PREFLIGHT_FAILED", "EXCHANGE_DUPLICATE_SUSPECTED", "TEMPLATE_REQUIRED_EMPTY"]);
+    // 기존 발주서 줄의 까닭은 그대로다. 뒤의 둘은 T277-276이 더했다.
+    expect(schemas.BatchLine.properties.exclusionReason.anyOf[0].enum).toEqual(["CLAIM_OPEN", "ORDER_CANCELED", "MAPPING_INCOMPLETE", "PREFLIGHT_FAILED", "EXCHANGE_DUPLICATE_SUSPECTED", "TEMPLATE_REQUIRED_EMPTY", "SHIP_CHECK_REQUIRED", "RECIPIENT_UNAVAILABLE"]);
   });
 });
 
