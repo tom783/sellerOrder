@@ -1,0 +1,49 @@
+"use client";
+import "./task-detail.css";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { MenuIcon } from "../menu-icon.tsx";
+import type { MenuId } from "../navigation.ts";
+import { ProductPhoto } from "../product-index.tsx";
+
+/** 할 일 상세의 뼈대(design/blocks/task-detail.md). 종류별 내용은 task-kinds.tsx에서 끼운다. */
+export function TaskHead({ name, photo }: { name: string; photo?: string | null }) {
+  return <div className="task-head">{photo && <ProductPhoto url={photo} detail />}<h1 tabIndex={-1}>{name}</h1></div>;
+}
+/** 까닭 글. 색은 종류가 아니라 먼저 확인할 일에 드는지로 정한다. */
+export function TaskReason({ urgent, icon, children }: { urgent: boolean; icon: MenuId | "clock"; children: ReactNode }) {
+  return <p className="task-reason" data-urgent={urgent || undefined}><MenuIcon name={icon} /><span>{children}</span></p>;
+}
+/** 정보 줄. false인 줄은 보이지 않는다. */
+export function TaskRows({ rows }: { rows: ([label: string, value: string] | false)[] }) {
+  return <dl className="task-rows">{rows.map(row => row && <div key={row[0]}><dt>{row[0]}</dt><dd>{row[1]}</dd></div>)}</dl>;
+}
+/** 버튼 자리. 제자리에 있다가 칸 아래로 밀려 안 보일 때만 위에 선을 두고 칸 아래에 붙는다. */
+export function TaskActions({ children }: { children: ReactNode }) {
+  const end = useRef<HTMLSpanElement>(null);
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    // 버튼 자리의 원래 끝이 아래로 벗어나 있는 동안이 붙어 있는 동안이다.
+    const observer = new IntersectionObserver(([entry]) => setStuck(!entry!.isIntersecting && entry!.boundingClientRect.top > entry!.rootBounds!.top), { root: end.current!.closest(".work-area") });
+    observer.observe(end.current!);
+    return () => observer.disconnect();
+  }, []);
+  return <><div className="task-actions" data-stuck={stuck || undefined}>{children}</div><span ref={end} className="task-actions-end" /></>;
+}
+
+export type FoldItem = { id: string; name: string; due: { at: string; label: string } | null; body: ReactNode };
+/** 한 상품에 할 일이 여럿일 때. 첫 건을 펼치고, 접힌 줄을 누르면 그 줄이 펼쳐지고 펼쳐 있던 줄이 접힌다. */
+export function TaskFolds({ items }: { items: FoldItem[] }) {
+  const id = useId();
+  const [picked, setPicked] = useState<string | null>();
+  // 펼친 할 일이 없어지면 다시 가장 급한 하나를 펼친다.
+  const open = picked === null || items.some(item => item.id === picked) ? picked : items[0]!.id;
+  return <div className="task-folds">{items.map((item, index) => {
+    const expanded = item.id === open, body = `${id}-${index}`;
+    return <section key={item.id} className="task-fold" data-open={expanded || undefined}>
+      <h2><button type="button" aria-expanded={expanded} aria-controls={expanded ? body : undefined} onClick={() => setPicked(expanded ? null : item.id)}>
+        <span className="task-fold-name">{item.name}<MenuIcon name="chevron" /></span>{item.due && <time dateTime={item.due.at}>{item.due.label}</time>}
+      </button></h2>
+      {expanded && <div id={body} className="task-fold-body">{item.body}</div>}
+    </section>;
+  })}</div>;
+}

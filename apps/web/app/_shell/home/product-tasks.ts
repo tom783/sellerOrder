@@ -1,0 +1,78 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { z } from "zod";
+import { ReadFailure, homeCoverage, observation, readApi } from "../api.ts";
+import { homeTaskSchema, sameHomeSnapshot, type HomeSummary } from "../home-api.ts";
+import { useWorkData } from "../work-data.tsx";
+import { byBadgeOrder } from "./task-format.ts";
+
+const { group, taskKind, products, urgent, dueAt, reason } = homeTaskSchema.shape;
+/** 이 화면이 아직 모르는 종류. 버리지 않고 이름과 까닭만 받아 "아직 만들지 않은 종류"로 보인다. */
+const newerTask = z.object({ id: z.string().min(1), group: z.string().min(1).optional(), taskKind: z.string().min(1).optional(),
+  category: z.string().min(1), products, urgent, dueAt, reason })
+  .refine(value => !group.safeParse(value.group).success || !taskKind.safeParse(value.taskKind).success)
+  .transform(value => ({ ...value, newer: true as const }));
+export type DetailTask = {
+  id: string; group?: string; taskKind?: string; category: string; products: z.infer<typeof products>; urgent: boolean; dueAt: string | null; reason: string;
+  dispatchAttention?: unknown; recommendedOrderQuantity?: number | null; newer?: true;
+};
+const taskPageSchema = z.object({ snapshot: z.string().min(1), asOf: z.iso.datetime(), nextCursor: z.string().min(1).nullable(), hasMore: z.boolean(), coverage: homeCoverage,
+  items: z.array(z.union([homeTaskSchema, newerTask])).max(100), filter: z.literal("all"), scope: z.literal("all"), total: observation })
+  .refine(value => value.hasMore === (value.nextCursor !== null));
+
+/** 한 번에 확인한 할 일 전체. complete가 아니면 못 읽은 할 일이 더 있을 수 있다. */
+export type TaskCheck = { asOf: string; complete: boolean; items: DetailTask[] };
+/** 계약에 상품으로 거르는 조건이 없어 같은 snapshot의 할 일을 끝까지 읽는다. */
+export async function readTasks(home: { snapshot: string; asOf: string }, signal: AbortSignal): Promise<TaskCheck> {
+  const items = new Map<string, DetailTask>(), cursors = new Set<string>();
+  let cursor: string | null = null, complete = true, total: number | null;
+  do {
+    const query = new URLSearchParams({ scope: "all", homeSnapshot: home.snapshot });
+    if (cursor) query.set("cursor", cursor);
+    const page: z.infer<typeof taskPageSchema> = await readApi(`/v1/home/tasks?${query}`, taskPageSchema, signal);
+    if (!sameHomeSnapshot(page, home) || page.nextCursor && cursors.has(page.nextCursor)) throw new ReadFailure("할 일의 조회 기준을 확인하지 못했습니다.", true);
+    for (const task of page.items) items.set(task.id, task);
+    complete &&= page.coverage === "complete";
+    total = page.total.value;
+    cursor = page.nextCursor;
+    if (cursor) cursors.add(cursor);
+  } while (cursor);
+  return { asOf: home.asOf, complete: complete && total === items.size, items: [...items.values()] };
+}
+/** 상품 하나의 할 일을 배지와 같은 순서로 고른다. 보낼 발주는 발주서의 줄이라 상품 상세에 넣지 않는다(DEC-046). */
+export const tasksOf = (check: TaskCheck, productId: string) => check.items
+  .filter(task => task.group !== "pending_dispatch" && task.products.some(product => product.productId === productId)).sort(byBadgeOrder);
+
+/** 이번 홈 요약과 같은 기준으로 읽은 할 일. */
+function useTaskCheck() {
+  const { home } = useWorkData();
+  const data = home.state.status === "ready" ? home.state.data : null, reload = home.retry;
+  const [result, setResult] = useState<{ home: HomeSummary; check: TaskCheck | null } | null>(null);
+  const restarted = useRef(false);
+  useEffect(() => {
+    if (!data) return;
+    const controller = new AbortController();
+    readTasks(data, controller.signal).then(check => { restarted.current = false; setResult({ home: data, check }); }).catch(error => {
+      if (controller.signal.aborted) return;
+      // 목록 기준이 만료됐으면 홈부터 한 번만 다시 읽는다.
+      if (error instanceof ReadFailure && error.restartList && !restarted.current) { restarted.current = true; reload(); }
+      else setResult({ home: data, check: null });
+    });
+    return () => controller.abort();
+  }, [data, reload]);
+  const current = result && result.home === data ? result : null;
+  return { check: current?.check ?? null, failed: home.state.status === "error" || current?.check === null, retry: reload };
+}
+
+/**
+ * 고른 상품에 보일 할 일. 새로 읽지 못하면 같은 상품의 마지막 내용을 남긴다.
+ * fresh일 때만 처리할 수 있고, failed는 마지막으로 읽기에 실패한 뒤 아직 다시 확인하지 못했다는 뜻이다.
+ */
+export function useProductTasks(productId: string) {
+  const { check, failed, retry } = useTaskCheck();
+  const [shown, setShown] = useState<{ productId: string; check: TaskCheck | null; failed: boolean }>({ productId, check, failed });
+  const last = shown.productId === productId ? shown : { productId, check: null, failed: false };
+  const next = check ? { productId, check, failed: false } : failed && !last.failed ? { ...last, failed: true } : last;
+  if (next.check !== shown.check || next.failed !== shown.failed || next.productId !== shown.productId) setShown(next);
+  return { check: next.check, failed: next.failed, fresh: check !== null, busy: !check && !failed, retry };
+}

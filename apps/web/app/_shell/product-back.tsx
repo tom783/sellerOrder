@@ -26,4 +26,36 @@ export function useNarrowListScroll(pathname: string) {
     shown.current = list;
     window.scrollTo(0, list ? position.current : 0);
   }, [list]);
+  useNarrowFocus(pathname);
+}
+
+const hidden = (element: Element | null) => !element?.getClientRects().length;
+/** 좁은 폭에서는 목록과 상세 가운데 하나만 보여 누른 줄이나 돌아가기 줄이 사라진다. 상세를 열면 그 제목으로, 돌아오면 눌렀던 줄로 초점을 옮긴다. */
+function useNarrowFocus(pathname: string) {
+  const before = useRef(pathname);
+  useEffect(() => {
+    const from = before.current;
+    before.current = pathname;
+    if (from === pathname) return;
+    const list = document.querySelector(".work-list"), detail = document.querySelector(".work-area");
+    const opened = from === "/products" && hidden(list);
+    if (!opened && !(pathname === "/products" && from.startsWith("/products/") && hidden(detail))) return;
+    /** 찾던 곳이 나타났거나 사용자가 먼저 초점을 옮겼으면 끝난다. */
+    const settle = () => {
+      const active = document.activeElement;
+      if (active && active !== document.body && !hidden(active)) return true;
+      const target = opened ? detail?.querySelector<HTMLElement>("h1")
+        : [...list?.querySelectorAll<HTMLAnchorElement>("a.product-index-row") ?? []].find(row => new URL(row.href).pathname === from.split("/", 3).join("/"));
+      if (!target) return false;
+      if (opened) target.tabIndex = -1;
+      target.focus({ preventScroll: true });
+      const { top, bottom } = target.getBoundingClientRect();
+      if (bottom <= 0 || top >= window.innerHeight) target.scrollIntoView({ block: "center" });
+      return true;
+    };
+    if (settle()) return;
+    const observer = new MutationObserver(() => { if (settle()) observer.disconnect(); });
+    observer.observe((opened ? detail : list) ?? document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [pathname]);
 }

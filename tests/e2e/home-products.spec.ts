@@ -63,6 +63,7 @@ test("홈 검색은 선택 상품과 독립이며 풀기·제품 화면 전환�
   await page.locator(".product-index-row").first().click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(products[1]!.name);
   await page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: "상품", exact: true }).click();
+  await expect(page).toHaveURL(url => url.pathname === "/products"); // 홈의 줄을 누르지 않게 화면이 바뀐 뒤에 누른다.
   await expect(search).toHaveValue("사과");
   await expect(page.locator(".product-index-row")).toHaveCount(2);
   await page.locator(".product-index-row").first().click();

@@ -20,7 +20,7 @@
     "task-detail": {
       "figma": { "component": null, "node": "1051:50157" },
       "variants": { "상태": ["기본", "고르는 중", "입력 전", "입력함", "입력 오류", "누른 동안", "알림", "처리한 뒤", "할 일 여럿", "가리킴", "초점", "누름", "비활성"] },
-      "code": null
+      "code": "apps/web/app/_shell/home/task-detail.tsx"
     }
   }
 }

@@ -161,7 +161,8 @@ test("옛 검색 주소는 홈으로 이어지고 검색어는 홈 검색 칸에
   // 주문번호·수취인 검색은 둘 다 들어오기 전이라 홈에서 주문을 찾지 않는다.
   expect(reads.some(url => url.pathname === "/v1/orders")).toBe(false);
   const kept = async (query: string) => {
-    expect(referrers.every(value => value === undefined)).toBe(true);
+    // 보내자마자 취소한 요청은 브라우저가 빈 referer로 알린다. 주소가 담긴 referer만 없으면 된다.
+    expect(referrers.filter(Boolean)).toEqual([]);
     expect(await page.evaluate(() => ({ local: localStorage.length, session: sessionStorage.length }))).toEqual({ local: 0, session: 0 });
     expect(await page.evaluate(() => decodeURIComponent(JSON.stringify(history.state)))).not.toContain(query);
     expect(new URL(page.url()).searchParams.has("q")).toBe(false);

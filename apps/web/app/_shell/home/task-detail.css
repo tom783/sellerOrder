@@ -1,0 +1,58 @@
+/* 할 일 상세의 뼈대. 치수의 원본은 design/blocks/task-detail.md이고, px로 적은 값은 그 문서에도 토큰이 없는 값이다. */
+.task-head { display: flex; align-items: center; gap: var(--space-stack); margin-top: var(--space-stack); }
+.task-head h1 { margin: 0; }
+.task-reason { display: flex; align-items: flex-start; gap: var(--space-related); min-height: 24px; margin-top: var(--space-stack); padding-block: calc((24px - var(--typography-item-line-height)) / 2); color: var(--color-status-caution-fg); font-size: var(--typography-item-font-size); font-weight: var(--typography-item-font-weight); line-height: var(--typography-item-line-height); }
+.task-reason[data-urgent] { color: var(--color-status-urgent-fg); }
+/* 두 줄이면 아이콘은 첫 줄에 맞춘다. */
+.task-reason .menu-icon { flex-basis: var(--size-icon-sm); width: var(--size-icon-sm); height: var(--size-icon-sm); margin-top: calc((var(--typography-item-line-height) - var(--size-icon-sm)) / 2); }
+.task-rows { margin: var(--space-group-detail) 0 0; }
+.task-rows > div { display: flex; align-items: center; gap: var(--space-stack); min-height: var(--size-row-detail); padding-block: var(--space-related); border-bottom: var(--border-width-default) solid var(--border-color-subtle); }
+.task-rows dt { flex: 0 0 124px; color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
+.task-rows dd { min-width: 0; margin: 0; color: var(--color-text-primary); font-size: var(--typography-item-strong-font-size); font-weight: var(--typography-item-strong-font-weight); line-height: var(--typography-item-strong-line-height); }
+/* 붙는 기준은 상세 칸의 안쪽 여백 안이라, 여백만큼 내려야 칸의 아래 끝에 붙는다. */
+.task-actions { position: sticky; bottom: calc(-1 * var(--space-page)); display: flex; flex-wrap: wrap; gap: var(--space-related); margin-top: var(--space-group-detail); background: var(--color-bg-surface); }
+.task-actions .primary-action { margin-top: 0; }
+.task-actions[data-stuck] { border-top: var(--border-width-default) solid var(--border-color-subtle); padding-block: var(--space-stack); }
+.task-actions-end { display: block; height: 1px; margin-top: -1px; }
+.task-links { margin-top: var(--space-group-detail); }
+.task-links .product-sections { margin-bottom: 0; }
+
+.task-recheck { margin-top: var(--space-group); }
+.task-recheck p, .task-checking { color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
+.task-checking { margin-top: var(--space-stack); }
+.task-recheck button { border-color: transparent; background-clip: border-box; }
+.task-recheck [aria-disabled] { background: var(--color-action-disabled-bg); color: var(--color-action-disabled-fg); cursor: wait; }
+.task-recheck + .task-single, .task-recheck + .task-folds { margin-top: var(--space-group-detail); }
+/* 확인 시각을 따로 말하는 동안에는 오른쪽 위의 확인 시각과 겹치지 않게 한다. */
+.work-content:has(.task-recheck[data-stale]) > .home-as-of { display: none; }
+.work-content:has(.task-recheck[data-stale]) > .home-product-detail { margin-top: 0; }
+
+.task-folds { margin-top: var(--space-group-detail); }
+.task-fold + .task-fold { margin-top: var(--space-tight); }
+.task-fold:not([data-open]) { border-bottom: var(--border-width-default) solid var(--border-color-subtle); }
+.task-fold[data-open] { padding: calc(var(--space-stack) - var(--border-width-default)) calc(var(--space-group-detail) - var(--border-width-default)) calc(var(--space-group-detail) - var(--border-width-default)); border: var(--border-width-default) solid var(--border-color-subtle); border-radius: var(--radius-control); }
+.task-fold h2 { margin: 0; }
+.task-fold h2 button { display: flex; align-items: center; gap: var(--space-stack); width: 100%; min-height: calc(var(--size-row-detail) - var(--border-width-default)); padding: 0; border: 0; background: transparent; color: var(--color-text-primary); font-size: var(--typography-item-strong-font-size); font-weight: var(--typography-item-strong-font-weight); line-height: var(--typography-item-strong-line-height); text-align: left; }
+.task-fold[data-open] h2 button { min-height: var(--size-control-text-button); }
+.task-fold-name { min-width: 0; }
+.task-fold-name .menu-icon { display: inline-block; margin-left: var(--space-tight); vertical-align: text-bottom; width: var(--size-icon-sm); height: var(--size-icon-sm); background: var(--color-icon-default); }
+.task-fold[data-open] .menu-icon-chevron { transform: rotate(180deg); }
+.task-fold time { margin-left: auto; flex-shrink: 0; color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
+.task-fold-body .task-rows { margin-top: var(--space-stack); }
+.task-fold-body .task-actions { margin-top: var(--space-group); }
+
+@media (width < 960px) {
+  .task-head { gap: var(--space-related); }
+  .task-rows { margin-top: var(--space-stack); }
+  .task-rows > div { justify-content: space-between; gap: var(--space-related); min-height: var(--size-row-detail-mobile); }
+  .task-rows dt { flex: 0 0 auto; }
+  .task-rows dd { text-align: right; }
+  .task-actions { bottom: 0; flex-direction: column; flex-wrap: nowrap; }
+  .task-actions > * { justify-content: center; width: 100%; min-height: var(--size-control-button-mobile); }
+  .task-recheck button { justify-content: center; width: 100%; min-height: var(--size-control-button-mobile); }
+  .task-folds { margin-top: var(--space-stack); }
+  .task-fold[data-open] { padding: calc(var(--space-tight) - var(--border-width-default)) calc(var(--space-row-inner) - var(--border-width-default)) calc(var(--space-box-inner) - var(--border-width-default)); }
+  .task-fold[data-open] h2 button { min-height: var(--size-control-touch-min); }
+  .task-fold-body .task-reason, .task-fold-body .task-rows { margin-top: var(--space-related); }
+  .task-fold-body .task-actions { position: static; }
+}
