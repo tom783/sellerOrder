@@ -20,7 +20,7 @@ export function HomeDetail() {
     {ready && <p className="as-of home-as-of">응답 기준 <time dateTime={ready.asOf}>{new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(ready.asOf))}</time></p>}
     {productId ? <ProductPanel productId={productId} />
       : homeFilter === "today_dispatch" ? ready && <DispatchSummary />
-        : homeFilter ? ready && <RelatedTasks />
+        : homeFilter && home.state.status !== "error" ? ready && <RelatedTasks />
           : <><ConnectionStatus />{unrelated ? ready && <RelatedTasks /> : <ProductSales />}</>}
   </DetailSheet>;
 }

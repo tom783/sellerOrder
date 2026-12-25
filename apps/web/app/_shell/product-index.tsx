@@ -4,7 +4,6 @@ import { useEffect, useRef, type ReactNode } from "react";
 import type { HomeFilter, IndexPage, IndexProduct, ReadFailure } from "./api.ts";
 import { ReadStatus } from "./read-status.tsx";
 import type { ReadState } from "./use-api-read.ts";
-import { homeFilters } from "./home-api.ts";
 import { ProductSearch } from "./product-search.tsx";
 import { RevenueSummary, periodLabel, observationLabel } from "./read-format.tsx";
 
@@ -38,9 +37,11 @@ export type ProductIndexProps = {
   productHref: (id: string) => string; onSearch: (value: string) => void; onRetry: () => void;
   onLoadMore: () => void; pageStatus: { loading: boolean; error?: ReadFailure };
   onConnections: (snapshot: string) => void; notice: string;
-  homeFilter?: HomeFilter | null; onClearFilter?: () => void; onUnrelated?: () => void;
+  homeFilter?: HomeFilter | null; onUnrelated?: () => void;
   /** 홈은 검색 칸이 홈 위쪽에도 있어 자기 검색 칸을 넘긴다. */
   search?: ReactNode;
+  /** 검색에 맞는 것이 없을 때 홈이 대신 보이는 안내. */
+  emptySearch?: (incomplete: boolean) => ReactNode;
 };
 export const productFrame = (props: ProductIndexProps) => ({ label: "상품 목록", title: "상품", search: props.search ?? <ProductSearch onSearch={props.onSearch} /> });
 export function ProductIndex(props: ProductIndexProps) {
@@ -59,7 +60,6 @@ export function ProductIndexContent(props: ProductIndexProps) {
       {props.state.data.workSort && items.every(item => item.workSortRevenue) ? <p>정렬 30일 · {periodLabel(props.state.data.workSort.period)}</p> : <p>작업 우선 정렬 정보 미지원</p>}
       {items[0] && <p>표시 기간 · {periodLabel(items[0].revenue.period)}</p>}
     </div>}
-    {props.homeFilter && <div className="home-filter-bar" role="status"><strong>{homeFilters.find(filter => filter.value === props.homeFilter)?.label}</strong>{props.state.status === "ready" && props.state.data.homeSelection && <span>{props.state.data.homeSelection.total.state === "known" ? `${props.state.data.homeSelection.total.value}개 상품` : "상품 수 확인 중"}</span>}<button type="button" onClick={props.onClearFilter}>풀기</button></div>}
     {props.notice && <p role="status">{props.notice}</p>}
     <div className="product-results" ref={scroll} tabIndex={0} aria-label="상품 목록 스크롤" onScroll={() => { if (scroll.current && props.visible) positions.current.set(`${props.query}|${props.homeFilter ?? ""}`, scroll.current.scrollTop); }}>
       {props.homeFilter && props.homeFilter !== "today_dispatch" && props.state.status === "ready" && props.state.data.homeSelection?.unrelatedTodos && (() => {
@@ -69,7 +69,7 @@ export function ProductIndexContent(props: ProductIndexProps) {
       {props.state.status === "loading" && <ReadStatus label="상품 목록" />}
       {props.state.status === "error" && <ReadStatus label="상품 목록" error={props.state.error} onRetry={props.onRetry} />}
       {props.state.status === "ready" && <>
-        {items.length === 0 ? <p className="index-empty" role="status">{props.query ? "검색한 상품이 없습니다." : "등록된 상품이 없습니다."}</p> : <ul aria-label="상품 검색 결과">{items.map(product => <li key={product.id}><ProductIndexRow product={product} selected={product.id === props.selectedId} href={props.productHref(product.id)} /></li>)}</ul>}
+        {items.length === 0 ? props.query && props.emptySearch ? props.emptySearch((props.state.data.homeSelection?.coverage ?? "complete") !== "complete") : <p className="index-empty" role="status">{props.query ? "검색한 상품이 없습니다." : "등록된 상품이 없습니다."}</p> : <ul aria-label="상품 검색 결과">{items.map(product => <li key={product.id}><ProductIndexRow product={product} selected={product.id === props.selectedId} href={props.productHref(product.id)} /></li>)}</ul>}
         {props.state.data.hasMore && <button className="load-more" type="button" disabled={props.pageStatus.loading} onClick={props.onLoadMore}>{props.pageStatus.loading ? "상품 더 불러오는 중" : "상품 더 보기"}</button>}
         {props.pageStatus.error && <ReadStatus label="다음 상품" error={props.pageStatus.error} onRetry={props.pageStatus.error.restartList ? props.onRetry : props.onLoadMore} />}
       </>}

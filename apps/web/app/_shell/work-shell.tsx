@@ -8,17 +8,17 @@ import { ProductIndex, type ProductIndexProps } from "./product-index.tsx";
 import { useProductIndex } from "./use-product-index.ts";
 import { useApiRead } from "./use-api-read.ts";
 import { dashboardSchema, ReadFailure } from "./api.ts";
-import { homeSummarySchema } from "./home-api.ts";
 import { HomeList } from "./home/home-list.tsx";
 import { HomeSearch } from "./home/home-search.tsx";
 import { HomeStateProvider } from "./home/home-state.tsx";
 import { HomeTop } from "./home/home-top.tsx";
 import { useHomeFilter } from "./home/filter-state.ts";
 import { useHomeSelection } from "./home/selection-state.tsx";
+import { useHomeTaskCheck } from "./home/task-check.tsx";
 import { MenuPanel } from "./menu-panel.tsx";
 import { ProductBack, narrowPart, useNarrowListScroll } from "./product-back.tsx";
 import { SearchDraftProvider } from "./search-draft.tsx";
-import { useBusinessName, useUrgent } from "./shell-reads.ts";
+import { useBusinessName, useHomeSummary, useUrgent } from "./shell-reads.ts";
 import { WorkDataContext } from "./work-data.tsx";
 import { WorkMenu } from "./work-menu.tsx";
 
@@ -36,11 +36,12 @@ function WorkFrame({ children }: { children: ReactNode }) {
   const selectedId = route.productId ?? search.get("product");
   const [productQuery, setProductQuery] = useState("");
   const [connectionSnapshot, setConnectionSnapshot] = useState<string>();
-  const { homeFilter, setHomeFilter } = useHomeFilter();
+  const { homeFilter } = useHomeFilter();
   const { selectUnrelated } = useHomeSelection();
   const businessName = useBusinessName();
-  const urgent = useUrgent(!isHome);
-  const home = useApiRead(isHome ? "/v1/home/summary" : null, homeSummarySchema);
+  const { unknownTasks } = useHomeTaskCheck();
+  const urgent = useUrgent(!isHome, unknownTasks);
+  const home = useHomeSummary(isHome);
   const period = new URLSearchParams();
   for (const key of ["from", "to"]) if (search.get(key)) period.set(key, search.get(key)!);
   const dashboard = useApiRead(isHome ? `/v1/dashboard?${period}` : null, dashboardSchema);
@@ -67,7 +68,7 @@ function WorkFrame({ children }: { children: ReactNode }) {
   const productIndex: ProductIndexProps = {
     state: selectionMismatch ? { status: "error", error: new ReadFailure("상품 조건의 조회 기준을 확인하지 못했습니다.", true) } : homeFilter && home.state.status === "error" ? home.state : products.state,
     query: productQuery, selectedId, visible: listVisible, notice: products.notice,
-    homeFilter, onClearFilter: () => setHomeFilter(null), onUnrelated: selectUnrelated,
+    homeFilter, onUnrelated: selectUnrelated,
     onConnections: snapshot => { setConnectionSnapshot(snapshot); router.push(href("/products/mapping"), { scroll: false }); },
     productHref: id => isHome ? workHref("/", params, id) : href(`/products/${encodeURIComponent(id)}`), onSearch: setProductQuery,
     onRetry: homeFilter ? home.retry : products.retry, onLoadMore: products.loadMore, pageStatus: products.pageStatus,

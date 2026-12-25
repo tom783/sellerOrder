@@ -1,22 +1,18 @@
 "use client";
 import "./summary-band.css";
-import type { HomeFilter } from "../api.ts";
-import { homeMetrics } from "../home-api.ts";
+import { homeMetrics, unreadMetrics } from "../home-api.ts";
 import { useWorkData } from "../work-data.tsx";
 import { useHomeFilter } from "./filter-state.ts";
 import { MetricHeader } from "./metric-header.tsx";
 import { useHomeTaskCheck } from "./task-check.tsx";
 
-/** 요약 띠(T277-86). */
+/** 요약 띠. 늘 한 칸이 골라져 있고, 누른 칸으로 가운데 목록과 오른쪽을 함께 거른다. */
 export function SummaryBand() {
-  const { home } = useWorkData();
+  const { home: { state } } = useWorkData();
   const { homeFilter, setHomeFilter } = useHomeFilter();
-  const { unknownTaskSnapshot } = useHomeTaskCheck();
-  const unsupported = home.state.status === "error" && home.state.error.code === "NOT_FOUND";
-  const failedTasks = home.state.status === "ready" && (home.state.data.taskCheckState === "failed" || unknownTaskSnapshot === home.state.data.snapshot);
-  const filters: (HomeFilter | null)[] = [null, "urgent", "today_dispatch", "remaining_todos"];
-  const metrics = home.state.status === "ready" ? homeMetrics(home.state.data).map((metric, index) => failedTasks && index !== 2 ? { ...metric, value: null, status: "error" as const, note: undefined } : metric)
-    : ["전체 할 일", "먼저 확인할 일", "보낼 발주", "남은 할 일"].map((label, index) => ({ label, value: null, unit: index === 2 ? "장" : "건", status: unsupported ? "unsupported" as const : home.state.status === "ready" ? "loading" as const : home.state.status }));
-  return <div className="metric-grid" aria-busy={home.state.status === "loading"}>{metrics.map((metric, index) =>
-    <MetricHeader key={metric.label} {...metric} selected={homeFilter === filters[index]} disabled={home.state.status !== "ready"} onSelect={() => setHomeFilter(homeFilter === filters[index] ? null : filters[index]!)} />)}</div>;
+  const { unknownTasks } = useHomeTaskCheck();
+  const metrics = state.status === "ready" ? homeMetrics(state.data, unknownTasks) : unreadMetrics(state.status === "loading" ? "checking" : "failed");
+  // 할 일 세 칸은 확인하지 못했어도 누를 수 있다. 막으면 보낼 발주를 본 뒤 돌아올 길이 없다(SPEC SCR-01).
+  return <div className="metric-grid" aria-busy={state.status === "loading"}>{metrics.map(({ filter, ...metric }) =>
+    <MetricHeader key={metric.label} {...metric} selected={homeFilter === filter} disabled={filter === "today_dispatch" && metric.status !== "known"} onSelect={() => setHomeFilter(filter)} />)}</div>;
 }

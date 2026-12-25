@@ -57,7 +57,9 @@
   .work-shell { display: block; height: auto; }
   .work-body { padding: 0 var(--space-row-inner) var(--space-row-inner); }
   /* 자리가 모자라면 서비스 이름부터 줄인다. */
-  .work-head { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr); gap: var(--space-tight); height: var(--size-header-mobile); margin-bottom: var(--space-stack); padding-left: var(--space-row-inner); }
+  .work-head { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr); gap: var(--space-tight); height: var(--size-header-mobile); margin-bottom: var(--space-stack); }
+  /* 왼쪽 여백은 이름 칸 안에 둔다. 줄에 두면 가운데 이름이 그 반만큼 오른쪽으로 밀린다. */
+  .work-head .wordmark { padding-left: var(--space-row-inner); }
   .work-main { display: block; }
   .work-main > * + * { margin-top: var(--space-stack); }
   .work-main > .product-back + * { margin-top: 0; }
