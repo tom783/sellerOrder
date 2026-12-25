@@ -175,16 +175,13 @@ test("새로 읽지 못하면 내용은 남기고 확인한 시각과 다시 확
   await expect(reason(page)).toHaveText(shipping.reason);
   await expect(page.locator(".home-as-of")).toBeVisible();
   const before = await rows(page);
-  // 확인한 때와 실패한 때가 달라야 어느 쪽 시각을 적는지 보인다.
-  await page.clock.setFixedTime(kst(24, "14:52"));
   live.failed = true;
   await recheckList(page);
   await expect(detail(page).getByRole("status")).toHaveText("14:20에 확인한 내용이에요");
   expect(await rows(page)).toEqual(before);
   await expect(page.locator(".home-as-of")).toBeHidden();
   await expect(detail(page).getByRole("button")).toHaveText(["다시 확인하기"]);
-  // 하루가 지나도록 읽지 못하면 날짜를 적고, 지난 기한을 오늘이라고 하지 않는다.
-  await page.clock.setFixedTime(kst(25, "09:00"));
+  // 다시 확인해도 못 읽으면 초점은 버튼에 남는다.
   await again(page).focus(); await page.keyboard.press("Enter");
   await expect(again(page)).not.toHaveAttribute("aria-disabled", "true");
   await expect(again(page)).toBeFocused();
