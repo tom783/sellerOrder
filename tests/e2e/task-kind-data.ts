@@ -49,6 +49,11 @@ export const noResponseSeven = task("no-response-7", { ...toss, group: "other", 
   products: beef, affectedCount: 17, reason: "발주 확인 응답을 확인해 주세요.", detail: { supplier: { supplierId: "supplier-6", name: "강원예시식품" } } });
 export const noResponse = task("no-response", { ...noResponseSeven, id: "no-response", products: [{ ...beef[0]!, orderCount: 8 }, { ...beef[1]!, orderCount: 6 }, { ...beef[2]!, orderCount: 3 }] });
 
+/** 발주 시각이 없어 기다리는 주문. 주문 수와 기한은 목록 줄의 supplierTask로 온다. */
+export const timeMissing = task("time-missing", { group: "connection_inventory", taskKind: "dispatch_time_missing", processingAction: "dispatch_time_missing", deadline: null, target: { kind: "supplier", id: "supplier-6", salesSourceId: null, listingIdentity: null },
+  products: beef, affectedCount: 17, reason: "발주 시각을 확인해 주세요." });
+export const timeMissingSupplier = { taskKind: "dispatch_time_missing", supplierId: "supplier-6", supplierName: "강원예시식품", orderCount: 17, scheduledAt: null, earliestDeadline: { precision: "date", date: "2026-12-26", at: null } } satisfies S["HomeTaskRow"]["supplierTask"];
+
 const unrelated = (id: string, readKind: "order.collect" | "claim.read" | "product.list", patch: Partial<Task> = {}) => task(id, { ...toss, category: "연결·실행기", relation: "unrelated", processingAction: "collection_retry", deadline: null, products: [], reason: "수집 지연을 확인해 주세요.",
   target: { kind: "connection", id: "connection-1", salesSourceId: null, listingIdentity: null, scope: { kind: "read", readKind } }, detail: { lastCollectedAt: kst(24, "12:40") }, ...patch });
 export const orderDelay = unrelated("order-delay", "order.collect");

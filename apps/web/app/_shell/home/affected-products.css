@@ -7,3 +7,6 @@
 .affected-products p + p { margin-top: var(--space-tight); color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
 .affected-products strong { flex-shrink: 0; color: var(--color-text-primary); font-size: var(--typography-item-strong-font-size); font-weight: var(--typography-item-strong-font-weight); line-height: var(--typography-item-strong-line-height); }
 .affected-products button { min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--color-text-link); font-size: var(--typography-label-strong-font-size); font-weight: var(--typography-label-strong-font-weight); line-height: var(--typography-label-strong-line-height); text-align: left; }
+
+/* 정보 줄이 하나도 없으면 까닭 글 다음의 간격은 정보 줄이 있을 때와 같다. */
+@media (width < 960px) { .task-reason + .affected-products { margin-top: var(--space-stack); } }

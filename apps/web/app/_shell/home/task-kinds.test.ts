@@ -34,6 +34,8 @@ describe("종류별 상세(T277-252)", () => {
       soldOutTask: "SoldOut", cancelStopped: "CancelBlock", cancelSelfShip: "CancelBlock", cancelUndelivered: "CancelUndelivered", cancelBeforeOrder: "CancelBlock", cancelWaiting: "CancelBlock",
       returnChecked: "ReturnCheck", exchangeChecked: "ReturnCheck", missingSupplier: "MissingSetup", connectionRequired: "ConnectionRequired", trackingInput: "TrackingInput", sheetBlank: "SheetBlank",
       noResponse: "SupplierNoResponse", noResponseSeven: "SupplierNoResponse",
+      // 제목과 주문 수가 목록 줄에만 있어 할 일만으로는 열지 않는다(DispatchTimeMissing).
+      timeMissing: "UnbuiltTask",
     });
     // 발송 마감 묶음에 있어도 제 상세다.
     expect(opens({ ...read(data.trackingInput), group: "shipping_deadline", urgent: true })).toBe("TrackingInput");

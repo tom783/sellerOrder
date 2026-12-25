@@ -25,4 +25,4 @@ export const scenes = {
   "unrelated-partial": { tasks: [], unrelated: [data.orderDelay, data.neverRead], unrelatedCoverage: "partial", path: "/", open: "button.unrelated-tasks" },
 };
 /** 제품 화면에 아직 길이 없는 부품(tests/e2e/task-fields-mount.ts). */
-export const parts = ["tracking", "blank", "connection"];
+export const parts = ["tracking", "blank", "connection", "time-missing", "time-missing-undated"];

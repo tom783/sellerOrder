@@ -16,6 +16,7 @@
 | several | 할 일 셋에서 둘째를 펼침 |
 | unrelated · unrelated-partial | 상품과 무관한 할 일 · 다 확인하지 못함 |
 | part-tracking · part-blank · part-connection | 제품 화면에 아직 길이 없는 부품만 띄운 것(`tests/e2e/task-fields-mount.ts`). part-connection의 "상품 연결하기"는 앱의 길이 있어야 그려져 이 그림에는 없다 |
+| part-time-missing · part-time-missing-undated | 발주 시각이 없어 기다리는 주문(R407): 기한이 있음 · 없음. 목록 줄에서 여는 길이 생길 때까지 부품만 띄웠다 |
 
 - `lint.json`: 장면별 화면 검사 결과.
 
