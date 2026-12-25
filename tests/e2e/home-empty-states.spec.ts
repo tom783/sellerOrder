@@ -15,6 +15,8 @@ const sales = (page: Page) => page.getByRole("region", { name: "상품별 판매
 const cell = (page: Page, name: string) => page.getByRole("button", { name: `${name}로 상품 거르기`, exact: true });
 const title = (page: Page, name: string) => list(page).getByRole("heading", { level: 2, name, exact: true });
 const box = async (page: Page, selector: string) => (await page.locator(selector).boundingBox())!;
+/** 보낼 발주 칸의 가운데 목록을 읽었고 보낼 것이 없다. */
+const noDispatch = (page: Page) => page.getByRole("region", { name: "상품 목록", exact: true }).getByRole("heading", { name: "보낼 발주가 없어요", exact: true });
 const phone = { width: 390, height: 844 };
 /** 없다거나 다 끝났다고 읽히는 말. */
 const nothing = /(할 일이|발주가) 없어요|없습니다|정상 자동 처리|저절로 나가요|(?<!\d)0건|(?<!\d)0장/;
@@ -76,7 +78,7 @@ test.describe("할 일 0건", () => {
 
 test("저절로 연 마지막 할 일이 없어져 0건이 되면 그 상세 대신 판매처 상태와 판매 현황을 보인다", async ({ page }) => {
   const { scene } = await quietApi(page, { items: [timeMissingRow], tasks: [timeMissing], unknownRow: true }); await page.goto("/");
-  await expect(page.locator(".home-product-detail")).toBeVisible(); await expect(page.locator(".home-status")).toHaveCount(0);
+  await expect(page.locator(".home-product-detail .task-reason")).toHaveText("발주 시각이 없어 주문 17건이 기다려요"); await expect(page.locator(".home-status")).toHaveCount(0);
   Object.assign(scene, { items: [], tasks: [], unknownRow: false, snapshot: "snapshot-done" }); await list(page).getByRole("button", { name: "다시 확인하기", exact: true }).click();
   await expect(title(page, "지금 할 일이 없어요")).toBeVisible(); await expect(shops(page)).toBeVisible(); await expect(sales(page)).toBeVisible(); await expect(page.locator(".home-product-detail")).toHaveCount(0);
 });
@@ -136,7 +138,7 @@ test.describe("확인 중과 확인 못 함", () => {
 
   test("판매처와 판매 현황도 읽지 못했으면 카드 하나로 두고, 다시 확인하면 함께 돌아온다", async ({ page, context }) => {
     const { scene } = await quietApi(page, { summary: "offline", sales: "fail", shops: "fail" }); await page.goto("/");
-    await expect(title(page, "할 일을 확인하지 못했어요")).toBeVisible(); await expect(right(page)).toBeEmpty();
+    await expect(title(page, "할 일을 확인하지 못했어요")).toBeVisible(); await expect(page.locator(".home-status-skeleton")).toHaveCount(0); await expect(right(page)).toBeEmpty();
     await expect(page.locator(".work-list")).toHaveCSS("border-right-color", "rgba(0, 0, 0, 0)");
     await context.setOffline(true); await expect(title(page, "인터넷에 연결되지 않아 할 일을 확인하지 못했어요")).toBeVisible();
     await context.setOffline(false); await expect(title(page, "할 일을 확인하지 못했어요")).toBeVisible();
@@ -198,7 +200,7 @@ test("할 일을 읽었어도 보낼 발주를 확인하지 못해 그 칸을 �
   await expect(page.locator(".metric-grid")).not.toContainText("지금 할 일 없음");
   // 이미 열어 둔 발주 요약을 다시 확인하지 못한 때는 그 요약을 남긴다(782:7323).
   await page.setViewportSize({ width: 1440, height: 900 }); Object.assign(scene, { count: quietCounts, sent: sentBatches, auto: automatic, snapshot: "read" }); await page.goto("/?homeFilter=today_dispatch");
-  const summary = page.getByRole("region", { name: "발주 요약", exact: true }); await expect(summary.getByRole("heading", { level: 2 })).toHaveText("보낼 발주를 모두 보냈어요");
+  const summary = page.getByRole("region", { name: "발주 요약", exact: true }); await expect(summary.getByRole("heading", { level: 2 })).toHaveText("보낼 발주를 모두 보냈어요"); await expect(noDispatch(page)).toBeVisible();
   Object.assign(scene, { count: unknownCounts, sent: [], auto: [], snapshot: "unread" });
   await page.route("**/v1/home/dispatches?*", route => route.fulfill({ status: 410, json: problem("CURSOR_EXPIRED", 410) }), { times: 1 });
   for (const name of ["남은 할 일", "보낼 발주"]) { await cell(page, name).click(); await expect(cell(page, name)).toHaveAttribute("aria-pressed", "true"); }
@@ -277,7 +279,7 @@ test.describe("켜 둔 채 자정을 넘김", () => {
     await page.clock.install({ time: night });
     const { scene, asked } = await quietApi(page, { sent: sentBatches, auto: future }); scene.count = { ...quietCounts, automaticBatchCount: 0, automaticOrderCount: 0 };
     await page.clock.setFixedTime(night); await page.goto("/?homeFilter=today_dispatch");
-    await expect(summary(page).locator(".dispatch-group").first()).toContainText("내일 이후"); await expect(summary(page).locator(".dispatch-when").first()).toContainText("12월 25일(금) 09:00");
+    await expect(summary(page).locator(".dispatch-group").first()).toContainText("내일 이후"); await expect(summary(page).locator(".dispatch-when").first()).toContainText("12월 25일(금) 09:00"); await expect(noDispatch(page)).toBeVisible();
     return { scene, asked, /** 그 시각이 되고 1분 시계가 한 번 돈다. */ pass: async (at: string) => { await page.clock.setFixedTime(at); await page.clock.runFor(60_000); } };
   }
   test("날이 바뀌면 홈을 한 번 새로 읽어 묶음을 새 날짜로 나눈다", async ({ page }) => {
@@ -292,7 +294,10 @@ test.describe("켜 둔 채 자정을 넘김", () => {
   });
   test("새로 읽지 못했거나 서버가 아직 어제여도 내일 이후 묶음에 오늘이라고 적지 않고 끝없이 읽지 않는다", async ({ page }) => {
     const { scene, asked, pass } = await open(page), before = asked.summary;
-    for (let minute = 0; minute < 6; minute++) { await pass(after(minute)); await page.waitForLoadState("networkidle"); }
+    for (let minute = 0; minute < 6; minute++) {
+      // 앞의 답을 받기 전에 시계가 또 돌면 그 분은 건너뛴다. 이번 답이 화면에 나온 뒤에 넘긴다.
+      await pass(after(minute)); await expect.poll(() => asked.summary).toBe(before + Math.min(minute + 1, 3)); await expect(page.locator(".metric-grid")).toHaveAttribute("aria-busy", "false");
+    }
     expect(asked.summary).toBe(before + 3);
     await expect(summary(page).locator(".dispatch-group").first()).toContainText("내일 이후"); await expect(summary(page).locator(".dispatch-when").first()).toContainText("12월 25일(금) 09:00");
     scene.summary = "fail"; await pass("2026-12-25T15:00:20Z"); await expect(summary(page).getByRole("alert")).toContainText("에 확인한 내용이에요");
