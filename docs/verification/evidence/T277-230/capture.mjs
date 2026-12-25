@@ -41,7 +41,8 @@ const scenes = [
   ["partial-search", "/", { partial: true, check: "failed" }, two, page => look(page, "수박")],
   ["failed", "/", { status: 503 }, two],
   ["expired", "/", { expired: "always" }, two],
-  ["old-badge", "/", { items: items.map(({ badge: _, ...item }) => item) }, two],
+  // 지금 서버가 주는 줄이다: 배지가 없고 공급처 할 일과 연결 안 된 클레임의 줄도 없다.
+  ["old-badge", "/", { items: allRows.filter(item => item.kind !== "supplier").map(({ badge: _, ...item }) => item) }, all],
   ["row-batch", "/", {}, two, page => row(page, "나주예시농원")],
   ["row-future", "/", { items }, two, page => row(page, "강원예시식품")],
   ["row-order", "/", { items: [deadlineRow, productRow(1, deadlineRow.displayName, "stock_claim", 1248000, { taskCount: 2, urgent: true, badge: { kind: "out_of_stock", multipleKinds: true, deadline: null } })], tasks: [tasks.deadline, tasks.soldOut(), tasks.returned()] }, two, page => page.locator(".task-row").nth(1).click()],
