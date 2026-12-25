@@ -41432,7 +41432,7 @@ x-marketplace-dispatched-contract:
 
 x-claim-followup-contract:
   task: T277-168
-  planning: [SCN-CAN-29, SCN-CAN-44, SCN-CAN-45, SCN-RET-12, SCN-RET-13, TRN-CAN-07·17~19·24·27·30·32~37, TRN-RET-07·09·24·25·26, TRN-ORD-05·06·08·18·29·30·45·53·54·56·57, TRN-PO-14·17, R263, R275, R282, R397, R398, R401, R410, R417, R419]
+  planning: [SCN-CAN-29, SCN-CAN-44, SCN-CAN-45, SCN-RET-12, SCN-RET-13, TRN-CAN-07·17~19·24·27·30·32~37, TRN-RET-07·09·24·25·26, TRN-ORD-05·06·08·18·29·30·45·53·54·56·57, TRN-PO-14·17, R263, R275, R282, R397, R398, R401, R410, R417, R419, R421]
   scope: 공개 계약·생성 타입·계약 시험만. 서버·DB·화면 구현을 뜻하지 않는다.
   sameString: [HomeTaskDetail.claimTask, HomeTask.processingAction, Exception.kind, ClaimFollowupResult.taskKind]
   supplierStopped:

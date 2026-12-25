@@ -147,10 +147,10 @@ describe("공급처가 멈춘 상태", () => {
     for (const text of ["(TRN-CAN-27·07, SCN-CAN-44) | 예 | 할 일 1건", "(TRN-CAN-35·37) | 아니요 | 할 일 없이 한 줄", "(TRN-CAN-27 뒤 30·36) | 아니요 | 할 일 없이 한 줄", "(SCN-CAN-45) | 예 | 할 일을 다시 만듦"]) expect(guide).toContain(text);
   });
   it("여는 전이는 기획이 이 할 일을 적은 전이와 같고 철회와 거부를 함께 담는다", () => {
-    // 다시 온 취소가 감지됨에서 바로 끝나는 둘은 기획의 전이 글에 이 할 일이 없다(R417 2번. 글은 기획에 물음). 빼면 멈춘 물건이 끝내 나가지 않는다. 기획이 글을 넣으면 이 예외를 지운다.
+    // 다시 온 취소가 감지됨에서 바로 끝나는 둘은 이행이 움직이지 않는다(R417 2번, R421). 빼면 멈춘 물건이 끝내 나가지 않는다.
     const direct = ["TRN-CAN-17", "TRN-CAN-32"], worded = [...planned].filter(([, row]) => row.effects.includes("“다시 보내 달라고 알리기” 할 일")).map(([id]) => id);
-    for (const id of direct) expect(worded, id).not.toContain(id);
-    expect(resume!.opens.map(row => row.transition)).toEqual([...worded, ...direct].sort());
+    expect(resume!.opens.map(row => row.transition)).toEqual(worded.sort());
+    expect(planned.get("TRN-CAN-32")!.condition).toContain("멈춘 상태로 남은 주문에 다시 온 취소가 출고 중지를 묻기 전에 거부됨");
     const kept = resume!.opens.filter(row => !row.with), moved = resume!.opens.filter(row => row.with);
     expect(kept).toEqual(direct.map(id => ({ transition: id, from: "감지됨", to: planned.get(id)!.to, with: null, fulfillment: "발주전송됨 그대로" })));
     const once = "새 취소가 감지됨에서 바로 철회(TRN-CAN-17)되거나 거부(TRN-CAN-32)되어도, 이미 전달된 발주 줄이고 멈춘 상태면 새 취소를 원인으로 연다. 이행은 발주전송됨 그대로다.";
