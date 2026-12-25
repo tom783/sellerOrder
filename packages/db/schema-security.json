@@ -159,6 +159,18 @@
     {
       "file": "20261226010000_cancel_close.sql",
       "sha256": "694cff00bf4cdd3a1bf1c8219240add8c34118f6afc6776e1b498878ef4e41d2"
+    },
+    {
+      "file": "20261226020000_claim_deadline_precision.sql",
+      "sha256": "47baae43bc829833b48576b08d6d8527e696899c36fcb301a0e4291f2dd1f4ce"
+    },
+    {
+      "file": "20261226020100_claim_deadline_validate.sql",
+      "sha256": "c5b8b1312770f56e36c41312f2133ab7941355b6b2b6982707dbe0807c10b787"
+    },
+    {
+      "file": "20261226020200_home_snapshot_facts.sql",
+      "sha256": "179c2c6ef0d8bb6fc5e6b4c726d38b749019a26e8b07e244417af855e18dcaa3"
     }
   ],
   "schema": [
@@ -987,6 +999,16 @@
     },
     {
       "relname": "read_snapshot_dispatches",
+      "owner": "sellerorder_owner",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "acl": [
+        "sellerorder_app=ar/sellerorder_owner",
+        "sellerorder_owner=arwdDxtm/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "read_snapshot_excluded_orders",
       "owner": "sellerorder_owner",
       "relrowsecurity": true,
       "relforcerowsecurity": true,
@@ -2163,6 +2185,14 @@
       ]
     },
     {
+      "proname": "so_claim_created_at_guard",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_claim_round_guard",
       "prosecdef": true,
       "owner": "sellerorder_owner",
@@ -3082,6 +3112,14 @@
       ]
     },
     {
+      "proname": "so_read_order_listing",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_read_revenue_valid",
       "prosecdef": false,
       "owner": "sellerorder_owner",
@@ -3107,6 +3145,30 @@
       ]
     },
     {
+      "proname": "so_read_snapshot_excluded_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_read_snapshot_excluded_limit",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_read_snapshot_excluded_total",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_read_snapshot_guard",
       "prosecdef": true,
       "owner": "sellerorder_owner",
@@ -3116,6 +3178,14 @@
     },
     {
       "proname": "so_read_snapshot_remaining",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_read_snapshot_task_facts",
       "prosecdef": true,
       "owner": "sellerorder_owner",
       "acl": [
