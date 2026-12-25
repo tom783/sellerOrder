@@ -643,7 +643,7 @@ export interface components {
              * @enum {string}
              */
             deliveryPresentation?: "file_delivery_required" | "delivery_failed";
-            /** @description 직접 전달 상태의 계산 결과. 취소 물음은 전달실패·전달 이력 없음·현재 판에 든 주문의 취소 감지됨·발주대기에서만 계산한다. 과거 전달 뒤 ORD-18로 발주대기에 돌아간 주문은 물음 대상이 아니다. */
+            /** @description 직접 전달 상태의 계산 결과. 받은 파일에 취소된 주문이나 판매처에서 이미 발송된 주문이 있으면 파일을 이미 전했는지 한 번만 묻는다(TRN-CAN-31, TRN-ORD-61). 이미 발송된 주문의 물음도 취소 물음과 같은 때에만 계산한다. 취소 물음은 전달실패·전달 이력 없음·현재 판에 든 주문의 취소 감지됨·발주대기에서만 계산한다. 과거 전달 뒤 ORD-18로 발주대기에 돌아간 주문은 물음 대상이 아니다. */
             manualHandoff?: {
                 /**
                  * @description 미가입 공급처 및 연결이 끊긴 차수의 직접 전달 대기이며 실제 게시 실패와 구별하는 보낼 발주의 한 종류다.
@@ -662,9 +662,12 @@ export interface components {
                 urgentAt: string;
                 currentFileId: components["schemas"]["BasicOrderFileId"] | null;
                 cancelledOrderCount: number;
+                /** @description 받은 현재 파일 안에서 판매처가 이미 발송한 주문 수(TRN-ORD-61, T277-241). 취소가 열린 주문은 이미 발송됐어도 cancelledOrderCount에만 센다. 두 수에 함께 드는 주문은 없다. 0은 확인된 0건이다. 필드가 없으면 옛 서버이거나 아직 세지 않는 것이다. 1 이상이면 requiresDecision=true다. */
+                marketplaceShippedOrderCount?: number;
+                /** @description 취소된 주문이나 이미 발송된 주문이 하나라도 있으면 true다. 둘 다 있어도 물음은 하나이고 답도 resolveBatchHandoffCancellation 한 번이다. */
                 requiresDecision: boolean;
                 canMarkDelivered: boolean;
-            } & (unknown & unknown);
+            } & (unknown & unknown & unknown);
             /** @description 사용 가능하고 현재 batch revision에 맞는 미리보기만 ID 반환, 없거나 stale이면null. 참조 생성은 batch 판 증가 없음. */
             previewFileId: string | null;
             deliveryEvidence: ("channel_receipt" | "external_requery" | "kakao_callback" | "seller_mark") | null;

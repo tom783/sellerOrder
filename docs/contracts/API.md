@@ -554,7 +554,7 @@ TTL은 접근권 종료다. session/receipt/OIDC의 FK·감사·미완료 이력
 | 화면 | 호출 operationId |
 | --- | --- |
 | SCR-01 홈 | `downloadBasicOrderFile`, `prepareBatchHandoffFile`, `resolveBatchHandoffCancellation`, `getClaimManualMessage`, `markClaimManualDelivered`, `getSellerBusinessName`, `updateSellerBusinessName`, `beginException`, `cancelBatch`, `claimJob`, `collectConnection`, `decidePreflightFailure`, `deferException`, `dispatchBatch`, `dispatchBatches`, `getBatch`, `getClaim`, `getCommand`, `getDashboard`, `getException`, `getJob`, `getManualAction`, `getOrder`, `getProduct`, `getSession`, `listActivities`, `listBatches`, `listClaims`, `listConnections`, `listExceptions`, `listHumanChecks`, `listJobs`, `listListings`, `listNotifications`, `listProducts`, `markBatchDelivered`, `markClaimMessageSent`, `markNotificationRead`, `prepareBatchShare`, `prepareBatches`, `prepareClaimMessage`, `reconcileJob`, `recordClaimSupplierFact`, `recordReturnHandling`, `recordSupplierFact`, `recordTracking`, `registerDesktopSubscription`, `removeDesktopSubscription`, `replaceSupplier`, `reportJobProgress`, `requestHumanCheck`, `requestShipmentSync`, `retryBatchDelivery`, `revalidateException`, `streamNotifications`, `submitJobResult`, `syncClaim`, `syncOrder`, `saveOrderTemplateValues`, `chooseDispatchWait`, `advanceDispatchBatch` |
-| SCR-02 주문함/상세 | `getActivity`, `getCommand`, `getJob`, `getOrder`, `getSession`, `listActivities`, `listDeliveryCompanies`, `listJobs`, `listNotifications`, `listOrders`, `listProducts`, `markNotificationRead`, `reconcileJob`, `recordSupplierFact`, `recordTracking`, `registerDesktopSubscription`, `removeDesktopSubscription`, `replaceSupplier`, `requestShipmentSync`, `streamNotifications`, `submitJobResult` |
+| SCR-02 주문함/상세 | `getActivity`, `getCommand`, `getJob`, `getOrder`, `getSession`, `listActivities`, `listDeliveryCompanies`, `listJobs`, `listNotifications`, `listOrders`, `listProducts`, `markNotificationRead`, `markSupplierDidNotShip`, `reconcileJob`, `recordSupplierFact`, `recordTracking`, `registerDesktopSubscription`, `removeDesktopSubscription`, `replaceSupplier`, `requestShipmentSync`, `streamNotifications`, `submitJobResult` |
 | SCR-03 판매처 연결 | `completeRunnerCommand`, `createConnection`, `createPairingCode`, `disconnectConnection`, `focusHumanCheck`, `getCommand`, `getConnection`, `getConnectionCapabilities`, `getJob`, `getRunnerBudgets`, `getScheduleSettings`, `getSession`, `heartbeatRunner`, `listConnections`, `listJobs`, `listNotifications`, `listProducts`, `listRunnerCommands`, `listRunners`, `markNotificationRead`, `openRunnerHintChannel`, `pairRunner`, `refreshProductList`, `registerDesktopSubscription`, `removeDesktopSubscription`, `streamNotifications`, `testConnection`, `updateConnectionMethods`, `updateScheduleSettings` |
 | SCR-04 일정·공급처 설정 | `collectConnection`, `configureSupplierPlatform`, `createSupplier`, `getCommand`, `getConnection`, `getFile`, `getFileContent`, `getScheduleSettings`, `getSession`, `getSupplierPlatformConnection`, `listConnections`, `listNotifications`, `listProducts`, `listSuppliers`, `markNotificationRead`, `openSupplierPlatformLogin`, `registerDesktopSubscription`, `removeDesktopSubscription`, `streamNotifications`, `updateProductFulfillment`, `updateScheduleSettings`, `updateSupplier`, `uploadFile`, `getSupplierTemplate`, `inspectSupplierTemplate`, `previewSupplierTemplate`, `saveSupplierTemplate`, `getDispatchCalendar`, `previewDispatchCalendar`, `saveDispatchCalendar`, `previewDispatchSupplierChange`, `chooseDispatchWait`, `advanceDispatchBatch` |
 | SCR-05 상품 연결/발주 준비 | `acceptAIProposal`, `commitImport`, `correctImportRow`, `createImport`, `createListing`, `createProduct`, `createSalesOption`, `createSupplier`, `getAIStatus`, `getCommand`, `getFile`, `getFileContent`, `getImport`, `getImportTemplate`, `getProduct`, `getSalesOption`, `getScheduleSettings`, `getSession`, `listAIProposals`, `listListingConnectionRows`, `listListings`, `listNotifications`, `listProductOptions`, `listProducts`, `listSuppliers`, `markNotificationRead`, `refreshProductList`, `registerDesktopSubscription`, `rejectAIProposal`, `rejectMappingSuggestion`, `removeDesktopSubscription`, `reportAIFailure`, `savePreparationRows`, `streamNotifications`, `submitAIResult`, `unlinkMapping`, `updateMapping`, `updateOptionFulfillment`, `updateProductFulfillment`, `updateSupplier`, `uploadFile`, `getSupplierTemplate`, `inspectSupplierTemplate`, `previewSupplierTemplate`, `saveSupplierTemplate`, `getSupplierItemName`, `saveSupplierItemName`, `getDispatchCalendar`, `previewDispatchCalendar`, `saveDispatchCalendar`, `previewDispatchSupplierChange` |
@@ -1291,6 +1291,7 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | recordTracking | PUT /orders/{orderItemId}/tracking | owner | object | 200:OrderItem |
 | requestShipmentSync | POST /orders/{orderItemId}/shipment-sync | owner | object | 202:CommandReceipt |
 | recordSupplierFact | POST /orders/{orderItemId}/supplier-facts | owner | SupplierFact | 200:OrderItem |
+| markSupplierDidNotShip | POST /orders/{orderItemId}/supplier-did-not-ship | owner | 없음 | 200:SupplierDidNotShipResult |
 | replaceSupplier | POST /orders/{orderItemId}/supplier-replacement | owner | object | 200:OrderItem |
 | decidePreflightFailure | POST /orders/{orderItemId}/preflight-decision | owner | object | 202:CommandReceipt |
 | listBatches | GET /batches | owner | 없음 | 200:BatchPage |
@@ -1445,6 +1446,7 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | recordTracking | X-Expected-Revision | TRN-ORD-10 발주전송됨→송장수령; TRN-ORD-11 공급사확인→송장수령; TRN-ORD-23 송장오류→송장수령 | 송장 검증·동일 번호 다른 상품주문 충돌 차단. 입력은 판매처 반영 완료 아님. 클레임/취소 보류 유지, 유효 송장은 판매자 범위 예약 원자성. |
 | requestShipmentSync | X-Expected-Revision | TRN-ORD-20 송장수령→송장반영중; TRN-ORD-21 송장수령→송장반영중; TRN-ORD-24 송장반영중→발송처리완료; TRN-ORD-25 송장반영중→반영확인필요; TRN-ORD-26 반영확인필요→송장반영중; TRN-ORD-27 반영확인필요→발송처리완료; TRN-ORD-31 송장수령→이행중단 | `action=recheck`의 같은 상품주문 60초 하한은 syncClaim, syncOrder와 합쳐 세고 429 CLAIM_REFRESH_COOLDOWN+Retry-After. 반영 직전 주문/클레임 재조회. 열린 클레임·취소·중복은 차단. 재시도는 미반영 확실한 동일 fulfillment+shipment revision+operation 업무 키로 1회. 교환 클레임 재배송 쓰기는 판매자 직접, 일반 EXCHANGE_REPLACEMENT 주문 쓰기만 어댑터 대상으로 구분. |
 | recordSupplierFact | X-Expected-Revision | TRN-ORD-09 발주전송됨→공급사확인; TRN-ORD-14 출고중지요청→출고중지됨; TRN-ORD-15 출고중지요청→송장수령; TRN-ORD-16 발주전송됨→공급사불가; TRN-ORD-17 공급사확인→공급사불가 | 판매자가 실제 확인한 사실·방법·시각만 기록. 공급사 확인과 외부 판매처 확인을 구분, 상태 전이 조건에 맞는 fact만 허용. |
+| markSupplierDidNotShip | X-Expected-Revision(OrderItem.revision) | TRN-ORD-60 발송처리완료→발송처리완료; TRN-ORD-62 수취인가림→수취인가림 | 발주한 뒤 공급처의 송장 없이 판매처에서 발송되어 끝난 주문만. 둘을 합쳐 주문당 한 번. 누를 수 없는 사유는 409 INVALID_TRANSITION의 errors[0].code이고 412보다 먼저다. 저장(T277-242) 전 비개방(§22). |
 | replaceSupplier | X-Expected-Revision | TRN-ORD-18 공급사불가→발주대기 | 공급사불가에서만. 원 발주 종료와 assignment 해제 뒤 대체 공급처 다음 차수에 배정. 발송 후 미종료 활성 차수도 잠금 유지. |
 | decidePreflightFailure | X-Expected-Revision | BR-005 r7. 당일 발송 기한+재조회 실패인 발주대기만. 다시 확인 1회/확인 없이 보내기/다음 차수. 우회는 대표 선택·시각 감사, 차수 이미 발행이면 같은 공급처 지금 발주. 알려진 취소/열린 클레임/송장 직전 재조회는 우회 불가. 미선택은 다음 차수. | BR-005 r7. 당일 발송 기한+재조회 실패인 발주대기만. 다시 확인 1회/확인 없이 보내기/다음 차수. 우회는 대표 선택·시각 감사, 차수 이미 발행이면 같은 공급처 지금 발주. 알려진 취소/열린 클레임/송장 직전 재조회는 우회 불가. 미선택은 다음 차수. |
 | prepareBatches | 행/입력 판 또는 기술 멱등 | TRN-PO-01 차수열림→전송전확인; TRN-PO-02 전송전확인→검토대기; TRN-PO-03 전송전확인→전송중; TRN-PO-15 전송전확인→취소됨 | 동일 공급처/실제 발생 시각으로 묶고 활성 차수 중복 차단. 전송 직전 재조회, 전부 제외면 빈 차수 전송 금지. |
@@ -1454,9 +1456,9 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | retryBatchDelivery | 홈 snapshot 또는 상세 주문 ID 집합 | TRN-PO-08 전달실패→전송중; TRN-PO-14 무응답→전송중 | 받은 파일 취소 물음 중 PO-08은 거부한다. 현재 연결과 집합을 다시 확인하고 결과는 getDispatchCommandResults로 읽는다. |
 | prepareBatchShare | X-Expected-Revision | 판매자발송대기에서만. kakao_link는 SDK+만료형 callbackArg, kakao_excel은 등록 Mac 공유 명령. 콜백·판매자 표시 전에 전달 완료 아님. PII 파일은 원 공급처 양식·그 공급처분만. | 판매자발송대기에서만. kakao_link는 SDK+만료형 callbackArg, kakao_excel은 등록 Mac 공유 명령. 콜백·판매자 표시 전에 전달 완료 아님. PII 파일은 원 공급처 양식·그 공급처분만. |
 | prepareBatchHandoffFile | X-Expected-Revision | TRN-PO-01·02·03·04·07 | 준비된 파일 판과 최초 수신 기록. 상세 순서 및 실패는 §19. |
-| resolveBatchHandoffCancellation | X-Expected-Revision | TRN-PO-17·33·34 및 TRN-ORD·CAN | 받은 파일에 든 취소의 이미 전달·미전달 답변. 상세 순서는 §19. |
+| resolveBatchHandoffCancellation | X-Expected-Revision | TRN-PO-17·33·34 및 TRN-ORD·CAN | 받은 파일에 든 취소와 판매처에서 이미 발송된 주문의 이미 전달·미전달 답변. 물음과 답은 한 번이다. 상세 순서는 §19, 이미 발송된 주문은 §22. |
 | markClaimManualDelivered | X-Expected-Revision | TRN-CAN-24·TRN-RET-18 | 공유 시도 없이 대표·시각을 한 번 기록한다. |
-| markBatchDelivered | X-Expected-Revision | TRN-PO-17 전달실패→전달됨 | 미가입 또는 연결이 끊긴 차수의 manual_file을 허용한다. 같은 판매자·차수·현재 파일 판의 다운로드 감사 기록을 확인하고 판매자 직접 전달 표시를 기록한다. 전달 이력이 없고 현재 판의 주문이 발주대기이며 취소 감지됨이면 전달 표시를 막고 이미 전했는지 묻는다. 다운로드만으로는 전이하지 않으며 이후 확인완료 경계는 유지한다(SCN-PO-07). |
+| markBatchDelivered | X-Expected-Revision | TRN-PO-17 전달실패→전달됨 | 미가입 또는 연결이 끊긴 차수의 manual_file을 허용한다. 같은 판매자·차수·현재 파일 판의 다운로드 감사 기록을 확인하고 판매자 직접 전달 표시를 기록한다. 전달 이력이 없고 현재 판의 주문이 발주대기이며 취소 감지됨이거나 판매처에서 이미 발송됐으면(§22) 전달 표시를 막고 이미 전했는지 묻는다. 다운로드만으로는 전이하지 않으며 이후 확인완료 경계는 유지한다(SCN-PO-07). |
 | confirmKakaoRoom | X-Expected-Revision | TRN-PO-21 방확인대기→전달됨; TRN-PO-22 방확인대기→판매자발송대기 | 현재 시도의 방확인대기만. 확인은 비교용 방 ID 갱신, 재전송은 잘못 보낸 이력 보존. 방 이름을 추측하지 않는다. |
 | syncClaim | Idempotency-Key만(판 없음, R380) | TRN-CAN-09 판매처처리가능→취소완료; TRN-CAN-10 출고됨→취소거부됨; TRN-CAN-17 감지됨→고객철회됨; TRN-CAN-18 판매처처리가능→고객철회됨; TRN-CAN-19 출고확인중→고객철회됨; TRN-RET-05 판매처처리대기→처리완료; TRN-RET-06 판매처처리대기→재발송대기; TRN-RET-07 재발송대기→처리완료; TRN-RET-09 판매처처리대기→거부완료 | 상품주문 단건·묶음 상세 읽기, 목록 재폴링 아님. 같은 상품주문 60초 하한은 syncOrder, requestShipmentSync의 action=recheck와 합쳐 처음 접수한 때(Command.acceptedAt)부터 세고 429 CLAIM_REFRESH_COOLDOWN+Retry-After. 조회 반영 전 상태 유지. 교환은원 주문/클레임 연계 확인, 자체/판매처 재발송 중복은 자동 발주 차단. |
 | syncOrder | Idempotency-Key만(판 없음, R380) | TRN-ORD-19 공급사불가→이행중단; TRN-CAN-39 감지됨→판매처처리가능; TRN-CAN-40 감지됨→취소완료 | 상품주문 하나의 주문 상태와 클레임을 함께 읽음. 이미 있는 클레임은 거절하지 않고 syncClaim과 같은 전이로 옮김. 60초 하한은 syncClaim, requestShipmentSync의 action=recheck와 합쳐 처음 접수한 때(Command.acceptedAt)부터 센다. 조회 반영 전 상태 유지. 서버는 T277-218. |
@@ -1566,7 +1568,7 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | Period | **from**: string, **to**: string, **timezone**: string, **basis**: string |
 | Revenue | **period**: Period, **salesAmount**: Money/null, **supplyCostAmount**: Money/null, **salesLessSupplyCost**: SignedMoney/null, **unknownAmountCount**: integer, **missingCostSaleCount**: integer, **cancelCount**: integer, **returnCount**: integer, **asOf**: string, **stale**: boolean |
 | Recipient | **name**: string, **phone**: string, phoneKind: string, postalCode: string/null, **address1**: string, address2: string/null |
-| RecipientView | **masked**: boolean, **name**: string/null, **phone**: string/null, **phoneKind**: string/null, **postalCode**: string/null, **address1**: string/null, **address2**: string/null, **maskAt**: string/null |
+| RecipientView | **masked**: boolean, **name**: string/null, **phone**: string/null, **phoneKind**: string/null, **postalCode**: string/null, **address1**: string/null, **address2**: string/null, **maskAt**: string/null, notCollected: boolean |
 | FieldError | **path**: string, **code**: string, **message**: string |
 | Problem | **type**: string, **title**: string, **status**: integer, **code**: string, **traceId**: string, **retryable**: boolean, detail: string, currentRevision: Revision, retryAfterSeconds: integer, errors: FieldError[], accountClosure: AccountClosureStatus |
 | Session | **sellerId**: string, **principalId**: string, **role**: string, **csrfToken**: string, **serverTime**: string |
@@ -1595,7 +1597,10 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | ScheduleSettings | **revision**: Revision, **defaultTimes**: string[], **timezone**: string, **collectLeadMinutes**: 45, **browserWindow**: object, **connections**: ConnectionScheduleSettings[] |
 | Supplier | **id**: string, **revision**: Revision, **name**: string, **type**: string, **channel**: string, **contactName**: string, **phone**: string, **email**: string/null, **mode**: string, **templateFileId**: string/null, **confirmationDueMinutes**: integer/null, **platformName**: string/null, **platformMethod**: string/null, **rememberedRoomReference**: string/null, currentTemplateVersionId: string/null (호환 optional, §14) |
 | Tracking | **carrierCode**: string, **trackingNumber**: string, **validationState**: string, **validationErrors**: FieldError[], **source**: string, **receivedAt**: string, **confirmedAt**: string/null |
-| OrderItem | **id**: string, **revision**: Revision, **productId**: string/null, **salesOptionId**: string/null, **listingId**: string/null, **productName**: string, **optionName**: string, **connectionId**: string/null, **salesChannel**: string, **externalOrderId**: string/null, **externalOrderProductId**: string/null, **rawState**: string, **stateRecognized**: boolean, **fulfillmentState**: OrderState, **claimIds**: string[], **quantity**: integer, **paidAt**: string/null, **orderedAt**: string, **shipmentDueAt**: string/null, **recipient**: RecipientView, **deliveryMemo**: string/null, **supplierId**: string/null, **batchId**: string/null, **tracking**: Tracking/null, **automationBlockReasons**: string[], **isExchangeReplacement**: boolean, **replacementOfOrderItemId**: string/null, **exchangeClaimId**: string/null, **lastCheckedAt**: string/null, **externalUrl**: string/null |
+| OrderItem | **id**: string, **revision**: Revision, **productId**: string/null, **salesOptionId**: string/null, **listingId**: string/null, **productName**: string, **optionName**: string, **connectionId**: string/null, **salesChannel**: string, **externalOrderId**: string/null, **externalOrderProductId**: string/null, **rawState**: string, **stateRecognized**: boolean, **fulfillmentState**: OrderState, **claimIds**: string[], **quantity**: integer, **paidAt**: string/null, **orderedAt**: string, **shipmentDueAt**: string/null, **recipient**: RecipientView, **deliveryMemo**: string/null, **supplierId**: string/null, **batchId**: string/null, **tracking**: Tracking/null, **automationBlockReasons**: string[], **isExchangeReplacement**: boolean, **replacementOfOrderItemId**: string/null, **exchangeClaimId**: string/null, **lastCheckedAt**: string/null, **externalUrl**: string/null, closedByMarketplace: MarketplaceClosure/null |
+| MarketplaceClosure | **phase**: string, **confirmedAt**: string, **dispatchedAt**: string/null, **supplierDidNotShip**: SupplierDidNotShip/null |
+| SupplierDidNotShip | **markedAt**: string/null |
+| SupplierDidNotShipResult | **orderItemId**: string, **revision**: Revision, **markedAt**: string |
 | BatchLine | **orderItemId**: string, **productId**: string/null, **salesOptionId**: string/null, **productName**: string, **optionName**: string, **quantity**: integer, **included**: boolean, **exclusionReason**: 닫힌 enum/null, **revision**: Revision, templateMissingColumns: array (호환 optional, §14) |
 | Batch | **id**: string, **revision**: Revision, **supplierId**: string, **supplierName**: string, **scheduledAt**: string, **state**: PoState, **channel**: string, **includedCount**: integer, **excludedCount**: integer, **lines**: BatchLine[], **confirmationDueAt**: string/null, **deliveredAt**: string/null, **confirmedAt**: string/null, **lockedAt**: string/null, **expiresAt**: string/null, **previewFileId**: string/null, **deliveryEvidence**: string/null, **previewBatchRevision**: Revision/null, previewTemplateSelection: BatchTemplateSelection/null, frozenTemplateSelection: BatchTemplateSelection/null (호환 optional, §14) |
 | Claim | **id**: string, **revision**: Revision, **orderItemId**: string, **productName**: string, **optionName**: string, **kind**: string, **rawState**: string, **cancelState**: CancelState/null, **returnState**: ReturnState/null, **reason**: string, **occurredAt**: string, **observedAt**: string, **dueAt**: string/null, **supplierResponse**: string/null, **supplierRespondedAt**: string/null, **collectionTracking**: Tracking/null, **inspection**: string/null, **photoFileIds**: string[], **replacementOrderItemId**: string/null, **refundRawState**: string/null, **refundAmount**: Money/null, **externalUrl**: string/null |
@@ -1640,7 +1645,7 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | JobProgress | **leaseId**: string, **attemptId**: string, **sequence**: integer, **stage**: string, **completedItems**: integer, **totalItems**: integer, **occurredAt**: string, **leaseGeneration**: integer, **recoveryEpoch**: RecoveryEpoch, **inputRevision**: Revision |
 | WritePermit | **permitId**: string, **leaseId**: string, **attemptId**: string, **guardRevision**: Revision, **expiresAt**: string, **confirmationUntil**: string |
 | Observation | **targetId**: string, **observedAt**: string, **externalState**: string, **carrierCode**: string/null, **trackingNumber**: string/null, **result**: string, **evidenceFileId**: string/null |
-| NormalizedOrder | **externalOrderProductId**: string, **externalOrderId**: string, **externalProductId**: string, **externalOptionId**: string/null, **productName**: string, **optionText**: string, **quantity**: integer, **rawState**: string, **orderedAt**: string, **paidAt**: string/null, **recipient**: Recipient, **deliveryMemo**: string/null, **shipmentDueAt**: string/null, **lineGrossAmount**: Money/null, **lineDiscountAmount**: Money/null, **orderType**: string, **originalExternalOrderProductId**: string/null, **externalExchangeClaimId**: string/null |
+| NormalizedOrder | **externalOrderProductId**: string, **externalOrderId**: string, **externalProductId**: string, **externalOptionId**: string/null, **productName**: string, **optionText**: string, **quantity**: integer, **rawState**: string, **orderedAt**: string, **paidAt**: string/null, **recipient**: Recipient/null, **deliveryMemo**: string/null, **shipmentDueAt**: string/null, **lineGrossAmount**: Money/null, **lineDiscountAmount**: Money/null, **orderType**: string, **originalExternalOrderProductId**: string/null, **externalExchangeClaimId**: string/null, carrierCode: string/null, trackingNumber: string/null, dispatchedAt: string/null |
 | ClaimSnapshot | **externalClaimId**: string, **externalClaimGroupId**: string/null, **externalOrderProductId**: string, **kind**: string, **rawState**: string, **reason**: string, **occurredAt**: string, **observedAt**: string, **dueAt**: string/null, **isRefunded**: boolean/null |
 | ProductItem | **externalProductId**: string, **externalOptionId**: string/null, **productName**: string, **optionText**: string, **price**: Money/null, **rawSaleState**: string, **observedAt**: string |
 | ResultOrderCollect | **kind**: 'order.collect', **items**: NormalizedOrder[], **hasMore**: boolean, **nextCursor**: string/null |
@@ -2323,7 +2328,7 @@ salesSnapshot은 작업용 homeSnapshot·SCR-05 token과 다른 이름 공간이
 
 `resolveBatchHandoffCancellation` POST는 현재 판 ID와 `already_delivered`/`not_delivered`를 받는다. 이미 전했으면 PO-17→그 파일의 모든 주문 ORD-08→취소 주문 ORD-12·CAN-23을 한 transaction으로 확정한다. 아직 안 전했으면 현재 판 대체→취소 주문마다 ORD-05·CAN-02(판매처 취소 완료면 ORD-05·CAN-01·ORD-07)→발주 줄 종료와 배정 해제→PO-33이다. 남은 주문이 없으면 PO-34로 취소하고 빈 파일을 만들지 않는다. 새 판 수신 전 전달함을 막고 기존 발주 줄에서 취소 주문만 제외하며 이후 들어온 주문은 넣지 않는다. 파일을 받은 적이 없거나 답변 뒤 새 판 수신 전 추가된 취소는 물음 없이 해당 주문만 제외한다. PO-33·34는 DB 허용 전이이고 CAN-31·PO-31·PO-32는 DB 사건으로 저장하지 않는다.
 
-`markBatchDelivered`는 확정된 manual 차수 또는 trade_link 확정 뒤 연결이 비활성인 차수의 manual_file만 지원한다. 자체 출고·활성 연결 차수(활성 게시 최종 실패 포함)는 409 INVALID_TRANSITION이다. 현재 판과 그 판의 받은 기록 및 대표 권한을 검증하며 취소 물음이 있으면 409 `CLAIM_OPEN`이다. 대체 판은 409 `INVALID_TRANSITION`, 보관 만료 판은 410 `FILE_EXPIRED`다. 최초 성공은 PO-17과 포함 주문 ORD-08, 대표·시각·판 `seller_mark`를 한 번 확정한다. 재생은 현재 대표·대상 권한을 먼저 확인한 뒤 같은 키·같은 입력이면 판 검사보다 먼저 최초 성공을 재생하며 `Idempotency-Replayed: true`, 최초 성공은 `false`다. 같은 키의 다른 입력은 409 `IDEMPOTENCY_KEY_REUSED`; 서로 다른 키가 동시에 경합하면 공급처→상품주문 UUID순→발주서 순으로 잠그고 다시 확인하며 DB 40001을 412 `VERSION_CONFLICT`로 바꿔 업무 사건은 승자 하나다. 두 취소 답변 및 클레임 전달 표시도 같은 권한·키·경합 원칙이고 판은 각각 발주서 mutation_revision과 클레임 판이다. 타 판매자 대상은 기존 404 경계를 유지한다.
+`markBatchDelivered`는 확정된 manual 차수 또는 trade_link 확정 뒤 연결이 비활성인 차수의 manual_file만 지원한다. 자체 출고·활성 연결 차수(활성 게시 최종 실패 포함)는 409 INVALID_TRANSITION이다. 현재 판과 그 판의 받은 기록 및 대표 권한을 검증하며 취소 물음이 있으면 409 `CLAIM_OPEN`이다. 이미 발송된 주문만 있어 묻는 중이면 409 `INVALID_TRANSITION`과 `HANDOFF_ANSWER_REQUIRED`다(§22). 대체 판은 409 `INVALID_TRANSITION`, 보관 만료 판은 410 `FILE_EXPIRED`다. 최초 성공은 PO-17과 포함 주문 ORD-08, 대표·시각·판 `seller_mark`를 한 번 확정한다. 재생은 현재 대표·대상 권한을 먼저 확인한 뒤 같은 키·같은 입력이면 판 검사보다 먼저 최초 성공을 재생하며 `Idempotency-Replayed: true`, 최초 성공은 `false`다. 같은 키의 다른 입력은 409 `IDEMPOTENCY_KEY_REUSED`; 서로 다른 키가 동시에 경합하면 공급처→상품주문 UUID순→발주서 순으로 잠그고 다시 확인하며 DB 40001을 412 `VERSION_CONFLICT`로 바꿔 업무 사건은 승자 하나다. 두 취소 답변 및 클레임 전달 표시도 같은 권한·키·경합 원칙이고 판은 각각 발주서 mutation_revision과 클레임 판이다. 타 판매자 대상은 기존 404 경계를 유지한다.
 
 `Exception.kind=file_delivery_required`와 `Batch.deliveryPresentation=file_delivery_required`는 미가입 또는 연결이 끊긴 차수의 직접 전달 대기이고 `delivery_failed`는 활성 연결의 실제 게시 실패다. PO-07의 manual_handoff·link_inactive는 file_delivery_required다. post_failed는 현재 연결이 활성이면 delivery_failed, 비활성이면 file_delivery_required이며 원 reason_code와 이미 발생한 전송 실패 집계는 유지한다. 직접 전달은 보낼 발주의 한 종류로 홈의 같은 batch와 기존 action_key를 쓰며, 예외 행이나 취소 물음이 있어도 보낼 발주 하나를 한 번만 세고 해당 클레임을 별도로 세지 않는다. 기한은 발주 예정 시각이고 긴급 기준은 발주 30분 전과 포함 주문의 판매처 발송 기한 당일 15시 가운데 이른 때이며, 취소 물음 중에는 해당 클레임 처리 기한 4시간 전도 비교한다(BR-014·DEC-046). 취소로 종료할 `po_lines.ended_at`은 같은 줄의 ORD-05 `occurred_at`과 마이크로초까지 같아야 하며 SQL 값 또는 문자열을 보존하고 JS Date를 경유하지 않는다(DB §23.6). 자동 전환의 전송 실패는 PO-07의 `post_failed`만 세고 `manual_handoff`와 게시 전 연결이 끊긴 `link_inactive`는 제외한다. PO-33은 전달실패 상태로 남더라도 PO-07 사건이 아니므로 세지 않는다. 집계 함수 시험은 T277-115, 구분 값 시험은 T277-157이 맡는다.
 
@@ -2821,6 +2826,162 @@ SCR-05의 `ListingConnectionRow.waitingOrderCount`는 이 규칙으로 세기로
 | `HomeTask.target.kind=supplier`(전부터 있던 값) | `taskKind`가 모르는 값이면 그 줄만 지원하지 않는 줄이 되고, 아니면 할 일 페이지 전체를 거부한다 |
 
 그래서 **계약(T277-227, T277-251)을 병합하고, 새 값을 받는 웹(T277-230)이 배포된 뒤에, 새 값을 내는 서버(T277-228)를 켠다.** 웹을 병합한 것만으로는 부족하다. 서버를 먼저 켜면 홈 목록이 통째로 보이지 않는다. 새 웹이 배포된 뒤에도 옛 화면이 열려 있던 탭은 새로 읽기 전까지 목록이 확인 못 함이 될 수 있다. 되돌릴 때는 서버를 먼저 되돌리고, 새 값이 든 홈 snapshot(900초)이 남지 않은 뒤에 웹을 되돌린다. 새 웹은 새 필드가 없는 옛 서버의 응답도 읽어야 한다.
+
+## 22. 판매처에서 이미 발송된 주문 (T277-241)
+
+근거: 기획 [SERVICE_SPEC](../SERVICE_SPEC.md) "판매처에서 이미 발송된 주문", BR-005·009·010·020·023, TRN-ORD-49~62, TRN-PO-17·33·34, SCN-ORD-29~34와 [COPY](../COPY.md)다(기획 PR #269, #270). 기계가 읽는 원본은 openapi의 `x-marketplace-dispatched-contract`다. 서버·DB·화면은 이 계약에서 만들지 않는다.
+
+새 필드는 모두 선택 필드다. 필수였던 것 가운데 바뀐 것은 `NormalizedOrder.recipient`가 null도 받는 것 하나다.
+
+### 필드 없음과 null
+
+| 필드 | 필드가 없으면 | null이면 |
+| --- | --- | --- |
+| `NormalizedOrder`의 `carrierCode`, `trackingNumber`, `dispatchedAt` | 그 값을 읽지 않는 옛 어댑터 | 읽었지만 값을 모름 |
+| `NormalizedOrder.recipient` | 받지 않는다(필수) | 이미 발송된 주문이라 싣지 않음 |
+| `RecipientView.notCollected` | 옛 서버이거나 가져온 주문. false와 같음 | 쓰지 않음 |
+| `OrderItem.closedByMarketplace` | 옛 서버이거나 저장이 준비되지 않음 | 판매처에서 발송된 것을 보고 끝낸 주문이 아님. 모름이 아님 |
+| `closedByMarketplace.dispatchedAt` | 받지 않는다(필수) | 판매처가 발송 시각을 주지 않아 모름 |
+| `closedByMarketplace.supplierDidNotShip` | 받지 않는다(필수) | 누를 수 없는 주문. 모름이 아님 |
+| `supplierDidNotShip.markedAt` | 받지 않는다(필수) | 아직 누르지 않음. 누를 수 있음 |
+| `PayoutLine.marketplaceTracking` | 옛 서버이거나 저장이 준비되지 않음 | "판매처에서 읽은 송장"으로 표시할 줄이 아님 |
+| `manualHandoff.marketplaceShippedOrderCount` | 옛 서버이거나 아직 세지 않음 | 쓰지 않음. 0은 확인된 0건 |
+| `TradeOrderDetailLine.sellerShippedOnMarketplace` | 옛 서버이거나 저장이 준비되지 않음 | 쓰지 않음 |
+| `HomeTaskShipment.source` | 옛 서버 | 쓰지 않음 |
+
+### 수집 칸 셋
+
+| 칸 | 토스쇼핑의 값 | 어디까지 확인했나 |
+| --- | --- | --- |
+| `dispatchedAt` | `dispatchedAt` | **실제 응답에서 확인**([TOSS_POC_READ](../research/TOSS_POC_READ.md), 31일 87건). 송장을 고쳐도 처음 발송처리한 시각이 남는다는 것은 문서 확인 |
+| `carrierCode` | `deliveryCompanyCode`(한글 택배사 이름) | **문서로만 확인**([TOSS_AND_PRODUCT_SYNC](../research/TOSS_AND_PRODUCT_SYNC.md)). 실제 응답에 오는지 모름 |
+| `trackingNumber` | `shippingTrackingNumber` | **문서로만 확인**. 실제 응답에 오는지 모름 |
+
+- 셋은 따로 온다. 하나를 모르면 그것만 null이고 나머지는 그대로 싣는다.
+- **이미 발송됐는지는 `rawState`로만 정한다.** 발송 시각이나 송장이 있다고 발송된 것으로 보지 않고, 없다고 발송되지 않은 것으로 보지 않는다. 셋을 다 몰라도 상태가 발송이면 끝낸다.
+- 택배사와 송장번호를 **둘 다** 읽었을 때만 주문의 송장(`Tracking`)이 된다. 하나라도 모르면 송장을 읽지 못한 것이고 화면은 "송장번호는 판매처에서 확인해 주세요"를 보인다.
+- 발송 시각을 모르면 수집한 시각으로 채우지 않는다. 모르면 재고를 빼지 않기 때문이다(BR-020).
+
+### 받는 사람 정보가 없는 주문
+
+처음 읽을 때 이미 발송된 주문은 이름, 연락처, 주소를 저장하지 않는다(TRN-ORD-49, BR-009). 배송 메모도 싣지 않는다. 배송 메모는 받는 사람 정보와 같은 행에 저장되기 때문이다. 어댑터가 값을 보내도 서버가 버린다. 이미 발송된 상태가 아닌데 `recipient`가 null이면 종전과 같이 결과 검증 실패다.
+
+| | 가져오지 않음 | 가림 |
+| --- | --- | --- |
+| `notCollected` | true | 없음 또는 false |
+| `masked` | false | true |
+| `maskAt` | null(가릴 것이 없음) | 가린 기한 |
+| 이름, 연락처, 주소 | 모두 null | 모두 null |
+| 화면의 말 | 이미 발송된 주문이라 받는 사람 정보를 가져오지 않았어요 | 수취인 정보를 가렸어요 |
+
+발송하고 30일이 지나 주문이 수취인가림이 되어도 가져오지 않은 주문은 계속 `notCollected=true`다. 가린 적이 없는 정보를 가렸다고 말하지 않는다.
+
+### 송장의 출처
+
+`Tracking.source`에 **`marketplace`**를 더한다. 판매처에 이미 들어가 있던 송장을 읽은 것이고 넣은 사람을 모른다. 기존 `platform`은 공급사 플랫폼이라 뜻이 다르다. 판매처 송장은 겹치거나 형식이 달라도 멈추지 않으므로(BR-010) `validationState`는 늘 미검증, `validationErrors`는 빈 목록이다. `receivedAt`은 우리가 읽은 시각이고 `confirmedAt`은 판매처에서 발송을 확인한 시각이다.
+
+넣은 사람을 요구하는 곳을 찾은 결과다.
+
+| 곳 | 넣은 사람 | 처리 |
+| --- | --- | --- |
+| `Tracking` | 칸이 없고 `source`만 필수 | `marketplace`를 더함 |
+| `HomeTaskTrackingIssue.sentBy` | null을 받음 | 판매처 송장에는 송장 확인이 생기지 않아 함께 올 수 없게 함 |
+| `HomeTaskShipment` | 출처 칸이 없어 "송장 받음"으로 읽힘 | 선택 필드 `source`를 더함 |
+| `Activity.actorType` | 필수 | 판매처에서 읽어 끝낸 사건은 기존 값 `서버`다. "공급처가 보낸 것이 아니에요"는 `대표`다 |
+| `SupplierTrackingResultItem`, 회수 송장, 포털 줄 | `source` 필수 | 판매처 송장이 올 자리가 아니라 새 값을 받지 않음 |
+| `shipments.submitted_by`(DB) | 필수 | 저장이 없는 값. T277-242 |
+
+먼저 받은 송장이 있던 주문(TRN-ORD-58·59)에서 판매처의 송장을 읽지 못하면 `tracking`은 먼저 받은 송장이고 `source`도 그대로다. 판매처에서 읽은 것으로 바꿔 적지 않는다.
+
+### 주문 상세
+
+`OrderItem.closedByMarketplace.phase`가 말을 가른다.
+
+| `phase` | 전이 | 주문 상세 | 버튼 | 송금 줄 표시 | 공급처 알림 |
+| --- | --- | --- | --- | --- | --- |
+| `before_order` | TRN-ORD-49~52 | 판매처에서 이미 발송했어요. 발주하지 않아요 | 없음 | 없음 | 없음 |
+| `sold_out` | TRN-ORD-55 | 판매처에서 이미 발송했어요. 품절 할 일을 닫았어요 | 없음 | 없음 | 없음 |
+| `after_order` | TRN-ORD-53·54·56 | 발송처리 완료(판매처 확인 시각) · 판매처에서 읽은 송장 | **있음** | **있음** | 연결된 공급처만 |
+| `after_order` | TRN-ORD-54의 직접 출고, TRN-ORD-57~59 | 위와 같음 | 없음 | 없음 | 없음 |
+
+### 공급처가 보낸 것이 아니에요
+
+`markSupplierDidNotShip`(`POST /orders/{orderItemId}/supplier-did-not-ship`)에 본문은 없다. 가리기 전(TRN-ORD-60)과 가린 뒤(TRN-ORD-62)에 같은 요청을 쓰고 둘을 합쳐 주문당 한 번이다. 판은 `OrderItem.revision`이고 송금 줄에서는 `PayoutLine.marketplaceTracking.orderRevision`을 쓴다.
+
+검사 순서는 현재 권한 → 같은 요청의 재생 → 누를 수 없는 사유(409) → 판(412)이다.
+
+| 경우 | 답 |
+| --- | --- |
+| 처음 누름 | 200. 주문 ID, 새 판, 누른 시각 |
+| 같은 키로 다시 보냄 | 200. 최초 결과, `Idempotency-Replayed: true`. 판이 달라졌어도 같다 |
+| 같은 키를 다른 주문에 씀 | 409 `IDEMPOTENCY_KEY_REUSED` |
+| 다른 키로 이미 누른 주문을 다시 누름(가리기 전에 누르고 가린 뒤에 다시 누른 것 포함) | 409 `INVALID_TRANSITION`, `errors[0].code=SUPPLIER_DID_NOT_SHIP_ALREADY_MARKED`. 금액과 재고는 다시 바뀌지 않음 |
+| 두 요청이 겹침 | 한 건만 저장. 늦은 쪽은 잠근 뒤 다시 보아 위와 같은 409이고, DB가 직렬화 실패(40001)를 내면 412 `VERSION_CONFLICT` |
+| 누를 수 없는 주문(위 표에서 버튼이 없는 주문, 아직 끝나지 않은 주문, 우리가 올린 송장으로 끝난 주문, 우리가 만든 교환 재발송) | 409 `INVALID_TRANSITION`, `errors[0].code=STATE_NOT_ELIGIBLE` |
+| 누를 수 있지만 판이 다름 | 412 `VERSION_CONFLICT` |
+| 남의 주문, 없는 주문, 보관 기간이 지나 지운 주문 | 404. 셋을 가르지 않음 |
+| 판매자 대표가 아님 | 403 |
+| 키나 판 헤더가 없음 | 400, 428(§2) |
+
+- 이행 상태, 가림 시각, 가린 정보는 바뀌지 않는다. 응답에 받는 사람 정보, 송장, 금액, 공급처 재고가 없다.
+- 송금 완료 전이면 줄이 `PayoutSummary.lines`에서 빠진다. 완료한 뒤면 원 완료는 그대로 두고 다음 집계에 `PayoutAdjustment` 한 줄이 생기며 `claimId`는 null이다. 조정은 취소·반품과 같이 표시를 저장한 뒤 별도 단계에서 만들고, 실패해도 표시를 되돌리지 않는다.
+- 공급처에서 뺀 재고를 되돌리는 일은 재고 원장의 기존 종류 안에서 T277-242가 정한다. 새 종류를 더하지 않는다.
+- 두 409 사유의 문구는 기획에 없다. 화면은 주문을 다시 읽어 지금 모습을 보인다.
+
+### 받은 파일의 물음
+
+받은 파일에 취소된 주문과 이미 발송된 주문이 함께 있어도 한 번만 묻는다(TRN-ORD-61, SCN-ORD-32). `Batch.manualHandoff`에 `marketplaceShippedOrderCount` 하나를 더하고 답은 기존 `resolveBatchHandoffCancellation`을 쓴다. 할 일도 발주서 한 건 그대로다.
+
+| `cancelledOrderCount` | `marketplaceShippedOrderCount` | 물음(COPY) |
+| --- | --- | --- |
+| 1 이상 | 0 또는 없음 | 받은 파일에 취소된 주문 {n}건이 있어요. 파일을 이미 전했나요? |
+| 0 | 1 이상 | 받은 파일에 이미 발송된 주문 {n}건이 있어요. 파일을 이미 전했나요? |
+| 1 이상 | 1 이상 | 받은 파일에 취소된 주문 {n}건과 이미 발송된 주문 {m}건이 있어요. 파일을 이미 전했나요? |
+
+- 취소가 열린 주문은 이미 발송됐어도 취소에만 센다. 두 수에 함께 드는 주문은 없다.
+- 이미 전했어요: PO-17 → 파일의 모든 주문 ORD-08 → 이미 발송된 주문 ORD-53, 취소된 주문은 종전대로다. 아직 안 전했어요: PO-33 또는 PO-34 → 이미 발송된 주문 ORD-51이다. 한 transaction이다.
+- 묻는 동안 `markBatchDelivered`는 취소가 있으면 종전대로 409 `CLAIM_OPEN`, 이미 발송된 주문만 있으면 409 `INVALID_TRANSITION`과 `errors[0].code=HANDOFF_ANSWER_REQUIRED`다. 클레임이 없는데 `CLAIM_OPEN`이라고 답하지 않는다.
+- 파일을 받은 적이 없으면 묻지 않고 뺀다.
+- 발주한 뒤 판매처에서 발송되어 끝난 줄은 공급처의 답이 온 것으로 본다(TRN-PO-11·13).
+- 멈춰야 할 재발송의 물음(TRN-RET-26)은 이 계약에 아직 없다.
+
+### 연결된 공급처에 알리는 것
+
+웹 푸시 본문은 `TradeMarketplaceShippedPush`다. 알림 ID, 종류, 고정 문장, 앱 안 경로 넷뿐인 닫힌 객체라 받는 사람 정보, 배송 메모, 상품명, 주문번호, 송장번호를 넣을 자리가 없다. 경로에는 쿼리와 외부 주소를 받지 않는다. 받은 발주에는 `sellerShippedOnMarketplace=true`만 주고 판매처의 송장, 발송 시각, 판매자가 누른 표시는 주지 않는다. 미가입 공급처와 직접 출고에는 보내지 않는다.
+
+### 이미 있는 값과 대조
+
+| 값 | 뜻 | 언제 | 이 절의 값과 |
+| --- | --- | --- | --- |
+| `HomeExcludedReason.marketplace_shipped`(T277-227) | 판매처에서 이미 발송되어 보내지 않은 주문 | 끝난 것을 확인한 날, `before_order`로 끝난 주문 | 같은 사실. 홈은 그날의 수와 줄이고 `closedByMarketplace`는 주문 하나의 기록이다 |
+| `manualHandoff.marketplaceShippedOrderCount`(새 값) | 받은 파일 안에서 판매처가 이미 발송한 주문 수 | 답하기 전. 아직 끝나지 않음 | 같은 말 `marketplace shipped`를 씀. 홈의 빠진 주문은 끝난 뒤에만 세므로 한 주문이 동시에 두 곳에 들지 않음 |
+| `HomeTaskDetail.marketplaceDispatched`(T277-251) | 판매처가 발송 처리했는지. **우리가 올린 송장으로 처리된 것도 true** | 이미 출고됨 할 일 | 뜻이 다름. 그래서 주문에는 같은 이름을 쓰지 않음. `shipment.source=marketplace`면 false나 null일 수 없음 |
+| `OrderItem.closedByMarketplace`(새 값) | 판매처에서 이미 발송된 것을 보고 **우리 주문을 끝낸** 사실 | 끝난 뒤 계속 | 우리가 올린 송장으로 끝난 주문은 null |
+
+### 호환과 켜는 순서
+
+기존 웹에 새 값을 넣어 본 결과다.
+
+| 새 값 | 지금 웹이 받으면 |
+| --- | --- |
+| `closedByMarketplace`, `notCollected`, `tracking.source=marketplace` | 주문 목록이 그대로 보인다. 새 값은 읽지 않고 받는 사람은 "정보 없음"으로 보인다(`tests/e2e/work-read.spec.ts`) |
+| `manualHandoff.marketplaceShippedOrderCount` | 발주 내역이 그대로 보인다. 물음을 그리는 화면이 아직 없다 |
+| `HomeTaskShipment.source` | 할 일 페이지가 그대로 읽히고 새 값만 버린다(`marketplace-dispatched.test.ts`) |
+| 송금 줄, 받은 발주, 푸시 | 읽는 화면이 아직 없다 |
+| **옛 서버**에 보내는 `NormalizedOrder`의 새 칸 셋이나 `recipient=null` | **수집 결과 전체를 거부한다.** 결과 스키마가 모르는 칸을 받지 않기 때문이다 |
+
+거부하는 자리는 수집 결과를 받는 서버뿐이다. 켜는 순서는 다음과 같다.
+
+1. 이 계약을 병합한다.
+2. 저장(T277-242)을 준비한다.
+3. 새 값을 보이는 웹을 배포한다. 새 필드가 없는 옛 서버의 응답도 읽어야 한다. 먼저 배포하지 않으면 깨지지는 않지만, 이미 발송된 주문만 있는 물음에서 0건이 보이거나 가져오지 않은 정보가 "정보 없음"으로 보인다.
+4. 조회와 `markSupplierDidNotShip`, 합친 물음의 답을 하는 서버를 켠다.
+5. 수집 결과의 새 칸과 null을 받는 서버를 켠다.
+6. 새 칸을 보내는 어댑터와 실행기를 켠다.
+
+되돌릴 때는 거꾸로 한다. 어댑터와 실행기가 새 칸을 보내지 않게 한 뒤에 서버를 되돌린다.
+
+저장이 준비되기 전의 서버는 새 선택 필드를 **빼고** 답하며 `markSupplierDidNotShip`은 켜지 않는다(404). 화면은 필드가 없으면 버튼과 표시를 그리지 않는다. 끝난 주문이 아니라고 null로 답하거나 0건이라고 답하지 않는다.
 
 ## 파일 검사 결과 부록 — T277-164·201 / file-inspection-v1·v2
 

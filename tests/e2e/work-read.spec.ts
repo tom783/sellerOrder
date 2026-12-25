@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { connectionRows, connectionSummary, dashboard, homeSummary, fixtureApi, legacyDashboard, legacyProductPage, legacyProducts, orders, problem, productPage, products } from "./fixtures.ts";
+import type { components } from "../../apps/web/app/_shell/api.generated.ts";
+import { batches, connectionRows, connectionSummary, dashboard, homeSummary, fixtureApi, legacyDashboard, legacyProductPage, legacyProducts, orders, problem, productPage, products } from "./fixtures.ts";
 
 test.beforeEach(async ({ page }) => { await fixtureApi(page); });
 
@@ -110,6 +111,24 @@ test("상품 범위를 무시한 주문 응답은 다른 상품의 성공 화면
   await page.goto("/sales/orders?productId=product-1&product=product-1");
   await expect(page.locator(".work-content [role=alert]")).toContainText("상품 범위의 응답을 확인하지 못했습니다");
   await expect(page.locator(".work-content")).not.toContainText("청송 부사 사과");
+});
+
+test("판매처에서 이미 발송된 주문의 새 값이 와도 주문과 발주 목록이 그대로 보인다 (T277-241)", async ({ page }) => {
+  const at = productPage.asOf;
+  const closed = { ...orders[0]!, rawState: "배송중", fulfillmentState: "발송처리완료", recipient: { ...orders[0]!.recipient, masked: false, name: null, notCollected: true },
+    tracking: { carrierCode: "CJ대한통운", trackingNumber: "123", validationState: "미검증", validationErrors: [], source: "marketplace", receivedAt: at, confirmedAt: at },
+    closedByMarketplace: { phase: "before_order", confirmedAt: at, dispatchedAt: null, supplierDidNotShip: null } } satisfies components["schemas"]["OrderItem"];
+  const asked = { ...batches[0]!, state: "전달실패", deliveryPresentation: "file_delivery_required",
+    manualHandoff: { currentFileId: "file-1", cancelledOrderCount: 0, marketplaceShippedOrderCount: 1, requiresDecision: true, canMarkDelivered: false, kind: "file_delivery_required", dueAt: at, urgentAt: at } } satisfies components["schemas"]["Batch"];
+  await page.route("**/v1/orders?*", route => route.fulfill({ json: { items: [closed, orders[1]], asOf: at, hasMore: false, nextCursor: null } }));
+  await page.route("**/v1/batches?*", route => route.fulfill({ json: { items: [asked], asOf: at, hasMore: false, nextCursor: null } }));
+  await page.goto("/sales/orders");
+  const rows = page.getByRole("region", { name: "주문 결과", exact: true }).locator("tbody tr");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText("발송처리완료"); await expect(rows.nth(0)).toContainText("정보 없음");
+  await expect(rows.nth(1)).toContainText("가려짐");
+  await page.goto("/sales/batches");
+  await expect(page.getByRole("region", { name: "발주 결과", exact: true })).toContainText("합성 공급처");
 });
 
 test("홈 숫자와 다른 화면의 메뉴 수는 같은 홈 요약에서 오고 홈에서만 판매처 상태를 읽는다", async ({ page }) => {

@@ -634,7 +634,7 @@ export interface components {
              * @enum {string}
              */
             deliveryPresentation?: "file_delivery_required" | "delivery_failed";
-            /** @description 직접 전달 상태의 계산 결과. 취소 물음은 전달실패·전달 이력 없음·현재 판에 든 주문의 취소 감지됨·발주대기에서만 계산한다. 과거 전달 뒤 ORD-18로 발주대기에 돌아간 주문은 물음 대상이 아니다. */
+            /** @description 직접 전달 상태의 계산 결과. 받은 파일에 취소된 주문이나 판매처에서 이미 발송된 주문이 있으면 파일을 이미 전했는지 한 번만 묻는다(TRN-CAN-31, TRN-ORD-61). 이미 발송된 주문의 물음도 취소 물음과 같은 때에만 계산한다. 취소 물음은 전달실패·전달 이력 없음·현재 판에 든 주문의 취소 감지됨·발주대기에서만 계산한다. 과거 전달 뒤 ORD-18로 발주대기에 돌아간 주문은 물음 대상이 아니다. */
             manualHandoff?: {
                 /**
                  * @description 미가입 공급처 및 연결이 끊긴 차수의 직접 전달 대기이며 실제 게시 실패와 구별하는 보낼 발주의 한 종류다.
@@ -653,9 +653,12 @@ export interface components {
                 urgentAt: string;
                 currentFileId: components["schemas"]["BasicOrderFileId"] | null;
                 cancelledOrderCount: number;
+                /** @description 받은 현재 파일 안에서 판매처가 이미 발송한 주문 수(TRN-ORD-61, T277-241). 취소가 열린 주문은 이미 발송됐어도 cancelledOrderCount에만 센다. 두 수에 함께 드는 주문은 없다. 0은 확인된 0건이다. 필드가 없으면 옛 서버이거나 아직 세지 않는 것이다. 1 이상이면 requiresDecision=true다. */
+                marketplaceShippedOrderCount?: number;
+                /** @description 취소된 주문이나 이미 발송된 주문이 하나라도 있으면 true다. 둘 다 있어도 물음은 하나이고 답도 resolveBatchHandoffCancellation 한 번이다. */
                 requiresDecision: boolean;
                 canMarkDelivered: boolean;
-            } & (unknown & unknown);
+            } & (unknown & unknown & unknown);
             /** @description 사용 가능하고 현재 batch revision에 맞는 미리보기만 ID 반환, 없거나 stale이면null. 참조 생성은 batch 판 증가 없음. */
             previewFileId: string | null;
             deliveryEvidence: ("channel_receipt" | "external_requery" | "kakao_callback" | "seller_mark") | null;
@@ -846,7 +849,9 @@ export interface components {
             exchangeClaimId: string | null;
             lastCheckedAt: string | null;
             externalUrl: string | null;
-        };
+            /** @description 판매처에서 이미 발송된 것을 확인해 끝낸 주문의 사실(TRN-ORD-49~59, T277-241). null은 그렇게 끝난 주문이 아닌 것이고 모름이 아니다. 우리가 올린 송장으로 끝난 주문도 null이다. 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이며 화면은 이 주문에 관한 말과 버튼을 보이지 않는다. */
+            closedByMarketplace?: components["schemas"]["MarketplaceClosure"] | null;
+        } & (unknown & unknown & unknown);
         /** @enum {string} */
         OrderState: "신규" | "매칭필요" | "발주대기" | "발주보류" | "발주전송됨" | "공급사확인" | "공급사불가" | "출고중지요청" | "출고중지됨" | "송장수령" | "송장오류" | "송장반영중" | "반영확인필요" | "발송처리완료" | "이행중단" | "수취인가림";
         /** @description masked=true면 모든 수취인 원 필드는 null. 마스킹 문자열로 원문 일부를 새지 않는다. 안심번호 우선. */
@@ -859,22 +864,55 @@ export interface components {
             address1: string | null;
             address2: string | null;
             maskAt: string | null;
-        };
-        /** @description 공백/하이픈 정규화 뒤 같은 송장번호가 다른 상품주문에 있으면 차단. 택배사가 달라도 중복 검사를 건너뛰지 않는다(DEC-016). */
+            /** @description true면 처음 읽을 때 판매처에서 이미 발송된 주문이라 받는 사람 정보를 가져오지 않은 것이다(TRN-ORD-49, BR-009). 화면은 "이미 발송된 주문이라 받는 사람 정보를 가져오지 않았어요"를 보인다. 가린 것이 아니므로 masked=false이고 가릴 기한이 없어 maskAt=null이다. 30일이 지나 주문이 수취인가림이 되어도 이 값은 그대로다. 필드가 없으면 옛 서버이거나 받는 사람 정보를 가져온 주문이고 false와 같다. null은 쓰지 않는다. */
+            notCollected?: boolean;
+        } & unknown;
+        /** @description source=marketplace면 판매처에 이미 들어가 있는 값이라 겹치거나 형식이 달라도 멈추지 않는다(BR-010). 그래서 검사 결과는 늘 미검증이고 오류는 없으며, receivedAt은 우리가 읽은 시각, confirmedAt은 판매처에서 발송을 확인한 시각이다. 택배사와 송장번호를 둘 다 읽었을 때만 만들고 하나라도 모르면 만들지 않는다. 그 밖의 송장은 공백/하이픈 정규화 뒤 같은 송장번호가 다른 상품주문에 있으면 차단. 택배사가 달라도 중복 검사를 건너뛰지 않는다(DEC-016). */
         Tracking: {
             carrierCode: string;
             trackingNumber: string;
             /** @enum {string} */
             validationState: "미검증" | "통과" | "오류";
             validationErrors: components["schemas"]["FieldError"][];
-            /** @enum {string} */
-            source: "portal" | "seller" | "file" | "platform";
+            /**
+             * @description 송장이 어디서 왔는지. marketplace는 판매처에 이미 들어가 있던 송장을 읽은 것이며 넣은 사람을 모른다(T277-241). platform은 공급사 플랫폼이고 판매처가 아니다.
+             * @enum {string}
+             */
+            source: "portal" | "seller" | "file" | "platform" | "marketplace";
             /**
              * Format: date-time
              * @description RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
              */
             receivedAt: string;
             confirmedAt: string | null;
+        } & unknown;
+        /** @description 판매처에서 이미 발송되어 끝난 주문(T277-241). 판매처의 송장을 읽었는지는 OrderItem.tracking.source=marketplace로 안다. 읽지 못했으면 화면은 "송장번호는 판매처에서 확인해 주세요"를 보인다. 그때 먼저 받은 송장이 있으면 tracking은 그 송장이고 source도 넣은 쪽 그대로다. 받는 사람 정보와 송장번호는 담지 않는다. 우리가 만든 교환 재발송 건에는 없다. */
+        MarketplaceClosure: {
+            /**
+             * @description 언제 끝났는지. before_order는 발주하기 전(TRN-ORD-49~52), sold_out은 공급처가 품절로 답한 뒤(TRN-ORD-55), after_order는 발주한 뒤(TRN-ORD-53·54·56~59)다. 주문 상세의 말이 이 값으로 갈린다.
+             * @enum {string}
+             */
+            phase: "before_order" | "sold_out" | "after_order";
+            /**
+             * Format: date-time
+             * @description 우리가 판매처에서 발송을 확인한 시각. 화면의 "발송처리 완료(판매처 확인 시각)"이다. 송장을 읽지 못한 주문에도 있다.
+             */
+            confirmedAt: string;
+            /**
+             * Format: date-time
+             * @description 판매처가 준 발송 시각(NormalizedOrder.dispatchedAt). null은 판매처가 주지 않아 모르는 것이며 confirmedAt으로 채우지 않는다. 모르면 재고를 빼지 않는다(BR-020).
+             */
+            dispatchedAt: string | null;
+            /** @description "공급처가 보낸 것이 아니에요"를 누를 수 있는 주문인지와 눌렀는지. 발주한 뒤 공급처의 송장 없이 끝난 주문(TRN-ORD-53·54·56)에만 있다. null은 누를 수 없는 주문이고 모름이 아니다. 발주 전, 품절, 출고 중지 뒤(TRN-ORD-57), 공급처가 송장을 넣은 주문(TRN-ORD-58·59), 직접 출고가 여기에 든다. */
+            supplierDidNotShip: components["schemas"]["SupplierDidNotShip"] | null;
+        } & unknown;
+        /** @description 이 객체가 있으면 누를 수 있거나 이미 누른 주문이다. 누를 수 없는 주문은 객체 대신 null을 준다. 누를 수 있는 것은 판매자 대표뿐이라 누른 사람은 싣지 않고 단계 기록(Activity)에 남긴다. */
+        SupplierDidNotShip: {
+            /**
+             * Format: date-time
+             * @description "공급처가 보낸 것이 아니에요"를 누른 시각. null은 아직 누르지 않은 것이라 버튼을 보인다. 값이 있으면 버튼을 없애고 "송금할 금액에서 뺐어요"를 보인다. 가리기 전(TRN-ORD-60)과 가린 뒤(TRN-ORD-62)를 합쳐 한 번이다.
+             */
+            markedAt: string | null;
         };
         /** @description 권한 필터 뒤 목록. 빈 items와 hasMore=false가 정상 빈 결과다. cursor는 동일 필터/정렬/스냅샷에만 유효하다. */
         BatchPage: {
@@ -1474,7 +1512,7 @@ export interface components {
              * @description 수집 지연 할 일에서 마지막으로 성공한 읽기 시각. null은 아직 한 번도 성공하지 않은 것이고 모름이 아니다. 읽기 기록을 확인하지 못했으면 그 할 일을 확인하지 못한 것이다(HomeCoverage).
              */
             lastCollectedAt?: string | null;
-        } & (unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown);
         /** @description 그 할 일의 공급처. 개인정보인 연락처는 홈 응답에 넣지 않는다. 연락처는 getClaimManualMessage의 자리이고, 암호화와 읽는 worker(T277-63)가 들어오기 전까지 그 응답이 null과 까닭을 준다. */
         HomeTaskSupplier: {
             supplierId: string;
@@ -1542,6 +1580,11 @@ export interface components {
              * @description 이 송장을 판매처에 올리기 시작한 시각. 송장 반영 확인에서만 준다. null은 모르는 것이고 올린 적이 없다는 뜻이 아니다.
              */
             uploadedAt?: string | null;
+            /**
+             * @description Tracking.source와 같은 값이다. marketplace면 공급처에게서 받은 송장이 아니라 판매처에서 읽은 송장이고 receivedAt은 읽은 시각이다. 화면은 "송장 받음"으로 적지 않는다. 필드가 없으면 옛 서버다(T277-241).
+             * @enum {string}
+             */
+            source?: "portal" | "seller" | "file" | "platform" | "marketplace";
         };
         /** @description 송장 확인의 까닭과 겹친 주문(T277-251, BR-010). */
         HomeTaskTrackingIssue: {

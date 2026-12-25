@@ -281,6 +281,7 @@ export interface components {
             /** @description 확인된 줄 금액 합계와 자동 포함되는 음수 조정 합계를 더한 값. */
             knownTotalKrw: number;
             unknownLineCount: number;
+            /** @description 완료 전 후보 줄. "공급처가 보낸 것이 아니에요"를 누른 줄은 여기에 없다. */
             lines: components["schemas"]["PayoutLine"][];
             adjustments: components["schemas"]["PayoutAdjustment"][];
         };
@@ -293,8 +294,28 @@ export interface components {
             /** @description 실제 주문 줄에 연결된 판매 옵션만 반환하며 미연결은 null이다. */
             optionId: string | null;
             amountKrw: number | null;
+            /** @description 발주한 뒤 공급처의 송장 없이 판매처에서 발송되어 끝난 줄(TRN-ORD-53·54·56)이면 값이 있고 화면은 "판매처에서 읽은 송장"이라고 표시한다. null은 그런 줄이 아닌 것이다. 공급처가 송장을 넣은 줄(TRN-ORD-58·59)도 null이다. 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이다(T277-241). */
+            marketplaceTracking?: components["schemas"]["PayoutMarketplaceTracking"] | null;
         };
-        /** @description 완료 후 확정 취소·반품 수량과 원 단가를 같은 단위로 곱해 음수 조정한다. claimId는 없을 수 있으나 null만으로 같은 원인이라고 판단하지 않는다. 새 원인 사건 키와 누적 상한은 BR-023 정책이며 DB 저장·안전한 공개 참조 및 인가 검증 전 생성·조회는 비개방이다. 저장 PK·서버 사건 ID·PII를 대체 참조로 공개하지 않는다. */
+        /** @description 송금 줄의 "판매처에서 읽은 송장" 표시와 "공급처가 보낸 것이 아니에요" 버튼의 재료(T277-241). 완료 전 줄은 누르면 목록에서 빠지므로 markedAt이 늘 null이고, 완료한 줄은 원 완료에 그대로 남아 markedAt이 있을 수 있다. 완료 때 고정한 금액이 아니라 지금 상태다. 받는 사람 정보와 송장번호는 담지 않는다. */
+        PayoutMarketplaceTracking: {
+            /** @description markSupplierDidNotShip의 경로에 넣는다. OrderItem.id와 같은 값이다. */
+            orderItemId: string;
+            /** @description 그 상품주문의 지금 판. markSupplierDidNotShip의 X-Expected-Revision에 넣는다. 개인정보가 든 getOrder를 읽지 않게 준다. */
+            orderRevision: components["schemas"]["Revision"];
+            /** @description false면 판매처의 송장을 읽지 못한 것이고 화면은 "송장번호는 판매처에서 확인해 주세요"를 보인다. */
+            trackingKnown: boolean;
+            supplierDidNotShip: components["schemas"]["SupplierDidNotShip"];
+        };
+        /** @description 이 객체가 있으면 누를 수 있거나 이미 누른 주문이다. 누를 수 없는 주문은 객체 대신 null을 준다. 누를 수 있는 것은 판매자 대표뿐이라 누른 사람은 싣지 않고 단계 기록(Activity)에 남긴다. */
+        SupplierDidNotShip: {
+            /**
+             * Format: date-time
+             * @description "공급처가 보낸 것이 아니에요"를 누른 시각. null은 아직 누르지 않은 것이라 버튼을 보인다. 값이 있으면 버튼을 없애고 "송금할 금액에서 뺐어요"를 보인다. 가리기 전(TRN-ORD-60)과 가린 뒤(TRN-ORD-62)를 합쳐 한 번이다.
+             */
+            markedAt: string | null;
+        };
+        /** @description 완료 후 확정 취소·반품 수량과 원 단가를 같은 단위로 곱해 음수 조정한다. 완료 후 "공급처가 보낸 것이 아니에요"를 누른 줄(TRN-ORD-60·62)도 그 줄의 남은 금액만큼 음수 조정한다. 이때 claimId는 null이고 표시 사건이 원인 사건이다. claimId는 없을 수 있으나 null만으로 같은 원인이라고 판단하지 않는다. 새 원인 사건 키와 누적 상한은 BR-023 정책이며 DB 저장·안전한 공개 참조 및 인가 검증 전 생성·조회는 비개방이다. 저장 PK·서버 사건 ID·PII를 대체 참조로 공개하지 않는다. */
         PayoutAdjustment: {
             id: string;
             amountKrw: number;
