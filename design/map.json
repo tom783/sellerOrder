@@ -10,7 +10,7 @@
     "business-name": {
       "figma": { "component": null, "node": "571:692" },
       "variants": { "상태": ["보통", "긴 이름", "없음", "가리킴", "초점", "누름", "비활성"] },
-      "code": null
+      "code": "apps/web/app/_shell/business-name.tsx"
     },
     "order-summary": {
       "figma": { "component": null, "node": "782:5264" },
