@@ -40,6 +40,10 @@ export function useHomeSelection() {
     unrelated: !picked && (state.unrelated || auto?.kind === "unrelated"),
     /** 상세가 옆에 있는 폭에서 아직 열 것을 정하지 않았거나 열 것이 없다. 다른 것으로 채우지 않고 비워 둔다. */
     blank: open && (state.auto === null || state.auto.kind === "nothing"),
+    /** 고른 것을 풀면 처음 화면으로 돌아가는 때. 상세가 옆에 있고 열 줄이 있으면 늘 한 줄이 열려 있어 풀 것이 없다. */
+    clearable: stacked || state.auto?.kind === "empty",
+    /** 상품과 무관한 할 일을 닫으면 다른 것이 열리는 때. 저절로 열린 것이 그 목록이면 닫아도 그대로다. */
+    unrelatedClosable: state.unrelated && (stacked || state.auto?.kind !== "unrelated"),
     suggest, expanded: state.expanded, setExpanded: context.setExpanded,
     selectUnrelated: () => { setUnrelated(true); if (picked) router.replace(workHref("/", new URLSearchParams(search), null), { scroll: false }); },
     clearUnrelated: () => setUnrelated(false),

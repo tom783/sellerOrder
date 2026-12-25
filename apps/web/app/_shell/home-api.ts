@@ -45,7 +45,7 @@ const taskKind = z.enum(["order_preparation", "inventory_out_of_stock", "invento
 const taskRelation = z.enum(["product", "unlinked_sale", "unrelated", "unlinked_claim"]);
 const dispatchDeadline = z.object({ precision: z.enum(["date", "datetime"]), date: z.iso.date(), at: z.iso.datetime().nullable() })
   .refine(value => value.precision === "date" ? value.at === null : value.at !== null);
-/** SERVICE_SPEC "줄의 배지" 표의 순서. 급함과 기한이 같으면 앞의 것을 고른다. 이름은 task-badge.ts에 있다. */
+/** SERVICE_SPEC "줄의 배지" 표의 순서. 급함과 기한이 같으면 앞의 것을 고른다. 이름은 home/task-format.ts에 있다. */
 export const badgeKinds = ["out_of_stock", "cancel_block", "cancel_check", "return_check", "exchange_check", "connection_required", "connection_check",
   "missing_supplier", "missing_order_time", "missing_item_name", "missing_sku", "supply_connection_removed", "supply_product_changed", "low_stock",
   "stock_discrepancy", "stock_check", "tracking_check", "tracking_input", "tracking_apply_check", "order_sheet_blank", "supplier_no_response"] as const satisfies readonly components["schemas"]["HomeTaskBadgeKind"][];

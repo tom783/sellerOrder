@@ -13,11 +13,11 @@ export type DispatchPage = z.infer<typeof homeDispatchPageSchema>;
 /** confirmed와 seen은 마지막으로 읽은 요약과 목록, nothing은 발주 요약에서 읽은 줄이 하나도 없던 홈 기준이다. */
 type State = { open: Record<string, boolean>; confirmed: DispatchPage | null; seen: { query: string; page: IndexPage } | null; nothing: string | null };
 const empty: State = { open: {}, confirmed: null, seen: null, nothing: null };
-type Store = State & { openBatch: (id: string) => void; setOpen: (key: string, open: boolean) => void; confirm: (page: DispatchPage) => void; remember: (query: string, page: IndexPage) => void; foundNothing: (snapshot: string) => void; returning: RefObject<boolean> };
+type Store = State & { unfold: () => void; setOpen: (key: string, open: boolean) => void; confirm: (page: DispatchPage) => void; remember: (query: string, page: IndexPage) => void; foundNothing: (snapshot: string) => void; returning: RefObject<boolean> };
 const DispatchContext = createContext<Store | null>(null);
 
-/** 발주서 한 장을 편 상태. 접어 둔 묶음에 있어도 보이도록 직접 접은 묶음을 처음 상태로 돌린다. */
-const opened = (open: State["open"], id: string) => ({ ...Object.fromEntries(Object.entries(open).filter(([, value]) => value)), [id]: true });
+/** 고른 발주서와 그것이 든 묶음은 저절로 펴져 있다. 직접 접었던 것을 잊어 다시 펴지게 한다. */
+const unfolded = (open: State["open"]) => Object.fromEntries(Object.entries(open).filter(([, value]) => value));
 /** 발주 요약의 화면 상태(T277-232). 상품이나 다른 칸을 보고 와도 남고 홈을 떠나면 처음으로 돌아간다. 고른 발주서는 selection-state가 주소에서 읽는다. */
 export function DispatchStateProvider({ children }: { children: ReactNode }) {
   const home = usePathname() === "/", { batchId } = useHomeSelection();
@@ -27,15 +27,15 @@ export function DispatchStateProvider({ children }: { children: ReactNode }) {
   if (place.home !== home || place.batchId !== batchId) {
     setPlace({ home, batchId });
     if (!home) setState(empty);
-    else if (batchId !== null) setState(value => ({ ...value, open: opened(value.open, batchId) }));
+    else if (batchId !== null) setState(value => ({ ...value, open: unfolded(value.open) }));
   }
   const setOpen = useCallback((key: string, open: boolean) => setState(value => ({ ...value, open: { ...value.open, [key]: open } })), []);
   const confirm = useCallback((page: DispatchPage) => setState(value => value.confirmed === page ? value : { ...value, confirmed: page }), []);
   const remember = useCallback((query: string, page: IndexPage) => setState(value => value.seen?.page === page && value.seen.query === query ? value : { ...value, seen: { query, page } }), []);
   const foundNothing = useCallback((snapshot: string) => setState(value => value.nothing === snapshot ? value : { ...value, nothing: snapshot }), []);
   /** 이미 고른 발주서를 접은 뒤 목록에서 다시 눌러도 펴진다. */
-  const openBatch = useCallback((id: string) => setState(value => ({ ...value, open: opened(value.open, id) })), []);
-  return <DispatchContext.Provider value={{ ...state, openBatch, setOpen, confirm, remember, foundNothing, returning }}>{children}</DispatchContext.Provider>;
+  const unfold = useCallback(() => setState(value => ({ ...value, open: unfolded(value.open) })), []);
+  return <DispatchContext.Provider value={{ ...state, unfold, setOpen, confirm, remember, foundNothing, returning }}>{children}</DispatchContext.Provider>;
 }
 export function useDispatchState() {
   const context = useContext(DispatchContext);

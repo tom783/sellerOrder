@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { z } from "zod";
-import { homeTaskRowPageSchema, sameHomeSnapshot, type TaskRow } from "../home-api.ts";
+import { homeTaskRowPageSchema, sameHomeSnapshot, taskCheck, type TaskRow } from "../home-api.ts";
 import { IndexFrame, ProductIndexContent, productFrame, type ProductIndexProps } from "../product-index.tsx";
 import { ReadStatus } from "../read-status.tsx";
 import { usePagedRead } from "../use-paged-read.ts";
@@ -84,7 +84,8 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
 
   if (old) return <IndexFrame {...productFrame(products)}><ProductIndexContent {...products} /></IndexFrame>;
 
-  const checking = data !== null && data.coverage !== "complete" && !data.unsupported && (home.state.status !== "ready" || home.state.data.taskCheckState === "checking");
+  // 요약 띠와 같은 판정을 쓴다. 확인 상태를 주지 않는 옛 응답은 정말 확인하고 있는지 알 수 없어 나머지를 확인하고 있다고 말하지 않는다.
+  const checking = data !== null && data.coverage !== "complete" && (!summary ? !data.unsupported : summary.taskCheckState !== undefined && taskCheck(summary, data.unsupported) === "checking");
   const partial = data !== null && (data.coverage !== "complete" || data.unsupported) && !checking;
   const incomplete = checking || partial;
   const unrelatedSelected = unrelatedOpen && productId === null && batchId === null;
@@ -101,7 +102,7 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
   </div>}>
     <div className="product-results task-results" ref={scroll} tabIndex={0} role="group" aria-label="할 일 목록 스크롤" aria-busy={!live && !failed}>
       {home.notice && <p className="task-list-note" role="status">{home.notice}</p>}
-      {!data ? failed ? <TaskRecheck text="할 일을 확인하지 못했어요" error={home.state.status === "error" ? home.state.error : read.state.status === "error" ? read.state.error : undefined} onRetry={home.retry} />
+      {!data ? failed ? <TaskRecheck failed text="할 일을 확인하지 못했어요" error={home.state.status === "error" ? home.state.error : read.state.status === "error" ? read.state.error : undefined} onRetry={home.retry} />
         : <Skeleton rows={6} label="할 일을 확인하고 있어요" /> : <>
         {partial && <TaskRecheck text={any || query || data.unsupported ? "할 일을 다 확인하지 못했어요" : "할 일을 확인하지 못했어요"} time={confirmedLabel(data.asOf, now)} onRetry={home.retry} />}
         {!any && !data.hasMore && (query ? <SearchEmpty incomplete={incomplete} /> : incomplete ? checking && <p className="task-list-note" role="status">할 일을 확인하고 있어요</p> : <AllClear incomplete={false} />)}
@@ -125,10 +126,10 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
 /** 한 줄. 홈 안에서 여는 줄만 고른 표시가 생긴다. */
 function Row({ row, now, selected, onOpen }: { row: TaskRow; now: number; selected: boolean; onOpen: () => void }) {
   const search = useSearchParams();
-  const { openBatch } = useDispatchState();
+  const { unfold } = useDispatchState();
   const opens = rowOpens(row), { name, extra } = rowName(row), note = rowNote(row, now), params = new URLSearchParams(search);
   const href = opens.in === "away" ? workHref(opens.path, params, null) : workHref("/", params, opens.in === "product" ? opens.productId : null, { row: rowKey(row), batchId: opens.in === "batch" ? opens.batchId : undefined });
-  const open = () => { onOpen(); if (opens.in === "batch") openBatch(opens.batchId); };
+  const open = () => { onOpen(); if (opens.in === "batch") unfold(); };
   return <Link className="task-row" href={href} scroll={false} aria-current={selected || undefined} onClick={opens.in === "away" ? undefined : open}>
     <span className="task-row-text"><strong>{name}{extra && <span> {extra}</span>}</strong>
       {note && <span className="task-note" data-shape={note.shape} data-urgent={row.urgent || undefined}>{note.text}</span>}</span>

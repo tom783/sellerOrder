@@ -65,6 +65,19 @@ export const homeSales = {
   totals: { ...revenue, unknownAmountCount: products.length, missingCostSaleCount: products.length },
   items: products.map(product => ({ productId: product.id, productName: product.name, coverage: "complete", revenue: product.revenue, lastCheckedAt: product.lastCheckedAt })), nextCursor: null, hasMore: false,
 } satisfies components["schemas"]["HomeProductSalesPage"];
+/** 홈의 가운데 목록. 요청한 칸과 검색어에 맞는 합성 상품마다 한 줄씩 준다. 처음 두 상품만 급하다. */
+export function taskRows(params: URLSearchParams) {
+  const filter = (params.get("filter") ?? "all") as "all" | "urgent" | "remaining_todos", query = params.get("q");
+  const items = products.filter(product => !query || product.name.includes(query)).map((product, index) => ({ product, urgent: index < 2 }))
+    .filter(({ urgent }) => filter === "all" || urgent === (filter === "urgent"))
+    .map(({ product, urgent }) => ({ id: `row-${product.id}`, kind: "product" as const, group: urgent ? "stock_claim" as const : "connection_inventory" as const, displayName: product.name,
+      representativeProductId: product.id, productCount: 1, matchedProductName: null, taskCount: 1, urgent, sortRevenue: product.workSortRevenue.salesAmount }));
+  const known = (value: number) => ({ ...observation(value), asOf: homeSummary.asOf }), counts = Object.groupBy(items, item => item.group);
+  return { view: "rows", snapshot: params.get("homeSnapshot") ?? homeSummary.snapshot, asOf: homeSummary.asOf, filter, coverage: "complete", items, hasMore: false, nextCursor: null, total: known(items.length),
+    groupCounts: Object.fromEntries(Object.entries(counts).map(([group, rows]) => [group, known(rows.length)])), dispatchFold: null } satisfies components["schemas"]["HomeTaskRowPage"];
+}
+/** 표시줄을 주지 않는 옛 서버. 웹은 상품 목록으로 바꾼다. */
+export const oldRows = (page: Page) => page.route("**/v1/home/tasks?*view=rows*", route => route.fulfill({ status: 400, json: problem("BAD_REQUEST", 400) }));
 export const businessName = { businessName: "제주한라상회", isSet: true };
 export async function fixtureApi(page: Page) {
   await page.route("**/v1/seller/business-name", route => route.fulfill({ json: businessName }));
@@ -77,7 +90,7 @@ export async function fixtureApi(page: Page) {
   await page.route("**/v1/home/product-sales?*", route => route.fulfill({ json: homeSales }));
   await page.route("**/v1/home/tasks?*", route => {
     const params = new URL(route.request().url()).searchParams;
-    if (params.get("view") === "rows") return route.fulfill({ status: 400, json: problem("BAD_REQUEST", 400) });
+    if (params.get("view") === "rows") return route.fulfill({ json: taskRows(params) });
     // 거르지 않은 전체는 홈의 상품 상세가 읽는다. 할 일이 있는 상품의 상세는 task-detail-data.ts에서 본다.
     if (!params.has("filter") && params.get("scope") === "all") return route.fulfill({ json: { ...contractTaskPage("all"), items: [], nextCursor: null, hasMore: false, total: { ...observation(0), asOf: homeSummary.asOf } } });
     const data = contractTaskPage(params.get("filter") === "urgent" ? "urgent" : "remaining_todos", params.has("cursor") ? 100 : 0, params.get("scope") === "unrelated" ? "unrelated" : "all");

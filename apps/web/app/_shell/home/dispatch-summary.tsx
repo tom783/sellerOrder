@@ -156,7 +156,7 @@ function Sent({ row, selected }: { row: Row; selected: boolean }) {
 function Sheet({ row, asOf, snapshot, selected }: { row: Row; asOf: string; snapshot: string; selected: boolean }) {
   const { open, setOpen } = useDispatchState();
   const element = useReveal(selected);
-  const preview = row.productPreview, expanded = preview !== null && (open[row.id] ?? false);
+  const preview = row.productPreview, expanded = preview !== null && (open[row.id] ?? selected);
   const name = <span className="dispatch-supplier">{row.supplierName}{preview && <span className="dispatch-chevron" aria-hidden="true" style={{ maskImage: `url("${chevronDown.src}")` }} />}</span>;
   const count = <span className="dispatch-count">주문 {row.includedOrderCount}건</span>;
   return <li ref={element} className={`dispatch-sheet dispatch-${row.group}`} data-open={expanded} aria-current={selected || undefined}>

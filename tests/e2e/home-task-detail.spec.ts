@@ -153,7 +153,7 @@ test("아직 만들지 않은 종류는 이름·까닭·다음 발주와 지금 
 test("서버가 이 화면이 모르는 종류를 보내도 상세가 깨지지 않는다", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(String(error)));
-  await detailApi(page, { tasks: [{ ...shipping, taskKind: "self_ship_tracking_required", reason: "직접 출고할 주문의 송장을 넣어 주세요" }, { ...claim, group: "brand_new_group" }] });
+  await detailApi(page, { tasks: [{ ...shipping, taskKind: "brand_new_kind", reason: "직접 출고할 주문의 송장을 넣어 주세요" }, { ...claim, group: "brand_new_group" }] });
   await page.goto(home);
   await expect(detail(page).locator(".task-fold button")).toHaveText(["발송 마감 임박 · 1건오늘 15:00", "그 밖에 확인할 일 · 1건오늘 17:30"]);
   await expect(reason(page)).toHaveText("직접 출고할 주문의 송장을 넣어 주세요");
@@ -290,7 +290,7 @@ test("날이 바뀐 뒤에는 확인한 날짜까지 적는다", async ({ page }
 
 const quantities = (page: Page) => page.locator(".metric-quantity");
 const menu = (page: Page, name: string) => page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: new RegExp(`^${name}`) });
-const newer = { ...tracking, taskKind: "self_ship_tracking_required", reason: "직접 출고할 주문의 송장을 넣어 주세요" };
+const newer = { ...tracking, taskKind: "brand_new_kind", reason: "직접 출고할 주문의 송장을 넣어 주세요" };
 test("상세가 모르는 종류를 읽으면 띠와 메뉴도 확인 못 함이 되고 다음 확인에 없으면 풀린다", async ({ page }) => {
   // 모르는 종류는 둘째 쪽에 있고, 목록의 묶음은 모두 아는 것이라 목록은 알아채지 못한다.
   const live = await detailApi(page, { tasks: [claim, newer], pageSize: 1 });
@@ -301,7 +301,7 @@ test("상세가 모르는 종류를 읽으면 띠와 메뉴도 확인 못 함이
   await expect(menu(page, "홈")).toHaveText("홈 먼저 확인할 일 확인 못 함");
   live.snapshot = "home-next"; live.tasks = [claim];
   await menu(page, "홈").click();
-  await page.locator(".product-index-row").first().click();
+  await page.locator(".task-row").first().click();
   await expect(reason(page)).toHaveText(claim.reason);
   await expect(page.locator(".metric-value")).toHaveText(["255", "127", "63", "128"]);
 });
@@ -391,7 +391,7 @@ test("휴대폰에서는 상품을 누르기 전에 상세가 저절로 열리�
   await page.setViewportSize({ width: 390, height: 844 });
   await detailApi(page, { tasks: [shipping] });
   await page.goto("/");
-  const row = page.locator(".product-index-row").first();
+  const row = page.locator(".task-row").first();
   await expect(row).toContainText(mandarin);
   await page.waitForLoadState("networkidle");
   await expect(detail(page)).toHaveCount(0);

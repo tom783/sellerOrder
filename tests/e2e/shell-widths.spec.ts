@@ -22,7 +22,7 @@ test("1200부터 왼쪽 메뉴가 늘 보이고 1199부터는 메뉴 버튼으�
 
 test("960부터 목록과 상세가 나란하고 959부터는 요약 띠·목록·상세가 한 칸으로 쌓인다", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator(".product-index-row")).toHaveCount(12);
+  await expect(page.locator(".task-row")).toHaveCount(12);
   await expect(page.locator(".metric-value")).toHaveCount(4);
   for (const width of [1440, 1200, 1199, 960, 959, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 800 });
@@ -44,7 +44,7 @@ test("960부터 목록과 상세가 나란하고 959부터는 요약 띠·목록
 
 test("홈 검색 칸은 어느 폭에서든 하나만 보인다", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator(".product-index-row")).toHaveCount(12);
+  await expect(page.locator(".task-row")).toHaveCount(12);
   for (const width of [1440, 1200, 1199, 960, 959, 390, 320]) {
     await page.setViewportSize({ width, height: 800 });
     const input = page.getByRole("searchbox", { name: "상품명 검색", exact: true });

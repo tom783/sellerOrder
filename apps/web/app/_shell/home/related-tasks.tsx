@@ -20,7 +20,7 @@ const categoryLabel = (category: string) => category === "연결·실행기" ? "
 export function RelatedTasks() {
   const { home, setConnectionSnapshot } = useWorkData();
   const { homeFilter } = useHomeFilter();
-  const { unrelated, clearUnrelated } = useHomeSelection();
+  const { unrelated, unrelatedClosable, clearUnrelated } = useHomeSelection();
   const { reportTasks } = useHomeTaskCheck();
   const homeTaskScope = unrelated ? "unrelated" : "all";
   const search = useSearchParams();
@@ -48,7 +48,7 @@ export function RelatedTasks() {
     return workHref(row.category === "클레임" ? "/sales/claims" : row.category === "송장" ? "/sales/orders" : "/sales/exceptions", new URLSearchParams(search), null);
   };
   return <section className="home-task-list" aria-labelledby="home-tasks-title"><div className="home-list-heading"><h2 id="home-tasks-title">{label} {!incomplete && data.total.state === "known" ? `${data.total.value}건` : "확인하지 못함"}</h2>
-    {homeTaskScope === "unrelated" && <button type="button" onClick={clearUnrelated}>전체 할 일 보기</button>}</div>
+    {unrelatedClosable && <button type="button" onClick={clearUnrelated}>전체 할 일 보기</button>}</div>
     {incomplete && <p role="status">할 일을 다 확인하지 못했어요. <button type="button" onClick={home.retry}>다시 확인하기</button></p>}
     {supported.length === 0 && <p role="status">{!incomplete ? "조건에 맞는 할 일이 없습니다." : "확인된 할 일이 없습니다."}</p>}
     <ul>{supported.map(row => <li key={row.id}><div><strong>{row.products.length ? row.products.map(product => `${product.productName}${product.optionName ? ` · ${product.optionName}` : ""}`).join(" / ") : row.relation === "unlinked_sale" ? "연결 필요" : "상품과 무관한 할 일"}</strong>

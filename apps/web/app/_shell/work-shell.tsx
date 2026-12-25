@@ -42,7 +42,7 @@ function WorkFrame({ children }: { children: ReactNode }) {
   const businessName = useBusinessName();
   const { unknownTasks } = useHomeTaskCheck();
   const urgent = useUrgent(!isHome, unknownTasks);
-  const home = useHomeRestart(isHome, useHomeSummary(isHome));
+  const home = useHomeRestart(isHome, homeFilter, useHomeSummary(isHome));
   const period = new URLSearchParams();
   for (const key of ["from", "to"]) if (search.get(key)) period.set(key, search.get(key)!);
   const dashboard = useApiRead(isHome ? `/v1/dashboard?${period}` : null, dashboardSchema);
