@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { dispatchAttention, foldHomeDispatchRows, pendingDispatchUrgentAt, projectHomeTaskRows, type HomeRowFact } from "./home-task-rows.ts";
+import { dispatchAttention, foldHomeDispatchRows, homeRowOrder, pendingDispatchUrgentAt, projectHomeTaskRows, type HomeRowFact } from "./home-task-rows.ts";
 import { dispatchPage, taskPage } from "../test/fixtures/home-filter.ts";
 import { known, asOf } from "../test/fixtures/work-read.ts";
+import type { S } from "./read-model.ts";
 import { homeTaskRowPageSchema } from "../../../apps/web/app/_shell/home-api.ts";
 
 const base = taskPage("urgent").items[0]!;
@@ -68,6 +69,30 @@ describe("홈 표시줄 전체 모집단 집계", () => {
     const pages = [result.rows.slice(0, 100), result.rows.slice(100)];
     expect(new Set(pages.flat().map(row => row.id)).size).toBe(101);
     expect(pages.flat().find(row => row.representativeProductId === "p99")!.taskCount).toBe(2);
+  });
+});
+
+describe("표시줄의 순서", () => {
+  type Row = S["HomeTaskRow"];
+  const line = (id: string, more: Partial<Row> = {}) => ({ id, kind: "product", group: "shipping_deadline", urgent: true, displayName: id, sortRevenue: null, ...more }) as Row;
+  const supplier = (id: string, scheduledAt: string | null, more: Partial<Row> = {}) => line(id, { kind: "supplier", supplierTask: { taskKind: "dispatch_after_due", scheduledAt } as Row["supplierTask"], ...more });
+  const waiting = (id: string, earliestDeadline: S["DispatchDeadline"] | null, more: Partial<Row> = {}) => line(id, { kind: "supplier", supplierTask: { taskKind: "dispatch_time_missing", scheduledAt: null, earliestDeadline } as Row["supplierTask"], ...more });
+  const moment = (at: string): S["DispatchDeadline"] => ({ precision: "datetime", date: at.slice(0, 10), at });
+  const won = (amount: number) => ({ sortRevenue: { amount, currency: "KRW" as const } });
+  const check = (expected: Row[]) => { for (let turn = 0; turn < expected.length; turn++) expect([...expected.slice(turn), ...expected.slice(0, turn)].reverse().sort(homeRowOrder).map(row => row.id)).toEqual(expected.map(row => row.id)); };
+  it("상품 줄은 전과 같이 묶음, 긴급, 금액, NFC 이름, ID 순이다", () => {
+    check([line("큰 금액", won(20)), line("작은 금액", won(10)), line("영", won(0)), line("z", { displayName: "가" }), line("1", { displayName: "나" }), line("2", { displayName: "나" }),
+      line("급하지 않음", { urgent: false, ...won(999) }), line("다음 묶음", { group: "other", ...won(999) })]);
+  });
+  it("급한 공급처 줄은 금액을 모르는 급한 상품 줄 뒤이고 그 줄끼리는 이름이 아니라 발주 시각과 ID 순이다 (R442)", () => {
+    check([line("금액 있음", won(1)), line("금액 모름", { displayName: "힣" }), supplier("s3", "2026-12-24T01:00:00Z", { displayName: "하" }), supplier("s1", "2026-12-24T02:00:00Z", { displayName: "가" }), supplier("s2", "2026-12-24T02:00:00Z", { displayName: "가" }),
+      supplier("s0", null, { displayName: "가" }), line("급하지 않음", { urgent: false, ...won(999) })]);
+    expect(homeRowOrder(supplier("a", "2026-12-24T01:00:00Z", { displayName: "하" }), supplier("b", "2026-12-24T01:00:00Z", { displayName: "가" }))).toBeLessThan(0);
+  });
+  it("발주 시각이 없어 기다리는 주문은 그 뒤에 가장 이른 발송 기한 순이다 (R444)", () => {
+    check([line("상품"), supplier("늦은 발주", "2026-12-31T00:00:00Z"), supplier("시각 모름", null), waiting("w5", moment("2026-12-24T01:00:00Z")), waiting("w4", moment("2026-12-24T14:59:59.998Z")),
+      // 날짜만 아는 기한은 한국 시간 그날의 끝이다.
+      waiting("w3", { precision: "date", date: "2026-12-24", at: null }), waiting("w2", moment("2026-12-24T15:00:00Z")), waiting("w0", null), waiting("w1", null), line("다음 묶음", { group: "stock_claim" })]);
   });
 });
 
