@@ -4,15 +4,18 @@ import { useSearchParams } from "next/navigation";
 import { productSchema } from "../api.ts";
 import { ProductOverview } from "../product-detail.tsx";
 import { ReadStatus } from "../read-status.tsx";
+import { useHomeFilter } from "./filter-state.ts";
 import { tasksOf, useProductTasks } from "./product-tasks.ts";
+import { useHomeSelection } from "./selection-state.tsx";
 import { TaskActions, TaskFolds, TaskHead } from "./task-detail.tsx";
-import { checkedLabel, taskName, whenLabel } from "./task-format.ts";
+import { checkedLabel, taskDue, taskName } from "./task-format.ts";
 import { taskKindView, type TaskBodyProps } from "./task-kinds.tsx";
 import { latest, useCheckedRead } from "./use-checked-read.ts";
 import { useNow } from "./use-now.ts";
 
 /** 고른 상품의 할 일 상세. 할 일이 없는 상품은 상품 화면과 같은 상세를 보인다. */
 export function ProductTasksPanel({ productId }: { productId: string }) {
+  const { homeFilter } = useHomeFilter(), { row } = useHomeSelection();
   const search = useSearchParams(), now = useNow();
   const { check, failed, round, fresh, busy, retry } = useProductTasks(productId);
   const path = `/v1/products/${encodeURIComponent(productId)}`;
@@ -21,7 +24,7 @@ export function ProductTasksPanel({ productId }: { productId: string }) {
   const read = useCheckedRead(period.size ? `${path}?${period}` : path, productSchema, round);
   // 기간 없이 읽으면 최근 30일이다. 주소에 고른 기간이 있을 때만 따로 읽는다.
   const recent = useCheckedRead(period.size ? path : null, productSchema, round);
-  const tasks = check ? tasksOf(check, productId) : [];
+  const tasks = check ? tasksOf(check, productId, homeFilter, row) : [];
   const product = latest(read.value) ?? null;
   const name = product?.name ?? tasks[0]?.products.find(value => value.productId === productId)?.productName;
 
@@ -55,6 +58,6 @@ export function ProductTasksPanel({ productId }: { productId: string }) {
     <TaskHead name={name!} photo={single && taskKindView(tasks[0]!).photo ? product?.thumbnailUrl : null} />
     {notice}
     {single ? <div className="task-single">{body(tasks[0]!)}</div>
-      : <TaskFolds key={productId} items={tasks.map(task => ({ id: task.id, name: `${taskName(task)} · 1건`, due: task.dueAt ? { at: task.dueAt, label: whenLabel(task.dueAt, now) } : null, body: body(task) }))} />}
+      : <TaskFolds key={`${productId} ${homeFilter} ${row}`} items={tasks.map(task => ({ id: task.id, name: `${taskName(task)} · 1건`, due: taskDue(task, now), urgent: task.urgent, body: body(task) }))} />}
   </div>;
 }

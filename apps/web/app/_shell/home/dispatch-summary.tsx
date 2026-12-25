@@ -15,7 +15,7 @@ import { CheckStatus } from "./check-status.tsx";
 export function DispatchSummary() {
   const { home } = useWorkData();
   const search = useSearchParams();
-  const read = usePagedRead(home.state.status === "ready" ? `/v1/home/dispatches?${new URLSearchParams({ homeSnapshot: home.state.data.snapshot })}` : null, homeDispatchPageSchema, (a, b) => sameHomeSnapshot(a, b) && samePendingDispatch(a.pendingDispatch, b.pendingDispatch), home.retry);
+  const read = usePagedRead(home.state.status === "ready" ? `/v1/home/dispatches?${new URLSearchParams({ homeSnapshot: home.state.data.snapshot })}` : null, homeDispatchPageSchema, (a, b) => sameHomeSnapshot(a, b) && samePendingDispatch(a.pendingDispatch, b.pendingDispatch), home.expire);
   if (read.state.status !== "ready") return <section className="home-dispatches"><h2>보낼 발주</h2><ReadStatus label="보낼 발주" error={read.state.status === "error" ? read.state.error : undefined} onRetry={home.retry} /></section>;
   const data = read.state.data;
   if (home.state.status !== "ready" || data.snapshot !== home.state.data.snapshot || data.asOf !== home.state.data.asOf || !samePendingDispatch(data.pendingDispatch, home.state.data.pendingDispatch)) return <ReadStatus label="보낼 발주" error={new ReadFailure("관련 목록의 조회 기준을 확인하지 못했습니다.", true)} onRetry={home.retry} />;
@@ -28,7 +28,6 @@ export function DispatchSummary() {
       {row.productPreview && <><ul>{row.productPreview.products.map(product => <li key={product.productId}>{product.name} · 주문 {product.orderCount}건</li>)}</ul>{row.productPreview.remainingProductCount > 0 && <p>외 상품 {row.productPreview.remainingProductCount}개 · 주문 {row.productPreview.remainingOrderCount}건</p>}</>}
       <Link href={workHref(`/sales/batches/${encodeURIComponent(row.id)}`, new URLSearchParams(search), null)}>발주 내역</Link></li>)}</ul>
     {data.hasMore && <button type="button" onClick={read.loadMore} disabled={read.pageStatus.loading}>발주 더 보기</button>}
-    {read.notice && <p role="status">{read.notice}</p>}
     {read.pageStatus.error && <ReadStatus label="다음 발주" error={read.pageStatus.error} onRetry={read.pageStatus.error.restartList ? home.retry : read.loadMore} />}
   </section>;
 }

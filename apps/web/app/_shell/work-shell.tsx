@@ -10,6 +10,7 @@ import { useApiRead } from "./use-api-read.ts";
 import { dashboardSchema, ReadFailure } from "./api.ts";
 import { HomeList } from "./home/home-list.tsx";
 import { HomeSearch } from "./home/home-search.tsx";
+import { useHomeRestart } from "./home/home-restart.ts";
 import { HomeStateProvider } from "./home/home-state.tsx";
 import { HomeTop } from "./home/home-top.tsx";
 import { useHomeFilter } from "./home/filter-state.ts";
@@ -37,11 +38,11 @@ function WorkFrame({ children }: { children: ReactNode }) {
   const [productQuery, setProductQuery] = useState("");
   const [connectionSnapshot, setConnectionSnapshot] = useState<string>();
   const { homeFilter } = useHomeFilter();
-  const { selectUnrelated } = useHomeSelection();
+  const { selectUnrelated, productId: openedId } = useHomeSelection();
   const businessName = useBusinessName();
   const { unknownTasks } = useHomeTaskCheck();
   const urgent = useUrgent(!isHome, unknownTasks);
-  const home = useHomeSummary(isHome);
+  const home = useHomeRestart(isHome, useHomeSummary(isHome));
   const period = new URLSearchParams();
   for (const key of ["from", "to"]) if (search.get(key)) period.set(key, search.get(key)!);
   const dashboard = useApiRead(isHome ? `/v1/dashboard?${period}` : null, dashboardSchema);
@@ -50,7 +51,7 @@ function WorkFrame({ children }: { children: ReactNode }) {
     productParams.set("homeFilter", homeFilter);
     productParams.set("homeSnapshot", home.state.data.snapshot);
   }
-  const products = useProductIndex(productParams.toString(), !homeFilter || home.state.status === "ready", homeFilter ? home.retry : undefined);
+  const products = useProductIndex(productParams.toString(), !homeFilter || home.state.status === "ready", homeFilter ? home.expire : undefined);
   useEffect(() => {
     if (pathname === "/search") return; // 옛 검색 주소는 SearchRedirect가 검색어를 옮기고 지운다.
     const safe = new URLSearchParams(search);
@@ -67,7 +68,7 @@ function WorkFrame({ children }: { children: ReactNode }) {
   const listVisible = isHome || route.section === "products";
   const productIndex: ProductIndexProps = {
     state: selectionMismatch ? { status: "error", error: new ReadFailure("상품 조건의 조회 기준을 확인하지 못했습니다.", true) } : homeFilter && home.state.status === "error" ? home.state : products.state,
-    query: productQuery, selectedId, visible: listVisible, notice: products.notice,
+    query: productQuery, selectedId, visible: listVisible, notice: isHome && home.notice || products.notice,
     homeFilter, onUnrelated: selectUnrelated,
     onConnections: snapshot => { setConnectionSnapshot(snapshot); router.push(href("/products/mapping"), { scroll: false }); },
     productHref: id => isHome ? workHref("/", params, id) : href(`/products/${encodeURIComponent(id)}`), onSearch: setProductQuery,
@@ -86,7 +87,7 @@ function WorkFrame({ children }: { children: ReactNode }) {
         <div className="work-body">
           <header className="work-head">
             <Link className="wordmark" href={href("/")}>sellerOrder</Link>
-            {isHome && !selectedId ? <h1>{menuLabel}</h1> : <p className="work-title">{menuLabel}</p>}
+            {isHome && !openedId ? <h1>{menuLabel}</h1> : <p className="work-title">{menuLabel}</p>}
             {isHome && <HomeSearch place="head" />}
             <MenuPanel {...menu} />
           </header>
