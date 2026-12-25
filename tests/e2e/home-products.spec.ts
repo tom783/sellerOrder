@@ -183,7 +183,7 @@ test("홈 좁은 폭에서도 세 자리 수량은 토큰 크기의 한 줄이�
     await expect(page.locator(".metric-value")).toHaveText(["255", "127", "63", "128"]);
     await page.evaluate(() => document.fonts.ready);
     const values = await page.locator(".metric-value").evaluateAll(elements => elements.map(element => ({ height: element.getBoundingClientRect().height, fontSize: getComputedStyle(element).fontSize })));
-    expect(values).toEqual(Array.from({ length: 4 }, () => ({ height: 80, fontSize: "72px" })));
+    expect(values).toEqual(Array.from({ length: 4 }, () => ({ height: 28, fontSize: "20px" })));
     expect(await page.locator(".work-area").evaluate(element => element.scrollWidth - element.clientWidth)).toBe(0);
     expect(await page.locator(".metric-quantity").evaluateAll(elements => elements.map(element => element.scrollWidth - element.clientWidth)), `너비 ${width}`).toEqual([0, 0, 0, 0]);
   }
@@ -219,7 +219,7 @@ test("R138 상품 연결 일은 발주·상품으로 읽고 검색·선택에서
   await expect(page.locator(".work-content")).not.toContainText("상품과 무관한 할 일");
 });
 
-test("R139 확인된 긴급 0은 기본색이고 긴 수량은 넘침·추가 탭 정지 없이 보존된다", async ({ page }, info) => {
+test("R139 고르지 않은 칸의 건수는 0이든 아니든 본문색이고 긴 수량은 넘침·추가 탭 정지 없이 보존된다", async ({ page }, info) => {
   const color = async (token: string) => page.evaluate(name => {
     const element = document.createElement("span"); element.style.color = getComputedStyle(document.body).getPropertyValue(name); document.body.append(element);
     const result = getComputedStyle(element).color; element.remove(); return result;
@@ -245,9 +245,9 @@ test("R139 확인된 긴급 0은 기본색이고 긴 수량은 넘침·추가 �
         const style = getComputedStyle(value);
         return [{ overflow: element.scrollWidth - element.clientWidth, fontSize: parseFloat(style.fontSize), valueWidth: value.getBoundingClientRect().width, width: element.clientWidth, text: value.textContent }];
       }));
-      expect(measured.every(item => item.overflow <= 1 && item.fontSize >= 13 && item.fontSize <= 72 && item.valueWidth <= item.width + 1), JSON.stringify({ width, value, measured })).toBe(true);
+      expect(measured.every(item => item.overflow <= 1 && item.fontSize >= 14 && item.fontSize <= 20 && item.valueWidth <= item.width + 1), JSON.stringify({ width, value, measured })).toBe(true);
       expect(await page.locator(".work-area").evaluate(element => element.scrollWidth - element.clientWidth)).toBe(0);
-      expect(await page.getByRole("region", { name: "먼저 확인할 일", exact: true }).locator(".metric-value").evaluate(element => getComputedStyle(element).color)).toBe(await color("--color-status-urgent"));
+      expect(await page.getByRole("region", { name: "먼저 확인할 일", exact: true }).locator(".metric-value").evaluate(element => getComputedStyle(element).color)).toBe(await color("--color-text-primary"));
       await page.locator(".product-index-row").last().focus(); await page.keyboard.press("Tab"); await page.keyboard.press("Tab");
       await expect(page.getByRole("button", { name: "먼저 확인할 일로 상품 거르기", exact: true })).toBeFocused();
       await expect(page.locator(".metric-grid [tabindex], .metric-grid a, .metric-grid button")).toHaveCount(4);

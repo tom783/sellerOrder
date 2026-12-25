@@ -12,13 +12,11 @@ import { dashboardSchema, headerMetrics, homeFilterSchema, ReadFailure, type Hom
 import { homeSummarySchema } from "./home-api.ts";
 import { SearchDraftProvider } from "./search-draft.tsx";
 import { WorkDataContext } from "./work-data.tsx";
-import { useWorkMenu } from "./use-work-menu.ts";
 
 export function WorkShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const search = useSearchParams();
   const router = useRouter();
-  const menu = useWorkMenu();
   const params = new URLSearchParams(search);
   const route = workRoute(pathname);
   const selectedId = route.productId ?? search.get("product");
@@ -57,7 +55,6 @@ export function WorkShell({ children }: { children: ReactNode }) {
   const selected = products.state.status === "ready" ? products.state.data.items.find(item => item.id === selectedId) : undefined;
   const href = (path: string) => workHref(path, params, selectedId);
   const subpages = route.section === "products" || route.section === "sales" || route.section === "settings" ? sectionPages[route.section] : [];
-  const f12Exception = pathname === "/" || pathname === "/products" || (route.productId !== null && /^\/products\/[^/]+$/.test(pathname));
   const selection = homeFilter && home.state.status === "ready" ? products.state.status === "ready" && products.state.data.homeSelection : undefined;
   const selectionMismatch = homeFilter && products.state.status === "ready" && (!selection || selection.filter !== homeFilter || home.state.status !== "ready" || selection.snapshot !== home.state.data.snapshot || selection.asOf !== home.state.data.asOf);
   const onUnrelated = () => { setHomeTaskScope("unrelated"); if (selectedId) router.replace(workHref("/", params, null), { scroll: false }); };
@@ -72,17 +69,16 @@ export function WorkShell({ children }: { children: ReactNode }) {
   };
   return <WorkDataContext.Provider value={{ dashboard, productQuery, setProductQuery, connectionSnapshot, setConnectionSnapshot, home, unknownTaskSnapshot, setUnknownTaskSnapshot, homeFilter, setHomeFilter, homeTaskScope, setHomeTaskScope }}>
     <a className="skip-link" href="#work-content">본문으로 이동</a>
-    {/* R136: 미확정 한 칸 보기를 구현하지 않고 390·320 검증 폭의 기존 예외만 유지한다. */}
-    <div className="work-shell" data-qa-allow={f12Exception && menu.mobileException ? "F12" : undefined}>
+    {/* F12 예외 사유: 960 미만 휴대폰 배치는 T277-229에서 만들고 그때 이 예외를 지운다. 960 이상의 넘침 0은 work-menu.spec.ts가 지킨다. */}
+    <div className="work-shell" data-qa-allow="F12">
       <div className="work-menu-slot">
-      <aside ref={menu.ref} className="work-menu" data-open={menu.open} aria-label="작업 메뉴">
-        <button className="menu-toggle" type="button" aria-label="메뉴 펼치기" aria-expanded={menu.open} aria-controls="work-menu-links"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg></button>
-        <Link className="wordmark" href={href("/")} aria-label="sellerOrder"><span className="menu-label">sellerOrder</span><span className="wordmark-short" aria-hidden="true">sO</span></Link>
-        <nav id="work-menu-links" aria-label="주 메뉴">{workMenus.map(item => {
+      <aside className="work-menu" aria-label="작업 메뉴">
+        <Link className="wordmark" href={href("/")}>sellerOrder</Link>
+        <nav aria-label="주 메뉴">{workMenus.map(item => {
           const badge = item.id === "home" ? urgentCount : undefined;
           const label = badge ? `${item.label}, 긴급 ${badge}건` : item.label;
           return <div key={item.id} className={item.id === "settings" ? "settings-menu" : undefined}>
-          <Link className="menu-link" href={href(item.href)} aria-label={label} title={label} aria-describedby={item.id === "home" ? "home-badge" : undefined} aria-current={route.section === item.id ? "page" : undefined}><span className="menu-icon-wrap"><MenuIcon name={item.id} />{badge !== undefined && <span className="menu-badge-dot" aria-hidden="true" />}</span><span className="menu-label">{item.label}</span>{item.id === "home" && <span className="home-badge menu-label" id="home-badge"><span className="sr-only">먼저 확인할 일 </span>{urgent?.status === "known" ? urgent.value : dashboard.state.status === "error" ? "확인 불가" : urgent?.status === "unsupported" ? "미지원" : "확인 중"}{urgent?.status === "known" && urgent.stale && <> · 이전<span className="sr-only"> 기준 {urgent.asOf}</span></>}</span>}</Link>
+          <Link className="menu-link" href={href(item.href)} aria-label={label} aria-describedby={item.id === "home" ? "home-badge" : undefined} aria-current={route.section === item.id ? "page" : undefined}><span className="menu-icon-wrap"><MenuIcon name={item.id} />{badge !== undefined && <span className="menu-badge-dot" aria-hidden="true" />}</span><span className="menu-label">{item.label}</span>{item.id === "home" && <span className="home-badge menu-label" id="home-badge"><span className="sr-only">먼저 확인할 일 </span>{urgent?.status === "known" ? urgent.value : dashboard.state.status === "error" ? "확인 불가" : urgent?.status === "unsupported" ? "미지원" : "확인 중"}{urgent?.status === "known" && urgent.stale && <> · 이전<span className="sr-only"> 기준 {urgent.asOf}</span></>}</span>}</Link>
           {route.section === item.id && subpages.length > 0 && <nav className="section-menu" aria-label={`${item.label} 메뉴`}>{subpages.map(page => <Link key={page.href} onClick={() => { if (page.href === "/products/mapping") setConnectionSnapshot(undefined); }} href={href(page.href)} aria-current={pathname === page.href ? "page" : undefined}><span className="menu-label">{page.label}</span></Link>)}</nav>}
         </div>;
         })}</nav>
