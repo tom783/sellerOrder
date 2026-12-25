@@ -104,26 +104,6 @@
     [
       "node",
       "scripts/verify-manual-handoff-confirmation.ts"
-    ],
-    [
-      "node",
-      "scripts/verify-manual-handoff-concurrency.ts"
-    ],
-    [
-      "node",
-      "scripts/verify-mutation-propagate.ts"
-    ],
-    [
-      "node",
-      "scripts/verify-cancel-close-retention.ts"
-    ],
-    [
-      "node",
-      "scripts/verify-send-result.ts"
-    ],
-    [
-      "node",
-      "scripts/verify-schedule-count.ts"
     ]
   ],
   "b": [
@@ -153,7 +133,7 @@
     ],
     [
       "node",
-      "scripts/verify-cancel-close.ts"
+      "scripts/verify-file-inspection.ts"
     ]
   ],
   "c": [
@@ -180,14 +160,6 @@
     [
       "node",
       "scripts/verify-home-snapshot-facts.ts"
-    ],
-    [
-      "node",
-      "scripts/verify-file-inspection.ts"
-    ],
-    [
-      "node",
-      "scripts/verify-cancel-stop.ts"
     ],
     [
       "node",
@@ -223,10 +195,6 @@
     ],
     [
       "node",
-      "scripts/verify-dispatch-calendar-concurrency.ts"
-    ],
-    [
-      "node",
       "scripts/verify-supplier-switch.ts"
     ],
     [
@@ -247,7 +215,41 @@
     ],
     [
       "node",
+      "scripts/verify-schedule-count.ts"
+    ]
+  ],
+  "d": [
+    [
+      "node",
+      "scripts/verify-cancel-stop.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-manual-handoff-concurrency.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-dispatch-calendar-concurrency.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-mutation-propagate.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-cancel-close.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-cancel-close-retention.ts"
+    ],
+    [
+      "node",
       "scripts/verify-cancel-close-concurrency.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-send-result.ts"
     ],
     [
       "node",
