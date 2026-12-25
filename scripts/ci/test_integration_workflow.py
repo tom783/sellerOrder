@@ -93,6 +93,8 @@ class IntegrationWorkflowTest(unittest.TestCase):
                 for job, (group, switches) in DB_JOBS.items():
                     active = bool(on & set(switches))
                     for name, condition, body in steps(job):
+                        if name == '저장소 다시 받기':
+                            continue  # setup 출력이 아니라 첫 받기 결과를 본다. test_checkout.py가 검사한다.
                         if name.startswith('actions/checkout'):
                             want = True
                         elif name == '실행 범위 밖':

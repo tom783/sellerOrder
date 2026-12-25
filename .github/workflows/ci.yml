@@ -36,11 +36,21 @@ jobs:
           # 뒤의 @시도 번호로 within-budget.sh가 실패한 잡만 다시 돌린 경우를 가린다.
           echo "deadline=$(( $(date +%s) + 870 ))@$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: 저장소 다시 받기
+        if: steps.checkout.outcome != 'success'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        timeout-minutes: 2
         with:
           fetch-depth: 0
           persist-credentials: false
       - name: 변경 경로 판정 회귀 시험
-        run: python3 -m unittest -v scripts/ci/test_scope.py scripts/ci/test_integration_workflow.py scripts/ci/test_db_groups.py scripts/ci/test_within_budget.py
+        run: python3 -m unittest -v scripts/ci/test_scope.py scripts/ci/test_integration_workflow.py scripts/ci/test_db_groups.py scripts/ci/test_within_budget.py scripts/ci/test_checkout.py
       - name: DB 시험 묶음 목록 대조
         run: python3 scripts/ci/db_groups.py check
       - name: 변경 경로 판정
@@ -65,6 +75,15 @@ jobs:
       CI_DEADLINE: ${{ needs.setup.outputs.deadline }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 1
+        with:
+          persist-credentials: false
+      - name: 저장소 다시 받기
+        if: steps.checkout.outcome != 'success'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        timeout-minutes: 2
         with:
           persist-credentials: false
       - uses: ./.github/actions/pnpm
@@ -89,6 +108,15 @@ jobs:
       CI_DEADLINE: ${{ needs.setup.outputs.deadline }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 1
+        with:
+          persist-credentials: false
+      - name: 저장소 다시 받기
+        if: steps.checkout.outcome != 'success'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        timeout-minutes: 2
         with:
           persist-credentials: false
       - uses: ./.github/actions/pnpm
@@ -113,6 +141,15 @@ jobs:
       DB_VERIFY_TMP: /tmp/sellerorder-t27726-ci-tmp
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 1
+        with:
+          persist-credentials: false
+      - name: 저장소 다시 받기
+        if: steps.checkout.outcome != 'success'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        timeout-minutes: 2
         with:
           persist-credentials: false
       - uses: ./.github/actions/pnpm
@@ -172,6 +209,15 @@ jobs:
       DB_VERIFY_TMP: /tmp/sellerorder-t27726-ci-tmp
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 1
+        with:
+          persist-credentials: false
+      - name: 저장소 다시 받기
+        if: steps.checkout.outcome != 'success'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        timeout-minutes: 2
         with:
           persist-credentials: false
       - uses: ./.github/actions/pnpm
@@ -270,6 +316,15 @@ jobs:
       DB_VERIFY_TMP: /tmp/sellerorder-t27726-ci-tmp
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 1
+        with:
+          persist-credentials: false
+      - name: 저장소 다시 받기
+        if: steps.checkout.outcome != 'success'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        timeout-minutes: 2
         with:
           persist-credentials: false
       - uses: ./.github/actions/pnpm
@@ -340,6 +395,15 @@ jobs:
           --health-interval 5s --health-timeout 3s --health-retries 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 1
+        with:
+          persist-credentials: false
+      - name: 저장소 다시 받기
+        if: steps.checkout.outcome != 'success'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        timeout-minutes: 2
         with:
           persist-credentials: false
       - uses: ./.github/actions/pnpm
@@ -412,6 +476,15 @@ jobs:
       CI_DEADLINE: ${{ needs.setup.outputs.deadline }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 1
+        with:
+          persist-credentials: false
+      - name: 저장소 다시 받기
+        if: steps.checkout.outcome != 'success'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        timeout-minutes: 2
         with:
           persist-credentials: false
       - name: 원장·투영 문서 읽기 전용 대조
@@ -438,6 +511,15 @@ jobs:
       EXTERNAL_SERVICES_MODE: mock
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 1
+        with:
+          persist-credentials: false
+      - name: 저장소 다시 받기
+        if: steps.checkout.outcome != 'success'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        timeout-minutes: 2
         with:
           persist-credentials: false
       - uses: ./.github/actions/pnpm
@@ -479,6 +561,15 @@ jobs:
       PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ github.workspace }}/e2e-smoke-report.json
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 1
+        with:
+          persist-credentials: false
+      - name: 저장소 다시 받기
+        if: steps.checkout.outcome != 'success'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        timeout-minutes: 2
         with:
           persist-credentials: false
       - name: 브라우저 검사 상태 판정(보류·강제)
