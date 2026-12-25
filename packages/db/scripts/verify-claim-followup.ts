@@ -98,13 +98,14 @@ try {
   // 여기부터 홈 snapshot. 끝난 클레임과 열린 클레임을 판매자 둘에 둔다.
   const s = await shop(db), t = await shop(db); await db.query("BEGIN; SET LOCAL session_replication_role=replica");
   const claim = (kind: string, state: string) => insert(db, "claims", { ...s.s, order_item_id: s.linked, sales_source_id: s.toss, external_claim_key: id(), origin: "channel", kind, external_status_raw: "합성", observed_at: new Date(), ...(kind === "cancel" ? { cancel_state: state } : { return_state: state }) });
-  const withdrawn = await claim("cancel", "고객철회됨"), denied = await claim("cancel", "취소거부됨"), stopping = await claim("cancel", "출고확인중"), back = await claim("return", "고객철회됨"), swapDenied = await claim("exchange", "거부완료"), again = await claim("return", "접수감지");
+  const withdrawn = await claim("cancel", "고객철회됨"), denied = await claim("cancel", "취소거부됨"), stopping = await claim("cancel", "출고확인중"), canceled = await claim("cancel", "취소완료"), handled = await claim("return", "처리완료"), back = await claim("return", "고객철회됨"), swapDenied = await claim("exchange", "거부완료"), again = await claim("return", "접수감지");
   const cause = await insert(db, "exceptions", { ...s.s, kind: "send_back_to_customer", cause_domain: "claim", cause_id: back, category: "클레임", immediate_action: false, state: "열림" }); await insert(db, "exception_targets", { ...s.s, exception_id: cause, order_item_id: s.linked }); await db.query("COMMIT");
   const task = (kind: string, claim_id: string, claim_type: string, claim_state: string | null, more: Row = {}) => ({ category: "클레임", action_key: kind, claim_task: kind, claim_id, claim_type, claim_state, ...more });
   const resume = (more: Row = {}) => task("shipment_resume_notice", withdrawn, "cancel", "고객철회됨", { claim_shipped: false, detail_supplier_id: s.supplier, sent_outside_connection: true, ...more });
   const send = (more: Row = {}) => task("send_back_to_customer", back, "return", "고객철회됨", { claim_shipped: true, detail_supplier_id: s.supplier, recipient_masked: true, ...more });
   const stop = (more: Row = {}) => task("cancel_before_shipping", stopping, "cancel", "출고확인중", { claim_shipped: false, detail_supplier_id: s.supplier, supplier_answer_state: "needs_delivery", ...more });
   const notice = (more: Row = {}) => task("collection_notice", again, "return", "접수감지", { claim_shipped: true, detail_supplier_id: s.supplier, supplier_answer_state: "needs_delivery", ...more });
+  const processing = (more: Row = {}) => ({ ...notice(more), action_key: "marketplace_processing", claim_task: "marketplace_processing" }), shipped = (more: Row = {}) => ({ ...stop({ claim_shipped: true, supplier_answer_state: "waiting", ...more }), action_key: "already_shipped", claim_task: "already_shipped" });
   const delayed = (more: Row = {}) => ({ ...notice(more), action_key: "collection_delayed", claim_task: "collection_delayed" });
 
   // CF01 저장되는 값
@@ -114,6 +115,7 @@ try {
     ["돌려보내기의 원인이 끝난 클레임의 예외", send({ exception_ids: [cause] })],
     ["취소 차단: 연결로 보낸 발주가 아님", stop({ sent_outside_connection: true })], ["취소 차단: 옛 서버", stop()], ["취소 차단: 직접 출고", stop({ supplier_answer_state: "self_ship", detail_supplier_id: null, sent_outside_connection: false })],
     ["회수 안내: 앞 반품, 공급처", notice({ sent_outside_connection: true, prior_return_type: "return", prior_return_supplier_id: s.supplier })], ["회수 안내: 앞 교환, 직접 출고", notice({ prior_return_type: "exchange", prior_return_self_ship: true })], ["회수 안내: 보일 줄이 없음", notice({ prior_return_type: "none" })], ["회수 지연: 앞 교환", delayed({ prior_return_type: "exchange", prior_return_supplier_id: s.supplier })],
+    ["이미 출고됨: 새 값 없음", shipped()], ["판매처 처리 확인: 새 값 없음", processing()],
   ];
   await open(app, s); const root = (await home(app, s, {}, [s.product])).root;
   for (const [label, row] of good) assert.equal(await attempt(app, () => orderTask(app, s, root, row)), undefined, label);
@@ -138,6 +140,10 @@ try {
     ["다시 보내 달라고 알리기: 클레임이 없음", resume({ claim_id: null, claim_state: null }), F, ["(claim_id IS NOT NULL)", "true"]], ["돌려보내기: 클레임이 없음", send({ claim_id: null }), F, ["(claim_id IS NOT NULL)", "true"]],
     ["다시 보내 달라고 알리기: 반품", resume({ claim_id: back, claim_type: "return" }), F, ["(claim_type = 'cancel'::text)", "true"]], ["돌려보내기: 취소", send({ claim_id: withdrawn, claim_type: "cancel" }), F, ["(claim_type = ANY (ARRAY['return'::text, 'exchange'::text]))", "true"]],
     ["다시 보내 달라고 알리기: 끝나지 않은 취소", resume({ claim_id: stopping, claim_state: "출고확인중" }), F, ["'고객철회됨'::text, '취소거부됨'::text", "'고객철회됨'::text, '출고확인중'::text"]], ["돌려보내기: 끝나지 않은 반품", send({ claim_id: again, claim_state: "접수감지" }), F, ["'고객철회됨'::text, '거부완료'::text", "'고객철회됨'::text, '접수감지'::text"]],
+    // 있는 목록에 값 하나를 더 받게 하는 변이다. 끝났어도 할 일이 남지 않는 상태와, 그 값을 쓰지 않는 종류로 본다.
+    ["다시 보내 달라고 알리기: 취소가 완료됨", resume({ claim_id: canceled, claim_state: "취소완료" }), F, ["'고객철회됨'::text, '취소거부됨'::text", "'고객철회됨'::text, '취소거부됨'::text, '취소완료'::text"]], ["돌려보내기: 처리완료로 끝난 반품", send({ claim_id: handled, claim_state: "처리완료" }), F, ["'고객철회됨'::text, '거부완료'::text", "'고객철회됨'::text, '거부완료'::text, '처리완료'::text"]],
+    ["가렸는지: 이미 출고됨", shipped({ recipient_masked: true }), M, ["(recipient_masked IS NULL)", "(recipient_masked IS NULL) OR (claim_task = 'already_shipped'::text)"]],
+    ["보낸 길: 판매처 처리 확인", processing({ sent_outside_connection: false }), O, ["'collection_notice'::text, ", "'collection_notice'::text, 'marketplace_processing'::text, "]], ["앞 물건: 판매처 처리 확인", processing({ prior_return_type: "none" }), P, ["'collection_notice'::text, ", "'collection_notice'::text, 'marketplace_processing'::text, "]],
     ["다시 보내 달라고 알리기: 이미 보냄", resume({ claim_shipped: true }), F, ["(claim_shipped IS DISTINCT FROM true)", "true"]], ["돌려보내기: 보내지 않음", send({ claim_shipped: false }), F, ["(claim_shipped IS DISTINCT FROM false)", "true"]],
     ["다시 보내 달라고 알리기: 공급처의 답", resume({ supplier_answer_state: "waiting" }), F, ["(supplier_answer_state IS NULL)", "true"]],
     ["가렸는지: 다시 보내 달라고 알리기", resume({ recipient_masked: false }), M, "모두"], ["가렸는지: 회수 안내", notice({ recipient_masked: true }), M, "모두"], ["가렸는지: 종류를 모름", { recipient_masked: false }, M, ["IS DISTINCT FROM 'send_back_to_customer'::text", "<> 'send_back_to_customer'::text"]],
