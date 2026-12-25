@@ -39,7 +39,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: 변경 경로 판정 회귀 시험
-        run: echo '흉내 실행: 생략'
+        run: python3 -m unittest -v scripts/ci/test_scope.py scripts/ci/test_integration_workflow.py scripts/ci/test_db_groups.py
       - name: DB 시험 묶음 목록 대조
         run: python3 scripts/ci/db_groups.py check
       - name: 변경 경로 판정
@@ -57,7 +57,6 @@ jobs:
           echo '문서 전용 변경이므로 의존성 설치와 무거운 검사를 건너뜁니다.' >> "$GITHUB_STEP_SUMMARY"
 
   static:
-    if: false
     needs: setup
     runs-on: ubuntu-24.04
     timeout-minutes: 6
@@ -82,7 +81,6 @@ jobs:
           echo '문서 전용 변경: static 검사 생략.' >> "$GITHUB_STEP_SUMMARY"
 
   unit:
-    if: false
     needs: setup
     runs-on: ubuntu-24.04
     timeout-minutes: 8
@@ -103,7 +101,6 @@ jobs:
           echo '서버·공유 코드 변경 없음: unit 검사 생략.' >> "$GITHUB_STEP_SUMMARY"
 
   integration-db:
-    if: false
     needs: setup
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -163,7 +160,6 @@ jobs:
           echo '서버·공유 코드 및 DB 검증 입력 변경 없음: PG 컨테이너와 integration 검사 생략.' >> "$GITHUB_STEP_SUMMARY"
 
   integration-db-extra:
-    if: false
     needs: setup
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -262,7 +258,6 @@ jobs:
           echo '서버·공유 코드 및 DB 검증 입력 변경 없음: PG 컨테이너와 integration 검사 생략.' >> "$GITHUB_STEP_SUMMARY"
 
   integration-db-c:
-    if: false
     needs: setup
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -322,7 +317,6 @@ jobs:
           echo '서버·공유 코드 및 DB 검증 입력 변경 없음: PG 컨테이너와 integration 검사 생략.' >> "$GITHUB_STEP_SUMMARY"
 
   integration-server:
-    if: false
     needs: setup
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -389,7 +383,7 @@ jobs:
           echo '서버·공유 코드 변경 없음: 서비스 PG와 서버 통합 검사 생략.' >> "$GITHUB_STEP_SUMMARY"
 
   integration:
-    if: false
+    if: always()
     needs: [setup, integration-db, integration-db-extra, integration-db-c, integration-server]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
@@ -410,7 +404,6 @@ jobs:
           done
 
   contract:
-    if: false
     needs: setup
     runs-on: ubuntu-24.04
     timeout-minutes: 4
@@ -435,7 +428,6 @@ jobs:
         run: bash scripts/ci/within-budget.sh node scripts/ci/run-app-script.mjs ci:contract
 
   build:
-    if: false
     needs: setup
     # INFRA draft-5의 E2(x86_64)와 같은 아키텍처에서 에뮬레이션 없이 검증한다.
     runs-on: ubuntu-24.04
@@ -525,13 +517,6 @@ jobs:
           fi
       - uses: ./.github/actions/pnpm
         if: needs.setup.outputs.server == 'true' && steps.e2e.outputs.mode == 'enforce'
-      - name: "[흉내] 패키지 서버 응답 없음"
-        run: |
-          grep -h . /etc/apt/apt-mirrors.txt || true
-          for h in azure.archive.ubuntu.com archive.ubuntu.com security.ubuntu.com packages.microsoft.com; do echo "10.255.255.1 $h" | sudo tee -a /etc/hosts; done
-          s=$(date +%s); rc=0
-          sudo timeout --kill-after=5s 60s env "PATH=$PATH" pnpm exec playwright install-deps chromium || rc=$?
-          echo "[흉내] 옛 방식 설치: 종료코드=$rc, $(( $(date +%s)-s ))초 (124=60초 안에 못 끝남)"
       - name: Chromium 내려받기(apt 없음, 90초씩 두 번)
         if: needs.setup.outputs.server == 'true' && steps.e2e.outputs.mode == 'enforce'
         run: |
@@ -571,41 +556,3 @@ jobs:
         if: needs.setup.outputs.server != 'true'
         run: |
           echo '문서·local 전용 변경: e2e-smoke 검사 생략.' >> "$GITHUB_STEP_SUMMARY"
-
-  sim-fonts-cdn:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    needs: setup
-    env:
-      CI_DEADLINE: ${{ needs.setup.outputs.deadline }}
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/pnpm
-      - name: 글꼴·라이브러리 비교
-        run: |
-          pnpm exec playwright install --only-shell chromium
-          shell=$(find ~/.cache/ms-playwright -type f -name 'chrome-headless-shell' | head -1)
-          echo "없는 라이브러리: $(ldd "$shell" | grep -c 'not found' || true)건"
-          look() { fc-list | wc -l; for f in sans-serif serif monospace Arial system-ui sans-serif:lang=ko; do echo "$f => $(fc-match "$f")"; done; }
-          look | tee /tmp/before; fc-list : family | sort -u
-          pnpm exec playwright install-deps chromium > /tmp/deps.log 2>&1
-          echo '--- 옛 방식 설치 뒤'; look | tee /tmp/after
-          diff /tmp/before /tmp/after || true
-          rm -rf ~/.cache/ms-playwright
-          for h in cdn.playwright.dev playwright.download.prss.microsoft.com; do echo "10.255.255.1 $h" | sudo tee -a /etc/hosts; done
-          date +%s > /tmp/s
-      - name: Chromium 내려받기(apt 없음, 90초씩 두 번)
-        id: dl
-        continue-on-error: true
-        run: |
-          # 필요한 라이브러리는 러너 이미지에 있어 --with-deps(apt)를 쓰지 않는다. 근거: docs/tech/CI_PLAN.md 3-1-1절.
-          for attempt in 1 2; do
-            if timeout --kill-after=5s 90s pnpm exec playwright install --only-shell chromium; then exit 0; fi
-            echo "::warning title=Chromium 내려받기 실패::${attempt}번째 시도가 실패했거나 90초를 넘었다."
-          done
-          echo '::error title=Chromium 내려받기 실패::두 번 모두 실패했다. 브라우저 시험은 실행되지 않았다(CI_PLAN 3-1-1절).'
-          exit 1
-      - name: 내려받기 서버 응답 없음 결과
-        run: echo "결과=${{ steps.dl.outcome }}, $(( $(date +%s)-$(cat /tmp/s) ))초"
