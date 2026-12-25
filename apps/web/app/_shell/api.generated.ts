@@ -1518,7 +1518,7 @@ export interface components {
             checkedAt: string | null;
         } & unknown;
         /**
-         * @description 클레임 할 일의 까닭과 버튼을 가르는 종류(T277-251). cancel_before_shipping은 나가기 전의 취소, cancel_while_sending은 발주를 보냈는지 확인하는 중에 온 취소(TRN-CAN-46)이고 버튼이 없음(R400. deadline.kind는 cancel_claim과 shipping을 모두 받고 서버가 언제 shipping을 보내는지는 R404의 답을 따른다), already_shipped는 이미 출고됨, canceled_shipment는 취소된 주문 출고, claim_check는 클레임 확인 필요, collection_notice는 회수 안내, collection_delayed는 회수 지연, marketplace_processing은 판매처에서 처리할 반품·교환이다. "다시 보내 달라고 알리기"와 "돌려보내기"는 여기에 없고 T277-168이 할 일을 여는 조건과 함께 더한다.
+         * @description 클레임 할 일의 까닭과 버튼을 가르는 종류(T277-251). cancel_before_shipping은 나가기 전의 취소, cancel_while_sending은 발주를 보냈는지 확인하는 중에 온 취소(TRN-CAN-46)이고 버튼이 없음(R400. 기한은 cancel_claim, 모르면 shipping, 둘 다 모르면 null이고 급하지 않음(R404)), already_shipped는 이미 출고됨, canceled_shipment는 취소된 주문 출고, claim_check는 클레임 확인 필요, collection_notice는 회수 안내, collection_delayed는 회수 지연, marketplace_processing은 판매처에서 처리할 반품·교환이다. "다시 보내 달라고 알리기"와 "돌려보내기"는 여기에 없고 T277-168이 할 일을 여는 조건과 함께 더한다.
          * @enum {string}
          */
         HomeTaskClaimKind: "cancel_before_shipping" | "cancel_while_sending" | "already_shipped" | "canceled_shipment" | "claim_check" | "collection_notice" | "collection_delayed" | "marketplace_processing";

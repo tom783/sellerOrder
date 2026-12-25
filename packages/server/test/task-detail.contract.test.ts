@@ -83,13 +83,20 @@ describe("클레임 할 일의 종류", () => {
   it("종류와 어긋나는 배지, 기한, 급함을 거부한다", () => {
     reject("HomeTask", [["취소 차단인데 이미 출고됨", { ...shipped, badgeKind: "cancel_block" }], ["취소 확인인데 나가기 전", { ...claim("cancel", "cancel_before_shipping"), badgeKind: "cancel_check" }],
       ["종류는 아는데 배지를 모름", { ...claim("cancel", "claim_check"), badgeKind: null }], ["송장의 할 일에 클레임 종류", { ...base, detail: { claimTask: null } }], ["송장의 할 일에 클레임 ID", { ...base, detail: { claimId: "c" } }], ["빈 클레임 ID", set(shipped, { claimId: null })],
-      ["보내는 중인데 급하지 않음", { ...sending, urgent: false, state: "열림" }], ["보내는 중인데 반품 처리 기한", { ...sending, ...due("return_claim") }], ["보내는 중인데 교환 처리 기한", { ...sending, ...due("exchange_claim") }], ["보내는 중인데 기한 없음", { ...sending, ...none }], ["보내는 중인데 나갔다고 함", { ...sending, claim: { type: "cancel", shipped: true } }],
+      ["보내는 중인데 반품 처리 기한", { ...sending, ...due("return_claim") }], ["보내는 중인데 교환 처리 기한", { ...sending, ...due("exchange_claim") }], ["보내는 중인데 기한 없이 급함", { ...sending, ...none }], ["보내는 중인데 나갔다고 함", { ...sending, claim: { type: "cancel", shipped: true } }],
       ["취소된 주문 출고의 기한", { ...canceled, ...due("cancel_claim") }], ["취소된 주문 출고가 그냥 열림", { ...canceled, urgent: false, state: "열림" }], ["회수 지연이 그냥 열림", { ...delayed, urgent: false, state: "열림" }],
       ["기한을 모르는데 급한 이미 출고됨", { ...shipped, ...urgent, ...none }], ["기한을 모르는데 급한 회수 안내", { ...claim("return", "collection_notice"), ...urgent }],
       ["이미 출고됨의 교환 기한", { ...shipped, ...due("exchange_claim") }], ["모르는 종류", set(shipped, { claimTask: "resend_notice" })]]);
   });
-  it("생길 때부터 급한 세 종류는 긴급이면 급하고, 열림일 수 없다", () => {
-    for (const [name, task] of [["보내는 중", sending], ["취소된 주문 출고", canceled], ["회수 지연", delayed]] as const) {
+  it("보내는 중에 온 취소는 취소 처리 기한, 발송 기한, 기한 없음을 받고 기한 없이 급하면 거부한다 (R404)", () => {
+    const calm = { urgent: false, state: "열림" };
+    accept("HomeTask", [["취소 처리 기한, 급함", sending], ["발송 기한, 급함", { ...sending, ...due("shipping") }], ["기한 없음, 급하지 않음", { ...sending, ...none, ...calm }],
+      ["취소 처리 기한이 있는데 급하지 않음", { ...sending, ...calm }], ["발송 기한이 있는데 급하지 않음", { ...sending, ...due("shipping"), ...calm }], ["기한 없이 맡음", { ...sending, ...none, urgent: false, state: "담당중" }],
+      ["맡음", { ...sending, urgent: false, state: "담당중" }], ["미룸", { ...sending, urgent: false, state: "미룸" }]]);
+    reject("HomeTask", [["기한 없이 급함", { ...sending, ...none }], ["기한 없이 급함(열림)", { ...sending, ...none, state: "열림" }], ["긴급인데 급하지 않음", { ...sending, urgent: false }], ["종류를 모르는 기한", { ...sending, deadline: null }], ["기한 필드가 없음", { ...sending, deadline: undefined }]]);
+  });
+  it("생길 때부터 급한 두 종류는 긴급이면 급하고, 열림일 수 없다", () => {
+    for (const [name, task] of [["취소된 주문 출고", canceled], ["회수 지연", delayed]] as const) {
       accept("HomeTask", [[name, task], [`${name}: 맡음`, { ...task, urgent: false, state: "담당중" }], [`${name}: 미룸`, { ...task, urgent: false, state: "미룸" }]]);
       reject("HomeTask", [[`${name}: 긴급인데 급하지 않음`, { ...task, urgent: false }], [`${name}: 열림`, { ...task, urgent: false, state: "열림" }]]);
     }

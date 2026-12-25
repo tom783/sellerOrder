@@ -2596,7 +2596,7 @@ SCR-01 "할 일의 상세" 표의 정보 줄마다 어디서 읽는지 적는다
 | 이미 출고됨, 취소된 주문 출고 | 송장 | **`detail.shipment`** |
 | 이미 출고됨 | 공급처에 물은 적이 없을 때의 "송장 받음 · 시각" | **`detail.supplierAnswer.state=not_asked`**와 `detail.shipment.receivedAt` |
 | 이미 출고됨 | "거부가 확인되면 송장을 이어서 올려요"를 뺄지 | **`detail.marketplaceDispatched`** |
-| 취소 확인: 발주를 보내는 중에 온 취소 | 주문번호, 공급처, 연락처, 취소 처리 기한. 버튼은 없다(R400) | **`detail.claimTask=cancel_while_sending`**, 기존 `detail.orderNumber`, `detail.supplier`, `deadline`. 연락처는 기존 `Supplier` 값이다 |
+| 취소 확인: 발주를 보내는 중에 온 취소 | 주문번호, 공급처, 연락처, 취소 처리 기한(모르면 발송 기한, 둘 다 모르면 줄을 숨김). 버튼은 없다(R400, R404) | **`detail.claimTask=cancel_while_sending`**, 기존 `detail.orderNumber`, `detail.supplier`, `deadline`. 연락처는 기존 `Supplier` 값이다 |
 | 회수 안내, 회수 지연 | 회수 송장 | 기존 `getClaim.collectionTracking` |
 | 클레임 확인 필요 | 판매처 상태와 확인한 시각 | 기존 `getClaim`의 `rawState`, `observedAt` |
 | 클레임 확인 필요(교환) | 재발송을 멈췄는지 이미 보냈는지, 보냈으면 공급처 | **`detail.replacement`**, `detail.supplier` |
@@ -2608,7 +2608,7 @@ SCR-01 "할 일의 상세" 표의 정보 줄마다 어디서 읽는지 적는다
 | `claimTask` | 할 일 | 구분 | 배지 | 급함과 기한 |
 | --- | --- | --- | --- | --- |
 | `cancel_before_shipping` | 나가기 전의 취소 | 취소 | `cancel_block` | `cancel_claim` 또는 `shipping` |
-| `cancel_while_sending` | 발주를 보냈는지 확인하는 중에 온 취소(TRN-CAN-46) | 취소 | `cancel_check` | 취소 처리 기한 4시간 전까지 모를 때만 생겨서 생길 때부터 급하다. `deadline.kind`는 `cancel_claim`과 `shipping`을 모두 받고, 서버가 언제 `shipping`을 보내는지는 R404의 답을 따른다. 공급처의 답은 주지 않는다 |
+| `cancel_while_sending` | 발주를 보냈는지 확인하는 중에 온 취소(TRN-CAN-46) | 취소 | `cancel_check` | `cancel_claim`, 모르면 `shipping`. 교환 재발송에는 `shipping`을 쓰지 않는다. 둘 다 모르면 기한이 null이고 급하지 않다. 기한이 있어도 기준 시각이 아직 멀면 급하지 않을 수 있다(R404). 공급처의 답은 주지 않는다 |
 | `already_shipped` | 이미 출고됨 | 취소 | `cancel_check` | `cancel_claim`, 모르면 `shipping`. 판매처에서 이미 발송 처리됐으면(`marketplaceDispatched=true`, 받는 사람을 가린 뒤 포함) `cancel_claim`만 쓰고 모르면 급하지 않다(R387) |
 | `canceled_shipment` | 취소된 주문 출고 | 취소 | `cancel_check` | 생길 때부터 급하다. 기한은 null이다 |
 | `claim_check` | 클레임 확인 필요 | 취소, 교환 | `cancel_check`, `exchange_check` | 취소는 `cancel_claim`, 모르면 `shipping`. 교환은 `exchange_claim`만. 판매처에서 끝난 교환이면 기한이 null이고 급하지 않다 |
@@ -2616,7 +2616,8 @@ SCR-01 "할 일의 상세" 표의 정보 줄마다 어디서 읽는지 적는다
 | `collection_delayed` | 회수 지연 | 반품, 교환 | `return_check`, `exchange_check` | 생길 때부터 급하다. 처리 기한은 알 때만 준다 |
 | `marketplace_processing` | 판매처에서 처리할 반품·교환 | 반품, 교환 | `return_check`, `exchange_check` | 처리 기한 |
 
-- "생길 때부터 급하다"는 할 일의 `state`가 `열림`일 수 없고 `긴급`이면 `urgent=true`라는 뜻이다. 맡거나 미룬 것(TRN-EXC-06)은 `urgent=false`여도 받는다. 세 종류(`cancel_while_sending`, `canceled_shipment`, `collection_delayed`)가 같다.
+- "생길 때부터 급하다"는 할 일의 `state`가 `열림`일 수 없고 `긴급`이면 `urgent=true`라는 뜻이다(`canceled_shipment`, `collection_delayed`). 맡거나 미룬 것(TRN-EXC-06)은 `urgent=false`여도 받는다. `cancel_while_sending`도 `긴급`이면 `urgent=true`이고 맡거나 미룬 것은 같지만, 급하지 않게 생길 수 있어 `열림`을 받는다.
+- `cancel_while_sending`은 서버가 만드는 때를 정한다. 취소 처리 기한과 발송 기한을 모두 모르면 보내기를 시작한 지 10분 뒤에 만들고, 어느 때든 10분까지는 만들지 않는다(R404).
 - `supplierAnswer.state=before_order`는 화면이 승인을 권하는 근거다. 보내는 중에 온 취소, 이미 출고됨, 취소된 주문 출고, 클레임 확인 필요에는 주지 않는다(BR-005).
 - 화면은 급한지를 계산하지 않는다. `urgent`와 `state`를 그대로 쓴다. 기다리는 주문이 0건으로 확인되면(`waitingOrderCount=0`) 급하지 않고 기한도 null이다.
 - `shipment.orderRevision`은 같은 snapshot의 송장 값과 같은 시점의 판이다. 그 뒤 주문이 바뀌었으면 저장이 412로 거절되고 화면이 다시 읽는다. 서버는 지금 판만 새로 읽어 옛 송장 값과 함께 주지 않는다. 판매자가 보지 못한 변경을 덮을 수 있기 때문이다.
