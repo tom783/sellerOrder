@@ -127,18 +127,47 @@ export const homeProductSalesPageSchema = z.object({ ...page, scope: z.literal("
 export const homeFilters: { value: HomeFilter; label: string }[] = [
   { value: "urgent", label: "먼저 확인할 일" }, { value: "today_dispatch", label: "보낼 발주" }, { value: "remaining_todos", label: "남은 할 일" },
 ];
-export function homeMetrics(data: HomeSummary) {
-  const metric = (value: components["schemas"]["CountObservation"]) => ({ value: value.value, status: value.state, asOf: value.stale || value.asOf !== data.asOf ? value.asOf : null, stale: value.stale });
-  const breakdown = (value: HomeSummary["todoBreakdown"]) => value ? (["product", "dispatch", "connection"] as const)
-    .flatMap(key => value[key].state === "known" && value[key].value! > 0 ? [`${{ product: "상품", dispatch: "발주", connection: "연결" }[key]} ${value[key].value}`] : []).join(" · ") || undefined : undefined;
-  const totalValue = data.urgent.value === null || data.remainingTodos.value === null ? null : data.urgent.value + data.remainingTodos.value;
-  const total = totalValue !== null && Number.isSafeInteger(totalValue) ? totalValue : null;
-  const dispatch = data.pendingDispatch;
-  return [ { ...metric(data.urgent), value: total, status: totalValue !== null && total === null ? "error" as const : data.urgent.state, label: "전체 할 일", unit: "건", note: breakdown(data.todoBreakdown) },
-    { ...metric(data.urgent), label: "먼저 확인할 일", unit: "건", note: undefined },
-    { value: dispatch.pendingBatchCount, status: dispatch.state, asOf: dispatch.asOf, stale: dispatch.state !== "known", label: "보낼 발주", unit: "장", note: dispatch.state === "known" ? `주문 ${dispatch.pendingOrderCount}건` : undefined },
-    { ...metric(data.remainingTodos), label: "남은 할 일", unit: "건", note: breakdown(data.remainingTodoBreakdown) } ];
+/** 확인 상태. 화면에는 checking을 "확인 중", failed를 "확인 못 함"으로 적는다. */
+export type CheckState = "known" | "checking" | "failed";
+/** 전체·먼저·남은 할 일의 확인 상태. 요약 띠와 메뉴의 수가 이 판단 하나를 함께 쓴다. unknownTasks는 웹이 모르는 종류의 할 일을 받았는지다. */
+export function taskCheck(data: Pick<HomeSummary, "taskCheckState" | "urgent">, unknownTasks: boolean): CheckState {
+  if (unknownTasks || data.taskCheckState === "failed") return "failed";
+  return data.urgent.state === "known" ? "known" : "checking";
 }
+export type HomeMetric = { filter: HomeFilter | null; label: string; unit: string; value: number | null; status: CheckState; note: string[] };
+const metricFrames = [
+  { filter: null, label: "전체 할 일", unit: "건" }, { filter: "urgent", label: "먼저 확인할 일", unit: "건" },
+  { filter: "today_dispatch", label: "보낼 발주", unit: "장" }, { filter: "remaining_todos", label: "남은 할 일", unit: "건" },
+] as const;
+/** 요약 띠의 네 칸. 아래 줄은 COPY "홈 큰 숫자"를 따르고, 줄이 바뀔 수 있는 자리에서 나눈 목록이다. */
+export function homeMetrics(data: HomeSummary, unknownTasks = false): HomeMetric[] {
+  const check = taskCheck(data, unknownTasks);
+  const breakdown = (value: HomeSummary["todoBreakdown"]) => value ? (["product", "dispatch", "connection"] as const)
+    .flatMap(key => value[key].value ? [`${{ product: "상품", dispatch: "발주", connection: "연결" }[key]} ${value[key].value.toLocaleString("ko-KR")}`] : []) : [];
+  const sum = (data.urgent.value ?? 0) + (data.remainingTodos.value ?? 0);
+  const tasks = (value: number | null, note: string[]) => check === "known" && value !== null ? { value, status: check, note }
+    : { value: null, status: check === "known" ? "failed" as const : check, note: [] };
+  const dispatch = data.pendingDispatch;
+  // 서버가 할 일 확인을 끝냈는데 발주만 모르면 더 기다려도 나오지 않으므로 "확인 중"이라고 하지 않는다.
+  const dispatchCheck: CheckState = dispatch.state === "known" ? "known" : data.taskCheckState === "complete" || data.taskCheckState === "failed" ? "failed" : "checking";
+  const values = [
+    tasks(Number.isSafeInteger(sum) ? sum : null, sum === 0 ? ["지금 할 일 없음"] : breakdown(data.todoBreakdown)),
+    // "가장 가까운 마감"은 조회 계약에 아직 값이 없어 비운다(T277-227).
+    tasks(data.urgent.value, []),
+    { value: dispatch.pendingBatchCount, status: dispatchCheck, note: dispatchNote(dispatch) },
+    tasks(data.remainingTodos.value, breakdown(data.remainingTodoBreakdown)),
+  ];
+  return metricFrames.map((frame, index) => ({ ...frame, ...values[index]! }));
+}
+function dispatchNote(dispatch: HomeSummary["pendingDispatch"]): string[] {
+  if (dispatch.state !== "known") return [];
+  const number = (value: number | null) => value!.toLocaleString("ko-KR");
+  if (dispatch.pendingBatchCount) return [`주문 ${number(dispatch.pendingOrderCount)}건`, ...(dispatch.overdueBatchCount ? [`밀린 ${number(dispatch.overdueBatchCount)}장`] : [])];
+  if (dispatch.automaticBatchCount) return [`저절로 나갈 발주 ${number(dispatch.automaticBatchCount)}장`];
+  return [dispatch.sentTodayOrderCount ? `오늘 보낸 주문 ${number(dispatch.sentTodayOrderCount)}건` : "보낼 발주 없음"];
+}
+/** 홈 요약을 읽는 중이거나 읽지 못했을 때의 네 칸. */
+export const unreadMetrics = (status: Exclude<CheckState, "known">): HomeMetric[] => metricFrames.map(frame => ({ ...frame, value: null, status, note: [] }));
 // Generated DTOs remain the wire source; the browser validates its consumed projection.
 export const projectHomeSummary = (value: components["schemas"]["HomeSummary"]): HomeSummary => homeSummarySchema.parse(value);
 export const sameHomeSnapshot = (a: { snapshot: string; asOf: string }, b: { snapshot: string; asOf: string }) => a.snapshot === b.snapshot && a.asOf === b.asOf;

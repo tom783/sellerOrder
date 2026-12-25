@@ -1,6 +1,7 @@
 "use client";
+import { useState } from "react";
 import { z } from "zod";
-import { homeSummarySchema } from "./home-api.ts";
+import { homeSummarySchema, taskCheck } from "./home-api.ts";
 import type { components } from "./seller-api.generated.ts";
 import { useApiRead } from "./use-api-read.ts";
 
@@ -14,14 +15,20 @@ export function useBusinessName(): BusinessNameView {
   return state.data.businessName === null ? { state: "unset" } : { state: "set", name: state.data.businessName };
 }
 
+/** 홈 요약. 홈을 드나들 때마다 새로 읽고, 답이 오기 전에는 지난번 값을 돌려주지 않는다. */
+export function useHomeSummary(active: boolean) {
+  const [visit, setVisit] = useState({ active, count: 0 });
+  if (visit.active !== active) setVisit({ active, count: visit.count + 1 });
+  return useApiRead(active ? "/v1/home/summary" : null, homeSummarySchema, visit.count);
+}
+
 /** 메뉴에 붙일 먼저 확인할 일. 0이거나 확인 중이면 null이라 아무것도 보이지 않는다. */
 export type UrgentView = { state: "count"; count: number } | { state: "failed" } | null;
-/** 홈 요약 띠와 같은 수를 읽는다. 홈에서는 띠에 같은 수가 있어 읽지도 보이지도 않는다. */
-export function useUrgent(away: boolean): UrgentView {
-  const { state } = useApiRead(away ? "/v1/home/summary" : null, homeSummarySchema);
+/** 홈 요약 띠와 같은 수를 같은 판단으로 읽는다. 홈에서는 띠에 같은 수가 있어 읽지도 보이지도 않는다. */
+export function useUrgent(away: boolean, unknownTasks: boolean): UrgentView {
+  const { state } = useHomeSummary(away);
   if (!away || state.status === "loading") return null;
-  if (state.status === "error") return { state: "failed" };
-  const { urgent, taskCheckState } = state.data;
-  if (urgent.state !== "known" || urgent.value === null) return taskCheckState === "checking" ? null : { state: "failed" };
-  return urgent.value > 0 ? { state: "count", count: urgent.value } : null;
+  const check = state.status === "error" ? "failed" : taskCheck(state.data, unknownTasks);
+  if (state.status === "error" || check === "failed") return { state: "failed" };
+  return check === "known" && state.data.urgent.value ? { state: "count", count: state.data.urgent.value } : null;
 }

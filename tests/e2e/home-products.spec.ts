@@ -102,7 +102,7 @@ test("홈 선택 상세는 홈 요약 실패와 독립이고 세 숫자 자리�
   await expect(page.locator(".metric-unknown")).toHaveText(["확인 중", "확인 중", "확인 중", "확인 중"]);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(products[0]!.name);
   release();
-  await expect(page.locator(".metric-unknown")).toHaveText(["확인 불가", "확인 불가", "확인 불가", "확인 불가"]);
+  await expect(page.locator(".metric-unknown")).toHaveText(["확인 못 함", "확인 못 함", "확인 못 함", "확인 못 함"]);
   await expect(page.locator(".home-unconfirmed [role=alert]")).toContainText("지금 할 일");
   await page.route("**/v1/home/summary", route => route.fulfill({ json: homeSummary }));
   await page.locator(".home-unconfirmed [role=alert]").getByRole("button", { name: "다시 시도", exact: true }).click();
@@ -123,7 +123,7 @@ test("홈 목록의 빈 검색·조회 실패·인가 거부는 상세와 수량
   await page.route("**/v1/products?*", route => { const q = new URL(route.request().url()).searchParams.get("q"); return route.fulfill({ json: { ...productPage, items: q ? products.filter(product => product.name.includes(q)) : products } }); });
   const search = page.getByRole("searchbox", { name: "상품명 검색", exact: true });
   await search.fill("없는 상품"); await search.press("Enter");
-  await expect(list).toContainText("검색한 상품이 없습니다.");
+  await expect(list).toContainText("“없는 상품”에 맞는 상품이 전체 할 일에 없어요");
   for (const [status, message] of [[500, "정보를 불러오지 못했습니다."], [403, "이 정보를 볼 권한이 없습니다."]] as const) {
     await page.route("**/v1/products?*", route => route.fulfill({ status, json: problem(status === 403 ? "SCOPE_FORBIDDEN" : "UNAVAILABLE", status) }));
     await search.fill(String(status)); await search.press("Enter");

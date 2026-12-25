@@ -77,8 +77,6 @@ h2 { font-size: var(--typography-title-font-size); font-weight: var(--typography
 .read-list ul { list-style: none; padding: 0; }
 .read-list li { padding: var(--space-box-inner) 0; border-bottom: var(--border-width-default) solid var(--border-color-subtle); }
 
-.home-filter-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-related); padding: var(--space-related) var(--space-group); background: var(--color-bg-selected); color: var(--color-text-link); }
-.home-filter-bar button { padding: 0 var(--space-related); background: transparent; border: 0; }
 .unrelated-tasks { width: 100%; text-align: left; padding: var(--space-box-inner) var(--space-group); border-width: 0 0 var(--border-width-default); border-color: var(--border-color-subtle); border-radius: 0; color: var(--color-text-secondary); font-size: var(--typography-label-strong-font-size); line-height: var(--typography-label-strong-line-height); }
 .unrelated-tasks:active { background: var(--color-bg-row-pressed); }
 
@@ -89,5 +87,4 @@ h2 { font-size: var(--typography-title-font-size); font-weight: var(--typography
   .primary-action:hover, .product-index-row:hover { text-decoration: none; }
   .primary-action:not(:active):hover { background: var(--color-action-primary-bg-hover); }
   .product-index-row:not([aria-current], :active):hover, .unrelated-tasks:not(:active):hover { background: var(--color-bg-row-hover); }
-  .home-filter-bar button:not(:active):hover { background: transparent; }
 }

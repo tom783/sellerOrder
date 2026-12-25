@@ -1,0 +1,11 @@
+.search-empty { padding: var(--space-group) calc(var(--space-group) + var(--space-row-inner)); overflow-wrap: anywhere; }
+.search-empty-title { font-size: var(--typography-title-font-size); font-weight: var(--typography-title-font-weight); line-height: var(--typography-title-line-height); }
+.search-empty-title > span { display: inline-block; max-width: 100%; }
+.search-empty-incomplete .search-empty-title { font-size: var(--typography-item-strong-font-size); font-weight: var(--typography-item-strong-font-weight); line-height: var(--typography-item-strong-line-height); }
+.search-empty-note { margin-top: var(--space-row-inner); color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
+.search-empty-incomplete .search-empty-note { margin-top: var(--space-tight); }
+.search-empty button { margin-top: var(--space-group-detail); }
+@media (width < 960px) {
+  .search-empty { padding-inline: calc(2 * var(--space-row-inner)); }
+  .search-empty button { width: 100%; min-height: var(--size-control-button-mobile); }
+}

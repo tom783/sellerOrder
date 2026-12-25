@@ -59,7 +59,7 @@ test("DEC-045 홈의 종류 이름은 연결로만 보인다", async ({ page }) 
   await expect(page.locator("body")).not.toContainText("실행기");
 });
 
-test("세 숫자 선택·같은 숫자 해제·풀기는 서버 조건과 선택 상태를 함께 바꾼다", async ({ page }) => {
+test("네 칸은 늘 하나만 골라져 있고 같은 칸을 다시 눌러도 유지되며 서버 조건을 함께 바꾼다", async ({ page }) => {
   const queries: URL[] = [];
   page.on("request", request => { if (request.url().includes("/v1/products?")) queries.push(new URL(request.url())); });
   await page.goto("/");
@@ -67,17 +67,19 @@ test("세 숫자 선택·같은 숫자 해제·풀기는 서버 조건과 선택
     const button = page.getByRole("button", { name: `${label}로 상품 거르기`, exact: true });
     await button.focus(); await page.keyboard.press("Enter");
     await expect(button).toHaveAttribute("aria-pressed", "true");
-    await expect(page.locator(".product-index .home-filter-bar")).toContainText(label!);
+    await expect(page.locator(".metric-choice[aria-pressed=true]")).toHaveCount(1);
     await expect(page.locator(".product-index-row")).toHaveCount(100);
     await expect.poll(() => queries.at(-1)?.searchParams.get("homeFilter")).toBe(filter);
     expect(queries.at(-1)!.searchParams.get("homeSnapshot")).toBe(snapshot);
     expect(await page.locator(".metric-selected").evaluate(element => getComputedStyle(element).backgroundColor)).toBe("rgb(255, 255, 255)");
+    const asked = queries.length;
     await button.press("Space");
-    await expect(button).toHaveAttribute("aria-pressed", "false");
-    await expect(page.locator(".home-filter-bar")).toHaveCount(0);
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await expect(page).toHaveURL(url => url.searchParams.get("homeFilter") === filter);
+    expect(queries).toHaveLength(asked);
   }
-  await page.getByRole("button", { name: "먼저 확인할 일로 상품 거르기", exact: true }).click();
-  await page.getByRole("button", { name: "풀기", exact: true }).click();
+  await expect(page.getByRole("button", { name: "풀기", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "전체 할 일로 상품 거르기", exact: true }).click();
   await expect(page.getByRole("button", { name: "전체 할 일로 상품 거르기", pressed: true })).toBeVisible();
   expect(new URL(page.url()).searchParams.has("homeSnapshot")).toBe(false);
   await expect.poll(() => queries.at(-1)?.searchParams.has("homeFilter")).toBe(false);
@@ -112,7 +114,7 @@ test("가운데 빈 검색과 페이지는 오른쪽 전체 요약·무관 목�
   await page.getByRole("button", { name: "상품과 무관한 할 일 2건", exact: true }).click();
   await expect(page.locator(".home-task-list > ul > li")).toHaveCount(2);
   await expect(page.locator(".home-task-list")).not.toContainText("연결 필요");
-  await page.getByRole("button", { name: "풀기", exact: true }).click();
+  await page.getByRole("button", { name: "전체 할 일로 상품 거르기", exact: true }).click();
   await expect(page.locator(".home-sales tfoot")).toContainText("204,100원");
   await expect(page.locator(".product-index-row")).toHaveCount(0);
   expect(right.every(url => !["q", "product", "productId", "salesChannel"].some(key => url.searchParams.has(key)))).toBe(true);
@@ -150,11 +152,12 @@ test("선택 상품은 전체 요약을 유지하며 무관 목록 선택 때 �
   await expect(page.locator(".home-task-list > ul > li")).toHaveCount(1);
 });
 
-for (const status of [401, 403, 503]) test(`홈 요약 ${status}는 필터를 비활성화하고 허위0을 만들지 않는다`, async ({ page }) => {
+for (const status of [401, 403, 503]) test(`홈 요약 ${status}는 네 칸을 모두 누를 수 있게 두고 허위0을 만들지 않는다`, async ({ page }) => {
   await page.route("**/v1/home/summary", route => route.fulfill({ status, json: problem(status === 401 ? "UNAUTHENTICATED" : status === 403 ? "SCOPE_FORBIDDEN" : "TEMPORARILY_UNAVAILABLE", status, status === 503) }));
   await page.goto("/");
   await expect(page.locator(".metric-value")).toHaveCount(0);
-  for (const button of await page.locator(".metric-grid button").all()) await expect(button).toBeDisabled();
+  await expect(page.locator(".metric-unknown")).toHaveText(["확인 못 함", "확인 못 함", "확인 못 함", "확인 못 함"]);
+  for (const button of await page.locator(".metric-grid button").all()) await expect(button).toBeEnabled();
   await expect(page.locator(".home-unconfirmed [role=alert]")).toContainText(status === 401 ? "로그인" : status === 403 ? "권한" : "불러오지 못");
 });
 

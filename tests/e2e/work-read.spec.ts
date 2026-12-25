@@ -131,7 +131,7 @@ test("홈 숫자와 다른 화면의 메뉴 수는 같은 홈 요약에서 오�
 test("홈의 구 응답·확인된 0·미수집·전날 snapshot은 구분된다", async ({ page }) => {
   await page.route("**/v1/dashboard?*", route => route.fulfill({ json: legacyDashboard }));
   await page.route("**/v1/home/summary", route => route.fulfill({ status: 404, json: problem("NOT_FOUND", 404) }));
-  await page.goto("/"); await expect(page.locator(".metric-unknown")).toHaveText(["미지원", "미지원", "미지원", "미지원"]);
+  await page.goto("/"); await expect(page.locator(".metric-unknown")).toHaveText(["확인 못 함", "확인 못 함", "확인 못 함", "확인 못 함"]);
   const knownZero = { ...dashboard, counts: { urgent: { ...dashboard.counts.urgent, value: 0 }, otherTodos: { ...dashboard.counts.otherTodos, value: 0 }, todayDispatch: { ...dashboard.counts.todayDispatch, total: 0, toSend: 0, sent: 0 } } };
   const zeroHome = { ...homeSummary, urgent: { ...homeSummary.urgent, value: 0 }, remainingTodos: { ...homeSummary.remainingTodos, value: 0 }, remainingByCategory: Object.fromEntries(Object.keys(homeSummary.remainingByCategory).map(key => [key, { ...homeSummary.urgent, value: 0 }])), pendingDispatch: { ...homeSummary.pendingDispatch, pendingBatchCount: 0, pendingOrderCount: 0, overdueBatchCount: 0, automaticBatchCount: 0, automaticOrderCount: 0, sentTodayOrderCount: 0, sendButtonBatchCount: 0, unknownRouteBatchCount: 0 } };
   await page.route("**/v1/home/summary", route => route.fulfill({ json: zeroHome }));
