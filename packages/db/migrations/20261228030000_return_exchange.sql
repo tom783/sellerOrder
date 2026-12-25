@@ -110,6 +110,7 @@ CREATE OR REPLACE FUNCTION public.so_transition_rules() RETURNS TABLE(transition
 ('TRN-CAN-42','cancel','감지됨','출고됨','claims','cancel_state','claim_id'),
 ('TRN-CAN-43','cancel','감지됨','취소완료','claims','cancel_state','claim_id'),
 ('TRN-CAN-44','cancel','감지됨','감지됨','claims','cancel_state','claim_id'),
+('TRN-CAN-47','cancel','판매자확인필요','판매자확인필요','claims','cancel_state','claim_id'),
 ('TRN-ORD-46','fulfillment','발주대기','발주대기','fulfillment_runs','state','fulfillment_id'),
 ('TRN-ORD-47','fulfillment','발주보류','발주보류','fulfillment_runs','state','fulfillment_id'),
 ('TRN-CAN-32','cancel','감지됨','취소거부됨','claims','cancel_state','claim_id'),
@@ -971,8 +972,7 @@ DROP FUNCTION public.so_exchange_run_guard();
 
 -- 직전 본문 그대로다.
 CREATE OR REPLACE FUNCTION public.so_transition_rules() RETURNS TABLE(transition_id text, domain text, from_state text, to_state text, target_table text, state_column text, event_column text)
-    LANGUAGE sql IMMUTABLE
-    AS $$ VALUES
+LANGUAGE sql IMMUTABLE AS $$ VALUES
 ('TRN-PO-33','batch','전달실패','전달실패','purchase_orders','state','batch_id'),
 ('TRN-PO-34','batch','전달실패','취소됨','purchase_orders','state','batch_id'),
 ('TRN-PO-35','batch','검토대기','취소됨','purchase_orders','state','batch_id'),
@@ -993,6 +993,7 @@ CREATE OR REPLACE FUNCTION public.so_transition_rules() RETURNS TABLE(transition
 ('TRN-CAN-42','cancel','감지됨','출고됨','claims','cancel_state','claim_id'),
 ('TRN-CAN-43','cancel','감지됨','취소완료','claims','cancel_state','claim_id'),
 ('TRN-CAN-44','cancel','감지됨','감지됨','claims','cancel_state','claim_id'),
+('TRN-CAN-47','cancel','판매자확인필요','판매자확인필요','claims','cancel_state','claim_id'),
 ('TRN-ORD-46','fulfillment','발주대기','발주대기','fulfillment_runs','state','fulfillment_id'),
 ('TRN-ORD-47','fulfillment','발주보류','발주보류','fulfillment_runs','state','fulfillment_id'),
 ('TRN-CAN-32','cancel','감지됨','취소거부됨','claims','cancel_state','claim_id'),

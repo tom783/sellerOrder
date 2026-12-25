@@ -32,8 +32,8 @@ try {
   // RX01: 이번에 더한 전이. 표를 읽어 만들지 않고 직접 적는다.
   const planned: [string, string, string][] = [["TRN-RET-21", "판매처처리대기", "재발송대기"], ["TRN-RET-23", "판매자회수안내대기", "고객철회됨"], ["TRN-RET-24", "검수대기", "고객철회됨"], ["TRN-RET-25", "판매처처리대기", "고객철회됨"], ["TRN-ORD-42", "공급사불가", "이행중단"], ["TRN-ORD-45", "송장수령", "발송처리완료"]];
   for (const [t, from, to] of planned) { const r = b.rules.get(t)!; assert.deepEqual([r?.from_state, r?.to_state, r?.domain], [from, to, t.startsWith("TRN-RET") ? "return" : "fulfillment"], t); }
-  for (const t of ["TRN-RET-20", "TRN-RET-22", "TRN-RET-26", "TRN-RET-27", "TRN-RET-28", "TRN-ORD-40", "TRN-CAN-47"]) assert.equal(b.rules.get(t), undefined, `${t}: 다른 작업의 전이`);
-  process.stdout.write(`통과 RX01 새 회수·교환 전이 4개와 재발송 이행 전이 2개, 범위 밖 전이 7개는 아직 없음\n`);
+  for (const t of ["TRN-RET-20", "TRN-RET-22", "TRN-RET-26", "TRN-RET-27", "TRN-RET-28", "TRN-ORD-40"]) assert.equal(b.rules.get(t), undefined, `${t}: 다른 작업의 전이`);
+  process.stdout.write(`통과 RX01 새 회수·교환 전이 4개와 재발송 이행 전이 2개, 범위 밖 전이 6개는 아직 없음\n`);
 
   // RX02: 회수가 끝나는 길. 종류 × 앞 상태 × 공급처. 재발송 건이 없는 교환도 같다.
   const paths: Record<string, string[]> = { 접수감지: [], 판매자회수안내대기: ["RET-17"], 회수진행: ["RET-01"], 검수대기: ["RET-01", "RET-02"], 판매처처리대기: ["RET-01", "RET-02", "RET-03"] };

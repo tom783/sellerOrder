@@ -1363,7 +1363,7 @@ export interface ReadSnapshotTasksTable {
   waiting_order_count: ColumnType<string | null, string | null | undefined, never>;
   earliest_shipping_due_at: ColumnType<Date | null, Date | null | undefined, never>;
   last_collected_at: ColumnType<Date | null, Date | null | undefined, never>;
-  claim_task: ColumnType<"cancel_before_shipping" | "cancel_while_sending" | "already_shipped" | "canceled_shipment" | "claim_check" | "collection_notice" | "collection_delayed" | "marketplace_processing" | null, "cancel_before_shipping" | "cancel_while_sending" | "already_shipped" | "canceled_shipment" | "claim_check" | "collection_notice" | "collection_delayed" | "marketplace_processing" | null | undefined, never>;
+  claim_task: ColumnType<"cancel_before_shipping" | "cancel_while_sending" | "already_shipped" | "canceled_shipment" | "claim_check" | "collection_notice" | "collection_delayed" | "marketplace_processing" | "shipment_resume_notice" | "send_back_to_customer" | null, "cancel_before_shipping" | "cancel_while_sending" | "already_shipped" | "canceled_shipment" | "claim_check" | "collection_notice" | "collection_delayed" | "marketplace_processing" | "shipment_resume_notice" | "send_back_to_customer" | null | undefined, never>;
   claim_id: ColumnType<string | null, string | null | undefined, never>;
   marketplace_dispatched: ColumnType<boolean | null, boolean | null | undefined, never>;
   replacement_state: ColumnType<"none" | "stopped" | "shipped" | null, "none" | "stopped" | "shipped" | null | undefined, never>;
@@ -1371,6 +1371,12 @@ export interface ReadSnapshotTasksTable {
   shipment_id: ColumnType<string | null, string | null | undefined, never>;
   order_revision: ColumnType<string | null, string | null | undefined, never>;
   stock_causes: ColumnType<string[] | null, string[] | null | undefined, never>;
+  recipient_masked: ColumnType<boolean | null, boolean | null | undefined, never>;
+  sent_outside_connection: ColumnType<boolean | null, boolean | null | undefined, never>;
+  prior_return_type: ColumnType<"none" | "return" | "exchange" | null, "none" | "return" | "exchange" | null | undefined, never>;
+  prior_return_supplier_id: ColumnType<string | null, string | null | undefined, never>;
+  prior_return_self_ship: ColumnType<boolean | null, boolean | null | undefined, never>;
+  send_back_self_ship: ColumnType<boolean | null, boolean | null | undefined, never>;
 }
 
 export interface ReadSnapshotTokensTable {
