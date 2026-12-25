@@ -13,7 +13,7 @@ export const scenes = {
   "unread": { tasks: [shipping], failed: true },
   "unbuilt": { tasks: [claim] },
   "next-unknown": { tasks: [claim], product: detailProduct({ nextDispatch: unknownNext }) },
-  "long": { tasks: [returned, shipping, claim, { ...claim, id: "claim-2", reason: "고객이 배송지를 바꾸려고 취소했다가 다시 주문했어요. 공급처에 보낸 발주를 멈췄는지 확인하고 판매처에서 취소 요청을 처리해 주세요" }], product: detailProduct({ name: longName }), open: "품절 · 취소·반품 · 1건" },
+  "long": { tasks: [returned, shipping, claim, { ...claim, id: "claim-2", dueAt: "2026-12-26T09:30:00.000Z", reason: "고객이 배송지를 바꾸려고 취소했다가 다시 주문했어요. 공급처에 보낸 발주를 멈췄는지 확인하고 판매처에서 취소 요청을 처리해 주세요" }], product: detailProduct({ name: longName }), open: "품절 · 취소·반품 · 1건" },
   "tracking": { tasks: [tracking] },
   "long-value": { tasks: [{ ...shipping, products: [{ ...shipping.products[0], optionName: "로얄과 / 3kg / 선물 포장 / 손편지 카드 함께 / 보냉 상자에 아이스팩 두 개 / 새벽 도착 / 부재 시 경비실에 맡김" }] }] },
   "none": { tasks: [] },
