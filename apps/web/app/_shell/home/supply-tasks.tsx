@@ -6,15 +6,15 @@ import type { TaskBodyProps } from "./task-kinds.tsx";
 import { Changed, Sentences } from "./task-text.tsx";
 import { optionRow, supplierName, taskRow, waitingRows } from "./task-values.ts";
 
-/** 거래처 상품의 할 일 상세. 판매처마다 나뉘지 않는 일이라 판매채널 줄이 없다(SERVICE_SPEC "할 일의 상세"). */
-const firstRows = ({ task, productId, single }: TaskBodyProps): TaskRow[] => [single && taskRow(task), optionRow(task, productId), ["거래처", supplierName(task)]];
+/** 거래처 상품의 할 일이 함께 쓰는 앞 줄. 판매처마다 나뉘지 않는 일이라 판매채널 줄이 없다(SERVICE_SPEC "할 일의 상세"). */
+export const supplyRows = ({ task, productId, single }: TaskBodyProps): TaskRow[] => [single && taskRow(task), optionRow(task, productId), ["거래처", supplierName(task)]];
 
-/** 거래처 상품 바뀜. 무엇이 바뀌었는지 모르면 줄이 없다. */
+/** 거래처 상품 바뀜. 무엇이 바뀌었는지 모르면 줄이 없고, 지금 값이 없어진 변경은 적을 글이 정해질 때까지 뺀다. */
 export function SupplyChanged(props: TaskBodyProps) {
-  const { task, now } = props, changes = task.detail?.supplyLink?.changes;
+  const { task, now } = props, changes = task.detail?.supplyLink?.changes?.filter(({ now }) => now.trim());
   return <>
     <TaskReason urgent={task.urgent} icon="products"><Sentences parts={["거래처 상품이 바뀌었어요.", "맞는지 확인해 주세요"]} /></TaskReason>
-    <TaskRows rows={[...firstRows(props), !!changes && ["바뀐 내용", changes.map((change, index) => <span key={index} className="task-value-line"><Changed {...change} /></span>)], ...waitingRows(task, now)]} />
+    <TaskRows rows={[...supplyRows(props), !!changes?.length && ["바뀐 내용", changes.map((change, index) => <span key={index} className="task-value-line"><Changed {...change} /></span>)], ...waitingRows(task, now)]} />
   </>;
 }
 
@@ -25,7 +25,7 @@ export function SupplyRemoved(props: TaskBodyProps) {
   const unlinked = [link?.unlinkedAt && whenLabel(link.unlinkedAt, now), link?.unlinkedBy && unlinkers[link.unlinkedBy]].filter(Boolean).join(" · ");
   return <>
     <TaskReason urgent={task.urgent} icon="products">거래처 상품 연결이 끊겨 발주할 수 없어요</TaskReason>
-    <TaskRows rows={[...firstRows(props), ["끊긴 때", unlinked || "확인 못 함"], ...waitingRows(task, now)]} />
+    <TaskRows rows={[...supplyRows(props), ["끊긴 때", unlinked || "확인 못 함"], ...waitingRows(task, now)]} />
     {link?.requestedAt && <p className="task-result"><MenuIcon name="circle-check" />다시 요청했어요 · {whenLabel(link.requestedAt, now)}</p>}
   </>;
 }

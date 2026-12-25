@@ -10,7 +10,7 @@ export const isProductRemoved = ({ detail }: DetailTask) => detail?.connectionCh
 /** 연결 확인. 까닭을 모르면 서버가 준 글을 보인다. */
 export function ConnectionCheck({ task, productId, product, single, now }: TaskBodyProps) {
   const check = task.detail?.connectionCheck, reason = check?.reason, previous = check?.previousProduct;
-  const changed = (label: string, value: NonNullable<typeof check>["productName"]): TaskRow => !!value?.now && [label, <Changed key={label} {...value} />];
+  const changed = (label: string, value: NonNullable<typeof check>["productName"]): TaskRow => !!value?.now.trim() && [label, <Changed key={label} {...value} />];
   return <>
     <TaskReason urgent={task.urgent} icon="products">{!reason ? task.reason
       : reason === "product_removed" ? <Sentences parts={["연결된 내 상품이 삭제됐어요.", "다른 상품에 연결해 주세요"]} />

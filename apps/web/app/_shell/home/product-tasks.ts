@@ -16,7 +16,7 @@ const newerTask = z.object({ id: z.string().min(1), ...newNames, processingActio
 export type DetailTask = TaskFields & {
   id: string; processingAction?: string; group?: string; taskKind?: string; category: string; relation?: string; products: z.infer<typeof products>; urgent: boolean; dueAt: string | null; reason: string;
   target?: { kind: string } & Partial<Pick<HomeTaskTarget, "id" | "salesSourceId" | "listingIdentity">>; badgeKind?: BadgeKind | null; deadline?: TaskDeadline | null;
-  dispatchAttention?: unknown; recommendedOrderQuantity?: number | null; newer?: true;
+  dispatchAttention?: unknown; recommendedOrderQuantity?: number | null; stockCauses?: ("own" | "trading_partner")[]; newer?: true;
 };
 const taskPageSchema = z.object({ snapshot: z.string().min(1), asOf: z.iso.datetime(), nextCursor: z.string().min(1).nullable(), hasMore: z.boolean(), coverage: homeCoverage,
   items: z.array(z.union([homeTaskSchema, newerTask])).max(100), filter: z.literal("all"), scope: z.literal("all"), total: observation })
