@@ -5,6 +5,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
+import { directBadge } from "../../../../../packages/server/src/home-task-facts.ts";
 import { resumeNotice, sendBack } from "../../../../../packages/server/test/fixtures/claim-followup.ts";
 import * as checks from "../../../../../tests/e2e/task-check-data.ts";
 import * as followups from "../../../../../tests/e2e/task-followup-data.ts";
@@ -92,7 +93,7 @@ describe("종류별 상세(T277-252, T277-257)", () => {
     expect(reason("판매처처리가능")).toContain("판매처에서 취소를 승인할 수 있어요");
     for (const state of [null, "감지됨", "판매자전달대기", "출고확인중", "출고됨", "고객철회됨", ...more]) expect(reason(state), String(state)).toBe(server);
   });
-  it("지금 서버가 내보내는 할 일은 새 값이 없어 main과 같은 상세이고, 거래처 상품은 상세의 값이 올 때만 새 상세다", () => {
+  it("종류도 상세의 값도 주지 않던 서버의 할 일은 main과 같은 상세이고, 거래처 상품은 상세의 값이 올 때만 새 상세다", () => {
     // packages/server/src/home-reader.ts의 처리 종류와 taskKind, home-task-group.ts의 묶음. 그 서버는 배지 종류와 상세의 값을 주지 않는다.
     const connection = ["mapping", "mapping_missing_fields", "order_preparation", "supplier_item_name_missing", "supply_connection_removed", "supply_product_reconfirmation", "inventory_low_stock", "inventory_discrepancy", "inventory_reconfirmation"];
     const other = ["batch_confirmation", "kakao_delivery_confirmation", "supplier_upload_manual", "template_input", "tracking_input", "tracking_confirmation"], claims = ["claim_confirmation", "canceled_shipment"];
@@ -106,6 +107,15 @@ describe("종류별 상세(T277-252, T277-257)", () => {
       const old = { ...task, badgeKind: undefined, detail: undefined, deadline: undefined };
       expect([opens(read(old)), opens(read({ ...old, badgeKind: task.badgeKind })), opens(read(task))], task.id).toEqual(["UnbuiltTask", "UnbuiltTask", task === checks.supplyChanged ? "SupplyChanged" : "SupplyRemoved"]);
     }
+  });
+  it("지금 서버가 내보내는 할 일은 배지 종류가 있어도 상세의 값이 없으면 값을 다 모르는 새 상세로 열지 않는다", () => {
+    // packages/server/src/home-reader.ts. 배지 종류와 기한은 주고 detail은 주지 않으며, 재고 품절만 종류와 원인을 함께 준다(T277-228).
+    const server = (processingAction: string, badgeKind: string, category: string, patch = {}) => opens(read({ id: "t", processingAction, category, group: "stock_claim", urgent: false, state: "열림", relation: "product", dueAt: null, deadline: null, badgeKind, affectedCount: 1, actions: [], reason: "서버의 까닭",
+      products: [{ productId: "p1", productName: "사과", salesOptionId: null, optionName: null }], target: { kind: "sale_option", id: "o1", salesSourceId: null, listingIdentity: null }, ...patch }));
+    for (const badge of ["cancel_check", "return_check", "exchange_check"]) expect(server("claim_confirmation", badge, "클레임"), badge).toBe("UnbuiltTask");
+    const soldOut = (...stockCauses: string[]) => server("inventory_out_of_stock", directBadge("inventory_out_of_stock", "발주·상품")!, "발주·상품", { taskKind: "inventory_out_of_stock", stockCauses });
+    // 내 재고의 품절은 재고를 읽어 보고 StockSoldOut이 고른다(home-task-checks.spec.ts).
+    expect([soldOut("own"), soldOut("trading_partner"), soldOut("own", "trading_partner")]).toEqual(["StockSoldOut", "UnbuiltTask", "UnbuiltTask"]);
   });
   it("새 필드를 읽을 수 없어도 할 일을 버리지 않고 그 값만 모르는 것으로 읽는다", () => {
     const odd = read({ ...data.soldOutTask, badgeKind: "brand_new", deadline: { kind: "새 기한" }, orderedAt: 3, salesChannels: "토스", products: [{ ...data.soldOutTask.products[0], orderCount: -1 }],

@@ -157,6 +157,29 @@ test("거래처 상품의 할 일은 상세의 값을 주지 않는 지금 서�
   }
 });
 
+test("재고 품절은 재고를 읽는 길이 없는 지금 서버에서 까닭과 다음 발주, 바로가기를 그대로 보이고, 잠시 읽지 못한 것이면 다시 확인하게 한다", async ({ page }) => {
+  // 지금 서버는 종류와 원인, 배지까지만 준다.
+  const live = await kindApi(page, { tasks: [stockSoldOut], inventory: null, noInventory: true, partialList: true }), links = detail(page).getByRole("navigation", { name: "이 상품 바로가기" });
+  const again = detail(page).getByRole("button", { name: "다시 확인하기", exact: true });
+  await page.goto(home);
+  await expect(reason(page)).toHaveText(stockSoldOut.reason);
+  await expect.poll(() => rows(page)).toEqual([["처리할 일", "품절 · 1건"], ["다음 발주", "오늘 16:00"]]);
+  await expect(links).toBeVisible();
+  await expect(again).toHaveCount(0);
+  // 다시 읽는 동안에도 모습이 바뀌지 않는다.
+  let release = () => {};
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/v1/sales-options/*/inventory", async route => { await gate; return route.fallback(); });
+  Object.assign(live, { snapshot: "snapshot-again", noInventory: false }); live.requests.length = 0;
+  const asked = page.waitForRequest("**/v1/sales-options/*/inventory");
+  await recheck(page).click(); await asked;
+  await expect(links).toBeVisible();
+  release();
+  await expect(again).toHaveCount(1);
+  await expect(links).toHaveCount(0);
+  await expect(reason(page)).toHaveText("재고가 없어요. 들어온 물건이 있으면 입고를 넣어 주세요");
+});
+
 test("내 상품이 삭제된 연결 확인은 홈에서 열고, 연결 필요는 상품 연결로 간다", async ({ page }) => {
   await listApi(page, { items: [unlinkedSaleRow, productRemovedRow, { ...cancelRow, group: "other" }], tasks: [productRemoved, tasks.soldOut(3)] });
   await page.goto("/");
