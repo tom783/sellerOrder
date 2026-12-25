@@ -569,7 +569,7 @@ export interface paths {
         };
         /**
          * 공급처에 직접 전할 취소·반품 안내 조회
-         * @description 서버가 판매자전달대기의 출고 중지 문구는 상점명·주문번호·상품·수량, 판매자회수안내대기의 회수 문구는 상점명·주문번호·상품·수량·사유·회수 송장으로 만든다. 사유는 허용된 정형 사유만 사용하며 고객이 쓴 자유 글 사유 원문을 넣지 않는다. 수취인 이름·연락처·주소를 넣지 않는다. 공급처 연락처는 저장할 자리(supplier_contacts)가 있지만 암호화와 읽는 worker(T277-63)가 아직 없어 null과 이유를 반환한다. 해당 안내 상태가 아니면 409 INVALID_TRANSITION이다. 전달 여부를 기록하거나 공유 시도를 만들지 않는다.
+         * @description 서버가 판매자전달대기의 출고 중지 문구는 상점명·주문번호·상품·수량, 판매자회수안내대기의 회수 문구는 상점명·주문번호·상품·수량·사유·회수 송장으로 만든다. 판매자확인필요는 전하지 않은 채 기한이 지나 들어온 때(TRN-CAN-27)에만 판매자전달대기와 같은 출고 중지 문구로 답하고, 전한 뒤 기한이 지난 때(TRN-CAN-06)와 직접 출고(TRN-CAN-28)는 409 INVALID_TRANSITION이다. 어느 쪽인지는 그 클레임이 판매자확인필요로 들어온 마지막 상태 전이 사건으로 가린다(T277-168). 사유는 허용된 정형 사유만 사용하며 고객이 쓴 자유 글 사유 원문을 넣지 않는다. 고객철회됨이나 취소거부됨으로 끝난 취소는 그 취소로 생긴 다시 보내 달라고 알리기(shipment_resume_notice)가 열려 있을 때만 다시 보내 달라는 문구를 상점명·주문번호·상품·수량으로 만든다(T277-168). 그 할 일이 닫혔으면 409 INVALID_TRANSITION이다. 돌려보내기에는 전할 문구가 없어 409다. 수취인 이름·연락처·주소를 넣지 않는다. 공급처 연락처는 저장할 자리(supplier_contacts)가 있지만 암호화와 읽는 worker(T277-63)가 아직 없어 null과 이유를 반환한다. 위에 적은 때가 모두 아니면 409 INVALID_TRANSITION이다. 읽기만 하며 클레임 상태를 바꾸거나 전달 여부를 기록하거나 공유 시도를 만들지 않는다.
          */
         get: operations["getClaimManualMessage"];
         put?: never;
@@ -594,6 +594,46 @@ export interface paths {
          * @description 대표가 미가입 공급처에 직접 전한 사실을 표시한다. 공유 시도는 요구하지 않으며 seller_mark·대표·사건 시각을 한 번 기록한다. 현재 소유권과 클레임 판을 검증하고 같은 키·같은 입력은 현재 권한 검사 후 판 검사보다 먼저 기존 성공을 재생한다. 같은 키·다른 입력은 409 IDEMPOTENCY_KEY_REUSED다. 다른 키의 경합도 업무 기록은 한 번이며 DB 40001은 412 VERSION_CONFLICT로 바꾼다. 공급처가 실제로 받거나 이행했다는 뜻이 아니다.
          */
         post: operations["markClaimManualDelivered"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/claims/{claimId}/resume-delivered": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 다시 보내 달라고 전했다고 표시
+         * @description 미가입 공급처에 다시 보내 달라고 직접 전한 판매자가 "전달함"을 누른다(T277-168, R398). 경로의 클레임은 고객철회됨이나 취소거부됨으로 끝난 취소이며 HomeTaskDetail.claimId다. 본문은 없다. 그 취소로 생긴 열린 할 일 shipment_resume_notice을 닫고 누른 시각과 사람을 한 번 남긴다. 이 시각부터 공급처는 멈춘 상태가 아니고, 그 발주 줄의 확인 기한도 이 시각부터 센다(SERVICE_SPEC 확인 기한, 저장은 T277-266). 클레임, 이행, 발주서의 상태는 바뀌지 않고 판매처와 공급처에는 아무것도 보내지 않는다. 공급처가 실제로 받았다는 뜻이 아니다. 순서는 현재 권한, 같은 요청의 재생(멱등), 닫을 수 없는 사유(409), 판(412)이다. 사유가 있으면 판이 달라도 409를 먼저 낸다. 같은 키를 다시 보내면 최초 결과를 재생한다. 다른 키로 이미 누른 할 일을 다시 누르면 409 INVALID_TRANSITION과 FOLLOWUP_ALREADY_COMPLETED이고 시각은 바뀌지 않는다. 누르기 전에 취소가 다시 와서 저절로 닫혔으면 409와 FOLLOWUP_AUTO_CLOSED이고, 공급처는 여전히 멈춘 상태로 남는다. 새 취소의 저장과 이 요청이 겹치면 먼저 잠근 쪽대로다. 두 요청이 겹치면 상품주문을 잠근 뒤 다시 보아 한 건만 저장하고 DB 40001은 412 VERSION_CONFLICT로 바꾼다. 남의 클레임, 없는 클레임, 보관 기간이 지나 지운 클레임은 모두 404다. 누른 것을 되돌리는 요청은 없다.
+         */
+        post: operations["markClaimResumeDelivered"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/claims/{claimId}/sent-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 회수한 물건을 고객에게 돌려보냈다고 표시
+         * @description 도착이나 검수 기록이 있는 반품·교환이 철회되거나 거부된 뒤, 판매자가 물건을 고객에게 돌려보냈다고 "돌려보냈어요"로 표시한다(T277-168, TRN-RET-09·24·25). 경로의 클레임은 고객철회됨이나 거부완료로 끝난 반품·교환이며 HomeTaskDetail.claimId다. 본문은 없다. 연결된 공급처와 미가입 공급처가 같다. 그 클레임으로 생긴 열린 할 일 send_back_to_customer를 닫고 누른 시각과 사람을 한 번 남긴다. 받는 사람 정보를 가린 뒤에도 누를 수 있고 가린 정보를 다시 보이지 않는다. 클레임, 이행, 가림 시각은 바뀌지 않고 판매처와 공급처에는 아무것도 보내지 않는다. 순서는 현재 권한, 같은 요청의 재생(멱등), 닫을 수 없는 사유(409), 판(412)이다. 사유가 있으면 판이 달라도 409를 먼저 낸다. 같은 키를 다시 보내면 최초 결과를 재생한다. 다른 키로 이미 누른 할 일을 다시 누르면 409 INVALID_TRANSITION과 FOLLOWUP_ALREADY_COMPLETED이고 시각은 바뀌지 않는다. 두 요청이 겹치면 상품주문을 잠근 뒤 다시 보아 한 건만 저장하고 DB 40001은 412 VERSION_CONFLICT로 바꾼다. 남의 클레임, 없는 클레임, 보관 기간이 지나 지운 클레임은 모두 404다. 누른 것을 되돌리는 요청은 없다.
+         */
+        post: operations["markClaimItemSentBack"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1747,6 +1787,31 @@ export interface components {
             /** @enum {string} */
             currency: "KRW";
             amount: number;
+        };
+        /** @description 클레임이 끝난 뒤의 할 일을 닫은 결과(T277-168). 받는 사람 정보, 공급처 연락처, 보낼 문구를 담지 않는다. 클레임과 이행의 상태는 바뀌지 않는다. */
+        ClaimFollowupResult: {
+            /** @description 이미 끝난 클레임. 경로의 claimId와 같다. */
+            claimId: string;
+            orderItemId: string;
+            /** @description 클레임의 판(Claim.revision). 할 일을 닫아도 클레임은 바뀌지 않으므로 보낸 판과 같다. */
+            revision: components["schemas"]["Revision"];
+            /**
+             * @description 닫은 할 일의 종류. HomeTaskDetail.claimTask와 같은 문자열이다.
+             * @enum {string}
+             */
+            taskKind: "shipment_resume_notice" | "send_back_to_customer";
+            /**
+             * Format: date-time
+             * @description 누른 시각. 그 할 일의 TRN-EXC-02 사건 시각과 같다. shipment_resume_notice면 그 발주 줄의 확인 기한을 이 시각부터 센다.
+             */
+            completedAt: string;
+        };
+        /** @description 할 일을 닫지 못한 사유 하나(T277-168). FOLLOWUP_ALREADY_COMPLETED는 이미 누른 할 일, FOLLOWUP_AUTO_CLOSED는 누르기 전에 저절로 닫힌 할 일(취소가 다시 왔거나 판매처에서 이미 발송됨), STATE_NOT_ELIGIBLE은 그 클레임으로 이 할 일이 열린 적이 없는 것이다. 화면은 홈을 다시 읽어 지금 할 일을 보인다. 세 사유의 문구는 기획에 없어 정하지 않는다. message에 받는 사람 정보를 넣지 않는다. */
+        ClaimFollowupConflict: components["schemas"]["Problem"] & {
+            /** @constant */
+            status: 409;
+            /** @enum {unknown} */
+            code: "INVALID_TRANSITION" | "IDEMPOTENCY_KEY_REUSED";
         };
         /** @description 현재 판매자·차수·다운로드 감사 기록에 결박된 실제 제공 불변 파일 판 batch_handoff_files.id의 불투명 ID이며 file_assets.id가 아니다. */
         BasicOrderFileId: string;
@@ -3721,6 +3786,100 @@ export interface operations {
             409: components["responses"]["Error409"];
             412: components["responses"]["Error412"];
             428: components["responses"]["Error428"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    markClaimResumeDelivered: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path: {
+                claimId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 닫은 결과. 같은 키의 재전송이면 최초 결과다. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "Idempotency-Replayed"?: boolean;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimFollowupResult"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            /** @description 멱등 충돌이거나 닫을 수 없는 사유가 있다. 사유는 errors[0].code로 가른다. */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ClaimFollowupConflict"];
+                };
+            };
+            412: components["responses"]["Error412"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    markClaimItemSentBack: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path: {
+                claimId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 닫은 결과. 같은 키의 재전송이면 최초 결과다. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "Idempotency-Replayed"?: boolean;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimFollowupResult"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            /** @description 멱등 충돌이거나 닫을 수 없는 사유가 있다. 사유는 errors[0].code로 가른다. */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ClaimFollowupConflict"];
+                };
+            };
+            412: components["responses"]["Error412"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
         };
     };

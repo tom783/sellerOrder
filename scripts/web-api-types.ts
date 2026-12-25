@@ -60,8 +60,9 @@ const tradePathNames = Object.keys(source.paths as Record<string, unknown>).filt
   path === "/sessions" || path.startsWith("/sessions/") ||
   path.startsWith("/sales-options/{optionId}/inventory") || path === "/batches/{batchId}/basic-order-file" || path === "/batches/{batchId}/delivered" ||
   path === "/batches/{batchId}/handoff-file" || path === "/batches/{batchId}/handoff-resolution" ||
-  path === "/claims/{claimId}/manual-message" || path === "/claims/{claimId}/manual-delivered");
-if (tradePathNames.length !== 57) throw new Error(`거래 계약 경로 수를 확인하세요: ${tradePathNames.length}`);
+  path === "/claims/{claimId}/manual-message" || path === "/claims/{claimId}/manual-delivered" ||
+  path === "/claims/{claimId}/resume-delivered" || path === "/claims/{claimId}/sent-back");
+if (tradePathNames.length !== 59) throw new Error(`거래 계약 경로 수를 확인하세요: ${tradePathNames.length}`);
 const tradePaths = Object.fromEntries(tradePathNames.map(path => {
   const entry = source.paths[path];
   includeTrade(entry);
