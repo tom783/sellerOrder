@@ -1,0 +1,23 @@
+.task-field { min-width: 0; }
+.task-field-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-related); }
+.task-field-name label { color: var(--color-text-secondary); font-size: var(--typography-label-strong-font-size); font-weight: var(--typography-label-strong-font-weight); line-height: var(--typography-label-strong-line-height); }
+.task-field-name span, .task-field p { color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
+.task-field p { margin-top: var(--space-related); }
+/* 44px은 문서에도 토큰이 없는 PC 입력 칸의 높이다. */
+.task-field :is(input, select) { display: block; width: 100%; height: 44px; margin-top: var(--space-related); padding: 0 var(--space-row-inner); border: var(--border-width-default) solid var(--border-color-field); border-radius: var(--radius-control); background: var(--color-bg-surface); color: var(--color-text-primary); font: inherit; }
+.task-field [aria-invalid] { border-color: var(--color-status-urgent-fg); }
+.task-field .task-field-error { color: var(--color-status-urgent-fg); }
+.task-select { display: block; position: relative; }
+.task-field select { appearance: none; padding-right: calc(var(--space-row-inner) + var(--size-icon-sm) + var(--space-related)); text-overflow: ellipsis; }
+.task-field select[data-empty] { color: var(--color-text-secondary); }
+.task-field select:focus-visible { outline: var(--border-width-focus) solid var(--color-border-focus); outline-offset: var(--border-offset-focus); }
+.task-select .menu-icon { position: absolute; right: var(--space-row-inner); bottom: calc((44px - var(--size-icon-sm)) / 2); width: var(--size-icon-sm); height: var(--size-icon-sm); background: var(--color-icon-default); pointer-events: none; }
+.task-tracking { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 12px; }
+/* 정보 줄과 칸 사이. */
+.task-rows + :is(.task-field, .task-tracking) { margin-top: var(--space-group-detail); }
+
+@media (width < 960px) {
+  .task-field :is(input, select) { height: var(--size-control-touch-min); }
+  /* 휴대폰에서도 나란하다. 132px은 문서에 적은 택배사 칸의 폭이다. */
+  .task-tracking { grid-template-columns: 132px minmax(0, 1fr); gap: var(--space-related); }
+}

@@ -51,11 +51,11 @@ test("표시줄 묶음과 발주 접기·펼치기를 실제 화면에서 사용
   await expect(page.getByRole("region", { name: "할 일 표시줄" }).getByRole("link")).toHaveCount(4);
 });
 
-test("DEC-045 홈의 종류 이름은 연결로만 보인다", async ({ page }) => {
+test("DEC-045 상품과 무관한 할 일에 실행기라는 말이 나오지 않는다", async ({ page }) => {
   await page.goto("/?homeFilter=urgent");
   await page.getByRole("button", { name: /^상품과 무관한 할 일/ }).click();
   const list = page.getByRole("region", { name: /상품과 무관한 할 일/ }).filter({ has: page.locator("#home-tasks-title") });
-  await expect(list.locator("ul > li p").first()).toContainText(/^연결 · /);
+  await expect(list.locator("ul > li")).not.toHaveCount(0);
   await expect(page.locator("body")).not.toContainText("실행기");
 });
 
@@ -114,8 +114,8 @@ test("가운데 빈 검색과 페이지는 오른쪽 전체 요약·무관 목�
   await expect(page.locator(".home-task-list > ul > li")).toHaveCount(128);
   await expect(page.locator(".metric-value")).toHaveText(["255", "127", "63", "128"]);
   await page.getByRole("button", { name: "상품과 무관한 할 일 2건", exact: true }).click();
-  await expect(page.locator(".home-task-list > ul > li")).toHaveCount(2);
-  await expect(page.locator(".home-task-list")).not.toContainText("연결 필요");
+  await expect(page.locator(".unrelated-detail li")).toHaveCount(2);
+  await expect(page.locator(".unrelated-detail")).not.toContainText("연결 필요");
   await page.getByRole("button", { name: "전체 할 일로 상품 거르기", exact: true }).click();
   await expect(page.locator(".home-sales tfoot")).toContainText("204,100원");
   await expect(page.locator(".product-index-row")).toHaveCount(0);
@@ -151,7 +151,7 @@ test("선택 상품은 전체 요약을 유지하며 무관 목록 선택 때 �
   await expect(page.locator(".metric-value")).toHaveText(["255", "127", "63", "128"]);
   await page.getByRole("button", { name: "상품과 무관한 할 일 1건", exact: true }).click();
   await expect(page.getByRole("region", { name: "선택한 상품", exact: true })).toHaveCount(0);
-  await expect(page.locator(".home-task-list > ul > li")).toHaveCount(1);
+  await expect(page.locator(".unrelated-detail li")).toHaveCount(1);
 });
 
 for (const status of [401, 403, 503]) test(`홈 요약 ${status}는 네 칸을 모두 누를 수 있게 두고 허위0을 만들지 않는다`, async ({ page }) => {

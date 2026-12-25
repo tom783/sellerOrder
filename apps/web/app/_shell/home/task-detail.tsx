@@ -13,9 +13,15 @@ export function TaskHead({ name, photo }: { name: string; photo?: string | null 
 export function TaskReason({ urgent, icon, children }: { urgent: boolean; icon: MenuId | "clock"; children: ReactNode }) {
   return <p className="task-reason" data-urgent={urgent || undefined}><MenuIcon name={icon} /><span>{children}</span></p>;
 }
-/** 정보 줄. false인 줄은 보이지 않는다. */
-export function TaskRows({ rows }: { rows: ([label: string, value: string] | false)[] }) {
+/** 정보 줄 하나. false인 줄은 보이지 않는다. */
+export type TaskRow = [label: string, value: string] | false;
+export function TaskRows({ rows }: { rows: TaskRow[] }) {
   return <dl className="task-rows">{rows.map(row => row && <div key={row[0]}><dt>{row[0]}</dt><dd>{row[1]}</dd></div>)}</dl>;
+}
+/** 공급처에 전할 글. 판매자가 제 이름으로 보내는 글이라 복사하기 전에 그대로 보인다. */
+export function TaskMessage({ text }: { text: string }) {
+  const id = useId();
+  return <section className="task-message" aria-labelledby={id}><h2 id={id}>보낼 문구</h2><p>{text}</p></section>;
 }
 /** 버튼 자리. 제자리에 있다가 칸 아래로 밀려 안 보일 때만 위에 선을 두고 칸 아래에 붙는다. */
 export function TaskActions({ children }: { children: ReactNode }) {

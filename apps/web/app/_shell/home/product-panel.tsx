@@ -10,7 +10,6 @@ export function ProductPanel({ productId }: { productId: string }) {
   const search = useSearchParams();
   return <section className="home-product-detail" aria-label="선택한 상품">
     {/* "선택 풀기"는 첫 줄을 저절로 여는 T277-230과 휴대폰 창의 "닫기"(T277-234)가 들어올 때까지의 임시 자리다. */}
-    <div className="home-selection"><p>선택한 상품 / 상품 상세</p><Link href={workHref("/", new URLSearchParams(search), null)} scroll={false}>선택 풀기</Link></div>
-    <ProductTasksPanel productId={productId} />
+    <ProductTasksPanel productId={productId} head={label => <div className="home-selection"><p>{label}</p><Link href={workHref("/", new URLSearchParams(search), null)} scroll={false}>선택 풀기</Link></div>} />
   </section>;
 }

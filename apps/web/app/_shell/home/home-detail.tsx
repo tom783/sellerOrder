@@ -30,7 +30,7 @@ export function HomeDetail() {
     {dispatch ? productId ? <ProductDispatch key={productId} productId={productId} /> : !stacked && <DispatchSummary />
       : productId ? <ProductPanel productId={productId} />
         : batchId && !unread ? <DispatchSummary />
-          : homeFilter ? ready && <RelatedTasks />
-            : <><ConnectionStatus />{unrelated ? ready && <RelatedTasks /> : <ProductSales />}</>}
+          : !error && (homeFilter || unrelated) ? ready && <RelatedTasks />
+            : <><ConnectionStatus /><ProductSales /></>}
   </DetailSheet>;
 }

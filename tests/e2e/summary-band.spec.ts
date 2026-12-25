@@ -411,7 +411,7 @@ test("홈의 거르기는 다른 화면의 목록·주소·검색에 번지지 �
 test("상품과 무관한 할 일은 0건이면 숨고 있으면 오른쪽 목록으로 이어진다", async ({ page }) => {
   await page.goto("/");
   await list(page).getByRole("button", { name: "상품과 무관한 할 일 3건", exact: true }).click();
-  await expect(page.locator(".home-task-list > ul > li")).toHaveCount(3);
+  await expect(page.locator(".unrelated-detail li")).toHaveCount(3);
   await cell(page, "먼저 확인할 일").click();
   await expect(list(page).getByRole("button", { name: "상품과 무관한 할 일 1건", exact: true })).toBeVisible();
   await expect(right(page)).toHaveText("먼저 확인할 일 127건");

@@ -1,18 +1,19 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { productSchema } from "../api.ts";
 import { ProductOverview } from "../product-detail.tsx";
 import { ReadStatus } from "../read-status.tsx";
 import { tasksOf, useProductTasks } from "./product-tasks.ts";
 import { TaskActions, TaskFolds, TaskHead } from "./task-detail.tsx";
-import { checkedLabel, taskName, whenLabel } from "./task-format.ts";
+import { checkedLabel, taskDue, taskName } from "./task-format.ts";
 import { taskKindView, type TaskBodyProps } from "./task-kinds.tsx";
 import { latest, useCheckedRead } from "./use-checked-read.ts";
 import { useNow } from "./use-now.ts";
 
-/** 고른 상품의 할 일 상세. 할 일이 없는 상품은 상품 화면과 같은 상세를 보인다. */
-export function ProductTasksPanel({ productId }: { productId: string }) {
+const productHead = "선택한 상품 / 상품 상세";
+/** 고른 상품의 할 일 상세. 할 일이 없는 상품은 상품 화면과 같은 상세를 보인다. head는 맨 위의 머리로, 할 일이 하나면 그 종류의 글을 쓴다. */
+export function ProductTasksPanel({ productId, head }: { productId: string; head: (label: string) => ReactNode }) {
   const search = useSearchParams(), now = useNow();
   const { check, failed, round, fresh, busy, retry } = useProductTasks(productId);
   const path = `/v1/products/${encodeURIComponent(productId)}`;
@@ -41,20 +42,22 @@ export function ProductTasksPanel({ productId }: { productId: string }) {
     <button type="button" className="primary-action" aria-disabled={busy || undefined} onClick={recheck}>다시 확인하기</button></div>;
 
   if (!tasks.length) return <div ref={panel} data-behind={behind}>
+    {head(productHead)}
     {notice}
     {!check && !failed ? <>{name && <TaskHead name={name} />}{read.error || !name ? <ReadStatus label="상품 상세" error={read.error} onRetry={read.retry} /> : <p className="task-checking" role="status">할 일을 확인하고 있어요</p>}</>
       : product ? <ProductOverview product={product} /> : <ReadStatus label="상품 상세" error={read.error} onRetry={read.retry} />}
   </div>;
-  const single = tasks.length === 1;
+  const single = tasks.length === 1, view = single ? taskKindView(tasks[0]!) : null;
   const body = (task: typeof tasks[number]) => {
     const { Body, Actions } = taskKindView(task);
     const props: TaskBodyProps = { task, productId, product: read.value, recent: period.size ? recent.value : read.value, single, now, round };
     return <><Body {...props} />{fresh && Actions && <TaskActions><Actions {...props} /></TaskActions>}</>;
   };
   return <div ref={panel} data-behind={behind}>
-    <TaskHead name={name!} photo={single && taskKindView(tasks[0]!).photo ? product?.thumbnailUrl : null} />
+    {head(view?.head ?? productHead)}
+    <TaskHead name={view?.title?.(tasks[0]!) ?? name!} photo={view?.photo ? product?.thumbnailUrl : null} />
     {notice}
     {single ? <div className="task-single">{body(tasks[0]!)}</div>
-      : <TaskFolds key={productId} items={tasks.map(task => ({ id: task.id, name: `${taskName(task)} · 1건`, due: task.dueAt ? { at: task.dueAt, label: whenLabel(task.dueAt, now) } : null, body: body(task) }))} />}
+      : <TaskFolds key={productId} items={tasks.map(task => ({ id: task.id, name: `${taskName(task)} · 1건`, due: taskDue(task, now), body: body(task) }))} />}
   </div>;
 }

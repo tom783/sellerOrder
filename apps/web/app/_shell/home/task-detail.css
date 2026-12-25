@@ -10,6 +10,10 @@
 .task-rows > div { --row-pad: calc((var(--size-row-detail) - var(--typography-item-strong-line-height)) / 2); display: flex; align-items: baseline; gap: var(--space-stack); padding-block: var(--row-pad) calc(var(--row-pad) - var(--border-width-default)); border-bottom: var(--border-width-default) solid var(--border-color-subtle); }
 .task-rows dt { flex: 0 0 124px; color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
 .task-rows dd { min-width: 0; margin: 0; color: var(--color-text-primary); font-size: var(--typography-item-strong-font-size); font-weight: var(--typography-item-strong-font-weight); line-height: var(--typography-item-strong-line-height); }
+.task-message { margin-top: var(--space-group-detail); }
+.task-message h2 { color: var(--color-text-secondary); font-size: var(--typography-label-strong-font-size); font-weight: var(--typography-label-strong-font-weight); line-height: var(--typography-label-strong-line-height); letter-spacing: 0; }
+/* 16px은 문서에도 토큰이 없는 상자 안쪽 여백이다. */
+.task-message p { margin-top: var(--space-related); padding: 16px; border-radius: var(--radius-control); background: var(--color-bg-canvas); color: var(--color-text-primary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); white-space: pre-line; overflow-wrap: anywhere; }
 /* 붙는 기준은 상세 칸의 안쪽 여백 안이라, 여백만큼 내려야 칸의 아래 끝에 붙는다. */
 .task-actions { position: sticky; bottom: calc(-1 * var(--space-page)); display: flex; flex-wrap: wrap; gap: var(--space-related); margin-top: var(--space-group-detail); background: var(--color-bg-surface); }
 .task-actions .primary-action { margin-top: 0; }

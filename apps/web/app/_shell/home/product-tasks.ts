@@ -2,19 +2,19 @@
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { ReadFailure, homeCoverage, observation, readApi } from "../api.ts";
-import { homeTaskSchema, sameHomeSnapshot, type HomeSummary } from "../home-api.ts";
+import { hasNewName, homeTaskSchema, newNames, sameHomeSnapshot, type BadgeKind, type HomeSummary, type TaskDeadline, type TaskFields } from "../home-api.ts";
 import { useWorkData } from "../work-data.tsx";
 import { useHomeTaskCheck } from "./task-check.tsx";
 import { byBadgeOrder } from "./task-format.ts";
 
-const { group, taskKind, products, urgent, dueAt, reason } = homeTaskSchema.shape;
+const { products, urgent, dueAt, reason, badgeKind, deadline } = homeTaskSchema.shape;
 /** 이 화면이 아직 모르는 종류. 버리지 않고 이름과 까닭만 받아 "아직 만들지 않은 종류"로 보인다. */
-const newerTask = z.object({ id: z.string().min(1), group: z.string().min(1).optional(), taskKind: z.string().min(1).optional(),
-  category: z.string().min(1), products, urgent, dueAt, reason })
-  .refine(value => !group.safeParse(value.group).success || !taskKind.safeParse(value.taskKind).success)
+const newerTask = z.object({ id: z.string().min(1), ...newNames, processingAction: z.string().min(1).optional(),
+  category: z.string().min(1), products, urgent, dueAt, reason, badgeKind, deadline }).refine(hasNewName)
   .transform(value => ({ ...value, newer: true as const }));
-export type DetailTask = {
-  id: string; processingAction?: string; group?: string; taskKind?: string; category: string; products: z.infer<typeof products>; urgent: boolean; dueAt: string | null; reason: string;
+export type DetailTask = TaskFields & {
+  id: string; processingAction?: string; group?: string; taskKind?: string; category: string; relation?: string; products: z.infer<typeof products>; urgent: boolean; dueAt: string | null; reason: string;
+  target?: { kind: string; id?: string | null; listingIdentity?: { optionText: string } | null }; badgeKind?: BadgeKind | null; deadline?: TaskDeadline | null;
   dispatchAttention?: unknown; recommendedOrderQuantity?: number | null; newer?: true;
 };
 const taskPageSchema = z.object({ snapshot: z.string().min(1), asOf: z.iso.datetime(), nextCursor: z.string().min(1).nullable(), hasMore: z.boolean(), coverage: homeCoverage,
