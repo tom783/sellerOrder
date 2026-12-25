@@ -164,6 +164,11 @@ test.describe("첫 줄을 저절로 연다", () => {
     await page.goBack(); await expect(page).toHaveURL(/\/products$/);
   });
 
+  test("응답의 순서가 달라도 화면의 첫 줄을 연다", async ({ page }) => {
+    await listApi(page, { items: [longRow, soldOutRow, deadlineRow] }); await page.goto("/");
+    await expect(rows(page).first()).toHaveAttribute("aria-current", "true"); await expect(opened(page)).toHaveText(/하우스 고당도 감귤/);
+  });
+
   test("다른 메뉴로 가는 링크에는 저절로 고른 상품이 따라가지 않는다", async ({ page }) => {
     await listApi(page); await page.goto("/"); await expect(detail(page)).toBeVisible();
     await page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: "주문·발주", exact: true }).click();
@@ -353,5 +358,6 @@ for (const width of [1440, 1024, 768, 390, 360, 320]) test(`${width}에서 긴 �
   await page.setViewportSize({ width, height: 844 });
   await listApi(page, { items: [deadlineRow, afterDueRow, ...manyBatches.map(item => batchRow(item)), soldOutRow, unlinkedClaimRow, { ...lowStockRow, badge: { ...lowStockRow.badge!, recommendedOrderQuantity: 1234567 } }, unlinkedSaleRow, supplierNameRow, sharedRow, longRow] });
   await page.goto("/"); await expect(rows(page)).toHaveCount(12);
+  const wait = rows(page).filter({ hasText: "해남예시농산" }).locator("strong"); expect(await wait.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true); // 공급처 줄의 건수와 까닭은 잘리지 않는다.
   expect(await page.evaluate(() => [document.documentElement, ...document.querySelectorAll(".work-surface, .work-list, .task-results, .task-row, .task-note, .task-fold-row, .task-unrelated, .task-normal")].filter(element => element.scrollWidth > element.clientWidth).map(element => `${element.className} ${element.scrollWidth} ${element.clientWidth}`))).toEqual([]);
 });

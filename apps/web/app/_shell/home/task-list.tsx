@@ -59,7 +59,8 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
   const failed = home.state.status === "error" || read.state.status === "error" || Boolean(answer && !matched);
   const data = live ?? (!failed && kept?.place === place ? kept.page : null);
   const old = read.state.status === "error" && read.state.error.code === unsupportedServer;
-  const rows = data?.items.filter((row): row is TaskRow & { unsupported: false } => !row.unsupported) ?? [];
+  // 보이는 순서대로 둔다. 저절로 여는 첫 줄이 화면의 첫 줄과 같아야 한다.
+  const known = data?.items.filter((row): row is TaskRow & { unsupported: false } => !row.unsupported) ?? [], rows = taskGroups.flatMap(([group]) => known.filter(row => row.group === group));
   const own = rows.filter(row => { const opens = rowOpens(row); return opens.in === "product" ? opens.productId === productId : opens.in === "batch" && opens.batchId === batchId; });
   // 고른 발주서가 접힌 자리에 있을 때만 서버에 접지 말라고 한다. 누를 때마다 보내면 목록을 처음부터 다시 읽는다.
   if (pin.place !== place) setPin({ place, batchId });
@@ -130,7 +131,7 @@ function Row({ row, now, selected, onOpen }: { row: TaskRow; now: number; select
   const opens = rowOpens(row), { name, extra } = rowName(row), note = rowNote(row, now), params = new URLSearchParams(search);
   const href = opens.in === "away" ? workHref(opens.path, params, null) : workHref("/", params, opens.in === "product" ? opens.productId : null, { row: rowKey(row), batchId: opens.in === "batch" ? opens.batchId : undefined });
   const open = () => { onOpen(); if (opens.in === "batch") unfold(); };
-  return <Link className="task-row" href={href} scroll={false} aria-current={selected || undefined} onClick={opens.in === "away" ? undefined : open}>
+  return <Link className="task-row" data-kind={row.kind} href={href} scroll={false} aria-current={selected || undefined} onClick={opens.in === "away" ? undefined : open}>
     <span className="task-row-text"><strong>{name}{extra && <span> {extra}</span>}</strong>
       {note && <span className="task-note" data-shape={note.shape} data-urgent={row.urgent || undefined}>{note.text}</span>}</span>
     {selected && <MenuIcon name="check" />}
@@ -140,13 +141,14 @@ function Row({ row, now, selected, onOpen }: { row: TaskRow; now: number; select
 }
 function Fold({ fold, expanded, now, onToggle }: { fold: NonNullable<RowPage["dispatchFold"]>; expanded: boolean; now: number; onToggle: () => void }) {
   const text = foldText(fold, now);
-  return <button type="button" className="task-fold-row" aria-expanded={expanded} onClick={onToggle}>
+  // 끝의 꺾쇠는 다른 화면으로 가는 화살표가 아니라 펼침 표시다(확정 화면 663:1454). 화면 검사 F10의 예외로 둔다.
+  return <button type="button" className="task-fold-row" data-qa-allow="F10" aria-expanded={expanded} onClick={onToggle}>
     <span>{expanded ? "접기" : <>{text.action}<span className="task-fold-note" data-urgent={fold.hasUrgent || undefined}> · {text.note}</span></>}</span><MenuIcon name="chevron" /></button>;
 }
 /** 전체 할 일의 맨 아래에서 홈에 없는 상품이 잘 돌아가고 있음을 알린다. */
 function Normal({ count }: { count: number }) {
   const search = useSearchParams();
-  return <p className="task-normal"><span>나머지 {count.toLocaleString("ko-KR")}개 상품 정상 자동 처리 중</span><span className="task-normal-dot" aria-hidden="true"> · </span><Link href={workHref("/products", new URLSearchParams(search), null)}>상품 메뉴로 가기</Link></p>;
+  return <p className="task-normal"><MenuIcon name="circle-check" /><span className="task-normal-text"><span>나머지 {count.toLocaleString("ko-KR")}개 상품 정상 자동 처리 중</span><span className="task-normal-dot" aria-hidden="true"> · </span><Link href={workHref("/products", new URLSearchParams(search), null)}>상품 메뉴로 가기</Link></span></p>;
 }
 /** 아직 확인하지 않은 줄의 자리. */
 function Skeleton({ rows, label }: { rows: number; label?: string }) {

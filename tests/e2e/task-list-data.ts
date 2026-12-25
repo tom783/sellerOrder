@@ -87,16 +87,17 @@ export async function listApi(page: Page, patch: Partial<ListScene> = {}) {
   const scene = Object.assign(base, { items: allRows, tasks: [tasks.deadline, tasks.soldOut(8)], unrelated: [1, 1], automatic: 112 } satisfies Partial<ListScene>, patch) as ListScene;
   const asked = { summary: 0, rows: [] as URLSearchParams[], tasks: 0, dispatches: 0 };
   const gone = (params: URLSearchParams) => scene.expired === "always" || scene.expired !== undefined && params.get("homeSnapshot") === scene.expired;
+  const pending = () => { const found = scene.items.flatMap(item => item.dispatch ? [item.dispatch] : []);
+    return { ...counts, pendingBatchCount: found.length, pendingOrderCount: found.reduce((sum, item) => sum + item.includedOrderCount, 0), overdueBatchCount: found.filter(item => item.group === "overdue").length, sendButtonBatchCount: found.filter(item => item.route === "trade_link").length }; };
   let round = 0;
   await page.route("**/v1/home/summary", async route => {
     asked.summary++;
     if (scene.home) return route.fallback();
     const total = scene.partial ? null : scene.items.reduce((sum, item) => sum + item.taskCount, 0) + scene.unrelated[0] + scene.unrelated[1], urgent = scene.items.filter(item => item.urgent).reduce((sum, item) => sum + item.taskCount, 0) + scene.unrelated[0];
     const value = (count: number) => total === null ? unknown : known(count), left = (total ?? 0) - urgent;
-    const batchCount = scene.items.filter(item => item.kind === "dispatch").length;
     return route.fulfill({ json: { ...homeSummary, snapshot: scene.expired ? `${scene.snapshot}-${round++}` : scene.snapshot, asOf: now, taskCheckState: scene.check ?? (scene.partial ? "failed" : "complete"), taskCoverage: scene.partial ? "partial" : "complete", dispatchCoverage: "complete",
       urgent: value(urgent), remainingTodos: value(left), unrelatedUrgent: value(scene.unrelated[0]), unrelatedRemaining: value(scene.unrelated[1]), remainingByCategory: { preparation: value(left), tracking: value(0), connection: value(0), claim: value(0) },
-      automaticProductCount: value(scene.automatic), todoBreakdown: undefined, remainingTodoBreakdown: undefined, pendingDispatch: { ...counts, pendingBatchCount: batchCount }, connectionSummary: { ...homeSummary.connectionSummary, asOf: now } } });
+      automaticProductCount: value(scene.automatic), todoBreakdown: undefined, remainingTodoBreakdown: undefined, pendingDispatch: pending(), connectionSummary: { ...homeSummary.connectionSummary, asOf: now } } });
   });
   await page.route("**/v1/home/tasks?*", async route => {
     const params = new URL(route.request().url()).searchParams;
@@ -121,7 +122,7 @@ export async function listApi(page: Page, patch: Partial<ListScene> = {}) {
     const params = new URL(route.request().url()).searchParams;
     if (gone(params)) return route.fulfill({ status: 410, json: problem("CURSOR_EXPIRED", 410) });
     if (scene.dispatches) return route.fallback();
-    return route.fulfill({ json: { items: scene.rows, nextCursor: null, hasMore: false, asOf: now, snapshot: params.get("homeSnapshot"), coverage: "complete", pendingDispatch: { ...counts, pendingBatchCount: scene.items.filter(item => item.kind === "dispatch").length } } }); });
+    return route.fulfill({ json: { items: scene.rows, nextCursor: null, hasMore: false, asOf: now, snapshot: params.get("homeSnapshot"), coverage: "complete", pendingDispatch: pending() } }); });
   await page.route("**/v1/products/*", route => {
     const found = scene.items.find(item => new URL(route.request().url()).pathname.endsWith(`/${item.representativeProductId}`));
     return found ? route.fulfill({ json: detailProduct({ id: found.representativeProductId!, name: found.displayName }, found.sortRevenue?.amount ?? null) }) : route.fallback();
