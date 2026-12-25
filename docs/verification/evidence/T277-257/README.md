@@ -9,13 +9,14 @@
 | 장면 | 무엇 |
 |---|---|
 | supply-changed · supply-removed · supply-requested | 거래처 상품 바뀜 · 연결 끊김 · 다시 연결해 달라고 요청한 뒤 |
+| supply-changed-server · supply-removed-server | 같은 두 일을 지금 서버의 모양(배지 종류와 상세의 값이 없음)으로 연 것. main과 같은 상세에 종류 이름만 보인다 |
 | connection-option · connection-long · connection-first-seen · connection-removed | 연결 확인: 옵션이 바뀜 · 긴 이름이 바뀜 · 처음 보는 이름 · 내 상품이 삭제됨(목록에서 눌러 엶) |
 | stock-check · stock-check-minus · stock-discrepancy | 재고 확인 · 재고가 맞지 않은 채 꺼 둠 · 재고 불일치 |
 | tracking-format · tracking-duplicate · tracking-apply | 송장 확인: 자릿수가 틀림 · 다른 주문과 겹침(그 주문은 이미 판매처에 올라감, R426) · 송장 반영 확인 |
 | cancel-while-sending | 발주를 보내는 중에 온 취소(R404) |
 | already-shipped · already-shipped-dispatched | 이미 출고됨 · 판매처에서 이미 발송 처리됐고 기한을 모름 |
 | canceled-shipment | 취소된 주문 출고 |
-| claim-check-cancel · claim-check-exchange | 클레임 확인 필요: 취소 · 재발송을 이미 보낸 교환 |
+| claim-check-cancel · claim-check-exchange | 클레임 확인 필요: 취소 · 재발송을 이미 보낸 교환. 판매처 상태는 정한 이름이다(R436) |
 | claim-check-unread · stock-discrepancy-unread | 지금 서버처럼 클레임과 재고를 따로 읽지 못하는 때 |
 | cancel-stopped-shipping | 공급처가 멈춘 취소에서 취소 처리 기한을 몰라 발송 기한을 둠(R426) |
 | several | 할 일 셋. 취소된 주문 출고의 접힌 줄은 기한 자리에 "바로 처리해 주세요" |

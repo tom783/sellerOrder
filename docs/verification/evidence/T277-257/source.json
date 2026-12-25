@@ -1,11 +1,11 @@
 {
- "head": "abcd7a205251f2135f20e8e896638f72cfaab981",
+ "head": "9384d174bde70fa37a0f378fd97918186af814cf",
  "dirty": false,
- "buildId": "15i3ExDfkdiPPZGxCRauv",
- "buildAt": "2026-12-25T11:48:59.263Z",
- "startedAt": "2026-12-25T11:49:00.201Z",
+ "buildId": "-leSZv3TZbFXDdolK5lAJ",
+ "buildAt": "2026-12-25T14:18:09.791Z",
+ "startedAt": "2026-12-25T14:19:56.930Z",
  "browser": "160.0.8195.19",
- "observedAt": "2026-12-25T11:49:27.684Z",
+ "observedAt": "2026-12-25T14:20:34.199Z",
  "errors": [],
  "observations": [
   {
@@ -129,6 +129,90 @@
   },
   {
    "name": "supply-requested",
+   "width": 320,
+   "height": 568,
+   "scrollWidth": 320,
+   "detailOverflow": 0
+  },
+  {
+   "name": "supply-changed-server",
+   "width": 1440,
+   "height": 900,
+   "scrollWidth": 1440,
+   "detailOverflow": 0
+  },
+  {
+   "name": "supply-changed-server",
+   "width": 1024,
+   "height": 768,
+   "scrollWidth": 1024,
+   "detailOverflow": 0
+  },
+  {
+   "name": "supply-changed-server",
+   "width": 768,
+   "height": 1024,
+   "scrollWidth": 768,
+   "detailOverflow": 0
+  },
+  {
+   "name": "supply-changed-server",
+   "width": 390,
+   "height": 844,
+   "scrollWidth": 390,
+   "detailOverflow": 0
+  },
+  {
+   "name": "supply-changed-server",
+   "width": 360,
+   "height": 780,
+   "scrollWidth": 360,
+   "detailOverflow": 0
+  },
+  {
+   "name": "supply-changed-server",
+   "width": 320,
+   "height": 568,
+   "scrollWidth": 320,
+   "detailOverflow": 0
+  },
+  {
+   "name": "supply-removed-server",
+   "width": 1440,
+   "height": 900,
+   "scrollWidth": 1440,
+   "detailOverflow": 0
+  },
+  {
+   "name": "supply-removed-server",
+   "width": 1024,
+   "height": 768,
+   "scrollWidth": 1024,
+   "detailOverflow": 0
+  },
+  {
+   "name": "supply-removed-server",
+   "width": 768,
+   "height": 1024,
+   "scrollWidth": 768,
+   "detailOverflow": 0
+  },
+  {
+   "name": "supply-removed-server",
+   "width": 390,
+   "height": 844,
+   "scrollWidth": 390,
+   "detailOverflow": 0
+  },
+  {
+   "name": "supply-removed-server",
+   "width": 360,
+   "height": 780,
+   "scrollWidth": 360,
+   "detailOverflow": 0
+  },
+  {
+   "name": "supply-removed-server",
    "width": 320,
    "height": 568,
    "scrollWidth": 320,

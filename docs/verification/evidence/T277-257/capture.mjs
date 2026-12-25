@@ -35,7 +35,8 @@ try {
     await page.addStyleTag({ content: ".skip-link { display: none; }" });
     if (select) { await page.locator(select).first().click(); await page.locator(".task-single").waitFor(); }
     if (open) { await page.locator(open).first().click(); await page.waitForTimeout(300); await page.waitForLoadState("networkidle"); }
-    await page.locator(".work-area").first().waitFor();
+    // 휴대폰에서 상세가 닫히면 상세 자리는 보이지 않는다. 화면 그대로 찍는 장면은 목록을 기다린다.
+    await page.locator(whole ? ".task-results" : ".work-area").first().waitFor();
     observations.push({ name, width, height, ...await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, detailOverflow: (el => el && el.scrollWidth - el.clientWidth)(document.querySelector(".work-area")) })) });
     // 좁은 폭에서는 상세가 목록 아래에 이어지므로 상세만 끝까지 찍고, 넓은 폭에서는 화면 그대로 찍는다. whole이면 좁아도 화면 그대로다.
     if (width < 960 && !whole) await page.locator(".work-area").screenshot({ path: join(output, `${name}-${width}.png`) });

@@ -1,5 +1,5 @@
 {
- "head": "abcd7a205251f2135f20e8e896638f72cfaab981",
+ "head": "9384d174bde70fa37a0f378fd97918186af814cf",
  "screens": {
   "already-shipped": "검사: FAIL 0 · 경고 4 · 예외 0",
   "already-shipped-dispatched": "검사: FAIL 0 · 경고 4 · 예외 0",
@@ -19,7 +19,9 @@
   "stock-discrepancy": "검사: FAIL 0 · 경고 5 · 예외 0",
   "stock-discrepancy-unread": "검사: FAIL 0 · 경고 5 · 예외 0",
   "supply-changed": "검사: FAIL 0 · 경고 5 · 예외 0",
+  "supply-changed-server": "검사: FAIL 0 · 경고 5 · 예외 0",
   "supply-removed": "검사: FAIL 0 · 경고 5 · 예외 0",
+  "supply-removed-server": "검사: FAIL 0 · 경고 5 · 예외 0",
   "supply-requested": "검사: FAIL 0 · 경고 5 · 예외 0",
   "task-gone": "검사: FAIL 0 · 경고 3 · 예외 0",
   "tracking-apply": "검사: FAIL 0 · 경고 4 · 예외 0",

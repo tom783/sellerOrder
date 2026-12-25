@@ -9,10 +9,14 @@ const detail = (task, patch) => ({ ...task, detail: { ...task.detail, ...patch }
 const shipped = data.alreadyShipped.detail;
 const notAsked = { state: "not_asked", result: null, answeredAt: null, reasonCode: null, reasonText: null };
 const radish = task => ({ ...task, products: [{ ...task.products[0], productName: "무안 햇양파 5kg" }] });
+/** 지금 서버는 배지 종류와 상세의 값을 주지 않는다. */
+const old = task => ({ ...task, badgeKind: undefined, detail: undefined, deadline: undefined });
 export const scenes = {
   "supply-changed": one(data.supplyChanged),
   "supply-removed": one(data.supplyRemoved),
   "supply-requested": one(data.supplyRequested),
+  "supply-changed-server": one(old(data.supplyChanged)),
+  "supply-removed-server": one(old(data.supplyRemoved)),
   "connection-option": one(data.connectionRenamed),
   "connection-long": one(data.connectionLong),
   "connection-first-seen": one(detail(data.connectionRenamed, { connectionCheck: { reason: "first_seen", productName: { before: null, now: "상주 반건시 선물세트 1kg" }, optionName: { before: null, now: "반건시 / 1kg" } } })),
@@ -28,8 +32,8 @@ export const scenes = {
   "already-shipped": one(data.alreadyShipped),
   "already-shipped-dispatched": one(detail({ ...data.alreadyShipped, deadline: null, dueAt: null, urgent: false, state: "열림" }, { marketplaceDispatched: true, supplierAnswer: notAsked, shipment: { ...shipped.shipment, receivedAt: kst(24, "12:30") } })),
   "canceled-shipment": one(data.canceledShipment),
-  "claim-check-cancel": one(data.claimCheckCancel, { claim: data.claimRead("취소 요청") }),
-  "claim-check-exchange": one(data.claimCheckExchange, { claim: data.claimRead("교환 완료") }),
+  "claim-check-cancel": one(data.claimCheckCancel, { claim: data.claimRead("CLAIM_REQUESTED_CANCEL") }),
+  "claim-check-exchange": one(data.claimCheckExchange, { claim: data.claimRead("COMPLETED_EXCHANGE") }),
   // 지금 서버처럼 클레임과 재고를 읽지 못하는 때.
   "claim-check-unread": one(data.claimCheckExchange),
   "stock-discrepancy-unread": one(data.stockDiscrepancy, { inventory: null }),
