@@ -1,25 +1,25 @@
 {
  "label": "뒤",
- "head": "577b0ee128d52c84e31081ba9b12ecc8faca009d",
+ "head": "5c824b5c01e0b6f600f2d37c375acb68afa37cb1",
  "dirty": false,
- "buildId": "6QeBpSh6NKh9OU7OyQo8t",
- "buildAt": "2026-12-25T09:53:32.088Z",
- "startedAt": "2026-12-25T09:56:56.376Z",
+ "buildId": "Z8ioBrZwHjtZZm5RQK3q8",
+ "buildAt": "2026-12-25T10:44:04.343Z",
+ "startedAt": "2026-12-25T10:46:08.513Z",
  "browser": "160.0.8195.19",
- "observedAt": "2026-12-25T09:57:17.652Z",
+ "observedAt": "2026-12-25T10:46:28.688Z",
  "errors": [],
  "focus": [
-  {
-   "shot": "focus-row",
-   "width": 390,
-   "tabs": 11,
-   "text": "횡성 한우 국거리 300g토스쇼핑 · 옵션 2 · 취소·반품 33,222"
-  },
   {
    "shot": "focus-row",
    "width": 1440,
    "tabs": 15,
    "text": "횡성 한우 국거리 300g"
+  },
+  {
+   "shot": "focus-row",
+   "width": 390,
+   "tabs": 11,
+   "text": "횡성 한우 국거리 300g토스쇼핑 · 옵션 2 · 취소·반품 33,222"
   },
   {
    "shot": "focus-more",
@@ -34,16 +34,34 @@
    "text": "상품판매 옵션 수파는 판매처최근 30일 판매 금액취소·반품 건수횡성 한우"
   },
   {
+   "shot": "focus-products",
+   "width": 1440,
+   "tabs": 13,
+   "text": "상품 메뉴로 가기"
+  },
+  {
    "shot": "focus-recheck",
    "width": 390,
    "tabs": 10,
    "text": "다시 확인하기"
   },
   {
-   "shot": "focus-products",
+   "shot": "focus-connections-recheck",
    "width": 1440,
-   "tabs": 13,
-   "text": "상품 메뉴로 가기"
+   "tabs": 14,
+   "text": "다시 확인하기"
+  },
+  {
+   "shot": "focus-sales-recheck",
+   "width": 390,
+   "tabs": 12,
+   "text": "다시 확인하기"
+  },
+  {
+   "shot": "focus-record-recheck",
+   "width": 390,
+   "tabs": 10,
+   "text": "다시 확인하기"
   }
  ],
  "observations": [
@@ -71,6 +89,30 @@
   "{\"name\":\"zero-dispatch-unread\",\"width\":390,\"height\":844,\"scrollWidth\":390,\"overflow\":[]}",
   "{\"name\":\"zero-dispatch-unread\",\"width\":360,\"height\":780,\"scrollWidth\":360,\"overflow\":[]}",
   "{\"name\":\"zero-dispatch-unread\",\"width\":320,\"height\":568,\"scrollWidth\":320,\"overflow\":[]}",
+  "{\"name\":\"zero-dispatch-part\",\"width\":1440,\"height\":840,\"scrollWidth\":1440,\"overflow\":[]}",
+  "{\"name\":\"zero-dispatch-part\",\"width\":1024,\"height\":768,\"scrollWidth\":1024,\"overflow\":[]}",
+  "{\"name\":\"zero-dispatch-part\",\"width\":768,\"height\":1024,\"scrollWidth\":768,\"overflow\":[]}",
+  "{\"name\":\"zero-dispatch-part\",\"width\":390,\"height\":844,\"scrollWidth\":390,\"overflow\":[]}",
+  "{\"name\":\"zero-dispatch-part\",\"width\":360,\"height\":780,\"scrollWidth\":360,\"overflow\":[]}",
+  "{\"name\":\"zero-dispatch-part\",\"width\":320,\"height\":568,\"scrollWidth\":320,\"overflow\":[]}",
+  "{\"name\":\"zero-status-unread\",\"width\":1440,\"height\":840,\"scrollWidth\":1440,\"overflow\":[]}",
+  "{\"name\":\"zero-status-unread\",\"width\":1024,\"height\":768,\"scrollWidth\":1024,\"overflow\":[]}",
+  "{\"name\":\"zero-status-unread\",\"width\":768,\"height\":1024,\"scrollWidth\":768,\"overflow\":[]}",
+  "{\"name\":\"zero-status-unread\",\"width\":390,\"height\":844,\"scrollWidth\":390,\"overflow\":[]}",
+  "{\"name\":\"zero-status-unread\",\"width\":360,\"height\":780,\"scrollWidth\":360,\"overflow\":[]}",
+  "{\"name\":\"zero-status-unread\",\"width\":320,\"height\":568,\"scrollWidth\":320,\"overflow\":[]}",
+  "{\"name\":\"zero-shops\",\"width\":1440,\"height\":840,\"scrollWidth\":1440,\"overflow\":[]}",
+  "{\"name\":\"zero-shops\",\"width\":1024,\"height\":768,\"scrollWidth\":1024,\"overflow\":[]}",
+  "{\"name\":\"zero-shops\",\"width\":768,\"height\":1024,\"scrollWidth\":768,\"overflow\":[]}",
+  "{\"name\":\"zero-shops\",\"width\":390,\"height\":844,\"scrollWidth\":390,\"overflow\":[]}",
+  "{\"name\":\"zero-shops\",\"width\":360,\"height\":780,\"scrollWidth\":360,\"overflow\":[]}",
+  "{\"name\":\"zero-shops\",\"width\":320,\"height\":568,\"scrollWidth\":320,\"overflow\":[]}",
+  "{\"name\":\"zero-empty\",\"width\":1440,\"height\":840,\"scrollWidth\":1440,\"overflow\":[]}",
+  "{\"name\":\"zero-empty\",\"width\":1024,\"height\":768,\"scrollWidth\":1024,\"overflow\":[]}",
+  "{\"name\":\"zero-empty\",\"width\":768,\"height\":1024,\"scrollWidth\":768,\"overflow\":[]}",
+  "{\"name\":\"zero-empty\",\"width\":390,\"height\":844,\"scrollWidth\":390,\"overflow\":[]}",
+  "{\"name\":\"zero-empty\",\"width\":360,\"height\":780,\"scrollWidth\":360,\"overflow\":[]}",
+  "{\"name\":\"zero-empty\",\"width\":320,\"height\":568,\"scrollWidth\":320,\"overflow\":[]}",
   "{\"name\":\"zero-long\",\"width\":1440,\"height\":840,\"scrollWidth\":1440,\"overflow\":[]}",
   "{\"name\":\"zero-long\",\"width\":1024,\"height\":768,\"scrollWidth\":1024,\"overflow\":[]}",
   "{\"name\":\"zero-long\",\"width\":768,\"height\":1024,\"scrollWidth\":768,\"overflow\":[]}",
