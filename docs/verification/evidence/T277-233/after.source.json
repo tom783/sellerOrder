@@ -1,12 +1,12 @@
 {
  "label": "뒤",
- "head": "5c824b5c01e0b6f600f2d37c375acb68afa37cb1",
+ "head": "390dc25414f98405e7974bbc36a1b7cb8f3251b0",
  "dirty": false,
- "buildId": "Z8ioBrZwHjtZZm5RQK3q8",
- "buildAt": "2026-12-25T10:44:04.343Z",
- "startedAt": "2026-12-25T10:46:08.513Z",
+ "buildId": "8QdU5WpqAnHdJZLebR_3M",
+ "buildAt": "2026-12-25T12:01:38.048Z",
+ "startedAt": "2026-12-25T12:05:41.957Z",
  "browser": "160.0.8195.19",
- "observedAt": "2026-12-25T10:46:28.688Z",
+ "observedAt": "2026-12-25T12:06:04.726Z",
  "errors": [],
  "focus": [
   {
@@ -61,6 +61,12 @@
    "shot": "focus-record-recheck",
    "width": 390,
    "tabs": 10,
+   "text": "다시 확인하기"
+  },
+  {
+   "shot": "focus-rest-recheck",
+   "width": 1440,
+   "tabs": 35,
    "text": "다시 확인하기"
   }
  ],
@@ -119,6 +125,18 @@
   "{\"name\":\"zero-long\",\"width\":390,\"height\":844,\"scrollWidth\":390,\"overflow\":[]}",
   "{\"name\":\"zero-long\",\"width\":360,\"height\":780,\"scrollWidth\":360,\"overflow\":[]}",
   "{\"name\":\"zero-long\",\"width\":320,\"height\":568,\"scrollWidth\":320,\"overflow\":[]}",
+  "{\"name\":\"sales-part\",\"width\":1440,\"height\":840,\"scrollWidth\":1440,\"overflow\":[]}",
+  "{\"name\":\"sales-part\",\"width\":1024,\"height\":768,\"scrollWidth\":1024,\"overflow\":[]}",
+  "{\"name\":\"sales-part\",\"width\":768,\"height\":1024,\"scrollWidth\":768,\"overflow\":[]}",
+  "{\"name\":\"sales-part\",\"width\":390,\"height\":844,\"scrollWidth\":390,\"overflow\":[]}",
+  "{\"name\":\"sales-part\",\"width\":360,\"height\":780,\"scrollWidth\":360,\"overflow\":[]}",
+  "{\"name\":\"sales-part\",\"width\":320,\"height\":568,\"scrollWidth\":320,\"overflow\":[]}",
+  "{\"name\":\"sales-part-few\",\"width\":1440,\"height\":840,\"scrollWidth\":1440,\"overflow\":[]}",
+  "{\"name\":\"sales-part-few\",\"width\":1024,\"height\":768,\"scrollWidth\":1024,\"overflow\":[]}",
+  "{\"name\":\"sales-part-few\",\"width\":768,\"height\":1024,\"scrollWidth\":768,\"overflow\":[]}",
+  "{\"name\":\"sales-part-few\",\"width\":390,\"height\":844,\"scrollWidth\":390,\"overflow\":[]}",
+  "{\"name\":\"sales-part-few\",\"width\":360,\"height\":780,\"scrollWidth\":360,\"overflow\":[]}",
+  "{\"name\":\"sales-part-few\",\"width\":320,\"height\":568,\"scrollWidth\":320,\"overflow\":[]}",
   "{\"name\":\"cell\",\"width\":1440,\"height\":840,\"scrollWidth\":1440,\"overflow\":[]}",
   "{\"name\":\"cell\",\"width\":1024,\"height\":768,\"scrollWidth\":1024,\"overflow\":[]}",
   "{\"name\":\"cell\",\"width\":768,\"height\":1024,\"scrollWidth\":768,\"overflow\":[]}",
