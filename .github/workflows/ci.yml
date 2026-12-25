@@ -50,9 +50,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: 변경 경로 판정 회귀 시험
-        run: python3 -m unittest -v scripts/ci/test_scope.py scripts/ci/test_integration_workflow.py scripts/ci/test_db_groups.py scripts/ci/test_within_budget.py scripts/ci/test_checkout.py
+        run: python3 -m unittest -v scripts/ci/test_scope.py scripts/ci/test_integration_workflow.py scripts/ci/test_db_groups.py scripts/ci/test_server_groups.py scripts/ci/test_within_budget.py scripts/ci/test_checkout.py
       - name: DB 시험 묶음 목록 대조
         run: python3 scripts/ci/db_groups.py check
+      - name: 서버 통합 시험 묶음 목록 대조
+        run: python3 scripts/ci/server_groups.py check
       - name: 변경 경로 판정
         id: scope
         env:
@@ -221,9 +223,9 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/pnpm
-        if: needs.setup.outputs.server == 'true' || needs.setup.outputs.db_verify == 'true' || needs.setup.outputs.db_migrations == 'true' || needs.setup.outputs.db_retention == 'true'
+        if: needs.setup.outputs.server == 'true' || needs.setup.outputs.db_verify == 'true' || needs.setup.outputs.db_migrations == 'true'
       - name: 격리 검증 PG 준비
-        if: (needs.setup.outputs.server == 'true' || needs.setup.outputs.db_verify == 'true' || needs.setup.outputs.db_migrations == 'true' || needs.setup.outputs.db_retention == 'true') && hashFiles('packages/db/migrations/*.sql') != ''
+        if: (needs.setup.outputs.server == 'true' || needs.setup.outputs.db_verify == 'true' || needs.setup.outputs.db_migrations == 'true') && hashFiles('packages/db/migrations/*.sql') != ''
         env:
           # db:verify는 /tmp Unix socket·TCP 수신 없음·sellerorder_verify* DB만 허용한다.
           # 네트워크 없는 별도 PG 17.12 컨테이너를 socket 전용으로 띄워 그 조건을 그대로 만족시킨다.
@@ -258,7 +260,7 @@ jobs:
             dbmate --migrations-dir ./migrations --no-dump-schema --migration-lock migrate --strict
           bash scripts/ci/within-budget.sh pnpm --filter @sellerorder/db exec python3 ../../scripts/ci/db_groups.py run b
       - name: 격리 검증 PG 도구 준비
-        if: (needs.setup.outputs.server == 'true' || needs.setup.outputs.db_migrations == 'true' || needs.setup.outputs.db_retention == 'true') && hashFiles('packages/db/migrations/*.sql') != ''
+        if: (needs.setup.outputs.server == 'true' || needs.setup.outputs.db_migrations == 'true') && hashFiles('packages/db/migrations/*.sql') != ''
         run: |
           # dbmate dump·pg_dump·pg_restore는 격리 컨테이너의 17.12 바이너리로 같은 socket 경로에 붙는다.
           mkdir -p "$RUNNER_TEMP/verify-pgbin"
@@ -282,25 +284,11 @@ jobs:
           docker exec sellerorder-verify-pg createdb -U sellerorder sellerorder_verify_migrations
           DATABASE_URL="$DB_VERIFY_DATABASE_URL" bash scripts/ci/within-budget.sh pnpm --filter @sellerorder/db db:prepare:isolated
           bash scripts/ci/within-budget.sh pnpm --filter @sellerorder/db db:verify:migrations
-      - name: 보관·파기 검증(db:verify:retention:suite)
-        if: (needs.setup.outputs.server == 'true' || needs.setup.outputs.db_retention == 'true') && hashFiles('packages/db/migrations/*.sql') != ''
-        env:
-          # clean·initial·직전 보안판 upgrade·부적합 원 사건·격리 복원 경로와 보관/경합/실행계획 시험.
-          # 하네스가 빈 제어 DB에서 경로별 DB를 새로 만든다(기존 대상이 있으면 실패).
-          PGUSER: sellerorder
-          DB_VERIFY_ISOLATED: '1'
-          TMPDIR: ${{ env.DB_VERIFY_TMP }}
-          DB_VERIFY_DATABASE_URL: postgresql:///sellerorder_verify_suite?host=${{ env.DB_VERIFY_SOCKET }}&sslmode=disable
-        run: |
-          export PATH="$RUNNER_TEMP/verify-pgbin:$PATH"
-          pg_restore --version
-          docker exec sellerorder-verify-pg createdb -U sellerorder sellerorder_verify_suite
-          bash scripts/ci/within-budget.sh pnpm --filter @sellerorder/db db:verify:retention:suite
       - name: 격리 검증 PG 정리
-        if: always() && (needs.setup.outputs.server == 'true' || needs.setup.outputs.db_verify == 'true' || needs.setup.outputs.db_migrations == 'true' || needs.setup.outputs.db_retention == 'true')
+        if: always() && (needs.setup.outputs.server == 'true' || needs.setup.outputs.db_verify == 'true' || needs.setup.outputs.db_migrations == 'true')
         run: docker rm -f sellerorder-verify-pg >/dev/null 2>&1 || true
       - name: 실행 범위 밖
-        if: needs.setup.outputs.server != 'true' && needs.setup.outputs.db_verify != 'true' && needs.setup.outputs.db_migrations != 'true' && needs.setup.outputs.db_retention != 'true'
+        if: needs.setup.outputs.server != 'true' && needs.setup.outputs.db_verify != 'true' && needs.setup.outputs.db_migrations != 'true'
         run: |
           echo '서버·공유 코드 및 DB 검증 입력 변경 없음: PG 컨테이너와 integration 검사 생략.' >> "$GITHUB_STEP_SUMMARY"
 
@@ -372,6 +360,99 @@ jobs:
         run: |
           echo '서버·공유 코드 및 DB 검증 입력 변경 없음: PG 컨테이너와 integration 검사 생략.' >> "$GITHUB_STEP_SUMMARY"
 
+  integration-db-d:
+    needs: setup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CI_DEADLINE: ${{ needs.setup.outputs.deadline }}
+      # 격리 검증 PG의 socket·작업 임시 폴더. 보관 하네스는 /tmp/sellerorder-t27726-* socket만 허용한다.
+      # 두 폴더를 같은 경로로 컨테이너에 마운트해 컨테이너 pg_dump/pg_restore(17.12)가 같은 경로를 본다.
+      DB_VERIFY_SOCKET: /tmp/sellerorder-t27726-ci-socket
+      DB_VERIFY_TMP: /tmp/sellerorder-t27726-ci-tmp
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 1
+        with:
+          persist-credentials: false
+      - name: 저장소 다시 받기
+        if: steps.checkout.outcome != 'success'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        timeout-minutes: 2
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/pnpm
+        if: needs.setup.outputs.server == 'true' || needs.setup.outputs.db_verify == 'true' || needs.setup.outputs.db_retention == 'true'
+      - name: 격리 검증 PG 준비
+        if: (needs.setup.outputs.server == 'true' || needs.setup.outputs.db_verify == 'true' || needs.setup.outputs.db_retention == 'true') && hashFiles('packages/db/migrations/*.sql') != ''
+        env:
+          # db:verify는 /tmp Unix socket·TCP 수신 없음·sellerorder_verify* DB만 허용한다.
+          # 네트워크 없는 별도 PG 17.12 컨테이너를 socket 전용으로 띄워 그 조건을 그대로 만족시킨다.
+          PGUSER: sellerorder
+          DB_VERIFY_ISOLATED: '1'
+          DB_VERIFY_DATABASE_URL: postgresql:///sellerorder_verify_ci?host=${{ env.DB_VERIFY_SOCKET }}&sslmode=disable
+        run: |
+          install -d -m 0777 "$DB_VERIFY_SOCKET" "$DB_VERIFY_TMP"
+          docker run -d --name sellerorder-verify-pg --network none \
+            -e POSTGRES_USER=sellerorder -e POSTGRES_PASSWORD=ci-only -e POSTGRES_DB=sellerorder_verify_ci \
+            -v "$DB_VERIFY_SOCKET:/var/run/postgresql" \
+            -v "$DB_VERIFY_SOCKET:$DB_VERIFY_SOCKET" \
+            -v "$DB_VERIFY_TMP:$DB_VERIFY_TMP" \
+            postgres:17.12-alpine -c listen_addresses= >/dev/null
+          for _ in $(seq 1 60); do
+            if docker logs sellerorder-verify-pg 2>&1 | grep -q 'init process complete' \
+              && docker exec sellerorder-verify-pg pg_isready -q -U sellerorder -d sellerorder_verify_ci; then
+              break
+            fi
+            sleep 1
+          done
+          docker exec sellerorder-verify-pg pg_isready -U sellerorder -d sellerorder_verify_ci
+      - name: DB 제약 시험 D
+        if: (needs.setup.outputs.server == 'true' || needs.setup.outputs.db_verify == 'true') && hashFiles('packages/db/migrations/*.sql') != ''
+        env:
+          PGUSER: sellerorder
+          DB_VERIFY_ISOLATED: '1'
+          DB_VERIFY_DATABASE_URL: postgresql:///sellerorder_verify_ci?host=${{ env.DB_VERIFY_SOCKET }}&sslmode=disable
+        run: |
+          DATABASE_URL="$DB_VERIFY_DATABASE_URL" bash scripts/ci/within-budget.sh pnpm --filter @sellerorder/db db:prepare:isolated
+          DATABASE_URL="$DB_VERIFY_DATABASE_URL" bash scripts/ci/within-budget.sh pnpm --filter @sellerorder/db exec \
+            dbmate --migrations-dir ./migrations --no-dump-schema --migration-lock migrate --strict
+          bash scripts/ci/within-budget.sh pnpm --filter @sellerorder/db exec python3 ../../scripts/ci/db_groups.py run d
+      - name: 격리 검증 PG 도구 준비
+        if: (needs.setup.outputs.server == 'true' || needs.setup.outputs.db_retention == 'true') && hashFiles('packages/db/migrations/*.sql') != ''
+        run: |
+          # dbmate dump·pg_dump·pg_restore는 격리 컨테이너의 17.12 바이너리로 같은 socket 경로에 붙는다.
+          mkdir -p "$RUNNER_TEMP/verify-pgbin"
+          for tool in pg_dump pg_restore; do
+            printf '#!/usr/bin/env bash\nexec docker exec -i -e PGUSER sellerorder-verify-pg %s "$@"\n' "$tool" > "$RUNNER_TEMP/verify-pgbin/$tool"
+            chmod +x "$RUNNER_TEMP/verify-pgbin/$tool"
+          done
+          export PATH="$RUNNER_TEMP/verify-pgbin:$PATH"
+          pg_dump --version
+      - name: 보관·파기 검증(db:verify:retention:suite)
+        if: (needs.setup.outputs.server == 'true' || needs.setup.outputs.db_retention == 'true') && hashFiles('packages/db/migrations/*.sql') != ''
+        env:
+          # clean·initial·직전 보안판 upgrade·부적합 원 사건·격리 복원 경로와 보관/경합/실행계획 시험.
+          # 하네스가 빈 제어 DB에서 경로별 DB를 새로 만든다(기존 대상이 있으면 실패).
+          PGUSER: sellerorder
+          DB_VERIFY_ISOLATED: '1'
+          TMPDIR: ${{ env.DB_VERIFY_TMP }}
+          DB_VERIFY_DATABASE_URL: postgresql:///sellerorder_verify_suite?host=${{ env.DB_VERIFY_SOCKET }}&sslmode=disable
+        run: |
+          export PATH="$RUNNER_TEMP/verify-pgbin:$PATH"
+          pg_restore --version
+          docker exec sellerorder-verify-pg createdb -U sellerorder sellerorder_verify_suite
+          bash scripts/ci/within-budget.sh pnpm --filter @sellerorder/db db:verify:retention:suite
+      - name: 격리 검증 PG 정리
+        if: always() && (needs.setup.outputs.server == 'true' || needs.setup.outputs.db_verify == 'true' || needs.setup.outputs.db_retention == 'true')
+        run: docker rm -f sellerorder-verify-pg >/dev/null 2>&1 || true
+      - name: 실행 범위 밖
+        if: needs.setup.outputs.server != 'true' && needs.setup.outputs.db_verify != 'true' && needs.setup.outputs.db_retention != 'true'
+        run: |
+          echo '서버·공유 코드 및 DB 검증 입력 변경 없음: PG 컨테이너와 integration 검사 생략.' >> "$GITHUB_STEP_SUMMARY"
+
   integration-server:
     needs: setup
     runs-on: ubuntu-24.04
@@ -439,9 +520,75 @@ jobs:
       - name: DB 타입 차이 검사(db:types:check)
         if: needs.setup.outputs.server == 'true' && hashFiles('packages/db/migrations/*.sql') != ''
         run: bash scripts/ci/within-budget.sh pnpm --filter @sellerorder/db db:types:check
-      - name: 모의 서버 통합 시험
+      - name: 모의 서버 통합 시험 A
         if: needs.setup.outputs.server == 'true'
-        run: bash scripts/ci/within-budget.sh node scripts/ci/run-app-script.mjs ci:integration
+        run: bash scripts/ci/within-budget.sh python3 scripts/ci/server_groups.py run a
+      - name: 실행 범위 밖
+        if: needs.setup.outputs.server != 'true'
+        run: |
+          echo '서버·공유 코드 변경 없음: 서비스 PG와 서버 통합 검사 생략.' >> "$GITHUB_STEP_SUMMARY"
+
+  integration-server-b:
+    needs: setup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CI_DEADLINE: ${{ needs.setup.outputs.deadline }}
+      DATABASE_URL: postgres://sellerorder:ci-only@127.0.0.1:5432/sellerorder_ci?sslmode=disable
+      EXTERNAL_SERVICES_MODE: mock
+    services:
+      postgres:
+        # schema.sql은 PG 17.12로 덤프됐다. dump 헤더(서버·pg_dump 버전)까지 대조하므로 같은 판을 쓴다.
+        image: ${{ needs.setup.outputs.server == 'true' && 'postgres:17.12-alpine' || '' }}
+        env:
+          POSTGRES_USER: sellerorder
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: sellerorder_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sellerorder -d sellerorder_ci"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 1
+        with:
+          persist-credentials: false
+      - name: 저장소 다시 받기
+        if: steps.checkout.outcome != 'success'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        timeout-minutes: 2
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/pnpm
+        if: needs.setup.outputs.server == 'true'
+      - name: PG 17 마이그레이션
+        if: needs.setup.outputs.server == 'true'
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          psql "$DATABASE_URL" -Atc 'SHOW server_version;' | tee /tmp/pg-version
+          test "$(cut -d. -f1 /tmp/pg-version)" = 17
+          # dbmate dump가 서버와 같은 판의 pg_dump를 쓰도록 서비스 컨테이너의 pg_dump를 PATH 앞에 둔다.
+          mkdir -p "$RUNNER_TEMP/pgbin"
+          printf '#!/usr/bin/env bash\nexec docker exec "%s" pg_dump "$@"\n' "$PG_CONTAINER" > "$RUNNER_TEMP/pgbin/pg_dump"
+          chmod +x "$RUNNER_TEMP/pgbin/pg_dump"
+          echo "$RUNNER_TEMP/pgbin" >> "$GITHUB_PATH"
+          export PATH="$RUNNER_TEMP/pgbin:$PATH"
+          pg_dump --version
+          if find packages/db/migrations -name '*.sql' -print -quit 2>/dev/null | grep -q .; then
+            # 격리 CI PG에만: NOLOGIN/NOBYPASSRLS 그룹 역할 6개·DB owner 사전 준비(앱 역할 권한 확대 없음).
+            DB_VERIFY_ISOLATED=1 bash scripts/ci/within-budget.sh pnpm --filter @sellerorder/db db:prepare:isolated
+            bash scripts/ci/within-budget.sh pnpm --filter @sellerorder/db db:migrate
+          else
+            echo '::warning::DB 마이그레이션 파일이 없어 적용 시험을 보류합니다(DB 작성자 후속).'
+            echo '- 미구현: packages/db/migrations/*.sql — 마이그레이션 적용 시험 보류.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: 모의 서버 통합 시험 B
+        if: needs.setup.outputs.server == 'true'
+        run: bash scripts/ci/within-budget.sh python3 scripts/ci/server_groups.py run b
       - name: 실행 범위 밖
         if: needs.setup.outputs.server != 'true'
         run: |
@@ -449,7 +596,7 @@ jobs:
 
   integration:
     if: always()
-    needs: [setup, integration-db, integration-db-extra, integration-db-c, integration-server]
+    needs: [setup, integration-db, integration-db-extra, integration-db-c, integration-db-d, integration-server, integration-server-b]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
@@ -459,11 +606,13 @@ jobs:
           DB_RESULT: ${{ needs.integration-db.result }}
           DB_EXTRA_RESULT: ${{ needs.integration-db-extra.result }}
           DB_C_RESULT: ${{ needs.integration-db-c.result }}
+          DB_D_RESULT: ${{ needs.integration-db-d.result }}
           SERVER_RESULT: ${{ needs.integration-server.result }}
+          SERVER_B_RESULT: ${{ needs.integration-server-b.result }}
         run: |
-          for result in "$SETUP_RESULT" "$DB_RESULT" "$DB_EXTRA_RESULT" "$DB_C_RESULT" "$SERVER_RESULT"; do
+          for result in "$SETUP_RESULT" "$DB_RESULT" "$DB_EXTRA_RESULT" "$DB_C_RESULT" "$DB_D_RESULT" "$SERVER_RESULT" "$SERVER_B_RESULT"; do
             if [[ "$result" != success ]]; then
-              echo "::error::통합 검사 선행 잡이 success가 아닙니다: setup=$SETUP_RESULT, DB=$DB_RESULT, DB-extra=$DB_EXTRA_RESULT, DB-c=$DB_C_RESULT, server=$SERVER_RESULT"
+              echo "::error::통합 검사 선행 잡이 success가 아닙니다: setup=$SETUP_RESULT, DB=$DB_RESULT, DB-extra=$DB_EXTRA_RESULT, DB-c=$DB_C_RESULT, DB-d=$DB_D_RESULT, server=$SERVER_RESULT, server-b=$SERVER_B_RESULT"
               exit 1
             fi
           done

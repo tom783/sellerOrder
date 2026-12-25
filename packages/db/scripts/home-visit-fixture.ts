@@ -44,7 +44,8 @@ export async function awayBench(db: pg.Client, app: pg.Client) {
     for (const step of path) {
       const [transition, by] = actor(who, step), to = w.rules.get(transition)!.to_state;
       if (to === "전송중" || transition === "TRN-PO-30") await client.query("UPDATE purchase_orders SET frozen_at=coalesce(frozen_at,$2) WHERE id=$1", [batch, at]);
-      if (to !== "전달됨") { await w.move(client, who, batch, transition, at, {}, by); continue; }
+      // 실패는 공급처가 받지 못한 것이 확실한 까닭을 적는다. 까닭이 없으면 받았을 수 있어 그 줄을 끝내지 못한다(DB.md §31).
+      if (to !== "전달됨") { await w.move(client, who, batch, transition, at, {}, transition === "TRN-PO-07" ? { ...by, reason_code: "post_failed" } : by); continue; }
       const proof = await insert(client, "delivery_attempts", { seller_id: who.seller, batch_id: batch, channel: "합성", ...(by.actor_type ? { confirmation_kind: "seller", confirmed_by: who.user } : { confirmation_kind: "webhook", provider_app_ref: "합성", provider_event_id: id() }), confirmed_at: at });
       const event = await w.move(client, who, batch, transition, at, {}, by);
       await client.query("UPDATE purchase_orders SET delivered_at=$2,delivery_attempt_id=$3,delivery_evidence_event_id=$4 WHERE id=$1", [batch, at, proof, event]);
