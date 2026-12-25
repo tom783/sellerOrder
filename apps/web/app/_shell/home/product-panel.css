@@ -1,4 +1,7 @@
-.home-product-detail { margin-top: var(--space-section); }
-.home-selection { display: flex; align-items: baseline; gap: var(--space-related); color: var(--color-text-tertiary); }
+.home-selection { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-related); color: var(--color-text-tertiary); font-size: var(--typography-label-medium-font-size); font-weight: var(--typography-label-medium-font-weight); line-height: var(--typography-label-medium-line-height); }
 .home-product-detail .product-heading { min-height: 0; gap: var(--space-box-inner); }
-.home-product-detail .product-photo-detail { width: 72px; height: 72px; }
+
+@media (width < 960px) {
+  .home-product-detail .product-heading { padding-top: var(--space-stack); }
+  .home-product-detail .task-recheck + .product-heading { padding-top: var(--space-group-detail); }
+}
