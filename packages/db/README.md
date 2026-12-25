@@ -33,6 +33,7 @@
 - 취소가 온 주문을 끝내기와 받는 사람 정보의 기한(T277-171): 전이와 짝, 조합 표, 회차, 이미 있는 자료의 조회, 서버의 의무는 [DB.md §29](../../docs/contracts/DB.md), 시험은 `scripts/verify-cancel-close.ts`·`verify-cancel-close-retention.ts`·`verify-cancel-close-concurrency.ts`(`db:verify`에 포함)와 `scripts/verify-cancel-close-upgrade.ts`(`db:verify:migrations`에 포함)다.
 - 새 홈 조회 값을 홈 스냅샷에 고정하기(T277-259): 값마다의 나눔, NULL의 뜻, 빠진 주문의 규칙, 서버의 의무는 [DB.md §30](../../docs/contracts/DB.md), 시험은 `scripts/verify-home-snapshot-facts.ts`(`db:verify`에 포함)와 `scripts/verify-home-snapshot-facts-upgrade.ts`(`db:verify:migrations`에 포함), 시간은 `MEASURE_ONLY=facts node scripts/measure-home-snapshot.ts`다.
 - 발주서를 보내는 중에 온 취소(T277-256): 판정 하나, 조합 표, 두 세션, 할 일 "취소 확인"에 쓸 값, 이미 있는 자료의 조회, 서버의 의무는 [DB.md §31](../../docs/contracts/DB.md), 시험은 `scripts/verify-send-result.ts`·`verify-send-result-concurrency.ts`(`db:verify`에 포함)와 `scripts/verify-send-result-upgrade.ts`(`db:verify:migrations`에 포함)다.
+- 클레임이 끝난 뒤의 할 일과 늦은 "전달함"(T277-286): 홈 스냅샷의 두 종류와 새 열은 [DB.md §30.11](../../docs/contracts/DB.md), TRN-CAN-47은 §23.13, 시험은 `scripts/verify-claim-followup.ts`·`verify-claim-followup-concurrency.ts`(`db:verify`에 포함)와 `scripts/verify-claim-followup-upgrade.ts`(`db:verify:migrations`에 포함)다.
 - `db:schema:record`: migration 적용 DB에서 `schema.sql`과 `schema-security.json` 생성. 검토한 변경만 커밋한다.
 - `db:schema:check`: dump·역할/ACL·함수 기본 ACL·소유자·migration 파일 checksum·history 집합 대조. dbmate history 자체는 version만 저장한다.
 - `db:types` / `db:types:check`: catalog에서 타입 생성 / 현재 타입과 대조.
