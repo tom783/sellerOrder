@@ -6,16 +6,18 @@ import { whenLabel } from "./task-format.ts";
 import { useNow } from "./use-now.ts";
 
 type UnrelatedTask = TaskFields & { id: string; reason: string; target: { scope?: { kind: "read"; readKind: string } | { kind: "job" } } };
-const delays: Record<string, { name: string; last: string; rest: string }> = {
-  "order.collect": { name: "주문 수집 지연", last: "마지막으로 가져온 시각", rest: "그 뒤 주문은 아직 안 보일 수 있어요" },
-  "claim.read": { name: "클레임 확인 지연", last: "마지막으로 확인한 시각", rest: "그 뒤 취소·반품은 아직 안 보일 수 있어요" },
+const delays: Record<string, { name: string; last: string; rest: string; never: string }> = {
+  "order.collect": { name: "주문 수집 지연", last: "마지막으로 가져온 시각", rest: "그 뒤 주문은 아직 안 보일 수 있어요", never: "아직 한 번도 가져오지 못했어요" },
+  "claim.read": { name: "클레임 확인 지연", last: "마지막으로 확인한 시각", rest: "그 뒤 취소·반품은 아직 안 보일 수 있어요", never: "아직 한 번도 확인하지 못했어요" },
+  "product.list": { name: "상품 목록 확인 지연", last: "마지막으로 가져온 시각", rest: "그 뒤 바뀐 상품은 아직 안 보일 수 있어요", never: "아직 한 번도 가져오지 못했어요" },
 };
-/** 줄의 이름과 아래 글. 늦어진 읽기가 무엇인지 아는 줄만 COPY의 글을 쓰고, 나머지는 서버의 까닭과 판매처 이름이다. 한 번도 읽지 못했으면 시각을 적지 않는다. */
+/** 줄의 이름과 아래 글. 늦어진 읽기가 무엇인지 아는 줄만 정한 글을 쓰고, 나머지는 서버의 까닭과 판매처 이름이다. lastCollectedAt의 null은 한 번도 읽지 못한 것이고, 모르면(undefined) 아래 글이 없다. */
 function line({ target, salesChannels, detail, reason }: UnrelatedTask, now: number): { name: string; note: ReactNode } {
   const seller = salesChannels?.map(channel => channel.name).join(" · ");
   const delay = target.scope?.kind === "read" ? delays[target.scope.readKind] : undefined;
   if (!delay) return { name: reason, note: seller };
-  return { name: seller ? `${seller} ${delay.name}` : delay.name, note: detail?.lastCollectedAt && <>{delay.last} {whenLabel(detail.lastCollectedAt, now)} · <span>{delay.rest}</span></> };
+  const last = detail?.lastCollectedAt;
+  return { name: seller ? `${seller} ${delay.name}` : delay.name, note: last === null ? delay.never : last && <>{delay.last} {whenLabel(last, now)} · <span>{delay.rest}</span></> };
 }
 
 /**

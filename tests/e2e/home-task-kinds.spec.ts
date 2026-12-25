@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { detailProduct, kst, others, shipping } from "./task-detail-data.ts";
-import { batch, cancelBeforeOrder, cancelSelfShip, cancelStopped, cancelUndelivered, cancelWaiting, claimDelay, claimMessage, exchangeChecked, kindApi, missingSupplier, neverRead, noResponse, noResponseSeven, orderDelay, productDelay, returnChecked, sheetBlank, soldOutTask, trackingInput } from "./task-kind-data.ts";
+import { batch, cancelBeforeOrder, cancelSelfShip, cancelSelfShipKept, cancelStopped, cancelUnanswered, cancelUndelivered, cancelUndeliveredLate, claimDelay, claimMessage, claimNeverRead, exchangeChecked, formatChanged, kindApi, missingSupplier, neverRead, noResponse, noResponseSeven, orderDelay, productDelay, returnChecked, sheetBlank, soldOutTask, trackingInput } from "./task-kind-data.ts";
 
 const home = "/?product=product-1";
 const detail = (page: Page) => page.getByRole("region", { name: "선택한 상품", exact: true });
@@ -16,10 +16,10 @@ const kinds = [
   { task: cancelStopped, icon: "sales", reason: "공급처가 출고를 멈췄어요. 판매처에서 취소를 승인할 수 있어요", rows: [...top("취소 차단", "특상 / 3kg"), ["주문번호", "TS-100243"], ["공급처 답", "해남예시농산 · 오늘 13:05에 출고 중지"], ["취소 처리 기한", "오늘 17:30"]] },
   { task: cancelSelfShip, icon: "sales", reason: "출고하지 마세요 · 보냈는지 알려 주세요", rows: [...top("취소 차단", "부사 사과 / 5kg"), ["주문번호", "TS-100247"], ["취소 처리 기한", "오늘 17:30"]] },
   { task: cancelBeforeOrder, icon: "sales", reason: "아직 발주하지 않았어요. 판매처에서 취소를 승인할 수 있어요", rows: [...top("취소 차단", "특상 / 3kg"), ["주문번호", "TS-100244"], ["취소 처리 기한", "오늘 17:30"]] },
-  // COPY에 글이 없는 상태는 서버의 까닭이다.
-  { task: cancelWaiting, icon: "sales", reason: cancelWaiting.reason, rows: [...top("취소 차단", "특상 / 3kg"), ["주문번호", "TS-100243"], ["공급처", "해남예시농산"], ["취소 처리 기한", "오늘 17:30"]] },
+  { task: cancelSelfShipKept, icon: "sales", reason: "아직 보내지 않은 주문이에요. 판매처에서 취소를 승인할 수 있어요", rows: [...top("취소 차단", "부사 사과 / 5kg"), ["주문번호", "TS-100247"], ["취소 처리 기한", "오늘 17:30"]] },
+  { task: cancelUnanswered, icon: "sales", reason: "공급처가 출고를 멈췄는지 아직 답하지 않았어요. 공급처에 직접 확인해 주세요", rows: [...top("취소 차단", "특상 / 3kg"), ["주문번호", "TS-100243"], ["공급처", "해남예시농산"], ["연락처", "확인 못 함"], ["취소 처리 기한", "오늘 17:30"]] },
   { task: returnChecked, icon: "sales", reason: "공급처가 반품 상품을 확인했어요. 판매처에서 처리해 주세요", rows: [...top("반품 확인", "곶감 / 1kg"), ["주문번호", "TS-100219"], ["반품 까닭", "상품이 상했어요"], ["확인 결과", "이상 있음 · 사진 2장 · 오늘 11:40"], ["처리 기한", "12월 26일(토) 18:00"]] },
-  { task: exchangeChecked, icon: "sales", reason: "공급처가 교환 상품을 확인했어요. 판매처에서 처리해 주세요", rows: [...top("교환 확인", "곶감 / 1kg"), ["주문번호", "TS-100219"], ["교환 까닭", "상품이 상했어요"], ["확인 결과", "정상 · 오늘 11:40"], ["처리 기한", "12월 26일(토) 18:00"]] },
+  { task: exchangeChecked, icon: "sales", reason: "공급처가 교환 상품을 확인했어요. 판매처에서 처리해 주세요", rows: [...top("교환 확인", "곶감 / 1kg"), ["주문번호", "TS-100219"], ["교환 까닭", "상품이 상했어요"], ["확인 결과", "정상 · 사진 없음 · 오늘 11:40"], ["처리 기한", "12월 26일(토) 18:00"]] },
   { task: missingSupplier, icon: "products", reason: "공급처가 없어 발주할 수 없어요", rows: [...top("공급처 없음", "깐마늘 / 1kg"), ["비어 있는 것", "공급처 · 발주 시각"], ["최근 30일 판매", "1,248,000원"]] },
   { task: trackingInput, icon: "sales", reason: "직접 보내는 주문이에요. 보낸 뒤 송장을 넣어 주세요", rows: [...top("송장 입력", "부사 사과 / 5kg"), ["주문번호", "TS-100251"], ["발송 기한", "12월 26일(토)"]] },
   { task: sheetBlank, icon: "sales", reason: "공급처 발주서에 꼭 필요한 칸이 비어 있어요", rows: [...top("발주서 빈칸", "신고배 / 7.5kg"), ["주문번호", "TS-100256"], ["공급처", "나주예시농원"], ["발주 시각", "오늘 16:00"]] },
@@ -39,12 +39,47 @@ for (const kind of kinds) test(`${kind.task.id}: 까닭과 정보 줄이 확정 
 
 test("공급처가 답한 까닭마다 그 말로 적고, 까닭을 모르면 서버의 까닭을 보인다", async ({ page }) => {
   const live = await kindApi(page, { tasks: [] }), answer = soldOutTask.detail!.supplierAnswer!;
+  const long = "이번 주 비가 많이 와서 수확을 못 했습니다. 다음 주 수요일부터 다시 보낼 수 있을 것 같은데 확실하지 않아서 그때 다시 연락드릴게요. ".repeat(4).trim();
   for (const [patch, text] of [[{ reasonCode: "discontinued" }, "공급처가 판매 종료라고 답했어요"], [{ reasonCode: "undeliverable_area" }, "공급처가 배송할 수 없는 지역이라고 답했어요"],
-    [{ reasonCode: "custom", reasonText: "다음 주에 다시 들어와요" }, "공급처가 “다음 주에 다시 들어와요”라고 답했어요"], [{ reasonCode: null }, soldOutTask.reason], [{ reasonCode: "새 까닭" }, soldOutTask.reason]] as const) {
+    [{ reasonCode: "custom", reasonText: "다음 주에 다시 들어와요" }, "공급처가 “다음 주에 다시 들어와요”라고 답했어요"], [{ reasonCode: "custom", reasonText: long }, `공급처가 “${long}”라고 답했어요`], [{ reasonCode: null }, soldOutTask.reason], [{ reasonCode: "새 까닭" }, soldOutTask.reason]] as const) {
     live.tasks = [{ ...soldOutTask, detail: { ...soldOutTask.detail, supplierAnswer: { ...answer, ...patch } } }];
     await page.goto(home);
     await expect(reason(page)).toHaveText(text);
+    // 길어도 줄이지 않는다.
+    expect(await reason(page).locator("*").evaluateAll(items => items.filter(item => item.scrollHeight > item.clientHeight + 1 && getComputedStyle(item).overflow !== "visible").length)).toBe(0);
   }
+});
+
+test("공급처가 답하지 않은 취소는 취소 처리 기한을 모르면 발송 기한을, 둘 다 모르면 줄을 두지 않는다", async ({ page }) => {
+  const live = await kindApi(page, { tasks: [] });
+  const shippingDue = { kind: "shipping", when: { precision: "date", date: "2026-12-26", at: null } };
+  for (const [task, last] of [[cancelUnanswered, ["취소 처리 기한", "오늘 17:30"]], [{ ...cancelUnanswered, deadline: shippingDue }, ["발송 기한", "12월 26일(토)"]], [{ ...cancelUnanswered, deadline: null }, ["연락처", "확인 못 함"]],
+    // 다른 취소는 발송 기한으로 채우지 않는다.
+    [{ ...cancelStopped, deadline: shippingDue }, ["공급처 답", "해남예시농산 · 오늘 13:05에 출고 중지"]]] as const) {
+    live.tasks = [task];
+    await page.goto(home);
+    await expect.poll(async () => (await rows(page)).at(-1)).toEqual(last);
+  }
+});
+
+test("취소의 상태나 공급처의 답을 모르면 글을 고르지 않고 서버의 까닭을 보인다", async ({ page }) => {
+  const live = await kindApi(page, { tasks: [] }), detailOf = cancelUnanswered.detail!;
+  // 답을 기다리는 중(출고확인중)은 서버가 할 일을 주지 않는 때다. 그래도 오면 기한이 지났다고 말하지 않는다.
+  for (const patch of [{ claimState: "출고확인중" }, { claimState: null }, { supplierAnswer: null }]) {
+    live.tasks = [{ ...cancelUnanswered, detail: { ...detailOf, ...patch } }];
+    await page.goto(home);
+    await expect(reason(page)).toHaveText(cancelUnanswered.reason);
+    expect((await rows(page)).map(([name]) => name)).not.toContain("연락처");
+  }
+});
+
+test("미가입 공급처에 전하지 않은 채 기한이 지나도 전하기 전과 같은 글이고, 읽지 못한 문구를 없다고 하지 않는다", async ({ page }) => {
+  // 계약의 문구 읽기는 판매자전달대기에만 답한다(409).
+  await kindApi(page, { tasks: [cancelUndeliveredLate], product: named(cancelUndeliveredLate), message: null });
+  await page.goto(home);
+  await expect(reason(page)).toHaveText("공급처에 출고 중지를 요청해 주세요");
+  await expect(detail(page).getByRole("region", { name: "보낼 문구" }).locator("p")).toHaveText("확인 못 함");
+  await expect(buttons(page)).toHaveCount(0);
 });
 
 test("미가입 공급처에 전할 취소는 문구를 그대로 보이고, 읽지 못한 연락처와 문구를 없다고 하지 않는다", async ({ page }) => {
@@ -161,11 +196,16 @@ test("상품과 무관한 할 일을 누르면 상세 자리에 이름과 마지
   await expect(page.locator(".work-area")).not.toContainText("판매 현황");
 });
 
-test("상품과 무관한 할 일도 모르는 종류는 서버의 까닭을, 한 번도 읽지 못한 줄은 이름만 보이고 지어내지 않는다", async ({ page }) => {
-  await kindApi(page, { tasks: [others], unrelated: [neverRead, productDelay] });
+test("상품과 무관한 할 일은 한 번도 읽지 못한 것과 마지막 시각을 모르는 것을 가르고, 모르는 종류는 서버의 까닭을 보인다", async ({ page }) => {
+  const never = (task: typeof productDelay) => ({ ...task, id: `${task.id}-never`, detail: { lastCollectedAt: null } });
+  const unread = { ...orderDelay, id: "unread", detail: undefined }, broken = { ...claimDelay, id: "broken", detail: { lastCollectedAt: "어제" } };
+  await kindApi(page, { tasks: [others], unrelated: [productDelay, neverRead, claimNeverRead, never(productDelay), unread, broken, formatChanged] });
   await page.goto("/");
   await openUnrelated(page);
-  await expect(unrelated(page).locator("li")).toHaveText(["주문 수집 지연", `${productDelay.reason}토스쇼핑`]);
+  await expect(unrelated(page).locator("li")).toHaveText(["토스쇼핑 상품 목록 확인 지연마지막으로 가져온 시각 오늘 12:40 · 그 뒤 바뀐 상품은 아직 안 보일 수 있어요",
+    "주문 수집 지연아직 한 번도 가져오지 못했어요", "토스쇼핑 클레임 확인 지연아직 한 번도 확인하지 못했어요", "토스쇼핑 상품 목록 확인 지연아직 한 번도 가져오지 못했어요",
+    // 필드가 없거나 읽을 수 없으면 모르는 것이라 이름만 둔다.
+    "토스쇼핑 주문 수집 지연", "토스쇼핑 클레임 확인 지연", `${formatChanged.reason}토스쇼핑`]);
 });
 
 test("상품과 무관한 할 일을 다 확인하지 못했으면 읽은 줄은 보이고 건수를 적지 않으며 다시 확인하게 한다", async ({ page }) => {
@@ -190,10 +230,10 @@ test("상품과 무관한 할 일을 읽지 못하면 비었다고 하지 않고
 });
 
 test("좁은 폭에서도 어느 상세든 가로로 넘치지 않는다", async ({ page }) => {
-  const live = await kindApi(page, { tasks: [], claim: { reason: "상품이상했고포장도뜯어져있었어요띄어쓰기없이길게쓴까닭입니다상품이상했고포장도뜯어져있었어요" }, message: claimMessage, batch, unrelated: [orderDelay, claimDelay] });
+  const live = await kindApi(page, { tasks: [], claim: { reason: "상품이상했고포장도뜯어져있었어요띄어쓰기없이길게쓴까닭입니다상품이상했고포장도뜯어져있었어요" }, message: claimMessage, batch, unrelated: [orderDelay, claimDelay, productDelay, neverRead] });
   for (const width of [390, 360, 320]) {
     await page.setViewportSize({ width, height: 780 });
-    for (const task of [soldOutTask, cancelStopped, cancelUndelivered, returnChecked, missingSupplier, sheetBlank, noResponseSeven]) {
+    for (const task of [{ ...soldOutTask, detail: { ...soldOutTask.detail, supplierAnswer: { ...soldOutTask.detail!.supplierAnswer!, reasonCode: "custom" as const, reasonText: "띄어쓰기없이길게쓴까닭입니다이번주는비가많이와서수확을못했습니다".repeat(4) } } }, cancelStopped, cancelUnanswered, cancelUndelivered, returnChecked, missingSupplier, sheetBlank, noResponseSeven]) {
       live.tasks = [task];
       await page.goto(home);
       await expect(reason(page)).toBeVisible();

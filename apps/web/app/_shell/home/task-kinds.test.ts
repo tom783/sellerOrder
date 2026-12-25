@@ -31,7 +31,7 @@ describe("종류별 상세(T277-252)", () => {
   });
   it("배지 종류와 상태로 제 상세를 고른다", () => {
     expect(Object.fromEntries(tasks.filter(([, task]) => task.relation !== "unrelated").map(([name, task]) => [name, opens(read(task))]))).toEqual({
-      soldOutTask: "SoldOut", cancelStopped: "CancelBlock", cancelSelfShip: "CancelBlock", cancelUndelivered: "CancelUndelivered", cancelBeforeOrder: "CancelBlock", cancelWaiting: "CancelBlock",
+      soldOutTask: "SoldOut", cancelStopped: "CancelBlock", cancelSelfShip: "CancelBlock", cancelSelfShipKept: "CancelBlock", cancelUndelivered: "CancelUndelivered", cancelUndeliveredLate: "CancelUndelivered", cancelBeforeOrder: "CancelBlock", cancelUnanswered: "CancelBlock",
       returnChecked: "ReturnCheck", exchangeChecked: "ReturnCheck", missingSupplier: "MissingSetup", connectionRequired: "ConnectionRequired", trackingInput: "TrackingInput", sheetBlank: "SheetBlank",
       noResponse: "SupplierNoResponse", noResponseSeven: "SupplierNoResponse",
       // 제목과 주문 수가 목록 줄에만 있어 할 일만으로는 열지 않는다(DispatchTimeMissing).

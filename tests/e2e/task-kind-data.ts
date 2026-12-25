@@ -23,10 +23,15 @@ export const cancelStopped = task("cancel-stopped", { ...cancel, products: [prod
   detail: { orderNumber: "TS-100243", supplier: { supplierId: "supplier-2", name: "해남예시농산" }, supplierAnswer: answer({ result: "stopped", answeredAt: kst(24, "13:05") }), claimState: "판매처처리가능" } });
 export const cancelSelfShip = task("cancel-self-ship", { ...cancel, products: [product("영주 부사 사과 5kg", "부사 사과 / 5kg")],
   detail: { orderNumber: "TS-100247", supplierAnswer: answer({ state: "self_ship" }), claimState: "판매자확인필요" } });
+/** "아직 안 보냈어요"라고 답한 뒤. */
+export const cancelSelfShipKept = task("cancel-self-ship-kept", { ...cancelSelfShip, id: "cancel-self-ship-kept", detail: { ...cancelSelfShip.detail, claimState: "판매처처리가능" } });
 export const cancelUndelivered = task("cancel-undelivered", { ...cancel, products: [product("통영 건멸치 1kg", "건멸치 / 1kg")],
   detail: { orderNumber: "TS-100249", supplier: { supplierId: "supplier-3", name: "통영예시수산" }, supplierAnswer: answer({ state: "needs_delivery" }), claimState: "판매자전달대기" } });
 export const cancelBeforeOrder = task("cancel-before-order", { ...cancel, products: [product("해남 꿀고구마 3kg", "특상 / 3kg")], detail: { orderNumber: "TS-100244", supplierAnswer: answer({ state: "before_order" }), claimState: "판매처처리가능" } });
-export const cancelWaiting = task("cancel-waiting", { ...cancelStopped, id: "cancel-waiting", detail: { ...cancelStopped.detail, supplierAnswer: answer({ state: "waiting" }), claimState: "출고확인중" } });
+/** 공급처가 기한까지 답하지 않음(TRN-CAN-06). 기한 전에는 할 일이 없다. */
+export const cancelUnanswered = task("cancel-unanswered", { ...cancelStopped, id: "cancel-unanswered", detail: { ...cancelStopped.detail, supplierAnswer: answer({ state: "waiting" }), claimState: "판매자확인필요" } });
+/** 미가입 공급처에 전하지 않은 채 기한이 지남(TRN-CAN-27). */
+export const cancelUndeliveredLate = task("cancel-undelivered-late", { ...cancelUndelivered, id: "cancel-undelivered-late", detail: { ...cancelUndelivered.detail, claimState: "판매자확인필요" } });
 export const returnChecked = task("return-checked", { ...claimTarget, ...toss, ...due("return_claim", 26, "18:00"), group: "stock_claim", category: "클레임", badgeKind: "return_check", processingAction: "claim_confirmation", claim: { type: "return", shipped: true },
   products: [product("상주 곶감 1kg", "곶감 / 1kg")], reason: "클레임 처리를 확인해 주세요.",
   detail: { orderNumber: "TS-100219", supplier: { supplierId: "supplier-4", name: "상주예시농원" }, claimState: "판매처처리대기", inspection: { state: "checked", result: "이상", photoCount: 2, checkedAt: kst(24, "11:40") } } });
@@ -59,7 +64,9 @@ const unrelated = (id: string, readKind: "order.collect" | "claim.read" | "produ
 export const orderDelay = unrelated("order-delay", "order.collect");
 export const claimDelay = unrelated("claim-delay", "claim.read");
 export const productDelay = unrelated("product-delay", "product.list");
+export const formatChanged = unrelated("format-changed", "product.list", { processingAction: "template_input", reason: "판매처 파일 양식을 확인해 주세요.", target: { kind: "connection", id: "connection-1", salesSourceId: null, listingIdentity: null } });
 export const neverRead = unrelated("never-read", "order.collect", { salesChannels: null, detail: { lastCollectedAt: null } });
+export const claimNeverRead = unrelated("claim-never-read", "claim.read", { detail: { lastCollectedAt: null } });
 
 /** 계약의 ClaimManualMessage. 연락처의 null은 없음이 아니라 아직 읽지 못한다는 뜻이다. */
 export const claimMessage = { message: "가나다상회입니다. 주문 TS-100249 통영 건멸치 1kg 1개에 취소 요청이 왔습니다. 아직 보내지 않으셨으면 출고를 멈추고 알려 주세요. 이미 보내셨으면 택배사와 송장번호를 알려 주세요",
