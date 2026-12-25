@@ -2608,7 +2608,7 @@ SCR-01 "할 일의 상세" 표의 정보 줄마다 어디서 읽는지 적는다
 | `claimTask` | 할 일 | 구분 | 배지 | 급함과 기한 |
 | --- | --- | --- | --- | --- |
 | `cancel_before_shipping` | 나가기 전의 취소 | 취소 | `cancel_block` | `cancel_claim` 또는 `shipping` |
-| `cancel_while_sending` | 발주를 보냈는지 확인하는 중에 온 취소(TRN-CAN-46) | 취소 | `cancel_check` | 취소 처리 기한 4시간 전까지 모를 때만 생겨서 생길 때부터 급하고 `cancel_claim`이다. 공급처의 답은 주지 않는다 |
+| `cancel_while_sending` | 발주를 보냈는지 확인하는 중에 온 취소(TRN-CAN-46) | 취소 | `cancel_check` | 취소 처리 기한 4시간 전까지 모를 때만 생겨서 생길 때부터 급하다. `deadline.kind`는 `cancel_claim`과 `shipping`을 모두 받고, 서버가 언제 `shipping`을 보내는지는 R404의 답을 따른다. 공급처의 답은 주지 않는다 |
 | `already_shipped` | 이미 출고됨 | 취소 | `cancel_check` | `cancel_claim`, 모르면 `shipping`. 판매처에서 이미 발송 처리됐으면(`marketplaceDispatched=true`, 받는 사람을 가린 뒤 포함) `cancel_claim`만 쓰고 모르면 급하지 않다(R387) |
 | `canceled_shipment` | 취소된 주문 출고 | 취소 | `cancel_check` | 생길 때부터 급하다. 기한은 null이다 |
 | `claim_check` | 클레임 확인 필요 | 취소, 교환 | `cancel_check`, `exchange_check` | 취소는 `cancel_claim`, 모르면 `shipping`. 교환은 `exchange_claim`만. 판매처에서 끝난 교환이면 기한이 null이고 급하지 않다 |

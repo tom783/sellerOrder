@@ -66,7 +66,7 @@ const soldOut: Task = { ...base, processingAction: "inventory_out_of_stock", tas
 
 describe("클레임 할 일의 종류", () => {
   it("종류마다 맞는 할 일을 받는다", () => {
-    accept("HomeTask", [["나가기 전 취소", claim("cancel", "cancel_before_shipping", due("cancel_claim"))], ["보내는 중", sending], ["보내는 중의 정보 줄(주문번호, 공급처, 취소 처리 기한)", set(sending, { orderNumber: "1", supplier })], ["이미 출고됨", shipped], ["취소된 주문 출고", canceled],
+    accept("HomeTask", [["나가기 전 취소", claim("cancel", "cancel_before_shipping", due("cancel_claim"))], ["보내는 중(취소 처리 기한)", sending], ["보내는 중(발송 기한, R404)", { ...sending, ...due("shipping") }], ["보내는 중의 정보 줄(주문번호, 공급처, 취소 처리 기한)", set(sending, { orderNumber: "1", supplier })], ["이미 출고됨", shipped], ["취소된 주문 출고", canceled],
       ["취소의 클레임 확인 필요", claim("cancel", "claim_check", due("shipping"))], ["회수 안내", claim("return", "collection_notice", due("return_claim"), { supplier })], ["회수 지연", delayed],
       ["교환 회수 지연", claim("exchange", "collection_delayed", { ...urgent, ...due("exchange_claim") })], ["판매처에서 처리", claim("return", "marketplace_processing", due("return_claim"))], ["교환의 클레임 확인 필요", exchange],
       ["맡아서 급한 표시가 없는 보내는 중", { ...sending, urgent: false, state: "담당중" }], ["맡아서 급한 표시가 없는 취소된 주문 출고", { ...canceled, urgent: false, state: "담당중" }], ["클레임이 대상인 취소된 주문 출고", { ...set(canceled, { claimId: undefined }) as Task, target: target("claim") }],
@@ -83,7 +83,7 @@ describe("클레임 할 일의 종류", () => {
   it("종류와 어긋나는 배지, 기한, 급함을 거부한다", () => {
     reject("HomeTask", [["취소 차단인데 이미 출고됨", { ...shipped, badgeKind: "cancel_block" }], ["취소 확인인데 나가기 전", { ...claim("cancel", "cancel_before_shipping"), badgeKind: "cancel_check" }],
       ["종류는 아는데 배지를 모름", { ...claim("cancel", "claim_check"), badgeKind: null }], ["송장의 할 일에 클레임 종류", { ...base, detail: { claimTask: null } }], ["송장의 할 일에 클레임 ID", { ...base, detail: { claimId: "c" } }], ["빈 클레임 ID", set(shipped, { claimId: null })],
-      ["보내는 중인데 급하지 않음", { ...sending, urgent: false, state: "열림" }], ["보내는 중인데 발송 기한", { ...sending, ...due("shipping") }], ["보내는 중인데 기한 없음", { ...sending, ...none }], ["보내는 중인데 나갔다고 함", { ...sending, claim: { type: "cancel", shipped: true } }],
+      ["보내는 중인데 급하지 않음", { ...sending, urgent: false, state: "열림" }], ["보내는 중인데 반품 처리 기한", { ...sending, ...due("return_claim") }], ["보내는 중인데 교환 처리 기한", { ...sending, ...due("exchange_claim") }], ["보내는 중인데 기한 없음", { ...sending, ...none }], ["보내는 중인데 나갔다고 함", { ...sending, claim: { type: "cancel", shipped: true } }],
       ["취소된 주문 출고의 기한", { ...canceled, ...due("cancel_claim") }], ["취소된 주문 출고가 그냥 열림", { ...canceled, urgent: false, state: "열림" }], ["회수 지연이 그냥 열림", { ...delayed, urgent: false, state: "열림" }],
       ["기한을 모르는데 급한 이미 출고됨", { ...shipped, ...urgent, ...none }], ["기한을 모르는데 급한 회수 안내", { ...claim("return", "collection_notice"), ...urgent }],
       ["이미 출고됨의 교환 기한", { ...shipped, ...due("exchange_claim") }], ["모르는 종류", set(shipped, { claimTask: "resend_notice" })]]);
