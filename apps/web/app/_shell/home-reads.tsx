@@ -13,6 +13,8 @@ import { useWorkData } from "./work-data.tsx";
 
 const money = (value: { amount: number } | null) => value === null ? "정보 없음" : `${value.amount.toLocaleString("ko-KR")}원`;
 const coverageLabel = { complete: "확인된 자료", partial: "일부 자료만 확인", uncollected: "판매 자료 확인 전" };
+/** DEC-045: 화면의 종류 이름은 "연결"이다. API와 DB의 값은 그대로 두고 보일 때만 바꾼다. */
+const categoryLabel = (category: string) => category === "연결·실행기" ? "연결" : category;
 type Revenue = z.infer<typeof homeProductSalesPageSchema>["totals"];
 function RevenueCells({ revenue }: { revenue: Revenue }) {
   return <><td>{money(revenue?.salesAmount ?? null)}{revenue && revenue.unknownAmountCount > 0 && <small>미확인 {revenue.unknownAmountCount}건 제외</small>}{revenue && (revenue.cancelCount > 0 || revenue.returnCount > 0) && <small>취소 {revenue.cancelCount}건 · 반품 {revenue.returnCount}건</small>}</td>
@@ -75,7 +77,7 @@ export function HomeTasks() {
     {incomplete && <p role="status">할 일을 다 확인하지 못했어요. <button type="button" onClick={home.retry}>다시 확인하기</button></p>}
     {supported.length === 0 && <p role="status">{!incomplete ? "조건에 맞는 할 일이 없습니다." : "확인된 할 일이 없습니다."}</p>}
     <ul>{supported.map(row => <li key={row.id}><div><strong>{row.products.length ? row.products.map(product => `${product.productName}${product.optionName ? ` · ${product.optionName}` : ""}`).join(" / ") : row.relation === "unlinked_sale" ? "연결 필요" : "상품과 무관한 할 일"}</strong>
-      <p>{row.category} · {row.state}{row.dueAt ? <> · <time dateTime={row.dueAt}>{observationLabel(row.dueAt)}</time>까지</> : ""}</p></div><p>{row.reason}</p>
+      <p>{categoryLabel(row.category)} · {row.state}{row.dueAt ? <> · <time dateTime={row.dueAt}>{observationLabel(row.dueAt)}</time>까지</> : ""}</p></div><p>{row.reason}</p>
       <Link href={href(row)} scroll={false} onClick={() => { if (row.relation === "unlinked_sale") setConnectionSnapshot(home.state.status === "ready" ? home.state.data.connectionSummary.snapshot : undefined); }}>관련 업무</Link></li>)}</ul>
     {data.hasMore && <button type="button" onClick={read.loadMore} disabled={read.pageStatus.loading}>할 일 더 보기</button>}
     {read.notice && <p role="status">{read.notice}</p>}

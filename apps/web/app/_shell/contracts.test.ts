@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import Ajv2020 from "ajv/dist/2020.js";
@@ -10,28 +10,68 @@ import { indexQuery, productWorkHref, sectionPages, workHref, workRoute } from "
 
 const root = new URL("../../../../", import.meta.url);
 describe("승인 토큰과 읽기 계약", () => {
-  it("앱 고정 토큰: $root 제목·제품 제목·홈 흰 면 호환·상태색을 보존한다", () => {
-    // 옛 design/ 토큰 원본은 12-20에 폐기됐다. tokens.css가 앱의 기준이며 아래 선언으로 렌더 값을 지킨다.
-    const css = readFileSync(new URL("apps/web/app/tokens.css", root), "utf8");
-    for (const role of ["color-text-heading", "typography-metric-head", "typography-metric-label", "typography-metric-unit", "typography-list-number", "effect-metric-card", "color-gradient-metric-end", "color-gradient-metric-header"])
-      expect(css).toContain(`--${role}${role.startsWith("typography") ? "-font-family" : ""}:`);
-    for (const role of ["bg-hover", "bg-pressed", "bg-canvas", "bg-panel", "bg-placeholder", "bg-nav", "bg-selected", "action-primary-bg", "action-primary-fg", "text-primary", "text-secondary", "text-selected", "text-on-nav", "text-disabled", "line-subtle", "line-control", "focus-ring", "icon-placeholder", "status-urgent-bg", "status-urgent", "status-warning", "status-info", "status-success"])
-      expect(css).toContain(`--color-${role}:`);
-    for (const declaration of [
-      "--typography-title-font-size: var(--primitive-size-48);", "--typography-title-font-weight: 700;", "--typography-title-line-height: 58px;", "--typography-title-letter-spacing: -0.96px;",
-      "--typography-title-product-font-size: var(--primitive-size-40);", "--typography-title-product-font-weight: 700;", "--typography-title-product-line-height: 50px;", "--typography-title-product-letter-spacing: 0px;",
-      "--typography-list-title-font-size: var(--primitive-size-15);", "--typography-body-line-height: 22px;", "--typography-caption-line-height: 20px;",
-      "--layout-menu-width: var(--primitive-size-232);", "--layout-menu-icon: var(--primitive-size-20);", "--layout-menu-label: var(--primitive-size-15);",
-      "--primitive-color-e9f12b: #E9F12B;", "--primitive-color-f8fad9: #F8FAD9;", "--primitive-color-4b5012: #4B5012;",
-      "--color-gradient-metric-end: var(--primitive-color-white);",
-      "--color-gradient-metric-header: linear-gradient(90deg, var(--color-bg-panel) 0%, var(--color-gradient-metric-end) 100%);",
-      "--color-status-urgent: var(--primitive-color-b03936);", "--color-status-warning: var(--primitive-color-845006);", "--color-status-success: var(--primitive-color-226247);",
-      "--primitive-color-b03936: #B03936;", "--primitive-color-845006: #845006;", "--primitive-color-226247: #226247;",
-    ]) expect(css).toContain(declaration);
+  const source = () => JSON.parse(readFileSync(new URL("design/base.tokens.json", root), "utf8"));
+  const read = (path: string) => readFileSync(new URL(path, root), "utf8");
+  /** 이름 → 다른 변수를 모두 따라간 마지막 값 */
+  function resolved(css: string) {
+    const values = new Map([...css.matchAll(/^ {2}(--[\w-]+): (.+);$/gm)].map(match => [match[1]!, match[2]!]));
+    const follow = (value: string): string => value.replace(/var\((--[\w-]+)\)/g, (_, name: string) => {
+      const next = values.get(name); if (next === undefined) throw new Error(`정의되지 않은 변수: ${name}`); return follow(next);
+    });
+    return new Map([...values].map(([name, value]) => [name, follow(value)]));
+  }
+  it("tokens.css는 확정 원본에서 만든 결과와 같고 원본만 바뀌면 달라진다", () => {
+    const css = read("apps/web/app/tokens.css");
+    expect(css).toBe(tokenCss(source()));
+    const changed = source();
+    changed.primitive.color["blue-600"].$value.hex = "#000000";
+    expect(tokenCss(changed)).not.toBe(css);
     expect(css).not.toContain("$root");
-    expect(css).not.toContain("metric-start");
-    expect(css.toUpperCase()).not.toContain("#EEF2FF");
-    expect(css.toUpperCase()).not.toContain("#1C44CF");
+    expect(css).not.toContain("@import");
+  });
+  it("확정 역할 토큰의 이름과 값을 지킨다", () => {
+    const values = resolved(read("apps/web/app/tokens.css"));
+    const expected = {
+      "color-bg-canvas": "#F6F7F9", "color-bg-surface": "#FFFFFF", "color-bg-band": "#ECEFF3", "color-bg-nav-current": "#E9ECF1", "color-bg-selected": "#EBF3FF",
+      "color-text-brand": "#213958", "color-text-primary": "#202837", "color-text-secondary": "#374151", "color-text-tertiary": "#606B7B", "color-text-link": "#215FC7",
+      "color-action-primary-bg": "#2364D7", "color-action-primary-fg": "#FFFFFF", "color-status-urgent-fg": "#C13035", "color-status-caution-fg": "#8B5312", "color-status-ok": "#217353",
+      // PR #260: 확정 화면의 값과 가정값(가리킴·누름·초점·못 누름)
+      "color-bg-scrim": "color-mix(in srgb, #202837 24%, transparent)", "color-bg-skeleton": "#E4E8ED", "color-bg-row-hover": "#ECEFF3", "color-bg-row-pressed": "#E9ECF1",
+      "color-bg-summary-cell-hover": "#F6F7F9", "color-bg-summary-cell-pressed": "#E9ECF1", "color-border-focus": "#2364D7", "border-width-focus": "2px", "border-offset-focus": "2px",
+      "color-action-primary-bg-hover": "#1D55B8", "color-action-primary-bg-pressed": "#184797",
+      "color-action-secondary-bg": "#ECEFF3", "color-action-secondary-fg": "#202837", "color-action-secondary-bg-hover": "#E4E8ED", "color-action-secondary-bg-pressed": "#D9DFE7",
+      "color-action-quiet-bg": "#F6F7F9", "color-action-quiet-fg": "#215FC7", "color-action-quiet-bg-hover": "#ECEFF3", "color-action-quiet-bg-pressed": "#E4E8ED",
+      "color-action-outline-bg": "#FFFFFF", "color-action-outline-border": "#D9DFE7", "color-action-outline-fg": "#215FC7", "color-action-outline-bg-hover": "#F6F7F9", "color-action-outline-bg-pressed": "#ECEFF3",
+      "color-action-disabled-bg": "#E4E8ED", "color-action-disabled-fg": "#788393",
+      "size-row-menu-panel": "44px", "size-row-date": "32px", "size-menu-panel-width": "240px", "size-sheet-max-width": "568px", "size-sheet-max-height-ratio": "0.9",
+      // PR #267: 확정 화면에 있던 간격과 크기 여덟
+      "space-stack": "12px", "space-section": "40px", "space-button-inner": "20px", "space-box-inner": "16px",
+      "size-control-text-button": "36px", "size-row-fold": "44px", "size-row-fold-mobile": "48px", "size-sheet-header": "56px",
+      // 배치가 바뀌는 폭과 움직임(오너 결정표 H·J)
+      "layout-menu-collapse-below": "1200px", "layout-stack-below": "960px", "layout-sales-table-min": "489px",
+      "motion-duration-change": "160ms", "motion-duration-expand": "200ms", "motion-easing-default": "cubic-bezier(0.333, 0.667, 0.667, 1)", "motion-opacity-from": "0.4",
+      "radius-badge": "4px", "radius-control": "8px", "radius-tile": "12px", "radius-surface": "16px",
+      "shadow-raised": "0px 2px 6px 0px color-mix(in srgb, #142438 8%, transparent)", "shadow-overlay": "0px 8px 24px 0px color-mix(in srgb, #142438 12%, transparent)",
+      "typography-title-font-size": "20px", "typography-title-font-weight": "700", "typography-title-line-height": "28px",
+      "typography-item-font-size": "15px", "typography-item-font-weight": "500", "typography-item-line-height": "21px", "typography-item-strong-font-weight": "600",
+      "typography-label-font-size": "14px", "typography-label-font-weight": "400", "typography-label-line-height": "20px", "typography-label-medium-font-weight": "500", "typography-label-strong-font-weight": "600",
+    };
+    expect(Object.fromEntries(Object.keys(expected).map(name => [name, values.get(`--${name}`)]))).toEqual(expected);
+  });
+  it("웹의 CSS와 화면 코드는 정의된 변수만 쓰고 primitive를 직접 쓰지 않는다", () => {
+    const app = readdirSync(new URL("apps/web/app/", root), { recursive: true, encoding: "utf8" }).map(path => `apps/web/app/${path}`);
+    const tests = readdirSync(new URL("tests/e2e/", root), { encoding: "utf8" }).map(path => `tests/e2e/${path}`);
+    const files = [...app, ...tests].filter(path => /\.(css|tsx?)$/.test(path) && !/\.(generated|test)\.ts$/.test(path));
+    expect(files).toContain("apps/web/app/globals.css");
+    const text = new Map(files.map(path => [path, read(path).replace(/\/\*[\s\S]*?\*\//g, "")]));
+    // layout.tsx의 next/font와 화면 코드의 style 속성이 만드는 변수도 정의로 센다.
+    const defined = new Set([...text.values()].flatMap(body => [...body.matchAll(/(?:variable: "|[{;\s"])(--[\w-]+)"?(?=\s*:|" \})/g)].map(match => match[1]!)));
+    const used = [...text].flatMap(([path, body]) => [...body.matchAll(/var\(\s*(--[\w-]+)|["'`](--(?:color|space|size|radius|border|shadow|motion|layout|typography|primitive)-[\w-]+)["'`]/g)].map(match => ({ path, name: (match[1] ?? match[2])! })));
+    expect(used.length).toBeGreaterThan(200);
+    expect(used.filter(({ name }) => !defined.has(name))).toEqual([]);
+    expect(used.filter(({ path, name }) => name.startsWith("--primitive-") && path !== "apps/web/app/tokens.css")).toEqual([]);
+    // 색 값은 토큰으로만 쓴다.
+    expect([...text.get("apps/web/app/globals.css")!.matchAll(/#[0-9a-f]{3,8}\b|\b(?:rgb|hsl|oklch)a?\(/gi)].map(match => match[0])).toEqual([]);
   });
   it("$root와 자식 글자 토큰의 별칭을 부모 변수 이름과 함께 출력한다", () => {
     const font = { $type: "fontFamily", $value: ["Pretendard", "sans-serif"] };
@@ -48,7 +88,7 @@ describe("승인 토큰과 읽기 계약", () => {
     expect(() => tokenCss({ "a-b": { $type: "number", $value: 1 }, a: { b: { $type: "number", $value: 2 } } })).toThrow("CSS 변수 이름 중복");
     expect(() => tokenCss({ a: { $type: "number", $value: 1, $root: { $type: "number", $value: 2 } } })).toThrow("토큰과 그룹 경로 중복");
   });
-  it("메뉴 duration·cubicBezier의 별칭과 승인 그림자를 출력하고 잘못된 곡선·시간을 거절한다", () => {
+  it("duration·cubicBezier의 별칭을 출력하고 잘못된 곡선·시간을 거절한다", () => {
     const source = {
       duration: { $type: "duration", $value: { value: 100, unit: "ms" } },
       easing: { $type: "cubicBezier", $value: [0, 0, 0.58, 1] },
@@ -58,15 +98,11 @@ describe("승인 토큰과 읽기 계약", () => {
     expect(tokenCss(source)).toContain("--alias: var(--easing);");
     expect(() => tokenCss({ duration: { $type: "duration", $value: { value: -1, unit: "ms" } } })).toThrow("duration 형식 오류");
     expect(() => tokenCss({ easing: { $type: "cubicBezier", $value: [0, 0, 2, 1] } })).toThrow("cubicBezier 형식 오류");
-    const css = readFileSync(new URL("apps/web/app/tokens.css", root), "utf8");
-    expect(css).toContain("--primitive-shadow-menu-overlay: 4px 0px 16px 0px color-mix(in srgb, #1B2030 16%, transparent);");
-    expect(css).toContain('@import "./work-menu-compact.css" (width < 1182px);');
-    expect(css).not.toContain(".work-shell");
-    const boundary = { primitive: { size: { "1182": { $type: "dimension", $value: { value: 1182, unit: "px" } } } }, layout: { "menu-collapse-below": { $type: "dimension", $value: "{primitive.size.1182}" } } };
-    expect(tokenCss(boundary)).toContain('@import "./work-menu-compact.css" (width < 1182px);');
-    expect(tokenCss(boundary)).not.toContain(".work-shell");
-    boundary.primitive.size["1182"].$value.value = 1200;
-    expect(tokenCss(boundary)).toContain('@import "./work-menu-compact.css" (width < 1200px);');
+  });
+  it("배치가 바뀌는 폭은 값으로만 내고 화면 규칙 파일을 불러오지 않는다", () => {
+    const css = tokenCss({ layout: { "menu-collapse-below": { $type: "dimension", $value: { value: 1200, unit: "px" } } } });
+    expect(css).toContain("--layout-menu-collapse-below: 1200px;");
+    expect(css).not.toMatch(/@import|@media|\.work-/);
   });
   it("시험 fixture의 필수 키와 읽기 모델이 OpenAPI를 따른다", () => {
     const api = parse(readFileSync(new URL("docs/contracts/openapi.yaml", root), "utf8"));
