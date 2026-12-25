@@ -42,7 +42,7 @@ const claim = (type: S["HomeTaskClaim"]["type"], claimTask: S["HomeTaskClaimKind
   claim: { type, shipped: claimTask !== "cancel_before_shipping" && claimTask !== "cancel_while_sending" }, ...patch, detail: { orderNumber: "1", claimId: "claim-1", claimTask, ...detail } });
 // T277-168 클레임이 끝난 뒤의 두 할 일. 자세한 계약은 claim-followup.contract.test.ts가 본다.
 const followup = (type: S["HomeTaskClaim"]["type"], claimTask: "shipment_resume_notice" | "send_back_to_customer"): Task => claimTask === "shipment_resume_notice"
-  ? claim(type, claimTask, { ...due("shipping"), processingAction: claimTask, target: target("order_item"), claim: { type, shipped: false } }, { claimState: "고객철회됨", supplier })
+  ? claim(type, claimTask, { ...due("shipping"), processingAction: claimTask, target: target("order_item"), claim: { type, shipped: false } }, { claimState: "고객철회됨", supplier, sentOutsideConnection: false })
   : claim(type, claimTask, { processingAction: claimTask, target: target("order_item") }, { claimState: "거부완료", supplier, recipientMasked: false });
 const shipment: S["HomeTaskShipment"] = { carrierCode: "CJ", trackingNumber: "123456789012", receivedAt: at, shipmentRevision: 2, orderRevision: 7 };
 const answer = (state: string) => ({ state, result: null, answeredAt: null, reasonCode: null, reasonText: null });
