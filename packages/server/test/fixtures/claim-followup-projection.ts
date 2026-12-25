@@ -5,11 +5,11 @@ type Clause = Record<string, unknown>;
 const guard = "x-claim-followup-guard";
 const operations = ["markClaimResumeDelivered", "markClaimItemSentBack"];
 /** 기존 스키마에 더한 조건의 수. HomeTaskDetail의 필드와 x-home-v2-guard 안의 목록은 withoutHomeV2가 통째로 뗀다. */
-const guards: Record<string, number> = { OrderItem: 1, Notification: 1, Exception: 1, HomeTask: 5 };
+const guards: Record<string, number> = { OrderItem: 3, Notification: 1, Exception: 1, HomeTask: 8 };
 const kindNote = " shipment_resume_notice(다시 보내 달라고 알리기)와 send_back_to_customer(회수한 물건을 고객에게 돌려보내기)는 끝난 클레임 하나가 원인이고(causeId) 대상은 그 상품주문 하나다. 앞의 것은 dueAt과 urgentAt이 함께 있거나 함께 없고, 뒤의 것은 둘 다 없어 긴급이 되지 않는다(x-claim-followup-contract).";
 // getClaimManualMessage의 설명에서 더하거나 고친 문장만 이전 문구로 되돌린다.
 const messageNotes: readonly (readonly [string, string])[] = [
-  [" 판매자확인필요는 전하지 않은 채 기한이 지나 들어온 때(TRN-CAN-27)에만 판매자전달대기와 같은 출고 중지 문구로 답하고, 전한 뒤 기한이 지난 때(TRN-CAN-06)와 직접 출고(TRN-CAN-28)는 409 INVALID_TRANSITION이다. 어느 쪽인지는 그 클레임이 판매자확인필요로 들어온 마지막 상태 전이 사건으로 가린다(T277-168).", ""],
+  [" 판매자확인필요는 전하지 않은 채 기한이 지나 들어온 때(TRN-CAN-27)에만 판매자전달대기와 같은 출고 중지 문구로 답하고, 전한 뒤 기한이 지난 때(TRN-CAN-06), 기한이 지난 뒤 전달함을 누른 때(TRN-CAN-47), 직접 출고(TRN-CAN-28)는 409 INVALID_TRANSITION이다. 어느 쪽인지는 그 클레임이 판매자확인필요로 들어온 마지막 상태 전이 사건으로 가린다(T277-168).", ""],
   [" 고객철회됨이나 취소거부됨으로 끝난 취소는 그 취소로 생긴 다시 보내 달라고 알리기(shipment_resume_notice)가 열려 있을 때만 다시 보내 달라는 문구를 상점명·주문번호·상품·수량으로 만든다(T277-168). 그 할 일이 닫혔으면 409 INVALID_TRANSITION이다. 돌려보내기에는 전할 문구가 없어 409다.", ""],
   ["위에 적은 때가 모두 아니면 409 INVALID_TRANSITION이다. 읽기만 하며 클레임 상태를 바꾸거나 전달 여부를 기록하거나 공유 시도를 만들지 않는다.", "해당 안내 상태가 아니면 409 INVALID_TRANSITION이다. 전달 여부를 기록하거나 공유 시도를 만들지 않는다."],
 ];
@@ -20,12 +20,15 @@ export function withoutClaimFollowup(api: ReturnType<typeof parse>) {
   delete api["x-claim-followup-contract"];
   for (const path of ["/claims/{claimId}/resume-delivered", "/claims/{claimId}/sent-back"]) { deepStrictEqual(typeof api.paths[path], "object", path); delete api.paths[path]; }
   for (const screen of ["SCR-01", "SCR-08"]) api["x-screen-operations"][screen] = api["x-screen-operations"][screen].filter((name: string) => !operations.includes(name));
-  for (const name of ["ClaimEndNotice", "ClaimFollowupResult", "ClaimFollowupConflict"]) { deepStrictEqual(typeof all[name], "object", name); delete all[name]; }
+  for (const name of ["ClaimEndNotice", "PriorReturn", "ClaimFollowupResult", "ClaimFollowupConflict"]) { deepStrictEqual(typeof all[name], "object", name); delete all[name]; }
   for (const name of ["OrderItem", "Notification"]) {
     deepStrictEqual(all[name].required.includes("claimEndNotice"), false, `${name}.claimEndNotice는 선택 필드`);
     deepStrictEqual(typeof all[name].properties.claimEndNotice, "object", name);
     delete all[name].properties.claimEndNotice;
   }
+  deepStrictEqual(all.OrderItem.required.includes("priorReturn"), false, "OrderItem.priorReturn는 선택 필드");
+  deepStrictEqual(typeof all.OrderItem.properties.priorReturn, "object");
+  delete all.OrderItem.properties.priorReturn;
   for (const [name, count] of Object.entries(guards)) {
     const clauses = all[name].allOf as Clause[];
     deepStrictEqual(clauses.filter(row => row[guard]).length, count, `${name}의 조건 수`);
