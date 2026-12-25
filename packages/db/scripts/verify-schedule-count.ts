@@ -72,6 +72,15 @@ try {
   { // 긴급이 된 할 일도 열린 것이다
     const s = await vendor("on"), p = await goods(s, "off"); await t.move(db, await task(s, [await order(s, p)]), "EXC-05"); put("긴급인 할 일: P", p, true);
   }
+  // 모두 끈 공급처의 할 일을 판매자가 보고 있거나 미뤘어도 열린 것이다. 기다리는 주문이 없는 Q로 보아, 할 일이 열렸는지만으로 값이 정해지게 한다
+  for (const [state, name, set] of [["담당중", "EXC-01", ""], ["미룸", "EXC-08", ",snoozed_until=clock_timestamp()+interval '1 hour'"]] as const) {
+    const s = await vendor("off"), p = await goods(s, "off"), q = await goods(s, "off"), e = await task(s, [await order(s, p)]); await t.move(db, e, name, set);
+    assert.equal(await one(db, "SELECT state FROM exceptions WHERE id=$1", [e]), state); put(`모두 끔, 할 일이 ${state}: Q`, q, true, false);
+  }
+  { // 공급처가 없는 "공급처와 같게" 옵션. 다른 공급처에서 "공급처와 같게"인 주문이 기다려도 여기서 세지 않는다. 견줄 공급처가 NULL이라 바깥 coalesce가 없으면 값도 NULL이다
+    const s = await vendor("never"), g = await goods(s, "same"), lone = await goods(s, "same"); await task(s, [await order(s, g)]); await db.query("UPDATE products SET default_supplier_id=NULL WHERE id=$1", [lone.product]);
+    put("공급처가 없는 옵션", lone, false, true);
+  }
   { // 할 일은 Z 때문에 열려 있다. 대상 행에는 남았지만 지금은 기다리지 않는 주문의 상품은 빼지 않는다
     const s = await vendor("on"), z = await goods(s, "off"), e = await task(s, [await order(s, z)]); put("Z", z, true);
     const left = async (name: string, expected: boolean, change: (i: Placed, g: Goods) => Promise<unknown>) => { const g = await goods(s, "off"), i = await order(s, g); await target(e, i); await change(i, g); put(name, g, expected); };
@@ -125,8 +134,9 @@ try {
   const mates = ["정한 적 없음, R 대기: S", "정한 적 없음, PR 대기: S", "켜짐, R 대기: S", "켜짐, PR 대기: S", "옛 공급처의 다른 같게인 상품(never)", "옛 공급처의 다른 같게인 상품(on)"], followAlone = ["공급처와 같게", "정한 적 없음, P 대기: R", "정한 적 없음, P 대기: S", "켜짐, P 대기: R", "켜짐, P 대기: S"];
   const moved = ["같게인 상품의 주문이 옛 공급처에, 지금 공급처(never)", "같게인 상품의 주문이 옛 공급처에, 지금 공급처(on)"], sameProduct = "정한 적 없음, 같은 상품의 다른 옵션이 대기: 공급처와 같게";
   const retired = "지운 줄만 켜짐: Q", back = other("on", "off", "P");
-  const offOther = ["모두 끔, P 대기: Q", "모두 끔, P 대기: R", "모두 끔, P 대기: S", "모두 끔, R 대기: P", "모두 끔, R 대기: Q", "모두 끔, PR 대기: Q"];
+  const offOther = ["모두 끔, P 대기: Q", "모두 끔, P 대기: R", "모두 끔, P 대기: S", "모두 끔, R 대기: P", "모두 끔, R 대기: Q", "모두 끔, PR 대기: Q", "모두 끔, 할 일이 담당중: Q", "모두 끔, 할 일이 미룸: Q"];
   const allOff = "WHEN d.schedule_id IS NOT NULL\n              AND NOT EXISTS", one1 = "(t.supplier_id, t.product_id) IN (SELECT supplier_id, product_id FROM waiting)", two = "\n              OR t.supplier_id IN (SELECT supplier_id FROM waiting WHERE follows)", product = "t.product_id IN (SELECT product_id FROM waiting)";
+  const closed = " AND w.state NOT IN ('해결됨', '자동해소됨')", guarded = written.slice(written.indexOf("coalesce(CASE"), written.indexOf(" AS schedule_counted_elsewhere")); assert(guarded.startsWith("coalesce(CASE") && guarded.endsWith("END, false)"), "바깥 coalesce의 위치");
   const byOption = "\n         WHEN t.schedule_id IS NOT NULL THEN t.product_id IN (SELECT product_id FROM waiting)";
   const mutants: [label: string, from: string, to: string, changed: string[]][] = [
     ["언제나 공급처마다 봄(고치기 전의 식)", allOff, "WHEN true OR NOT EXISTS", [...ownFalse, ...followAlone, other("on", "on", "P"), other("off", "on", "P"), other("never", "never", "P")]],
@@ -143,12 +153,17 @@ try {
     ["(2)에서 대상 주문의 '공급처와 같게'를 뺌", " WHERE follows", "", followAlone],
     ["(2)에서 옵션의 '공급처와 같게'를 뺌", byOption, "", [...ownQ.filter(x => x.includes("R 대기")), other("on", "on", "P"), other("off", "on", "P"), other("never", "never", "P")]],
     ["기다리는 주문의 끝난 이행까지 봄", " AND r.ended_at IS NULL", "", ["끝난 앞 이행의 공급처: 공급처와 같게"]],
-    ["공급처의 할 일이 끝났는지 보지 않음", " AND w.state NOT IN ('해결됨', '자동해소됨')", "", ["모두 끔, 할 일이 닫힘"]],
+    ["공급처의 할 일이 끝났는지 보지 않음", closed, "", ["모두 끔, 할 일이 닫힘"]],
+    ["담당중인 할 일을 닫힌 것으로 봄", closed, " AND w.state NOT IN ('해결됨', '자동해소됨', '담당중')", ["모두 끔, 할 일이 담당중: Q"]],
+    ["미룬 할 일을 닫힌 것으로 봄", closed, " AND w.state NOT IN ('해결됨', '자동해소됨', '미룸')", ["모두 끔, 할 일이 미룸: Q"]],
+    ["바깥 coalesce를 뺌(NULL이 그대로 나옴)", guarded, guarded.slice("coalesce(".length, -", false)".length), ["공급처가 없는 옵션"]],
     ["할 일의 공급처", "\n                 AND w.cause_id = t.supplier_id", "", ["모두 끔, 할 일이 닫힘", back, other("on", "off", "Q"), "다른 판매자의 할 일"]],
     ["할 일의 판매자", "w.seller_id = :seller AND ", "", ["다른 판매자의 할 일"]],
   ];
   const report = (label: string, got: string[], changed: string[]) => { assert.deepEqual(got.toSorted(), changed.toSorted(), `변이 ${label}`); assert(got.length > 0); process.stdout.write(`변이 ${label}: ${got.length}칸이 바뀜\n`); };
-  for (const [label, from, to, changed] of mutants) { assert.equal(written.split(from).length, 2, `변이 위치 하나 필요: ${label}`); report(label, await differs(written.replace(from, () => to)), changed); }
+  // 바꿀 곳이 본문에 꼭 하나 있고 바꾼 식이 정말 다른지 먼저 모두 본다. 맞지 않은 변이는 식을 그대로 두고 통과한 척한다.
+  for (const [label, from, to] of mutants) { assert.equal(written.split(from).length, 2, `변이 위치 하나 필요: ${label}`); assert.notEqual(written.replace(from, () => to), written, `변이가 식을 바꾸지 않음: ${label}`); }
+  for (const [label, from, to, changed] of mutants) report(label, await differs(written.replace(from, () => to)), changed);
   // 목록을 잘못 구한 서버. 대상 행을 그대로 쓰거나 실을 수 있는 주문의 조건(§27.6)을 하나 빠뜨리면 기다리지 않는 상품까지 빠진다. 끝난 이행은 식의 ended_at 조건이 한 번 더 거른다.
   const targets = (await db.query("SELECT DISTINCT g.order_item_id FROM exceptions e JOIN exception_targets g ON g.exception_id=e.id WHERE e.seller_id=$1 AND e.kind='dispatch_time_missing' AND e.state NOT IN ('해결됨','자동해소됨')", [a.seller])).rows.map(r => r.order_item_id as string);
   report("대상 행의 주문을 그대로 넣음", await differs(written, targets), gone.filter(x => x !== "끝난 이행"));
@@ -160,7 +175,7 @@ try {
   for (const [label, name, from, to, changed] of conditions) report(`대상 주문의 ${label}`, await differs(written, await t.mutant(name, from, to, () => waitingItems())), changed);
   await t.as("app"); process.stdout.write(`통과 SN02 변이 ${mutants.length + 1 + conditions.length}종은 적은 사례만 바꿈\n`);
 
-  // SN03: 때가 바뀌면 다시 센다. 할 일은 서버의 대역이 §27.14대로 다시 센다. 상품은 할 일의 줄과 "발주 준비 안 됨" 가운데 한 곳에만 있다.
+  // SN03: 때가 바뀌면 다시 센다. 할 일은 서버의 대역이 §27.14대로 다시 센다. 기다리는 주문이 있는 상품은 할 일의 줄에만 있다. 시각 하나로 함께 풀려 뺀 다른 상품은 어느 줄에도 나오지 않는다.
   const s = await vendor("on"), P = await goods(s, "off"), Q = await goods(s, "off"), openTask = () => one(db, "SELECT id FROM exceptions WHERE kind='dispatch_time_missing' AND cause_id=$1 AND state NOT IN ('해결됨','자동해소됨')", [s]) as Promise<string | null>;
   const listed = async () => (await db.query("SELECT order_item_id,product_id FROM so_missing_dispatch_items($1,clock_timestamp())", [s])).rows as { order_item_id: string; product_id: string }[];
   async function recount() {
@@ -183,7 +198,7 @@ try {
     const h = await one(db, "SELECT id FROM product_schedules WHERE supplier_id=$1", [s]) as string; await t.save(db, s, () => t.enable(db, h, false)); const v = await seen("공급처의 시각을 모두 끔: 공급처 단위", [true, false, false, false]); same("SN03 공급처가 모두 끔이면 둘 다 참", [true, true], [v.get(P.option)!.elsewhere, v.get(Q.option)!.elsewhere]);
     await t.save(db, s, () => t.enable(db, h, true)); await seen("공급처의 시각을 다시 켬", [true, false, false, true]);
   });
-  process.stdout.write("통과 SN03 P와 Q의 시각, 보류와 해제, 주문이 P에서 Q로, 공급처를 끄고 켬: 두 상품은 언제나 한 곳에서만 셈\n");
+  process.stdout.write("통과 SN03 P와 Q의 시각, 보류와 해제, 주문이 P에서 Q로, 공급처를 끄고 켬: 두 곳에서 함께 세지 않고, 기다리는 주문이 있는 상품은 할 일의 줄에 있음\n");
 
   // SN04: 스냅샷에는 판정한 결과만 남는다. 앞의 식으로 만든 스냅샷은 그대로이고 새로 만든 것만 새 식을 쓴다.
   const before = written.replace(allOff, () => "WHEN true OR NOT EXISTS"), pair = [P, Q].toSorted((x, y) => x.product.localeCompare(y.product));
