@@ -237,13 +237,13 @@ test("터치 기기에는 가리킴 색이 없고 줄을 누르면 바로 이동
   } finally { await context.close(); }
 });
 
-test("못 누르는 버튼은 한 가지 색이고 못 누르는 요약 칸은 모양을 그대로 둔다", async ({ page }) => {
+test("못 누르는 버튼은 한 가지 색이고 확인하지 못한 요약 칸은 다른 칸처럼 가리킴 색이 있다", async ({ page }) => {
   await page.route("**/v1/home/summary", route => route.fulfill({ status: 429, json: { ...problem("RATE_LIMITED", 429, true), retryAfterSeconds: 60 } }));
   await page.reload();
-  const cell = page.locator(".metric-choice").nth(1);
-  await expect(cell).toBeDisabled();
-  await cell.hover({ force: true });
-  await expect(cell).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  const cell = page.locator(".metric-choice").nth(2); // 보낼 발주
+  await expect(cell).toBeEnabled();
+  await cell.hover();
+  expect(await style(cell, "background-color")).toBe(await token(page, "--color-bg-summary-cell-hover"));
   const button = page.getByRole("button", { name: /초 후 다시 시도/ }).first();
   await expect(button).toBeDisabled();
   await button.hover({ force: true });

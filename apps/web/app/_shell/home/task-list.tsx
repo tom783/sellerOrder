@@ -13,6 +13,7 @@ import { workHref } from "../navigation.ts";
 import { ReadFailure } from "../api.ts";
 import { AllClear } from "./all-clear.tsx";
 import { useHomeFilter } from "./filter-state.ts";
+import { SearchEmpty } from "./search-empty.tsx";
 import { useHomeSelection } from "./selection-state.tsx";
 import { useHomeTaskCheck } from "./task-check.tsx";
 
@@ -26,7 +27,7 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
   const { home, productQuery: query } = useWorkData();
   const { homeFilter } = useHomeFilter();
   const { selectUnrelated } = useHomeSelection();
-  const { setUnknownTaskSnapshot } = useHomeTaskCheck();
+  const { reportTasks } = useHomeTaskCheck();
   const search = useSearchParams();
   const [expanded, setExpanded] = useState(false);
   const params = new URLSearchParams({ view: "rows", expandDispatch: String(expanded) });
@@ -36,8 +37,8 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
   const read = usePagedRead(home.state.status === "ready" ? `/v1/home/tasks?${params}` : null, homeTaskRowPageSchema,
     (a, b) => sameHomeSnapshot(a, b) && a.filter === b.filter && a.coverage === b.coverage
       && JSON.stringify([a.total, a.groupCounts, a.dispatchFold]) === JSON.stringify([b.total, b.groupCounts, b.dispatchFold]), home.retry);
-  const unknownSnapshot = read.state.status === "ready" && read.state.data.unsupported ? read.state.data.snapshot : null;
-  useEffect(() => { if (unknownSnapshot) setUnknownTaskSnapshot(unknownSnapshot); }, [unknownSnapshot, setUnknownTaskSnapshot]);
+  const checked = read.state.status === "ready" ? read.state.data : null;
+  useEffect(() => { if (checked) reportTasks(checked.snapshot, checked.unsupported); }, [checked, reportTasks]);
   if (read.state.status === "error" && read.state.error.code === "BAD_REQUEST") return <IndexFrame {...productFrame(products)}><ProductIndexContent {...products} /></IndexFrame>;
   const data = read.state.status === "ready" ? read.state.data : null;
   const expectedFilter = homeFilter === "urgent" || homeFilter === "remaining_todos" ? homeFilter : "all";
@@ -53,7 +54,7 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
     {data && home.state.status === "ready" && unrelated !== 0 && <button type="button" className="unrelated-tasks" onClick={selectUnrelated}>상품과 무관한 할 일 {unrelated === null ? "확인 못 함" : `${unrelated}건`}</button>}
     {read.state.status !== "ready" ? <ReadStatus label="할 일" error={home.state.status === "error" ? home.state.error : read.state.status === "error" ? read.state.error : undefined} onRetry={home.retry} /> : <div className="product-results" tabIndex={0}>
       {incomplete && <p role="status">할 일을 다 확인하지 못했어요. <button type="button" onClick={home.retry}>다시 확인하기</button></p>}
-      {!data!.items.length && <AllClear incomplete={incomplete} />}
+      {!data!.items.length && (query ? <SearchEmpty incomplete={incomplete} /> : <AllClear incomplete={incomplete} />)}
       {groups.map(([group, label]) => {
         const rows = data!.items.filter(row => !row.unsupported && row.group === group);
         if (!rows.length && !(group === "pending_dispatch" && data!.dispatchFold?.foldedBatchCount)) return null;
