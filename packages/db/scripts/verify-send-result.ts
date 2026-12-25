@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { bench, day, judge, said, type C, type Change, type Kind, type Order, type Run } from "./cancel-close-fixture.ts";
+import { bench, day, flush, judge, said, type C, type Change, type Kind, type Order, type Run } from "./cancel-close-fixture.ts";
 import { homeRoot } from "./dispatch-calendar-fixture.ts";
 import { id, insert } from "./g11-fixture.ts";
 import { environment } from "./g11-test-env.ts";
+import { batch as handoffBatch, current, detect, download, lock, mark, move as step, notYet, release, tx, type Item } from "./manual-handoff-fixture.ts";
 import { refused, sender, sure, swapped, words } from "./send-result-fixture.ts";
-import { fixture } from "./supplier-template-test.ts";
+import { fixture, templateContext } from "./supplier-template-test.ts";
 
 // T277-256 발주서를 보내는 중에 알게 된 취소는 저장만 한다(TRN-CAN-46, DB.md §30). 기대값은 직접 적는다. 격리 PG17 전용.
 const e = await environment("sendresult");
@@ -91,6 +92,9 @@ try {
       for (const k of ["self", ...external] as const) for (const s of ["발송처리완료", "발송 뒤 가림"] as const) { const o = await b.make(a, k, s); await end(o); await no(`${k} ${s}, ended_at이 참: CAN-02`, play(o, "CAN-02"), words.sent, [alive]); await no(`${k} ${s}, ended_at이 참: CAN-01`, play(o, "확인", "CAN-01"), unfinished); await yes(`${k} ${s}, ended_at이 참: CAN-42`, play(o, "CAN-42")); }
       for (const k of external) { const o = await b.make(a, k, "발송처리완료"), to = await other(k), swap = await b.save(a, c => b.reship(c, a, o, to)); await b.save(a, c => b.finish(c, a, swap, day(8))); await no(`${k} 재발송도 발송: CAN-02`, play(swap, "CAN-02"), words.sent, [sentRule]); await end(swap); await no(`${k} 재발송도 발송, ended_at이 참: CAN-02`, play(swap, "CAN-02"), words.sent, [alive]); } }
     for (const [s, path] of [["매칭필요", ["CAN-02"]], ["매칭필요", ["확인", "CAN-01", "ORD-34"]], ["발주보류", ["CAN-02", "CAN-09", "ORD-07"]], ["발주보류", ["확인", "ORD-07", "CAN-01"]], ["신규", ["CAN-02", "ORD-04"]]] as const) { const o = await b.make(a, "manual", s); await yes(`${s}의 ${path.join(", ")}`, play(o, ...path)); } }
+  { // 전달실패로 옮긴 사건이 하나도 없는 옛 자료. 까닭을 모르므로 결과를 기다리는 것으로 본다. 보내기 전에 취소된 차수는 아니다.
+    const o = await make("manual", "PO-01", "PO-02"), rule = "ORDER BY k.aggregate_version DESC LIMIT 1),p.state='전달실패')"; await t.plant("UPDATE purchase_orders SET state='전달실패' WHERE id=$1", [o.batch]); await no("사건이 없는 전달실패", play(o, "ORD-05"), words.hold, [m(OPEN, rule, rule.replace("p.state='전달실패'", "false"))]);
+    await t.plant("UPDATE purchase_orders SET state='취소됨' WHERE id=$1", [o.batch]); await needed("전달실패가 없던 취소된 차수", play(o, "ORD-05"), m(OPEN, rule, rule.replace("p.state='전달실패'", "true")), words.hold); }
   process.stdout.write("통과 SR02 거부와 통과의 조건을 하나씩 뺀 변이가 드러남\n");
 
   // SR03: 결과와 뒤 전이를 한 transaction에 쓰는 차례. 결과를 먼저 쓰면 받고, 먼저 빼거나 보류하면 거부한다. 문장마다 검사를 당겨도 같다.
@@ -133,12 +137,18 @@ try {
   }
   process.stdout.write("통과 SR04 재확인에서 뺀 주문·연결되지 않은 주문·품절로 돌아온 주문은 통과, 교환 재발송도 같게 거부, 재발송만 이행중단인 주문의 CAN-01은 지금 그대로\n");
 
+  /** 쓰는 순간의 검사만 본다. commit 때의 다른 규칙(이미 나간 발주서에서 온 줄)은 이 규칙과 상관없다. */
+  const immediate = async (run: Run, change?: Change) => { await db.query("BEGIN"); try { if (change) await swapped(db, ...change); await db.query("SET LOCAL ROLE sellerorder_app"); await db.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [a.seller, a.user]); await run(db); return undefined; } catch (x) { return x as never; } finally { await db.query("ROLLBACK"); } };
   // SR05: ①을 돌아가는 다른 길.
   { const bad = (label: string, run: Run, message: string) => no(label, run, message), claim = (state: string, more = {}) => (c: C) => b.claim(c, a, flying, at, { cancel_state: state, ...more });
     for (const s of ["판매처처리가능", "출고확인중", "판매자전달대기", "취소완료", "출고됨"]) await bad(`취소를 ${s}로 바로 넣음`, claim(s), "최초 상태/버전 위반");
     await bad("이행을 발주보류로 바로 넣음", c => insert(c, "fulfillment_runs", { seller_id: a.seller, order_item_id: flying.item, supplier_id: flying.supplier, kind: "primary", option_snapshot: {}, components_snapshot: [], state: "발주보류" }), "최초 상태/버전 위반");
     const spare = await b.make(a, "manual", "발주대기"); await b.save(a, c => t.drop(spare)(c)); const newLine = (c: C) => insert(c, "po_lines", { seller_id: a.seller, batch_id: spare.batch, fulfillment_id: flying.run, order_item_id: flying.item, product_snapshot: "합성", option_snapshot: "합성", sku_snapshot: [], quantity: 1, supplier_id: flying.supplier });
     await no("줄을 남기고 배정만 다른 차수로", async c => c.query("UPDATE po_assignments SET batch_id=$2,line_id=$3 WHERE order_item_id=$1", [flying.item, spare.batch, await newLine(c)]), words.leave, [noLeave]);
+    { // 보내기 전에 끝난 줄의 배정은 보내는 중에도 옮겨도 된다. 줄을 끝낼 때 이미 봤다.
+      const o = await b.make(a, "manual", "발주대기"), to = await b.make(a, "manual", "발주대기"); await b.save(a, t.drop(to)); for (const n of first) await b.save(a, play(o, n)); await t.plant("UPDATE po_lines SET ended_at=created_at WHERE id=$1", [o.line]);
+      const carry: Run = async c => { const line = await insert(c, "po_lines", { seller_id: a.seller, batch_id: to.batch, fulfillment_id: o.run, order_item_id: o.item, product_snapshot: "합성", option_snapshot: "합성", sku_snapshot: [], quantity: 1, supplier_id: o.supplier }); await c.query("UPDATE po_assignments SET batch_id=$2,line_id=$3 WHERE order_item_id=$1", [o.item, to.batch, line]); };
+      assert.equal(said(await immediate(carry)), ok, "끝난 줄의 배정 옮기기"); assert.equal(said(await immediate(carry, m(GUARD, "AND l.id=line AND l.ended_at IS NOT NULL) THEN RETURN NULL", "AND false) THEN RETURN NULL"))), refused(words.leave), "끝난 줄의 예외를 뺀 변이"); killed(1); }
     await no("줄의 배정을 지움", c => c.query("SELECT so_release_ended_assignment($1,$2)", [flying.batch, flying.item]), "끝난 줄의 배정 없음"); await no("줄을 다른 차수로 옮김", c => c.query("UPDATE po_lines SET batch_id=$2 WHERE id=$1", [flying.line, spare.batch]), "전송 확정 차수의 발주 줄을 다른 차수로 옮길 수 없음");
     for (const table of ["po_lines", "po_assignments"]) assert.equal(said(await b.attempt(a, c => c.query(`DELETE FROM ${table} WHERE order_item_id=$1`, [flying.item]))), `42501 permission denied for table ${table}`);
     // 지금 적은 제외는 보내기를 시작한 뒤라 근거가 되지 않는다.
@@ -146,8 +156,8 @@ try {
   process.stdout.write("통과 SR05 다른 상태로 넣기, 배정만 옮기기, 지우기, 뒤늦은 제외로 돌아가지 못함\n");
 
   // SR06: 보류됐거나 연결되지 않은 주문이 남은 발주서의 보내기 시작(R403).
-  const pair = async (k: Kind) => { const o = await b.make(a, k, "발주대기"), n = await b.save(a, async c => { const x = await b.order(c, a, []); await c.query("UPDATE fulfillment_runs SET supplier_id=$2 WHERE id=$1", [x.run, o.supplier]); await b.move(c, a, x.run, "ORD-01", at); return { ...o, item: x.item, run: x.run, line: await t.put(c, x, o.batch, o.supplier) }; }); return [o, n] as [Order, Order]; };
-  const noStart = m(START, "IF held IS NOT NULL THEN", "IF false THEN");
+  const pair = async (k: Kind, fresh = false) => { const o = await b.make(a, k, "발주대기"), n = await b.save(a, async c => { const x = await b.order(c, a, []); await c.query("UPDATE fulfillment_runs SET supplier_id=$2 WHERE id=$1", [x.run, o.supplier]); if (!fresh) await b.move(c, a, x.run, "ORD-01", at); return { ...o, item: x.item, run: x.run, line: await t.put(c, x, o.batch, o.supplier) }; }); return [o, n] as [Order, Order]; };
+  const noStart = m(START, "x.why IS NOT NULL", "false");
   for (const k of external) {
     const starts: [string, string[], string[]][] = [["TRN-PO-03", ["PO-01"], ["PO-03"]], ["TRN-PO-04", ["PO-01", "PO-02"], ["PO-04"]], ["TRN-PO-08", [...first, "PO-07:post_failed"], ["PO-08"]], ["TRN-PO-14", [...first, "PO-06", "ORD-08", "PO-12"], ["PO-14"]]];
     for (const [name, before, go] of starts) {
@@ -159,13 +169,54 @@ try {
       await yes(`${k} ${name}: 줄 끝내기와 시작을 한 번에`, async c => { await t.drop(held)(c); await play(o, ...go)(c); }); await b.save(a, t.drop(held)); await b.save(a, play(o, ...go));
     }
     // 매칭필요. 연결을 풀면 줄도 함께 끝나야 하므로 줄이 남은 자료는 심는다.
-    const [o, loose] = await pair(k); await b.save(a, play(o, "PO-01")); await t.plant("UPDATE fulfillment_runs SET state='매칭필요' WHERE id=$1", [loose.run]); await no(`${k} 매칭필요`, play(o, "PO-03"), words.start, [m(START, "'발주보류','매칭필요'", "'발주보류'")]); await b.save(a, t.drop(loose)); await b.save(a, play(o, "PO-03"));
+    const [o, loose] = await pair(k); await b.save(a, play(o, "PO-01")); await t.plant("UPDATE fulfillment_runs SET state='매칭필요' WHERE id=$1", [loose.run]); await no(`${k} 매칭필요`, play(o, "PO-03"), words.start, [m(START, "'신규','매칭필요','발주보류'", "'신규','발주보류'")]); await b.save(a, t.drop(loose)); await b.save(a, play(o, "PO-03"));
     // 제외 기록이 있으면 보내는 목록에 없다. 보내기 시작과 한 transaction이어도 같다.
-    const [p, left] = await pair(k); await b.save(a, play(p, "PO-01")); await needed(`${k} 제외한 보류 주문`, async c => { await play(left, "제외", "ORD-05")(c); await play(p, "PO-03")(c); }, m(START, " AND l.order_item_id=ANY(public.so_handoff_open_items(NEW.seller_id,NEW.id))", ""), words.start);
-    await no(`${k} 끝난 줄`, async c => { await play(left, "ORD-05")(c); await play(p, "PO-03")(c); }, words.start, [m(START, "f.state IN ('발주보류','매칭필요')", "f.state='매칭필요'")]);
+    const [p, left] = await pair(k); await b.save(a, play(p, "PO-01")); await needed(`${k} 제외한 보류 주문`, async c => { await play(left, "제외", "ORD-05")(c); await play(p, "PO-03")(c); }, m(START, "l.order_item_id<>ALL(going)", "false"), words.start);
+    await no(`${k} 끝난 줄`, async c => { await play(left, "ORD-05")(c); await play(p, "PO-03")(c); }, words.start, [m(START, "'신규','매칭필요','발주보류'", "'신규','매칭필요'")]);
   }
   async function insertAssignment(o: Order) { await t.plant("INSERT INTO po_assignments(id,seller_id,order_item_id,fulfillment_id,batch_id,line_id) VALUES(gen_random_uuid(),$1,$2,$3,$4,$5)", [a.seller, o.item, o.run, o.batch, o.line]); }
-  process.stdout.write("통과 SR06 보류됐거나 연결되지 않은 주문이 남은 발주서는 네 전이로 보내지 못하고 오류에 상품주문 ID가 있음, 줄을 끝내면 나머지를 보냄\n");
+  // R413: 취소가 끝나 이행중단이 된 주문, 신규, 다른 발주서로 나갔던 주문, 가린 주문, 다시 보내기 전에 제외한 주문.
+  const closing = ["확인", "CAN-02", "ORD-05", "CAN-09", "ORD-07"], stopRule = (from: string, to: string) => m(START, from, to), sentStop = " AND NOT sent.yes THEN '중단'";
+  const detail = async (label: string, run: Run, message: string, item: string) => { const r = await b.attempt(a, run) as { detail?: string } | undefined; assert.equal(said(r as never), refused(message), label); assert.equal(r!.detail, `order_item_id=${item}`, label); };
+  for (const k of external) {
+    for (const [name, before, go] of [["TRN-PO-03", ["PO-01"], "PO-03"], ["TRN-PO-04", ["PO-01", "PO-02"], "PO-04"], ["TRN-PO-08", [...first, "PO-07:post_failed"], "PO-08"]] as [string, string[], string][]) {
+      const [o, n] = await pair(k), label = `${k} ${name} 이행중단`; for (const x of before) await b.save(a, play(o, x)); await b.save(a, async c => { n.claim = await play(n, "감지", "ORD-05")(c) as string; }); await no(`${label}: 보류인 동안`, play(o, go), words.start, [stopRule("'신규','매칭필요','발주보류'", "'신규','매칭필요'")]); await b.save(a, play(n, "확인", "CAN-02", "CAN-09", "ORD-07"));
+      await detail(label, play(o, go), words.stopped, n.item); await no(label, play(o, go), words.stopped, [stopRule("f.state='이행중단' OR ", "")]); await yes(`${label}: 줄 끝내기와 시작을 한 번에`, async c => { await t.drop(n)(c); await play(o, go)(c); }); await b.save(a, t.drop(n)); await b.save(a, play(o, go, "PO-06", "ORD-08")); }
+    { const [o, n] = await pair(k, true); await b.save(a, play(o, "PO-01")); await detail(`${k} 신규`, play(o, "PO-03"), words.start, n.item); await no(`${k} 신규`, play(o, "PO-03"), words.start, [stopRule("'신규','매칭필요','발주보류'", "'매칭필요','발주보류'")]); await yes(`${k} 신규를 발주대기로 옮긴 뒤`, async c => { await play(n, "ORD-01")(c); await play(o, "PO-03")(c); }); }
+    { // 가. 앞 발주서로 나갔다가 품절로 돌아와 다음 발주서에 실린 주문. 앞의 발주전송됨은 이 줄이 생기기 전이다.
+      const next = await other(k), was = await make(k, ...first, "PO-06"); await b.save(a, play(was, "ORD-08")); await b.save(a, play(was, "ORD-16")); const o = { ...was, ...await b.save(a, async c => { await t.drop(was)(c); await b.move(c, a, was.run, "ORD-18", at, { supplier_id: next }); return b.place(c, a, was, k, next); }) };
+      await b.save(a, play(o, "PO-01")); await yes(`${k} 돌아온 주문을 그대로 보냄`, play(o, "PO-03", "PO-06", "ORD-08")); await b.save(a, play(o, ...closing)); await no(`${k} 앞 발주서로만 나간 주문의 이행중단`, play(o, "PO-03"), words.stopped, [stopRule(" AND e.recorded_at>l.created_at", "")]); }
+    { // 나. 이행중단 뒤 가린 주문.
+      const [o, n] = await pair(k); await b.save(a, play(o, "PO-01")); await b.save(a, play(n, ...closing)); await b.mask(a, n.item); assert.equal((await db.query("SELECT state FROM fulfillment_runs WHERE id=$1", [n.run])).rows[0].state, "수취인가림"); await no(`${k} 이행중단 뒤 가린 주문`, play(o, "PO-03"), words.stopped, [stopRule(" OR f.state='수취인가림' AND f.stopped_at IS NOT NULL", "")]);
+      // 발송 뒤 가린 주문은 발송처리완료와 같이 T277-242가 정한다. 지금은 저장된다.
+      await t.plant("UPDATE fulfillment_runs SET dispatched_confirmed_at=stopped_at,stopped_at=NULL WHERE id=$1", [n.run]); await needed(`${k} 발송 뒤 가린 주문(지금 동작)`, play(o, "PO-03"), stopRule("f.state='수취인가림' AND f.stopped_at IS NOT NULL", "f.state='수취인가림'"), words.stopped); }
+    { // 보낸 뒤 취소가 끝난 주문이 든 발주서의 재알림. 가린 뒤에도 같다.
+      const [o, n] = await pair(k); for (const x of first) await b.save(a, play(o, x)); await b.save(a, async c => { await play(o, "PO-06", "ORD-08")(c); await play(n, "ORD-08")(c); }); await b.save(a, async c => { n.claim = await play(n, "CAN-03", "ORD-12", "ORD-14")(c) as string; }); await b.save(a, play(n, "확인", "CAN-04", "CAN-09", "ORD-28")); await b.save(a, play(o, "PO-12"));
+      const pass = (label: string) => needed(`${k} ${label}`, play(o, "PO-14"), stopRule(sentStop, " THEN '중단'"), words.stopped); await pass("보낸 뒤 취소가 끝난 주문의 재알림"); await yes(`${k} 재알림이 실패한 뒤 다시`, play(o, "PO-14", "PO-07:post_failed", "PO-08")); await b.mask(a, n.item); await pass("보낸 뒤 취소가 끝나고 가린 주문의 재알림"); }
+    { // 다시 보내기 전에 제외했는데 줄이 살아 있다. 저장되면 이 주문은 보내지도 빼지도 못한다.
+      const again = "WHEN again AND EXISTS", lateOut = [stopRule(again, "WHEN false AND EXISTS")], [o, n] = await pair(k); for (const x of [...first, "PO-07:post_failed"]) await b.save(a, play(o, x)); await yes(`${k} 제외가 없는 다시 보내기`, play(o, "PO-08"));
+      await b.save(a, play(n, "제외")); await detail(`${k} 다시 보내기 전에 제외`, play(o, "PO-08"), words.excluded, n.item); await no(`${k} 다시 보내기 전에 제외`, play(o, "PO-08"), words.excluded, lateOut); await no(`${k} 제외와 다시 보내기를 한 번에`, async c => { await play(o, "제외")(c); await t.drop(n)(c); await play(o, "PO-08")(c); }, words.excluded, lateOut);
+      await no(`${k} 제외하고 보류`, async c => { await play(n, "ORD-05")(c); await play(o, "PO-08")(c); }, words.excluded, lateOut); await needed(`${k} 되살린 제외`, async c => { await c.query("UPDATE po_exclusions SET override_by=$2,override_at=clock_timestamp() WHERE line_id=$1", [n.line, a.user]); await play(o, "PO-08")(c); }, stopRule("(x.override_by IS NULL OR x.reason='양식 필수 칸 비어 있음')", "true"), words.excluded);
+      // 양식 필수 칸이 비어 뺀 주문은 판매자가 확인했어도 보내는 목록에 없다(so_handoff_open_items와 같은 조건).
+      await t.plant("UPDATE po_exclusions SET reason='양식 필수 칸 비어 있음',override_by=$2,override_at=clock_timestamp() WHERE line_id=$1", [n.line, a.user]); await no(`${k} 양식 필수 칸이 비어 제외`, play(o, "PO-08"), words.excluded, [stopRule("(x.override_by IS NULL OR x.reason='양식 필수 칸 비어 있음')", "x.override_by IS NULL")]);
+      await needed(`${k} 제외한 주문의 줄 끝내기와 시작을 한 번에`, async c => { await t.drop(n)(c); await play(o, "PO-08")(c); }, stopRule(" AND l.ended_at IS NULL) x", ") x"), words.excluded); await b.save(a, t.drop(n)); await b.save(a, play(o, "PO-08", "PO-06", "ORD-08")); await yes(`${k} 뺀 주문은 다음 발주로`, c => b.place(c, a, n, k, n.supplier)); await yes(`${k} 뺀 주문의 취소`, play(n, "CAN-02", "ORD-05")); }
+    { // 첫 보내기의 제외는 보내기와 한 transaction이어도 받고, 그 뒤 다시 보내도 받는다.
+      const [o, n] = await pair(k), go: Run = async c => { await play(n, "제외")(c); await play(o, "PO-03")(c); }; await b.save(a, play(o, "PO-01")); await needed(`${k} 첫 보내기와 제외를 한 번에`, go, stopRule("WHEN again AND", "WHEN"), words.excluded); await b.save(a, go); await b.save(a, play(o, "PO-07:post_failed")); await needed(`${k} 첫 보내기에서 제외한 뒤 다시 보냄`, play(o, "PO-08"), stopRule(" AND NOT public.so_line_left_out(l.seller_id,l.id)", ""), words.excluded); await b.save(a, play(o, "PO-08", "PO-06", "ORD-08")); await yes(`${k} 제외한 주문의 빼기`, t.drop(n)); }
+    { const o = await make(k, ...first, "PO-06"); await b.save(a, play(o, "ORD-08")); await b.save(a, play(o, "PO-12")); await b.save(a, play(o, "제외")); await needed(`${k} 이미 보낸 주문을 제외한 재알림`, play(o, "PO-14"), stopRule(" AND NOT sent.yes THEN '제외'", " THEN '제외'"), words.excluded); }
+  }
+  { // 전달함(TRN-PO-17)은 막지 않는다. 까닭을 모르는 실패에서는 줄을 먼저 끝낼 수 없어, 막으면 이미 전한 파일을 기록할 길이 없다. 확실한 실패에서는 줄을 끝낸 뒤 기록한다(DB.md §30.8).
+    for (const [reason, dropped] of [["post_failed", ok], ["delivery_unknown", refused(words.leave)]] as const) {
+      const m2 = await handoffBatch(db, 2, { bare: true, reason }), [goes, left] = m2.items as [Item, Item]; await tx(app, m2, async () => { await lock(app, m2); await insert(app, "po_exclusions", { seller_id: m2.seller, batch_id: m2.batch, order_item_id: left.item, line_id: left.line, reason: "재조회 실패", checked_at: new Date() }); }); await tx(app, m2, () => download(app, m2));
+      const hand = async () => { const ev = id(), when = new Date(), attempt = await insert(app, "delivery_attempts", { seller_id: m2.seller, batch_id: m2.batch, channel: "manual", confirmation_kind: "seller_mark", confirmed_by: m2.user, confirmed_at: when, handoff_file_id: (await current(app, m2)).id, mark_event_id: ev }), when2 = when.toISOString(); await step(app, m2.seller, "PO-17", m2.batch, { owner: m2.user, at: when2, eventId: ev, set: { delivered_at: when2, delivery_evidence_event_id: ev, delivery_attempt_id: attempt } }); await step(app, m2.seller, "ORD-08", goes.run, { at: when2 }); };
+      const tried = async (run: () => Promise<unknown>) => { await app.query("BEGIN"); try { await templateContext(app, m2); await lock(app, m2); await run(); await flush(app); return ok; } catch (x) { return said(x as never); } finally { await app.query("ROLLBACK"); } };
+      assert.equal(await tried(() => release(app, m2, left)), dropped, `${reason}: 줄 끝내기`); assert.equal(await tried(hand), ok, `${reason}: 줄이 남은 전달함`); if (dropped === ok) assert.equal(await tried(async () => { await release(app, m2, left); await hand(); }), ok, "줄을 끝내고 전달함"); } }
+  { // 까닭을 모르는 전달실패에 받은 파일과 취소가 겹치면 "이미 전했어요"와 고객 철회만 남는다(DB.md §30.2). 까닭을 알면 "아직 안 전했어요"도 된다.
+    for (const [reason, not] of [["delivery_unknown", refused(words.hold)], ["post_failed", ok]] as const) {
+      const q = await handoffBatch(db, 2, { bare: true, reason }), hit = q.items[0]!; await tx(app, q, () => download(app, q)); const c = await tx(app, q, () => detect(app, q, hit.item));
+      const tried = async (run: () => Promise<unknown>) => { await app.query("BEGIN"); try { await templateContext(app, q); await run(); await flush(app); return ok; } catch (x) { return said(x as never); } finally { await app.query("ROLLBACK"); } };
+      assert.equal(await tried(() => notYet(app, q)), not, `${reason}: 아직 안 전했어요`); assert.equal(await tried(async () => { await lock(app, q); await step(app, q.seller, "PO-08", q.batch); }), refused("받은 파일을 전했는지 답하기 전에는 다시 보낼 수 없음"), `${reason}: 다시 보내기`);
+      assert.equal(await tried(() => mark(app, q)), ok, `${reason}: 이미 전했어요`); const at2 = new Date().toISOString(); assert.equal(await tried(() => step(app, q.seller, "CAN-17", c, { at: at2, set: { closed_at: at2 } })), ok, `${reason}: 고객 철회`); } }
+  process.stdout.write("통과 SR06 보류됐거나 연결되지 않았거나 보내지 않고 중단된 주문, 다시 보내기 전에 제외한 주문이 남은 발주서는 보내지 못하고 오류에 상품주문 ID가 있음, 줄을 끝내면 나머지를 보냄, 보낸 뒤 취소된 주문의 재알림은 저장\n");
 
   // SR07: 확인된 결과 뒤의 정상 경로를 실제로 저장한다(SCN-CAN-43).
   for (const k of external) for (const [label, before, after, claim, state] of [["받음", ["PO-06", "ORD-08"], ["ORD-12", k === "manual" ? "CAN-23" : "CAN-03"], k === "manual" ? "판매자전달대기" : "출고확인중", "출고중지요청"], ["받고 이미 취소 완료", ["PO-06", "ORD-08"], ["확인", "ORD-12", k === "manual" ? "CAN-23" : "CAN-20"], k === "manual" ? "판매자전달대기" : "출고확인중", "출고중지요청"], ["받지 않음", ["PO-07:post_failed"], ["ORD-05", "CAN-02", "빼기"], "판매처처리가능", "발주보류"], ["받지 않고 이미 취소 완료", ["PO-07:manual_handoff"], ["확인", "ORD-05", "CAN-01", "ORD-07", "빼기"], "취소완료", "이행중단"]] as [string, string[], string[], string, string][]) {

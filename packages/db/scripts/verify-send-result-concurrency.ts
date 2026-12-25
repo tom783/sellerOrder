@@ -10,6 +10,8 @@ try {
   await e.migrate(); const db = await e.client(), one = await e.client("sellerorder_app"), two = await e.client("sellerorder_app");
   await db.query("BEGIN"); const a = await fixture(db); await db.query("COMMIT"); const b = bench(db, one); await b.load(); const t = sender(db, b, a), { play } = t;
   const pid = async (c: C) => (await c.query("SELECT pg_backend_pid() p")).rows[0].p as number, p1 = await pid(one), p2 = await pid(two);
+  // 두 세션이 어긋나면 열린 transaction이 뒤의 ALTER를 막아 시험이 끝나지 않는다. 기다림은 20초까지만 둔다.
+  for (const c of [db, one, two]) await c.query("SET lock_timeout='20s'");
   type Iso = "READ COMMITTED" | "REPEATABLE READ"; const isos: Iso[] = ["READ COMMITTED", "REPEATABLE READ"], ok = "저장됨", serial = "40001 could not serialize access due to concurrent update";
   /** first가 쓰고 commit하지 않은 동안 second가 쓴다. first가 쓰는 순간 거부되면 되돌리고 second만 남는다. 기다리지 않고 끝나면 실패한다. */
   async function race(iso: Iso, first: Run, second: Run): Promise<[string, string]> {
@@ -34,6 +36,8 @@ try {
     { name: "보내기 시작 ↔ 취소를 판매처에서 처리(CAN-02·ORD-05·빼기)", base: review, send: ["PO-04"], other: handed, want: [[ok, cancel], [ok, ok]] },
     { name: "보내기 시작 ↔ 취소 완료(ORD-05·CAN-01·ORD-07·빼기)", base: review, send: ["PO-04"], other: whole, want: [[ok, hold], [ok, ok]] },
     { name: "다시 보내기 시작 ↔ 취소를 판매처에서 처리", base: [...sent, "PO-07:post_failed"], send: ["PO-08"], other: handed, want: [[ok, cancel], [ok, ok]] },
+    { name: "보내기 시작 ↔ 보류하고 취소 완료, 줄은 남김", base: review, send: ["PO-04"], other: o => locked(o, play(o, "확인", "ORD-05", "CAN-01", "ORD-07")), want: [[ok, hold], [ok, refused(words.stopped)]] },
+    { name: "다시 보내기 시작 ↔ 제외(줄은 남김)", base: [...sent, "PO-07:post_failed"], send: ["PO-08"], other: o => locked(o, t.exclude(o)), want: [[ok, ok], [ok, refused(words.excluded)]] },
     { name: "보냄 ↔ 보류", base: sent, send: ["PO-06", "ORD-08"], other: t.hold, want: [[ok, gone], [hold, ok]] },
     { name: "보냄 ↔ CAN-02", base: sent, send: ["PO-06", "ORD-08"], other: o => play(o, "CAN-02"), want: [[ok, refused(words.sent)], [cancel, ok]] },
     { name: "보냄 ↔ CAN-01", base: sent, send: ["PO-06", "ORD-08"], other: o => play(o, "확인", "CAN-01"), want: [[ok, refused("R51 유효 이행 종결/취소완료 원 사건·시각 불완전")], [cancel, ok]] },

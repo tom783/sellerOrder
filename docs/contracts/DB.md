@@ -5436,7 +5436,7 @@ RLS를 받지 않는 superuser로 직접 넣으면 두 경우에 이름이 남�
 | --- | --- |
 | 판 | 판매자에게 내려준 발주 파일 하나. `batch_handoff_files` 한 행 |
 | 현재 판 | 대체되지 않은 판. 발주서마다 0개 또는 1개 |
-| 남은 발주 줄 | 그 차수의 `po_lines` 가운데 `ended_at`이 NULL이고 확정할 때 제외되지 않은 줄. 양식 snapshot이 있으면 `batch_template_line_snapshots`에 없는 줄이 제외된 줄이다. 없으면 `line_id`가 그 줄인 `po_exclusions` 행 가운데 `override_by IS NULL OR reason='양식 필수 칸 비어 있음'`인 것이 있는 줄이 제외된 줄이다(`so_create_batch_template_snapshot`과 같은 조건). 같은 상품주문의 다른 줄에 붙은 제외는 보지 않는다. 그래서 옛 제외가 남은 채 같은 차수로 돌아온 주문은 남은 줄이다(T277-205, §16.2). 판매자가 되살린 줄은 `po_exclusions`에 행이 있어도 제외가 아니다. 확정한 뒤 `po_exclusions`를 더하거나 고치는 것은 자체 출고 차수에서만 DB가 막는다(§24.4). 외부 차수에서는 앱이 하지 않는다 |
+| 남은 발주 줄 | 그 차수의 `po_lines` 가운데 `ended_at`이 NULL이고 확정할 때 제외되지 않은 줄. 양식 snapshot이 있으면 `batch_template_line_snapshots`에 없는 줄이 제외된 줄이다. 없으면 `line_id`가 그 줄인 `po_exclusions` 행 가운데 `override_by IS NULL OR reason='양식 필수 칸 비어 있음'`인 것이 있는 줄이 제외된 줄이다(`so_create_batch_template_snapshot`과 같은 조건). 같은 상품주문의 다른 줄에 붙은 제외는 보지 않는다. 그래서 옛 제외가 남은 채 같은 차수로 돌아온 주문은 남은 줄이다(T277-205, §16.2). 판매자가 되살린 줄은 `po_exclusions`에 행이 있어도 제외가 아니다. 확정한 뒤 `po_exclusions`를 더하거나 고치는 것은 자체 출고 차수에서만 DB가 막는다(§24.4). 외부 차수는 처음 보내기 전의 재확인에서만 제외로 남긴다. **보내기를 한 번이라도 시작한 차수의 재확인에서 빠지는 주문은 제외만 적지 않고 줄을 끝낸다**(§30.8). 제외만 적고 다시 보내면 DB가 거부한다(§30.4) |
 | 빠진 주문 | 직전 판에는 들었고 남은 발주 줄에는 없는 상품주문 |
 
 ### 23.2 새 표와 열
@@ -7219,7 +7219,7 @@ AND EXISTS (
 | 대체 공급처를 골랐고 그 공급처가 바꾸기 전 상품의 공급처와 다름 | 둔다 |
 | 그 밖의 교환 재발송 | 둔다. 원래 공급처가 다시 보낸다 |
 
-- **재확인에서 주문을 뺄 때는 반드시 제외 기록(`po_exclusions`)을 남긴다.** 남기지 않으면 보내지 않은 주문이 옮겨지지 않는다. `전송전확인`이나 `검토대기`에서 기록 없이 줄만 끝내면 DB는 보내기 전에 빠진 것인지 알 수 없어, 그 차수가 `전송전확인`이거나 나간 뒤에는 "둠"으로 본다. 취소로 뺀 것은 TRN-ORD-05 사건이 근거다.
+- **처음 보내기 전의 재확인에서 주문을 뺄 때는 반드시 제외 기록(`po_exclusions`)을 남긴다.** 보내기를 시작한 뒤의 제외는 근거가 되지 않으므로, 실패한 차수를 다시 보낼 때 빠지는 주문은 줄을 끝낸다(§30.8). 처음 보내기 전에 남기지 않으면 보내지 않은 주문이 옮겨지지 않는다. `전송전확인`이나 `검토대기`에서 기록 없이 줄만 끝내면 DB는 보내기 전에 빠진 것인지 알 수 없어, 그 차수가 `전송전확인`이거나 나간 뒤에는 "둠"으로 본다. 취소로 뺀 것은 TRN-ORD-05 사건이 근거다.
 - **이 migration 전에 끝난 줄은 적힌 `ended_at`을 믿는다.** 그때는 이른 시각을 거부하는 규칙(§24.12)이 없었다. 보내기를 시작한 뒤 끝내면서 그 전 시각을 적은 옛 줄이 있으면 이미 빠진 줄로 보인다. 줄을 끝내는 제품 코드가 아직 없어 그런 줄은 없어야 한다.
 - **`so_order_left_sent`의 거짓은 "옮겨도 됨"의 허락이 아니다.** 다른 판매자의 이행과 판매자 설정(`app.seller_id`)이 없는 세션에도 거짓이 나온다. 마지막 판정은 commit 때의 DB 검사다.
 
@@ -8307,7 +8307,9 @@ down은 새 전이의 사건이 하나라도 있거나 2회차가 하나라도 �
 
 처음 보내기와 다시 보내기가 같다. 교환이 끝난 재발송 건의 이행도 같다. 취소를 진행하는 전이는 그 상품주문의 **모든** 이행을 보므로, 재발송을 보내는 중이면 취소도 그 결과를 기다린다. 보류는 그 이행만 본다.
 
-**막지 않는 것:** 전송 직전 재확인에서 뺀 주문(그 차수로 나가지 않는다), 상품이 연결되지 않은 주문, 앞의 전달로 이미 `발주전송됨`인 주문, TRN-ORD-18로 `발주대기`에 돌아온 주문의 옛 줄, 자체 출고(보내는 중이 없다).
+**보낼 수 없는 주문을 실은 채 보내기를 시작하지도 못한다.** 보류됐거나 연결되지 않은 주문, 보내지 않고 취소가 끝난 주문, 다시 보내기 전에 제외한 주문의 줄이 남은 차수다(§30.4).
+
+**막지 않는 것:** 처음 보내기 전의 재확인에서 뺀 주문(그 차수로 나가지 않는다), 상품이 연결되지 않은 주문, 앞의 전달로 이미 `발주전송됨`인 주문, TRN-ORD-18로 `발주대기`에 돌아온 주문의 옛 줄, 자체 출고(보내는 중이 없다).
 
 **TRN-CAN-01·02가 보는 이행**은 지금 살아 있는 이행이고, 없으면 마지막에 끝난 이행이다. 그래서 발송으로 끝나 `ended_at`까지 찬 주문도 보낸 주문으로 거부한다. 재발송만 이행중단으로 끝난 주문은 지난다(T277-253이 정한다).
 
@@ -8325,6 +8327,7 @@ down은 새 전이의 사건이 하나라도 있거나 2회차가 하나라도 �
 
 - **서버는 받았는지 모르는 채 TRN-PO-07을 적지 않는다.** 까닭이 없거나 셋이 아닌 `전달실패`는 정상 서버가 만들지 않는 모습이고, DB는 결과를 기다리는 것으로 본다.
 - 받은 차수(`전달됨`)인데 이행이 아직 `발주대기`인 주문도 결과를 기다리는 것으로 본다. TRN-ORD-08을 적으면 풀린다.
+- **까닭을 모르는 `전달실패`에 받은 파일과 취소까지 겹치면** 남는 길은 둘이다. "이미 전했어요"(TRN-PO-17)와 고객 철회(TRN-CAN-17, 판매처의 거부 확정 32 포함)다. "아직 안 전했어요"(TRN-PO-33·34)는 취소를 진행하고 줄을 끝내는데, 앞 시도를 받았는지 몰라 둘 다 거부된다. 다시 보내기(TRN-PO-08)도 묻는 중에는 거부된다. 까닭 셋 가운데 하나를 적으면 생기지 않는다.
 - **한계:** 모르는 실패를 적고 다시 보내다 확실히 실패하면 앞 시도까지 받지 않은 것으로 읽힌다. 첫 줄의 의무를 지키면 생기지 않는다.
 
 **TRN-CAN-46은 사건으로 남기지 않고 계산한다.** 상태가 바뀌지 않고, 감지한 때는 `claims.observed_at`과 `created_at`에 있다. 사건으로 남기면 클레임의 판만 올라 다른 저장과 부딪히는 일(`40001`)이 는다. "보내는 중에 온 취소"는 취소가 `감지됨`이고 그 주문의 끝나지 않은 줄에서 아래 함수가 참인 것이다.
@@ -8377,18 +8380,33 @@ down은 새 전이의 사건이 하나라도 있거나 2회차가 하나라도 �
 
 **받은 파일에 든 주문을 다시 보내다 실패하면** 확실한 실패여도 묻는 중으로 돌아간다(§23.5, TRN-CAN-31). 그때의 취소 진행과 TRN-ORD-05는 전부터 있던 검사가 commit 때 거부한다.
 
-**보내기 시작(R403).** `발주보류`나 `매칭필요`인 주문의 줄이 남은 차수는 TRN-PO-03·04·08·14로 `전송중`이 되지 못한다. 글은 "보류됐거나 연결되지 않은 주문이 남은 발주서는 보낼 수 없음"이고 `DETAIL`이 `order_item_id=<UUID>`다. 개인정보는 없다. 보류와 보내기를 두 transaction으로 나눠도 같다. 그 줄을 끝내면 나머지를 보낼 수 있고, 줄을 끝내는 것과 보내기를 한 transaction에 넣어도 된다. 재확인에서 뺀 줄은 보지 않는다.
+**보내기 시작(R403, R413).** 아래 주문의 끝나지 않은 줄이 있는 차수는 TRN-PO-03·04·08·14로 `전송중`이 되지 못한다.
+
+| 남은 주문 | 거부 글(모두 23514) |
+| --- | --- |
+| `발주보류`·`매칭필요`·`신규` | "보류됐거나 연결되지 않은 주문이 남은 발주서는 보낼 수 없음" |
+| `이행중단`, 이행중단 뒤 가린 주문(TRN-ORD-33). 그 줄이 생긴 뒤에 `발주전송됨`이 된 적이 없을 때만 | "보내지 않고 이행이 중단된 주문이 남은 발주서는 보낼 수 없음" |
+| 보내기를 시작한 적이 있는 차수에서 그 뒤에 제외한 주문. 그 줄이 생긴 뒤에 `발주전송됨`이 된 적이 없을 때만 | "제외한 주문의 줄을 끝내기 전에는 발주서를 다시 보낼 수 없음" |
+
+`DETAIL`은 `order_item_id=<UUID>`이고 걸린 주문이 여럿이면 UUID가 가장 앞선 하나다. 개인정보는 없다. 보류와 보내기를 두 transaction으로 나눠도 같다. 그 줄을 끝내면 나머지를 보낼 수 있고, 줄을 끝내는 것과 보내기를 한 transaction에 넣어도 된다.
+
+- **"그 줄이 생긴 뒤"를 보는 까닭:** 앞 발주서로 나갔다가 품절로 돌아와(TRN-ORD-16·18) 다음 발주서에 실린 주문은 `발주전송됨` 사건이 있어도 이 발주서로는 나가지 않았다.
+- **보낸 뒤 취소가 끝난 주문이 든 발주서의 재알림(TRN-PO-14)과 이미 보낸 주문을 제외한 재알림은 저장된다.** 가린 뒤에도 같다.
+- **처음 보내기의 제외는 보내기 시작과 한 transaction이어도 받는다.** 제외한 줄은 보내는 목록에 없으므로 보류됐거나 취소가 끝났어도 보지 않는다. 그 뒤 다시 보낼 때도 같다.
+- **다시 보내기 전의 제외를 막는 까닭:** 그 제외는 이미 시작한 보내기의 근거가 되지 않는다. 그대로 보내면 주문은 `발주대기`인데 빼기, TRN-ORD-05, 취소 진행이 모두 거부되어 영영 빠지지 못한다. 판매자가 되살린 제외는 보지 않는다.
 
 **이미 `감지됨`인 취소가 든 발주서의 보내기 시작은 받는다.** 감지와 보내기 시작이 겹친 것과 저장된 모습이 같아 가를 수 없고, 받은 뒤에는 §30.1이 지킨다. 전송 직전 재확인에서 빼는 것은 서버의 몫이다(BR-005).
 
 ### 30.5 두 세션과 잠금
 
-새 검사는 상품주문 → 차수(UUID 순) 차례로 직접 `FOR UPDATE`로 잠근 뒤에 읽는다. 다른 trigger가 먼저 잠갔는지, 이름이 앞서는지에 기대지 않는다. 짝 20개를 먼저 저장하는 쪽과 격리 수준을 바꿔 80번 돌렸다. 어긋난 모습과 40P01은 0건이다. 표는 READ COMMITTED이고, REPEATABLE READ의 나중 쪽은 40001이다.
+새 검사는 상품주문 → 차수(UUID 순) 차례로 직접 `FOR UPDATE`로 잠근 뒤에 읽는다. 다른 trigger가 먼저 잠갔는지, 이름이 앞서는지에 기대지 않는다. 짝 22개를 먼저 저장하는 쪽과 격리 수준을 바꿔 88번 돌렸다. 어긋난 모습과 40P01은 0건이다. 표는 READ COMMITTED이고, REPEATABLE READ의 나중 쪽은 40001이다.
 
 | 짝 | 보내는 쪽이 먼저 | 보내는 쪽이 나중 |
 | --- | --- | --- |
 | 보내기 시작 ↔ 보류만(TRN-ORD-05) | 보류가 23514 | 보내기 시작이 23514 |
 | 보내기 시작 ↔ 보류하고 빼기, 빼기, 취소 진행과 빼기 | 뒤가 23514 | 둘 다 저장. 남은 주문만 나간다 |
+| 보내기 시작 ↔ 보류하고 취소 완료, 줄은 남김 | 취소 쪽이 23514 | 보내기 시작이 23514 |
+| 다시 보내기 시작(TRN-PO-08) ↔ 제외, 줄은 남김 | 둘 다 저장. 제외는 근거가 되지 않는다 | 보내기 시작이 23514 |
 | 보내기 시작 ↔ 취소 감지 | 둘 다 저장. 결과를 기다린다 | 둘 다 저장. 결과를 기다린다 |
 | 보냄(TRN-PO-06·ORD-08) ↔ 보류, TRN-CAN-01·02 | 뒤가 23514 | 뒤 쪽이 먼저면 23514, 보냄은 저장 |
 | 보냄 ↔ TRN-CAN-03, 빼기 | 둘 다 저장 | 먼저 온 진행이 23514, 보냄은 저장 |
@@ -8425,13 +8443,15 @@ WHERE p.seller_id = :seller AND p.id = :batch AND p.state IN ('전송중','사�
 
 ### 30.7 이미 있는 자료
 
-migration은 있던 행을 고치지 않고 어긋난 행이 있어도 지나간다. 그런 행의 결과 기록과 그 뒤 저장도 막지 않는다. 다만 넷째 줄의 차수는 그 줄을 끝낼 때까지 보내지 못한다. 보내는 서버가 없어 0건으로 보지만 운영 DB를 본 것은 아니다. **적용하기 전에 아래 조회를 `sellerorder_owner`로 돌린다. 0건이 아니면 적용을 멈추고 오너에게 묻는다.**
+migration은 있던 행을 고치지 않고 어긋난 행이 있어도 지나간다. 그런 행의 결과 기록과 그 뒤 저장도 막지 않는다. 다만 "줄이 남아 보내지 못함"과 "보내지 않고 이행이 중단됐는데 줄이 남음"의 차수는 그 줄을 끝낼 때까지 보내지 못한다. 보내는 서버가 없어 0건으로 보지만 운영 DB를 본 것은 아니다. **적용하기 전에 아래 조회를 `sellerorder_owner`로 돌린다. 0건이 아니면 적용을 멈추고 오너에게 묻는다.**
 
 <!-- sql:find-send-mismatch -->
 ```sql
 WITH line AS (
  SELECT l.seller_id, l.order_item_id, l.batch_id, l.fulfillment_id, f.state AS run_state, p.state AS batch_state, p.delivered_at,
-  p.state IN ('전송중','사람확인대기','판매자발송대기','방확인대기') AS sending
+  p.state IN ('전송중','사람확인대기','판매자발송대기','방확인대기') AS sending,
+  (f.state = '이행중단' OR f.state = '수취인가림' AND f.stopped_at IS NOT NULL) AND NOT EXISTS (SELECT 1 FROM state_events e
+   WHERE e.seller_id = l.seller_id AND e.fulfillment_id = l.fulfillment_id AND e.to_state = '발주전송됨' AND e.recorded_at > l.created_at) AS stopped
  FROM po_lines l
  JOIN purchase_orders p ON p.seller_id = l.seller_id AND p.id = l.batch_id AND p.channel_snapshot <> 'self'
  JOIN fulfillment_runs f ON f.seller_id = l.seller_id AND f.id = l.fulfillment_id
@@ -8439,18 +8459,25 @@ WITH line AS (
 )
 SELECT x.why, x.seller_id, x.order_item_id, x.batch_id FROM (
  SELECT '보내는 중인데 보류됐거나 연결되지 않음' AS why, seller_id, order_item_id, batch_id FROM line
- WHERE sending AND run_state IN ('발주보류','매칭필요')
+ WHERE sending AND run_state IN ('신규','발주보류','매칭필요')
+ UNION ALL
+ SELECT CASE WHEN sending THEN '보내는 중인데 이행이 중단됨' ELSE '보내지 않고 이행이 중단됐는데 줄이 남음' END, seller_id, order_item_id, batch_id FROM line
+ WHERE stopped
+ UNION ALL
+ SELECT '보내기가 실패한 까닭을 모름', n.seller_id, n.order_item_id, n.batch_id FROM line n
+ WHERE n.batch_state = '전달실패' AND coalesce((SELECT (e.transition_id = 'TRN-PO-07' AND e.reason_code IN ('manual_handoff','post_failed','link_inactive')) IS NOT TRUE FROM state_events e
+  WHERE e.seller_id = n.seller_id AND e.batch_id = n.batch_id AND e.to_state = '전달실패' AND e.from_state <> '전달실패' ORDER BY e.aggregate_version DESC LIMIT 1), true)
  UNION ALL
  SELECT '보내는 중인데 취소를 진행함', n.seller_id, n.order_item_id, n.batch_id FROM line n
  WHERE n.sending AND n.delivered_at IS NULL AND n.run_state = '발주대기'
   AND EXISTS (SELECT 1 FROM claims c WHERE c.seller_id = n.seller_id AND c.order_item_id = n.order_item_id AND c.kind = 'cancel' AND c.closed_at IS NULL AND c.cancel_state <> '감지됨')
  UNION ALL
  SELECT '받은 차수인데 이행은 보내기 전', n.seller_id, n.order_item_id, n.batch_id FROM line n
- WHERE NOT n.sending AND n.delivered_at IS NOT NULL AND n.run_state IN ('발주대기','발주보류','매칭필요')
+ WHERE NOT n.sending AND n.delivered_at IS NOT NULL AND n.run_state IN ('신규','발주대기','발주보류','매칭필요')
   AND NOT EXISTS (SELECT 1 FROM state_events e WHERE e.seller_id = n.seller_id AND e.fulfillment_id = n.fulfillment_id AND e.transition_id = 'TRN-ORD-18')
  UNION ALL
  SELECT '보류됐거나 연결되지 않았는데 줄이 남아 보내지 못함', seller_id, order_item_id, batch_id FROM line
- WHERE batch_state IN ('차수열림','전송전확인','검토대기','전달실패') AND delivered_at IS NULL AND run_state IN ('발주보류','매칭필요')
+ WHERE batch_state IN ('차수열림','전송전확인','검토대기','전달실패') AND delivered_at IS NULL AND run_state IN ('신규','발주보류','매칭필요')
  UNION ALL
  SELECT '보낸 뒤인데 발주 전 취소로 처리함', c.seller_id, c.order_item_id, NULL::uuid FROM claims c
  CROSS JOIN LATERAL (SELECT f.state, f.dispatched_confirmed_at FROM fulfillment_runs f WHERE f.seller_id = c.seller_id AND f.order_item_id = c.order_item_id
@@ -8460,18 +8487,40 @@ SELECT x.why, x.seller_id, x.order_item_id, x.batch_id FROM (
  UNION ALL
  SELECT '이미 나갔을 수 있는 차수에서 빠짐', f.seller_id, f.order_item_id, NULL::uuid FROM fulfillment_runs f
  WHERE f.state IN ('발주대기','발주보류','매칭필요') AND so_run_left_sent(f.seller_id, f.id)
+ UNION ALL
+ SELECT '이미 나갔을 수 있는 차수에서 빠진 채 이행이 중단됨', l.seller_id, l.order_item_id, l.batch_id FROM fulfillment_runs f
+ JOIN po_lines l ON l.seller_id = f.seller_id AND l.fulfillment_id = f.id AND l.ended_at IS NOT NULL
+ JOIN purchase_orders p ON p.seller_id = l.seller_id AND p.id = l.batch_id AND p.channel_snapshot <> 'self'
+ WHERE (f.state = '이행중단' OR f.state = '수취인가림' AND f.stopped_at IS NOT NULL) AND NOT so_line_left_out(l.seller_id, l.id)
+  AND NOT EXISTS (SELECT 1 FROM state_events e WHERE e.seller_id = l.seller_id AND e.fulfillment_id = f.id AND e.to_state = '발주전송됨' AND e.recorded_at > l.created_at)
+  AND so_batch_maybe_sent(l.seller_id, l.batch_id, l.order_item_id, greatest(l.ended_at, (SELECT max(e.recorded_at) FROM state_events e
+   WHERE e.seller_id = l.seller_id AND e.fulfillment_id = f.id AND e.occurred_at = l.ended_at)))
 ) x ORDER BY 1, 2, 3, 4
 ```
 
-셋째 줄은 TRN-PO-06과 TRN-ORD-08을 나눠 저장하는 짧은 동안의 정상 자료도 나온다. 마지막 줄은 다음 발주로 한 번 더 나갈 수 있는 주문이다. 공급처에 물어 받았는지 확인하기 전에는 보내지 않는다.
+조회가 찾는 것은 열 가지다. 정상 자료가 나올 수 있는 것도 있다.
+
+| 까닭 | 읽는 법 |
+| --- | --- |
+| 보내는 중인데 보류됐거나 연결되지 않음, 보내는 중인데 이행이 중단됨, 보내는 중인데 취소를 진행함 | 공급처가 받을 수 있다. 결과를 알기 전에는 줄을 끝내지 않는다 |
+| 보내지 않고 이행이 중단됐는데 줄이 남음, 보류됐거나 연결되지 않았는데 줄이 남아 보내지 못함 | 보내기 전이면 줄을 끝낸다. 이미 받은 차수면 취소가 끝난 주문이 나갔을 수 있으니 공급처에 묻는다 |
+| 보내기가 실패한 까닭을 모름 | §30.2. 받았는지 확인하고 다시 보내거나 결과를 적는다 |
+| 받은 차수인데 이행은 보내기 전 | TRN-PO-06과 TRN-ORD-08을 나눠 저장하는 짧은 동안의 정상 자료도 나온다. 확정한 뒤 제외한 주문을 남긴 채 전달함을 적은 것도 여기 나온다(§30.8) |
+| 보낸 뒤인데 발주 전 취소로 처리함 | §29.1 |
+| 이미 나갔을 수 있는 차수에서 빠짐, 이미 나갔을 수 있는 차수에서 빠진 채 이행이 중단됨 | 앞의 것은 다음 발주로 한 번 더 나갈 수 있고, 뒤의 것은 취소가 끝났는데 공급처가 보낼 수 있다. 공급처에 물어 받았는지 확인하기 전에는 보내지 않는다. 줄을 끝낸 시각을 틀리게 적은 자료는 정상이어도 나올 수 있다 |
+
+TRN-CAN-02만 쓰고 이행을 `발주대기`로 둔 주문은 찾지 않는다(§30.9).
 
 ### 30.8 서버가 지킬 것
 
 - (T277-218) 취소를 저장할 때 그 주문이 보내는 중이면 클레임만 저장한다. TRN-ORD-05나 취소 진행을 함께 넣으면 수집 transaction 전체가 실패한다.
 - (보내기 서버) 결과를 적은 뒤 그 발주서의 `감지됨`인 취소를 다시 읽어 잇는다. 보냈으면 TRN-PO-06 → TRN-ORD-08 → TRN-CAN-03·20·23, 확실히 실패했으면 TRN-PO-07 → TRN-ORD-05 → 줄 끝내기 → TRN-CAN-01·02다. 받은 파일이 있으면 묻는 중으로 둔다.
 - (보내기 서버) 받았는지 모르면 TRN-PO-07을 적지 않는다. 확실한 실패에는 까닭 셋 가운데 하나를 적는다.
-- (보내기 서버) 보내기 전에 보류됐거나 연결이 풀린 주문의 줄을 끝낸다. 거부되면 `DETAIL`의 상품주문을 다시 읽는다.
+- (보내기 서버) 보내기 전에 보류됐거나 연결이 풀렸거나 취소가 끝난 주문의 줄을 끝낸다. 거부되면 `DETAIL`의 상품주문을 다시 읽는다.
+- (보내기 서버) **확정한 뒤 재확인에서 빠지는 주문은 줄을 끝낸 뒤 보낸다.** 제외 기록만 남기는 것은 처음 보내기까지다. 실패한 차수를 다시 보내거나(TRN-PO-08) 전달함을 적기(TRN-PO-17) 전에 줄 끝내기와 배정 해제를 함께 쓴다.
+- (보내기 서버) 전달함(TRN-PO-17)에서는 DB가 이것을 막지 않는다. 까닭을 모르는 실패에서는 줄을 먼저 끝낼 수 없어서, 막으면 판매자가 이미 전한 파일을 기록할 길이 없다. 그래서 줄을 남긴 채 적으면 그 주문은 보내지도 빼지도 못한다. 확실한 실패에서는 줄을 끝낸 뒤 적으면 된다. 이미 그렇게 저장된 것은 §30.7의 "받은 차수인데 이행은 보내기 전"이 찾는다.
 - `recorded_at`과 `created_at`은 적지 않는다.
+- (T277-242) `발송처리완료`인데 줄이 남은 차수의 보내기 시작도 막는다. 발송 뒤 가린 주문도 같다. `so_send_start_guard`의 `이행중단` 줄에 그 상태를 더하고, 그 줄이 생긴 뒤 `발주전송됨`이 된 주문은 지금처럼 받는다. 지금은 둘 다 저장된다.
 - (T277-242) TRN-ORD-51도 보내기의 결과가 나온 뒤에만 쓴다. `fulfillment_runs`의 `zz_send_result` 조건에 그 상태 변화를 더하면 같은 판정이 쓰인다. 거부 글은 그 카드가 정한다.
 - (T277-253) 재발송의 TRN-ORD-05는 이미 같은 trigger가 막는다. 받은 파일에 든 재발송(TRN-RET-26)은 그 카드가 정한다. 원 이행이 발송으로 끝나고 재발송만 이행중단인 주문의 TRN-CAN-01은 지금처럼 저장된다(§29.13).
 
@@ -8491,10 +8540,12 @@ down은 자료를 보지 않고 되돌린다. 이 판은 거부만 늘렸으므�
 
 | 시험 | 보는 것 |
 | --- | --- |
-| `verify-send-result.ts` (SR01~09) | 조합 565칸, 조건을 하나씩 뺀 변이, 쓰는 차례와 당기기, 돌아가는 길, 보내기 시작, 결과 뒤의 정상 경로, 전에 저장된 자료, 할 일 |
+| `verify-send-result.ts` (SR01~09) | 조합 565칸, 조건을 하나씩 뺀 변이, 쓰는 차례와 당기기, 돌아가는 길, 보내기 시작(R403·R413), 결과 뒤의 정상 경로, 전에 저장된 자료, 할 일 |
 | `verify-send-result-concurrency.ts` (SC01~03) | 두 세션, 잠금과 이름 순서의 변이 |
 | `verify-send-result-upgrade.ts` (SU01~04, `db:verify:migrations`) | 어긋난 자료가 있는 적용, 함수의 권한과 본문, 되돌리기 |
 | `verify-cancel-close*.ts` | §29의 표에서 바뀐 칸, 회차의 직접 잠금, 하루 규칙의 글 |
 
 - **상품 하나의 주문 1,500건을 옮기는 저장**(`node scripts/measure-supplier-switch.ts 1500 5 1500 지금`): `COMMIT` 한 문장의 중앙값 2.54초(2.46~2.93, 5번). 직전 판은 2.85초였고 기준은 5초다. 다른 프로그램이 함께 돌던 부하 16~22에서 쟀다. 줄을 끝낼 때마다 도는 새 trigger는 시간이 긴 함수 열두 개에 들지 않는다.
+- **R413을 고친 뒤 다시 잰 것:** 부하가 24에서 10으로 내려가는 동안 세 번(5번씩) 재서 `COMMIT` 중앙값이 5.11초, 4.48초, 3.10초였다. 첫 번은 기준 5초를 넘었다. 고친 것은 보내기 시작의 trigger뿐이고 이 저장은 그 trigger를 지나지 않으므로, 차이는 함께 돌던 다른 프로그램의 부하로 본다.
+- **주문 1,500건을 실은 차수의 보내기 시작**(각 5번, 부하 10~20): 시작 문장의 중앙값은 TRN-PO-03이 0.33초(고치기 전 0.34초), TRN-PO-08이 0.43초(고치기 전 0.34초), 1,500건 모두 전에 제외한 TRN-PO-08이 0.46초다. `COMMIT`은 모두 0.01초 안이다. 보내는 목록은 한 번만 읽는다.
 - **새 검사의 실행 계획**: 상품주문·차수·이행·발주 줄·배정·클레임을 2만 건씩, 사건을 6만 건 쌓고 `auto_explain`으로 함수 안의 문장까지 봤다. 쌓은 표는 모두 색인을 탔다. 통째로 훑은 표는 이 자료에서 빈 `po_exclusions`·`asset_order_items`·`batch_handoff_files`·`batch_template_line_snapshots`뿐이다. 가장 오래 걸린 문장이 6.5ms다. 새 색인은 없다.
