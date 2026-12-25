@@ -22,6 +22,8 @@ export const statusCopy = {
   columns: ["상품", "판매 옵션 수", "파는 판매처", "최근 30일 판매 금액", "취소·반품 건수"],
   lastCollected: "마지막 수집", stopped: "수집이 멈췄어요", neverCollected: "아직 한 번도 가져오지 못했어요", noConnections: "연결된 판매처가 없어요",
   connectionsUnread: "판매처 상태를 확인하지 못했어요", salesUnread: "판매 현황을 확인하지 못했어요",
+  /** 기획 답 R431. 상품을 일부만 읽음, 파는 판매처가 없다고 확인됨(열 이름이 있는 표와 없는 줄). */
+  salesPartial: "상품을 다 확인하지 못했어요", noChannels: "없음", noChannelsNamed: "파는 판매처 없음",
   /** 모르는 값. 0으로 적지 않는다. */
   unknown: "정보 없음", someUnknown: (count: number) => `미확인 ${number(count)}건 제외`,
 };

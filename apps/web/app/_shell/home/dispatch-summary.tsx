@@ -70,7 +70,7 @@ export function DispatchSummary({ unread = null }: { /** 발주를 하나도 확
   return <Frame time={stale ? undefined : dayTime(data.asOf)}>
     {missing && <p className="dispatch-missing" role="status">{whole ? "고른 발주서가 발주 요약에 없어요" : "확인한 발주에는 고른 발주서가 없어요"}</p>}
     <h2 className="dispatch-title">{title(data, stale || check === "failed")}</h2>
-    {stale && <div className="dispatch-stale" role="alert"><p>{plainTime(data.asOf)}에 확인한 내용이에요</p><DispatchRecheck error={error} onRetry={home.retry} /></div>}
+    {stale && <div className="dispatch-stale"><p role="alert">{plainTime(data.asOf)}에 확인한 내용이에요</p><DispatchRecheck error={error} onRetry={home.retry} /></div>}
     {live && check && <DispatchPartial />}
     <Groups data={data} />
     {live?.hasMore && <button type="button" className="dispatch-more" onClick={loadMore} disabled={pageStatus.loading}>발주 더 보기</button>}

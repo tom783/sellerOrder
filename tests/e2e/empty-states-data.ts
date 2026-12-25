@@ -20,7 +20,7 @@ export function salesRows(size = 50): SalesRow[] {
     return { productId: products[index]?.id ?? `product-${index + 1}`, productName: names[index] ?? `합성 상품 ${index + 1}`, coverage: "complete", revenue, workSortRevenue: revenue, lastCheckedAt: now, salesOptionCount: 2, salesChannels: [{ salesSourceId: "source-1", name: "토스쇼핑" }] };
   });
 }
-export type QuietScene = ListScene & { sales: SalesRow[] | "fail"; /** 한 쪽에 담는 상품 수 */ salesSize: number; count: S["HomePendingDispatchSummary"]; sent: Batch[]; auto: Batch[]; summary: "ok" | "fail" | "offline"; /** part는 보낸 발주 세 장만 주고 다음 쪽에서 실패한다. */ dispatch: "ok" | "fail" | "part"; shops: S["Connection"][] | "fail" };
+export type QuietScene = ListScene & { sales: SalesRow[] | "fail"; /** 한 쪽에 담는 상품 수 */ salesSize: number; /** 판매 현황의 둘째 쪽부터 읽지 못한다(fail). 만료되거나(expired) 자기 자신을 다음 쪽이라고 한다(loop). */ salesPart?: "fail" | "expired" | "loop"; count: S["HomePendingDispatchSummary"]; sent: Batch[]; auto: Batch[]; summary: "ok" | "fail" | "offline"; /** part는 보낸 발주 세 장만 주고 다음 쪽에서 실패한다. loop는 다음 쪽이 자기 자신을 다음 쪽이라고 한다. */ dispatch: "ok" | "fail" | "part" | "loop"; shops: S["Connection"][] | "fail" };
 /** 할 일이 0건인 날(2026-12-24 목 14:20). 돌려준 장면을 고치면 다음 요청부터 바뀐다. items와 unrelated를 넣으면 할 일이 있는 날이다. */
 export async function quietApi(page: Page, patch: Partial<QuietScene> = {}) {
   const scene = Object.assign(await listApi(page, { items: [], unrelated: [0, 0], automatic: 50, ...patch }), { sales: salesRows(), salesSize: 100, count: quietCounts, sent: sentBatches, auto: automatic, summary: "ok", dispatch: "ok",
@@ -37,7 +37,13 @@ export async function quietApi(page: Page, patch: Partial<QuietScene> = {}) {
   });
   await page.route("**/v1/home/dispatches?*", route => scene.dispatch === "fail" || scene.dispatch === "part" && route.request().url().includes("cursor=") ? route.fulfill({ status: 503, json: problem("TEMPORARILY_UNAVAILABLE", 503, true) })
     : scene.items.length || scene.partial ? route.fallback()
-      : route.fulfill({ json: { ...scene.dispatch === "part" ? { items: scene.sent.slice(0, 3), nextCursor: "rest", hasMore: true } : { items: [...scene.sent, ...scene.auto], nextCursor: null, hasMore: false }, asOf: now, snapshot: scene.snapshot, coverage: scene.count.state === "known" ? "complete" : "partial", pendingDispatch: scene.count } }));
+      : route.fulfill({ json: { ...scene.dispatch === "part" || scene.dispatch === "loop" ? { items: route.request().url().includes("cursor=") ? scene.sent.slice(3, 5) : scene.sent.slice(0, 3), nextCursor: "rest", hasMore: true } : { items: [...scene.sent, ...scene.auto], nextCursor: null, hasMore: false }, asOf: now, snapshot: scene.snapshot, coverage: scene.count.state === "known" ? "complete" : "partial", pendingDispatch: scene.count } }));
+  // 쌓는 폭에서 고른 칸의 목록. 0건이거나 다 확인하지 못한 날에는 이 칸에 넣을 할 일이 없다.
+  await page.route("**/v1/home/tasks?*", route => {
+    const params = new URL(route.request().url()).searchParams, filter = params.get("filter");
+    if (params.get("view") === "rows" || params.get("scope") !== "all" || !filter || scene.items.length && !scene.partial) return route.fallback();
+    return route.fulfill({ json: { items: [], nextCursor: null, hasMore: false, asOf: now, snapshot: params.get("homeSnapshot")!, filter: filter as "urgent" | "remaining_todos", scope: "all", category: null, coverage: scene.partial ? "partial" : "complete", total: scene.partial ? { value: null, state: "uncollected", asOf: null, stale: true } : known(0) } satisfies S["HomeTaskPage"] });
+  });
   // 보낼 발주 칸의 목록. 0건인 날에는 담을 상품이 없다.
   await page.route("**/v1/products?*", route => {
     const checked = scene.count.state === "known", url = new URL(route.request().url());
@@ -48,11 +54,12 @@ export async function quietApi(page: Page, patch: Partial<QuietScene> = {}) {
   await page.route("**/v1/home/product-sales?*", route => {
     const params = new URL(route.request().url()).searchParams, start = Number(params.get("cursor") ?? 0), end = start + scene.salesSize;
     asked.sales.push(params);
-    if (scene.sales === "fail") return route.fulfill({ status: 503, json: problem("TEMPORARILY_UNAVAILABLE", 503, true) });
+    if (start && scene.salesPart === "expired") return route.fulfill({ status: 410, json: problem("CURSOR_EXPIRED", 410) });
+    if (scene.sales === "fail" || start && scene.salesPart === "fail") return route.fulfill({ status: 503, json: problem("TEMPORARILY_UNAVAILABLE", 503, true) });
     const all = scene.sales, sum = (pick: (row: SalesRow) => number) => all.reduce((total, row) => total + pick(row), 0), period = products[0]!.revenue.period;
     return route.fulfill({ json: { snapshot: "synthetic-sales", asOf: now, scope: "visible_products", period, sort: "work_priority", workSort: { sort: "work_priority", period }, productCount: known(all.length), coverage: "complete",
       totals: { ...products[0]!.revenue, asOf: now, unknownAmountCount: 0, missingCostSaleCount: 0, salesAmount: { currency: "KRW", amount: sum(row => row.revenue?.salesAmount?.amount ?? 0) }, cancelCount: sum(row => row.revenue?.cancelCount ?? 0), returnCount: sum(row => row.revenue?.returnCount ?? 0) },
-      items: all.slice(start, end), hasMore: end < all.length, nextCursor: end < all.length ? String(end) : null } satisfies S["HomeProductSalesPage"] });
+      items: all.slice(start, end), hasMore: end < all.length, nextCursor: end < all.length ? String(start && scene.salesPart === "loop" ? start : end) : null } satisfies S["HomeProductSalesPage"] });
   });
   await page.route("**/v1/dashboard?*", route => { asked.dashboard++; return scene.shops === "fail" ? route.fulfill({ status: 503, json: problem("TEMPORARILY_UNAVAILABLE", 503, true) }) : route.fulfill({ json: { ...dashboard, connections: scene.shops } }); });
   return { scene, asked };

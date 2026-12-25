@@ -215,8 +215,7 @@ for (const [state, taskCheckState, text] of [["확인 중", "checking", "보낼 
   // 확인 중이면 오른쪽도 읽는 중이고, 확인하지 못했으면 발주 요약을 숨긴다(R385).
   if (taskCheckState === "checking") { await expect(detail).toHaveAttribute("aria-busy", "true"); await expect(detail.locator(".dispatch-skeleton")).toBeVisible(); }
   else await expect(detail).toHaveCount(0);
-  // 오른쪽에는 이번에 읽은 판매처 상태와 판매 현황이 오므로 발주를 말하는 자리만 본다.
-  await expect(page.locator(taskCheckState === "checking" ? ".work-surface" : ".work-list")).not.toContainText(/없습니다|(?<!알 수 )없어요|0장|0건/);
+  await expect(page.locator(".work-surface")).not.toContainText(/없습니다|(?<!알 수 )없어요|0장(?!수)|0건/); // "취소·반품 0" 뒤에 "장수 사과"가 이어진다.
   if (taskCheckState === "failed") await expect(page.getByRole("region", { name: "판매처 상태" })).toBeVisible();
   await searchInput(page).fill("사과"); await searchInput(page).press("Enter");
   await expect(middle).toContainText("확인한 할 일에는 “사과”에 맞는 상품이 없어요");

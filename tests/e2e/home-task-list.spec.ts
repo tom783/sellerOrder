@@ -307,7 +307,7 @@ test.describe("목록 기준의 만료", () => {
     expect([asked.summary, asked.rows.length]).toEqual([2, 2]);
     await expect(list(page)).not.toContainText("처음부터 다시 확인합니다");
     for (const count of [3, 4]) {
-      await failed.getByRole("button", { name: "다시 확인하기", exact: true }).click();
+      await list(page).getByRole("button", { name: "다시 확인하기", exact: true }).click();
       await expect.poll(() => asked.summary).toBe(count); await expect(failed).toBeVisible(); await settled(page);
       expect([asked.summary, asked.rows.length]).toEqual([count, count]);
     }
@@ -320,7 +320,7 @@ test.describe("목록 기준의 만료", () => {
     const failed = page.getByRole("region", { name: "상품 목록", exact: true }).getByRole("alert");
     await expect(failed.getByRole("heading")).toHaveText("보낼 발주를 확인하지 못했어요"); await settled(page);
     expect(scene.asked.summary).toBe(2); expect(scene.asked.dispatches).toBeLessThanOrEqual(2);
-    await failed.getByRole("button", { name: "다시 확인하기", exact: true }).click();
+    await page.locator(".dispatch-unchecked").getByRole("button", { name: "다시 확인하기", exact: true }).click();
     await expect.poll(() => scene.asked.summary).toBe(3); await settled(page); expect(scene.asked.summary).toBe(3);
   });
 

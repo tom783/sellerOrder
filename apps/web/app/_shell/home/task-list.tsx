@@ -58,6 +58,8 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
   const [kept, setKept] = useState<{ place: string; page: RowPage; summary: HomeSummary } | null>(null);
   if (live && summary && (kept?.page !== live || kept.place !== place)) setKept({ place, page: live, summary });
   const failed = home.state.status === "error" || read.state.status === "error" || Boolean(answer && !matched);
+  // 한 번 확인하지 못했으면 새 답이 올 때까지 앞의 줄과 앞의 0건을 되살리지 않는다.
+  if (failed && kept) setKept(null);
   const data = live ?? (!failed && kept?.place === place ? kept.page : null);
   const old = read.state.status === "error" && read.state.error.code === unsupportedServer;
   // 보이는 순서대로 둔다. 저절로 여는 첫 줄이 화면의 첫 줄과 같아야 한다.
@@ -83,12 +85,13 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
   // 목록이 앞의 기준이면 그 기준의 요약으로 본다.
   const basis = summary ?? (data && kept?.page === data ? kept.summary : null);
   // 할 일을 다 읽었어도 보낼 발주를 확인하지 못했으면 보일 줄이 없을 때 할 일이 없다고 하지 않는다.
-  const unsure = !any && !query && basis !== null && basis.pendingDispatch.state !== "known";
+  const unsure = !any && basis !== null && basis.pendingDispatch.state !== "known";
   const partial = data !== null && (data.coverage !== "complete" || data.unsupported || unsure) && !checking;
   // 할 일이 정말 0건인가. 검색 결과가 없거나 고른 칸만 빈 것은 할 일이 없는 것이 아니다(R393).
   const zero = basis !== null && !data?.unsupported && basis.pendingDispatch.state === "known" && basis.urgent.value === 0 && basis.remainingTodos.value === 0;
   // 이번에 확인한 할 일이 하나도 없다. 다른 칸이나 검색어에 가려진 할 일이 있을 수 있으면 하나도 없다고 하지 않는다.
   const blankPage = partial && data.coverage !== "complete" && !any && !data.hasMore && !unrelated && !homeFilter && !query && !data.unsupported && !data.dispatchFold?.foldedBatchCount && !basis?.pendingDispatch.pendingBatchCount;
+  if (blankPage && !live) setKept(null);
   const listed = failed && !old || blankPage ? "unread" : zero ? "empty" : old ? "old" : any || query ? "nothing" : checking ? "checking" : partial ? "nothing" : "none";
   useEffect(() => {
     if (!settled) { if (!data) suggest({ kind: "reading" }, null); return; }

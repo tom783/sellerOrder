@@ -7,6 +7,8 @@ import { timeMissing, timeMissingRow } from "./task-kind-data.ts";
 import { problem } from "./fixtures.ts";
 
 const list = (page: Page) => page.getByRole("region", { name: "할 일 표시줄", exact: true });
+/** 메뉴와 요약 띠를 뺀 화면 전체. 없다는 말이 다른 자리에 남지 않았는지는 여기서 본다. */
+const surface = (page: Page) => page.locator(".work-surface");
 const right = (page: Page) => page.locator(".work-content");
 const shops = (page: Page) => page.getByRole("region", { name: "판매처 상태", exact: true });
 const sales = (page: Page) => page.getByRole("region", { name: "상품별 판매 현황", exact: true });
@@ -15,7 +17,7 @@ const title = (page: Page, name: string) => list(page).getByRole("heading", { le
 const box = async (page: Page, selector: string) => (await page.locator(selector).boundingBox())!;
 const phone = { width: 390, height: 844 };
 /** 없다거나 다 끝났다고 읽히는 말. */
-const nothing = /할 일이 없어요|없습니다|정상 자동 처리|저절로 나가요|0건|0장/;
+const nothing = /(할 일이|발주가) 없어요|없습니다|정상 자동 처리|저절로 나가요|(?<!\d)0건|(?<!\d)0장/;
 const unknownDispatch = "발주가 나갔는지도 지금은 알 수 없어요. 두 번 나가지 않게 다시 확인한 뒤 보내 주세요";
 
 test.describe("할 일 0건", () => {
@@ -108,7 +110,7 @@ test.describe("확인 중과 확인 못 함", () => {
     const { scene } = await quietApi(page, { partial: true, check: "checking" }); await page.goto("/");
     await expect(title(page, "할 일을 확인하고 있어요")).toBeVisible();
     await expect(list(page).locator(".task-skeleton > div")).toHaveCount(8); await expect(right(page).locator(".home-status-skeleton > div")).toHaveCount(4);
-    await expect(right(page)).toHaveText(""); await expect(list(page)).not.toContainText(nothing);
+    await expect(right(page)).toHaveText(""); await expect(surface(page)).not.toContainText(nothing);
     await page.setViewportSize(phone); await expect(page.locator(".work-area")).toBeHidden();
     // 확인이 끝나 0건이면 그때 말한다.
     scene.partial = false; scene.check = "complete"; await page.reload(); await expect(title(page, "지금 할 일이 없어요")).toBeVisible();
@@ -120,7 +122,7 @@ test.describe("확인 중과 확인 못 함", () => {
     for (const break_ of [() => { scene.summary = "fail"; }, () => { scene.summary = "ok"; scene.status = 503; }, () => { scene.status = undefined; scene.partial = true; scene.items = []; }]) {
       break_(); await page.reload(); const alert = list(page).getByRole("alert");
       await expect(alert.getByRole("heading", { level: 2 })).toHaveText("할 일을 확인하지 못했어요");
-      await expect(list(page).locator(".task-row, .dispatch-sent, .task-skeleton")).toHaveCount(0); await expect(list(page)).not.toContainText(nothing);
+      await expect(list(page).locator(".task-row, .dispatch-sent, .task-skeleton")).toHaveCount(0); await expect(surface(page)).not.toContainText(nothing);
       await expect(shops(page)).toContainText("토스쇼핑연결됨마지막 수집 오늘 14:15");
       // 서버의 순서는 할 일이 있는 상품이 앞이라 이때는 "많은 순"이라고 적지 않는다.
       await expect(sales(page).locator("header p")).toHaveText(viewport.width > 960 ? "50개 상품" : "최근 30일 판매 금액 · 50개 상품");
@@ -171,7 +173,9 @@ test.describe("확인 중과 확인 못 함", () => {
   test("고른 칸에 확인한 줄이 없으면 없다고도 하나도 확인하지 못했다고도 하지 않는다", async ({ page }) => {
     await quietApi(page, { items: [lowStockRow], partial: true }); await page.goto("/?homeFilter=urgent");
     await expect(title(page, "할 일을 다 확인하지 못했어요")).toBeVisible(); await expect(list(page)).toContainText("오늘 14:20에 확인");
-    await expect(list(page)).not.toContainText(nothing); await expect(right(page)).toBeEmpty();
+    await expect(surface(page)).not.toContainText(nothing); await expect(right(page)).toBeEmpty();
+    // 상세가 아래에 쌓이는 폭에서는 고른 칸의 목록도 같은 말을 한다.
+    for (const width of [768, 390]) { await page.setViewportSize({ width, height: 844 }); await expect(right(page)).toContainText("먼저 확인할 일 확인하지 못함"); await expect(surface(page)).not.toContainText(nothing); }
   });
 });
 
@@ -181,11 +185,15 @@ test("할 일을 읽었어도 보낼 발주를 확인하지 못해 그 칸을 �
   await expect(page.locator(".metric-unknown")).toHaveCount(1); await expect(page.locator(".metric-value")).toHaveText(["0", "0", "0"]);
   await expect(page.locator(".dispatch-unchecked")).toContainText("보낼 발주를 확인하지 못했어요");
   await expect(shops(page)).toBeVisible(); await expect(sales(page).locator("header p")).toHaveText("50개 상품");
-  await page.setViewportSize(phone); await expect(page.locator(".home-status")).toHaveCount(0);
-  // 발주를 모르면 다른 칸에서도 할 일이 없다고 하지 않는다.
-  for (const name of ["전체 할 일", "먼저 확인할 일"]) {
-    await cell(page, name).click(); await expect(title(page, "할 일을 다 확인하지 못했어요")).toBeVisible(); await expect(list(page).getByRole("button", { name: "다시 확인하기", exact: true })).toBeVisible();
-    await expect(list(page)).not.toContainText(nothing); await expect(page.locator(".home-status")).toHaveCount(0);
+  // 발주를 모르면 어느 폭의 어느 칸에서도 할 일이 없다고 하지 않는다. 쌓는 폭에서는 고른 칸의 목록이 아래에 하나 더 있다.
+  for (const width of [1440, 768, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const name of ["전체 할 일", "먼저 확인할 일", "남은 할 일"]) {
+      await cell(page, name).click(); await expect(title(page, "할 일을 다 확인하지 못했어요")).toBeVisible(); await expect(list(page).getByRole("button", { name: "다시 확인하기", exact: true })).toBeVisible();
+      if (width < 960 && name !== "전체 할 일") await expect(right(page).getByRole("heading", { level: 2 })).toHaveText(`${name} 확인하지 못함`);
+      await expect(surface(page)).not.toContainText(nothing); await expect(page.locator(".home-status")).toHaveCount(0);
+    }
+    await cell(page, "보낼 발주").click(); await expect(page.locator(".dispatch-unchecked")).toBeVisible(); await expect(surface(page)).not.toContainText(nothing); await expect(page.locator(".home-status")).toHaveCount(width < 960 ? 0 : 1);
   }
   await expect(page.locator(".metric-grid")).not.toContainText("지금 할 일 없음");
   // 이미 열어 둔 발주 요약을 다시 확인하지 못한 때는 그 요약을 남긴다(782:7323).
@@ -226,14 +234,14 @@ test.describe("상품별 판매 현황", () => {
     await expect(sales(page).locator("tbody tr")).toHaveCount(50); await expect(total).toHaveText("100");
     // 뒤쪽을 읽지 못하면 읽은 만큼 더한 값을 합계로 적지 않는다.
     await page.route("**/v1/home/product-sales?*cursor=40*", route => route.fulfill({ status: 503, json: {} })); await page.reload();
-    await expect(sales(page).getByRole("alert")).toBeVisible(); await expect(sales(page).locator("tbody tr")).toHaveCount(40); await expect(total).toHaveText("정보 없음");
+    await expect(sales(page).locator(".sales-partial")).toBeVisible(); await expect(sales(page).locator("tbody tr")).toHaveCount(40); await expect(total).toHaveText("정보 없음");
     await page.unroute("**/v1/home/product-sales?*cursor=40*");
     const [first, second, third, ...rest] = salesRows(); const bare = { ...second!, salesOptionCount: undefined, salesChannels: undefined };
     scene.sales = [{ ...first!, salesOptionCount: null, salesChannels: null }, bare, { ...third!, coverage: "uncollected", revenue: null, salesChannels: [] }, ...rest]; await page.reload();
     await expect(sales(page).locator("tbody tr")).toHaveCount(50); await expect(total).toHaveText("정보 없음");
     await expect(sales(page).locator("tbody tr").nth(0)).toHaveText("횡성 한우 국거리 300g정보 없음정보 없음3,222,000원3");
     await expect(sales(page).locator("tbody tr").nth(1)).toHaveText("제주 은갈치 손질 4토막정보 없음정보 없음3,162,000원0");
-    await expect(sales(page).locator("tbody tr").nth(2)).toHaveText("강릉 초당두부 500g 4팩2정보 없음정보 없음");
+    await expect(sales(page).locator("tbody tr").nth(2)).toHaveText("강릉 초당두부 500g 4팩2없음정보 없음정보 없음");
   });
 
   test("휴대폰은 여섯 개와 합계를 먼저 보이고 나머지를 그 자리에서 펴고 접는다", async ({ page }) => {

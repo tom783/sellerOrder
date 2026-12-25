@@ -51,8 +51,8 @@ export function DispatchList(props: ProductIndexProps) {
       <div className="index-search">{props.search}</div>
       {!failed && props.notice && <p className="dispatch-index-note" role="status">{props.notice}</p>}
       <div className="product-results" ref={scroll} tabIndex={0} aria-label="상품 목록 스크롤" onScroll={() => { if (scroll.current && visible) positions.current.set(query, scroll.current.scrollTop); }}>
-        {failed && <div className="dispatch-unchecked" role="alert"><h2>{offline ? "인터넷에 연결되지 않아 보낼 발주를 확인하지 못했어요" : "보낼 발주를 확인하지 못했어요"}</h2>
-          <p><span>발주가 나갔는지도 지금은 알 수 없어요. </span><span>두 번 나가지 않게 다시 확인한 뒤 보내 주세요</span></p>
+        {failed && <div className="dispatch-unchecked"><div role="alert"><h2>{offline ? "인터넷에 연결되지 않아 보낼 발주를 확인하지 못했어요" : "보낼 발주를 확인하지 못했어요"}</h2>
+          <p><span>발주가 나갔는지도 지금은 알 수 없어요. </span><span>두 번 나가지 않게 다시 확인한 뒤 보내 주세요</span></p></div>
           <DispatchRecheck error={home.state.status === "error" ? home.state.error : undefined} onRetry={home.retry} /></div>}
         {partial && <DispatchPartial heading asOf={home.state.status === "ready" ? home.state.data.asOf : undefined} />}
         {unmatched && <SearchEmpty incomplete={partial || check !== null} />}

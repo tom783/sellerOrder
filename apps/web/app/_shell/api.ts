@@ -76,6 +76,8 @@ export function headerMetrics(data?: HeaderDashboard) {
 export class ReadFailure extends Error {
   readonly retryable: boolean;
   readonly retryAfterSeconds: number;
+  /** 답을 받은 때(performance.now). 기다리라는 시간을 자리가 다시 열려도 이어서 센다. */
+  readonly at = performance.now();
   readonly restartList: boolean;
   readonly code?: string;
   constructor(message: string, retryable: boolean, retryAfterSeconds = 0, restartList = false, code?: string) {

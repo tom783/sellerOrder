@@ -1,6 +1,6 @@
 "use client";
 import "./all-clear.css";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { homeDispatchPageSchema, sameHomeSnapshot, samePendingDispatch, type HomeSummary } from "../home-api.ts";
 import { usePagedRead } from "../use-paged-read.ts";
 import { useWorkData } from "../work-data.tsx";
@@ -9,6 +9,7 @@ import type { DispatchPage } from "./dispatch-state.tsx";
 import { bySent } from "./dispatch-summary.tsx";
 import { dayOf, dayTime } from "./dispatch-time.ts";
 import { noTasks } from "./empty-copy.ts";
+import { useAllPages } from "./use-all-pages.ts";
 
 /** 오늘 보낸 발주 기록에 보이는 줄 수(SCR-01). */
 const recordRows = 6;
@@ -27,23 +28,21 @@ export function AllClear({ summary, children }: { summary: HomeSummary; children
   const promise = automatic > 0 && count.unknownRouteBatchCount === 0;
   const read = usePagedRead(promise || sentOrders !== 0 ? `/v1/home/dispatches?${new URLSearchParams({ homeSnapshot: snapshot })}` : null, homeDispatchPageSchema,
     (a, b) => sameHomeSnapshot(a, b) && samePendingDispatch(a.pendingDispatch, b.pendingDispatch), home.expire);
-  const { state, loadMore, pageStatus } = read, page = state.status === "ready" ? state.data : null;
+  const { state, pageStatus } = read, page = state.status === "ready" ? state.data : null;
   const matches = page !== null && sameHomeSnapshot(page, summary) && samePendingDispatch(page.pendingDispatch, count);
-  // 보낸 시각의 순서와 남은 장 수는 끝까지 읽어야 안다. 따라간 cursor가 다시 오면 멈춘다.
-  const [followed, setFollowed] = useState<string[]>([]);
-  if (!page && followed.length > 0) setFollowed([]);
-  const cursor = matches && page.hasMore && !pageStatus.loading && !pageStatus.error ? page.nextCursor : null, repeated = cursor !== null && followed.includes(cursor);
-  useEffect(() => { if (cursor !== null && !repeated) { setFollowed(cursors => [...cursors, cursor]); void loadMore(); } }, [cursor, repeated, loadMore]);
+  // 보낸 시각의 순서와 남은 장 수는 끝까지 읽어야 안다.
+  const repeated = useAllPages(matches ? page : null, read);
   const done = matches && !page.hasMore ? page : null;
-  // 다시 읽는 동안에는 보던 기록을 둔다.
+  // 다시 읽는 동안에는 보던 기록을 둔다. 한 번 읽지 못했으면 새로 읽을 때까지 앞의 기록을 되살리지 않고, 날이 바뀌었으면 어제 보낸 기록을 오늘 것으로 보이지 않는다.
   const [kept, setKept] = useState<DispatchPage | null>(null);
   if (done && kept !== done) setKept(done);
   const failed = state.status === "error" || page !== null && !matches || matches && page.hasMore && (pageStatus.error !== undefined || repeated);
+  if (failed && kept) setKept(null);
   // 끝까지 읽지 못했어도 읽은 줄은 보인다. 다른 기준의 줄은 섞지 않는다.
-  const data = done ?? (failed ? matches ? page : null : kept), sentRows = data?.items.filter(row => row.group === "sent_today") ?? [];
+  const data = done ?? (failed ? matches ? page : null : kept?.pendingDispatch.date === count.date ? kept : null), sentRows = data?.items.filter(row => row.group === "sent_today") ?? [];
   // 보낸 주문이 있다는데 줄이 없으면 다 읽은 것이 아니다.
   const whole = !failed && data?.coverage === "complete" && !(sentOrders && !sentRows.length);
-  const recheck = (failed || data && !whole) && <div className="all-clear-recheck" role="status"><p>발주를 다 확인하지 못했어요</p>
+  const recheck = (failed || data && !whole) && <div className="all-clear-recheck"><p role="status">발주를 다 확인하지 못했어요</p>
     <DispatchRecheck error={state.status === "error" ? state.error : pageStatus.error} onRetry={home.retry} /></div>;
   return <div className="all-clear all-clear-done">
     <div role="status"><h2>{noTasks(null)}</h2></div>
