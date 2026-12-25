@@ -28094,7 +28094,7 @@ components:
                 properties:
                   path: {const: /claimId}
                   code: {enum: [FOLLOWUP_ALREADY_COMPLETED, FOLLOWUP_AUTO_CLOSED, STATE_NOT_ELIGIBLE]}
-      description: 할 일을 닫지 못한 사유 하나(T277-168). FOLLOWUP_ALREADY_COMPLETED는 이미 누른 할 일, FOLLOWUP_AUTO_CLOSED는 누르기 전에 저절로 닫힌 할 일(취소가 다시 왔거나 판매처에서 이미 발송됨), STATE_NOT_ELIGIBLE은 그 클레임으로 이 할 일이 열린 적이 없는 것이다. 화면은 홈을 다시 읽어 지금 할 일을 보인다. 세 사유의 문구는 기획에 없어 정하지 않는다. message에 받는 사람 정보를 넣지 않는다.
+      description: 할 일을 닫지 못한 사유 하나(T277-168). FOLLOWUP_ALREADY_COMPLETED는 이미 누른 할 일, FOLLOWUP_AUTO_CLOSED는 누르기 전에 저절로 닫힌 할 일(취소가 다시 왔거나 판매처에서 이미 발송됨), STATE_NOT_ELIGIBLE은 그 클레임으로 이 할 일이 열린 적이 없는 것이다. 화면은 홈을 다시 읽어 지금 할 일을 보인다. 세 사유의 문구(R418)는 T277-285가 더한다. message에 받는 사람 정보를 넣지 않는다.
     ClaimManualMessage:
       x-content-contract:
         cancellationFields: [store_name, order_number, product, quantity]
@@ -41432,16 +41432,17 @@ x-marketplace-dispatched-contract:
 
 x-claim-followup-contract:
   task: T277-168
-  planning: [SCN-CAN-29, SCN-CAN-44, SCN-CAN-45, SCN-RET-12, SCN-RET-13, TRN-CAN-07·18·19·24·27·30·33~37, TRN-RET-07·09·24·25·26, TRN-ORD-05·06·29·30·45, R263, R275, R282, R397, R398, R401, R410]
+  planning: [SCN-CAN-29, SCN-CAN-44, SCN-CAN-45, SCN-RET-12, SCN-RET-13, TRN-CAN-07·17~19·24·27·30·32~37, TRN-RET-07·09·24·25·26, TRN-ORD-05·06·08·18·29·30·45·53·54·56·57, TRN-PO-14·17, R263, R275, R282, R397, R398, R401, R410, R417, R419]
   scope: 공개 계약·생성 타입·계약 시험만. 서버·DB·화면 구현을 뜻하지 않는다.
   sameString: [HomeTaskDetail.claimTask, HomeTask.processingAction, Exception.kind, ClaimFollowupResult.taskKind]
   supplierStopped:
-    decision: R398
+    decision: [R398, R419]
     storedAs: 저장된 사건으로 정하고 새 열을 만들지 않는다. 클레임 상태만 보고 가리지 않는다. 판매자확인필요에는 TRN-CAN-06(전한 뒤 기한 지남)과 TRN-CAN-27(전하지 않고 기한 지남)이 섞여 있다.
     stoppedBy: [TRN-CAN-24, TRN-CAN-07]
     releasedBy: {exceptionKind: shipment_resume_notice, transition: TRN-EXC-02}
     rule: 그 상품주문의 취소들에 남은 stoppedBy 사건 가운데 마지막 것이, 그 상품주문을 대상으로 한 releasedBy 사건 가운데 마지막 것보다 뒤면 멈춘 상태다. releasedBy가 없으면 stoppedBy가 하나라도 있으면 멈춘 상태다.
-    withinRun: 지금 이행이 공급처에 전달된 뒤의 사건만 본다. 원래 주문의 중지는 교환 재발송 건에 이어지지 않는다.
+    withinRun: 멈춘 상태는 공급처에 전한 발주 줄마다 따로 본다(R419). 지금 끝나지 않은 발주 줄의 주문이 발주전송됨이 된 사건(그 이행의 마지막 TRN-ORD-08) 뒤의 사건만 본다. 원래 주문의 멈춤은 교환 재발송에, 앞 공급처의 멈춤은 대체 공급처(TRN-ORD-18)로 새로 전한 줄에 이어지지 않는다. 같은 줄을 다시 보낸 것(TRN-PO-14·17)은 새 줄이 아니므로 멈춤이 남는다.
+    withinRunEvents: {unit: 공급처에 전한 발주 줄, startsAfter: TRN-ORD-08, pick: last, sameRunOnly: true, notNewLine: [TRN-PO-14, TRN-PO-17]}
     notReleasedBy: [TRN-EXC-04, TRN-EXC-07, TRN-EXC-11, TRN-EXC-12]
   tasks:
   - kind: shipment_resume_notice
@@ -41455,16 +41456,19 @@ x-claim-followup-contract:
     maxOpenPerOrderItem: 1
     supplier: unregistered_only
     openWhen: supplierStopped
+    recancelEndedAtOnce: 새 취소가 감지됨에서 바로 철회(TRN-CAN-17)되거나 거부(TRN-CAN-32)되어도, 이미 전달된 발주 줄이고 멈춘 상태면 새 취소를 원인으로 연다. 이행은 발주전송됨 그대로다.
     opens:
+    - {transition: TRN-CAN-17, from: 감지됨, to: 고객철회됨, with: null, fulfillment: 발주전송됨 그대로}
     - {transition: TRN-CAN-18, from: 판매처처리가능, to: 고객철회됨, with: TRN-ORD-29}
     - {transition: TRN-CAN-19, from: 출고확인중, to: 고객철회됨, with: TRN-ORD-30}
     - {transition: TRN-CAN-30, from: 판매자확인필요, to: 고객철회됨, with: TRN-ORD-30}
+    - {transition: TRN-CAN-32, from: 감지됨, to: 취소거부됨, with: null, fulfillment: 발주전송됨 그대로}
     - {transition: TRN-CAN-33, from: 판매처처리가능, to: 취소거부됨, with: TRN-ORD-29}
     - {transition: TRN-CAN-34, from: 출고확인중, to: 취소거부됨, with: TRN-ORD-30}
     - {transition: TRN-CAN-35, from: 판매자전달대기, to: 취소거부됨, with: TRN-ORD-30}
     - {transition: TRN-CAN-36, from: 판매자확인필요, to: 취소거부됨, with: TRN-ORD-30}
     - {transition: TRN-CAN-37, from: 판매자전달대기, to: 고객철회됨, with: TRN-ORD-30}
-    neverOpens: [연결된 공급처, 자체 출고, 멈춘 상태가 아님, 판매처에서 이미 발송되어 끝난 주문(TRN-ORD-56·57), 발주하기 전 주문]
+    neverOpens: [연결된 공급처, 자체 출고, 멈춘 상태가 아님, 판매처에서 이미 발송되어 끝난 주문(TRN-ORD-56·57), 발주하기 전 주문, 공급처가 품절로 답한 주문]
     closes: {operation: markClaimResumeDelivered, button: 전달함}
     autoCloses:
     - {when: 같은 상품주문에 취소가 다시 옴, supplierStillStopped: true, basis: R398}
@@ -41526,7 +41530,7 @@ x-claim-followup-contract:
     - {claimStates: [고객철회됨, 취소거부됨], openTask: shipment_resume_notice, status: 200, fields: resumeFields}
     otherwise: 409
     readOnly: 클레임 상태, 할 일, 전달 기록을 바꾸지 않는다.
-    markDelivered: markClaimManualDelivered는 지금대로 판매자전달대기와 판매자회수안내대기에서만 받고 판매자확인필요에서는 409다. 기한이 지난 뒤 전달함을 받을지는 기획 답을 기다린다.
+    markDelivered: markClaimManualDelivered는 지금대로 판매자전달대기와 판매자회수안내대기에서만 받고 판매자확인필요에서는 409다. 기한이 지난 뒤 전달함을 받는 것(TRN-CAN-47, R416)은 T277-285가 더한다.
   writes:
     operations: [markClaimResumeDelivered, markClaimItemSentBack]
     body: 없음
@@ -41548,8 +41552,8 @@ x-claim-followup-contract:
   storage:
     ready: [exceptions, exception_targets, state_events, notifications]
     needed:
-    - {what: 홈 snapshot의 할 일 종류 목록에 두 값을 더함, where: read_snapshot_tasks_claim_task_check, owner: 새 카드}
-    - {what: 홈 snapshot에 받는 사람 정보를 가렸는지 고정함, where: read_snapshot_tasks, owner: 새 카드}
+    - {what: 홈 snapshot의 할 일 종류 목록에 두 값을 더함, where: 'read_snapshot_tasks_claim_task_check(PR #301)', owner: T277-286}
+    - {what: 홈 snapshot에 받는 사람 정보를 가렸는지 고정함, where: 'read_snapshot_tasks의 새 열과 CHECK·read_snapshot_task_facts_known(PR #301)·DB.md §30', owner: T277-286}
     - {what: 전달함 시각부터 확인 기한을 셈, where: so_confirmation_started_at·so_confirmation_wait_guard, owner: T277-266}
     - {what: 반품·교환의 철회 전이와 재발송의 멈춤·재개를 받음, where: 클레임과 이행의 상태 전이 함수, owner: T277-253}
 

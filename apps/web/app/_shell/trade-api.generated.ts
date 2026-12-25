@@ -1806,7 +1806,7 @@ export interface components {
              */
             completedAt: string;
         };
-        /** @description 할 일을 닫지 못한 사유 하나(T277-168). FOLLOWUP_ALREADY_COMPLETED는 이미 누른 할 일, FOLLOWUP_AUTO_CLOSED는 누르기 전에 저절로 닫힌 할 일(취소가 다시 왔거나 판매처에서 이미 발송됨), STATE_NOT_ELIGIBLE은 그 클레임으로 이 할 일이 열린 적이 없는 것이다. 화면은 홈을 다시 읽어 지금 할 일을 보인다. 세 사유의 문구는 기획에 없어 정하지 않는다. message에 받는 사람 정보를 넣지 않는다. */
+        /** @description 할 일을 닫지 못한 사유 하나(T277-168). FOLLOWUP_ALREADY_COMPLETED는 이미 누른 할 일, FOLLOWUP_AUTO_CLOSED는 누르기 전에 저절로 닫힌 할 일(취소가 다시 왔거나 판매처에서 이미 발송됨), STATE_NOT_ELIGIBLE은 그 클레임으로 이 할 일이 열린 적이 없는 것이다. 화면은 홈을 다시 읽어 지금 할 일을 보인다. 세 사유의 문구(R418)는 T277-285가 더한다. message에 받는 사람 정보를 넣지 않는다. */
         ClaimFollowupConflict: components["schemas"]["Problem"] & {
             /** @constant */
             status: 409;
