@@ -41,7 +41,7 @@ export const productDispatches = (index: number): ProductDispatches => {
     : [{ ...base, batchId: "jeju", supplierId: "supplier-jeju", supplierName: "제주예시농원", scheduledAt: dueToday, mode: "automatic", group: "automatic", orderCount: 3, quantity: 4 },
       { ...base, batchId: "sent-jeju", supplierId: "supplier-jeju", supplierName: "제주예시농원", scheduledAt: "2026-12-24T00:00:00Z", deliveredAt: "2026-12-24T00:00:00Z", group: "sent_today", orderCount: 3, quantity: 3 }] };
 };
-export type Scene = { counts: S["HomePendingDispatchSummary"]; rows: Row[]; products: typeof dispatchProducts; snapshot: string; product: (index: number) => ProductDispatches; dispatches?: "fail" | "wait"; list?: "fail"; home?: "fail" | "wait" | "offline"; check?: "checking" | "failed" | "complete"; listCoverage?: "partial" };
+export type Scene = { counts: S["HomePendingDispatchSummary"]; rows: Row[]; products: typeof dispatchProducts; snapshot: string; product: (index: number) => ProductDispatches; dispatches?: "fail" | "wait"; list?: "fail"; excluded?: S["HomeExcludedOrders"]; home?: "fail" | "wait" | "offline"; check?: "checking" | "failed" | "complete"; listCoverage?: "partial" };
 /** 시험이 도중에 바꿀 수 있는 장면. 홈 요약·상품·발주·상품별 발주가 같은 기준으로 응답한다. */
 export async function dispatchApi(page: Page, patch: Partial<Scene> = {}): Promise<Scene> {
   const scene: Scene = { counts, rows: allRows, products: dispatchProducts, snapshot: homeSummary.snapshot, product: productDispatches, ...patch };
@@ -61,7 +61,7 @@ export async function dispatchApi(page: Page, patch: Partial<Scene> = {}): Promi
   await page.route("**/v1/home/dispatches?*", route => {
     if (scene.dispatches === "wait") return;
     if (scene.dispatches === "fail") return route.fulfill({ status: 503, json: problem("TEMPORARILY_UNAVAILABLE", 503, true) });
-    return route.fulfill({ json: { items: scene.rows, nextCursor: null, hasMore: false, asOf, snapshot: scene.snapshot, coverage: coverage(), pendingDispatch: scene.counts } });
+    return route.fulfill({ json: { items: scene.rows, nextCursor: null, hasMore: false, asOf, snapshot: scene.snapshot, coverage: coverage(), pendingDispatch: scene.counts, excludedOrders: scene.excluded } });
   });
   await page.route("**/v1/products?*", route => {
     if (scene.list === "fail") return route.fulfill({ status: 503, json: problem("TEMPORARILY_UNAVAILABLE", 503, true) });

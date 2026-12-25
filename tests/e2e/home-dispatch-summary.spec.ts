@@ -42,6 +42,19 @@ test("보내기·빼기처럼 아직 할 수 없는 일은 버튼도 까닭도 �
   await expect(detail(page).getByRole("link")).toHaveText(["발주 요약 보기"]);
 });
 
+test("이번 발주에서 빠진 주문이 응답에 있어도 요약은 그대로 읽고 아직 그리지 않는다", async ({ page }) => {
+  const scene = await dispatchApi(page); await page.goto(path);
+  await expect(summary(page).getByRole("button", { name: /^여수예시수산/ })).toBeVisible();
+  const before = await summary(page).innerText();
+  const line = { displayName: "빠진 예시 상품", productId: null, reason: "mapping_required", orderCount: 2, taskState: "uncollected", taskId: null } as const;
+  for (const excluded of [{ state: "known", orderCount: 2, items: [line], omittedOrderCount: 0 }, { state: "uncollected", orderCount: null, items: null, omittedOrderCount: null }] as const) {
+    scene.excluded = excluded as unknown as typeof scene.excluded;
+    await page.goto(path);
+    await expect(summary(page).getByRole("button", { name: /^여수예시수산/ })).toBeVisible();
+    expect(await summary(page).innerText()).toBe(before);
+  }
+});
+
 test("발주서를 키보드로 펴고 접으며 편 동안에만 수량이 붙는다", async ({ page }) => {
   await dispatchApi(page); await page.goto(path);
   const button = summary(page).getByRole("button", { name: /^여수예시수산/ }), sheet = summary(page).locator(".dispatch-overdue");
