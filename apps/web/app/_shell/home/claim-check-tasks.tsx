@@ -7,7 +7,7 @@ import { whenLabel } from "./task-format.ts";
 import type { TaskBodyProps } from "./task-kinds.tsx";
 import { Sentences } from "./task-text.tsx";
 import { cancelDueRow, channelRow, claimDueRow, optionRow, orderRow, shipmentRow, supplierRows, taskRow, unknown } from "./task-values.ts";
-import { valueText } from "./use-checked-read.ts";
+import { valueText, type Value } from "./use-checked-read.ts";
 
 /** 취소 확인과 교환 확인 가운데 판매처나 공급처에서 직접 확인해야 하는 할 일의 상세(COPY, SERVICE_SPEC "할 일의 상세"). */
 const firstRows = ({ task, productId, product, single }: TaskBodyProps): TaskRow[] => [single && taskRow(task), optionRow(task, productId), channelRow(task, product), orderRow(task)];
@@ -48,6 +48,17 @@ export function CanceledShipment(props: TaskBodyProps) {
 }
 
 const claimSchema = z.object({ rawState: z.string().trim().min(1).nullable(), observedAt: z.iso.datetime() });
+/** 토스쇼핑의 상태 이름이다(R436). 지금 계약은 클레임의 판매처를 주지 않는다. 두 번째 판매처를 붙이기 전에 판매처를 가려야 한다. */
+const stateNames = new Map(Object.entries({
+  CLAIM_REQUESTED_CANCEL: "취소 요청", CLAIM_REJECTED_CANCEL: "취소 거절", CANCELED_PAYMENT: "결제 취소",
+  REQUESTED_EXCHANGE: "교환 접수", ONGOING_EXCHANGE: "교환 처리 중", COMPLETED_EXCHANGE: "교환 완료", CLAIM_REJECTED_EXCHANGE: "교환 거절",
+  REQUESTED_RETURN: "반품 접수", ONGOING_RETURN: "반품 처리 중", COMPLETED_RETURN: "반품 완료", CLAIM_REJECTED_RETURN: "반품 거절",
+  CLAIM_COLLECTING: "수거 중", CLAIM_COLLECTED: "수거 완료", CLAIM_DELIVERING: "재배송 중",
+  BEFORE_PAYMENT: "결제 대기", PAID: "결제 완료", PREPARING_PRODUCT: "상품 준비 중", DELIVERING: "배송 중", DELIVERED: "배송 완료", CONFIRMED_ORDER: "구매 확정",
+}));
+/** 판매처 상태. 이름을 정하지 않은 값은 원래 값을 보이지 않고, 상태를 읽은 적이 없으면 줄이 없다. */
+export const marketplaceStateRow = (claim: Value<z.infer<typeof claimSchema>>, now: number): TaskRow => (claim.status !== "ready" || claim.data.rawState !== null)
+  && ["판매처 상태", valueText(claim, data => `${stateNames.get(data.rawState!) ?? "처음 보는 상태"} · ${whenLabel(data.observedAt, now)}에 확인`)];
 /** 클레임 확인 필요. 교환은 재발송을 이미 보냈을 때 공급처에도 확인하게 한다. 재발송을 보내기 전의 글은 T277-257의 다음 PR이 만든다. */
 export function ClaimCheck(props: TaskBodyProps) {
   const { task, now, round } = props, exchange = task.badgeKind === "exchange_check", shipped = task.detail?.replacement === "shipped";
@@ -58,6 +69,6 @@ export function ClaimCheck(props: TaskBodyProps) {
       {exchange && shipped && <span className="task-value-line"><Sentences parts={["재발송을 이미 보냈어요.", "공급처에 직접 확인해 주세요"]} /></span>}
     </TaskReason>
     <TaskRows rows={[...firstRows(props), ...(exchange && shipped ? supplierRows(task) : []),
-      ["판매처 상태", valueText(claim, data => data.rawState && `${data.rawState} · ${whenLabel(data.observedAt, now)}에 확인`)], (exchange ? claimDueRow : cancelDueRow)("처리 기한", task, now)]} />
+      marketplaceStateRow(claim, now), (exchange ? claimDueRow : cancelDueRow)("처리 기한", task, now)]} />
   </>;
 }

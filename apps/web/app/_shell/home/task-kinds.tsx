@@ -56,11 +56,10 @@ const productRemoved: TaskKindView = { head: connectHead, Body: ConnectionCheck 
 const trackingCheck: TaskKindView = { Body: TrackingCheck };
 const trackingApplyCheck: TaskKindView = { Body: TrackingApplyCheck };
 const claimCheck: TaskKindView = { Body: ClaimCheck };
-/** 상품의 할 일. 제 종류(taskKind)만으로 가려진다. */
-const productViews: Record<string, TaskKindView> = {
-  inventory_low_stock: lowStock, inventory_reconfirmation: { Body: StockCheck }, inventory_discrepancy: { Body: StockDiscrepancy },
-  supply_product_reconfirmation: { Body: SupplyChanged }, supply_connection_removed: { Body: SupplyRemoved },
-};
+/** 재고의 할 일. 제 종류(taskKind)만으로 가려지고 값은 재고에서 읽는다. */
+const stockViews: Record<string, TaskKindView> = { inventory_low_stock: lowStock, inventory_reconfirmation: { Body: StockCheck }, inventory_discrepancy: { Body: StockDiscrepancy } };
+/** 거래처 상품의 할 일. 지금 서버는 종류만 주고 상세의 값(detail)은 주지 않는다. 그때는 모두 모른다고 적는 대신 바로가기가 있는 모습을 보인다. */
+const supplyViews: Record<string, TaskKindView> = { supply_product_reconfirmation: { Body: SupplyChanged }, supply_connection_removed: { Body: SupplyRemoved } };
 /** 취소 확인. 다시 보내 달라고 알리기와 모르는 종류는 아직 만들지 않은 종류다. */
 const cancelChecks: Partial<Record<ClaimTask, TaskKindView>> = {
   cancel_while_sending: { Body: CancelWhileSending }, already_shipped: { Body: AlreadyShipped }, canceled_shipment: { Body: CanceledShipment }, claim_check: claimCheck,
@@ -95,7 +94,7 @@ const hasOwnDetail = (task: DetailTask) => Boolean(task.taskKind) || task.catego
 /** 할 일의 종류를 고르는 한 곳. 새 종류는 여기에 더한다. */
 export function taskKindView(task: DetailTask): TaskKindView {
   if (task.newer) return unbuilt;
-  const own = productViews[task.taskKind ?? ""] ?? badgeView(task);
+  const kind = task.taskKind ?? "", own = stockViews[kind] ?? (task.detail && supplyViews[kind]) ?? badgeView(task);
   if (own) return own;
   // 발송 기한을 넘기는 발주(send_batch)는 같은 묶음에 있어도 발주서의 할 일이다.
   if (task.group === "shipping_deadline" && !hasOwnDetail(task) && !task.dispatchAttention && task.processingAction !== "send_batch") return shippingDeadline;

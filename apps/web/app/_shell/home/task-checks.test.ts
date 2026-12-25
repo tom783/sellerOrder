@@ -5,6 +5,7 @@ import * as checks from "../../../../../tests/e2e/task-check-data.ts";
 import * as data from "../../../../../tests/e2e/task-kind-data.ts";
 import { homeTaskSchema } from "../home-api.ts";
 import { changedWords } from "./changed-words.ts";
+import { marketplaceStateRow } from "./claim-check-tasks.tsx";
 import type { DetailTask } from "./product-tasks.ts";
 import { taskDue } from "./task-format.ts";
 import { taskKindView } from "./task-kinds.tsx";
@@ -30,7 +31,7 @@ describe("확인할 일의 상세(T277-257)", () => {
       [checks.supplyRemoved, "거래처 상품 연결이 끊겨 발주할 수 없어요", "products", { "처리할 일": "거래처 상품 연결 끊김 · 1건", "판매 옵션": "메밀국수 / 800g", "거래처": "강원예시식품", "끊긴 때": "오늘 11:20 · 거래처가 끊음", "기다리는 주문": "3건", "가장 이른 발송 기한": "12월 26일(토)" }],
       [checks.connectionRenamed, "판매처에서 상품 이름이나 옵션이 바뀌었어요. 연결이 맞는지 확인해 주세요", "products", { ...top("연결 확인", "곶감 / 1kg"), "판매처 옵션": "곶감 / 1kg → 반건시 / 1kg", "기다리는 주문": "1건", "가장 이른 발송 기한": "12월 26일(토)" }],
       [checks.productRemoved, "연결된 내 상품이 삭제됐어요. 다른 상품에 연결해 주세요", "products", { "처리할 일": "연결 확인 · 1건", "판매처 옵션": "반건시 / 1kg", "판매채널": "토스쇼핑", "연결됐던 상품": "상주 곶감 1kg · 곶감 / 1kg", "기다리는 주문": "1건", "가장 이른 발송 기한": "12월 26일(토)" }],
-      [checks.trackingFormat, "송장번호의 자릿수나 글자가 맞지 않아요. 공급처에 다시 넣어 달라고 요청했어요. 직접 고쳐도 돼요", "sales", { ...top("발송 마감 임박", "한우 국거리 / 300g"), "주문번호": "TS-100258", "공급처": "강원예시식품", "연락처": unknown, "받은 송장": "예시택배 12345678901 · 오늘 13:40", "발송 기한": "오늘 17:00" }],
+      [checks.trackingFormat, "송장번호의 자릿수나 글자가 맞지 않아요. 공급처에 다시 넣어 달라고 요청했어요. 직접 고쳐도 돼요", "sales", { ...top("송장 확인", "한우 국거리 / 300g"), "주문번호": "TS-100258", "공급처": "강원예시식품", "연락처": unknown, "받은 송장": "예시택배 12345678901 · 오늘 13:40", "발송 기한": "오늘 17:00" }],
       [checks.trackingDuplicate, "같은 송장번호가 다른 주문에도 있어요. 공급처에 확인하고 고쳐 주세요", "sales", { ...top("송장 확인", "건멸치 / 1kg"), "주문번호": "TS-100260", "공급처": "통영예시수산", "연락처": unknown, "받은 송장": "예시택배 123456789013 · 오늘 11:32", "겹친 주문": "TS-100254 이 주문의 송장이 틀렸을 수도 있어요", "발송 기한": "12월 26일(토)" }],
       [checks.trackingApply, "판매처에 송장이 올라갔는지 확인하지 못했어요. 판매처에서 확인해 주세요", "sales", { ...top("송장 반영 확인", "도라지배즙 / 30포"), "주문번호": "TS-100263", "송장": "예시택배 123456789024", "올린 시각": "오늘 11:05", "발송 기한": "12월 26일(토)" }],
       [checks.cancelWhileSending, "발주를 보냈는지 확인하고 있어요. 급하면 공급처에 받았는지 물어봐 주세요", "sales", { ...top("취소 확인", "특상 / 3kg"), "주문번호": "TS-100243", "공급처": "해남예시농산", "연락처": unknown, "취소 처리 기한": "오늘 17:30" }],
@@ -117,6 +118,20 @@ describe("확인할 일의 상세(T277-257)", () => {
     // 머리는 내 상품이 삭제됐을 때만 연결할 상품이다.
     expect([checks.connectionRenamed, checks.productRemoved].map(task => taskKindView(read(task)).head)).toEqual([undefined, "선택한 상품 / 연결할 상품"]);
     expect(shown(read(checks.productRemoved, {}, { connectionCheck: { reason: "product_removed", previousProduct: null } })).rows["연결됐던 상품"]).toBeUndefined();
+  });
+  it("판매처 상태는 정한 이름으로 적고, 이름을 정하지 않은 값은 원래 값 대신 처음 보는 상태라 하며, 읽은 적이 없으면 줄이 없다(R436)", () => {
+    const row = (rawState: string | null) => marketplaceStateRow({ status: "ready", data: { rawState, observedAt: "2026-12-24T04:50:00Z" } }, now);
+    const names = { CLAIM_REQUESTED_CANCEL: "취소 요청", CLAIM_REJECTED_CANCEL: "취소 거절", CANCELED_PAYMENT: "결제 취소", REQUESTED_EXCHANGE: "교환 접수", ONGOING_EXCHANGE: "교환 처리 중", COMPLETED_EXCHANGE: "교환 완료", CLAIM_REJECTED_EXCHANGE: "교환 거절",
+      REQUESTED_RETURN: "반품 접수", ONGOING_RETURN: "반품 처리 중", COMPLETED_RETURN: "반품 완료", CLAIM_REJECTED_RETURN: "반품 거절", CLAIM_COLLECTING: "수거 중", CLAIM_COLLECTED: "수거 완료", CLAIM_DELIVERING: "재배송 중",
+      BEFORE_PAYMENT: "결제 대기", PAID: "결제 완료", PREPARING_PRODUCT: "상품 준비 중", DELIVERING: "배송 중", DELIVERED: "배송 완료", CONFIRMED_ORDER: "구매 확정" };
+    for (const [state, name] of Object.entries(names)) expect(row(state), state).toEqual(["판매처 상태", `${name} · 오늘 13:50에 확인`]);
+    for (const state of ["BRAND_NEW_STATE", "completed_exchange", "constructor"]) expect(row(state), state).toEqual(["판매처 상태", "처음 보는 상태 · 오늘 13:50에 확인"]);
+    expect(row(null)).toBe(false);
+    expect([marketplaceStateRow({ status: "loading" }, now), marketplaceStateRow(unread, now)]).toEqual([["판매처 상태", "확인 중"], ["판매처 상태", unknown]]);
+  });
+  it("기다리는 주문이 0건이면 모르는 것이 아니라 0건이다", () => {
+    const waiting = (waitingOrderCount: number | null) => [checks.supplyChanged, checks.supplyRemoved, checks.connectionRenamed].map(task => shown(read(task, {}, { waitingOrderCount })).rows["기다리는 주문"]);
+    expect([waiting(0), waiting(null)]).toEqual([["0건", "0건", "0건"], [unknown, unknown, unknown]]);
   });
   it("거래처 상품의 할 일은 모르는 것을 지어내지 않고, 다시 요청했으면 언제인지 적는다", () => {
     expect(Object.keys(shown(read(checks.supplyChanged, {}, { supplyLink: { changes: null }, earliestShippingDeadline: null })).rows)).toEqual(["처리할 일", "판매 옵션", "거래처", "기다리는 주문"]);

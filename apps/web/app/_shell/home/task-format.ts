@@ -57,10 +57,9 @@ const oldKinds: Record<string, BadgeKind> = {
   inventory_out_of_stock: "out_of_stock", inventory_low_stock: "low_stock", inventory_discrepancy: "stock_discrepancy", inventory_reconfirmation: "stock_check",
   supplier_item_name_missing: "missing_item_name", supply_connection_removed: "supply_connection_removed", supply_product_reconfirmation: "supply_product_changed",
 };
-const groupNames: Record<string, string> = { stock_claim: "품절 · 취소·반품", connection_inventory: "연결 · 안전재고 확인" };
-/** 할 일의 이름. 발송 마감 임박 묶음은 묶음 이름을, 나머지는 배지 이름을 쓰고 배지 종류를 모르면 묶음 이름을 쓴다. */
+const groupNames: Record<string, string> = { shipping_deadline: "발송 마감 임박", stock_claim: "품절 · 취소·반품", connection_inventory: "연결 · 안전재고 확인" };
+/** 할 일의 이름. 급해도 배지 이름을 쓰고(R433), 종류를 모르면 묶음 이름을 쓴다. 발송 마감의 상세로 여는 일은 종류가 없어 "발송 마감 임박"이다. */
 export function taskName(task: DetailTask) {
-  if (task.group === "shipping_deadline") return "발송 마감 임박";
   const kind = task.badgeKind ?? oldKinds[task.taskKind ?? ""];
   return kind ? badgeNames[kind] : groupNames[task.group ?? ""] ?? "그 밖에 확인할 일";
 }

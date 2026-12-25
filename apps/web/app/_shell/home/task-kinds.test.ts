@@ -83,6 +83,21 @@ describe("종류별 상세(T277-252, T277-257)", () => {
     expect(reason("판매처처리가능")).toContain("판매처에서 취소를 승인할 수 있어요");
     for (const state of [null, "감지됨", "판매자전달대기", "출고확인중", "출고됨", "고객철회됨", ...more]) expect(reason(state), String(state)).toBe(server);
   });
+  it("지금 서버가 내보내는 할 일은 새 값이 없어 main과 같은 상세이고, 거래처 상품은 상세의 값이 올 때만 새 상세다", () => {
+    // packages/server/src/home-reader.ts의 처리 종류와 taskKind, home-task-group.ts의 묶음. 그 서버는 배지 종류와 상세의 값을 주지 않는다.
+    const connection = ["mapping", "mapping_missing_fields", "order_preparation", "supplier_item_name_missing", "supply_connection_removed", "supply_product_reconfirmation", "inventory_low_stock", "inventory_discrepancy", "inventory_reconfirmation"];
+    const other = ["batch_confirmation", "kakao_delivery_confirmation", "supplier_upload_manual", "template_input", "tracking_input", "tracking_confirmation"], claims = ["claim_confirmation", "canceled_shipment"];
+    const kinds = ["order_preparation", "mapping_missing_fields", "supplier_item_name_missing", "supply_connection_removed", "supply_product_reconfirmation"];
+    const now = (processingAction: string, group: string) => opens({ id: "t", processingAction, group, urgent: group === "shipping_deadline", ...(kinds.includes(processingAction) ? { taskKind: processingAction } : {}), relation: "product", dueAt: null, reason: "서버의 까닭", products: [],
+      category: claims.includes(processingAction) ? "클레임" : processingAction.startsWith("tracking_") ? "송장" : "발주·상품" });
+    for (const [group, actions] of [["connection_inventory", connection], ["other", other], ["stock_claim", [...claims, "supplier_resolution", "inventory_out_of_stock"]]] as const)
+      for (const action of actions) expect(now(action, group), action).toBe("UnbuiltTask");
+    expect([...connection, ...other].filter(action => now(action, "shipping_deadline") !== "UnbuiltTask")).toEqual(["mapping", "inventory_low_stock", "inventory_discrepancy", "inventory_reconfirmation", "batch_confirmation", "kakao_delivery_confirmation", "supplier_upload_manual", "template_input"]);
+    for (const task of [checks.supplyChanged, checks.supplyRemoved]) {
+      const old = { ...task, badgeKind: undefined, detail: undefined, deadline: undefined };
+      expect([opens(read(old)), opens(read({ ...old, badgeKind: task.badgeKind })), opens(read(task))], task.id).toEqual(["UnbuiltTask", "UnbuiltTask", task === checks.supplyChanged ? "SupplyChanged" : "SupplyRemoved"]);
+    }
+  });
   it("새 필드를 읽을 수 없어도 할 일을 버리지 않고 그 값만 모르는 것으로 읽는다", () => {
     const odd = read({ ...data.soldOutTask, badgeKind: "brand_new", deadline: { kind: "새 기한" }, orderedAt: 3, salesChannels: "토스", products: [{ ...data.soldOutTask.products[0], orderCount: -1 }],
       detail: { orderNumber: 7, supplier: {}, supplierAnswer: { state: "새 상태" }, missingFields: ["새 칸"], waitingOrderCount: "2", nextDispatch: { state: "scheduled", at: null }, lastCollectedAt: "어제" } });
@@ -91,6 +106,9 @@ describe("종류별 상세(T277-252, T277-257)", () => {
     // null이 "없음"인 값은 모를 때 비워 둔다.
     expect([odd.detail!.orderNumber, odd.detail!.lastCollectedAt, odd.detail!.nextDispatch]).toEqual([undefined, undefined, undefined]);
     expect(read({ ...data.soldOutTask, detail: "깨진 값" }).detail).toBeUndefined();
+    // 모르는 클레임 종류도 그 값만 모르고 나머지 상세는 남는다.
+    const shipped = read({ ...checks.alreadyShipped, detail: { ...checks.alreadyShipped.detail, claimTask: "brand_new" } }).detail;
+    expect(shipped).toEqual({ ...read(checks.alreadyShipped).detail, claimTask: null });
     // 옛 서버는 새 필드를 주지 않는다.
     const old = Object.fromEntries(Object.entries(data.soldOutTask).filter(([name]) => !["badgeKind", "deadline", "salesChannels", "orderedAt", "detail"].includes(name)));
     expect(opens(read(old))).toBe("UnbuiltTask");
