@@ -55,7 +55,7 @@ try {
 
   // SR02 한국 시간 자정과 경계
   { const last = await time.shift(time.from, "-1 microsecond"), x = await open(2); await deliver(x, last, eve); assert.equal((await h.one(root, "SELECT to_char(delivered_at AT TIME ZONE 'Asia/Seoul','HH24:MI:SS.US') t FROM purchase_orders WHERE id=$1", [x.batch])).t, "23:59:59.999999"); await again(x, await at(0.1), "실패"); await check("어제 23:59:59.999999", x, only(x, 2, 0)); }
-  { const x = await open(3), [i, j] = x.items as [h.Item, h.Item]; await run(x, async db => { await r.freeze(db, x, eve); await r.end(db, i, time.from); }); await run(x, db => h.delivered(db, x, null, time.from)); await run(x, async db => r.end(db, j, await time.shift(time.from, "1 microsecond"))); await check("오늘 00:00:00에 전달. 같은 시각에 끝난 줄은 빼고 1마이크로초 뒤에 끝난 줄은 넣음", x, only(x, 0, 2)); }
+  { const x = await open(3), [i, j] = x.items as [h.Item, h.Item]; await run(x, async db => { await r.end(db, i, time.from); await db.query("SELECT so_release_ended_assignment($1,$2)", [x.batch, i.item]); await r.freeze(db, x, eve); }); await run(x, db => h.delivered(db, x, null, time.from)); await run(x, async db => r.end(db, j, await time.shift(time.from, "1 microsecond"))); await check("오늘 00:00:00에 전달. 같은 시각에 끝난 줄은 빼고 1마이크로초 뒤에 끝난 줄은 넣음", x, only(x, 0, 2)); }
   ok("SR02 23:59:59.999999는 어제, 00:00:00은 오늘. 전달과 같은 시각에 끝난 줄은 전달된 줄이 아님");
 
   // SR03 남은 줄의 조건. 양식 고정본이 있는 차수와 없는 차수, 확정 전과 뒤
@@ -131,7 +131,9 @@ try {
     await frozenLine(`${channel} 확정 전`, await open(2, channel));
     if (channel === "self") { const x = await open(2, channel); await run(x, async db => { await act(x, "PO-01")(db); await act(x, "PO-30", { set: { frozen_at: await h.now(db) } })(db); }); await deny("자체 출고 확정보다 이른 종료", x, { by: "so_self_list_guard" }, async db => r.end(db, x.items[1]!, eve)); await frozenLine("self 확정 뒤", x);
       const y = await open(1, channel); await run(y, async db => { await act(y, "PO-01")(db); await act(y, "PO-15")(db); }); await frozenLine("self 취소됨", y); continue; }
-    for (const upto of ["전송중", "전달됨", "전달실패"] as const) await frozenLine(`${channel} ${upto}`, await make(2, { channel, upto }));
+    // 보내는 중에는 줄을 끝낼 수 없다(DB.md §30). 보내기 전에 끝낸 줄이 전송중에도 고정돼 있는지 본다.
+    { const x = await open(2, channel); await run(x, db => h.release(db, x, x.items[0]!)); await run(x, async db => r.freeze(db, x, await h.now(db))); assert.equal(await state(x), "전송중"); await frozenLine(`${channel} 전송중`, x); }
+    for (const upto of ["전달됨", "전달실패"] as const) await frozenLine(`${channel} ${upto}`, await make(2, { channel, upto }));
     for (const [name, upto] of [["PO-05", "검토대기"], ["PO-38", "차수열림"], ["PO-39", "전달실패"], ["PO-36", "전달실패"]] as [string, h.Stage][]) { const x = await make(1, { channel, upto }); await run(x, async db => { await h.release(db, x, x.items[0]!); await act(x, name, ["PO-38", "PO-39"].includes(name) ? owner(x) : {})(db); }); assert.equal(await state(x), "취소됨"); await frozenLine(`${channel} ${name}로 취소됨`, x); assert.equal((await h.one(root, "SELECT cardinality(so_handoff_open_items($1,$2)) n", [x.seller, x.batch])).n, 0, "취소된 차수에 남은 줄이 다시 생기지 않음"); } }
   { const x = await open(1), i = x.items[0]!; await run(x, async db => r.end(db, i, await h.now(db))); await run(x, db => db.query("UPDATE po_lines SET quantity=2 WHERE id=$1", [i.line])); assert.equal((await h.one(root, "SELECT quantity q FROM po_lines WHERE id=$1", [i.line])).q, 2, "확정 전의 다른 열"); await run(x, db => db.query("SELECT so_release_ended_assignment($1,$2)", [x.batch, i.item])); assert.equal(await count("po_assignments WHERE batch_id=$1", [x.batch]), 0, "배정 해제"); }
   { // 두 세션이 같은 줄을 끝낸다. 뒤쪽은 앞쪽을 기다린 뒤 갈린다.
@@ -144,7 +146,7 @@ try {
   // SR07 처음 끝내는 시각. 지금보다 뒤가 아니고, 그 차수의 마지막 전달보다 늦어야 한다.
   const far: [string, string][] = [["2099년", "2099-01-01T00:00:00Z"], ["infinity", "infinity"], ["1초 뒤", "now"]], sentAt = async (x: h.Batch) => (await h.one(root, "SELECT delivered_at::text t FROM purchase_orders WHERE id=$1", [x.batch])).t as string;
   const ahead = async (db: pg.Client, when: string) => when === "now" ? time.shift(await h.now(db), "1 second") : when;
-  for (const upto of ["차수열림", "전송중", "전달됨", "전달실패"] as const) { const x = await make(1, { upto }); for (const [name, when] of far) await deny(`${upto} ${name}`, x, late, async db => r.end(db, x.items[0]!, await ahead(db, when))); await run(x, async db => r.end(db, x.items[0]!, await h.now(db))); }
+  for (const upto of ["차수열림", "전송중", "전달됨", "전달실패"] as const) { const x = await make(1, { upto }); for (const [name, when] of far) await deny(`${upto} ${name}`, x, late, async db => r.end(db, x.items[0]!, await ahead(db, when))); const end = async (db: pg.Client) => r.end(db, x.items[0]!, await h.now(db)); if (upto === "전송중") await deny("전송중에는 맞는 시각도", x, { by: "so_send_result_guard" }, end); else await run(x, end); }
   { const x = await make(1, { upto: "전달됨" }); await run(x, db => db.query("UPDATE po_lines SET ended_at=clock_timestamp() WHERE id=$1 AND ended_at IS NULL", [x.items[0]!.line])); }
   { const x = await open(2), [i, j] = x.items as [h.Item, h.Item]; await deliver(x, await at(0.5), night); const sent = await sentAt(x);
     for (const [name, when] of [["-infinity", "-infinity"], ["전달보다 앞", await at(0.4)], ["1마이크로초 앞", await time.shift(sent, "-1 microsecond")], ["전달과 같은 시각", sent]] as const) await deny(name, x, early, db => r.end(db, i, when));

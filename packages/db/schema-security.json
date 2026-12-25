@@ -159,6 +159,10 @@
     {
       "file": "20261226010000_cancel_close.sql",
       "sha256": "694cff00bf4cdd3a1bf1c8219240add8c34118f6afc6776e1b498878ef4e41d2"
+    },
+    {
+      "file": "20261227020000_send_result.sql",
+      "sha256": "f1a0a21adeded6f8d46dae8e72c838fabbcf1e3ea19782e49c865037c7f1b9a9"
     }
   ],
   "schema": [
@@ -2581,6 +2585,14 @@
       ]
     },
     {
+      "proname": "so_handoff_unanswered",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_immutable_guard",
       "prosecdef": false,
       "owner": "sellerorder_owner",
@@ -3347,6 +3359,22 @@
     {
       "proname": "so_seller_signup_guard",
       "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_send_result_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_send_result_open",
+      "prosecdef": false,
       "owner": "sellerorder_owner",
       "acl": [
         "sellerorder_owner=X/sellerorder_owner"

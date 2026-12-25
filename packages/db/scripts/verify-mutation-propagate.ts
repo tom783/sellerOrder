@@ -124,7 +124,8 @@ try {
   for (const locked of [true, false]) {
     const way = locked ? "잠그고" : "잠금 없이", hold = (x: h.Batch, items: string[], batches: string[], act: Act): Act => async c => { if (locked) await roots(c, x, items, batches); return act(c); }, mine = (x: h.Batch) => x.items.map(i => i.item);
     { // so_line_end_time: 전달보다 이른 시각으로 줄을 끝냄. 두 줄을 한 문장으로
-      const build = () => h.batch(db, 2, { upto: "전송중" }), sent = (x: h.Batch): Act => async c => { await h.lock(c, x); return h.delivered(c, x); }, end = (x: h.Batch, at: string) => hold(x, mine(x), [x.batch], c => c.query("UPDATE po_lines SET ended_at=$2 WHERE batch_id=$1", [x.batch, at]));
+      // 처음 보내는 중에는 줄을 끝낼 수 없다(DB.md §30). 한 번 전달된 뒤 다시 보내는 중인 차수로 본다.
+      const build = async () => { const x = await h.batch(db, 2, { upto: "전달됨" }); await h.tx(app, x, async () => { await h.move(app, x.seller, "PO-12", x.batch); await h.move(app, x.seller, "PO-14", x.batch); }); return x; }, sent = (x: h.Batch): Act => async c => { await h.lock(c, x); return h.delivered(c, x); }, end = (x: h.Batch, at: string) => hold(x, mine(x), [x.batch], c => c.query("UPDATE po_lines SET ended_at=$2 WHERE batch_id=$1", [x.batch, at]));
       const x = await build(), at = await h.now(db); h.rejected(await race(x, sent(x), end(x, at)), `전달 → 줄 종료 ${way}`, { by: "so_line_end_time", message: "전달보다 늦은 시각으로만" }); same("거부된 줄은 그대로", 2, await one(db, "SELECT count(*)::int FROM po_lines WHERE batch_id=$1 AND ended_at IS NULL", [x.batch]));
       const y = await build(); won(await race(y, end(y, await h.now(db)), sent(y)), `줄 종료 → 전달 ${way}`); }
     { // so_freeze_guard: 확정과 줄 고치기·지우기·넣기를 한 문장으로
@@ -135,7 +136,8 @@ try {
     { // so_template_binding_guard: 양식을 저장한 뒤 줄이 바뀌면 그 양식으로 확정하지 못한다. 판이 한 번만 올라도 알아챈다
       const build = async () => { const x = await h.batch(db, 3, { upto: "차수열림" }); return { x, snap: await h.tx(app, x, async () => { await h.move(app, x.seller, "PO-01", x.batch); return (await one(app, "SELECT so_create_batch_template_snapshot($1,(SELECT mutation_revision FROM purchase_orders WHERE id=$1))", [x.batch])) as string; }) }; }, cut = (x: h.Batch): Act => c => c.query("UPDATE po_lines SET ended_at=clock_timestamp() WHERE batch_id=$1 AND order_item_id<>$2", [x.batch, x.items[0]!.item]);
       const { x, snap } = await build(), late = await race(x, hold(x, mine(x), [x.batch], cut(x)), hold(x, mine(x), [x.batch], freeze(x, snap))); same(`줄 종료 → 옛 양식으로 확정 ${way}`, ["40001", "오래된 생성 snapshot 동결 금지"], [late?.code, late?.message]);
-      const y = await build(); won(await race(y.x, hold(y.x, mine(y.x), [y.x.batch], freeze(y.x, y.snap)), hold(y.x, mine(y.x), [y.x.batch], cut(y.x))), `확정 → 줄 종료 ${way}`); }
+      const y = await build(); // 확정이 곧 보내기라, 뒤에 온 줄 종료는 보내기의 결과를 기다린다(DB.md §30).
+      h.rejected(await race(y.x, hold(y.x, mine(y.x), [y.x.batch], freeze(y.x, y.snap)), hold(y.x, mine(y.x), [y.x.batch], cut(y.x))), `확정 → 줄 종료 ${way}`, { by: "so_send_result_guard", message: "발주서에서 뺄 수 없음" }); }
     { // so_closed_batch_guard와 넣기: 여러 줄과 배정을 한 문장으로 넣음
       const build = async () => { const x = await h.batch(db, 3, { upto: "차수열림" }), s = await spare(x); return { x, ...s }; }, close = (x: h.Batch, items: string[], side: string): Act => hold(x, [...new Set([...mine(x), ...items])], [x.batch, side], async c => { const rest = x.items[2]!; await h.release(c, x, rest); await h.move(c, x.seller, "PO-38", x.batch, { owner: x.user, event: { reason_code: "removed_from_home" } }); });
       const u = await build(); h.rejected(await race(u.x, close(u.x, u.items, u.side), hold(u.x, u.items, [u.x.batch, u.side], addAll(u.x, u.side))), `닫기 → 여러 줄 넣기 ${way}`, { by: "so_self_list_guard", message: "취소된 차수에 발주 줄을 넣을 수 없음" });
