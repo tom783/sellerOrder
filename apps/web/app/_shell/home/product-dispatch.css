@@ -1,0 +1,24 @@
+/* 고른 상품의 발주 내역(T277-232) */
+.to-dispatch-summary { display: inline-flex; align-items: center; min-height: var(--size-control-text-button); margin-block: calc((var(--typography-label-strong-line-height) - var(--size-control-text-button)) / 2) var(--space-tight); padding: 0; border: 0; background: transparent; color: var(--color-text-link); font-size: var(--typography-label-strong-font-size); font-weight: var(--typography-label-strong-font-weight); line-height: var(--typography-label-strong-line-height); }
+.to-dispatch-summary:active { background: transparent; }
+.product-dispatch-name { color: var(--color-text-tertiary); font-size: var(--typography-label-medium-font-size); font-weight: var(--typography-label-medium-font-weight); line-height: var(--typography-label-medium-line-height); }
+.product-dispatch-head { display: flex; align-items: center; gap: var(--space-row-inner); margin: var(--space-stack) 0 var(--space-group-detail); }
+.product-dispatch-head h1 { margin: 0; }
+.product-dispatch-head img { flex: 0 0 var(--size-photo-detail); width: var(--size-photo-detail); height: var(--size-photo-detail); border-radius: var(--radius-control); object-fit: cover; }
+.product-dispatch dl { margin: 0; }
+.product-dispatch dl > div { display: flex; align-items: center; gap: var(--space-row-inner); min-height: var(--size-row-detail); padding-block: var(--space-related); border-bottom: var(--border-width-default) solid var(--border-color-subtle); }
+.product-dispatch dt { flex: 0 0 124px; color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
+.product-dispatch dd { min-width: 0; margin: 0; font-weight: var(--typography-item-strong-font-weight); }
+@media (width < 960px) {
+  .to-dispatch-summary { min-height: var(--size-control-touch-min); margin-block: calc((var(--typography-label-strong-line-height) - var(--size-control-touch-min)) / 2) 0; }
+  .product-dispatch-head img { flex-basis: var(--size-photo-detail-mobile); width: var(--size-photo-detail-mobile); height: var(--size-photo-detail-mobile); }
+  .product-dispatch dl > div { justify-content: space-between; min-height: var(--size-row-detail-mobile); }
+  .product-dispatch dt { flex-basis: auto; }
+  .product-dispatch dd { text-align: right; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .to-dispatch-summary:not(:active):hover { background: transparent; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .product-dispatch { animation: dispatch-appear var(--motion-duration-change) var(--motion-easing-default); }
+}

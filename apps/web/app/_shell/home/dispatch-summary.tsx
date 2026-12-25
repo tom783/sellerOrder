@@ -1,32 +1,147 @@
 "use client";
 import "./dispatch-summary.css";
-import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useEffect, useRef, type ReactNode } from "react";
 import { ReadFailure } from "../api.ts";
+import chevronDown from "../icons/chevron-down.svg";
 import { homeDispatchPageSchema, sameHomeSnapshot, samePendingDispatch } from "../home-api.ts";
-import { workHref } from "../navigation.ts";
-import { observationLabel } from "../read-format.tsx";
 import { ReadStatus } from "../read-status.tsx";
 import { usePagedRead } from "../use-paged-read.ts";
 import { useWorkData } from "../work-data.tsx";
+import { DispatchRecheck } from "./dispatch-recheck.tsx";
+import { dispatchCheck, useDispatchState, useStacked, type DispatchPage } from "./dispatch-state.tsx";
+import { dayTime, kstDate, plainTime } from "./dispatch-time.ts";
+import { useProductDispatches } from "./product-dispatch.tsx";
 
-/** 발주 요약(T277-232). */
+type Row = DispatchPage["items"][number];
+/** 판매자가 볼 것이 가려지지 않게 휴대폰에서도 접지 않는 발주. */
+const needsLook = (row: Row) => row.group === "unknown_route" || row.dispatchAttention?.taskKind === "dispatch_after_due" || (row.dispatchAttention?.lateOrderCount ?? 0) > 0;
+
+/** 발주 요약(T277-232). 읽기만 한다. 보내기와 빼기 같은 버튼은 서버가 들어올 때까지 그리지 않는다(R371). */
 export function DispatchSummary() {
   const { home } = useWorkData();
-  const search = useSearchParams();
-  const read = usePagedRead(home.state.status === "ready" ? `/v1/home/dispatches?${new URLSearchParams({ homeSnapshot: home.state.data.snapshot })}` : null, homeDispatchPageSchema, (a, b) => sameHomeSnapshot(a, b) && samePendingDispatch(a.pendingDispatch, b.pendingDispatch), home.retry);
-  if (read.state.status !== "ready") return <section className="home-dispatches"><h2>보낼 발주</h2><ReadStatus label="보낼 발주" error={read.state.status === "error" ? read.state.error : undefined} onRetry={home.retry} /></section>;
-  const data = read.state.data;
-  if (home.state.status !== "ready" || data.snapshot !== home.state.data.snapshot || data.asOf !== home.state.data.asOf || !samePendingDispatch(data.pendingDispatch, home.state.data.pendingDispatch)) return <ReadStatus label="보낼 발주" error={new ReadFailure("관련 목록의 조회 기준을 확인하지 못했습니다.", true)} onRetry={home.retry} />;
-  return <section className="home-dispatches" aria-labelledby="home-dispatches-title"><h2 id="home-dispatches-title">보낼 발주</h2>
-    {data.coverage !== "complete" && <p>일부 발주만 확인했습니다. 전체 수는 확인 중입니다.</p>}
-    {data.items.length === 0 && <p role="status">{data.coverage === "complete" ? "보낼 발주 차수가 없습니다." : "확인된 발주 차수가 없습니다."}</p>}
-    <ul>{data.items.map(row => <li key={row.id}><h3>{row.supplierName} · <time dateTime={row.scheduledAt}>{observationLabel(row.scheduledAt)}</time></h3>
-      <p>{row.group === "sent_today" ? "보냄" : row.group === "automatic" ? "저절로 나갈 발주" : row.group === "future" ? "내일 이후 발주" : row.group === "unknown_route" ? "보내는 방법 확인 중" : "보낼 발주"} · 주문 {row.includedOrderCount}건</p>
-      {row.productPreview && <><ul>{row.productPreview.products.map(product => <li key={product.productId}>{product.name} · 주문 {product.orderCount}건</li>)}</ul>{row.productPreview.remainingProductCount > 0 && <p>외 상품 {row.productPreview.remainingProductCount}개 · 주문 {row.productPreview.remainingOrderCount}건</p>}</>}
-      <Link href={workHref(`/sales/batches/${encodeURIComponent(row.id)}`, new URLSearchParams(search), null)}>발주 내역</Link></li>)}</ul>
-    {data.hasMore && <button type="button" onClick={read.loadMore} disabled={read.pageStatus.loading}>발주 더 보기</button>}
-    {read.notice && <p role="status">{read.notice}</p>}
-    {read.pageStatus.error && <ReadStatus label="다음 발주" error={read.pageStatus.error} onRetry={read.pageStatus.error.restartList ? home.retry : read.loadMore} />}
+  const { confirmed, confirm, batchId } = useDispatchState();
+  const check = dispatchCheck(home.state);
+  const read = usePagedRead(home.state.status === "ready" && !check ? `/v1/home/dispatches?${new URLSearchParams({ homeSnapshot: home.state.data.snapshot })}` : null, homeDispatchPageSchema, (a, b) => sameHomeSnapshot(a, b) && samePendingDispatch(a.pendingDispatch, b.pendingDispatch), home.retry);
+  const loaded = !check && read.state.status === "ready" ? read.state.data : null;
+  const matches = loaded && home.state.status === "ready" && sameHomeSnapshot(loaded, home.state.data) && samePendingDispatch(loaded.pendingDispatch, home.state.data.pendingDispatch);
+  const fresh = matches ? loaded : null;
+  const error = home.state.status === "error" ? home.state.error : check ? undefined : read.state.status === "error" ? read.state.error
+    : loaded && !matches ? new ReadFailure("관련 목록의 조회 기준을 확인하지 못했습니다.", true) : undefined;
+  useEffect(() => { if (fresh) confirm(fresh); }, [fresh, confirm]);
+  // 목록에서 고른 발주서가 첫 쪽에 없으면 나올 때까지 이어 읽는다.
+  const { loadMore, pageStatus } = read;
+  const missing = !!fresh && !!batchId && fresh.hasMore && !fresh.items.some(row => row.id === batchId);
+  useEffect(() => { if (missing && !pageStatus.loading && !pageStatus.error) void loadMore(); }, [missing, pageStatus.loading, pageStatus.error, loadMore]);
+
+  // 한 번이라도 읽었으면 다시 읽는 동안에도 보던 내용을 둔다. 로그인이나 권한이 없으면 예전 내용도 보이지 않는다.
+  const data = fresh ?? (!error || error.retryable ? confirmed : null);
+  if (!data) {
+    // 보낼 발주를 확인하지 못했다는 말과 다시 확인하는 버튼은 가운데 목록에 있다(R385).
+    if (check === "failed" || home.state.status === "error") return null;
+    return error ? <Frame><ReadStatus label="보낼 발주" error={error} onRetry={home.retry} /></Frame> : <Frame busy><Skeleton /></Frame>;
+  }
+  const failed = !fresh && (check === "failed" || error !== undefined);
+  return <Frame time={failed ? undefined : dayTime(data.asOf)}>
+    <h2 className="dispatch-title">{title(data)}</h2>
+    {failed && <div className="dispatch-stale" role="alert"><p>{plainTime(data.asOf)}에 확인한 내용이에요</p><DispatchRecheck error={error} onRetry={home.retry} /></div>}
+    <Groups data={data} />
+    {fresh?.hasMore && <button type="button" className="dispatch-more" onClick={loadMore} disabled={pageStatus.loading}>발주 더 보기</button>}
+    {read.notice && <p className="dispatch-notice" role="status">{read.notice}</p>}
+    {fresh && pageStatus.error && <ReadStatus label="다음 발주" error={pageStatus.error} onRetry={pageStatus.error.restartList ? home.retry : loadMore} />}
+  </Frame>;
+}
+
+function Frame({ time, busy, children }: { time?: string; busy?: boolean; children: ReactNode }) {
+  return <section className="dispatch-summary" aria-labelledby="dispatch-summary-name" aria-busy={busy}>
+    <header><p id="dispatch-summary-name" tabIndex={-1}>발주 요약</p>{time && <p className="dispatch-time">{time}</p>}</header>
+    {children}
   </section>;
+}
+function Skeleton() {
+  return <div className="dispatch-skeleton" aria-hidden="true">{[0, 1, 2].map(row => <div key={row}><span /><span /><span /></div>)}</div>;
+}
+function title({ pendingDispatch: count }: DispatchPage) {
+  if (count.pendingBatchCount === null) return "보낼 발주 확인 중";
+  if (count.pendingBatchCount > 0) return `보낼 발주 ${count.pendingBatchCount}장`;
+  // 오늘 보낸 것이 없거나 보내는 방법을 확인하지 못한 발주가 남았으면 모두 보냈다고 말하지 않는다.
+  return count.sentTodayOrderCount && !count.unknownRouteBatchCount ? "보낼 발주를 모두 보냈어요" : "보낼 발주가 없어요";
+}
+
+function Groups({ data }: { data: DispatchPage }) {
+  const { open, batchId } = useDispatchState();
+  const stacked = useStacked();
+  const { items, asOf, pendingDispatch: count } = data;
+  const place = (row: Row) => { const date = kstDate(row.scheduledAt); return row.group !== "unknown_route" ? row.group : date < count.date ? "overdue" : date === count.date ? "today" : "future"; };
+  const rows = (group: Row["group"], ...order: ((row: Row) => boolean)[]) => {
+    const rank = (row: Row) => order.findLastIndex(last => last(row));
+    return items.filter(row => place(row) === group).sort((a, b) => rank(a) - rank(b));
+  };
+  const unknown = (row: Row) => row.group === "unknown_route", file = (row: Row) => row.route === "manual";
+  const overdue = rows("overdue", unknown), today = rows("today", file, unknown), automatic = rows("automatic"), future = rows("future");
+  const sent = rows("sent_today").sort((a, b) => Date.parse(b.deliveredAt ?? "1970-01-01T00:00:00Z") - Date.parse(a.deliveredAt ?? "1970-01-01T00:00:00Z") || b.includedOrderCount - a.includedOrderCount || a.supplierName.localeCompare(b.supplierName, "ko"));
+  // 접은 줄은 장 수와 주문 수를 말하므로 그 묶음을 끝까지 읽었을 때만 접는다.
+  const foldAutomatic = stacked && automatic.length === count.automaticBatchCount && !automatic.some(needsLook);
+  const foldFuture = stacked && !data.hasMore && data.coverage === "complete" && !future.some(needsLook);
+  const sheet = (row: Row) => <Sheet key={row.id} row={row} asOf={asOf} snapshot={data.snapshot} selected={row.id === batchId} />;
+  const wait = (rows: Row[], orders: number) => `${dayTime(rows[0]!.scheduledAt)}${rows.some(row => row.scheduledAt !== rows[0]!.scheduledAt) ? "부터" : ""} · 지금까지 주문 ${orders}건`;
+  return <>
+    {overdue.length > 0 && <Group name="밀린 발주">{overdue.map(sheet)}</Group>}
+    {today.length > 0 && <Group name="오늘 보낼 발주">{today.map(sheet)}</Group>}
+    {automatic.length > 0 && (foldAutomatic
+      ? <Fold id="automatic" name={`저절로 나갈 발주 ${automatic.length}장`} note={wait(automatic, count.automaticOrderCount!)} open={open.automatic ?? count.pendingBatchCount === 0}>{automatic.map(sheet)}</Fold>
+      : <Group name="저절로 나갈 발주">{automatic.map(sheet)}</Group>)}
+    {future.length > 0 && (foldFuture
+      ? <Fold id="future" name={`내일 이후 발주 ${future.length}장`} note={wait(future, future.reduce((sum, row) => sum + row.includedOrderCount, 0))} open={open.future ?? false}>{future.map(sheet)}</Fold>
+      : <Group name="내일 이후">{future.map(sheet)}</Group>)}
+    {sent.length > 0 && <Fold id="sent" name={`오늘 보낸 발주${count.sentTodayOrderCount === null ? "" : ` · 주문 ${count.sentTodayOrderCount}건`}`} open={open.sent ?? false}>
+      {sent.map(row => <li key={row.id} className="dispatch-sent"><span>{row.supplierName}</span><span>{row.deliveredAt && <time dateTime={row.deliveredAt}>{dayTime(row.deliveredAt)}</time>}</span><span>주문 {row.includedOrderCount}건</span></li>)}
+    </Fold>}
+  </>;
+}
+function Group({ name, children }: { name: string; children: ReactNode }) {
+  return <section className="dispatch-group"><h3>{name}</h3><ul>{children}</ul></section>;
+}
+function Fold({ id, name, note, open, children }: { id: string; name: string; note?: string; open: boolean; children: ReactNode }) {
+  const { setOpen } = useDispatchState();
+  return <section className="dispatch-group dispatch-fold" data-open={open} data-fold={id}>
+    <div className="dispatch-fold-row"><div><h3>{name}</h3>{note && <p>{note}</p>}</div>
+      <button type="button" aria-expanded={open} aria-label={`${name} ${open ? "접기" : "펼치기"}`} onClick={() => setOpen(id, !open)}>{open ? "접기" : "펼치기"}</button></div>
+    {open && <div className="dispatch-unfold"><ul>{children}</ul></div>}
+  </section>;
+}
+
+/** 발주서 한 장. 밀린 발주와 오늘 보낼 발주만 접고 편다. */
+function Sheet({ row, asOf, snapshot, selected }: { row: Row; asOf: string; snapshot: string; selected: boolean }) {
+  const { open, setOpen } = useDispatchState();
+  const stacked = useStacked();
+  const element = useRef<HTMLLIElement>(null);
+  useEffect(() => { if (selected && !stacked) element.current?.scrollIntoView({ block: "nearest" }); }, [selected, stacked]);
+  const preview = row.productPreview, expanded = preview !== null && (open[row.id] ?? false);
+  const name = <span className="dispatch-supplier">{row.supplierName}{preview && <span className="dispatch-chevron" aria-hidden="true" style={{ maskImage: `url("${chevronDown.src}")` }} />}</span>;
+  const count = <span className="dispatch-count">주문 {row.includedOrderCount}건</span>;
+  return <li ref={element} className={`dispatch-sheet dispatch-${row.group}`} data-open={expanded}>
+    <h4>{preview ? <button type="button" aria-expanded={expanded} onClick={() => setOpen(row.id, !expanded)}>{name}{count}</button> : <span>{name}{row.group !== "automatic" && count}</span>}</h4>
+    <p className="dispatch-when"><Schedule row={row} asOf={asOf} /></p>
+    {preview && <ul className="dispatch-products">
+      {preview.products.map(product => <li key={product.productId}><span>{product.name}</span><span>주문 {product.orderCount}건{expanded && <Quantity row={row} product={product} snapshot={snapshot} />}</span></li>)}
+      {preview.remainingProductCount > 0 && <li><span>외 상품 {preview.remainingProductCount}개</span><span>주문 {preview.remainingOrderCount}건</span></li>}
+    </ul>}
+  </li>;
+}
+function Schedule({ row, asOf }: { row: Row; asOf: string }) {
+  const when = <time dateTime={row.scheduledAt}>{dayTime(row.scheduledAt)}</time>;
+  const file = row.route === "manual" ? " · 파일로 전달" : "";
+  if (row.group === "automatic") return <><span>자동 · <time dateTime={row.scheduledAt}>{plainTime(row.scheduledAt)}</time>에 저절로 나가요 · </span><span>지금까지 주문 {row.includedOrderCount}건</span></>;
+  if (row.group === "unknown_route") return row.daysOverdue === 0 ? "보내는 방법 확인 중" : <>{when} · 보내는 방법 확인 중</>;
+  if (row.group === "future") return <>{when}{row.mode === "automatic" && row.route === "trade_link" && <span className="dispatch-mode">자동</span>}</>;
+  if (row.group === "overdue") return <>{when} 발주 · {row.daysOverdue}일 지남{file}</>;
+  return Date.parse(row.scheduledAt) <= Date.parse(asOf) ? <>{when} 발주 · 시각 지남{file}</> : <>{when}{file}</>;
+}
+/** 발주 요약의 응답에는 수량이 없다. 같은 홈 기준의 상품별 발주에서 이 발주서의 줄만 더하고, 주문 수가 맞지 않거나 모르는 수량이 있으면 적지 않는다. */
+function Quantity({ row, product, snapshot }: { row: Row; product: { productId: string; orderCount: number }; snapshot: string }) {
+  const { state } = useProductDispatches(product.productId, snapshot);
+  if (state.status !== "ready" || state.data.snapshot !== snapshot) return null;
+  const lines = state.data.items.filter(item => item.batchId === row.id && item.group === row.group);
+  if (lines.reduce((sum, line) => sum + line.orderCount, 0) !== product.orderCount || lines.some(line => line.quantity === null)) return null;
+  return <> · {lines.reduce((sum, line) => sum + line.quantity!, 0)}개</>;
 }

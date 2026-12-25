@@ -15,7 +15,7 @@ test("보낼 발주에서 선택한 상품의 같은 홈 기준 상세를 읽고
   await page.goto("/?homeFilter=today_dispatch");
   await page.getByRole("link", { name: new RegExp(products[0]!.name) }).first().click();
   await expect(page.getByRole("region", { name: "선택한 상품 발주 내역" })).toContainText(products[0]!.name);
-  await expect(page.getByRole("region", { name: "선택한 상품 발주 내역" })).toContainText("밀린 발주");
+  await expect(page.getByRole("region", { name: "선택한 상품 발주 내역" })).toContainText("보낼 주문 1건(2개)");
   await page.getByRole("link", { name: new RegExp(products[1]!.name) }).first().click();
   await expect(page.getByRole("region", { name: "선택한 상품 발주 내역" })).toContainText(products[1]!.name);
   expect(requests.map(url => url.searchParams.get("homeSnapshot"))).toEqual([homeSummary.snapshot, homeSummary.snapshot]);

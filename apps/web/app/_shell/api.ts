@@ -22,6 +22,7 @@ export const productSchema = z.object({
   nextDispatch: z.object({ state: z.enum(["scheduled", "none", "unknown"]), at: z.iso.datetime().nullable(), asOf: z.iso.datetime() })
     .refine(value => (value.state === "scheduled") === (value.at !== null)).optional(),
   stale: z.boolean(), lastCheckedAt: z.iso.datetime().nullable(),
+  pendingDispatch: z.object({ group: z.enum(["overdue", "today", "automatic"]), pendingOrderCount: count, automaticOrderCount: count, archived: z.boolean() }).optional(),
 });
 const pageFields = { nextCursor: z.string().min(1).nullable(), hasMore: z.boolean(), asOf: z.iso.datetime() };
 const pageValid = (value: { hasMore: boolean; nextCursor: string | null }) => value.hasMore === (value.nextCursor !== null);
