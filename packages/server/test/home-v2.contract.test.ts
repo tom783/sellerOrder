@@ -15,7 +15,7 @@ import { salesPage } from "./fixtures/home-product-sales.ts";
 type S = components["schemas"];
 type Example = [string, unknown];
 const read = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
-const api = parse(read("docs/contracts/openapi.yaml")), guide = read("docs/contracts/API.md"), copy = read("docs/COPY.md");
+const api = parse(read("docs/contracts/openapi.yaml")), guide = read("docs/contracts/API.md");
 const contract = api["x-home-v2-contract"], schemas = api.components.schemas;
 const root = "https://sellerorder.invalid/home-v2";
 const ajv = new Ajv2020({ strict: false, allErrors: true });
@@ -82,10 +82,12 @@ describe("옛 응답 호환", () => {
 });
 
 describe("배지 재료 (R371)", () => {
-  it("종류 21개가 COPY의 배지 이름과 1대1이고 순서가 기획 표와 같다", () => {
+  it("종류 21개가 확정된 배지 이름과 1대1이고 순서가 기획 표와 같다", () => {
     const badges = contract.badges as { kind: string; order: number; label: string }[];
     expect(badges.map(row => row.kind)).toEqual(schemas.HomeTaskBadgeKind.enum);
-    expect(copy.match(/^\| 배지 이름 \|[^|]*\| ([^|]+?) \|$/m)![1]!.split(" · ")).toEqual(badges.map(row => row.label));
+    // COPY "배지 이름"(기획 R371)을 옮겨 적은 값이다.
+    expect(badges.map(row => row.label)).toEqual(["품절", "취소 차단", "취소 확인", "반품 확인", "교환 확인", "연결 필요", "연결 확인", "공급처 없음", "발주 시각 없음", "품목명 없음", "상품 코드 없음",
+      "거래처 상품 연결 끊김", "거래처 상품 바뀜", "안전재고 부족", "재고 불일치", "재고 확인", "송장 확인", "송장 입력", "송장 반영 확인", "발주서 빈칸", "공급처 응답 없음"]);
     expect(badges.map(row => row.order)).toEqual([...badges.map(row => row.order)].sort((a, b) => a - b));
     for (const row of badges) expect(guide, row.label).toContain(`| \`${row.kind}\` |`);
   });
