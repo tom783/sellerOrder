@@ -16,6 +16,15 @@ describe("클레임이 끝난 뒤의 두 할 일", () => {
     expect(parsed.items.slice(added.length)).toEqual(homeTaskPageSchema.parse(before).items.slice(added.length));
     expect(parsed.items.slice(0, 3)).toMatchObject([{ id: "task-resume", unsupported: false, badgeKind: "cancel_check", deadline: { kind: "shipping" } }, { id: "task-send-back", unsupported: false, badgeKind: "return_check", deadline: null }, { id: "task-masked", unsupported: false }]);
   });
+  it("앱으로 알릴 수 없는 까닭과 앞 물건의 값이 와도 줄을 그대로 읽는다 (T277-285)", () => {
+    const before = taskPage("all"), outside = { ...resumeNotice, detail: { ...resumeNotice.detail, sentOutsideConnection: true } } satisfies S["HomeTask"];
+    const { recipientMasked: _, ...rest } = sendBack.detail!; void _;
+    const collection = { ...sendBack, id: "task-collection", processingAction: "claim_confirmation", target: { ...sendBack.target, kind: "claim", id: "claim-2" }, badgeKind: "return_check",
+      detail: { ...rest, claimTask: "collection_notice", claimState: "판매자회수안내대기", sentOutsideConnection: true, priorReturn: { claimType: "return", supplier: rest.supplier! } } } satisfies S["HomeTask"];
+    const parsed = homeTaskPageSchema.parse({ ...before, items: [outside, collection, ...before.items.slice(2)] } satisfies S["HomeTaskPage"]);
+    expect(parsed.items).toHaveLength(before.items.length);
+    expect(parsed.items.slice(0, 2)).toMatchObject([{ id: "task-resume", unsupported: false }, { id: "task-collection", unsupported: false }]);
+  });
   it("표시줄 페이지도 두 할 일의 배지를 읽는다", () => {
     const row = (id: string, badge: S["HomeTaskBadge"]) => ({ id, kind: "product", group: "stock_claim", displayName: "사과", representativeProductId: id, productCount: 1, matchedProductName: null, taskCount: 1, urgent: false, sortRevenue: null, badge }) satisfies S["HomeTaskRow"];
     const page: S["HomeTaskRowPage"] = { items: [row("p1", { kind: "cancel_check", multipleKinds: false, deadline: resumeNotice.deadline!, claim: resumeNotice.claim! }), row("p2", { kind: "return_check", multipleKinds: false, deadline: null, claim: sendBack.claim! })],

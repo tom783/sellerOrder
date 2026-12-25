@@ -851,9 +851,11 @@ export interface components {
             externalUrl: string | null;
             /** @description 판매처에서 이미 발송된 것을 확인해 끝낸 주문의 사실(TRN-ORD-49~59, T277-241). null은 그렇게 끝난 주문이 아닌 것이고 모름이 아니다. 우리가 올린 송장으로 끝난 주문(TRN-ORD-24·27)도 null이다. 이때 판매처에 들어 있는 송장이 우리가 올린 것과 다르면 tracking.source는 marketplace다. 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이며 화면은 이 주문에 관한 말과 버튼을 보이지 않는다. */
             closedByMarketplace?: components["schemas"]["MarketplaceClosure"] | null;
-            /** @description 출고 중지를 전했다고 표시하기 전에 취소가 없어진 주문에 보일 한 줄의 까닭(T277-168). 할 일이 아니며 "먼저 확인할 일"과 "남은 할 일"에 세지 않는다. 마지막 취소가 그렇게 끝났고 미가입 공급처가 멈춘 상태가 아니며 이행이 발주전송됨인 동안만 준다. 새 취소가 오거나 공급처의 답이나 송장이 와서 이행이 바뀌면 null이다. null은 보일 줄이 없는 것이고 모름이 아니다. 필드가 없으면 옛 서버이거나 이력을 확인하지 못한 것이며 줄을 보이지 않는다. */
+            /** @description 공급처에 전했다고 표시하기 전에 클레임이 없어진 주문에 보일 한 줄의 까닭(T277-168, T277-285). 할 일이 아니며 "먼저 확인할 일"과 "남은 할 일"에 세지 않는다. stop_unsent_*는 마지막 취소가 그렇게 끝났고 공급처가 멈춘 상태가 아니며 이행이 발주전송됨인 동안만 준다. 새 취소가 오거나 공급처의 답이나 송장이 와서 이행이 바뀌면 null이다. collection_unsent_withdrawn은 마지막 반품·교환이 TRN-RET-23으로 끝난 동안 주고 새 반품이나 교환이 오면 null이다. null은 보일 줄이 없는 것이고 모름이 아니다. 필드가 없으면 옛 서버이거나 이력을 확인하지 못한 것이며 줄을 보이지 않는다. */
             claimEndNotice?: components["schemas"]["ClaimEndNotice"] | null;
-        } & (unknown & unknown & unknown & unknown & unknown);
+            /** @description 반품이나 교환이 다시 들어온 주문에 앞 물건이 아직 있을 수 있는지(T277-285, R421). 새 클레임이 열려 있고 그 클레임에 도착이나 검수 기록이 없는 동안만 준다. null은 보일 줄이 없는 것이고 모름이 아니다. 필드가 없으면 옛 서버이거나 이력이나 공급처를 확인하지 못한 것이며 줄을 보이지 않는다. */
+            priorReturn?: components["schemas"]["PriorReturn"] | null;
+        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown);
         /** @enum {string} */
         OrderState: "신규" | "매칭필요" | "발주대기" | "발주보류" | "발주전송됨" | "공급사확인" | "공급사불가" | "출고중지요청" | "출고중지됨" | "송장수령" | "송장오류" | "송장반영중" | "반영확인필요" | "발송처리완료" | "이행중단" | "수취인가림";
         /** @description masked=true면 모든 수취인 원 필드는 null. 마스킹 문자열로 원문 일부를 새지 않는다. 안심번호 우선. masked=false이고 notCollected=true가 아닌데 나머지 칸이 모두 null이면 받는 사람 정보를 모르는 것이다. notCollected 필드가 있는지로 판단하지 않는다. recipient=null로 온 멈춘 주문과, 이미 발송됐지만 취소가 열려 있어 끝내지 못한 주문이 이 모양이다. 모르는 동안에는 발주하지 않는다(T277-241). */
@@ -917,10 +919,25 @@ export interface components {
             markedAt: string | null;
         };
         /**
-         * @description 출고 중지를 전했다고 표시하지 않은 채 취소가 없어진 까닭(T277-168, TRN-CAN-35·37, 전하지도 표시하지도 않고 기한만 지난 TRN-CAN-27 뒤의 TRN-CAN-30·36). stop_unsent_withdrawn은 고객이 취소를 철회함, stop_unsent_rejected는 판매처에서 취소를 거부함이다. 뒤 문장은 둘이 같다. 화면이 모르는 값이면 줄을 보이지 않는다.
+         * @description 공급처에 전했다고 표시하지 않은 채 클레임이 없어진 까닭(T277-168, T277-285). stop_unsent_withdrawn은 출고 중지를 전하기 전에 고객이 취소를 철회함(TRN-CAN-37, 전하지도 표시하지도 않고 기한만 지난 TRN-CAN-27 뒤의 TRN-CAN-30), stop_unsent_rejected는 판매처에서 취소를 거부함(TRN-CAN-35, TRN-CAN-27 뒤의 TRN-CAN-36)이다. 뒤 문장은 둘이 같다. collection_unsent_withdrawn은 회수를 안내하기 전에 고객이 반품이나 교환을 철회함(TRN-RET-23)이다. 화면이 모르는 값이면 줄을 보이지 않는다.
          * @enum {string}
          */
-        ClaimEndNotice: "stop_unsent_withdrawn" | "stop_unsent_rejected";
+        ClaimEndNotice: "stop_unsent_withdrawn" | "stop_unsent_rejected" | "collection_unsent_withdrawn";
+        /** @description 앞 반품·교환으로 받은 물건이 아직 돌아가지 않았을 수 있다는 사실(T277-285, R421). 철회나 거부로 끝난 앞 클레임에 도착이나 검수 기록이 있고 그 뒤 "돌려보냈어요"를 누르지 않은 채 반품이나 교환이 다시 들어왔을 때만 준다. 새 클레임이 앞의 도착이나 검수를 이어받았다는 뜻이 아니다. 받은 시각과 받는 사람 정보는 주지 않는다. 글은 x-claim-followup-contract의 priorReturn에 있다. */
+        PriorReturn: {
+            /**
+             * @description 앞 클레임이 반품인지 교환인지. 새 클레임의 종류가 아니다. 화면은 "앞 반품"과 "앞 교환"을 이 값으로 고른다.
+             * @enum {string}
+             */
+            claimType: "return" | "exchange";
+            /** @description 앞 물건을 받은 공급처. 필드가 없으면 직접 출고라 판매자가 받은 것이다. 공급처를 확인하지 못했으면 이 객체를 주지 않고 priorReturn 필드 자체를 뺀다. */
+            supplier?: components["schemas"]["HomeTaskSupplier"];
+        };
+        /** @description 그 할 일의 공급처. 개인정보인 연락처는 홈 응답에 넣지 않는다. 연락처는 getClaimManualMessage의 자리이고, 암호화와 읽는 worker(T277-63)가 들어오기 전까지 그 응답이 null과 까닭을 준다. */
+        HomeTaskSupplier: {
+            supplierId: string;
+            name: string;
+        };
         /** @description 권한 필터 뒤 목록. 빈 items와 hasMore=false가 정상 빈 결과다. cursor는 동일 필터/정렬/스냅샷에만 유효하다. */
         BatchPage: {
             items: components["schemas"]["Batch"][];
@@ -1211,7 +1228,7 @@ export interface components {
             listing?: components["schemas"]["HomeTaskListing"];
             /** @description 상세 정보 줄의 값. 필드가 없으면 옛 서버이거나 더 줄 값이 없는 할 일이다. */
             detail?: components["schemas"]["HomeTaskDetail"];
-        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
         /** @description 읽기용 처리 대상. listing_connection은 DB §3.2/Q03의 seller/source와 두 원문 정확값 영역을 재사용하며 저장행 UUID·parent 승인 UUID를 그룹 키로 쓰지 않는다. 다른 대상은 기존의 현재 인가된 실체 ID다. connection.id는 범위를 합성하지 않은 기존 연결 ID이며 범위가 필요한 원인에만 scope를 넣고 나머지는 null 대신 생략한다. 처리 action은 안정된 동작 분류이며 scope를 문자열에 붙이지 않는다. 새 영속 테이블이나 쓰기 capability가 아니다. */
         HomeTaskTarget: {
             /** @enum {string} */
@@ -1508,8 +1525,12 @@ export interface components {
              * @enum {string|null}
              */
             replacement?: "none" | "stopped" | "shipped" | null;
-            /** @description 돌려보내기에서 받는 사람 정보를 가렸는지(T277-168, R401). RecipientView.masked와 같은 뜻이다. true면 화면은 "돌려보냈어요" 바로 위에 "받는 사람 정보를 가렸어요. 주소는 판매처에서 확인해 주세요"를 보인다. 할 일과 버튼은 그대로 둔다. false면 아직 가리지 않은 것이고, null은 모르는 것이라 그 글을 보이지 않는다. 가린 시각과 받는 사람 정보는 주지 않는다. 미리 알리지 않으므로 가릴 예정도 주지 않는다. 필드가 없으면 돌려보내기가 아니다. */
+            /** @description 돌려보내기에서 받는 사람 정보를 가렸는지(T277-168, R401). RecipientView.masked와 같은 뜻이다. true면 화면은 "돌려보냈어요" 바로 위에 "받는 사람 정보를 가렸어요. 주소는 판매처에서 확인해 주세요"를 보인다. 할 일과 버튼은 그대로 둔다. false면 아직 가리지 않은 것이고, null은 모르는 것이라 그 글을 보이지 않는다. 가린 시각과 받는 사람 정보는 주지 않는다. 미리 알리지 않으므로 가릴 예정도 주지 않는다. 처음 읽을 때 이미 발송되어 받는 사람 정보를 가져오지 않은 주문은 가린 적이 없으므로 false이고, 30일이 지나도 false다. 그 사실은 getOrder(target.id)의 recipient.notCollected로 알고, 화면은 그것을 먼저 보아 true면 "이미 발송된 주문이라 받는 사람 정보를 가져오지 않았어요. 주소는 판매처에서 확인해 주세요"를 같은 자리에 보인다(T277-285, R425). 필드가 없으면 돌려보내기가 아니다. */
             recipientMasked?: boolean | null;
+            /** @description 지금 연결된 공급처인데 그 발주를 살아 있는 거래 연결로 올리지 않아 판매자가 직접 알려야 하는지(T277-285, BR-024, R421). true면 화면은 "연결로 보낸 발주가 아니라서 앱으로 알릴 수 없어요"를 보인다. 연결 전에 파일로 전했거나 끊긴 옛 연결로 올린 발주다. false면 그 줄이 없다. 미가입이거나 지금 연결이 끊긴 공급처도 false다. null은 모르는 것이고 줄을 보이지 않는다. 취소 차단, 다시 보내 달라고 알리기, 회수 안내에만 준다. 다시 보내 달라고 알리기에는 필수이고, 나머지 둘에서 필드가 없으면 옛 서버다. */
+            sentOutsideConnection?: boolean | null;
+            /** @description 회수 안내와 회수 지연에서 앞 반품·교환으로 받은 물건이 아직 있을 수 있는지(T277-285, R421). OrderItem.priorReturn과 같은 뜻이다. null은 보일 줄이 없는 것이고 모름이 아니다. 필드가 없으면 옛 서버이거나 확인하지 못한 것이며 줄을 보이지 않는다. */
+            priorReturn?: components["schemas"]["PriorReturn"] | null;
             /** @description 송장 확인의 까닭. null은 모르는 것이다. */
             trackingIssue?: components["schemas"]["HomeTaskTrackingIssue"] | null;
             /** @description 연결 확인의 까닭과 바뀐 것. null은 모르는 것이다. */
@@ -1522,15 +1543,10 @@ export interface components {
              */
             lastCollectedAt?: string | null;
         } & (unknown & unknown & unknown & unknown);
-        /** @description 그 할 일의 공급처. 개인정보인 연락처는 홈 응답에 넣지 않는다. 연락처는 getClaimManualMessage의 자리이고, 암호화와 읽는 worker(T277-63)가 들어오기 전까지 그 응답이 null과 까닭을 준다. */
-        HomeTaskSupplier: {
-            supplierId: string;
-            name: string;
-        };
         /** @description 공급처의 답과 답한 시각. 이 상품주문의 지금 유효한 답 하나이며 지난 답의 기록이 아니다. */
         HomeTaskSupplierAnswer: {
             /**
-             * @description before_order는 발주 전이라 물을 공급처가 없음(R376). 화면이 승인을 권하는 근거라 보내는 중에 온 취소, 이미 출고됨, 취소된 주문 출고, 클레임 확인 필요에는 주지 않는다(BR-005). self_ship은 판매자가 직접 답함, needs_delivery는 미가입 공급처에 아직 전하지 않음, waiting은 전했지만 답이 없음, answered는 답을 받음, not_asked는 송장이 먼저 와서 물은 적이 없음(T277-251). not_asked이면 화면은 답 대신 shipment.receivedAt을 받은 시각으로 적는다.
+             * @description before_order는 발주 전이라 물을 공급처가 없음(R376). 화면이 승인을 권하는 근거라 보내는 중에 온 취소, 이미 출고됨, 취소된 주문 출고, 클레임 확인 필요에는 주지 않는다(BR-005). self_ship은 판매자가 직접 답함, needs_delivery는 판매자가 직접 알려야 하는 공급처(미가입이거나 살아 있는 거래 연결로 올리지 않은 발주)에 아직 전하지 않음, waiting은 전했지만 답이 없음(기한이 지난 뒤 전달함을 누른 TRN-CAN-47도 같음), answered는 답을 받음, not_asked는 송장이 먼저 와서 물은 적이 없음(T277-251). not_asked이면 화면은 답 대신 shipment.receivedAt을 받은 시각으로 적는다.
              * @enum {string}
              */
             state: "before_order" | "self_ship" | "needs_delivery" | "waiting" | "answered" | "not_asked";

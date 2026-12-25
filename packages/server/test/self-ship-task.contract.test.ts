@@ -211,7 +211,7 @@ const tradeRow = (row: Case) => trade.find(item => item.state === (row.state ===
     const { description, ...guards } = answer["x-cancel-answer-guards"];
     expect(guards).toEqual({
       appliesTo: { kind: "stop", state: "판매자확인필요" },
-      alsoAccepted: { kind: "stop", state: "출고확인중", supplier: "unregistered", transitions: ["TRN-CAN-25", "TRN-CAN-26"] },
+      alsoAccepted: { kind: "stop", state: "출고확인중", notifiedBy: "seller", transitions: ["TRN-CAN-25", "TRN-CAN-26"] }, withoutDeliveredMark: "accepted",
       marketplaceCancellation: "stored_after_lock", clientSelectsTransition: false, atomic: true, selfShipNote: "optional_empty_string",
       stoppedAt: "marketplace_or_collection_time_never_observedAt", marketplaceWrite: "none",
       alreadyAnswered: { stateNotIn: ["판매자확인필요", "출고확인중"], status: 409, code: "INVALID_TRANSITION" }, staleRevision: { status: 412, code: "VERSION_CONFLICT" },
