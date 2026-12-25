@@ -478,7 +478,7 @@ export interface components {
             retryAfterSeconds?: number;
             errors?: components["schemas"]["FieldError"][];
             accountClosure?: components["schemas"]["AccountClosureStatus"];
-        } & (unknown & unknown & unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown & unknown & unknown);
         /** @description path는 JSON Pointer 또는 엑셀 행/열 위치. 입력 원문·PII는 오류 message에 넣지 않는다. */
         FieldError: {
             path: string;
@@ -504,7 +504,7 @@ export interface components {
         Dashboard: {
             connections: components["schemas"]["Connection"][];
             preparation: components["schemas"]["Preparation"];
-            /** @description 홈 세 수량과 모든 화면의 홈 배지가 함께 쓰는 seller 전체 집계. 신규 공급자는 필수로 투영한다. 구 응답 생략은 미지원이며 배열 길이/0으로 대체하지 않는다. */
+            /** @description 예외 ID로 세는 seller 전체 집계. 메뉴의 홈 수와 홈 요약 띠는 이 값이 아니라 getHomeSummary를 쓴다. 신규 공급자는 필수로 투영한다. 구 응답 생략은 미지원이며 배열 길이/0으로 대체하지 않는다. */
             counts?: components["schemas"]["DashboardCounts"];
             openBatches: components["schemas"]["Batch"][];
             exceptionGroups: {
@@ -573,7 +573,7 @@ export interface components {
         };
         /** @description 표시용 최대100개 배열과 독립인 전체 집계. 같은 응답 평가snapshot에서 비중복 할 일 집합을 만든다. exceptionGroups의 기존 count/urgentCount 의미는 보존하며 otherTodos를 그 합으로 추정하지 않는다. 날짜·범위별 수집 미확인을 0으로 숨기지 않고 connections의 상태·마지막 수집도 함께 반환한다. */
         DashboardCounts: {
-            /** @description 먼저 확인할 일 전체 수. seller의 미해소·현재 행동 필요 긴급/immediate 예외 ID를 중복 없이 센다. affectedCount/주문 수/urgentItems.length가 아니다. 모든 화면 홈 배지와 홈이 이 값을 공유한다. */
+            /** @description 먼저 확인할 일 전체 수. seller의 미해소·현재 행동 필요 긴급/immediate 예외 ID를 중복 없이 센다. affectedCount/주문 수/urgentItems.length가 아니다. 읽을 때 판정하는 보낼 발주(예외로 저장하지 않는 것)는 넣지 않아 getHomeSummary의 urgent와 다를 수 있다. 메뉴의 홈 수와 홈 요약 띠는 getHomeSummary의 urgent를 쓴다. */
             urgent: components["schemas"]["CountObservation"];
             todayDispatch: components["schemas"]["TodayDispatchCounts"];
             /** @description 종류별 할 일 전체 수. seller의 현재 행동 필요 예외 중 urgent 집합을 ID로 뺀 나머지. 해소/종결·단순 클레임 진행 상황은 제외한다. 제외 주문은 실제 미해소 할 일일 때만 해당 집합에 세고 주문마다 임의 할 일을 만들지 않는다. */
@@ -1011,7 +1011,9 @@ export interface components {
             connectionSummary: components["schemas"]["ListingConnectionSummary"];
             /** @description 새 공급자가 제공하는 할 일이 없는 판매 중 상품 수. 상품 범위와 새 종류를 포함한 할 일을 모두 확인하기 전에는 uncollected/null이며 확인된 0과 구별한다. taskCoverage가 complete가 아니면 반드시 미확인이다. 기존 activeProductCount는 근거가 아니다. 상품과 무관한 일은 수를 줄이지 않는다. 0 또는 미확인이면 안내를 숨긴다. */
             automaticProductCount?: components["schemas"]["CountObservation"];
-        } & (unknown & unknown & unknown & unknown);
+            /** @description 먼저 확인할 일 칸의 "가장 가까운 마감"(T277-227). 필드가 없으면 옛 서버다. */
+            nearestDeadline?: components["schemas"]["HomeNearestDeadline"];
+        } & (unknown & unknown & unknown & unknown & unknown & unknown);
         /** @description R325 상품·발주·연결의 배타 분할. 송장·클레임은 상품에 포함한다. 발주는 보낼 발주 줄, 연결은 연결·실행기, 상품은 나머지다. 보낼 발주의 기한 초과 예외는 중복하지 않는다. 전체 집계의 세 수 합은 긴급+남은 할 일이고 남은 집계의 합은 remainingTodos다. 확인 미완료면 모두 uncollected다. */
         HomeTodoBreakdown: {
             product: components["schemas"]["CountObservation"];
@@ -1062,6 +1064,35 @@ export interface components {
                 lastCollectedAt: string | null;
             }[] | null;
         } & unknown;
+        /** @description 먼저 확인할 일의 발송 기한, 발주 시각, 클레임 처리 기한 가운데 snapshot asOf 뒤에 올 가장 이른 것(R371 6번). 날짜만 아는 기한은 그날 끝으로 견주고 when.precision=date로 알린다. 이미 지난 기한은 넣지 않는다. 보낼 발주가 먼저 확인할 일이면 그 발주 시각과 발송 기한을 모두 견준다. none일 때의 밀린 발주 장수는 pendingDispatch.overdueBatchCount다. */
+        HomeNearestDeadline: {
+            /**
+             * @description scheduled는 앞으로 올 기한이 있음, none은 다 확인했고 앞으로 올 기한이 없음, uncollected는 확인하지 못함이다.
+             * @enum {string}
+             */
+            state: "scheduled" | "none" | "uncollected";
+            deadline: components["schemas"]["HomeTaskDeadline"] | null;
+        } & unknown;
+        /** @description 기한의 종류와 때는 늘 함께 온다. 날짜만 아는 기한은 when.precision=date이고 시각은 null이다. 긴급 기준 시각(BR-014의 그날 15시 등)을 기한 시각으로 넣지 않는다. 지났는지는 화면이 when으로 판단한다. 날짜만 알면 한국 시간 그날이 끝나야 지난 것이다. */
+        HomeTaskDeadline: {
+            /**
+             * @description shipping은 판매처 발송 기한, dispatch_schedule은 발주 시각, 나머지 셋은 취소·반품·교환 클레임의 처리 기한이다. 직접 출고한 교환 재발송의 송장 입력은 exchange_claim이고 원 주문의 발송 기한을 쓰지 않는다(R374·R375).
+             * @enum {string}
+             */
+            kind: "shipping" | "dispatch_schedule" | "cancel_claim" | "return_claim" | "exchange_claim";
+            when: components["schemas"]["DispatchDeadline"];
+        } & unknown;
+        DispatchDeadline: {
+            /** @enum {string} */
+            precision: "date" | "datetime";
+            /**
+             * Format: date
+             * @description Asia/Seoul 날짜
+             */
+            date: string;
+            /** Format: date-time */
+            at: string | null;
+        } & unknown;
         /**
          * @description 처리 줄마다 정확히 하나. 상품 연결 필요·재확인필요·매칭 필요는 발주·상품이다. R144 발주서 업로드 사람 확인 초과는 batch 정본·상품 연관을 유지하면서 연결·실행기에 속한다. 복수 업무 정본 대상을 임의 한 category로 고정하지 않는다.
          * @enum {string}
@@ -1082,6 +1113,8 @@ export interface components {
             category: components["schemas"]["HomeTaskCategory"] | null;
             coverage: components["schemas"]["HomeCoverage"];
             total: components["schemas"]["CountObservation"];
+            /** @description 송장 입력 상세에서 미리 골라 둘 택배사(T277-227). 이 사업장이 직접 출고한 주문에 마지막으로 넣은 송장의 Tracking.carrierCode다. 공급처가 보낸 송장은 기준으로 쓰지 않는다. null은 그런 기록이 없거나 확인하지 못한 것이고 화면은 둘 다 비워 둔다. 필드가 없으면 옛 서버다. 모든 페이지에서 같다. */
+            selfShipCarrierCode?: string | null;
         } & unknown;
         /** @description 한 건은 현재 처리 화면의 한 줄. seller + processingAction + 정본 대상을 같은 snapshot에서 불투명 ID 하나로 투영한다. 연결은 같은 SCR-05 원문 키의 전체 구성행·영향 주문·예외를 먼저 결합해 한 줄, 주문별 송장/클레임/양식 입력은 각각의 처리 줄이다. 예외 ID·영향 수·누락 칸 수를 건수로 쓰지 않는다. 같은 처리 줄의 근거가 하나라도 긴급이면 줄 전체를 긴급에만 귀속한다. action 분류는 기존 처리 화면/원인 registry와 일치시키고 미정의 근거를 임의 기본값으로 묶지 않는다. relation은 NULL productId로 추정하지 않고 실제 처리 대상으로 판정한다. ID와 target은 읽기용이며 기존 쓰기의 revision/인가 확인을 생략하지 않는다. */
         HomeTask: {
@@ -1103,7 +1136,7 @@ export interface components {
             group?: components["schemas"]["HomeTaskGroup"];
             urgent: boolean;
             /** @enum {string} */
-            relation: "product" | "unlinked_sale" | "unrelated";
+            relation: "product" | "unlinked_sale" | "unrelated" | "unlinked_claim";
             products: components["schemas"]["HomeTaskProduct"][];
             /** @enum {string} */
             state: "열림" | "긴급" | "담당중" | "미룸";
@@ -1112,7 +1145,24 @@ export interface components {
             reason: string;
             affectedCount: number;
             actions: string[];
-        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
+            /** @description dueAt이 가리키는 기한의 종류와 날짜만 아는지(T277-227). 필드가 없으면 옛 서버다. null은 셋 가운데 하나다. 기한이 없는 할 일이거나, 기한을 모르거나(둘 다 dueAt=null), dueAt은 있지만 이 계약이 이름 붙인 종류가 아니다. 화면은 셋 모두 기한을 적지 않으므로 값으로 가르지 않는다. 값이 있으면 dueAt과 같은 기한이다. */
+            deadline?: components["schemas"]["HomeTaskDeadline"] | null;
+            /** @description 이 할 일의 배지 종류. 필드가 없으면 옛 서버이거나 배지가 없는 할 일(보낼 발주, 발송 기한을 넘기는 발주, 발주 시각이 없어 기다리는 주문, 상품과 무관한 할 일)이다. null은 종류를 확인하지 못한 것이다. */
+            badgeKind?: components["schemas"]["HomeTaskBadgeKind"] | null;
+            /** @description 종류가 클레임인 할 일에만 준다. 필드가 없으면 옛 서버이거나 클레임이 아니다. */
+            claim?: components["schemas"]["HomeTaskClaim"];
+            /**
+             * Format: date-time
+             * @description 주문한 날(R374). target.kind=order_item일 때만 준다. 원천은 orders.ordered_at이다. 필드가 없으면 옛 서버이거나 대상이 상품주문이 아니고 null은 모르는 것이다.
+             */
+            orderedAt?: string | null;
+            /** @description 이 할 일이 걸린 판매처. 상세에 판매채널 줄이 있는 종류에만 준다. 재고의 할 일(안전재고 부족, 재고 품절, 재고 불일치, 재고 확인)과 거래처 상품의 할 일(거래처 재고 품절, 바뀜, 연결 끊김)에는 없다. 필드가 없으면 옛 서버이거나 그 줄이 없는 종류이고 null은 모름, 빈 목록은 확인된 없음이다. */
+            salesChannels?: components["schemas"]["HomeSalesChannel"][] | null;
+            /** @description 상품과 연결되지 않은 할 일의 연결 줄. unlinked_claim에서 필수이고 unlinked_sale에는 줄 수 있다. */
+            listing?: components["schemas"]["HomeTaskListing"];
+            /** @description 상세 정보 줄의 값. 필드가 없으면 옛 서버이거나 더 줄 값이 없는 할 일이다. */
+            detail?: components["schemas"]["HomeTaskDetail"];
+        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
         /** @description 읽기용 처리 대상. listing_connection은 DB §3.2/Q03의 seller/source와 두 원문 정확값 영역을 재사용하며 저장행 UUID·parent 승인 UUID를 그룹 키로 쓰지 않는다. 다른 대상은 기존의 현재 인가된 실체 ID다. connection.id는 범위를 합성하지 않은 기존 연결 ID이며 범위가 필요한 원인에만 scope를 넣고 나머지는 null 대신 생략한다. 처리 action은 안정된 동작 분류이며 scope를 문자열에 붙이지 않는다. 새 영속 테이블이나 쓰기 capability가 아니다. */
         HomeTaskTarget: {
             /** @enum {string} */
@@ -1333,17 +1383,6 @@ export interface components {
             /** Format: date-time */
             urgentAgainAt: string | null;
         } & (unknown & unknown);
-        DispatchDeadline: {
-            /** @enum {string} */
-            precision: "date" | "datetime";
-            /**
-             * Format: date
-             * @description Asia/Seoul 날짜
-             */
-            date: string;
-            /** Format: date-time */
-            at: string | null;
-        } & unknown;
         /**
          * @description 판정은 stock_claim → pending_dispatch → shipping_deadline → connection_inventory → other 순으로 처음 맞는 하나다. 표시는 shipping_deadline → pending_dispatch → stock_claim → connection_inventory → other 순이다. 상품과 무관한 일은 묶음에 넣지 않는다.
          * @enum {string}
@@ -1355,7 +1394,106 @@ export interface components {
             productName: string;
             salesOptionId: string | null;
             optionName: string | null;
+            /** @description 이 할 일에 걸린 이 상품·옵션의 상품주문 수(T277-227). 모르면 null, 필드가 없으면 옛 서버이거나 주문이 걸리지 않은 할 일이다. 이 필드를 주는 서버는 products를 대표 상품 먼저, 그다음 최근 30일 판매 금액이 많은 순(모르면 뒤, 같으면 이름순)으로 준다. */
+            orderCount?: number | null;
         };
+        /**
+         * @description SCR-01 "줄의 배지"의 이름 하나와 1대1인 할 일 종류(T277-227, R371). 이 순서가 기획 표의 순서이며 급한 정도와 기한이 같을 때 고르는 순서다. 배지 문구는 서버가 만들지 않고 화면이 COPY로 적는다. 어느 이름이 어느 값인지는 x-home-v2-contract.badges가 원본이다.
+         * @enum {string}
+         */
+        HomeTaskBadgeKind: "out_of_stock" | "cancel_block" | "cancel_check" | "return_check" | "exchange_check" | "connection_required" | "connection_check" | "missing_supplier" | "missing_order_time" | "missing_item_name" | "missing_sku" | "supply_connection_removed" | "supply_product_changed" | "low_stock" | "stock_discrepancy" | "stock_check" | "tracking_check" | "tracking_input" | "tracking_apply_check" | "order_sheet_blank" | "supplier_no_response";
+        /** @description 클레임의 구분과 물건이 나갔는지. 취소된 주문 출고처럼 target.kind가 claim이 아니어도 종류가 클레임인 할 일이면 준다. */
+        HomeTaskClaim: {
+            /** @enum {string} */
+            type: "cancel" | "return" | "exchange";
+            /** @description 물건이 나갔는지. 확인하지 못하면 null이며 나가지 않은 것으로 보지 않는다. */
+            shipped: boolean | null;
+        };
+        /** @description 화면이 판매채널로 적는 판매처 하나. 같은 이름이라도 salesSourceId가 다르면 다른 판매처다. */
+        HomeSalesChannel: {
+            salesSourceId: string;
+            /** @description 지금 sales_sources.label. 묶는 기준이 아니다. */
+            name: string;
+        };
+        /** @description 상품과 연결되지 않은 판매의 연결 줄. salesSourceId와 listingIdentity가 같으면 같은 연결 줄이고, 연결 필요 할 일의 target과 같은 값이다. 상품 ID를 짐작해 넣지 않는다. */
+        HomeTaskListing: {
+            salesSourceId: string;
+            listingIdentity: components["schemas"]["ListingConnectionIdentity"];
+            /** @description 판매처 상품명 원문. 원문이 비었으면 빈 문자열이다. */
+            productName: string;
+            /** @description 판매처 옵션 원문. 옵션이 없으면 빈 문자열이다. */
+            optionName: string;
+        };
+        /** @description 할 일의 상세 정보 줄(SCR-01 "할 일의 상세")에 필요한데 다른 계약에 없던 값. 필드가 없으면 그 줄이 없는 할 일이거나 옛 서버다. null의 뜻은 필드마다 적는다. 수취인 이름·전화·주소, 고객이 쓴 글, 공급처 연락처는 넣지 않는다. */
+        HomeTaskDetail: {
+            /** @description 판매처 주문번호 원문(OrderItem.externalOrderId와 같은 값). 상품주문 하나가 걸린 할 일에만 준다. null은 판매처 주문번호가 없는 주문(직접·SNS)이고 모름이 아니다. 주문을 읽지 못했으면 그 할 일을 확인하지 못한 것이다(HomeCoverage). */
+            orderNumber?: string | null;
+            /** @description null은 공급처를 확인하지 못한 것이다. 발주 전 취소처럼 공급처가 없는 할 일에는 필드를 주지 않는다. */
+            supplier?: components["schemas"]["HomeTaskSupplier"] | null;
+            /** @description 품절과 클레임 할 일의 공급처 답. null은 확인하지 못한 것이고 답이 없는 것은 state=waiting이다. */
+            supplierAnswer?: components["schemas"]["HomeTaskSupplierAnswer"] | null;
+            /** @description 클레임 할 일의 지금 상태. 취소는 CancelState, 반품·교환은 ReturnState다. 까닭 한 줄과 버튼을 고르는 재료다. null은 모르는 것이다. */
+            claimState?: components["schemas"]["CancelState"] | components["schemas"]["ReturnState"] | null;
+            /** @description null은 확인 결과를 읽지 못한 것이고 아직 확인하지 않은 것은 state=not_checked다. */
+            inspection?: components["schemas"]["HomeTaskInspection"] | null;
+            /** @description 비어 있는 칸 전부. 적은 순서(공급처, 발주 시각, 품목명, 상품 코드)로만 준다. 첫 칸이 badgeKind와 같다. null은 모르는 것이다. */
+            missingFields?: ("supplier" | "order_time" | "item_name" | "sku")[] | null;
+            /** @description 그 할 일을 끝내면 발주될 주문 수. 연결 필요, 연결 확인, 거래처 상품의 할 일(재고 품절, 바뀜, 연결 끊김)에만 준다. 연결 필요는 R376대로 취소가 열린 주문과 반품·교환이 들어온 원 주문은 빼고 교환 재발송 건은 센다. 0은 확인된 0건이고 그래도 할 일은 남는다. null은 모르는 것이다. */
+            waitingOrderCount?: number | null;
+            /** @description waitingOrderCount로 센 주문 가운데 가장 이른 발송 기한. null의 뜻은 waitingOrderCount로 갈린다. 0이면 센 주문이 없고, 1 이상이면 아는 기한이 없고, null이면 모른다. */
+            earliestShippingDeadline?: components["schemas"]["DispatchDeadline"] | null;
+            /** @description 발주서 양식에서 비어 있는 필수 칸. 칸 이름과 종류만 있고 값은 없다. 판매처에서 온 값은 getOrder가 지금 권한과 가림 규칙으로 준다. null은 모르는 것이다. */
+            templateMissingColumns?: components["schemas"]["TemplateMissingColumn"][] | null;
+            /** @description 발주서 빈칸 할 일의 다음 발주. 기존 NextDispatch로 정해진 시각(scheduled), 확인된 없음(none), 모름(unknown)을 가른다. */
+            nextDispatch?: components["schemas"]["NextDispatch"];
+            /**
+             * Format: date-time
+             * @description 수집 지연 할 일에서 마지막으로 성공한 읽기 시각. null은 아직 한 번도 성공하지 않은 것이고 모름이 아니다. 읽기 기록을 확인하지 못했으면 그 할 일을 확인하지 못한 것이다(HomeCoverage).
+             */
+            lastCollectedAt?: string | null;
+        } & (unknown & unknown & unknown);
+        /** @description 그 할 일의 공급처. 개인정보인 연락처는 홈 응답에 넣지 않는다. 연락처는 getClaimManualMessage의 자리이고, 암호화와 읽는 worker(T277-63)가 들어오기 전까지 그 응답이 null과 까닭을 준다. */
+        HomeTaskSupplier: {
+            supplierId: string;
+            name: string;
+        };
+        /** @description 공급처의 답과 답한 시각. 이 상품주문의 지금 유효한 답 하나이며 지난 답의 기록이 아니다. */
+        HomeTaskSupplierAnswer: {
+            /**
+             * @description before_order는 발주 전이라 물을 공급처가 없음(R376), self_ship은 판매자가 직접 답함, needs_delivery는 미가입 공급처에 아직 전하지 않음, waiting은 전했지만 답이 없음, answered는 답을 받음.
+             * @enum {string}
+             */
+            state: "before_order" | "self_ship" | "needs_delivery" | "waiting" | "answered";
+            /** @enum {string|null} */
+            result: "out_of_stock" | "stopped" | "already_shipped" | null;
+            /**
+             * Format: date-time
+             * @description 답한 시각. 답은 있지만 시각을 모르면 null이다.
+             */
+            answeredAt: string | null;
+            /**
+             * @description 품절 답의 까닭. 모르면 null이며 sold_out으로 채우지 않는다.
+             * @enum {string|null}
+             */
+            reasonCode: "sold_out" | "discontinued" | "undeliverable_area" | "custom" | null;
+            /** @description 공급처가 직접 쓴 까닭. reasonCode=custom일 때만 값이 있다. */
+            reasonText: string | null;
+        } & (unknown & unknown & unknown);
+        /** @enum {string} */
+        CancelState: "감지됨" | "판매자전달대기" | "출고확인중" | "판매자확인필요" | "판매처처리가능" | "출고됨" | "취소완료" | "취소거부됨" | "고객철회됨" | "출고후취소확인";
+        /** @enum {string} */
+        ReturnState: "접수감지" | "판매자회수안내대기" | "회수진행" | "검수대기" | "판매처처리대기" | "재발송대기" | "처리완료" | "거부완료" | "고객철회됨";
+        /** @description 반품·교환으로 돌아온 물건의 확인 결과. */
+        HomeTaskInspection: {
+            /** @enum {string} */
+            state: "not_checked" | "checked";
+            /** @enum {string|null} */
+            result: "정상" | "이상" | null;
+            /** @description 사진 장수. 0은 사진이 없는 것이고 null은 모르는 것이다. 사진은 getClaim.photoFileIds로 연다. */
+            photoCount: number | null;
+            /** Format: date-time */
+            checkedAt: string | null;
+        } & unknown;
         /** @description total은 접힘 이전 표시줄 수, groupCounts는 접힌 발주서를 포함한 묶음별 할 일 건수다. 검색 없는 complete에서 모든 표시된 페이지의 taskCount 합에 접힌 발주서 장 수와 해당 상품과 무관한 일 수를 더하면 해당 칸 숫자와 같다. 펼치면 발주서가 items에 포함되므로 접힌 장 수를 다시 더하지 않는다. 선택한 일로만 줄과 건수·긴급 여부를 만들고 0건인 줄과 묶음은 반환하지 않는다. 묶음 순서→선택된 일의 긴급 먼저→대표 최근 30일 판매 금액 내림차순(미상 마지막)→NFC 이름의 Unicode scalar 순→안정 ID 순으로 최초 snapshot에서 고정한다. 줄을 나눠 페이지하지 않는다. cursor는 seller·권한·snapshot·view·정규화 검색과 숫자 조건에 묶고 hasMore는 nextCursor 존재와 같다. taskCoverage가 미확인이면 total과 groupCounts는 미확인이며 기존 확인된 줄은 읽을 수 있다. */
         HomeTaskRowPage: {
             /** @constant */
@@ -1379,8 +1517,11 @@ export interface components {
         HomeTaskRow: {
             /** @description 같은 snapshot 안의 불투명 표시줄 ID */
             id: string;
-            /** @enum {string} */
-            kind: "product" | "shared" | "unlinked_sale" | "dispatch";
+            /**
+             * @description supplier는 이름이 공급처인 줄(발송 기한을 넘기는 발주와 발주 시각이 없어 기다리는 주문)이고 unlinked_claim은 상품과 연결되지 않은 주문의 취소·반품·교환 줄이다. 두 값은 T277-227에서 더했다.
+             * @enum {string}
+             */
+            kind: "product" | "shared" | "unlinked_sale" | "dispatch" | "supplier" | "unlinked_claim";
             /** @description 발주서 줄에만 제공한다. */
             dispatch?: components["schemas"]["HomeDispatchRow"];
             group: components["schemas"]["HomeTaskGroup"];
@@ -1404,7 +1545,27 @@ export interface components {
             optionName?: string;
             /** @description 최초 snapshot의 대표 상품 최근 30일 판매 금액. 미확인은 null이며 확인된 0과 다르다. T277-95 제공 전에는 확인된 0도 포함해 모든 줄을 null로 둔다. */
             sortRevenue: components["schemas"]["Money"] | null;
-        } & (unknown & unknown & unknown & unknown);
+            /** @description 배지 재료(R371). 필드가 없으면 옛 서버이거나 배지가 없는 줄(kind가 dispatch 또는 supplier)이다. null은 재료를 확인하지 못한 것이다. */
+            badge?: components["schemas"]["HomeTaskBadge"] | null;
+            /** @description unlinked_claim 줄의 연결 줄. 같은 값의 listing을 가진 HomeTask가 이 줄에 모인 할 일이다. */
+            listing?: components["schemas"]["HomeTaskListing"];
+            /** @description supplier 줄의 문구 재료. displayName도 같은 공급처 이름이다. */
+            supplierTask?: {
+                /** @enum {string} */
+                taskKind: "dispatch_after_due" | "dispatch_time_missing";
+                supplierId: string;
+                supplierName: string;
+                /** @description 발송 기한을 넘기는 주문 수 또는 발주 시각이 없어 기다리는 주문 수. */
+                orderCount: number;
+                /**
+                 * Format: date-time
+                 * @description 다음 발주 시각. 발주 시각이 없는 줄은 null이다.
+                 */
+                scheduledAt: string | null;
+                /** @description 그 주문들의 가장 이른 발송 기한. 기다리는 주문에 아는 기한이 없으면(직접·SNS 주문이거나 모름) null이다. 이 줄의 문구에는 기한이 없어 값으로 가르지 않는다. */
+                earliestDeadline: components["schemas"]["DispatchDeadline"] | null;
+            } & unknown;
+        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
         /** @description 목록에는 최대 5000개의 Batch.lines를 싣지 않는다. 펼침은 getBatch를 현재 권한으로 조회한다. 예정 시각은 저장값이며 다음 일정을 계산하지 않는다. */
         HomeDispatchRow: {
             id: string;
@@ -1445,6 +1606,19 @@ export interface components {
             remainingProductCount: number;
             remainingOrderCount: number;
         } & unknown;
+        /** @description 표시줄 하나의 배지 재료(R371). 고른 칸에 드는 그 줄의 할 일만 보고 급한 것, 기한이 이른 것(기한이 없으면 뒤, 날짜만 알면 그날 끝), HomeTaskBadgeKind 순으로 하나를 고른다. 전체 건수는 HomeTaskRow.taskCount다. */
+        HomeTaskBadge: {
+            /** @description 고른 칸에 드는 이 줄의 할 일 가운데 고른 하나의 종류. */
+            kind: components["schemas"]["HomeTaskBadgeKind"];
+            /** @description 고른 칸에 드는 이 줄의 할 일이 배지 이름으로 둘 이상이면 true. 화면이 이름 뒤에 "외"를 붙이는 재료다. */
+            multipleKinds: boolean;
+            /** @description 고른 할 일의 기한. null의 뜻은 HomeTask.deadline과 같고 화면은 이름과 건수만 적는다. */
+            deadline: components["schemas"]["HomeTaskDeadline"] | null;
+            /** @description 고른 할 일이 취소·반품·교환일 때만 준다. */
+            claim?: components["schemas"]["HomeTaskClaim"];
+            /** @description 고른 할 일이 안전재고 부족일 때만 주는 추천 발주 수량. 모르면 null이다. 줄에 할 일이 한 건일 때만 화면이 쓴다. */
+            recommendedOrderQuantity?: number | null;
+        } & (unknown & unknown & unknown & unknown & unknown & unknown);
         /** @description 예정 시각순 세 줄 뒤를 접되 나머지가 한 장이면 접지 않는다. 선택 줄과 검색에 맞은 줄은 접지 않는다. 필터와 검색을 적용한 전체 집합에서 페이지 절단 전에 산출한다. 이 숫자는 상품주문이 아닌 발주서 장 수다. */
         HomeDispatchFold: {
             foldedBatchCount: number;
@@ -1472,7 +1646,47 @@ export interface components {
             snapshot: string;
             coverage: components["schemas"]["HomeCoverage"];
             pendingDispatch: components["schemas"]["HomePendingDispatchSummary"];
+            /** @description 발주 요약의 "이번 발주에서 빠진 주문"(T277-227, R381). 필드가 없으면 옛 서버다. 확인하지 못한 것은 state=uncollected이고 빠진 주문이 없는 것은 state=known과 0건이다. 발주서 줄이 아니라 요약 전체의 값이라 같은 snapshot의 모든 페이지에서 같다. */
+            excludedOrders?: components["schemas"]["HomeExcludedOrders"];
         };
+        /** @description 오늘까지 나갔어야 하는데 나가지 않는 주문(R381). 무엇을 세는지는 API.md §21 "이번 발주에서 빠진 주문"이 원본이다. items의 orderCount 합과 omittedOrderCount를 더하면 orderCount와 같다. */
+        HomeExcludedOrders: {
+            /**
+             * @description known은 빠진 주문을 모두 확인함, uncollected는 확인하지 못함이다. 일부만 확인한 수를 known으로 주지 않는다.
+             * @enum {string}
+             */
+            state: "known" | "uncollected";
+            /** @description 빠진 상품주문의 고유 수. 0은 확인된 0건이고 null은 모르는 것이다. */
+            orderCount: number | null;
+            /** @description 까닭의 순서, 같으면 주문이 많은 순, 이름순으로 준다. null은 모르는 것이고 빈 목록은 확인된 없음이다. */
+            items: components["schemas"]["HomeExcludedOrderRow"][] | null;
+            /** @description 100줄을 넘어 items에 싣지 못한 주문 수. 모두 실었으면 0이다. */
+            omittedOrderCount: number | null;
+        } & (unknown & unknown & unknown & unknown);
+        /** @description 상품(연결되지 않았으면 판매처 상품의 연결 줄)과 까닭이 같은 주문을 모은 한 줄. 양식 필수 칸이면 빠진 칸까지 같아야 한 줄이다. 공급처와 주문번호, 수취인 정보는 넣지 않는다. */
+        HomeExcludedOrderRow: {
+            /** @description 상품명. 상품과 연결되지 않은 주문은 판매처 상품명이다. */
+            displayName: string;
+            /** @description 연결된 내 상품. 연결되지 않은 주문은 null이고 짐작해 넣지 않는다. */
+            productId: string | null;
+            reason: components["schemas"]["HomeExcludedReason"];
+            /** @description 이 줄의 주문 수. 할 일 수가 아니다. */
+            orderCount: number;
+            /** @description 양식에서 비어 있는 필수 칸의 이름. reason=template_required_empty에서만 필수다. 머리글이 빈 칸은 "열 {position}"으로 주고, 머리글이 같은 칸이 둘 이상이면 이름을 한 번만 준다. 이름의 길이는 양식 계약이 정하지 않아 여기서도 막지 않는다. 칸의 값과 판매처에서 온 값은 넣지 않는다. */
+            missingColumnNames?: string[];
+            /**
+             * @description available은 누르면 갈 할 일이 있음, none은 갈 할 일이 없음(끝난 주문 등), uncollected는 그 할 일을 이번에 읽지 못해 누를 수 없음이다.
+             * @enum {string}
+             */
+            taskState: "available" | "none" | "uncollected";
+            /** @description 누르면 펼칠 할 일. 같은 snapshot의 HomeTask.id다. 이 줄의 주문을 막는 할 일이 여럿이면 줄의 배지와 같은 순서로 첫 것이다. */
+            taskId: string | null;
+        } & (unknown & unknown & unknown & unknown);
+        /**
+         * @description 발주에서 빠진 까닭(R381). COPY "빠진 까닭"의 문구 하나와 1대1이다. 적힌 차례가 세는 순서이고 한 주문은 앞의 것 하나로만 센다. 클레임 보류는 취소 요청(cancel_requested)과 교환 재발송의 클레임 확인 필요(exchange_check)로 나눴고 세는 순서는 같다. 어느 문구가 어느 값인지는 x-home-v2-contract.excludedOrders가 원본이다. BatchLine.exclusionReason과는 다른 목록이다.
+         * @enum {string}
+         */
+        HomeExcludedReason: "marketplace_canceled" | "marketplace_shipped" | "cancel_requested" | "exchange_check" | "mapping_required" | "missing_supplier" | "supply_connection_removed" | "supply_product_changed" | "supply_out_of_stock" | "template_required_empty" | "recheck_failed";
         /** @description 501줄 이상이면 앞 500줄만 반환하고 partial이다. 부분 확인·R203·R297은 확인할 수 없는 줄이나 수를 만들지 않는다. 합계를 제공하지 않는다. */
         HomeProductDispatches: {
             snapshot: string;
@@ -1529,7 +1743,7 @@ export interface components {
             coverage: components["schemas"]["HomeCoverage"];
             totals: components["schemas"]["Revenue"] | null;
         } & (unknown & unknown);
-        /** @description 동일 현재 상품 집합의 상품당 한 행. revenue는 같은 상품·기간을 요청한 기존 getProduct.revenue와 같은 계산이다. coverage는 판매 자료 모집단 수집 범위이며 금액 필드 확인 여부와 별개다. complete라도 unknownAmountCount 또는 missingCostSaleCount가 있으면 해당 금액은 부분 확인이다. partial은 관측한 부분만, uncollected는 revenue=null이다. lastCheckedAt은 기존 Product.lastCheckedAt의 실제 확인 시각이며 응답 평가시각으로 채우지 않는다. 옵션 수/판매처 열 등 기획의 제안 표를 필수 화면으로 만들지 않는다. */
+        /** @description 동일 현재 상품 집합의 상품당 한 행. revenue는 같은 상품·기간을 요청한 기존 getProduct.revenue와 같은 계산이다. coverage는 판매 자료 모집단 수집 범위이며 금액 필드 확인 여부와 별개다. complete라도 unknownAmountCount 또는 missingCostSaleCount가 있으면 해당 금액은 부분 확인이다. partial은 관측한 부분만, uncollected는 revenue=null이다. lastCheckedAt은 기존 Product.lastCheckedAt의 실제 확인 시각이며 응답 평가시각으로 채우지 않는다. 오너가 확정한 홈 v2의 옵션 수와 판매처 열은 선택 필드 salesOptionCount와 salesChannels로 준다. 두 값을 몰라도 판매 금액은 그대로 준다. */
         HomeProductSalesRow: {
             productId: string;
             productName: string;
@@ -1539,6 +1753,10 @@ export interface components {
             lastCheckedAt: string | null;
             /** @description work_priority 응답에서 필수인 기존 고정30일 정렬 근거. 표시 revenue.period와 독립이며 페이지 workSort.period와 같다. */
             workSortRevenue?: components["schemas"]["Revenue"];
+            /** @description 이 상품의 판매 옵션 수(T277-227). Product.optionCount와 같은 수다. 필드가 없으면 옛 서버, null은 모름, 0은 확인된 0개다. */
+            salesOptionCount?: number | null;
+            /** @description 지금 이 상품을 파는 판매처(T277-227). 필드가 없으면 옛 서버, null은 모름, 빈 목록은 확인된 없음이다. 이름의 NFC Unicode scalar 순, 같으면 salesSourceId 순이다. */
+            salesChannels?: components["schemas"]["HomeSalesChannel"][] | null;
         } & unknown;
     };
     responses: {
@@ -1602,7 +1820,7 @@ export interface components {
             headers: {
                 /** @description 추적 ID */
                 "X-Request-ID"?: string;
-                /** @description 초 단위 재시도 가능 시점. 외부 쓰기 재실행 허가는 아님. */
+                /** @description 초 단위 재시도 가능 시점. 외부 쓰기 재실행 허가는 아님. CLAIM_REFRESH_COOLDOWN이면 본문 retryAfterSeconds와 같은 1 이상의 값이다. */
                 "Retry-After"?: number;
                 [name: string]: unknown;
             };

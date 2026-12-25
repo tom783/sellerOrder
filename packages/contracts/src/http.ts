@@ -64,6 +64,9 @@ export const problemSchema = z.strictObject({
       context.addIssue({ code: "custom", path: ["code"], message: "회수 전 처리 결과는 최소 오류 필드만 포함해야 합니다." });
     }
   }
+  if (problem.code === "CLAIM_REFRESH_COOLDOWN" && !(problem.retryAfterSeconds! >= 1)) {
+    context.addIssue({ code: "custom", path: ["retryAfterSeconds"], message: "지금 확인의 1분 제한에는 1 이상의 남은 초가 필요합니다." });
+  }
   if (problem.code === "ACCOUNT_CLOSURE_PENDING") {
     if (problem.accountClosure === undefined) {
       context.addIssue({ code: "custom", path: ["accountClosure"], message: "탈퇴 처리 중 오류에는 확정된 접수 정보가 필요합니다." });
@@ -78,9 +81,22 @@ export const commandReceiptSchema = z.strictObject({
   commandId: opaqueIdSchema, state: z.literal("accepted"), resourceId: opaqueIdSchema.nullable(),
   jobIds: z.array(opaqueIdSchema).max(100), acceptedAt: z.iso.datetime(),
 });
+/** 판매처 "지금 확인"의 결과. syncClaim과 syncOrder의 끝난 Command에만 둔다(R380). */
+export const marketplaceCheckSchema = z.strictObject({
+  result: z.enum(["confirmed", "not_reflected", "unconfirmed"]), checkedAt: z.iso.datetime().nullable(),
+  /** 응답할 때 남은 초. 429 본문의 값과 달리 0이 있다. confirmed에는 두지 않는다. */
+  retryAfterSeconds: z.number().int().min(0).optional(),
+});
 export const commandSchema = z.strictObject({
   id: opaqueIdSchema, state: commandStateSchema, resourceId: opaqueIdSchema.nullable(),
   jobIds: z.array(opaqueIdSchema).max(100), acceptedAt: z.iso.datetime(),
   completedAt: z.iso.datetime().nullable(), errors: z.array(fieldErrorSchema).max(100),
+  marketplaceCheck: marketplaceCheckSchema.optional(),
+}).superRefine((command, context) => {
+  const check = command.marketplaceCheck;
+  if (check && (command.state !== (check.result === "unconfirmed" ? "failed" : "succeeded") || command.completedAt === null ||
+      (check.checkedAt === null) !== (check.result === "unconfirmed") || (check.retryAfterSeconds === undefined) !== (check.result === "confirmed"))) {
+    context.addIssue({ code: "custom", path: ["marketplaceCheck"], message: "지금 확인의 결과는 끝난 상태, 확인한 시각, 남은 초와 맞아야 합니다." });
+  }
 });
 export type Command = z.infer<typeof commandSchema>;

@@ -14,8 +14,10 @@ const root = "https://sellerorder.invalid/home-rows";
 const ajv = new Ajv2020({ strict: false, allErrors: true });
 (createRequire(import.meta.url)("ajv-formats") as FormatsPlugin)(ajv);
 ajv.addSchema({ ...api, $id: root, $schema: "https://json-schema.org/draft/2020-12/schema" });
+const validators = new Map<string, ReturnType<typeof ajv.compile>>();
 function check(name: string, value: unknown, valid = true) {
-  const validate = ajv.compile({ $ref: `${root}#/components/schemas/${name}` });
+  const validate = validators.get(name) ?? ajv.compile({ $ref: `${root}#/components/schemas/${name}` });
+  validators.set(name, validate);
   expect(validate(value), JSON.stringify(validate.errors)).toBe(valid);
 }
 
@@ -64,6 +66,8 @@ describe("홈 표시줄과 확인 상태 계약", () => {
       expect(current.required).toEqual(name === "HomeSummary" ? before.required.map((field: string) => field === "todayDispatch" ? "pendingDispatch" : field) : before.required);
       for (const [key, schema] of Object.entries(before.properties)) {
         if (name === "HomeSummary" && key === "todayDispatch") expect(current.properties.pendingDispatch).toEqual({ $ref: "#/components/schemas/HomePendingDispatchSummary" });
+        // T277-227이 더한 값 하나를 뺀 관계는 이전과 같다. 새 값의 조건은 home-v2.contract.test.ts가 검증한다.
+        else if (name === "HomeTask" && key === "relation") expect({ ...current.properties.relation, enum: current.properties.relation.enum.filter((value: string) => value !== "unlinked_claim") }).toEqual(schema);
         else expect(current.properties[key]).toEqual(schema);
       }
     }
