@@ -470,7 +470,9 @@ for (const viewport of [{ width: 1440, height: 900 }, phone]) {
       await expect(alert.getByRole("heading", { level: 2 })).toHaveText("보낼 발주를 확인하지 못했어요");
       await expect(alert.locator("p")).toHaveText(unchecked);
       await expect(summary(page)).toHaveCount(0);
-      await expect(page.locator(".work-surface")).not.toContainText(/0장|모두 보냈|발주가 없어요/);
+      await expect(page.locator(".work-list")).not.toContainText(/0장|모두 보냈|발주가 없어요/);
+      // PC의 오른쪽에는 이번에 읽은 판매처 상태와 판매 현황이 온다(R385).
+      await expect(page.locator(".home-status")).toHaveCount(viewport.width >= 960 ? 1 : 0);
       await expect(list(page).getByRole("link")).toHaveCount(0);
     }
     Object.assign(scene, { counts, rows: allRows, products: dispatchProducts, snapshot: "next-snapshot" });

@@ -83,11 +83,11 @@ test.describe("묶음과 배지", () => {
 test.describe("읽는 중과 읽지 못함", () => {
   test("읽는 동안에는 빈 줄을 보이고 할 일이 없다고 하지 않는다", async ({ page }) => {
     let release!: () => void; const scene = await listApi(page, { hold: new Promise<void>(resolve => { release = resolve; }) }); await page.goto("/");
-    await expect(list(page).locator(".task-skeleton > div")).toHaveCount(6);
+    await expect(list(page).locator(".task-skeleton > div")).toHaveCount(8);
     await expect(list(page).getByRole("status")).toHaveText("할 일을 확인하고 있어요");
     const title = list(page).getByRole("heading", { name: "할 일을 확인하고 있어요", exact: true });
     await expect(title).toBeInViewport({ ratio: 1 }); expect((await title.boundingBox())!.height).toBeGreaterThan(20); // 화면 읽기 프로그램만이 아니라 눈에도 보인다(782:7233).
-    await expect(page.locator(".work-content")).toBeEmpty(); // 무엇을 열지 정하기 전에는 다른 것으로 채우지 않는다.
+    await expect(page.locator(".work-content")).toHaveText(""); await expect(page.locator(".home-status-skeleton > div")).toHaveCount(4); // 무엇을 열지 정하기 전에는 빈 줄만 둔다(782:7233).
     scene.hold = undefined; release();
     await expect(rows(page)).toHaveCount(allRows.length); await expect(detail(page)).toBeVisible(); await expect(title).toHaveCount(0);
   });
@@ -104,7 +104,7 @@ test.describe("읽는 중과 읽지 못함", () => {
   test("확인한 것이 아직 없으면 같은 제목과 빈 줄을 보인다", async ({ page }) => {
     await listApi(page, { partial: true, check: "checking", items: [], unrelated: [0, 0] }); await page.goto("/");
     await expect(list(page).getByRole("heading", { name: "할 일을 확인하고 있어요", exact: true })).toBeVisible();
-    await expect(list(page).getByRole("status")).toHaveCount(1); await expect(list(page).locator(".task-skeleton > div")).toHaveCount(6);
+    await expect(list(page).getByRole("status")).toHaveCount(1); await expect(list(page).locator(".task-skeleton > div")).toHaveCount(8);
   });
 
   test("일부만 확인했으면 확인한 줄부터 보이고 건수 대신 확인하고 있거나 다 확인하지 못했다고 한다", async ({ page }) => {
@@ -151,7 +151,7 @@ test.describe("검색", () => {
     const scene = await listApi(page); await page.goto("/"); await expect(rows(page)).toHaveCount(allRows.length);
     let release!: () => void; scene.hold = new Promise<void>(resolve => { release = resolve; });
     await search(page).fill("수박"); await search(page).press("Enter");
-    await expect(list(page).locator(".task-skeleton > div")).toHaveCount(6);
+    await expect(list(page).locator(".task-skeleton > div")).toHaveCount(8);
     await expect(rows(page)).toHaveCount(0); await expect(list(page).locator(".search-empty, .all-clear")).toHaveCount(0);
     release(); await expect(list(page).locator(".search-empty")).toBeVisible();
   });

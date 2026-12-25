@@ -86,7 +86,7 @@ for (const next of ["할 일", "상품 목록"]) test(`조회 기준이 어긋�
   await expect(taskBar(page).getByRole("alert")).toContainText("할 일을 확인하지 못했어요");
   await taskBar(page).getByRole("button").click();
   await rows.answer(next === "할 일" ? route => route.fulfill({ json: rowsPage(snapshot) }) : unsupported);
-  if (next === "할 일") await expect(taskBar(page)).toContainText("조건에 맞는 할 일이 없습니다.");
+  if (next === "할 일") { await expect(taskBar(page).getByRole("alert")).toHaveCount(0); await expect(taskBar(page).locator(".task-results")).toHaveAttribute("aria-busy", "false"); }
   else await expect(productList(page)).toBeVisible();
   await expect(searchInput(page)).toHaveValue("사과");
 });

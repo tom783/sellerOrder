@@ -1,5 +1,9 @@
-.connection-status { margin-top: var(--space-section); }
-.connection-status h2 { margin-bottom: var(--space-group-detail); }
-.connection-status ul { list-style: none; padding: 0; margin: 0 0 var(--space-box-inner); }
-.connection-status li { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-box-inner); padding: var(--space-box-inner) 0; border-bottom: var(--border-width-default) solid var(--border-color-subtle); }
-.connection-status li > span:last-child { margin-left: auto; color: var(--color-text-tertiary); }
+/* 판매처 상태(T277-233, 654:1190) */
+.connection-status h2 { margin: 0; }
+.connection-status > p { margin-top: var(--space-stack); color: var(--color-text-tertiary); }
+.connection-status ul { margin: var(--space-stack) 0 0; padding: 0; list-style: none; }
+.connection-status li { display: flex; align-items: center; flex-wrap: wrap; gap: 0 var(--space-stack); min-height: var(--size-row-detail-mobile); border-bottom: var(--border-width-default) solid var(--border-color-subtle); }
+.connection-status strong { min-width: 0; font-size: var(--typography-item-strong-font-size); font-weight: var(--typography-item-strong-font-weight); line-height: var(--typography-item-strong-line-height); overflow-wrap: anywhere; }
+.connection-state { color: var(--color-status-caution-fg); font-size: var(--typography-label-strong-font-size); font-weight: var(--typography-label-strong-font-weight); line-height: var(--typography-label-strong-line-height); }
+.connection-state[data-ok] { color: var(--color-status-ok); }
+.connection-time { margin-left: auto; color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); font-variant-numeric: tabular-nums; }

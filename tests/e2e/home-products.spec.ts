@@ -35,7 +35,7 @@ test("표시줄이 없는 옛 서버의 홈은 같은 제품 목록을 쓰고 �
   await expect(page.getByRole("region", { name: "남은 할 일", exact: true }).locator(".metric-unit")).toHaveText("건");
   const clear = page.getByRole("link", { name: "선택 풀기", exact: true });
   await clear.focus(); await page.keyboard.press("Enter");
-  await expect(page.getByRole("region", { name: "판매처 상태", exact: true })).toBeVisible();
+  await expect(page.locator(".work-content")).toBeEmpty(); // 할 일이 있는 날에는 판매 현황으로 채우지 않는다.
   await expect(page.locator(".product-index-row[aria-current]")).toHaveCount(0);
   expect(await metrics.innerText()).toBe(quantities);
   await page.goBack();
@@ -93,7 +93,7 @@ test("홈 상세의 늦은 응답과 선택 풀기는 최신 선택이나 기본
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(products[1]!.name);
   await expect(page.locator(".metric-value")).toHaveText(["255", "127", "63", "128"]);
   await page.getByRole("link", { name: "선택 풀기", exact: true }).click();
-  await expect(page.getByRole("region", { name: "판매처 상태", exact: true })).toBeVisible();
+  await expect(page.locator(".work-content")).toBeEmpty(); // 할 일이 있는 날에는 판매 현황으로 채우지 않는다.
   await expect(page.getByRole("region", { name: "선택한 상품", exact: true })).toHaveCount(0);
 });
 
@@ -107,9 +107,9 @@ test("홈 선택 상세는 홈 요약 실패와 독립이고 세 숫자 자리�
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(products[0]!.name);
   release();
   await expect(page.locator(".metric-unknown")).toHaveText(["확인 못 함", "확인 못 함", "확인 못 함", "확인 못 함"]);
-  await expect(page.locator(".home-unconfirmed [role=alert]")).toContainText("지금 할 일");
+  await expect(page.locator(".task-unchecked")).toContainText("할 일을 확인하지 못했어요");
   await page.route("**/v1/home/summary", route => route.fulfill({ json: homeSummary }));
-  await page.locator(".home-unconfirmed [role=alert]").getByRole("button", { name: "다시 시도", exact: true }).click();
+  await page.locator(".task-unchecked").getByRole("button", { name: "다시 확인하기", exact: true }).click();
   await expect(page.locator(".metric-value")).toHaveText(["255", "127", "63", "128"]);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(products[0]!.name);
 });
