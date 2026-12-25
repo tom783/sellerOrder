@@ -2620,7 +2620,7 @@ SCR-05의 `ListingConnectionRow.waitingOrderCount`는 이 규칙으로 세기로
 
 ### 이번 발주에서 빠진 주문
 
-`HomeDispatchPage.excludedOrders`는 오늘까지 나갔어야 하는데 나가지 않는 주문이다(R381). 상품 연결이 안 된 주문은 공급처를 모르므로 발주서 줄이 아니라 발주 요약 전체에 하나를 둔다. 같은 snapshot의 모든 페이지에서 같은 값이다. 기준은 기획 PR #284(`690c3ef`)의 SERVICE_SPEC "빠진 주문에 세는 것", SCN-EXC-11, TRN-PO-35, COPY "빠진 까닭"이고, 세는 기준 셋(끝난 것을 확인한 날, 재조회 실패, 상품 코드만 빠진 주문)은 기획 답 R391이다.
+`HomeDispatchPage.excludedOrders`는 오늘까지 나갔어야 하는데 나가지 않는 주문이다(R381). 상품 연결이 안 된 주문은 공급처를 모르므로 발주서 줄이 아니라 발주 요약 전체에 하나를 둔다. 같은 snapshot의 모든 페이지에서 같은 값이다. 기준은 기획 PR #284(`690c3ef`)의 SERVICE_SPEC "빠진 주문에 세는 것", SCN-EXC-11, TRN-PO-35, COPY "빠진 까닭"이고, 세는 기준 셋(끝난 것을 확인한 날, 재조회 실패, 상품 코드만 빠진 주문)은 기획 PR #288의 R391이다.
 
 | 상태 | `state` | `orderCount` | `items` | `omittedOrderCount` |
 | --- | --- | --- | --- | --- |
