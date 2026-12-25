@@ -8,6 +8,6 @@ const base = { target: { kind: "order_item", id: "order-1", salesSourceId: null,
   state: "열림", affectedCount: 1, actions: [] } satisfies Partial<S["HomeTask"]>;
 export const resumeNotice: S["HomeTask"] = { ...base, id: "task-resume", processingAction: "shipment_resume_notice", badgeKind: "cancel_check", claim: { type: "cancel", shipped: false }, reason: "공급처에 다시 보내 달라고 알려 주세요.",
   dueAt: "2026-12-24T14:59:59Z", deadline: { kind: "shipping", when: { precision: "date", date: "2026-12-24", at: null } },
-  detail: { orderNumber: "1", claimId: "claim-1", claimTask: "shipment_resume_notice", claimState: "고객철회됨", supplier: followupSupplier } };
+  detail: { orderNumber: "1", claimId: "claim-1", claimTask: "shipment_resume_notice", claimState: "고객철회됨", supplier: followupSupplier, sentOutsideConnection: false } };
 export const sendBack: S["HomeTask"] = { ...base, id: "task-send-back", processingAction: "send_back_to_customer", badgeKind: "return_check", claim: { type: "return", shipped: true }, reason: "회수한 물건을 고객에게 돌려보내 주세요.", dueAt: null, deadline: null,
   detail: { orderNumber: "1", claimId: "claim-2", claimTask: "send_back_to_customer", claimState: "거부완료", supplier: followupSupplier, recipientMasked: false } };
