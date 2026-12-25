@@ -36799,7 +36799,7 @@ components:
           uniqueItems: true
           items: {type: string, enum: [supplier, order_time, item_name, sku]}
           description: 비어 있는 칸 전부. 적은 순서(공급처, 발주 시각, 품목명, 상품 코드)로 준다. 첫 칸이 badgeKind와 같다.
-        waitingOrderCount: {type: [integer, 'null'], minimum: 0, maximum: 9007199254740991, description: '연결 필요 할 일에서 연결하면 발주될 주문 수(R376). 취소가 열린 주문과 반품·교환이 들어온 원 주문은 빼고 교환 재발송 건은 센다. 0은 확인된 0건이고 그래도 할 일은 남는다. null은 모르는 것이다.'}
+        waitingOrderCount: {type: [integer, 'null'], minimum: 0, maximum: 9007199254740991, description: '그 할 일을 끝내면 발주될 주문 수. 연결 필요, 연결 확인, 거래처 상품의 할 일(재고 품절, 바뀜, 연결 끊김)에만 준다. 연결 필요는 R376대로 취소가 열린 주문과 반품·교환이 들어온 원 주문은 빼고 교환 재발송 건은 센다. 0은 확인된 0건이고 그래도 할 일은 남는다. null은 모르는 것이다.'}
         earliestShippingDeadline:
           anyOf: [{$ref: '#/components/schemas/DispatchDeadline'}, {type: 'null'}]
           description: waitingOrderCount로 센 주문 가운데 가장 이른 발송 기한. 센 주문이 없거나 아는 기한이 없으면 null이다.
@@ -36961,7 +36961,11 @@ components:
         if: {required: [target], properties: {target: {required: [kind], properties: {kind: {enum: [order_item, claim, fulfillment]}}}}}
         else: {properties: {detail: {not: {required: [orderNumber]}}}}
       - x-home-v2-guard: true
-        if: {required: [relation], properties: {relation: {const: unlinked_sale}}}
+        if:
+          anyOf:
+          - {required: [relation], properties: {relation: {const: unlinked_sale}}}
+          - {required: [badgeKind], properties: {badgeKind: {enum: [connection_check, supply_connection_removed, supply_product_changed]}}}
+          - {required: [taskKind, stockCauses], properties: {taskKind: {const: inventory_out_of_stock}, stockCauses: {type: array, contains: {const: trading_partner}}}}
         else: {properties: {detail: {not: {anyOf: [{required: [waitingOrderCount]}, {required: [earliestShippingDeadline]}]}}}}
       - x-home-v2-guard: true
         if: {required: [relation], properties: {relation: {const: unrelated}}}
@@ -37512,7 +37516,56 @@ components:
         snapshot: {type: string, minLength: 1, maxLength: 2048}
         coverage: {$ref: '#/components/schemas/HomeCoverage'}
         pendingDispatch: {$ref: '#/components/schemas/HomePendingDispatchSummary'}
+        excludedOrders: {$ref: '#/components/schemas/HomeExcludedOrders', description: '발주 요약의 "이번 발주에서 빠진 주문"(T277-227, R381). 필드가 없으면 옛 서버다. 확인하지 못한 것은 state=uncollected이고 빠진 주문이 없는 것은 state=known과 0건이다. 발주서 줄이 아니라 요약 전체의 값이라 같은 snapshot의 모든 페이지에서 같다.'}
       description: 저장된 예정 시각과 발송 시각에 따라 밀림·오늘·자동·미래·오늘 보냄·경로 미확인을 제공한다. 상품 미리보기는 같은 snapshot의 발주 줄을 이용한다. 페이지 배열에서 전체 합계를 계산하지 않는다.
+    HomeExcludedReason:
+      type: string
+      enum: [marketplace_canceled, marketplace_shipped, cancel_requested, exchange_check, mapping_required, missing_supplier, supply_connection_removed, supply_product_changed, supply_out_of_stock, template_required_empty, recheck_failed]
+      description: 발주에서 빠진 까닭(R381). COPY "빠진 까닭"의 문구 하나와 1대1이다. 적힌 차례가 세는 순서이고 한 주문은 앞의 것 하나로만 센다. 클레임 보류는 취소 요청(cancel_requested)과 교환 재발송의 클레임 확인 필요(exchange_check)로 나눴고 세는 순서는 같다. 어느 문구가 어느 값인지는 x-home-v2-contract.excludedOrders가 원본이다. BatchLine.exclusionReason과는 다른 목록이다.
+    HomeExcludedOrderRow:
+      type: object
+      additionalProperties: false
+      required: [displayName, productId, reason, orderCount, taskState, taskId]
+      properties:
+        displayName: {type: string, minLength: 1, maxLength: 200, description: '상품명. 상품과 연결되지 않은 주문은 판매처 상품명이다.'}
+        productId: {type: [string, 'null'], minLength: 1, maxLength: 100, description: '연결된 내 상품. 연결되지 않은 주문은 null이고 짐작해 넣지 않는다.'}
+        reason: {$ref: '#/components/schemas/HomeExcludedReason'}
+        orderCount: {type: integer, minimum: 1, maximum: 9007199254740991, description: '이 줄의 주문 수. 할 일 수가 아니다.'}
+        missingColumnNames: {type: array, minItems: 1, items: {type: string}, description: '양식에서 비어 있는 필수 칸의 이름. reason=template_required_empty에서만 필수다. 칸의 값과 판매처에서 온 값은 넣지 않는다.'}
+        taskState: {type: string, enum: [available, none, uncollected], description: 'available은 누르면 갈 할 일이 있음, none은 갈 할 일이 없음(끝난 주문 등), uncollected는 그 할 일을 이번에 읽지 못해 누를 수 없음이다.'}
+        taskId: {type: [string, 'null'], minLength: 1, maxLength: 2048, description: '누르면 펼칠 할 일. 같은 snapshot의 HomeTask.id다. 이 줄의 주문을 막는 할 일이 여럿이면 줄의 배지와 같은 순서로 첫 것이다.'}
+      allOf:
+      - if: {required: [reason], properties: {reason: {const: template_required_empty}}}
+        then: {required: [missingColumnNames]}
+        else: {not: {required: [missingColumnNames]}}
+      - if: {required: [taskState], properties: {taskState: {const: available}}}
+        then: {properties: {taskId: {type: string}}}
+        else: {properties: {taskId: {type: 'null'}}}
+      - if: {required: [reason], properties: {reason: {enum: [marketplace_canceled, marketplace_shipped]}}}
+        then: {properties: {taskState: {const: none}}}
+      - if: {required: [reason], properties: {reason: {enum: [missing_supplier, supply_connection_removed, supply_product_changed, supply_out_of_stock, template_required_empty]}}}
+        then: {properties: {productId: {type: string}}}
+      description: 상품(연결되지 않았으면 판매처 상품의 연결 줄)과 까닭이 같은 주문을 모은 한 줄. 양식 필수 칸이면 빠진 칸까지 같아야 한 줄이다. 공급처와 주문번호, 수취인 정보는 넣지 않는다.
+    HomeExcludedOrders:
+      type: object
+      additionalProperties: false
+      required: [state, orderCount, items, omittedOrderCount]
+      properties:
+        state: {type: string, enum: [known, uncollected], description: 'known은 빠진 주문을 모두 확인함, uncollected는 확인하지 못함이다. 일부만 확인한 수를 known으로 주지 않는다.'}
+        orderCount: {type: [integer, 'null'], minimum: 0, maximum: 9007199254740991, description: '빠진 상품주문의 고유 수. 0은 확인된 0건이고 null은 모르는 것이다.'}
+        items: {type: [array, 'null'], maxItems: 100, items: {$ref: '#/components/schemas/HomeExcludedOrderRow'}, description: '까닭의 순서, 같으면 주문이 많은 순, 이름순으로 준다. null은 모르는 것이고 빈 목록은 확인된 없음이다.'}
+        omittedOrderCount: {type: [integer, 'null'], minimum: 0, maximum: 9007199254740991, description: '100줄을 넘어 items에 싣지 못한 주문 수. 모두 실었으면 0이다.'}
+      allOf:
+      - if: {required: [state], properties: {state: {const: known}}}
+        then: {properties: {orderCount: {type: integer}, items: {type: array}, omittedOrderCount: {type: integer}}}
+        else: {properties: {orderCount: {type: 'null'}, items: {type: 'null'}, omittedOrderCount: {type: 'null'}}}
+      - if: {required: [orderCount], properties: {orderCount: {const: 0}}}
+        then: {properties: {items: {maxItems: 0}, omittedOrderCount: {const: 0}}}
+      - if: {required: [orderCount], properties: {orderCount: {type: integer, minimum: 1}}}
+        then: {properties: {items: {minItems: 1}}}
+      - if: {required: [omittedOrderCount], properties: {omittedOrderCount: {type: integer, minimum: 1}}}
+        then: {properties: {items: {minItems: 100}}}
+      description: 오늘까지 나갔어야 하는데 나가지 않는 주문(R381). 무엇을 세는지는 API.md §21 "이번 발주에서 빠진 주문"이 원본이다. items의 orderCount 합과 omittedOrderCount를 더하면 orderCount와 같다.
     HomeProductDispatches:
       type: object
       additionalProperties: false
@@ -40401,7 +40454,7 @@ x-self-ship-task-contract:
 
 x-home-v2-contract:
   task: T277-227
-  planning: [R371, R374, R375, R376, R380]
+  planning: [R371, R374, R375, R376, R380, R381]
   screens: [Figma 652:1190, Figma 892:50048]
   badgeSelection: 고른 칸에 드는 그 줄의 할 일만 본다. 급한 것 → 기한이 이른 것(기한이 없으면 뒤, 날짜만 알면 그날 끝) → badges 순서로 하나를 고른다.
   badges:
@@ -40429,6 +40482,28 @@ x-home-v2-contract:
   deadlineLabels: {shipping: 발송 마감, dispatch_schedule: 발주 시각, exchange_claim: 교환 처리 기한}
   rowsWithoutBadge: {pending_dispatch: kind=dispatch, dispatch_after_due: kind=supplier, dispatch_time_missing: kind=supplier}
   waitingOrders: {decision: R376, excludes: [open_cancel, return_original, exchange_original], includes: [exchange_replacement], zeroKeepsRow: true}
+  excludedOrders:
+    decision: R381
+    source: {pr: 284, commit: 690c3ef, sections: [SERVICE_SPEC "빠진 주문에 세는 것", SCN-EXC-11, TRN-PO-35, COPY "빠진 까닭"]}
+    field: HomeDispatchPage.excludedOrders
+    reasons:
+    - {reason: marketplace_canceled, order: 1, ended: true, label: 판매처에서 취소되어 보내지 않음}
+    - {reason: marketplace_shipped, order: 2, ended: true, label: 판매처에서 이미 발송되어 보내지 않음}
+    - {reason: cancel_requested, order: 3, ended: false, label: 취소 요청이 있어 보내지 않음}
+    - {reason: exchange_check, order: 3, ended: false, label: 교환을 확인해야 해서 보내지 않음}
+    - {reason: mapping_required, order: 4, ended: false, label: 상품 연결이 안 되어 보내지 않음}
+    - {reason: missing_supplier, order: 5, ended: false, label: 공급처가 정해지지 않아 보내지 않음}
+    - {reason: supply_connection_removed, order: 6, ended: false, label: 거래처 상품 연결이 끊겨 보내지 않음}
+    - {reason: supply_product_changed, order: 7, ended: false, label: 거래처 상품이 바뀌어 보내지 않음}
+    - {reason: supply_out_of_stock, order: 8, ended: false, label: 거래처 상품이 품절이라 보내지 않음}
+    - {reason: template_required_empty, order: 9, ended: false, label: '양식 필수 칸 비어 있음: {칸 이름}'}
+    - {reason: recheck_failed, order: 10, ended: false, label: 판매처에서 확인하지 못해 보내지 않음}
+    counts: 상품주문의 고유 수. 한 주문은 order가 앞선 까닭 하나로만 센다.
+    blocked: {neverInBatch: 날짜와 상관없이 풀릴 때까지, excludedFromBatch: 빠진 발주의 예정일이 오늘이거나 지났으면 풀릴 때까지}
+    ended: 빠진 날(한국 날짜)에만
+    notCounted: [풀려서 다음 발주에 들어간 주문, 내일 이후 발주에서만 빠진 주문, 빼기로 옮긴 주문, 공급처나 상품 연결을 바꿔 옮긴 주문, 발주 시각이 없어 기다리는 주문, 받은 파일을 전했는지 묻는 중인 주문, 보내는 중인 주문]
+    invariants: [items.orderCount의 합 + omittedOrderCount = orderCount, 한 상품주문은 한 줄에만, taskId는 같은 snapshot의 HomeTask.id]
+    notReason: 교환 중복 의심. BatchLine.exclusionReason의 기존 값은 그대로다.
   coverage: {partial: 일부만 확인, uncollected: 하나도 확인 못 함}
   selfShipCarrier: {field: HomeTaskPage.selfShipCarrierCode, source: shipments.carrier_code, scope: 판매자가 직접 넣은 자체 출고 송장의 마지막 것, excludes: [supplier_tracking]}
   marketplaceCheck:

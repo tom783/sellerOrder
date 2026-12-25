@@ -192,7 +192,7 @@ describe("할 일의 기한·주문한 날·상세", () => {
       ["멈췄다는 답에 품절 까닭", answer({ result: "stopped", reasonText: null })],
       ["취소에 반품 상태", detail(claimTask, { claimState: "회수진행" })], ["취소에 검수 결과", detail(claimTask, { inspection: returnTask.detail!.inspection })],
       ["확인 전인데 결과", detail(returnTask, { inspection: { ...returnTask.detail!.inspection!, state: "not_checked" } })], ["음수 사진", detail(returnTask, { inspection: { ...returnTask.detail!.inspection!, photoCount: -1 } })],
-      ["연결 필요가 아닌데 기다리는 주문", detail(soldOut, { waitingOrderCount: 1 })], ["음수 기다리는 주문", detail(connection, { waitingOrderCount: -1 })],
+      ["공급사 품절인데 기다리는 주문", detail(soldOut, { waitingOrderCount: 1 })], ["음수 기다리는 주문", detail(connection, { waitingOrderCount: -1 })],
       ["0건인데 발송 기한", detail(connection, { earliestShippingDeadline: day("shipping").when })], ["수 없이 발송 기한만", { ...connection, detail: { earliestShippingDeadline: day("shipping").when } }],
       ["상품 할 일의 수집 시각", detail(soldOut, { lastCollectedAt: at })], ["걸린 주문 0건인 상품", { ...base, products: [{ ...base.products[0]!, orderCount: 0 }] }],
     ]);
@@ -262,11 +262,90 @@ describe("상품과 연결되지 않은 주문의 클레임 (R376)", () => {
       ["한 할 일만 가리킴", { ...unlinkedRow, taskId: "task-1" }], ["품절 배지", { ...unlinkedRow, badge: badge("out_of_stock") }], ["0건", { ...unlinkedRow, taskCount: 0 }], ["상품 줄의 연결 줄", { ...productRow, listing }],
     ]);
   });
+  it("기다리는 주문 수는 연결 확인과 거래처 상품의 할 일에도 준다", () => {
+    const waiting = { waitingOrderCount: 2, earliestShippingDeadline: day("shipping").when }, supply = { ...base, category: "발주·상품", group: "connection_inventory", target: target("sale_option") } as const;
+    const soldOutSupply = { ...supply, group: "stock_claim", taskKind: "inventory_out_of_stock", stockCauses: ["trading_partner"], badgeKind: "out_of_stock", detail: waiting } as const;
+    check("HomeTask", { ...supply, badgeKind: "connection_check", detail: waiting });
+    check("HomeTask", { ...supply, taskKind: "supply_connection_removed", badgeKind: "supply_connection_removed", detail: waiting });
+    check("HomeTask", { ...supply, taskKind: "supply_product_reconfirmation", badgeKind: "supply_product_changed", detail: waiting });
+    check("HomeTask", soldOutSupply);
+    check("HomeTask", { ...soldOutSupply, stockCauses: ["own"] }, false, "내 재고 품절");
+    check("HomeTask", { ...supply, badgeKind: "missing_supplier", detail: waiting }, false, "공급처 없음");
+  });
   it("기다리는 주문이 0건이어도 연결 필요 할 일이 남고 모름과 가른다", () => {
     check("HomeTask", connection);
     check("HomeTask", { ...connection, detail: { waitingOrderCount: null, earliestShippingDeadline: null } });
     check("HomeTask", { ...connection, detail: { waitingOrderCount: 2, earliestShippingDeadline: day("shipping").when } });
     expect(contract.waitingOrders).toEqual({ decision: "R376", excludes: ["open_cancel", "return_original", "exchange_original"], includes: ["exchange_replacement"], zeroKeepsRow: true });
+  });
+});
+
+describe("이번 발주에서 빠진 주문 (R381)", () => {
+  type Row = S["HomeExcludedOrderRow"];
+  const canceled: Row = { displayName: "제주 감귤", productId: null, reason: "marketplace_canceled", orderCount: 1, taskState: "none", taskId: null };
+  const held: Row = { displayName: "사과", productId: "p1", reason: "cancel_requested", orderCount: 2, taskState: "available", taskId: "task-1" };
+  const blank: Row = { ...held, reason: "template_required_empty", orderCount: 1, missingColumnNames: ["받는분우편번호"] };
+  const excluded = (items: Row[], omittedOrderCount = 0): S["HomeExcludedOrders"] => ({ state: "known", orderCount: items.reduce((sum, row) => sum + row.orderCount, omittedOrderCount), items, omittedOrderCount });
+  const unknown: S["HomeExcludedOrders"] = { state: "uncollected", orderCount: null, items: null, omittedOrderCount: null };
+  const reasons = contract.excludedOrders.reasons as { reason: Row["reason"]; order: number; ended: boolean; label: string }[];
+  it("문구 열한 개를 계약 값만으로 가르고 순서가 기획과 같다", () => {
+    expect(reasons.map(row => row.reason)).toEqual(schemas.HomeExcludedReason.enum);
+    expect(reasons.map(row => row.order)).toEqual([1, 2, 3, 3, 4, 5, 6, 7, 8, 9, 10]);
+    // 기획 PR #284(690c3ef) COPY "빠진 까닭"을 옮겨 적은 값이다.
+    expect(reasons.map(row => row.label)).toEqual(["판매처에서 취소되어 보내지 않음", "판매처에서 이미 발송되어 보내지 않음", "취소 요청이 있어 보내지 않음", "교환을 확인해야 해서 보내지 않음", "상품 연결이 안 되어 보내지 않음",
+      "공급처가 정해지지 않아 보내지 않음", "거래처 상품 연결이 끊겨 보내지 않음", "거래처 상품이 바뀌어 보내지 않음", "거래처 상품이 품절이라 보내지 않음", "양식 필수 칸 비어 있음: {칸 이름}", "판매처에서 확인하지 못해 보내지 않음"]);
+    for (const { reason, order, label } of reasons) expect(guide, reason).toContain(`| ${order} | \`${reason}\` | ${label} |`);
+    // 합성 문구 함수. 줄의 값만 받는다. 실제 화면 구현이 아니다.
+    const text = (row: Row) => reasons.find(item => item.reason === row.reason)!.label.replace("{칸 이름}", row.missingColumnNames?.join(", ") ?? "");
+    const rows = reasons.map<Row>(({ reason, ended }) => ({ ...held, reason, ...(ended ? { taskState: "none", taskId: null } : {}), ...(reason === "template_required_empty" ? { missingColumnNames: ["받는분우편번호"] } : {}) }));
+    for (const row of rows) check("HomeExcludedOrderRow", row, true, text(row));
+    expect(new Set(rows.map(text)).size).toBe(11);
+    expect(rows.map(text)).toContain("양식 필수 칸 비어 있음: 받는분우편번호");
+  });
+  it("필드 없음·확인 못 함·0건·있음을 가르고 발주 요약 전체에 하나를 둔다", () => {
+    const page = dispatchPage();
+    check("HomeDispatchPage", page, true, "옛 서버");
+    for (const value of [unknown, excluded([]), excluded([canceled, held, blank]), excluded(Array.from({ length: 100 }, () => held), 3)]) check("HomeDispatchPage", { ...page, excludedOrders: value });
+    // 빠진 주문은 발주서 줄에 두지 않는다. 상품 연결이 안 된 주문은 공급처를 모른다.
+    check("HomeDispatchRow", { ...page.items[0], excludedOrders: excluded([held]) }, false);
+    check("HomeExcludedOrderRow", { ...canceled, supplierId: "s1" }, false);
+    reject("HomeDispatchPage", ([
+      ["null 하나로 모름", null], ["확인 못 함인데 건수", { ...unknown, orderCount: 3 }], ["확인 못 함인데 0건", { ...unknown, orderCount: 0 }], ["확인 못 함인데 빈 목록", { ...unknown, items: [] }],
+      ["확인 못 함인데 싣지 못한 수", { ...unknown, omittedOrderCount: 0 }], ["확인했는데 수를 모름", { ...excluded([]), orderCount: null }], ["확인했는데 목록을 모름", { ...excluded([held]), items: null }],
+      ["확인했는데 싣지 못한 수를 모름", { ...excluded([held]), omittedOrderCount: null }], ["모르는 상태", { ...unknown, state: "partial" }],
+      ["음수 전체 수", { ...excluded([held]), orderCount: -1 }], ["음수 싣지 못한 수", { ...excluded([held]), omittedOrderCount: -1 }],
+      ["0건인데 줄이 있음", { ...excluded([held]), orderCount: 0 }], ["0건인데 싣지 못한 수", { ...excluded([]), omittedOrderCount: 1 }], ["건수가 있는데 줄이 없음", { ...excluded([]), orderCount: 2 }],
+      ["덜 싣고 싣지 못했다고 함", excluded([held], 1)], ["100줄을 넘음", excluded(Array.from({ length: 101 }, () => held))],
+      ["상태가 없음", { orderCount: 0, items: [], omittedOrderCount: 0 }], ["까닭별 수를 따로 줌", { ...excluded([held]), reasonCounts: {} }],
+    ] as Example[]).map(([label, value]) => [label, { ...page, excludedOrders: value }]));
+  });
+  it("줄의 까닭·칸 이름·할 일이 맞지 않으면 거부한다", () => {
+    check("HomeExcludedOrderRow", { ...held, taskState: "uncollected", taskId: null }, true, "할 일을 읽지 못함");
+    check("HomeExcludedOrderRow", { ...held, reason: "recheck_failed", taskState: "none", taskId: null }, true, "막혔지만 할 일이 없음");
+    check("HomeExcludedOrderRow", { ...held, reason: "mapping_required", productId: null }, true, "연결되지 않은 주문");
+    reject("HomeExcludedOrderRow", [
+      ["모르는 까닭", { ...held, reason: "exchange_duplicate_suspected" }], ["BatchLine의 까닭", { ...held, reason: "CLAIM_OPEN" }], ["둘로 가르지 않은 클레임 보류", { ...held, reason: "claim_hold" }], ["까닭 없음", { ...held, reason: null }],
+      ["음수 건수", { ...held, orderCount: -1 }], ["0건인 줄", { ...held, orderCount: 0 }], ["소수 건수", { ...held, orderCount: 1.5 }],
+      ["양식 칸 까닭이 아닌데 칸 이름", { ...held, missingColumnNames: ["받는분우편번호"] }], ["양식 칸 까닭인데 칸 이름이 없음", { ...held, reason: "template_required_empty" }], ["칸 이름이 빈 목록", { ...blank, missingColumnNames: [] }],
+      ["판매처에서 온 값", { ...blank, missingColumnNames: [{ header: "받는분우편번호", value: "06236" }] }], ["수취인 이름", { ...held, recipientName: "합성" }],
+      ["끝난 주문에 할 일", { ...canceled, taskState: "available", taskId: "task-1" }], ["이미 발송된 주문의 할 일을 읽지 못함", { ...canceled, reason: "marketplace_shipped", taskState: "uncollected" }],
+      ["갈 수 있다면서 할 일이 없음", { ...held, taskId: null }], ["읽지 못했는데 할 일이 있음", { ...held, taskState: "uncollected" }], ["할 일이 없는데 ID", { ...held, taskState: "none" }], ["할 일 상태가 없음", { ...held, taskState: undefined }],
+      ...(["missing_supplier", "supply_connection_removed", "supply_product_changed", "supply_out_of_stock"] as const).map<Example>(reason => [`상품을 모르는 ${reason}`, { ...held, reason, productId: null }]),
+      ["상품을 모르는 양식 칸", { ...blank, productId: null }],
+    ]);
+  });
+  it("필수 값은 하나라도 빠지면 거부한다", () => {
+    for (const [name, value] of [["HomeExcludedOrders", unknown], ["HomeExcludedOrderRow", canceled]] as [string, object][]) {
+      check(name, value);
+      expect(schemas[name].required).toEqual(Object.keys(schemas[name].properties).filter(field => field !== "missingColumnNames"));
+      for (const field of schemas[name].required) check(name, { ...value, [field]: undefined }, false, `${name}.${field}`);
+    }
+  });
+  it("끝난 주문은 할 일이 없고 세는 때가 등록부와 문서에서 같다", () => {
+    expect(reasons.filter(row => row.ended).map(row => row.reason)).toEqual(["marketplace_canceled", "marketplace_shipped"]);
+    for (const row of reasons) expect(guide.split("\n").find(line => line.includes(`| \`${row.reason}\` | ${row.label}`))).toContain(row.ended ? "빠진 날(한국 날짜)에만" : "풀릴 때까지");
+    // 기존 발주서 줄의 까닭은 그대로다.
+    expect(schemas.BatchLine.properties.exclusionReason.anyOf[0].enum).toEqual(["CLAIM_OPEN", "ORDER_CANCELED", "MAPPING_INCOMPLETE", "PREFLIGHT_FAILED", "EXCHANGE_DUPLICATE_SUSPECTED", "TEMPLATE_REQUIRED_EMPTY"]);
   });
 });
 

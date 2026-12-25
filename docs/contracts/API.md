@@ -2428,7 +2428,7 @@ TRN-CAN-45와 TRN-CAN-29의 넓힌 행위자는 기획 문서와 DB 전이가 �
 
 ## 21. 새 홈 조회 값 (T277-227)
 
-근거: 기획 [SERVICE_SPEC](../SERVICE_SPEC.md) SCR-01의 "줄의 배지", "할 일의 상세", "먼저 확인할 일의 아래 줄", BR-009·BR-014·BR-019·BR-020, TRN-ORD-48, TRN-RET-27, SCN-EXC-08, SCN-CAN-41과 [COPY](../COPY.md), 기획 답 R371·R374·R375·R376과 개발 결정 R380이다. 화면은 Figma 652:1190(PC)·892:50048(휴대폰)이다. 기계가 읽는 원본은 openapi의 `x-home-v2-contract`다. 서버·DB·화면은 이 계약에서 만들지 않는다.
+근거: 기획 [SERVICE_SPEC](../SERVICE_SPEC.md) SCR-01의 "줄의 배지", "할 일의 상세", "먼저 확인할 일의 아래 줄", BR-009·BR-014·BR-019·BR-020, TRN-ORD-48, TRN-PO-35, TRN-RET-27, SCN-EXC-08·11, SCN-CAN-41과 [COPY](../COPY.md), 기획 답 R371·R374·R375·R376·R381과 개발 결정 R380이다. 화면은 Figma 652:1190(PC)·892:50048(휴대폰)이다. 기계가 읽는 원본은 openapi의 `x-home-v2-contract`다. 서버·DB·화면은 이 계약에서 만들지 않는다.
 
 새 값은 모두 선택 필드다. **필드가 없으면** 옛 서버이거나 그 줄에 해당하지 않는 값이고, **null이면** 새 서버가 모르는 것이고, **값이 있으면** 확인한 것이다. 0과 빈 목록은 확인된 0과 확인된 없음에만 쓴다. 화면은 "없음"과 "모름"을 같은 말로 적지 않는다.
 
@@ -2540,6 +2540,19 @@ SCR-01 "할 일의 상세" 표의 정보 줄마다 어디서 읽는지 적는다
 | 여러 상품에 걸친 한 건 | 상품마다 주문 수 | **`products[].orderCount`**. `products`는 대표 상품이 먼저이고 그다음은 최근 30일 판매 금액이 많은 순이다 |
 | 수집 지연 | 마지막으로 읽은 시각 | **`detail.lastCollectedAt`** |
 
+**PR #275·#276·#278로 확정된 상세 줄.** 이 계약을 쓰는 동안 main의 상세 표에 할 일이 더해졌다. 앞의 네 행은 이미 있는 값으로 채우고, 나머지는 아직 어느 계약에도 없다.
+
+| 할 일 | 정보 줄 | 읽는 곳 |
+| --- | --- | --- |
+| 연결 확인, 거래처 재고 품절·상품 바뀜·연결 끊김 | 기다리는 주문 수, 가장 이른 발송 기한 | **`detail.waitingOrderCount`**, **`detail.earliestShippingDeadline`** |
+| 거래처 재고 품절·상품 바뀜·연결 끊김 | 거래처 | **`detail.supplier`** |
+| 재고 확인, 재고 불일치 | 끄기 전 재고, 지금 재고 | 기존 `getOptionInventory`의 `previousQuantity`, `quantity` |
+| 회수 안내, 회수 지연, 클레임 확인 필요 | 회수 송장, 판매처 상태와 확인한 시각 | 기존 `getClaim`의 `collectionTracking`, `rawState`, `observedAt` |
+| 연결 확인 | 바뀐 이름이나 옵션의 전과 지금, 연결됐던 상품 | 없음 |
+| 거래처 상품 바뀜 | 바뀐 내용의 전과 지금 | 없음. 수량 배수는 기존 `SupplyProductLink.quantityMultiplier` |
+| 거래처 상품 연결 끊김 | 끊은 쪽, 다시 요청한 시각 | 없음. 끊긴 시각은 기존 `SupplyProductLink.unlinkedAt` |
+| 송장 확인, 송장 반영 확인 | 겹친 주문의 주문번호, 올린 시각 | 없음. 받은 송장과 시각은 기존 `getOrder`의 `tracking` |
+
 - **주문한 날(`orderedAt`)**은 `target.kind=order_item`일 때만 준다. 원천은 `orders.ordered_at`이다. `getOrder`에도 주문 시각이 있지만 홈 상세를 열 때마다 개인정보가 든 응답을 읽지 않도록 할 일에 둔다.
 - **택배사(`selfShipCarrierCode`)**는 할 일마다 되풀이하지 않고 `view=tasks` 응답에 한 번 준다. 사업장에 하나인 값이라 줄마다 두면 서로 어긋날 수 있다. 이 사업장이 **직접 출고한** 주문에 마지막으로 넣은 송장의 택배사이고 공급처가 보낸 송장은 보지 않는다. 기록이 없거나 모르면 null이고 화면은 비워 둔다.
 - **개인정보.** 수취인 이름·전화·주소, 고객이 쓴 글, 공급처 연락처는 홈 응답에 넣지 않는다. 주문번호는 기존 `OrderItem.externalOrderId`와 같은 값이고 상품주문 하나가 걸린 할 일에만 준다. 지금 권한으로 볼 수 있는 역할(owner)과 seller 범위를 그대로 따른다.
@@ -2565,6 +2578,64 @@ R376에 따라 할 일의 `relation`과 줄의 `kind`에 `unlinked_claim`을 더
 - `earliestShippingDeadline`은 센 주문 가운데 가장 이른 발송 기한이다. 0건이면 null이다.
 
 SCR-05의 `ListingConnectionRow.waitingOrderCount`는 이 규칙으로 세기로 정한 값이 아니다. 뜻을 바꾸지 않았으므로 두 값이 다를 수 있다. 홈은 `detail.waitingOrderCount`를 쓴다.
+
+### 이번 발주에서 빠진 주문
+
+`HomeDispatchPage.excludedOrders`는 오늘까지 나갔어야 하는데 나가지 않는 주문이다(R381). 상품 연결이 안 된 주문은 공급처를 모르므로 발주서 줄이 아니라 발주 요약 전체에 하나를 둔다. 같은 snapshot의 모든 페이지에서 같은 값이다. 기준은 기획 PR #284(`690c3ef`)의 SERVICE_SPEC "빠진 주문에 세는 것", SCN-EXC-11, TRN-PO-35, COPY "빠진 까닭"이다.
+
+| 상태 | `state` | `orderCount` | `items` | `omittedOrderCount` |
+| --- | --- | --- | --- | --- |
+| 옛 서버 | 필드가 없음 | | | |
+| 확인하지 못함 | `uncollected` | null | null | null |
+| 빠진 주문 없음 | `known` | 0 | 빈 목록 | 0 |
+| 빠진 주문 있음 | `known` | 1 이상 | 한 줄 이상 | 싣지 못한 주문 수 |
+
+일부만 확인했으면 `uncollected`다. 확인한 만큼의 수를 전체 수로 주지 않는다.
+
+**까닭.** 한 주문에 까닭이 둘 이상이면 순서가 앞선 것 하나로만 센다.
+
+| 순서 | `reason` | COPY "빠진 까닭" | 더 필요한 재료 | 세는 때 |
+| --- | --- | --- | --- | --- |
+| 1 | `marketplace_canceled` | 판매처에서 취소되어 보내지 않음 | 없음 | 빠진 날(한국 날짜)에만 |
+| 2 | `marketplace_shipped` | 판매처에서 이미 발송되어 보내지 않음 | 없음 | 빠진 날(한국 날짜)에만 |
+| 3 | `cancel_requested` | 취소 요청이 있어 보내지 않음 | 없음 | 풀릴 때까지 |
+| 3 | `exchange_check` | 교환을 확인해야 해서 보내지 않음 | 없음 | 풀릴 때까지 |
+| 4 | `mapping_required` | 상품 연결이 안 되어 보내지 않음 | 없음 | 풀릴 때까지 |
+| 5 | `missing_supplier` | 공급처가 정해지지 않아 보내지 않음 | 없음 | 풀릴 때까지 |
+| 6 | `supply_connection_removed` | 거래처 상품 연결이 끊겨 보내지 않음 | 없음 | 풀릴 때까지 |
+| 7 | `supply_product_changed` | 거래처 상품이 바뀌어 보내지 않음 | 없음 | 풀릴 때까지 |
+| 8 | `supply_out_of_stock` | 거래처 상품이 품절이라 보내지 않음 | 없음 | 풀릴 때까지 |
+| 9 | `template_required_empty` | 양식 필수 칸 비어 있음: {칸 이름} | `missingColumnNames` | 풀릴 때까지 |
+| 10 | `recheck_failed` | 판매처에서 확인하지 못해 보내지 않음 | 없음 | 풀릴 때까지 |
+
+- **클레임 보류는 값을 둘로 나눴다.** 기획의 까닭은 열 가지이고 문구는 열한 개다. 따로 필드를 두면 다른 까닭에 그 필드가 붙거나 클레임 보류에서 빠지는 틀린 응답이 생긴다. 값을 나누면 문구가 `reason` 하나로 정해진다. 둘은 순서가 같고, 한 주문에 함께 걸리면 취소 요청으로 센다.
+- `cancel_requested`는 취소 요청이 열려 있어 멈춘 주문이고, `exchange_check`는 교환 재발송이 "클레임 확인 필요"로 멈춘 것이다. 반품이나 교환이 들어온 원 주문은 판매처에서 이미 발송된 것이라 2번이다(TRN-ORD-49~52).
+- `mapping_required`는 상품 연결이 안 됐거나 다시 확인해야 해서 멈춘 주문이다. 연결은 됐는데 공급처가 없거나 세트의 공급처가 갈렸으면 `missing_supplier`다.
+- `missingColumnNames`에는 칸 이름만 있다. 칸의 값과 판매처에서 온 값은 넣지 않는다.
+- 교환 중복 의심은 빠진 까닭이 아니다. 발주서 한 장의 `BatchLine.exclusionReason`은 그대로이며, 두 목록은 세는 범위가 달라 서로 바꿔 쓰지 않는다.
+
+**세는 범위.** "빠진 날"과 "오늘"은 응답 `asOf`의 한국 날짜로 정한다.
+
+- 발주서에 든 적 없이 막힌 주문(상품 연결이나 공급처가 없음, 들어올 때부터 클레임이 있음)은 날짜를 따지지 않고 센다.
+- 발주서에서 빠져 아직 막혀 있는 주문은 그 발주의 예정일이 오늘이거나 지났으면 풀릴 때까지 센다. 그 발주를 어제 이미 보냈어도 센다.
+- 세지 않는 것: 풀려서 다음 발주에 들어간 주문, 내일 이후 발주에서만 빠진 주문, "빼기"한 주문, 공급처나 상품 연결을 바꿔 다른 발주로 옮긴 주문, 발주 시각이 없어 기다리는 주문, 받은 파일을 전했는지 묻는 중인 주문, 보내는 중인 주문.
+
+**줄과 할 일.** 한 줄은 상품과 까닭이 같은 주문이다. 연결되지 않은 주문은 판매처 상품의 연결 줄이 같아야 하고, 양식 필수 칸은 빠진 칸도 같아야 한다.
+
+| `taskState` | 뜻 | 화면 |
+| --- | --- | --- |
+| `available` | `taskId`의 할 일이 있다 | 누르면 할 일의 그 줄이 펼쳐진 채 열린다 |
+| `uncollected` | 할 일을 이번에 읽지 못했다 | 수와 까닭은 보이고 누를 수 없다 |
+| `none` | 갈 할 일이 없다. 끝난 주문은 늘 이것이다 | 누를 수 없다 |
+
+`taskId`는 같은 snapshot의 `HomeTask.id`다. 그 할 일의 `products`나 `listing`으로 목록의 줄을 찾는다. 이 줄의 주문을 막는 할 일이 여럿이면 목록 줄과 같은 순서(급한 것, 기한이 이른 것, 배지 표의 순서)로 첫 것을 준다.
+
+**불변식.** JSON Schema로 견줄 수 없어 서버가 지키고 시험한다.
+
+1. `items[].orderCount`의 합에 `omittedOrderCount`를 더하면 `orderCount`와 같다. 그래서 까닭별 수의 합도 전체 수와 같다. `items`가 100줄을 넘어 잘렸으면 까닭별 수를 화면에 적지 않는다.
+2. 한 상품주문은 한 줄에만 센다.
+3. `taskId`는 같은 snapshot의 `listHomeTasks`에 있는 할 일이다.
+4. 줄은 까닭의 순서, 같으면 주문이 많은 순, 이름순, `productId` 순이다.
 
 ### 판매 현황 줄
 
@@ -2603,7 +2674,7 @@ SCR-05의 `ListingConnectionRow.waitingOrderCount`는 이 규칙으로 세기로
 
 | 새 값 | 지금 웹이 받으면 |
 | --- | --- |
-| `HomeTask`·`HomeTaskPage`·`HomeSummary`·`HomeProductSalesRow`의 새 필드 | 새 필드만 버리고 그대로 보인다 |
+| `HomeTask`·`HomeTaskPage`·`HomeSummary`·`HomeDispatchPage`·`HomeProductSalesRow`의 새 필드 | 새 필드만 버리고 그대로 보인다 |
 | `HomeTaskRow`의 새 필드(`badge`, `listing`, `supplierTask`) | **표시줄 페이지 전체를 거부한다.** 줄 하나에만 있어도 같다 |
 | `HomeTaskRow.kind`의 `supplier`, `unlinked_claim` | **표시줄 페이지 전체를 거부한다** |
 | `HomeTask.relation=unlinked_claim` | **할 일 페이지 전체를 거부한다** |

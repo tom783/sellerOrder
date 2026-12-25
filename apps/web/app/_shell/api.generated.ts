@@ -1436,7 +1436,7 @@ export interface components {
             inspection?: components["schemas"]["HomeTaskInspection"] | null;
             /** @description 비어 있는 칸 전부. 적은 순서(공급처, 발주 시각, 품목명, 상품 코드)로 준다. 첫 칸이 badgeKind와 같다. */
             missingFields?: ("supplier" | "order_time" | "item_name" | "sku")[] | null;
-            /** @description 연결 필요 할 일에서 연결하면 발주될 주문 수(R376). 취소가 열린 주문과 반품·교환이 들어온 원 주문은 빼고 교환 재발송 건은 센다. 0은 확인된 0건이고 그래도 할 일은 남는다. null은 모르는 것이다. */
+            /** @description 그 할 일을 끝내면 발주될 주문 수. 연결 필요, 연결 확인, 거래처 상품의 할 일(재고 품절, 바뀜, 연결 끊김)에만 준다. 연결 필요는 R376대로 취소가 열린 주문과 반품·교환이 들어온 원 주문은 빼고 교환 재발송 건은 센다. 0은 확인된 0건이고 그래도 할 일은 남는다. null은 모르는 것이다. */
             waitingOrderCount?: number | null;
             /** @description waitingOrderCount로 센 주문 가운데 가장 이른 발송 기한. 센 주문이 없거나 아는 기한이 없으면 null이다. */
             earliestShippingDeadline?: components["schemas"]["DispatchDeadline"] | null;
@@ -1647,7 +1647,47 @@ export interface components {
             snapshot: string;
             coverage: components["schemas"]["HomeCoverage"];
             pendingDispatch: components["schemas"]["HomePendingDispatchSummary"];
+            /** @description 발주 요약의 "이번 발주에서 빠진 주문"(T277-227, R381). 필드가 없으면 옛 서버다. 확인하지 못한 것은 state=uncollected이고 빠진 주문이 없는 것은 state=known과 0건이다. 발주서 줄이 아니라 요약 전체의 값이라 같은 snapshot의 모든 페이지에서 같다. */
+            excludedOrders?: components["schemas"]["HomeExcludedOrders"];
         };
+        /** @description 오늘까지 나갔어야 하는데 나가지 않는 주문(R381). 무엇을 세는지는 API.md §21 "이번 발주에서 빠진 주문"이 원본이다. items의 orderCount 합과 omittedOrderCount를 더하면 orderCount와 같다. */
+        HomeExcludedOrders: {
+            /**
+             * @description known은 빠진 주문을 모두 확인함, uncollected는 확인하지 못함이다. 일부만 확인한 수를 known으로 주지 않는다.
+             * @enum {string}
+             */
+            state: "known" | "uncollected";
+            /** @description 빠진 상품주문의 고유 수. 0은 확인된 0건이고 null은 모르는 것이다. */
+            orderCount: number | null;
+            /** @description 까닭의 순서, 같으면 주문이 많은 순, 이름순으로 준다. null은 모르는 것이고 빈 목록은 확인된 없음이다. */
+            items: components["schemas"]["HomeExcludedOrderRow"][] | null;
+            /** @description 100줄을 넘어 items에 싣지 못한 주문 수. 모두 실었으면 0이다. */
+            omittedOrderCount: number | null;
+        } & (unknown & unknown & unknown & unknown);
+        /** @description 상품(연결되지 않았으면 판매처 상품의 연결 줄)과 까닭이 같은 주문을 모은 한 줄. 양식 필수 칸이면 빠진 칸까지 같아야 한 줄이다. 공급처와 주문번호, 수취인 정보는 넣지 않는다. */
+        HomeExcludedOrderRow: {
+            /** @description 상품명. 상품과 연결되지 않은 주문은 판매처 상품명이다. */
+            displayName: string;
+            /** @description 연결된 내 상품. 연결되지 않은 주문은 null이고 짐작해 넣지 않는다. */
+            productId: string | null;
+            reason: components["schemas"]["HomeExcludedReason"];
+            /** @description 이 줄의 주문 수. 할 일 수가 아니다. */
+            orderCount: number;
+            /** @description 양식에서 비어 있는 필수 칸의 이름. reason=template_required_empty에서만 필수다. 칸의 값과 판매처에서 온 값은 넣지 않는다. */
+            missingColumnNames?: string[];
+            /**
+             * @description available은 누르면 갈 할 일이 있음, none은 갈 할 일이 없음(끝난 주문 등), uncollected는 그 할 일을 이번에 읽지 못해 누를 수 없음이다.
+             * @enum {string}
+             */
+            taskState: "available" | "none" | "uncollected";
+            /** @description 누르면 펼칠 할 일. 같은 snapshot의 HomeTask.id다. 이 줄의 주문을 막는 할 일이 여럿이면 줄의 배지와 같은 순서로 첫 것이다. */
+            taskId: string | null;
+        } & (unknown & unknown & unknown & unknown);
+        /**
+         * @description 발주에서 빠진 까닭(R381). COPY "빠진 까닭"의 문구 하나와 1대1이다. 적힌 차례가 세는 순서이고 한 주문은 앞의 것 하나로만 센다. 클레임 보류는 취소 요청(cancel_requested)과 교환 재발송의 클레임 확인 필요(exchange_check)로 나눴고 세는 순서는 같다. 어느 문구가 어느 값인지는 x-home-v2-contract.excludedOrders가 원본이다. BatchLine.exclusionReason과는 다른 목록이다.
+         * @enum {string}
+         */
+        HomeExcludedReason: "marketplace_canceled" | "marketplace_shipped" | "cancel_requested" | "exchange_check" | "mapping_required" | "missing_supplier" | "supply_connection_removed" | "supply_product_changed" | "supply_out_of_stock" | "template_required_empty" | "recheck_failed";
         /** @description 501줄 이상이면 앞 500줄만 반환하고 partial이다. 부분 확인·R203·R297은 확인할 수 없는 줄이나 수를 만들지 않는다. 합계를 제공하지 않는다. */
         HomeProductDispatches: {
             snapshot: string;

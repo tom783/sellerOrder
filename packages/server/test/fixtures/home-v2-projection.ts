@@ -10,12 +10,13 @@ export const homeV2Fields: Record<string, readonly string[]> = {
   HomeTaskProduct: ["orderCount"],
   HomeTaskPage: ["selfShipCarrierCode"],
   HomeSummary: ["nearestDeadline"],
+  HomeDispatchPage: ["excludedOrders"],
   HomeProductSalesRow: ["salesOptionCount", "salesChannels"],
   Command: ["marketplaceCheck"],
 };
 export const homeV2Guards: Record<string, number> = { HomeTask: 34, HomeTaskRow: 9, HomeSummary: 2, Command: 3, Problem: 1 };
 const schemas = ["HomeTaskBadgeKind", "HomeTaskDeadline", "HomeTaskClaim", "HomeTaskBadge", "HomeSalesChannel", "HomeTaskListing", "HomeTaskSupplier", "HomeTaskSupplierAnswer",
-  "HomeTaskInspection", "HomeTaskDetail", "HomeNearestDeadline", "MarketplaceCheck"];
+  "HomeTaskInspection", "HomeTaskDetail", "HomeNearestDeadline", "HomeExcludedReason", "HomeExcludedOrderRow", "HomeExcludedOrders", "MarketplaceCheck"];
 
 /** 메뉴의 홈 수를 getHomeSummary에서 읽는다고 고친 설명 두 곳만 이전 문구로 되돌린다(T277-229). */
 export function previousMenuCount(name: string, schema: { properties: Record<string, { description: string }> }) {
