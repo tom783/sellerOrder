@@ -37,6 +37,7 @@
 .task-fold h2 button { display: flex; align-items: center; gap: var(--space-stack); width: 100%; min-height: calc(var(--size-row-detail) - var(--border-width-default)); padding: 0; border: 0; background: transparent; color: var(--color-text-primary); font-size: var(--typography-item-strong-font-size); font-weight: var(--typography-item-strong-font-weight); line-height: var(--typography-item-strong-line-height); text-align: left; }
 .task-fold[data-open] h2 button { min-height: var(--size-control-text-button); }
 .task-fold-name { min-width: 0; }
+.task-fold-name > span { white-space: nowrap; }
 .task-fold-name .menu-icon { display: inline-block; margin-left: var(--space-tight); vertical-align: text-bottom; width: var(--size-icon-sm); height: var(--size-icon-sm); background: var(--color-icon-default); }
 .task-fold[data-open] .menu-icon-chevron { transform: rotate(180deg); }
 .task-fold time { margin-left: auto; flex-shrink: 0; color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }

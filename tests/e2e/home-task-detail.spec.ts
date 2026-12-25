@@ -294,6 +294,9 @@ test("긴 내용은 상세 칸 안에서만 넘어가고 모든 폭과 200% 확�
       if (await fold.getAttribute("aria-expanded") === "false") await fold.click();
       expect(await page.evaluate(() => { const area = document.querySelector(".work-area")!; return [document.documentElement.scrollWidth - innerWidth, area.scrollWidth - area.clientWidth]; }), `${width}`).toEqual([0, 0]);
     }
+    // 이름이 두 줄이 되어도 화살표만 다음 줄로 떨어지지 않는다.
+    expect(await detail(page).locator(".task-fold-name > span").evaluateAll(items => Math.max(...items.map(item => item.getClientRects().length))), `${width}`).toBe(1);
+    expect(await detail(page).locator(".task-fold-name > span").allTextContents()).toEqual(["1건", "1건", "1건", "1건"]);
     // 펼친 상자가 좁아도 금액이 숫자 가운데에서 끊기지 않는다.
     expect(await detail(page).locator(".product-shortcuts strong").evaluate(value => { const range = document.createRange(); range.selectNodeContents(value); return new Set([...range.getClientRects()].map(rect => rect.top)).size; }), `${width}`).toBe(1);
     // 내용이 칸보다 길면 창이 아니라 상세 칸이 넘어간다.

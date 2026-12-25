@@ -39,9 +39,11 @@ export function TaskFolds({ items }: { items: FoldItem[] }) {
   const open = picked === null || items.some(item => item.id === picked) ? picked : items[0]!.id;
   return <div className="task-folds">{items.map((item, index) => {
     const expanded = item.id === open, body = `${id}-${index}`;
+    // 줄이 바뀔 때 화살표만 떨어지지 않게 마지막 낱말과 묶는다.
+    const tail = item.name.lastIndexOf(" ") + 1;
     return <section key={item.id} className="task-fold" data-open={expanded || undefined}>
       <h2><button type="button" aria-expanded={expanded} aria-controls={expanded ? body : undefined} onClick={() => setPicked(expanded ? null : item.id)}>
-        <span className="task-fold-name">{item.name}<MenuIcon name="chevron" /></span>{item.due && <time dateTime={item.due.at}>{item.due.label}</time>}
+        <span className="task-fold-name">{item.name.slice(0, tail)}<span>{item.name.slice(tail)}<MenuIcon name="chevron" /></span></span>{item.due && <time dateTime={item.due.at}>{item.due.label}</time>}
       </button></h2>
       {expanded && <div id={body} className="task-fold-body">{item.body}</div>}
     </section>;
