@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { startSmokeWeb } from "../../../../apps/web/smoke-server.ts";
-import { afterDueRow, allRows, batchRow, deadlineRow, id, listApi, longRow, manyBatches, productRow, supplierNameRow, tasks, unlinkedClaimRow, unlinkedSaleRow } from "../../../../tests/e2e/task-list-data.ts";
+import { afterDueRow, allRows, batchRow, deadlineRow, due, id, listApi, longRow, manyBatches, productRow, supplierNameRow, tasks, unlinkedClaimRow, unlinkedSaleRow } from "../../../../tests/e2e/task-list-data.ts";
 
 const [label, output] = process.argv.slice(2);
 if (!label || !output) throw new Error("이름표와 출력 폴더가 필요합니다.");
@@ -24,6 +24,8 @@ const row = (page, name) => page.locator(".task-row").filter({ hasText: name }).
 const look = async (page, word) => { const input = page.locator(".home-search input:visible"); await input.fill(word); await input.press("Enter"); await page.waitForTimeout(300); };
 const items = [deadlineRow, afterDueRow, ...allRows.slice(1), unlinkedClaimRow], many = { items: [deadlineRow, ...manyBatches.map(item => batchRow(item)), ...allRows.slice(4)], rows: manyBatches };
 const never = new Promise(() => {});
+// 한 상품에 줄이 둘이고, 화면의 첫 줄(안전재고)과 배지 순서의 첫 일(송장 반영 확인)이 다르다.
+const twoRows = { items: [productRow(3, "해남 꿀고구마 3kg", "connection_inventory", 729000, { badge: { kind: "low_stock", multipleKinds: false, deadline: null, recommendedOrderQuantity: null } }), productRow(3, "해남 꿀고구마 3kg", "other", 729000, { badge: { kind: "tracking_apply_check", multipleKinds: false, deadline: due("shipping", 26, "18:00") } })], tasks: [tasks.lowStock(3), tasks.applyCheck(3)] };
 // 이름, 주소, 자료, 그림을 남길 폭, 화면을 연 뒤 하는 일. 넘침은 모든 장면을 여섯 폭에서 잰다.
 const scenes = [
   ["list", "/", { items }, all],
@@ -33,9 +35,10 @@ const scenes = [
   ["urgent", "/?homeFilter=urgent", many, two],
   ["remaining", "/?homeFilter=remaining_todos", many, two],
   ["unrelated", "/", {}, two, page => page.getByRole("button", { name: /^상품과 무관한 할 일/ }).click()],
-  ["loading", "/", { hold: never }, two],
+  ["loading", "/", { hold: never }, all],
   ["search", "/", {}, two, page => look(page, "성주")],
   ["search-empty", "/", {}, two, page => look(page, "수박")],
+  ["search-cells", "/", { unrelated: [0, 0] }, wide, async page => { await look(page, "수박"); await cell(page, "남은 할 일"); await page.waitForTimeout(300); await cell(page, "전체 할 일"); }],
   ["partial", "/", { partial: true, check: "failed" }, two],
   ["partial-checking", "/", { partial: true, check: "checking" }, two],
   ["partial-search", "/", { partial: true, check: "failed" }, two, page => look(page, "수박")],
@@ -46,6 +49,7 @@ const scenes = [
   ["row-batch", "/", {}, two, page => row(page, "나주예시농원")],
   ["row-future", "/", { items }, two, page => row(page, "강원예시식품")],
   ["row-order", "/", { items: [deadlineRow, productRow(1, deadlineRow.displayName, "stock_claim", 1248000, { taskCount: 2, urgent: true, badge: { kind: "out_of_stock", multipleKinds: true, deadline: null } })], tasks: [tasks.deadline, tasks.soldOut(), tasks.returned()] }, two, page => page.locator(".task-row").nth(1).click()],
+  ["row-default", "/?product=product-3", twoRows, wide], ["row-gone", "/?product=product-3&row=stock_claim", twoRows, wide],
   ["batch-missing", `/?batch=${id(99)}`, {}, two],
   ["nothing-opens", "/", { items: [unlinkedSaleRow, supplierNameRow], unrelated: [0, 0] }, wide],
   ["products", "/products", {}, all], ["product-detail", "/products/product-1", {}, all],
