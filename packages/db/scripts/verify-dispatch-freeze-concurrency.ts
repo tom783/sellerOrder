@@ -79,7 +79,7 @@ try {
         const key = r.error ? r.error.code === "23514" ? `23514 ${r.error.message}` : `${r.error.code} ${r.error.code === "SKIP" ? "" : r.error.message}`.trim() : "성공"; tally[key] = (tally[key] ?? 0) + 1; } }));
       await sound(x.seller, "섞어 돌림"); }
     process.stdout.write(`섞어 돌림 ${seconds}초, 판매자 ${rounds}명: ${JSON.stringify(tally)}\n`);
-    const known = new Set(["성공", "SKIP", ...[lineIn, assignIn, movedOut, linesLeft, assignLeft].map(r => `23514 ${r.message}`), "23514 전송 확정 차수의 포함 목록 수정 금지"]); for (const key of Object.keys(tally)) assert(known.has(key), `예상 밖 결과: ${key}`); assert(rounds > 0 && tally["성공"]); }
+    const known = new Set(["성공", "SKIP", ...[lineIn, assignIn, movedOut, linesLeft, assignLeft].map(r => `23514 ${r.message}`), "23514 전송 확정 차수의 포함 목록 수정 금지", "23514 보내기의 결과가 나오기 전에는 발주서에서 뺄 수 없음"]); for (const key of Object.keys(tally)) assert(known.has(key), `예상 밖 결과: ${key}`); assert(rounds > 0 && tally["성공"]); }
   ok("DC04 섞어 돌려도 교착이 없고 취소된 차수에 남는 주문이 없음");
   process.stdout.write(`통과 발송 확정 경합 ${t.total()}건\n`);
 } finally { await t.e.close(); }

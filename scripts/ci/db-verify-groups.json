@@ -116,6 +116,10 @@
     [
       "node",
       "scripts/verify-cancel-close-retention.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-send-result.ts"
     ]
   ],
   "b": [
@@ -130,10 +134,6 @@
     [
       "node",
       "scripts/verify-supplier-template-policy.ts"
-    ],
-    [
-      "node",
-      "scripts/verify-read-snapshots.ts"
     ],
     [
       "node",
@@ -153,6 +153,10 @@
     ]
   ],
   "c": [
+    [
+      "node",
+      "scripts/verify-read-snapshots.ts"
+    ],
     [
       "node",
       "scripts/verify-business-name.ts"
@@ -240,6 +244,10 @@
     [
       "node",
       "scripts/verify-cancel-close-concurrency.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-send-result-concurrency.ts"
     ]
   ]
 }

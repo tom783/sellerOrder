@@ -171,6 +171,14 @@
     {
       "file": "20261226020200_home_snapshot_facts.sql",
       "sha256": "8f018c831231d2c4e3e8264667957b24f32cacda35d414f6fb75818863c16e93"
+    },
+    {
+      "file": "20261227020000_send_result.sql",
+      "sha256": "307f3efd9db0c1a3c476246867b1fbfb148a8a97345297dec0548dd014dab571"
+    },
+    {
+      "file": "20261227020100_send_start.sql",
+      "sha256": "9817955c579854f0768d5a9f77eb24dd6ea6e7b99a3d17fd1747229f42be5176"
     }
   ],
   "schema": [
@@ -2611,6 +2619,14 @@
       ]
     },
     {
+      "proname": "so_handoff_unanswered",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_immutable_guard",
       "prosecdef": false,
       "owner": "sellerorder_owner",
@@ -3416,6 +3432,30 @@
     },
     {
       "proname": "so_seller_signup_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_send_result_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_send_result_open",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_send_start_guard",
       "prosecdef": true,
       "owner": "sellerorder_owner",
       "acl": [
