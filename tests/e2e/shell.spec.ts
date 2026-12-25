@@ -310,7 +310,7 @@ test("1024에서 가로 스크롤 없이 홈 넷째 수량과 상품 상세 오�
         });
         expect(style.background).toBe(style.selected ? style.selectedBackground : style.bandBackground);
         expect(style.shadow === "none").toBe(!style.selected);
-        expect(style.borders).toEqual(["1px", "1px", "1px", "1px"]);
+        expect(style.borders).toEqual(["0px", "0px", "0px", "0px"]);
       }
     } else {
       const links = page.locator(".product-shortcuts a");

@@ -12,7 +12,9 @@
 .dispatch-index-group li > .dispatch-row:not([aria-current]):active { background: var(--color-bg-row-pressed); }
 .dispatch-none { padding: 0 var(--space-row-inner); }
 .dispatch-none p, .dispatch-index-note { margin-top: var(--space-related); color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
-.dispatch-none button { margin-top: var(--space-group-detail); }
+.dispatch-index .search-empty { padding: 0 var(--space-row-inner); }
+.dispatch-unchecked + .search-empty { margin-top: var(--space-section); }
+.search-empty + .dispatch-index-skeleton { margin-top: var(--space-group); }
 .dispatch-index-note { margin: 0 0 var(--space-group); padding: 0 var(--space-row-inner); }
 .dispatch-index > .dispatch-index-note { margin: var(--space-group) var(--space-group) 0; }
 .dispatch-unchecked { margin-top: 18px; padding: 0 var(--space-row-inner); }

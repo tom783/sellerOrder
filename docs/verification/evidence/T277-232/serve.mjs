@@ -1,12 +1,12 @@
 // 화면 검사 전용: 캡처와 같은 합성 자료를 붙인 이 워크트리의 빌드를 빈 포트에 띄운다.
-// SCENE=failed|checking|sent node docs/verification/evidence/T277-232/serve.mjs -- <명령> [인자…]  (명령 속 {url}을 주소로 바꿔 실행한 뒤 스스로 내린다)
+// SCENE=failed|checking|sent|partial node docs/verification/evidence/T277-232/serve.mjs -- <명령> [인자…]  (명령 속 {url}을 주소로 바꿔 실행한 뒤 스스로 내린다)
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createServer, request } from "node:http";
 import { startSmokeWeb } from "../../../../apps/web/smoke-server.ts";
 import { allSent, dispatchApi, unknownCounts } from "../../../../tests/e2e/dispatch-fixture.ts";
 
-const scenes = { failed: { check: "failed", counts: unknownCounts }, checking: { check: "checking", counts: unknownCounts }, sent: allSent };
+const scenes = { failed: { check: "failed", counts: unknownCounts }, checking: { check: "checking", counts: unknownCounts }, sent: allSent, partial: { check: "complete", listCoverage: "partial" } };
 const routes = [];
 const glob = pattern => new RegExp(`${pattern.replace(/[.+^${}()|[\]\\?]/g, "\\$&").replaceAll("**", "\u0000").replaceAll("*", "[^/]*").replaceAll("\u0000", ".*")}$`);
 await dispatchApi({ route: async (pattern, handler) => { routes.unshift([glob(pattern), handler]); }, clock: { setFixedTime: async () => {} } }, scenes[process.env.SCENE] ?? {});

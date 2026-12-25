@@ -8,7 +8,7 @@ import { ReadStatus } from "../read-status.tsx";
 import { usePagedRead } from "../use-paged-read.ts";
 import { useWorkData } from "../work-data.tsx";
 import { DispatchRecheck } from "./dispatch-recheck.tsx";
-import { dispatchCheck, useDispatchState, useStacked, type DispatchPage } from "./dispatch-state.tsx";
+import { nothingYet, pendingCheck, useDispatchState, useStacked, type DispatchPage } from "./dispatch-state.tsx";
 import { dayTime, kstDate, plainTime } from "./dispatch-time.ts";
 import { useProductDispatches } from "./product-dispatch.tsx";
 
@@ -20,14 +20,14 @@ const needsLook = (row: Row) => row.group === "unknown_route" || row.dispatchAtt
 export function DispatchSummary() {
   const { home } = useWorkData();
   const { confirmed, confirm, batchId } = useDispatchState();
-  const check = dispatchCheck(home.state);
+  const check = pendingCheck(home.state);
   const read = usePagedRead(home.state.status === "ready" && !check ? `/v1/home/dispatches?${new URLSearchParams({ homeSnapshot: home.state.data.snapshot })}` : null, homeDispatchPageSchema, (a, b) => sameHomeSnapshot(a, b) && samePendingDispatch(a.pendingDispatch, b.pendingDispatch), home.retry);
   const loaded = !check && read.state.status === "ready" ? read.state.data : null;
   const matches = loaded && home.state.status === "ready" && sameHomeSnapshot(loaded, home.state.data) && samePendingDispatch(loaded.pendingDispatch, home.state.data.pendingDispatch);
   const fresh = matches ? loaded : null;
   const error = home.state.status === "error" ? home.state.error : check ? undefined : read.state.status === "error" ? read.state.error
     : loaded && !matches ? new ReadFailure("관련 목록의 조회 기준을 확인하지 못했습니다.", true) : undefined;
-  useEffect(() => { if (fresh) confirm(fresh); }, [fresh, confirm]);
+  useEffect(() => { if (fresh && !nothingYet(fresh)) confirm(fresh); }, [fresh, confirm]);
   // 목록에서 고른 발주서가 첫 쪽에 없으면 나올 때까지 이어 읽는다.
   const { loadMore, pageStatus } = read;
   const missing = !!fresh && !!batchId && fresh.hasMore && !fresh.items.some(row => row.id === batchId);
@@ -40,9 +40,10 @@ export function DispatchSummary() {
     if (check === "failed" || home.state.status === "error") return null;
     return error ? <Frame><ReadStatus label="보낼 발주" error={error} onRetry={home.retry} /></Frame> : <Frame busy><Skeleton /></Frame>;
   }
+  if (nothingYet(data)) return <Frame busy><Skeleton /></Frame>;
   const failed = !fresh && (check === "failed" || error !== undefined);
   return <Frame time={failed ? undefined : dayTime(data.asOf)}>
-    <h2 className="dispatch-title">{title(data)}</h2>
+    {(!failed || data.pendingDispatch.pendingBatchCount !== null) && <h2 className="dispatch-title">{title(data)}</h2>}
     {failed && <div className="dispatch-stale" role="alert"><p>{plainTime(data.asOf)}에 확인한 내용이에요</p><DispatchRecheck error={error} onRetry={home.retry} /></div>}
     <Groups data={data} />
     {fresh?.hasMore && <button type="button" className="dispatch-more" onClick={loadMore} disabled={pageStatus.loading}>발주 더 보기</button>}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { homeDispatchPageSchema, homeMetrics, homeProductSalesPageSchema, homeSummarySchema, homeTaskPageSchema, homeTaskRowPageSchema, samePendingDispatch } from "./home-api.ts";
+import { homeDispatchPageSchema, homeMetrics, homeProductSalesPageSchema, homeSummarySchema, homeTaskPageSchema, homeTaskRowPageSchema, samePendingDispatch, taskCheck, unreadMetrics } from "./home-api.ts";
 import { productPageSchema, sameProductSnapshot } from "./api.ts";
 import { dispatchPage, partialSummary, productPage, summary, taskPage, zeroSummary } from "../../../../packages/server/test/fixtures/home-filter.ts";
 import { salesPage } from "../../../../packages/server/test/fixtures/home-product-sales.ts";
@@ -21,18 +21,46 @@ describe("홈 읽기 projection과 확인 상태", () => {
     expect(homeMetrics(homeSummarySchema.parse(summary)).map(value => value.value)).toEqual([255, 127, 63, 128]);
     expect(homeMetrics(homeSummarySchema.parse(zeroSummary)).map(value => value.value)).toEqual([0, 0, 0, 0]);
     expect(homeMetrics(homeSummarySchema.parse(partialSummary)).map(value => value.value)).toEqual([null, null, 63, null]);
-    expect(homeMetrics(homeSummarySchema.parse(summary))[0]!.note).toBeUndefined();
+    expect(homeMetrics(homeSummarySchema.parse(summary)).map(value => value.note)).toEqual([[], [], ["주문 63건"], []]);
+    expect(homeMetrics(homeSummarySchema.parse(zeroSummary)).map(value => value.note)).toEqual([["지금 할 일 없음"], [], ["보낼 발주 없음"], []]);
     const breakdown = { product: known(100), dispatch: known(63), connection: known(92) };
     const remaining = { product: known(80), dispatch: known(10), connection: known(38) };
     const withBreakdown = homeSummarySchema.parse({ ...summary, todoBreakdown: breakdown, remainingTodoBreakdown: remaining });
-    expect(homeMetrics(withBreakdown)[0]!.note).toBe("상품 100 · 발주 63 · 연결 92");
-    expect(homeMetrics(withBreakdown)[3]!.note).toBe("상품 80 · 발주 10 · 연결 38");
+    expect(homeMetrics(withBreakdown)[0]!.note).toEqual(["상품 100", "발주 63", "연결 92"]);
+    expect(homeMetrics(withBreakdown)[3]!.note).toEqual(["상품 80", "발주 10", "연결 38"]);
     expect(homeSummarySchema.safeParse({ ...summary, todoBreakdown: { ...breakdown, product: known(99) } }).success).toBe(false);
     expect(homeSummarySchema.safeParse({ ...summary, remainingTodos: { ...summary.remainingTodos, value: 129 } }).success).toBe(false);
     expect(homeSummarySchema.safeParse({ ...partialSummary, urgent: zeroSummary.urgent }).success).toBe(false);
     expect(homeSummarySchema.safeParse({ ...partialSummary, taskCheckState: "complete" }).success).toBe(false);
     expect(homeSummarySchema.safeParse({ ...partialSummary, taskCheckState: "checking" }).success).toBe(true);
     expect(homeSummarySchema.safeParse({ ...partialSummary, taskCheckState: "failed" }).success).toBe(true);
+  });
+  it("띠와 메뉴가 함께 쓰는 확인 상태는 실패·모르는 종류·확인 중을 가른다", () => {
+    const whole = homeSummarySchema.parse(summary), partial = homeSummarySchema.parse(partialSummary);
+    expect(taskCheck(whole, false)).toBe("known");
+    expect(taskCheck(whole, true)).toBe("failed");
+    expect(taskCheck(partial, false)).toBe("checking");
+    expect(taskCheck({ ...partial, taskCheckState: "checking" }, false)).toBe("checking");
+    expect(taskCheck({ ...partial, taskCheckState: "failed" }, false)).toBe("failed");
+    expect(homeMetrics(whole, true).map(({ value, status, note }) => ({ value, status, note }))).toEqual([
+      { value: null, status: "failed", note: [] }, { value: null, status: "failed", note: [] }, { value: 63, status: "known", note: ["주문 63건"] }, { value: null, status: "failed", note: [] }]);
+    expect(homeMetrics(partial).map(value => value.status)).toEqual(["checking", "checking", "known", "checking"]);
+    expect(unreadMetrics("failed").map(value => [value.label, value.unit, value.value, value.status])).toEqual([
+      ["전체 할 일", "건", null, "failed"], ["먼저 확인할 일", "건", null, "failed"], ["보낼 발주", "장", null, "failed"], ["남은 할 일", "건", null, "failed"]]);
+  });
+  it("보낼 발주의 아래 줄은 주문·밀린 발주·저절로 나갈 발주·오늘 보낸 주문 순서로 고른다", () => {
+    const note = (patch: object, check = {}) => homeMetrics(homeSummarySchema.parse({ ...summary, ...check, pendingDispatch: { ...summary.pendingDispatch, ...patch } }))[2]!;
+    const none = { pendingBatchCount: 0, pendingOrderCount: 0, sentTodayOrderCount: 0 };
+    expect(note({ pendingOrderCount: 1240, overdueBatchCount: 2 }).note).toEqual(["주문 1,240건", "밀린 2장"]);
+    expect(note({ ...none, automaticBatchCount: 2, automaticOrderCount: 3, sentTodayOrderCount: 5 }).note).toEqual(["저절로 나갈 발주 2장"]);
+    expect(note({ ...none, sentTodayOrderCount: 5 }).note).toEqual(["오늘 보낸 주문 5건"]);
+    expect(note(none).note).toEqual(["보낼 발주 없음"]);
+    const unread = { pendingBatchCount: null, pendingOrderCount: null, overdueBatchCount: null, automaticBatchCount: null, automaticOrderCount: null, sentTodayOrderCount: null, sendButtonBatchCount: null, unknownRouteBatchCount: null, state: "uncollected", asOf: null };
+    // 확인 상태가 없는 옛 응답은 전처럼 "확인 중"이다.
+    expect(note(unread, { dispatchCoverage: "uncollected" })).toMatchObject({ value: null, status: "checking", note: [] });
+    expect(note(unread, { ...partialSummary, dispatchCoverage: "uncollected", taskCheckState: "checking" })).toMatchObject({ value: null, status: "checking", note: [] });
+    expect(note(unread, { ...partialSummary, dispatchCoverage: "uncollected", taskCheckState: "failed" })).toMatchObject({ value: null, status: "failed", note: [] });
+    expect(note(unread, { dispatchCoverage: "uncollected", taskCheckState: "complete" })).toMatchObject({ value: null, status: "failed", note: [] });
   });
   it("할 일·차수의 전체 범위와 filter/scope 응답을 검증한다", () => {
     expect(homeTaskPageSchema.parse(taskPage("urgent")).total.value).toBe(127);

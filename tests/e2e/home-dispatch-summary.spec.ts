@@ -231,15 +231,42 @@ test("찾는 상품이 없으면 요약은 그대로 두고 까닭과 검색어 
   await input.fill("한라봉"); await input.press("Enter");
   await expect(list(page).getByRole("heading", { level: 3 })).toHaveText(["저절로 나갈 발주"]);
   await input.fill("수박"); await input.press("Enter");
-  await expect(list(page).getByRole("heading", { level: 2 })).toHaveText("“수박”에 맞는 상품이 보낼 발주에 없어요");
+  await expect(list(page).getByRole("status")).toContainText("“수박”에 맞는 상품이 보낼 발주에 없어요");
   await expect(list(page)).toContainText("할 일이 없는 상품은 상품 메뉴에 있어요");
   await expect(summary(page).getByRole("heading", { level: 2 })).toHaveText("보낼 발주 3장");
   await list(page).getByRole("button", { name: "검색어 지우기", exact: true }).click();
   await expect(list(page).getByRole("link")).toHaveCount(9);
-  scene.counts = unknownCounts; await page.reload();
+  await expect(input).toHaveValue(""); await expect(input).toBeFocused();
+  // 확인하지 못한 동안에도 걸린 검색어를 말하고 지울 수 있다.
   await input.fill("수박"); await input.press("Enter");
-  await expect(list(page).getByRole("heading", { level: 2 })).toHaveText("확인한 할 일에는 “수박”에 맞는 상품이 없어요");
+  scene.counts = unknownCounts; scene.check = "failed"; await page.reload();
+  await input.fill("수박"); await input.press("Enter");
+  await expect(list(page).getByRole("alert")).toContainText("보낼 발주를 확인하지 못했어요");
+  await expect(list(page)).toContainText("확인한 할 일에는 “수박”에 맞는 상품이 없어요");
 });
+
+test("휴대폰에서 검색어를 지우면 목록 안의 검색 칸으로 초점이 간다", async ({ page }) => {
+  await page.setViewportSize(phone); await dispatchApi(page); await page.goto(path);
+  const input = list(page).getByRole("searchbox", { name: "상품명 검색", exact: true });
+  await input.fill("수박"); await input.press("Enter");
+  await list(page).getByRole("button", { name: "검색어 지우기", exact: true }).click();
+  await expect(input).toBeFocused(); await expect(input).toHaveValue("");
+  await expect(list(page).getByRole("link")).toHaveCount(9);
+});
+
+for (const [name, patch] of [["요약은 읽고 상품 목록만 일부일 때", { check: "complete", listCoverage: "partial" }], ["확인 상태가 없는 옛 응답일 때", { counts: unknownCounts }]] as const) {
+  test(`${name} 검색어가 없든 있든 상품 목록을 다 확인하지 못했다고 적는다`, async ({ page }) => {
+    await dispatchApi(page, patch); await page.goto(path);
+    const input = page.getByRole("searchbox", { name: "상품명 검색", exact: true });
+    for (const [query, links] of [["", 9], ["한라봉", 1], ["수박", 0]] as const) {
+      if (query) { await input.fill(query); await input.press("Enter"); }
+      await expect(list(page).getByRole("link")).toHaveCount(links);
+      await expect(list(page)).toContainText("할 일을 다 확인하지 못했어요");
+      await expect(list(page).getByRole("button", { name: "다시 확인하기", exact: true })).toBeVisible();
+    }
+    await expect(list(page)).toContainText("확인한 할 일에는 “수박”에 맞는 상품이 없어요");
+  });
+}
 
 test("할 일 목록의 발주서 줄을 누르면 칸은 그대로 두고 그 발주서를 편 요약이 열린다", async ({ page }) => {
   await dispatchApi(page);
@@ -274,6 +301,55 @@ for (const width of [1440, 1024, 768, 390, 360, 320]) test(`${width}에서 긴 �
     await expect(product ? detail(page) : summary(page)).toBeVisible();
     expect(await overflow(page)).toEqual([]);
   }
+});
+
+test("요약 띠·상품 목록·발주 요약은 같은 응답에서 같은 상태를 보인다", async ({ page }) => {
+  const scene = await dispatchApi(page), skeletons = ".dispatch-skeleton, .dispatch-index-skeleton", title = summary(page).getByRole("heading", { level: 2 });
+  const band = page.locator(".metric-grid").getByRole("region", { name: "보낼 발주", exact: true }).locator(".metric-quantity");
+  const show = async (patch: Partial<typeof scene>) => { Object.assign(scene, { check: undefined, home: undefined, counts: unknownCounts, rows: allRows, products: dispatchProducts }, patch); await page.goto(path); };
+  for (const check of ["checking", "failed", "complete", undefined] as const) {
+    await show({ check, counts });
+    await expect(band).toHaveText("3장"); await expect(title).toHaveText("보낼 발주 3장"); await expect(list(page).getByRole("link")).toHaveCount(9);
+  }
+  // 확인 중과, 확인 상태가 없는 옛 응답에서 읽은 줄이 없을 때.
+  for (const patch of [{ check: "checking" as const }, { rows: [], products: [] as unknown as typeof scene.products }]) {
+    await show(patch);
+    await expect(band).toHaveText("확인 중"); await expect(page.locator(skeletons)).toHaveCount(2); await expect(title).toHaveCount(0);
+    await expect(page.locator(".work-surface")).not.toContainText(/없어요|못했어요/);
+  }
+  for (const patch of [{ check: "failed" as const }, { check: "complete" as const }, { home: "fail" as const }]) {
+    await show(patch);
+    await expect(band).toHaveText("확인 못 함"); await expect(list(page).getByRole("alert")).toContainText("보낼 발주를 확인하지 못했어요");
+    await expect(summary(page)).toHaveCount(0); await expect(page.locator(skeletons)).toHaveCount(0);
+    await expect(page.locator(".work-surface")).not.toContainText("확인 중");
+  }
+  // 옛 응답에서 읽은 줄이 있으면 띠는 확인 중이고 읽은 줄을 가리지 않는다.
+  await show({});
+  await expect(band).toHaveText("확인 중"); await expect(title).toHaveText("보낼 발주 확인 중"); await expect(list(page).getByRole("link")).toHaveCount(9);
+});
+
+for (const viewport of [{ width: 1440, height: 900 }, phone]) test(`한 번 읽은 뒤 홈 요약을 읽지 못해도 발주 요약이 남고 다시 확인하면 회복한다(${viewport.width})`, async ({ page }) => {
+  await page.setViewportSize(viewport);
+  const scene = await dispatchApi(page), title = summary(page).getByRole("heading", { level: 2 });
+  const expire = async () => {
+    await page.route("**/v1/home/dispatches?*", route => route.fulfill({ status: 410, json: problem("CURSOR_EXPIRED", 410) }), { times: 1 });
+    await page.getByRole("button", { name: "남은 할 일로 상품 거르기", exact: true }).click(); await cell(page).click();
+    await expect(page.locator(".metric-unknown")).toHaveText(["확인 못 함", "확인 못 함", "확인 못 함", "확인 못 함"]);
+  };
+  await page.goto(path); await expect(title).toHaveText("보낼 발주 3장");
+  scene.home = "fail"; await expire();
+  await expect(title).toHaveText("보낼 발주 3장");
+  await expect(summary(page).getByRole("alert")).toHaveText("14:20에 확인한 내용이에요다시 확인하기");
+  await expect(list(page).getByRole("link")).toHaveCount(9);
+  await expect(page.getByRole("region", { name: "판매처 상태" })).toHaveCount(0);
+  scene.home = undefined; scene.snapshot = "next-snapshot"; scene.counts = unknownCounts;
+  await summary(page).getByRole("button", { name: "다시 확인하기", exact: true }).click();
+  await expect(title).toHaveText("보낼 발주 확인 중");
+  // 일부만 읽은 내용을 다시 읽지 못했으면 확인하는 중이라고 하지 않는다.
+  scene.home = "fail"; await expire();
+  await expect(summary(page).getByRole("alert")).toContainText("에 확인한 내용이에요");
+  await expect(title).toHaveCount(0);
+  await expect(summary(page)).not.toContainText("보낼 발주 확인 중");
 });
 
 const unchecked = "발주가 나갔는지도 지금은 알 수 없어요. 두 번 나가지 않게 다시 확인한 뒤 보내 주세요";
@@ -336,6 +412,7 @@ test("인터넷이 끊긴 것을 알면 그 까닭을 제목에 적고, 확인 �
   const scene = await dispatchApi(page, { home: "offline" }); await page.goto(path);
   const heading = list(page).getByRole("heading", { level: 2 });
   await expect(heading).toHaveText("보낼 발주를 확인하지 못했어요");
+  await expect(page.getByRole("region", { name: "판매처 상태" })).toBeVisible();
   await context.setOffline(true);
   await expect(heading).toHaveText("인터넷에 연결되지 않아 보낼 발주를 확인하지 못했어요");
   await context.setOffline(false);

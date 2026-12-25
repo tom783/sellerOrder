@@ -26,7 +26,9 @@ const tasks = { view: "rows", asOf: counts.asOf, filter: "all", coverage: "compl
 const today_dispatch = "/?homeFilter=today_dispatch";
 const click = async (page, role, name) => { const target = page.getByRole(role, { name }).first(); if (await target.isVisible()) await target.click(); };
 const all = [1440, 1024, 768, 390, 360, 320], two = [1440, 390];
-// 이름, 주소, 자료, 폭, 화면을 연 뒤 하는 일
+const look = async (page, word) => { const input = page.locator(".home-search input:visible"); await input.fill(word); await input.press("Enter"); await page.waitForTimeout(300); };
+const away = async page => { for (const name of ["남은 할 일", "보낼 발주"]) await page.getByRole("button", { name: `${name}로 상품 거르기`, exact: true }).click(); await page.waitForTimeout(500); };
+// 이름, 주소, 자료, 그림을 남길 폭, 화면을 연 뒤 하는 일. 넘침은 모든 장면을 여섯 폭에서 잰다.
 const scenes = [
   ["dispatch", today_dispatch, {}, all, page => click(page, "button", /^여수예시수산/)],
   ["dispatch-product", `${today_dispatch}&product=product-6`, {}, all],
@@ -34,7 +36,11 @@ const scenes = [
   ["dispatch-checking", today_dispatch, { check: "checking", counts: unknownCounts }, two],
   ["dispatch-failed", today_dispatch, { check: "failed", counts: unknownCounts }, two],
   ["dispatch-first-read", today_dispatch, { dispatches: "wait" }, two],
-  ["dispatch-stale", today_dispatch, {}, two, async (page, scene) => { scene.dispatches = "fail"; for (const name of ["남은 할 일", "보낼 발주"]) await page.getByRole("button", { name: `${name}로 상품 거르기`, exact: true }).click(); await page.waitForTimeout(500); }],
+  ["dispatch-stale", today_dispatch, {}, two, async (page, scene) => { scene.dispatches = "fail"; await away(page); }],
+  ["dispatch-stale-home", today_dispatch, {}, two, async (page, scene) => { scene.home = "fail"; await page.route("**/v1/home/dispatches?*", route => route.fulfill({ status: 410, json: problem("CURSOR_EXPIRED", 410) }), { times: 1 }); await away(page); }],
+  ["dispatch-search-empty", today_dispatch, {}, two, page => look(page, "수박")],
+  ["dispatch-partial", today_dispatch, { check: "complete", listCoverage: "partial" }, two],
+  ["dispatch-partial-search", today_dispatch, { check: "complete", listCoverage: "partial" }, two, page => look(page, "수박")],
   ["task-row", "/", { tasks: true }, two, async page => { await page.getByRole("link", { name: /^여수예시수산/ }).click(); }],
   ["products", "/products", {}, all], ["product-detail", "/products/product-1", {}, all],
 ];
@@ -42,10 +48,10 @@ const web = await startSmokeWeb();
 const browser = await chromium.launch();
 const observations = [], errors = [];
 try {
-  const jobs = scenes.flatMap(([name, path, patch, widths, act]) => widths.map(width => ({ name, path, patch, width, act })));
+  const jobs = scenes.flatMap(([name, path, patch, widths, act]) => all.map(width => ({ name, path, patch, width, act, shot: widths.includes(width) })));
   const order = jobs.map(job => `${job.name}-${job.width}`);
   await Promise.all(Array.from({ length: 6 }, async () => { for (let job; (job = jobs.shift());) {
-    const { name, path, patch: { tasks: rows, ...patch }, width, act } = job;
+    const { name, path, patch: { tasks: rows, ...patch }, width, act, shot } = job;
     // 넓은 폭은 칸 안이 따로 넘어가므로 요약 끝까지 보이게 창을 높인다.
     const page = await browser.newPage({ viewport: { width, height: width < 960 ? 844 : ["dispatch", "dispatch-sent", "dispatch-stale", "task-row"].includes(name) ? 1500 : 840 } });
     page.on("pageerror", error => errors.push(`${name} ${width}: ${error}`));
@@ -58,8 +64,8 @@ try {
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(400); // 펼침 움직임이 끝난 뒤 찍는다.
     observations.push({ name, width, ...await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth,
-      overflow: [...document.querySelectorAll(".work-surface, .work-list, .work-area, .dispatch-summary, .dispatch-index, .product-dispatch")].filter(el => el.scrollWidth > el.clientWidth).map(el => el.className) })) });
-    await page.screenshot({ path: join(output, `${name}-${width}.png`), fullPage: width < 960 && !name.startsWith("product") });
+      overflow: [...document.querySelectorAll(".work-surface, .work-list, .work-area, .dispatch-summary, .dispatch-index, .dispatch-skeleton > div, .dispatch-index-skeleton > div, .search-empty, .product-dispatch")].filter(el => el.scrollWidth > el.clientWidth).map(el => el.className) })) });
+    if (shot) await page.screenshot({ path: join(output, `${name}-${width}.png`), fullPage: width < 960 && !name.startsWith("product") });
     await page.close();
   } }));
   observations.sort((a, b) => order.indexOf(`${a.name}-${a.width}`) - order.indexOf(`${b.name}-${b.width}`));

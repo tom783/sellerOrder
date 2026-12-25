@@ -3,7 +3,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { createContext, useCallback, useContext, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { z } from "zod";
 import type { IndexPage } from "../api.ts";
-import type { HomeSummary, homeDispatchPageSchema } from "../home-api.ts";
+import { homeMetrics, unreadMetrics, type HomeSummary, type homeDispatchPageSchema } from "../home-api.ts";
 import type { ReadState } from "../use-api-read.ts";
 import { useHomeFilter } from "./filter-state.ts";
 import { useHomeSelection } from "./selection-state.tsx";
@@ -40,13 +40,18 @@ export function useDispatchState() {
   return context;
 }
 
-/** "보낼 발주"를 확인하는 중인지 확인하지 못했는지(R385). 값이 있거나, 확인 상태를 주지 않는 옛 응답이거나, 다시 읽어도 소용없는 오류면 null이고 예전처럼 다룬다. */
-export function dispatchCheck(home: ReadState<HomeSummary>): "checking" | "failed" | null {
-  if (home.status === "loading") return "checking";
-  if (home.status === "error") return home.error.retryable ? "failed" : null;
-  const { pendingDispatch, taskCheckState } = home.data;
-  return pendingDispatch.state === "known" || !taskCheckState ? null : taskCheckState === "checking" ? "checking" : "failed";
+/** 요약 띠의 보낼 발주 칸과 같은 판정으로, 목록과 요약을 확인 중이나 확인 못 함으로 바꿀지 정한다(R385). null이면 읽은 것을 보인다. */
+export function pendingCheck(home: ReadState<HomeSummary>): "checking" | "failed" | null {
+  // 로그인이나 권한이 없을 때는 다시 확인해도 소용없으므로 그 까닭을 그대로 보인다.
+  if (home.status === "error" && !home.error.retryable) return null;
+  const metrics = home.status === "ready" ? homeMetrics(home.data) : unreadMetrics(home.status === "loading" ? "checking" : "failed");
+  const { status } = metrics.find(metric => metric.filter === "today_dispatch")!;
+  // taskCheckState를 주지 않는 옛 응답은 확인 중인지 일부만 읽고 끝났는지 알 수 없어, 읽은 줄을 가리지 않는다.
+  if (status === "known" || home.status === "ready" && !home.data.taskCheckState) return null;
+  return status;
 }
+/** 읽은 줄이 없고 다 읽었는지도 모르는 발주. 없다고 말하지 않고 빈 줄로 둔다. */
+export const nothingYet = (page: DispatchPage) => page.items.length === 0 && page.pendingDispatch.pendingBatchCount === null;
 
 const watchOnline = (notify: () => void) => { for (const name of ["online", "offline"]) window.addEventListener(name, notify); return () => { for (const name of ["online", "offline"]) window.removeEventListener(name, notify); }; };
 /** 기기의 인터넷이 끊긴 것을 아는지. */

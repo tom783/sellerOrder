@@ -41,7 +41,7 @@ export const productDispatches = (index: number): ProductDispatches => {
     : [{ ...base, batchId: "jeju", supplierId: "supplier-jeju", supplierName: "제주예시농원", scheduledAt: dueToday, mode: "automatic", group: "automatic", orderCount: 3, quantity: 4 },
       { ...base, batchId: "sent-jeju", supplierId: "supplier-jeju", supplierName: "제주예시농원", scheduledAt: "2026-12-24T00:00:00Z", deliveredAt: "2026-12-24T00:00:00Z", group: "sent_today", orderCount: 3, quantity: 3 }] };
 };
-export type Scene = { counts: S["HomePendingDispatchSummary"]; rows: Row[]; products: typeof dispatchProducts; snapshot: string; product: (index: number) => ProductDispatches; dispatches?: "fail" | "wait"; home?: "fail" | "wait" | "offline"; check?: "checking" | "failed" | "complete" };
+export type Scene = { counts: S["HomePendingDispatchSummary"]; rows: Row[]; products: typeof dispatchProducts; snapshot: string; product: (index: number) => ProductDispatches; dispatches?: "fail" | "wait"; home?: "fail" | "wait" | "offline"; check?: "checking" | "failed" | "complete"; listCoverage?: "partial" };
 /** 시험이 도중에 바꿀 수 있는 장면. 홈 요약·상품·발주·상품별 발주가 같은 기준으로 응답한다. */
 export async function dispatchApi(page: Page, patch: Partial<Scene> = {}): Promise<Scene> {
   const scene: Scene = { counts, rows: allRows, products: dispatchProducts, snapshot: homeSummary.snapshot, product: productDispatches, ...patch };
@@ -67,8 +67,8 @@ export async function dispatchApi(page: Page, patch: Partial<Scene> = {}): Promi
     const params = new URL(route.request().url()).searchParams, query = params.get("q");
     const items = scene.products.filter(product => !query || product.name.includes(query));
     return route.fulfill({ json: { items, nextCursor: null, hasMore: false, asOf, workSort: { sort: "work_priority", period: products[0]!.revenue.period }, connectionSummary: { ...homeSummary.connectionSummary, asOf },
-      ...(params.has("homeFilter") ? { homeSelection: { filter: params.get("homeFilter"), snapshot: scene.snapshot, asOf, date: scene.counts.date, coverage: coverage(),
-        total: coverage() === "complete" ? known(items.length) : { value: null, state: "uncollected", asOf: null, stale: true }, unrelatedTodos: params.get("homeFilter") === "today_dispatch" ? null : known(0) } } : {}) } });
+      ...(params.has("homeFilter") ? { homeSelection: { filter: params.get("homeFilter"), snapshot: scene.snapshot, asOf, date: scene.counts.date, coverage: scene.listCoverage ?? coverage(),
+        total: (scene.listCoverage ?? coverage()) === "complete" ? known(items.length) : { value: null, state: "uncollected", asOf: null, stale: true }, unrelatedTodos: params.get("homeFilter") === "today_dispatch" ? null : known(0) } } : {}) } });
   });
   await page.route("**/v1/products/*", route => { const product = scene.products.find(item => new URL(route.request().url()).pathname.endsWith(`/${item.id}`)); return product ? route.fulfill({ json: product }) : route.fallback(); });
   await page.route("**/v1/home/products/*/dispatches?*", route => {

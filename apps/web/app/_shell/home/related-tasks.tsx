@@ -21,7 +21,7 @@ export function RelatedTasks() {
   const { home, setConnectionSnapshot } = useWorkData();
   const { homeFilter } = useHomeFilter();
   const { unrelated, clearUnrelated } = useHomeSelection();
-  const { setUnknownTaskSnapshot } = useHomeTaskCheck();
+  const { reportTasks } = useHomeTaskCheck();
   const homeTaskScope = unrelated ? "unrelated" : "all";
   const search = useSearchParams();
   const filter = homeFilter === "urgent" ? "urgent" : homeFilter === "remaining_todos" ? "remaining_todos" : "all";
@@ -29,8 +29,8 @@ export function RelatedTasks() {
   if (filter !== "all") query.set("filter", filter);
   if (home.state.status === "ready") query.set("homeSnapshot", home.state.data.snapshot);
   const read = usePagedRead(home.state.status === "ready" ? `/v1/home/tasks?${query}` : null, homeTaskPageSchema, (a, b) => sameHomeSnapshot(a, b) && a.filter === b.filter && a.scope === b.scope && a.category === b.category && JSON.stringify(a.total) === JSON.stringify(b.total), home.retry);
-  const unknownSnapshot = read.state.status === "ready" && read.state.data.items.some(row => row.unsupported) ? read.state.data.snapshot : null;
-  useEffect(() => { if (unknownSnapshot) setUnknownTaskSnapshot(unknownSnapshot); }, [unknownSnapshot, setUnknownTaskSnapshot]);
+  const checked = read.state.status === "ready" ? read.state.data : null;
+  useEffect(() => { if (checked) reportTasks(checked.snapshot, checked.items.some(row => row.unsupported)); }, [checked, reportTasks]);
   const label = homeTaskScope === "unrelated" ? "상품과 무관한 할 일" : homeFilters.find(value => value.value === filter)?.label ?? "전체 할 일";
   if (read.state.status !== "ready") return <section className="home-task-list"><h2>{label}</h2><ReadStatus label={label} error={read.state.status === "error" ? read.state.error : undefined} onRetry={home.retry} /></section>;
   const data = read.state.data;

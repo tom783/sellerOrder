@@ -1,25 +1,38 @@
 /* 요약 칸: 고른 칸만 흰 면·그림자·남색 건수로 구분한다. */
 .metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 1fr; min-height: var(--size-summary-band); padding: var(--space-tight); border-radius: var(--radius-surface); background: var(--color-bg-band); }
-.metric-header { container-type: inline-size; min-width: 0; min-height: var(--size-summary-cell); border: var(--border-width-default) solid transparent; border-radius: var(--radius-tile); background: var(--color-bg-band); }
-.metric-choice { display: flex; flex-direction: column; align-items: stretch; justify-content: center; width: 100%; height: 100%; padding: var(--space-tight) var(--space-row-inner); border: 0; border-radius: inherit; background: transparent; text-align: left; color: inherit; font-weight: inherit; }
+.metric-header { container-type: inline-size; min-width: 0; min-height: var(--size-summary-cell); border-radius: var(--radius-tile); background: var(--color-bg-band); }
+/* 제목 한 줄, 그 아래 건수와 설명 한 줄. 건수와 설명 사이 12와 건수 줄 높이 36은 맞는 토큰이 없어 숫자로 적는다. */
+.metric-choice { display: flex; flex-wrap: wrap; align-items: center; align-content: center; column-gap: 12px; width: 100%; height: 100%; padding: var(--space-tight) var(--space-group); border: 0; border-radius: inherit; background: transparent; text-align: left; color: inherit; font-weight: inherit; }
 .metric-choice:focus-visible { outline-offset: calc(-1 * var(--border-offset-focus)); }
 .metric-choice:active { background: var(--color-bg-summary-cell-pressed); }
-.metric-choice:disabled { background: transparent; color: inherit; cursor: default; }
 .metric-selected { background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }
 .metric-selected .metric-choice:active { background: transparent; }
-.metric-quantity { display: flex; align-items: baseline; gap: var(--space-tight); min-height: var(--typography-title-line-height); color: var(--color-text-primary); }
+.metric-label { flex: 0 0 100%; margin-bottom: var(--space-tight); color: var(--color-text-secondary); font-size: var(--typography-label-strong-font-size); font-weight: var(--typography-label-strong-font-weight); line-height: var(--typography-label-strong-line-height); letter-spacing: var(--typography-label-strong-letter-spacing); }
+.metric-quantity { display: flex; align-items: center; min-height: 36px; color: var(--color-text-primary); }
 .metric-selected .metric-quantity { color: var(--color-text-brand); }
-.metric-value, .metric-unit { flex-shrink: 0; white-space: nowrap; font-size: var(--typography-title-font-size); font-weight: var(--typography-title-font-weight); line-height: var(--typography-title-line-height); letter-spacing: var(--typography-title-letter-spacing); }
-.metric-quantity-long { flex-direction: column; align-items: flex-start; gap: 0; }
-.metric-value-long { font-size: clamp(var(--typography-label-font-size), calc(100cqw / var(--metric-characters) * 1.4), var(--typography-title-font-size)); white-space: normal; }
-.metric-unknown { font-size: var(--typography-title-font-size); font-weight: var(--typography-title-font-weight); line-height: var(--typography-title-line-height); }
-.metric-label { display: block; color: var(--color-text-secondary); font-size: var(--typography-label-strong-font-size); font-weight: var(--typography-label-strong-font-weight); line-height: var(--typography-label-strong-line-height); letter-spacing: var(--typography-label-strong-letter-spacing); }
-.metric-note { display: block; color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
+.metric-value, .metric-unit, .metric-unknown { flex-shrink: 0; white-space: nowrap; font-size: var(--typography-title-font-size); font-weight: var(--typography-title-font-weight); line-height: var(--typography-title-line-height); letter-spacing: var(--typography-title-letter-spacing); }
+.metric-quantity-long { flex-wrap: wrap; max-width: 100%; }
+/* 가장 작은 글자로도 한 줄에 못 서는 수는 줄을 바꿔 끝까지 보인다. */
+.metric-value-long { flex-shrink: 1; min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; font-size: clamp(var(--typography-label-font-size), calc(100cqw / var(--metric-characters) * 1.4), var(--typography-title-font-size)); }
+/* 설명은 항목 단위로만 줄을 바꾼다. 가운뎃점 폭만큼 왼쪽으로 당겨 잘라, 줄 맨 앞에 온 가운뎃점은 보이지 않는다. */
+.metric-note { --metric-separator: 0.85em; flex: 1 1 min-content; min-width: min-content; max-width: 100%; overflow: clip; color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
+.metric-note-items { display: flex; flex-wrap: wrap; margin-left: calc(-1 * var(--metric-separator)); }
+.metric-note-item { white-space: nowrap; }
+.metric-note-item:first-child { padding-left: var(--metric-separator); }
+.metric-note-separator { display: inline-block; width: var(--metric-separator); white-space: pre; text-align: center; }
 @media (width < 960px) {
   .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); min-height: var(--size-summary-band-mobile); }
   .metric-header { min-height: var(--size-summary-cell-mobile); }
+  .metric-choice { column-gap: var(--space-tight); padding-inline: var(--space-related); }
+  .metric-label { flex: 0 0 auto; margin-bottom: 0; }
+  .metric-quantity { min-height: var(--typography-title-line-height); margin-left: auto; }
+  .metric-note { flex: 0 0 100%; min-width: 0; }
+  /* 설명이 없는 칸도 아래 줄 자리를 비워 건수의 높이를 다른 칸과 맞춘다. */
+  .metric-choice:not(:has(.metric-note, .metric-quantity-unknown))::after { content: ""; flex: 0 0 100%; height: var(--typography-label-line-height); }
+  .metric-quantity-unknown { flex: 0 0 100%; margin-left: 0; }
+  .metric-choice:has(.metric-quantity-unknown) .metric-label { flex-basis: 100%; }
 }
 @media (hover: hover) and (pointer: fine) {
-  .metric-choice:not(:disabled, :active):hover { background: var(--color-bg-summary-cell-hover); }
+  .metric-choice:not(:active):hover { background: var(--color-bg-summary-cell-hover); }
   .metric-selected .metric-choice:not(:active):hover { background: transparent; }
 }
