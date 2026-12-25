@@ -2833,7 +2833,7 @@ SCR-05의 `ListingConnectionRow.waitingOrderCount`는 이 규칙으로 세기로
 
 | 새 값 | 지금 웹이 받으면 |
 | --- | --- |
-| `HomeTask`·`HomeTaskPage`·`HomeSummary`·`HomeDispatchPage`·`HomeProductSalesRow`의 새 필드 | 그대로 보인다. `HomeTask`의 `badgeKind`, `deadline`, `listing`은 읽고 나머지 새 필드는 버린다 |
+| `HomeTask`·`HomeTaskPage`·`HomeSummary`·`HomeDispatchPage`·`HomeProductSalesRow`의 새 필드 | 그대로 보인다. `HomeTask`의 `badgeKind`, `deadline`, `listing`과 `HomeProductSalesRow`의 `salesOptionCount`, `salesChannels`(T277-233의 웹부터)는 읽고 나머지 새 필드는 버린다 |
 | 급하거나 `dueAt`이 있는 재고 품절(원인에 거래처가 있음, T277-251) | 그대로 보인다. 원인이 내 재고뿐인데 급하거나 기한이 있으면 계약에 어긋난 값이라 할 일 페이지를 거부한다 |
 | `HomeTaskRow`의 새 필드(`badge`, `listing`, `supplierTask`) | 읽어서 줄에 보인다. 모르는 종류의 배지나 기한이면 줄은 남기고 배지만 뺀다 |
 | `HomeTaskRow.kind`의 `supplier`, `unlinked_claim` | 그대로 보인다 |

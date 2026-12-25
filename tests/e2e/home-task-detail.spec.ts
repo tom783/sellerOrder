@@ -171,17 +171,15 @@ test("발송 기한을 넘기는 발주는 발송 마감 묶음에 있어도 발
   expect((await rows(page)).map(([label]) => label)).toEqual(["처리할 일", "다음 발주"]);
 });
 
-test("새로 읽지 못하면 내용은 남기고 확인한 시각과 다시 확인하기를 보이며 겹치는 확인 시각을 숨긴다", async ({ page }) => {
+test("새로 읽지 못하면 내용은 남기고 확인한 시각과 다시 확인하기를 보인다", async ({ page }) => {
   const live = await detailApi(page, { tasks: [shipping], partialList: true });
   await page.goto(home);
   await expect(reason(page)).toHaveText(shipping.reason);
-  await expect(page.locator(".home-as-of")).toBeVisible();
   const before = await rows(page);
   live.failed = true;
   await recheckList(page);
   await expect(detail(page).getByRole("status")).toHaveText("14:20에 확인한 내용이에요");
   expect(await rows(page)).toEqual(before);
-  await expect(page.locator(".home-as-of")).toBeHidden();
   await expect(detail(page).getByRole("button")).toHaveText(["다시 확인하기"]);
   // 다시 확인해도 못 읽으면 초점은 버튼에 남는다.
   await again(page).focus(); await page.keyboard.press("Enter");
@@ -194,7 +192,6 @@ test("새로 읽지 못하면 내용은 남기고 확인한 시각과 다시 확
   await expect(reason(page)).toHaveText("다시 확인한 까닭");
   await expect(again(page)).toHaveCount(0);
   await expect(title(page)).toBeFocused();
-  await expect(page.locator(".home-as-of")).toContainText("14:25");
 });
 
 test("홈 요약까지 읽지 못해도 열어 둔 상세는 남고 다른 상품을 고르면 예전 내용을 보이지 않는다", async ({ page }) => {
@@ -353,13 +350,12 @@ test("다시 확인한 뒤 재고가 늦게 오면 옛 재고 대신 확인 중�
   await page.route("**/v1/sales-options/*/inventory", async route => { await held; return route.fulfill({ json: { ...inventory, quantity: 3, recommendation: { ...inventory.recommendation, quantity: 27, currentStock: 3 } } }); });
   live.asOf = "2026-12-24T05:25:00Z"; live.tasks = [{ ...lowStock, recommendedOrderQuantity: 27 }];
   await recheckList(page);
-  await expect(page.locator(".home-as-of")).toContainText("14:25");
   await expect.poll(() => rows(page)).toEqual([["지금 재고", "확인 중"], ["안전재고", "확인 중"], ["추천 발주", "27개"], ["추천 근거", "확인 중"], ["최근 30일 판매", "1,248,000원"]]);
   release();
   await expect.poll(async () => (await rows(page))[0]).toEqual(["지금 재고", "3개"]);
 });
 
-test("할 일을 다시 읽는 동안에는 앞의 내용 위에 새 확인 시각을 적지 않는다", async ({ page }) => {
+test("할 일을 다시 읽는 동안에는 앞의 내용을 그대로 둔다", async ({ page }) => {
   const live = await detailApi(page, { tasks: [shipping], partialList: true });
   await page.goto(home);
   await expect(reason(page)).toHaveText(shipping.reason);
@@ -374,10 +370,8 @@ test("할 일을 다시 읽는 동안에는 앞의 내용 위에 새 확인 시�
   await recheckList(page);
   await expect.poll(() => asked).toBe(1);
   await expect(reason(page)).toHaveText(shipping.reason);
-  await expect(page.locator(".home-as-of")).toBeHidden();
   release();
   await expect(reason(page)).toHaveText("다시 확인한 까닭");
-  await expect(page.locator(".home-as-of")).toContainText("14:25");
 });
 
 test("검색하는 동안 열어 둔 상세는 그대로다", async ({ page }) => {

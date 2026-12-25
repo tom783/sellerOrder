@@ -11,8 +11,8 @@ const lifetime = 900_000;
  * - retry: 판매자가 누른 다시 확인. 누를 때마다 한 번만 새로 읽는다.
  * - notice: 만료를 알리는 글. 다른 칸으로 가도 남고, 판매자가 다시 확인하거나 홈을 떠나거나 멈추면 없어진다.
  */
-export function useHomeRestart(active: boolean, homeFilter: string | null, home: { state: ReadState<HomeSummary>; retry: () => void }) {
-  const { state, retry: reload } = home;
+export function useHomeRestart(active: boolean, homeFilter: string | null, home: { state: ReadState<HomeSummary>; retry: () => void; round: number }) {
+  const { state, retry: reload, round } = home;
   const [notice, setNotice] = useState("");
   const [visiting, setVisiting] = useState(active);
   const fresh = useRef(-Infinity), expired = useRef<HomeSummary | null>(null);
@@ -30,5 +30,5 @@ export function useHomeRestart(active: boolean, homeFilter: string | null, home:
     reload();
     return true;
   }, [reload]);
-  return { state, retry, expire, notice };
+  return { state, retry, expire, notice, round };
 }

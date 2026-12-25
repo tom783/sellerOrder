@@ -9,6 +9,6 @@ export function DispatchPartial({ heading = false, asOf }: { heading?: boolean; 
   const { home } = useWorkData();
   if (pendingCheck(home.state) === "checking") return <p className="dispatch-partial dispatch-partial-checking" role="status">확인한 발주부터 보여 드려요. 나머지는 확인하고 있어요</p>;
   const Text = heading ? "h2" : "p";
-  return <div className="dispatch-partial" role="status"><Text>발주를 다 확인하지 못했어요</Text><DispatchRecheck onRetry={home.retry} />
+  return <div className="dispatch-partial"><div role="status"><Text>발주를 다 확인하지 못했어요</Text></div><DispatchRecheck onRetry={home.retry} />
     {asOf && <p className="dispatch-partial-time">{dayTime(asOf)}에 확인</p>}</div>;
 }

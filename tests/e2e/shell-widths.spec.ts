@@ -26,20 +26,24 @@ test("960부터 목록과 상세가 나란하고 959부터는 요약 띠·목록
   await expect(page.locator(".metric-value")).toHaveCount(4);
   for (const width of [1440, 1200, 1199, 960, 959, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 800 });
-    const band = await box(page, ".metric-grid"), surface = await box(page, ".work-surface"), list = await box(page, ".work-list"), detail = await box(page, ".work-area");
+    const band = await box(page, ".metric-grid"), surface = await box(page, ".work-surface"), list = await box(page, ".work-list"), detail = width >= 960 ? await box(page, ".work-area") : null;
     // 요약 띠는 늘 맨 위 전체 폭이다.
     expect(band.x, `${width}`).toBe(surface.x); expect(band.width, `${width}`).toBe(surface.width);
     expect(band.y + band.height, `${width}`).toBeLessThanOrEqual(surface.y);
-    if (width >= 960) {
+    if (detail) {
       expect(detail.x, `${width}`).toBe(list.x + list.width); expect(detail.y, `${width}`).toBe(list.y);
       expect(list.width, `${width}`).toBeGreaterThan(detail.width);
       // 화면 높이 안에서 목록과 상세가 따로 넘어간다.
       expect(await page.evaluate(() => document.documentElement.scrollHeight), `${width}`).toBe(800);
       if (width === 1440) expect([list.width, detail.width].map(Math.round)).toEqual([604, 568]);
     } else {
-      expect(detail.y, `${width}`).toBeGreaterThanOrEqual(list.y + list.height); expect(detail.x, `${width}`).toBe(list.x); expect(detail.width, `${width}`).toBe(list.width);
+      // 고른 것이 없으면 목록만 보인다. 할 일이 있는 날에는 판매 현황을 두지 않는다(SCR-01).
+      await expect(page.locator(".work-area")).toBeHidden(); expect(list.width, `${width}`).toBe(surface.width);
     }
   }
+  await page.locator(".task-row").first().click(); await expect(page.locator(".work-area")).toBeVisible();
+  const list = await box(page, ".work-list"), detail = await box(page, ".work-area");
+  expect(detail.y).toBeGreaterThanOrEqual(list.y + list.height); expect(detail.x).toBe(list.x); expect(detail.width).toBe(list.width);
 });
 
 test("홈 검색 칸은 어느 폭에서든 하나만 보인다", async ({ page }) => {

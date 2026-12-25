@@ -1,0 +1,26 @@
+{
+ "label": "앞",
+ "head": "c28a2a0d",
+ "dirty": false,
+ "buildId": "5mVnXQqs9Y3jLMYsgb4iY",
+ "buildAt": "2026-12-25T12:10:23.476Z",
+ "startedAt": "2026-12-25T12:10:24.220Z",
+ "browser": "160.0.8195.19",
+ "observedAt": "2026-12-25T12:10:27.599Z",
+ "errors": [],
+ "focus": [],
+ "observations": [
+  "{\"name\":\"sales-part\",\"width\":1440,\"height\":840,\"scrollWidth\":1440,\"overflow\":[]}",
+  "{\"name\":\"sales-part\",\"width\":1024,\"height\":768,\"scrollWidth\":1024,\"overflow\":[]}",
+  "{\"name\":\"sales-part\",\"width\":768,\"height\":1024,\"scrollWidth\":768,\"overflow\":[]}",
+  "{\"name\":\"sales-part\",\"width\":390,\"height\":844,\"scrollWidth\":390,\"overflow\":[]}",
+  "{\"name\":\"sales-part\",\"width\":360,\"height\":780,\"scrollWidth\":360,\"overflow\":[]}",
+  "{\"name\":\"sales-part\",\"width\":320,\"height\":568,\"scrollWidth\":320,\"overflow\":[]}",
+  "{\"name\":\"sales-part-few\",\"width\":1440,\"height\":840,\"scrollWidth\":1440,\"overflow\":[]}",
+  "{\"name\":\"sales-part-few\",\"width\":1024,\"height\":768,\"scrollWidth\":1024,\"overflow\":[]}",
+  "{\"name\":\"sales-part-few\",\"width\":768,\"height\":1024,\"scrollWidth\":768,\"overflow\":[]}",
+  "{\"name\":\"sales-part-few\",\"width\":390,\"height\":844,\"scrollWidth\":390,\"overflow\":[]}",
+  "{\"name\":\"sales-part-few\",\"width\":360,\"height\":780,\"scrollWidth\":360,\"overflow\":[]}",
+  "{\"name\":\"sales-part-few\",\"width\":320,\"height\":568,\"scrollWidth\":320,\"overflow\":[]}"
+ ]
+}

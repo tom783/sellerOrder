@@ -89,12 +89,17 @@ describe("지금 웹이 새 값을 읽는 방법 (API.md §21 표)", () => {
   const waitingTask: S["HomeTask"] = { ...base, processingAction: "dispatch_time_missing", taskKind: "dispatch_time_missing", target: target("supplier"), category: "발주·상품", group: "connection_inventory" };
   const urgentSupply: S["HomeTask"] = { ...base, processingAction: "inventory_out_of_stock", taskKind: "inventory_out_of_stock", stockCauses: ["trading_partner"], target: target("sale_option"), category: "발주·상품", group: "stock_claim", badgeKind: "out_of_stock",
     urgent: true, state: "긴급", dueAt: at, deadline: time("shipping"), detail: { waitingOrderCount: 2, earliestShippingDeadline: time("shipping").when } };
-  it("요약, 보낼 발주, 판매 현황의 새 필드는 버리고 나머지를 그대로 읽는다", () => {
+  it("요약과 보낼 발주의 새 필드는 버리고 나머지를 그대로 읽는다", () => {
     const added = (name: keyof typeof homeV2Fields) => Object.fromEntries(homeV2Fields[name]!.map(field => [field, "새 값"]));
-    const sales = salesPage(), dispatches = dispatchPage();
+    const dispatches = dispatchPage();
     expect(homeSummarySchema.parse({ ...summary, ...added("HomeSummary") })).toEqual(homeSummarySchema.parse(summary));
     expect(homeDispatchPageSchema.parse({ ...dispatches, ...added("HomeDispatchPage") })).toEqual(homeDispatchPageSchema.parse(dispatches));
-    expect(homeProductSalesPageSchema.parse({ ...sales, items: sales.items.map(row => ({ ...row, ...added("HomeProductSalesRow") })) })).toEqual(homeProductSalesPageSchema.parse(sales));
+  });
+  it("판매 현황의 판매 옵션 수와 파는 판매처를 있음·없음·null·확인된 0 그대로 읽는다 (T277-233)", () => {
+    const sales = salesPage(), values: Partial<S["HomeProductSalesRow"]>[] = [{ salesOptionCount: 2, salesChannels: [{ salesSourceId: "source-1", name: "토스쇼핑" }] }, { salesOptionCount: 0, salesChannels: [] }, { salesOptionCount: null, salesChannels: null }, {}];
+    const page = { ...sales, items: sales.items.map((row, index) => ({ ...row, ...values[index % values.length] })) };
+    check("HomeProductSalesPage", page);
+    expect(homeProductSalesPageSchema.parse(page).items.slice(0, 4).map(({ salesOptionCount, salesChannels }) => ({ salesOptionCount, salesChannels }))).toEqual(values.map(value => ({ salesOptionCount: value.salesOptionCount, salesChannels: value.salesChannels })));
   });
   it("할 일의 새 필드, 급한 거래처 품절, 연결되지 않은 클레임, 공급처 대상을 모두 아는 줄로 읽는다", () => {
     const tasks = [claimTask, returnTask, soldOut, selfShip, connection, unlinkedClaim, urgentSupply, waitingTask], page = taskPageOf(tasks);
