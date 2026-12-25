@@ -1,11 +1,11 @@
 {
- "head": "84431c3208c191a4a6455871dee64315ebc39391",
+ "head": "abcd7a205251f2135f20e8e896638f72cfaab981",
  "dirty": false,
- "buildId": "72nCXNLJJbKta4xBkgB62",
- "buildAt": "2026-12-25T11:32:51.741Z",
- "startedAt": "2026-12-25T11:34:55.947Z",
+ "buildId": "15i3ExDfkdiPPZGxCRauv",
+ "buildAt": "2026-12-25T11:48:59.263Z",
+ "startedAt": "2026-12-25T11:49:00.201Z",
  "browser": "160.0.8195.19",
- "observedAt": "2026-12-25T11:35:33.166Z",
+ "observedAt": "2026-12-25T11:49:27.684Z",
  "errors": [],
  "observations": [
   {
@@ -885,6 +885,48 @@
   },
   {
    "name": "stock-discrepancy-unread",
+   "width": 320,
+   "height": 568,
+   "scrollWidth": 320,
+   "detailOverflow": 0
+  },
+  {
+   "name": "cancel-stopped-shipping",
+   "width": 1440,
+   "height": 900,
+   "scrollWidth": 1440,
+   "detailOverflow": 0
+  },
+  {
+   "name": "cancel-stopped-shipping",
+   "width": 1024,
+   "height": 768,
+   "scrollWidth": 1024,
+   "detailOverflow": 0
+  },
+  {
+   "name": "cancel-stopped-shipping",
+   "width": 768,
+   "height": 1024,
+   "scrollWidth": 768,
+   "detailOverflow": 0
+  },
+  {
+   "name": "cancel-stopped-shipping",
+   "width": 390,
+   "height": 844,
+   "scrollWidth": 390,
+   "detailOverflow": 0
+  },
+  {
+   "name": "cancel-stopped-shipping",
+   "width": 360,
+   "height": 780,
+   "scrollWidth": 360,
+   "detailOverflow": 0
+  },
+  {
+   "name": "cancel-stopped-shipping",
    "width": 320,
    "height": 568,
    "scrollWidth": 320,
