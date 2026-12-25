@@ -16,9 +16,8 @@
 - 화면 개발을 시작한다. 결정표 열세 줄과 홈이 모두 확정되어 오너가 둔 조건(F-028)이 채워졌다(F-042). 자리를 비운 동안 카드(F-039)는 홈보다 나중에 붙어도 된다
 - 확정: 판매자 홈 v2 [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=652-1190) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=892-50048)(오너 2026-12-24, F-042)
 - 확정: 홈에서 할 일을 눌렀을 때의 상세 [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1051-50156) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1057-50164)(오너 2026-12-25, F-043). 나머지 할 일의 상세 [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1097-50221) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1098-50251)(오너 2026-12-25, F-047)
-- 확정: 발주 시각과 쉬는 날 [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1143-50282)(오너 2026-12-25, F-048)
-- 이전 판, 쓰지 않음: 판매자 홈 v1 열두 장([네 장](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=571-110) · [여덟 장](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=585-189)). 확정하지 않았던 할 일 0건·확인 중·확인 못 함 [여덟 장](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=613-11848)은 v2가 대신한다. 발주 시각과 쉬는 날의 [앞선 휴대폰 흐름](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=978-1032)과 [공휴일 비교 판](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1082-50157)
-- 만드는 중: PC의 발주 시각과 쉬는 날 전체. 고치는 자리만 오른쪽 상세 칸으로 정했다([고르기 판](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1174-50397), F-049)
+- 확정: 발주 시각과 쉬는 날 [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1205-50324) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1143-50282)(오너 2026-12-25, F-048·F-051·F-052). 누르는 것의 [상태 판](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1229-50384)
+- 이전 판, 쓰지 않음: 판매자 홈 v1 열두 장([네 장](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=571-110) · [여덟 장](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=585-189)). 확정하지 않았던 할 일 0건·확인 중·확인 못 함 [여덟 장](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=613-11848)은 v2가 대신한다. 발주 시각과 쉬는 날의 [앞선 휴대폰 흐름](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=978-1032)과 [공휴일 비교 판](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1082-50157). PC에서 고치는 자리의 [고르기 판](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1174-50397)은 견준 그림이다(F-049)
 
 ## 아직 정하지 않은 것
 

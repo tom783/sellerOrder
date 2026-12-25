@@ -6,6 +6,7 @@
   --primitive-color-gray-150: #E9ECF1;
   --primitive-color-gray-200: #E4E8ED;
   --primitive-color-gray-300: #D9DFE7;
+  --primitive-color-gray-400: #B4BDC9;
   --primitive-color-gray-500: #788393;
   --primitive-color-gray-600: #606B7B;
   --primitive-color-gray-700: #374151;
@@ -43,6 +44,7 @@
   --primitive-size-48: 48px;
   --primitive-size-52: 52px;
   --primitive-size-56: 56px;
+  --primitive-size-60: 60px;
   --primitive-size-64: 64px;
   --primitive-size-72: 72px;
   --primitive-size-76: 76px;
@@ -52,6 +54,7 @@
   --primitive-size-160: 160px;
   --primitive-size-212: 212px;
   --primitive-size-240: 240px;
+  --primitive-size-440: 440px;
   --primitive-size-489: 489px;
   --primitive-size-568: 568px;
   --primitive-size-604: 604px;
@@ -101,6 +104,9 @@
   --color-action-outline-fg: var(--primitive-color-blue-700);
   --color-action-outline-bg-hover: var(--primitive-color-gray-50);
   --color-action-outline-bg-pressed: var(--primitive-color-gray-100);
+  --color-action-switch-off-bg: var(--primitive-color-gray-300);
+  --color-action-switch-off-bg-hover: var(--primitive-color-gray-400);
+  --color-action-switch-off-bg-pressed: var(--primitive-color-gray-400);
   --color-action-disabled-bg: var(--primitive-color-gray-200);
   --color-action-disabled-fg: var(--primitive-color-gray-500);
   --color-status-urgent-bg: var(--primitive-color-red-50);
@@ -128,6 +134,7 @@
   --border-offset-focus: var(--primitive-size-2);
   --border-color-subtle: var(--primitive-color-gray-200);
   --border-color-field: var(--primitive-color-gray-300);
+  --border-color-field-hover: var(--primitive-color-gray-500);
   --shadow-raised: 0px 2px 6px 0px color-mix(in srgb, #142438 8%, transparent);
   --shadow-overlay: 0px 8px 24px 0px color-mix(in srgb, #142438 12%, transparent);
   --motion-duration-change: var(--primitive-duration-160);
@@ -163,6 +170,8 @@
   --size-sheet-max-width: var(--primitive-size-568);
   --size-sheet-max-height-ratio: var(--primitive-ratio-90);
   --size-sheet-header: var(--primitive-size-56);
+  --size-dialog-max-width: var(--primitive-size-440);
+  --size-detail-header: var(--primitive-size-60);
   --size-badge: var(--primitive-size-22);
   --size-business-name: var(--primitive-size-52);
   --size-header-mobile: var(--primitive-size-64);
