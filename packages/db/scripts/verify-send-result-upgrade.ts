@@ -24,10 +24,12 @@ try {
   // 직전 판이 받던 어긋난 자료. 모두 보통의 저장으로 만든다.
   const held = await make("manual", ...first), asked = await make("manual", ...first), received = await make("trade_link", ...first, "PO-06"), stuck = await make("manual", "PO-01"), late = await make("manual", ...first, "PO-06", "ORD-08"), left = await make("trade_link", ...first), unsure = await make("manual", ...first, "PO-07");
   await b.save(a, play(held, "감지", "ORD-05")); await b.save(a, play(asked, "CAN-03")); await b.save(a, play(stuck, "ORD-05")); late.claim = await b.save(a, play(late, "CAN-02")) as string; left.claim = await b.save(a, play(left, "ORD-05", "빼기", "CAN-02")) as string; await b.save(a, play(unsure, "ORD-05", "빼기", "CAN-02"));
+  // 발송으로 끝나 줄도 살아 있는 이행도 남지 않은 주문.
+  const closed = await b.make(a, "manual", "발송처리완료"); await b.save(a, async c => { await b.free(c, closed); await c.query("UPDATE fulfillment_runs SET ended_at=clock_timestamp() WHERE id=$1", [closed.run]); await play(closed, "CAN-02")(c); });
   // 어긋나지 않은 자료: 보내는 중에 저장만 한 취소, 확실한 실패 뒤 뺀 주문, 재확인에서 뺀 보류, 보낸 뒤 물은 취소, 품절로 돌아온 주문.
   const waits = await make("manual", ...first), gone = await make("trade_link", ...first, "PO-07:post_failed"), checked = await make("manual", "PO-01", "제외", "PO-03", "ORD-05"), sent = await make("manual", ...first, "PO-06", "ORD-08", "CAN-03"), normal = [waits, gone, checked, sent]; waits.claim = await b.save(a, play(waits, "감지")) as string; await b.save(a, play(gone, "ORD-05", "빼기", "CAN-02"));
   const find = async () => (await db.query(documented("find-send-mismatch"))).rows.map(r => `${r.why} ${r.order_item_id}`).sort();
-  const odd = [`보내는 중인데 보류됐거나 연결되지 않음 ${held.item}`, `보내는 중인데 취소를 진행함 ${asked.item}`, `받은 차수인데 이행은 보내기 전 ${received.item}`, `보류됐거나 연결되지 않았는데 줄이 남아 보내지 못함 ${stuck.item}`, `보낸 뒤인데 발주 전 취소로 처리함 ${late.item}`, `이미 나갔을 수 있는 차수에서 빠짐 ${left.item}`, `이미 나갔을 수 있는 차수에서 빠짐 ${unsure.item}`].sort();
+  const odd = [`보내는 중인데 보류됐거나 연결되지 않음 ${held.item}`, `보내는 중인데 취소를 진행함 ${asked.item}`, `받은 차수인데 이행은 보내기 전 ${received.item}`, `보류됐거나 연결되지 않았는데 줄이 남아 보내지 못함 ${stuck.item}`, `보낸 뒤인데 발주 전 취소로 처리함 ${late.item}`, `보낸 뒤인데 발주 전 취소로 처리함 ${closed.item}`, `이미 나갔을 수 있는 차수에서 빠짐 ${left.item}`, `이미 나갔을 수 있는 차수에서 빠짐 ${unsure.item}`].sort();
   assert.deepEqual(await find(), odd); process.stdout.write(`통과 SU01 적용하기 전의 조회가 직전 판이 받던 어긋난 행 ${odd.length}건(6가지)을 찾고 정상 행 ${normal.length}건은 찾지 않음\n`);
 
   // 다른 연결이 쓰고 있으면 5초 뒤 실패하고 남는 것이 없다. 둘째 파일은 차수를 쓰고 있을 때다.

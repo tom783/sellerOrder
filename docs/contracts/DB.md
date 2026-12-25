@@ -8309,6 +8309,8 @@ down은 새 전이의 사건이 하나라도 있거나 2회차가 하나라도 �
 
 **막지 않는 것:** 전송 직전 재확인에서 뺀 주문(그 차수로 나가지 않는다), 상품이 연결되지 않은 주문, 앞의 전달로 이미 `발주전송됨`인 주문, TRN-ORD-18로 `발주대기`에 돌아온 주문의 옛 줄, 자체 출고(보내는 중이 없다).
 
+**TRN-CAN-01·02가 보는 이행**은 지금 살아 있는 이행이고, 없으면 마지막에 끝난 이행이다. 그래서 발송으로 끝나 `ended_at`까지 찬 주문도 보낸 주문으로 거부한다. 재발송만 이행중단으로 끝난 주문은 지난다(T277-253이 정한다).
+
 **취소가 없어도 뺄 수 없다.** 까닭을 모르는 실패에서 발주서를 빼는 TRN-PO-39도 그래서 거부된다. 확실한 실패의 TRN-PO-39는 전과 같다.
 
 ### 30.2 "받았는지 확인됨"을 나타내는 저장
@@ -8450,10 +8452,11 @@ SELECT x.why, x.seller_id, x.order_item_id, x.batch_id FROM (
  SELECT '보류됐거나 연결되지 않았는데 줄이 남아 보내지 못함', seller_id, order_item_id, batch_id FROM line
  WHERE batch_state IN ('차수열림','전송전확인','검토대기','전달실패') AND delivered_at IS NULL AND run_state IN ('발주보류','매칭필요')
  UNION ALL
- SELECT '보낸 뒤인데 발주 전 취소로 처리함', n.seller_id, n.order_item_id, n.batch_id FROM line n
- WHERE n.run_state NOT IN ('신규','매칭필요','발주대기','발주보류','이행중단','수취인가림')
-  AND EXISTS (SELECT 1 FROM claims c WHERE c.seller_id = n.seller_id AND c.order_item_id = n.order_item_id AND c.cancel_state = '판매처처리가능'
-   AND (SELECT e.transition_id FROM state_events e WHERE e.seller_id = c.seller_id AND e.claim_id = c.id ORDER BY e.aggregate_version DESC LIMIT 1) = 'TRN-CAN-02')
+ SELECT '보낸 뒤인데 발주 전 취소로 처리함', c.seller_id, c.order_item_id, NULL::uuid FROM claims c
+ CROSS JOIN LATERAL (SELECT f.state, f.dispatched_confirmed_at FROM fulfillment_runs f WHERE f.seller_id = c.seller_id AND f.order_item_id = c.order_item_id
+  ORDER BY f.ended_at DESC NULLS FIRST, f.created_at DESC, f.id LIMIT 1) r
+ WHERE c.cancel_state = '판매처처리가능' AND (r.state NOT IN ('신규','매칭필요','발주대기','발주보류','이행중단','수취인가림') OR r.state = '수취인가림' AND r.dispatched_confirmed_at IS NOT NULL)
+  AND (SELECT e.transition_id FROM state_events e WHERE e.seller_id = c.seller_id AND e.claim_id = c.id ORDER BY e.aggregate_version DESC LIMIT 1) = 'TRN-CAN-02'
  UNION ALL
  SELECT '이미 나갔을 수 있는 차수에서 빠짐', f.seller_id, f.order_item_id, NULL::uuid FROM fulfillment_runs f
  WHERE f.state IN ('발주대기','발주보류','매칭필요') AND so_run_left_sent(f.seller_id, f.id)

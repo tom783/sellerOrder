@@ -886,9 +886,10 @@ DECLARE s uuid:=NEW.seller_id; t text:=''; leaves boolean:=false; ending boolean
    IF public.so_handoff_unanswered(s,item) THEN RAISE EXCEPTION '받은 파일을 전했는지 답하기 전에는 취소를 진행할 수 없음' USING ERRCODE='23514'; END IF;
    RAISE EXCEPTION '발주를 보내기 전에는 출고 중지를 확인하지 않음' USING ERRCODE='23514'; END IF;
  ELSIF t IN ('TRN-CAN-01','TRN-CAN-02') THEN
-  -- 발주를 보내기 전의 길이다. 이력이 아니라 살아 있는 이행의 지금 상태를 본다. 대체 공급처를 정해 발주대기로 돌아온 주문은 지난다.
-  -- 원 이행을 이 transaction에서 끝냈으면 그 직전 상태가 지금 상태다. 끝난 재발송은 보지 않는다(T277-253이 정한다).
-  SELECT * INTO shipping FROM public.fulfillment_runs r WHERE r.seller_id=s AND r.order_item_id=item AND r.ended_at IS NULL ORDER BY r.created_at DESC,r.id LIMIT 1;
+  -- 발주를 보내기 전의 길이다. 이력이 아니라 이행의 지금 상태를 본다. 대체 공급처를 정해 발주대기로 돌아온 주문은 지난다.
+  -- 살아 있는 이행이 없으면 마지막에 끝난 이행을 본다. 발송으로 끝난 주문은 ended_at이 차도 보낸 주문이다. 재발송만 이행중단으로 끝난 주문은 지금처럼 지난다(T277-253이 정한다).
+  -- 원 이행을 이 transaction에서 끝냈으면 그 직전 상태가 지금 상태다.
+  SELECT * INTO shipping FROM public.fulfillment_runs r WHERE r.seller_id=s AND r.order_item_id=item ORDER BY r.ended_at DESC NULLS FIRST,r.created_at DESC,r.id LIMIT 1;
   reached:=CASE WHEN shipping.id=f.id AND stop.id IS NOT NULL THEN stop.from_state WHEN shipping.state='수취인가림' AND shipping.dispatched_confirmed_at IS NOT NULL THEN '발송처리완료' ELSE shipping.state END;
   IF reached NOT IN ('신규','매칭필요','발주대기','발주보류','이행중단','수취인가림') THEN RAISE EXCEPTION '발주를 보낸 주문의 취소는 발주 전 취소로 처리할 수 없음' USING ERRCODE='23514'; END IF;
  ELSIF t='TRN-CAN-39' THEN

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { bench, judge, said, type C, type Change, type Kind, type Order, type Run } from "./cancel-close-fixture.ts";
+import { bench, day, judge, said, type C, type Change, type Kind, type Order, type Run } from "./cancel-close-fixture.ts";
 import { homeRoot } from "./dispatch-calendar-fixture.ts";
 import { id, insert } from "./g11-fixture.ts";
 import { environment } from "./g11-test-env.ts";
@@ -86,6 +86,10 @@ try {
     const sentNow = O("전달됨"), sentRule = m(CANCEL, "IF reached NOT IN ('신규','매칭필요','발주대기','발주보류','이행중단','수취인가림') THEN", "IF false THEN"); await no("보낸 뒤의 CAN-02", play(sentNow, "CAN-02"), words.sent, [sentRule]);
     await no("보낸 뒤의 CAN-01만", play(sentNow, "확인", "CAN-01"), unfinished); for (const n of ["CAN-02", "CAN-01"]) { const s = await b.make(a, "manual", "공급사불가"); await no(`품절 주문의 ${n}과 이행중단`, play(s, "확인", n, ...(n === "CAN-02" ? ["CAN-09"] : []), "ORD-19"), words.sent, [m(CANCEL, "WHEN shipping.id=f.id AND stop.id IS NOT NULL THEN stop.from_state ", "")]); }
     const masked = await b.make(a, "manual", "발송 뒤 가림"); await no("발송 뒤 가린 주문의 CAN-02", play(masked, "CAN-02"), words.sent, [m(CANCEL, "WHEN shipping.state='수취인가림' AND shipping.dispatched_confirmed_at IS NOT NULL THEN '발송처리완료' ELSE shipping.state END;\n  IF reached NOT", "ELSE shipping.state END;\n  IF reached NOT")]);
+    { // 끝난 이행만 남은 주문. 발송으로 끝나고 ended_at까지 찬 원 이행, 재발송까지 발송으로 끝난 주문도 보낸 주문이다. 살아 있는 이행만 보면 저장된다.
+      const alive = m(CANCEL, "ORDER BY r.ended_at DESC NULLS FIRST,r.created_at DESC,r.id LIMIT 1;\n  reached:=", "AND r.ended_at IS NULL ORDER BY r.created_at DESC,r.id LIMIT 1;\n  reached:="), end = (o: Order) => b.save(a, async c => { await b.free(c, o); await c.query("UPDATE fulfillment_runs SET ended_at=clock_timestamp() WHERE id=$1", [o.run]); });
+      for (const k of ["self", ...external] as const) for (const s of ["발송처리완료", "발송 뒤 가림"] as const) { const o = await b.make(a, k, s); await end(o); await no(`${k} ${s}, ended_at이 참: CAN-02`, play(o, "CAN-02"), words.sent, [alive]); await no(`${k} ${s}, ended_at이 참: CAN-01`, play(o, "확인", "CAN-01"), unfinished); await yes(`${k} ${s}, ended_at이 참: CAN-42`, play(o, "CAN-42")); }
+      for (const k of external) { const o = await b.make(a, k, "발송처리완료"), to = await other(k), swap = await b.save(a, c => b.reship(c, a, o, to)); await b.save(a, c => b.finish(c, a, swap, day(8))); await no(`${k} 재발송도 발송: CAN-02`, play(swap, "CAN-02"), words.sent, [sentRule]); await end(swap); await no(`${k} 재발송도 발송, ended_at이 참: CAN-02`, play(swap, "CAN-02"), words.sent, [alive]); } }
     for (const [s, path] of [["매칭필요", ["CAN-02"]], ["매칭필요", ["확인", "CAN-01", "ORD-34"]], ["발주보류", ["CAN-02", "CAN-09", "ORD-07"]], ["발주보류", ["확인", "ORD-07", "CAN-01"]], ["신규", ["CAN-02", "ORD-04"]]] as const) { const o = await b.make(a, "manual", s); await yes(`${s}의 ${path.join(", ")}`, play(o, ...path)); } }
   process.stdout.write("통과 SR02 거부와 통과의 조건을 하나씩 뺀 변이가 드러남\n");
 
@@ -124,7 +128,8 @@ try {
     await no(`${k} 재발송을 보내는 중에 온 취소는 결과를 기다림(CAN-42)`, play(swap, "CAN-42"), words.cancel, [m(GUARD, "(TG_TABLE_NAME='claims' OR l.fulfillment_id=NEW.id)", `l.fulfillment_id='${was.run}'`)]); await yes(`${k} 보내는 중의 철회`, play(swap, "CAN-17"));
     await yes(`${k} 재발송이 성공한 뒤 CAN-42`, play(swap, "PO-06", "ORD-08", "CAN-42")); await yes(`${k} 재발송이 확실히 실패한 뒤 보류`, play(swap, "PO-07:post_failed", "ORD-05", "빼기"));
     // 원 이행은 발송으로 끝나고 재발송만 이행중단인 주문의 CAN-01은 지금처럼 저장된다. 정하는 것은 T277-253이다(§29.13).
-    await b.save(a, play(swap, "PO-07:post_failed")); await b.save(a, async c => { await play(swap, "ORD-05")(c); await b.collect(c, swap.item, at, true); await b.move(c, a, swap.run, "ORD-07", at); }); await yes(`${k} 재발송만 이행중단인 주문의 CAN-01(지금 동작)`, play(swap, "CAN-01"));
+    await b.save(a, play(swap, "PO-07:post_failed")); await b.save(a, async c => { await play(swap, "ORD-05")(c); await b.collect(c, swap.item, at, true); await b.move(c, a, swap.run, "ORD-07", at); }); await yes(`${k} 재발송만 이행중단인 주문의 CAN-01(지금 동작)`, play(swap, "CAN-01")); await yes(`${k} 재발송만 이행중단인 주문의 CAN-02(지금 동작)`, play(swap, "CAN-02"));
+    await b.save(a, async c => { await b.free(c, swap); await c.query("UPDATE fulfillment_runs SET ended_at=clock_timestamp() WHERE id=$1", [swap.run]); }); await yes(`${k} 재발송만 이행중단이고 ended_at이 찬 주문의 CAN-02(지금 동작)`, play(swap, "CAN-02"));
   }
   process.stdout.write("통과 SR04 재확인에서 뺀 주문·연결되지 않은 주문·품절로 돌아온 주문은 통과, 교환 재발송도 같게 거부, 재발송만 이행중단인 주문의 CAN-01은 지금 그대로\n");
 
