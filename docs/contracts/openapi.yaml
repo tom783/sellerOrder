@@ -31527,7 +31527,7 @@ components:
         claimEndNotice:
           anyOf: [{$ref: '#/components/schemas/ClaimEndNotice'}, {type: 'null'}]
           description: '공급처에 전했다고 표시하기 전에 클레임이 없어진 주문에 보일 한 줄의 까닭(T277-168, T277-285). 할 일이 아니며 "먼저 확인할 일"과 "남은 할 일"에 세지 않는다. stop_unsent_*는 마지막 취소가 그렇게 끝났고 공급처가 멈춘 상태가 아니며 이행이 발주전송됨인 동안만 준다. 새 취소가 오거나 공급처의 답이나 송장이 와서 이행이 바뀌면 null이다. collection_unsent_withdrawn은 마지막 반품·교환이 TRN-RET-23으로 끝난 동안 주고 새 반품이나 교환이 오면 null이다. null은 보일 줄이 없는 것이고 모름이 아니다. 필드가 없으면 옛 서버이거나 이력을 확인하지 못한 것이며 줄을 보이지 않는다.'
-          x-db-source: 그 주문의 마지막 클레임 종결 사건과 앞선 TRN-CAN-24·47·07, 다시 보내 달라고 알리기의 TRN-EXC-02에서 파생
+          x-db-source: 그 주문의 마지막 클레임 종결 사건과 x-claim-followup-contract의 supplierStopped·notifyPath에서 파생. stop_unsent_*는 supplierStopped가 아닐 때만이라 할 일과 함께 나오지 않는다
           x-db-status: 대응/파생
         priorReturn:
           anyOf: [{$ref: '#/components/schemas/PriorReturn'}, {type: 'null'}]
@@ -32731,7 +32731,7 @@ components:
         claimEndNotice:
           anyOf: [{$ref: '#/components/schemas/ClaimEndNotice'}, {type: 'null'}]
           description: '공급처에 전했다고 표시하기 전에 취소나 반품·교환이 없어졌다는 알림이면 그 까닭(T277-168, T277-285). OrderItem.claimEndNotice와 같은 값이다. 할 일이 생기지 않은 알림이라 targetType은 order_item이고 dueAt과 resolvedAt은 null이다. null은 그런 알림이 아닌 것이고, 필드가 없으면 옛 서버다.'
-          x-db-source: notifications.event_id가 가리키는 클레임 종결 사건(TRN-CAN-30·35·36·37, TRN-RET-23)과 비어 있는 exception_id에서 파생
+          x-db-source: notifications.event_id가 가리키는 클레임 종결 사건(TRN-CAN-30·35·36·37, TRN-RET-23), 비어 있는 exception_id, x-claim-followup-contract의 supplierStopped·notifyPath에서 파생. stop_unsent_*는 supplierStopped가 아닐 때만이라 할 일과 함께 나오지 않는다
           x-db-status: 대응/파생
       allOf:
       - x-claim-followup-guard: true
@@ -41476,7 +41476,8 @@ x-claim-followup-contract:
     policy: BR-024
     rule: 출고 중지, 출고 재개, 회수를 앱이 알릴지 판매자가 직접 알릴지는 지금 연결됐는지가 아니라 그 발주를 전한 길로 정한다. 지금 살아 있는 거래 연결로 올린 발주면 앱이고 아니면 판매자다. 자체 출고는 알릴 공급처가 없어 이 표를 쓰지 않는다.
     judgedAt: 알리는 때마다 다시 본다. 올릴 때 살아 있던 연결이 지금 끊겼으면 판매자다.
-    storedAs: 그 발주서의 trade_link_batches 행이 있고 그 행이 가리키는 trade_links.state가 활성이면 앱이다. 행이 없거나 회수됐으면 판매자다. 새 열을 만들지 않는다. 이 표가 생기기 전(T277-144)에는 연결로 올린 발주가 없으므로 모두 판매자다. 공급처 카드의 지금 연결로 가리지 않는다. 지난 사건 때 앱이 알렸는지는 그 사건의 시각이 그 연결의 revoked_at보다 앞인지로 안다.
+    storedAs: 그 발주서의 trade_link_batches 행이 있고 그 행이 가리키는 trade_links.state가 활성이면 앱이다. 행이 없거나 회수됐으면 판매자다. 새 열을 만들지 않는다. 이 표가 생기기 전(T277-144)에는 연결로 올린 발주가 없으므로 모두 판매자다. 공급처 카드의 지금 연결로 가리지 않는다. 지난 사건 때 앱이 알렸는지는 그 사건의 recorded_at이 그 발주서를 그 연결로 올린 posted_at과 같거나 뒤이고 그 연결의 revoked_at보다 앞인지로 안다. 파일로 전한 차수를 나중에 연결로 다시 보냈으면 posted_at 앞의 사건은 앱이 알린 것이 아니다. 사건의 순서와 revoked_at 비교는 recorded_at으로 하고 occurred_at은 쓰지 않는다. occurred_at은 판매처가 준 지난 시각일 수 있다.
+    appWhen: {row: trade_link_batches, linkState: [활성], pastEvent: {clock: recorded_at, atOrAfter: posted_at, before: revoked_at, neverUse: occurred_at}}
     cases:
     - {posted: live_connection, now: connected, by: app}
     - {posted: live_connection, now: disconnected, by: seller}
@@ -41513,7 +41514,8 @@ x-claim-followup-contract:
     - {by: tracking, transitions: [TRN-ORD-10, TRN-ORD-11, TRN-ORD-15, TRN-ORD-41], meaning: 송장이 들어옴}
     - {by: marketplace, transitions: [TRN-ORD-53, TRN-ORD-54, TRN-ORD-56, TRN-ORD-57], meaning: 판매처에서 이미 발송됨}
     - {by: supplier, transitions: [TRN-ORD-40], meaning: 품절로 답한 것을 보낼 수 있어요로 고침. 할 일을 다시 열지 않고 그 뒤 새로 온 취소의 중지를 전하면 새로 멈춘 것이다, basis: R425}
-    rule: 그 상품주문에 남은 stoppedBy 사건 가운데 마지막 것이 releasedBy 사건 가운데 마지막 것보다 뒤면 멈춘 상태다. releasedBy가 없으면 stoppedBy가 하나라도 있으면 멈춘 상태다.
+    rule: 그 상품주문에 남은 stoppedBy 사건 가운데 마지막 것이 releasedBy 사건 가운데 마지막 것보다 뒤면 멈춘 상태다. releasedBy가 없으면 stoppedBy가 하나라도 있으면 멈춘 상태다. 사건의 순서와 revoked_at 비교는 recorded_at으로 하고 occurred_at은 쓰지 않는다. occurred_at은 판매처가 준 지난 시각일 수 있다.
+    orderBy: recorded_at
     judgedBefore: 할 일을 열지는 취소를 끝내는 사건 바로 앞까지로 정한다. TRN-ORD-29·30은 앱이 알릴 때만 푼 것이다. 판매자가 알려야 하는 발주에서는 이행만 되돌린 것이라 멈춘 상태가 남는다.
     withinRun: 멈춘 상태는 공급처에 전한 발주 줄마다 따로 본다(R419). 지금 끝나지 않은 발주 줄의 주문이 발주전송됨이 된 사건(그 이행의 마지막 TRN-ORD-08) 뒤의 사건만 본다. 원래 주문의 멈춤은 교환 재발송에, 앞 공급처의 멈춤은 대체 공급처(TRN-ORD-18)로 새로 전한 줄에 이어지지 않는다. 같은 줄을 다시 보낸 것(TRN-PO-14·17)은 새 줄이 아니므로 멈춤이 남는다.
     withinRunEvents: {unit: 공급처에 전한 발주 줄, startsAfter: TRN-ORD-08, pick: last, sameRunOnly: true, notNewLine: [TRN-PO-14, TRN-PO-17]}
@@ -41542,7 +41544,7 @@ x-claim-followup-contract:
     - {transition: TRN-CAN-35, from: 판매자전달대기, to: 취소거부됨, with: TRN-ORD-30}
     - {transition: TRN-CAN-36, from: 판매자확인필요, to: 취소거부됨, with: TRN-ORD-30}
     - {transition: TRN-CAN-37, from: 판매자전달대기, to: 고객철회됨, with: TRN-ORD-30}
-    neverOpens: [지금 살아 있는 거래 연결로 올린 발주, 자체 출고, 멈춘 상태가 아님, 판매처에서 이미 발송되어 끝난 주문(TRN-ORD-56·57), 발주하기 전 주문, 공급처가 품절로 답한 주문]
+    neverOpens: [지금 살아 있는 거래 연결로 올린 발주, 자체 출고, 멈춘 상태가 아님, 판매처에서 이미 발송되어 끝난 주문(TRN-ORD-53·54·56·57), 발주하기 전 주문, 공급처가 품절로 답한 주문]
     closes: {operation: markClaimResumeDelivered, button: 전달함}
     autoCloses:
     - {when: 같은 상품주문에 취소가 다시 옴, supplierStillStopped: true, basis: R398}
@@ -41570,7 +41572,8 @@ x-claim-followup-contract:
       releasedBy:
       - {transitions: [TRN-EXC-02], exceptionKind: send_back_to_customer, meaning: 돌려보냈어요를 누름}
       - {transitions: [TRN-RET-05, TRN-RET-07], meaning: 반품이나 교환이 처리완료로 끝나 공급처가 갖는 물건. 그 클레임과 그보다 앞의 기록은 보지 않는다, basis: R425}
-      rule: 그 상품주문의 반품·교환에 남은 heldBy 사건 가운데 마지막 것이 releasedBy 사건 가운데 마지막 것보다 뒤면 아직 돌려보내지 않은 물건이 있다. 지금 끝난 클레임과 앞 클레임을 함께 본다.
+      rule: 그 상품주문의 반품·교환에 남은 heldBy 사건 가운데 마지막 것이 releasedBy 사건 가운데 마지막 것보다 뒤면 아직 돌려보내지 않은 물건이 있다. 지금 끝난 클레임과 앞 클레임을 함께 본다. 사건의 순서는 recorded_at으로 하고 occurred_at은 쓰지 않는다. occurred_at은 판매처가 준 지난 시각일 수 있다.
+      orderBy: recorded_at
       autoClosedIsNotReleased: 저절로 닫힌 것은 돌려보낸 것이 아니다.
     noCarryOver: 새 클레임은 앞 회수의 도착과 검수 기록을 이어받지 않는다. 보통의 흐름(TRN-RET-01·17)으로 시작하고 도착과 검수를 새로 받는다. 앞 기록은 이 할 일을 다시 열지와 priorReturn에만 쓴다.
     opens:
@@ -41672,7 +41675,7 @@ x-claim-followup-contract:
     onePerOrderItem: 열린 원인의 UNIQUE는 클레임마다라 막지 못한다. 서버가 상품주문을 잠그고 확인한다.
     reopened: 취소가 다시 와서 닫힌 뒤 새 취소가 끝나면 새 취소를 원인으로 새 행을 만든다. 반품·교환이 다시 와서 닫힌 돌려보내기도 같다. 닫힌 행을 되살리지 않는다.
     autoClose: 할 일을 닫는 사건(다시 온 클레임, 송장, 판매처 발송, 품절 답)과 같은 transaction에서 닫는다. 전달함과 겹치면 먼저 잠근 쪽대로다.
-    connectionRace: 앱이 알릴지는 취소를 끝내는 transaction에서 그 발주서의 연결을 잠그고 정한다. 연결 끊기가 먼저면 할 일을 열고, 나중이면 앱이 알린다. 둘 다 하거나 둘 다 빠뜨리지 않는다.
+    connectionRace: 앱이 알릴지는 취소를 끝내는 transaction에서 그 발주서의 연결을 잠그고 정한다. 연결 끊기가 먼저면 할 일을 열고, 나중이면 앱이 알린다. 둘 다 하거나 둘 다 빠뜨리지 않는다. 사건의 recorded_at과 연결의 posted_at·revoked_at은 그 연결을 잠근 뒤의 clock_timestamp()로 적는다. now()는 transaction이 시작한 때라 잠금을 기다린 쪽의 앞뒤가 뒤집힌다.
   enableOrder: [contract, storage, web, server_read_home, server_write_actions, server_open_tasks]
   storage:
     ready: [exceptions, exception_targets, state_events, notifications]
@@ -41680,10 +41683,14 @@ x-claim-followup-contract:
     - {what: 홈 snapshot의 할 일 종류 목록에 두 값을 더함, where: 'read_snapshot_tasks_claim_task_check(PR #301)', owner: T277-286}
     - {what: 홈 snapshot에 받는 사람 정보를 가렸는지 고정함, where: 'read_snapshot_tasks의 새 열과 CHECK·read_snapshot_task_facts_known(PR #301)·DB.md §30', owner: T277-286}
     - {what: 홈 snapshot에 앱으로 알릴 수 없는 까닭과 앞 물건의 종류·공급처를 고정함, where: 'read_snapshot_tasks의 새 열(sentOutsideConnection, priorReturn)과 종류별 CHECK·read_snapshot_task_facts_known(PR #301)·DB.md §30', owner: T277-286}
-    - {what: 기한이 지난 뒤의 전달함(TRN-CAN-47)을 허용 전이와 판매자 표시로 받음, where: 'so_state_transitions의 허용 전이·판을 올리는 함수·delivery_attempts의 전달함 기록과 그 검사(지금은 TRN-PO-17·CAN-24·RET-18만 받음)', owner: T277-286}
+    - {what: 기한이 지난 뒤의 전달함(TRN-CAN-47)을 허용 전이와 판매자 표시로 받음, where: 'so_transition_rules의 허용 전이·판을 올리는 함수·delivery_attempts의 전달함 기록과 그 검사(지금은 TRN-PO-17·CAN-24·RET-18만 받음)', owner: T277-286}
     - {what: 그 발주를 어느 거래 연결로 올렸는지 읽음, where: trade_link_batches·trade_links(DB.md §19에 있고 migration은 아직 없음), owner: T277-144}
     - {what: 전달함 시각부터 확인 기한을 셈, where: so_confirmation_started_at·so_confirmation_wait_guard, owner: T277-266}
     - {what: 반품·교환의 철회 전이(TRN-RET-15·16·23·24·25)와 재발송의 멈춤·재개를 받음, where: 클레임과 이행의 상태 전이 함수, owner: T277-253}
+    - {what: 연결된 공급처가 답을 고치는 전이(TRN-CAN-41·TRN-ORD-40·TRN-ORD-41·TRN-RET-20)를 받음, where: so_transition_rules의 허용 전이. 지금은 없음, owner: T277-144}
+    - {what: 판매처에서 이미 발송된 주문을 끝내는 전이(TRN-ORD-53·54·56·57)를 받음, where: so_transition_rules의 허용 전이. 지금은 없음, owner: T277-242}
+    - {what: 교환 재발송의 완료(TRN-ORD-45)를 받음, where: so_transition_rules의 허용 전이. 지금은 없음, owner: T277-253}
+    - {what: 파일로 전한 차수를 나중에 연결로 다시 보낼 때 올린 시각과 전달 경로를 적음, where: trade_link_batches.posted_at과 DB.md §23.8(아직 정하지 않음), owner: T277-155}
 
 x-home-v2-contract:
   task: T277-227

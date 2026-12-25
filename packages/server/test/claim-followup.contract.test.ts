@@ -84,22 +84,38 @@ describe("할 일 두 종류의 이름과 모양", () => {
   });
 });
 
+// 시각은 등록부가 정한 것으로 읽는다. recorded_at은 우리가 저장한 때(적지 않으면 놓인 차례), occurred_at은 사건이 난 때(적지 않으면 저장한 때)다.
+type Times = { recorded_at?: number; occurred_at?: number };
+const inOrder = <T extends Times>(events: T[], by: string) => events.map((row, index) => { const recorded = row.recorded_at ?? index + 1; return { ...row, recorded_at: recorded, occurred_at: row.occurred_at ?? recorded }; }).sort((a, b) => a[by as "recorded_at"] - b[by as "recorded_at"]);
+const plain = guide.replaceAll("`", "");
+const orderSentence = "사건의 순서와 revoked_at 비교는 recorded_at으로 하고 occurred_at은 쓰지 않는다. occurred_at은 판매처가 준 지난 시각일 수 있다.";
+
 describe("공급처가 멈춘 상태", () => {
-  type Event = { id: string; run?: number; task?: string; app?: boolean };
+  type Event = Times & { id: string; run?: number; task?: string };
+  /** 그 발주서를 올린 거래 연결. 파일로 전했으면 null이다. */
+  type Link = { posted_at: number; revoked_at: number | null } | null;
+  type AppWhen = { row: string; linkState: string[]; pastEvent: { clock: "recorded_at"; atOrAfter: "posted_at"; before: "revoked_at"; neverUse: string } };
+  const appWhen = contract.notifyPath.appWhen as AppWhen;
+  /** 지금 앱이 알릴 수 있는 발주인가. */
+  const appNow = (link: Link) => link !== null && appWhen.linkState.includes(link.revoked_at === null ? "활성" : "회수됨");
+  /** 지난 사건 때 앱이 알렸는가. */
+  const appThen = (event: Required<Times>, link: Link) => { const { clock, atOrAfter, before } = appWhen.pastEvent; return link !== null && event[clock] >= link[atOrAfter] && (link[before] === null || event[clock] < link[before]); };
   type Scope = { unit: string; startsAfter: string; pick: string; sameRunOnly: boolean; notNewLine: string[] };
-  const rule = contract.supplierStopped as { stoppedBy: string[]; releasedBy: { by: string; transitions: string[]; exceptionKind?: string; onlyWhen?: string }[]; notReleasedBy: string[]; withinRun: string; withinRunEvents: Scope };
+  const rule = contract.supplierStopped as { stoppedBy: string[]; releasedBy: { by: string; transitions: string[]; exceptionKind?: string; onlyWhen?: string }[]; notReleasedBy: string[]; withinRun: string; withinRunEvents: Scope; orderBy: string; rule: string; judgedBefore: string };
   // 공급처에 전한 지금 발주 줄의 사건만 남긴다. 아직 전하지 않았으면 볼 사건이 없다. run은 이행(1은 원래 주문, 2는 교환 재발송)이다.
-  const currentLine = (events: Event[], scope = rule.withinRunEvents) => {
+  const currentLine = <T extends Event>(events: T[], scope = rule.withinRunEvents) => {
     const run = events.at(-1)?.run ?? 1, seen = scope.sameRunOnly ? events.filter(row => (row.run ?? 1) === run) : events;
     const match = (row: Event) => row.id === scope.startsAfter, start = scope.pick === "last" ? seen.findLastIndex(match) : seen.findIndex(match);
     return start < 0 ? [] : seen.slice(start + 1);
   };
-  // 등록부의 규칙을 그대로 계산한다. 사건은 일어난 순서다. app은 그 사건 때 앱이 알린 발주(notifyPath가 app)였는지다.
-  const releases = (event: Event) => rule.releasedBy.some(row => row.transitions.includes(event.id) && (!row.exceptionKind || row.exceptionKind === event.task) && (row.onlyWhen !== "notifyPath가 app" || event.app === true));
-  const stopped = (all: Event[]) => { const events = currentLine(all); return events.findLastIndex(row => rule.stoppedBy.includes(row.id)) > events.findLastIndex(releases); };
+  // 등록부의 규칙을 그대로 계산한다. 앱이 알렸는지는 올린 연결, 끊긴 시각, 사건의 시각으로 계산한다.
+  const releases = (event: Event & Required<Times>, link: Link) => rule.releasedBy.some(row => row.transitions.includes(event.id) && (!row.exceptionKind || row.exceptionKind === event.task) && (row.onlyWhen !== "notifyPath가 app" || appThen(event, link)));
+  const stopped = (all: Event[], link: Link = null) => { const events = currentLine(inOrder(all, rule.orderBy)); return events.findLastIndex(row => rule.stoppedBy.includes(row.id)) > events.findLastIndex(row => releases(row, link)); };
   const lifted = { id: "TRN-EXC-02", task: kinds[0] }, autoClosed = { id: "TRN-EXC-04", task: kinds[0] };
   const e = (id: string, run = 1): Event => ({ id, run }), sent = e("TRN-ORD-08"), resent = e("TRN-ORD-08", 2);
-  const cases: [string, Event[], boolean][] = [
+  // 사건의 recorded_at은 발주 전송이 1이고 그 뒤로 2, 3, 4다.
+  const live: Link = { posted_at: 1, revoked_at: null }, cut = (revoked_at: number): Link => ({ posted_at: 1, revoked_at });
+  const cases: [string, Event[], boolean, Link?][] = [
     ["전달함 뒤 철회(SCN-CAN-29)", [e("TRN-CAN-23"), e("TRN-CAN-24")], true],
     ["전달함 뒤 기한이 지남(06)", [e("TRN-CAN-23"), e("TRN-CAN-24"), e("TRN-CAN-06")], true],
     ["전하지 않고 출고 중지됨으로 표시(SCN-CAN-44)", [e("TRN-CAN-23"), e("TRN-CAN-27"), e("TRN-CAN-07")], true],
@@ -116,9 +132,13 @@ describe("공급처가 멈춘 상태", () => {
     ["기한이 지난 뒤 전달함(SCN-CAN-46)", [e("TRN-CAN-23"), e("TRN-CAN-27"), e("TRN-CAN-47")], true],
     ["앱이 중지를 요청하고 답이 없음(SCN-CAN-47)", [e("TRN-CAN-03")], true],
     ["판매처에서 이미 취소된 주문에 앱이 중지를 요청함", [e("TRN-CAN-20")], true],
-    ["앱이 철회를 알림", [e("TRN-CAN-03"), { id: "TRN-ORD-30", app: true }], false],
-    ["앱이 재개를 알림", [e("TRN-CAN-03"), { id: "TRN-ORD-29", app: true }], false],
-    ["앱이 철회를 알린 뒤 연결이 끊기고 취소가 다시 와 전하지 않음", [e("TRN-CAN-03"), { id: "TRN-ORD-30", app: true }, e("TRN-CAN-23")], false],
+    ["앱이 철회를 알림", [e("TRN-CAN-03"), e("TRN-ORD-30")], false, live],
+    ["앱이 재개를 알림", [e("TRN-CAN-03"), e("TRN-ORD-29")], false, live],
+    ["앱이 철회를 알린 뒤 연결이 끊기고 취소가 다시 와 전하지 않음", [e("TRN-CAN-03"), e("TRN-ORD-30"), e("TRN-CAN-23")], false, cut(3.5)],
+    ["연결이 끊긴 뒤 철회를 읽음", [e("TRN-CAN-03"), e("TRN-ORD-30")], true, cut(2.5)],
+    ["판매처에서 철회한 뒤 연결이 끊기고 그다음에 읽어 저장함, 취소가 다시 와 바로 철회됨(R427 가)", [e("TRN-CAN-03"), { ...e("TRN-ORD-30"), occurred_at: 2.2 }, autoClosed, { ...e("TRN-CAN-17"), occurred_at: 4.5 }], true, cut(2.5)],
+    ["파일로 전하고 멈춘 뒤 나중에 연결로 다시 보냄: 올리기 전의 철회", [e("TRN-CAN-24"), e("TRN-ORD-30"), e("TRN-CAN-23")], true, { posted_at: 3.5, revoked_at: null }],
+    ["올린 때와 같은 때의 사건은 올린 뒤로 봄", [e("TRN-CAN-03"), e("TRN-ORD-30")], false, { posted_at: 3, revoked_at: null }],
     ["판매자가 알릴 발주는 이행만 되돌아가고 멈춤이 남음", [e("TRN-CAN-24"), e("TRN-ORD-30")], true],
     ["송장이 들어옴(10)", [e("TRN-CAN-24"), e("TRN-ORD-30"), e("TRN-ORD-10")], false],
     ["중지 요청 중에 송장이 들어옴(15)", [e("TRN-CAN-24"), e("TRN-ORD-15")], false],
@@ -138,7 +158,30 @@ describe("공급처가 멈춘 상태", () => {
     ["같은 줄을 다시 보냄(PO-14)", [sent, e("TRN-CAN-24"), e("TRN-PO-14")], true],
     ["같은 줄을 다시 보냄(PO-17)", [sent, e("TRN-CAN-24"), e("TRN-PO-14"), e("TRN-PO-17")], true],
   ];
-  it("저장된 사건만으로 기획과 같게 갈린다", () => { for (const [label, events, expected] of cases) expect(stopped([sent, ...events]), label).toBe(expected); });
+  it("저장된 사건만으로 기획과 같게 갈린다", () => { for (const [label, events, expected, link] of cases) expect(stopped([sent, ...events], link), label).toBe(expected); });
+  it("순서와 앱이 알렸는지는 저장한 시각으로 정하고 판매처가 준 시각을 쓰지 않는다", () => {
+    expect(rule.orderBy).toBe("recorded_at");
+    expect(appWhen).toEqual({ row: "trade_link_batches", linkState: ["활성"], pastEvent: { clock: "recorded_at", atOrAfter: "posted_at", before: "revoked_at", neverUse: "occurred_at" } });
+    const past = "지난 사건 때 앱이 알렸는지는 그 사건의 recorded_at이 그 발주서를 그 연결로 올린 posted_at과 같거나 뒤이고 그 연결의 revoked_at보다 앞인지로 안다. 파일로 전한 차수를 나중에 연결로 다시 보냈으면 posted_at 앞의 사건은 앱이 알린 것이 아니다.";
+    const now = "그 발주서의 trade_link_batches 행이 있고 그 행이 가리키는 trade_links.state가 활성이면 앱이다. 행이 없거나 회수됐으면 판매자다.";
+    expect(contract.notifyPath.storedAs).toBe(`${now} 새 열을 만들지 않는다. 이 표가 생기기 전(T277-144)에는 연결로 올린 발주가 없으므로 모두 판매자다. 공급처 카드의 지금 연결로 가리지 않는다. ${past} ${orderSentence}`);
+    expect(plain).toContain(`- ${past}\n- ${orderSentence} 멈춘 상태, 아직 돌려보내지 않은 물건, 앞 물건의 한 줄도 같다.`);
+    expect(rule.rule.endsWith(orderSentence)).toBe(true);
+    expect(plain).toContain("푸는 사건이 없으면 멈추는 사건이 하나라도 있으면 멈춘 상태다. 순서는 recorded_at이다.");
+  });
+  it("할 일을 열지는 취소를 끝내는 사건 바로 앞까지로 정한다", () => {
+    // 끝내는 사건과 함께 저장되는 TRN-ORD-30을 넣으면 앱이 방금 푼 것까지 세어 답이 달라진다.
+    expect([stopped([sent, e("TRN-CAN-03")], live), stopped([sent, e("TRN-CAN-03"), e("TRN-ORD-30")], live)]).toEqual([true, false]);
+    expect(rule.judgedBefore).toBe("할 일을 열지는 취소를 끝내는 사건 바로 앞까지로 정한다. TRN-ORD-29·30은 앱이 알릴 때만 푼 것이다. 판매자가 알려야 하는 발주에서는 이행만 되돌린 것이라 멈춘 상태가 남는다.");
+    expect(guide).toContain("- 할 일을 열지는 취소를 끝내는 사건 **바로 앞까지**로 정한다. 판매자가 알려야 하는 발주의 TRN-ORD-29·30은 이행만 되돌린 것이라 멈춘 상태가 남는다.\n");
+  });
+  it("연결 끊기와 겹쳐도 앱과 할 일 가운데 하나만 하고, 견주는 시각은 연결을 잠근 뒤에 적는다", () => {
+    const race = "앱이 알릴지는 취소를 끝내는 transaction에서 그 발주서의 연결을 잠그고 정한다.", both = "둘 다 하거나 둘 다 빠뜨리지 않는다. 사건의 recorded_at과 연결의 posted_at·revoked_at은 그 연결을 잠근 뒤의 clock_timestamp()로 적는다. now()는 transaction이 시작한 때라 잠금을 기다린 쪽의 앞뒤가 뒤집힌다.";
+    expect(contract.serverRules.connectionRace).toBe(`${race} 연결 끊기가 먼저면 할 일을 열고, 나중이면 앱이 알린다. ${both}`);
+    expect(plain).toContain(`${race} 끊기가 먼저면 할 일을 열고 나중이면 앱이 알린다. ${both}\n`);
+    // 끊기가 먼저 저장됐으면 할 일, 나중이면 앱이다. 어느 때나 하나다.
+    for (const revoked_at of [2.5, 3.5]) { const appTold = appThen({ recorded_at: 3, occurred_at: 2.2 }, cut(revoked_at)); expect([appTold, stopped([sent, e("TRN-CAN-03"), { ...e("TRN-ORD-30"), occurred_at: 2.2 }], cut(revoked_at))], `${revoked_at}`).toEqual(revoked_at < 3 ? [false, true] : [true, false]); }
+  });
   it("공급처에 전한 발주 줄마다 따로 본다", () => {
     for (const [label, events, expected] of lines) expect(stopped(events), label).toBe(expected);
     const scope = rule.withinRunEvents;
@@ -155,6 +198,9 @@ describe("공급처가 멈춘 상태", () => {
     const path = contract.notifyPath as { cases: { posted: string; now: string; by: string; reasonLine?: boolean }[]; transitions: Record<string, Record<string, string[]>>; reasonLine: { line: string; claimTasks: string[] } };
     const by = (posted: string, now: string) => path.cases.find(row => row.posted === posted && row.now === now)!.by;
     expect(path.cases.map(row => [row.posted, row.now, row.by, row.reasonLine ?? false])).toEqual([["live_connection", "connected", "app", false], ["live_connection", "disconnected", "seller", false], ["revoked_connection", "reconnected", "seller", true], ["file", "connected", "seller", true], ["file", "unregistered", "seller", false]]);
+    // 표의 답은 저장된 행으로 계산한 답과 같아야 한다. 새로 생긴 연결은 이 발주서를 올린 연결이 아니라 계산에 들어오지 않는다.
+    const stored: Record<string, (now: string) => Link> = { live_connection: now => now === "disconnected" ? cut(9) : live, revoked_connection: () => cut(9), file: () => null };
+    for (const row of path.cases) expect(appNow(stored[row.posted]!(row.now)) ? "app" : "seller", `${row.posted} ${row.now}`).toBe(row.by);
     const opens = (events: Event[], posted: string, now: string) => resume!.notifiedBy === by(posted, now) && stopped([sent, ...events]);
     expect(opens([e("TRN-CAN-03")], "live_connection", "disconnected"), "SCN-CAN-47 끊김").toBe(true);
     expect(opens([e("TRN-CAN-03")], "live_connection", "connected"), "SCN-CAN-47 살아 있음").toBe(false);
@@ -212,9 +258,9 @@ describe("공급처가 멈춘 상태", () => {
   });
   it("열지 않는 때를 빠짐없이 적고 두 문서가 같다", () => {
     expect(resume!.notifiedBy).toBe("seller"); expect(resume!.supplier).toBeUndefined();
-    expect(resume!.neverOpens).toEqual(["지금 살아 있는 거래 연결로 올린 발주", "자체 출고", "멈춘 상태가 아님", "판매처에서 이미 발송되어 끝난 주문(TRN-ORD-56·57)", "발주하기 전 주문", "공급처가 품절로 답한 주문"]);
+    expect(resume!.neverOpens).toEqual(["지금 살아 있는 거래 연결로 올린 발주", "자체 출고", "멈춘 상태가 아님", "판매처에서 이미 발송되어 끝난 주문(TRN-ORD-53·54·56·57)", "발주하기 전 주문", "공급처가 품절로 답한 주문"]);
     const line = guide.split("\n").find(row => row.startsWith("- **열지 않는 때.** 지금 살아 있는 거래 연결로 올린 발주(앱이 알림)"))!;
-    for (const text of [ "직접 출고", "발주하기 전 주문", "멈춘 상태가 아닌 주문", "판매처에서 이미 발송되어 끝난 주문(TRN-ORD-56·57)", "공급처가 품절로 답한 주문"]) expect(line).toContain(text);
+    for (const text of [ "직접 출고", "발주하기 전 주문", "멈춘 상태가 아닌 주문", "판매처에서 이미 발송되어 끝난 주문(TRN-ORD-53·54·56·57)", "공급처가 품절로 답한 주문"]) expect(line).toContain(text);
     for (const id of ["TRN-ORD-56", "TRN-ORD-57"]) { expect(planned.get(id)!.effects, id).toContain("출고 재개를 요청하지 않음"); expect(resume!.opens.map(row => row.with), id).not.toContain(id); }
   });
   it("송장, 발송, 품절 답이면 저절로 닫고, 주문에 1건만 둔다", () => {
@@ -242,9 +288,9 @@ describe("공급처가 멈춘 상태", () => {
 });
 
 describe("아직 돌려보내지 않은 물건", () => {
-  type Event = { id: string; claim: number; type?: "return" | "exchange"; task?: string };
-  const rule = (back as unknown as { itemHeld: { heldBy: string[]; releasedBy: { transitions: string[]; exceptionKind?: string }[] } }).itemHeld;
-  const held = (events: Event[]) => events.findLastIndex(row => rule.heldBy.includes(row.id)) > events.findLastIndex(row => rule.releasedBy.some(item => item.transitions.includes(row.id) && (!item.exceptionKind || item.exceptionKind === row.task)));
+  type Event = Times & { id: string; claim: number; type?: "return" | "exchange"; task?: string };
+  const rule = (back as unknown as { itemHeld: { heldBy: string[]; releasedBy: { transitions: string[]; exceptionKind?: string }[]; orderBy: string; rule: string } }).itemHeld;
+  const held = (all: Event[]) => { const events = inOrder(all, rule.orderBy); return events.findLastIndex(row => rule.heldBy.includes(row.id)) > events.findLastIndex(row => rule.releasedBy.some(item => item.transitions.includes(row.id) && (!item.exceptionKind || item.exceptionKind === row.task))); };
   // 새 클레임(가장 큰 번호)이 열려 있을 때 앞 물건의 줄을 보이는지. 새 클레임의 도착·검수 기록이 있으면 보이지 않는다.
   const prior = (events: Event[], now: number) => !events.some(row => row.claim === now && rule.heldBy.includes(row.id)) && held(events) ? events.findLast(row => rule.heldBy.includes(row.id))!.type ?? "return" : null;
   const e = (id: string, claim = 1, type: Event["type"] = "return"): Event => ({ id, claim, type }), done = { id: "TRN-EXC-02", claim: 1, task: kinds[1] }, closed = { id: "TRN-EXC-04", claim: 1, task: kinds[1] };
@@ -258,11 +304,15 @@ describe("아직 돌려보내지 않은 물건", () => {
     ["앞 물건이 교환으로 온 것", [e("TRN-RET-17", 1, "exchange"), e("TRN-RET-19", 1, "exchange"), e("TRN-RET-25", 1, "exchange"), closed, e("TRN-RET-01", 2)], true, "exchange"],
     ["앞 교환이 처리완료로 끝남(R425)", [e("TRN-RET-02", 1, "exchange"), e("TRN-RET-03", 1, "exchange"), e("TRN-RET-07", 1, "exchange"), e("TRN-RET-01", 2)], false, null],
     ["처리완료보다 앞의 클레임도 보지 않음(R425)", [...first, closed, e("TRN-RET-02", 2), e("TRN-RET-05", 2), e("TRN-RET-01", 3)], false, null],
+    ["검수를 적은 뒤 그보다 앞선 판매처 시각의 처리완료를 저장함(R427 나)", [e("TRN-RET-01"), e("TRN-RET-02"), e("TRN-RET-03"), { ...e("TRN-RET-05"), occurred_at: 1.5 }, e("TRN-RET-17", 2)], false, null],
     ["앞 반품이 도착하지 않음", [e("TRN-RET-01"), e("TRN-RET-16"), e("TRN-RET-17", 2)], false, null],
     ["다른 할 일의 해결은 돌려보낸 것이 아님", [...first, { ...done, task: "claim_check" }, e("TRN-RET-01", 2)], true, "return"],
   ];
   it("앞 클레임까지 보아 다시 열고, 처리완료와 돌려보냈어요 앞은 보지 않는다", () => {
     for (const [label, events, expected] of cases) expect(held(events), label).toBe(expected);
+    expect(rule.orderBy).toBe("recorded_at");
+    expect(rule.rule.endsWith("사건의 순서는 recorded_at으로 하고 occurred_at은 쓰지 않는다. occurred_at은 판매처가 준 지난 시각일 수 있다.")).toBe(true);
+    expect(plain).toContain("지금 끝난 클레임과 앞 클레임을 함께 본다. 순서는 recorded_at이다.");
     for (const id of ["TRN-RET-05", "TRN-RET-07"]) expect(planned.get(id)!.to, id).toBe("처리완료");
     for (const id of ["TRN-RET-15", "TRN-RET-16", "TRN-RET-23"]) expect(planned.get(id)!.effects, id).toContain("앞 클레임으로 받은 물건을 아직 돌려보냈다고 표시하지 않았으면");
     expect(back!.opens.map(row => row.transition)).toEqual(["TRN-RET-09", "TRN-RET-15", "TRN-RET-16", "TRN-RET-23", "TRN-RET-24", "TRN-RET-25"]);
@@ -274,7 +324,8 @@ describe("아직 돌려보내지 않은 물건", () => {
     for (const [label, events, , expected] of cases) expect(prior(events, events.at(-1)!.claim), label).toBe(expected);
     const line = contract.priorReturn as { claimTasks: string[]; countedAsTask: boolean; until: { rule: string }; lines: Record<string, Record<string, string>> };
     expect([line.claimTasks, line.countedAsTask]).toEqual([["collection_notice", "collection_delayed"], false]);
-    expect(line.until.rule).toContain("주문 상세와 회수 안내·회수 지연의 상세가 같다");
+    expect(line.until.rule).toBe("새 클레임이 끝나거나 그 클레임에 도착이나 검수 기록이 생길 때까지. 주문 상세와 회수 안내·회수 지연의 상세가 같다");
+    expect(guide).toContain("- 새 클레임이 끝나거나 그 클레임에 도착이나 검수 기록이 생기면 null이다(R425). 주문 상세와 회수 안내, 회수 지연이 같다.\n");
     for (const type of schemas.PriorReturn.properties.claimType.enum) for (const who of ["supplier", "selfShip"]) expect(guide).toContain(line.lines[who]![type]);
   });
   it("앞 물건의 값은 회수 안내와 회수 지연, 주문에만 있고 종류와 공급처만 담는다", () => {
@@ -336,7 +387,16 @@ describe("할 일이 아닌 한 줄", () => {
     expect(contract.endNotice.reasons).toHaveLength(3);
     expect(planned.get("TRN-RET-23")!.feedback).toContain(contract.endNotice.reasons[2].line);
     expect(contract.endNotice.notifiedBy).toBe("seller");
+    expect(contract.endNotice.withSendBack).toBe("TRN-RET-23에서 앞 물건 때문에 돌려보내기를 다시 열어도 이 줄은 그대로 준다. 서로 다른 사실이다");
+    expect(guide).toContain("- TRN-RET-23에서 앞 물건 때문에 돌려보내기를 다시 열어도 이 줄은 그대로 준다.");
     expect(planned.get("TRN-CAN-35")!.feedback).toContain(contract.endNotice.reasons[1].line);
+  });
+  it("원천은 멈춘 상태의 규칙이라 할 일과 한 줄이 함께 나오지 않는다", () => {
+    const tail = "x-claim-followup-contract의 supplierStopped·notifyPath에서 파생. stop_unsent_*는 supplierStopped가 아닐 때만이라 할 일과 함께 나오지 않는다";
+    expect(schemas.OrderItem.properties.claimEndNotice["x-db-source"]).toBe(`그 주문의 마지막 클레임 종결 사건과 ${tail}`);
+    expect(schemas.Notification.properties.claimEndNotice["x-db-source"]).toBe(`notifications.event_id가 가리키는 클레임 종결 사건(TRN-CAN-30·35·36·37, TRN-RET-23), 비어 있는 exception_id, ${tail}`);
+    expect(whole).toContain("| Notification.claimEndNotice | event_id의 클레임 종결 사건(TRN-CAN-30·35·36·37, TRN-RET-23), 비어 있는 exception_id, `supplierStopped`·`notifyPath`에서 파생(§23). `stop_unsent_*`는 멈춘 상태가 아닐 때만이라 할 일과 함께 나오지 않음 |");
+    expect(contract.endNotice.when).toContain("멈춘 상태가 아닌데 전했다고 표시하지 않은 취소가 없어지거나(stop_unsent_*)");
   });
   it("필드가 없는 옛 응답과 null을 받고, 어긋난 자리는 거부한다", () => {
     const { claimEndNotice: _, ...old } = notice; void _;
@@ -477,6 +537,10 @@ describe("서버가 지킬 규칙과 켜는 순서", () => {
   });
   it("저장에 필요한 변경과 맡는 작업을 API.md에도 적는다", () => {
     for (const row of contract.storage.needed as { where: string; owner: string }[]) expect(guide, row.where).toContain(row.owner);
+    // 규칙이 쓰지만 지금 DB가 받지 않는 전이와 맡는 작업.
+    const rows = contract.storage.needed as { what: string; owner: string }[];
+    for (const [text, owner] of [["TRN-CAN-41·TRN-ORD-40·TRN-ORD-41·TRN-RET-20", "T277-144"], ["TRN-ORD-53·54·56·57", "T277-242"], ["TRN-ORD-45", "T277-253"], ["나중에 연결로 다시 보낼 때", "T277-155"]] as const) expect(rows.filter(row => row.what.includes(text)).map(row => row.owner), text).toEqual([owner]);
+    for (const [text, owner] of [["TRN-CAN-41, TRN-ORD-40·41, TRN-RET-20", "T277-144"], ["TRN-ORD-53·54·56·57", "T277-242"], ["TRN-ORD-45", "T277-253"], ["나중에 연결로 다시 보낼 때", "T277-155"]] as const) expect(guide.split("\n").some(row => row.startsWith("| ") && row.includes(text) && row.endsWith(`| ${owner} |`)), text).toBe(true);
     for (const name of ["read_snapshot_tasks_claim_task_check", "read_snapshot_task_facts_known", "so_confirmation_started_at", "so_confirmation_wait_guard"]) expect(guide).toContain(`\`${name}\``);
   });
 });
