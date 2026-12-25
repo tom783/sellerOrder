@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { deepStrictEqual } from "node:assert/strict";
 import type { parse } from "yaml";
+import { withoutHomeV2 } from "./home-v2-projection.ts";
 
 const prior = JSON.parse(readFileSync(new URL("./home-t277-116-prior.json", import.meta.url), "utf8"));
 // PR #146 병합 커밋에서 고정한 승인 구조. 검사할 문서에서 기준을 만들지 않는다.
@@ -12,7 +13,8 @@ const dispatchApproved = JSON.parse(readFileSync(new URL("./home-t277-122-approv
 const dispatchBefore = JSON.parse(readFileSync(new URL("./home-t277-122-before.json", import.meta.url), "utf8"));
 
 // 현재 문서의 승인된 홈 추가분만 투영한다. 이전 구조를 통째로 덮어쓰지 않는다.
-export function projectHome116(source: ReturnType<typeof parse>) {
+export function projectHome116(current: ReturnType<typeof parse>) {
+  const source = withoutHomeV2(current);
   const currentOperation = source.paths["/home/tasks"].get;
   // T277-179의 추가분만 독립적으로 확인하고 제거한 뒤 PR #213 원형을 계속 보호한다.
   const previous = structuredClone(source.components.schemas);
