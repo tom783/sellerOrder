@@ -10,6 +10,8 @@ try {
   await db.query("BEGIN"); const a = await fixture(db); await db.query("COMMIT"); const b = bench(db, one); await b.load();
   const pid = async (c: C) => (await c.query("SELECT pg_backend_pid() p")).rows[0].p as number, p1 = await pid(one), p2 = await pid(two), at = day(5);
   const suppliers = {} as Record<Kind, string>; for (const k of kinds) { await b.save(a, c => b.supplier(c, a, k)); suppliers[k] = await b.save(a, c => b.supplier(c, a, k, "다음")); }
+  // 두 세션이 어긋나면 열린 transaction이 뒤의 ALTER를 막아 시험이 끝나지 않는다. 기다림은 20초까지만 둔다.
+  for (const c of [db, one, two]) await c.query("SET lock_timeout='20s'");
   type Iso = "READ COMMITTED" | "REPEATABLE READ"; type Act = (c: C) => Promise<unknown>; const isos: Iso[] = ["READ COMMITTED", "REPEATABLE READ"];
   /** first가 쓰고 아직 commit하지 않은 동안 second가 쓴다. second는 first의 상품주문 잠금을 기다리다가 first가 commit한 뒤 이어 간다. */
   async function race(iso: Iso, first: Act, second: Act, waits = true) {
@@ -68,15 +70,22 @@ try {
 
   // CR04: 회차가 기대는 잠금의 변이. 함수와 trigger를 실제로 바꾸고 되돌린다.
   const body = async (name: string) => (await db.query("SELECT pg_get_functiondef(oid) d FROM pg_proc WHERE proname=$1 AND pronamespace='public'::regnamespace", [name])).rows[0].d as string;
-  async function mutated(change: () => Promise<unknown>, restore: () => Promise<unknown>, run: () => Promise<void>) { await change(); try { await run(); } finally { await restore(); } }
+  async function mutated(change: () => Promise<unknown>, restore: () => Promise<unknown>, run: () => Promise<void>) { await change(); try { await run(); } finally { for (const c of [one, two]) await c.query("ROLLBACK"); await restore(); } }
   const parentLock = await body("so_retention_parent_lock"), roundGuard = await body(guard), unwaited = async () => { const r = await outcome(closing("READ COMMITTED")); for (const c of [one, two]) await c.query("ROLLBACK"); assert(r.error || r.value.got[1] === notYet, "기다리지 않고 읽는 변이가 드러나지 않음"); };
-  await mutated(() => db.query("ALTER TABLE claims DISABLE TRIGGER aa_claim_retention_lock"), () => db.query("ALTER TABLE claims ENABLE TRIGGER aa_claim_retention_lock"), unwaited);
-  await mutated(() => without(db, "so_retention_parent_lock", " FOR UPDATE", ""), () => db.query(parentLock), unwaited);
-  // FOR KEY SHARE로만 약하게 하면 결과가 같다. 닫는 쪽의 zz_claim_retention이 상품주문 행을 FOR UPDATE로 다시 잡고 있어 그래도 기다린다(살아남는 변이).
-  await mutated(() => without(db, "so_retention_parent_lock", "FOR UPDATE", "FOR KEY SHARE"), () => db.query(parentLock), async () => assert.deepEqual((await closing("READ COMMITTED")).rows, ["1 고객철회됨", "2 감지됨"]));
-  await mutated(() => db.query("ALTER TRIGGER aa_claim_retention_lock ON claims RENAME TO ac_claim_retention_lock"), () => db.query("ALTER TRIGGER ac_claim_retention_lock ON claims RENAME TO aa_claim_retention_lock"), unwaited);
+  // 상품주문을 먼저 잠그던 trigger를 끄거나, 잠그지 않게 하거나, 이름을 바꿔 뒤에 돌게 해도 회차 검사가 스스로 잠그므로 결과가 같고 교착도 없다(DB.md §31).
+  const direct = " PERFORM 1 FROM public.order_items i WHERE i.seller_id=NEW.seller_id AND i.id=NEW.order_item_id FOR UPDATE;\n", earlier: [string, () => Promise<unknown>, () => Promise<unknown>][] = [
+    ["먼저 잠그는 trigger를 끔", () => db.query("ALTER TABLE claims DISABLE TRIGGER aa_claim_retention_lock"), () => db.query("ALTER TABLE claims ENABLE TRIGGER aa_claim_retention_lock")],
+    ["먼저 도는 trigger가 잠그지 않음", () => without(db, "so_retention_parent_lock", " FOR UPDATE", ""), () => db.query(parentLock)],
+    ["이름을 바꿔 뒤에 돎", () => db.query("ALTER TRIGGER aa_claim_retention_lock ON claims RENAME TO zz_a_claim_retention_lock"), () => db.query("ALTER TRIGGER zz_a_claim_retention_lock ON claims RENAME TO aa_claim_retention_lock")],
+    ["회차 검사가 맨 먼저 돎", () => db.query("ALTER TRIGGER ab_claim_round ON claims RENAME TO a_claim_round"), () => db.query("ALTER TRIGGER a_claim_round ON claims RENAME TO ab_claim_round")]];
+  for (const [label, change, restore] of earlier) {
+    await mutated(change, restore, async () => { assert.deepEqual(await closing("READ COMMITTED"), { got: [ok, ok], rows: ["1 고객철회됨", "2 감지됨"] }, label); assert.deepEqual(await closing("REPEATABLE READ"), { got: [ok, serial], rows: ["1 고객철회됨"] }, label);
+      for (const itemFirst of [false, true]) assert.deepEqual(await crossing("READ COMMITTED", itemFirst), { got: [notYet, ok], rows: ["1 고객철회됨"] }, label); });
+    // 직접 잠그는 줄을 빼면 옛 결과로 돌아가 정상 2회차가 거부된다.
+    await mutated(async () => { await change(); await without(db, guard, direct, ""); }, async () => { await restore(); await db.query(roundGuard); }, unwaited);
+  }
   // 앞 회차 줄까지 잠그면 닫는 쪽과 서로 기다린다.
   await mutated(() => without(db, guard, "c.claim_round=NEW.claim_round-1;", "c.claim_round=NEW.claim_round-1 FOR UPDATE;"), () => db.query(roundGuard), async () => { const r = await crossing("READ COMMITTED", false); assert(r.got.includes("40P01 deadlock detected"), r.got.join()); });
   assert.deepEqual(await closing("READ COMMITTED"), { got: [ok, ok], rows: ["1 고객철회됨", "2 감지됨"] });
-  process.stdout.write("통과 CR04 잠금 trigger를 끄거나 잠그지 않거나 나중에 돌게 한 변이 3종이 드러남, FOR KEY SHARE로 약하게 한 변이는 살아남음, 앞 회차 줄을 잠그는 변이는 40P01\n");
+  process.stdout.write("통과 CR04 먼저 도는 trigger를 끄거나 잠그지 않거나 순서를 바꾼 4가지에서 정상 2회차가 저장되고 교착 없음, 거기서 직접 잠그는 줄을 뺀 변이 4종이 드러남, 앞 회차 줄을 잠그는 변이는 40P01\n");
 } finally { await e.close(); }

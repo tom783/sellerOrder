@@ -848,7 +848,7 @@ CREATE FUNCTION public.so_cancel_fulfillment_guard() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
-DECLARE s uuid:=NEW.seller_id; t text:=''; leaves boolean:=false; ending boolean:=false; run_event boolean:=false; item uuid; f public.fulfillment_runs; shipping public.fulfillment_runs; stop public.state_events; batch uuid; confirmed timestamptz; one uuid; answers boolean:=false; began text; reached text; asked boolean; late constant text[]:=ARRAY['공급사불가','송장수령','송장오류','송장반영중','반영확인필요','발송처리완료']; BEGIN
+DECLARE s uuid:=NEW.seller_id; t text:=''; leaves boolean:=false; ending boolean:=false; run_event boolean:=false; item uuid; f public.fulfillment_runs; shipping public.fulfillment_runs; stop public.state_events; confirmed timestamptz; one uuid; answers boolean:=false; began text; reached text; asked boolean; late constant text[]:=ARRAY['공급사불가','송장수령','송장오류','송장반영중','반영확인필요','발송처리완료']; BEGIN
  IF TG_TABLE_NAME='state_events' THEN
   t:=NEW.transition_id; answers:=NEW.domain='fulfillment' AND NEW.to_state IN ('공급사불가','송장수령');
   leaves:=NEW.domain='cancel' AND NEW.from_state='감지됨' AND t NOT IN ('TRN-CAN-43','TRN-CAN-44'); run_event:=NEW.domain<>'cancel';
@@ -861,7 +861,7 @@ DECLARE s uuid:=NEW.seller_id; t text:=''; leaves boolean:=false; ending boolean
  IF answers AND NOT EXISTS(SELECT 1 FROM public.claims c JOIN public.state_events e ON e.seller_id=c.seller_id AND e.claim_id=c.id AND e.transaction_id=pg_current_xact_id() AND e.transition_id IN ('TRN-CAN-03','TRN-CAN-20','TRN-CAN-23') WHERE c.seller_id=s AND c.order_item_id=item) THEN RETURN NULL; END IF;
  IF ending THEN
   -- 이 시각에서 가림 기한을 센다. 앞날의 시각은 state_events의 CHECK가 막는다. 주문하기 전에 끝날 수 없고, 이른 시각은 받는 사람 정보를 곧바로 지우게 한다. 판매처의 시각은 초나 날짜까지만 오기도 하므로 하루까지는 받는다.
-  IF NEW.occurred_at<(SELECT o.ordered_at-interval '1 day' FROM public.order_items i JOIN public.orders o ON o.seller_id=i.seller_id AND o.id=i.order_id WHERE i.seller_id=s AND i.id=item) THEN RAISE EXCEPTION '이행과 취소의 종결 시각은 주문한 때보다 이를 수 없음' USING ERRCODE='23514'; END IF;
+  IF NEW.occurred_at<(SELECT o.ordered_at-interval '1 day' FROM public.order_items i JOIN public.orders o ON o.seller_id=i.seller_id AND o.id=i.order_id WHERE i.seller_id=s AND i.id=item) THEN RAISE EXCEPTION '이행과 취소의 종결 시각은 주문한 때보다 하루 넘게 이를 수 없음' USING ERRCODE='23514'; END IF;
   IF NEW.to_state='발송처리완료' THEN RETURN NULL; END IF;
  END IF;
  -- 판매처의 취소는 원 이행과 견준다. 교환 재발송이 도는 중이어도 같다.
@@ -881,11 +881,17 @@ DECLARE s uuid:=NEW.seller_id; t text:=''; leaves boolean:=false; ending boolean
    IF '공급사불가' IN (began,reached) THEN RAISE EXCEPTION '품절로 답한 주문의 취소는 출고 중지를 묻지 않음' USING ERRCODE='23514'; END IF;
    RAISE EXCEPTION '송장을 받은 주문의 취소는 출고 중지를 묻지 않음' USING ERRCODE='23514'; END IF;
   IF answers THEN RETURN NULL; END IF;
+  -- 보내는 중이어도 같다. 보낸 것이 확인되면 이행이 발주전송됨이 된 뒤에 묻는다(TRN-CAN-46). 보내기의 결과를 기다리는 동안은 so_send_result_guard가 먼저 막는다.
   IF (shipping.state IN ('신규','매칭필요','발주대기','발주보류')) IS NOT FALSE THEN
-  -- 전송중처럼 이미 나갔을 수 있는 차수는 전과 같이 받는다. 보내는 중에는 저장만 한다는 답(R379, TRN-CAN-46)은 T277-256이 넣는다(DB.md §29.13).
-  SELECT a.batch_id INTO batch FROM public.po_assignments a WHERE a.seller_id=s AND a.order_item_id=item AND a.fulfillment_id=shipping.id;
-  IF batch IS NULL OR NOT public.so_batch_maybe_sent(s,batch,item,'infinity') THEN RAISE EXCEPTION '발주를 보내기 전에는 출고 중지를 확인하지 않음' USING ERRCODE='23514'; END IF;
-  END IF;
+   IF public.so_handoff_unanswered(s,item) THEN RAISE EXCEPTION '받은 파일을 전했는지 답하기 전에는 취소를 진행할 수 없음' USING ERRCODE='23514'; END IF;
+   RAISE EXCEPTION '발주를 보내기 전에는 출고 중지를 확인하지 않음' USING ERRCODE='23514'; END IF;
+ ELSIF t IN ('TRN-CAN-01','TRN-CAN-02') THEN
+  -- 발주를 보내기 전의 길이다. 이력이 아니라 이행의 지금 상태를 본다. 대체 공급처를 정해 발주대기로 돌아온 주문은 지난다.
+  -- 살아 있는 이행이 없으면 마지막에 끝난 이행을 본다. 발송으로 끝난 주문은 ended_at이 차도 보낸 주문이다. 재발송만 이행중단으로 끝난 주문은 지금처럼 지난다(T277-253이 정한다).
+  -- 원 이행을 이 transaction에서 끝냈으면 그 직전 상태가 지금 상태다.
+  SELECT * INTO shipping FROM public.fulfillment_runs r WHERE r.seller_id=s AND r.order_item_id=item ORDER BY r.ended_at DESC NULLS FIRST,r.created_at DESC,r.id LIMIT 1;
+  reached:=CASE WHEN shipping.id=f.id AND stop.id IS NOT NULL THEN stop.from_state WHEN shipping.state='수취인가림' AND shipping.dispatched_confirmed_at IS NOT NULL THEN '발송처리완료' ELSE shipping.state END;
+  IF reached NOT IN ('신규','매칭필요','발주대기','발주보류','이행중단','수취인가림') THEN RAISE EXCEPTION '발주를 보낸 주문의 취소는 발주 전 취소로 처리할 수 없음' USING ERRCODE='23514'; END IF;
  ELSIF t='TRN-CAN-39' THEN
   IF (f.state='공급사불가') IS NOT TRUE THEN RAISE EXCEPTION '품절로 답한 주문만 바로 판매처 처리로 갈 수 있음' USING ERRCODE='23514'; END IF;
  ELSIF t='TRN-CAN-40' THEN
@@ -976,8 +982,9 @@ CREATE FUNCTION public.so_claim_round_guard() RETURNS trigger
     AS $$
 DECLARE before_state text; BEGIN
  IF TG_OP='UPDATE' THEN RAISE EXCEPTION '클레임의 판매처 번호·상품주문·종류·회차 변경 금지' USING ERRCODE='23514'; END IF;
- -- 이름이 앞서 먼저 도는 aa_claim_retention_lock의 상품주문 행 잠금(FOR UPDATE)에 기댄다. 앞 회차를 닫는 쪽도 같은 행을 잠가야 끝나므로, 여기서 읽은 상태는 commit까지 바뀌지 않는다.
+ -- 상품주문 행을 직접 잠근 뒤에 읽는다. 앞 회차를 닫는 쪽도 같은 행을 잠가야 끝나므로, 여기서 읽은 상태는 commit까지 바뀌지 않는다. 먼저 도는 trigger의 이름 순서에 기대지 않는다.
  -- 앞 회차 줄은 잠그지 않는다. 닫는 UPDATE는 클레임 줄을 먼저 잡고 상품주문을 기다리므로 서로 기다리게 된다(40P01).
+ PERFORM 1 FROM public.order_items i WHERE i.seller_id=NEW.seller_id AND i.id=NEW.order_item_id FOR UPDATE;
  SELECT c.cancel_state INTO before_state FROM public.claims c WHERE c.seller_id=NEW.seller_id AND c.sales_source_id=NEW.sales_source_id AND c.external_claim_key=NEW.external_claim_key
   AND c.order_item_id=NEW.order_item_id AND c.kind=NEW.kind AND c.claim_round=NEW.claim_round-1;
  IF before_state IS NULL OR before_state NOT IN ('고객철회됨','취소거부됨') THEN RAISE EXCEPTION '같은 번호의 새 취소는 바로 앞 회차가 철회나 거부로 끝났을 때만 가능' USING ERRCODE='23514'; END IF;
@@ -2181,6 +2188,19 @@ CREATE FUNCTION public.so_handoff_removed_by_cancel(p_seller uuid, p_batch uuid,
   JOIN public.claims c ON c.seller_id=l.seller_id AND c.order_item_id=l.order_item_id AND c.kind='cancel'
   JOIN public.state_events k ON k.seller_id=c.seller_id AND k.claim_id=c.id AND k.transition_id IN ('TRN-CAN-01','TRN-CAN-02') AND k.transaction_id=o.transaction_id
   WHERE l.seller_id=p_seller AND l.batch_id=p_batch AND l.order_item_id=p_item AND o.occurred_at>p_after AND (p_transaction IS NULL OR o.transaction_id=p_transaction))
+$$;
+
+
+--
+-- Name: so_handoff_unanswered(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_handoff_unanswered(p_seller uuid, p_item uuid) RETURNS boolean
+    LANGUAGE sql STABLE
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+ SELECT EXISTS(SELECT 1 FROM public.asset_order_items m JOIN public.batch_handoff_files h ON h.seller_id=m.seller_id AND h.asset_id=m.asset_id AND h.superseded_at IS NULL
+  JOIN public.purchase_orders p ON p.seller_id=h.seller_id AND p.id=h.batch_id AND p.delivered_at IS NULL WHERE m.seller_id=p_seller AND m.order_item_id=p_item)
 $$;
 
 
@@ -4769,6 +4789,105 @@ BEGIN
   IF NOT EXISTS(SELECT 1 FROM users WHERE id=NEW.owner_user_id AND signup_completed_at IS NOT NULL) THEN
     RAISE EXCEPTION '판매자 생성과 가입 완료는 같은 transaction 필요' USING ERRCODE='23514'; END IF;
   RETURN NULL;
+END $$;
+
+
+--
+-- Name: so_send_result_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_send_result_guard() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE s uuid:=NEW.seller_id; item uuid:=NEW.order_item_id; line uuid; was text; BEGIN
+ IF TG_TABLE_NAME='po_lines' THEN line:=NEW.id; ELSIF TG_TABLE_NAME='po_assignments' THEN line:=OLD.line_id; ELSIF TG_TABLE_NAME='fulfillment_runs' THEN was:=OLD.state; END IF;
+ -- 상품주문, 차수(UUID 순) 차례로 직접 잠근 뒤에 읽는다. 다른 trigger가 먼저 잠갔는지에 기대지 않는다. 보내기를 시작하거나 결과를 적는 쪽은 차수 행을 고치므로 여기서 기다린다.
+ -- 차수는 이 주문의 판 trigger(z_mutation_)가 잠그는 것과 같은 것을 같은 차례로 잠근다.
+ PERFORM 1 FROM public.order_items i WHERE i.seller_id=s AND i.id=item FOR UPDATE;
+ PERFORM 1 FROM public.purchase_orders p WHERE p.seller_id=s AND p.id=ANY(ARRAY(SELECT l.batch_id FROM public.po_lines l WHERE l.seller_id=s AND l.order_item_id=item UNION SELECT x.batch_id FROM public.po_exclusions x WHERE x.seller_id=s AND x.order_item_id=item)) ORDER BY p.id FOR UPDATE;
+ IF line IS NOT NULL THEN
+  -- 끝난 줄의 배정은 옮겨도 된다. 줄을 끝낼 때 이미 봤다.
+  IF TG_TABLE_NAME='po_assignments' AND EXISTS(SELECT 1 FROM public.po_lines l WHERE l.seller_id=s AND l.id=line AND l.ended_at IS NOT NULL) THEN RETURN NULL; END IF;
+  IF public.so_send_result_open(s,line) THEN RAISE EXCEPTION '보내기의 결과가 나오기 전에는 발주서에서 뺄 수 없음' USING ERRCODE='23514'; END IF;
+  RETURN NULL; END IF;
+ -- 취소는 상품주문의 모든 이행을 본다. 교환 재발송을 보내는 중에 온 취소도 결과를 기다린다. 보류는 그 이행만 본다.
+ IF EXISTS(SELECT 1 FROM public.po_lines l WHERE l.seller_id=s AND l.order_item_id=item AND l.ended_at IS NULL AND (TG_TABLE_NAME='claims' OR l.fulfillment_id=NEW.id) AND public.so_send_result_open(s,l.id,was)) THEN
+  -- 받은 파일을 전했는지도 답하지 않았으면 그 물음이 먼저다(§23.5). 거부는 같고 글만 다르다.
+  IF public.so_handoff_unanswered(s,item) THEN RAISE EXCEPTION '받은 파일을 전했는지 답하기 전에는 취소를 진행할 수 없음' USING ERRCODE='23514'; END IF;
+  IF TG_TABLE_NAME='claims' THEN RAISE EXCEPTION '보내기의 결과가 나오기 전에는 취소를 진행할 수 없음' USING ERRCODE='23514'; END IF;
+  RAISE EXCEPTION '보내기의 결과가 나오기 전에는 발주를 보류할 수 없음' USING ERRCODE='23514'; END IF;
+ RETURN NULL;
+END $$;
+
+
+--
+-- Name: so_send_result_open(uuid, uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_send_result_open(p_seller uuid, p_line uuid, p_run_state text DEFAULT NULL::text) RETURNS boolean
+    LANGUAGE plpgsql STABLE
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE l public.po_lines; p public.purchase_orders; run_state text; last_state text; sending boolean; unsure boolean:=false; flying constant text[]:=ARRAY['전송중','사람확인대기','판매자발송대기','방확인대기']; BEGIN
+ SELECT * INTO l FROM public.po_lines x WHERE x.seller_id=p_seller AND x.id=p_line;
+ SELECT * INTO p FROM public.purchase_orders x WHERE x.seller_id=p_seller AND x.id=l.batch_id;
+ -- 자체 출고는 보내는 중이 없다. 확정하기 전의 차수는 아직 나가지 않았다.
+ IF p.id IS NULL OR p.channel_snapshot='self' OR p.state IN ('차수열림','전송전확인','검토대기') THEN RETURN false; END IF;
+ -- p_run_state는 이행을 고친 뒤에 부르는 쪽이 주는 고치기 전의 상태다. 없으면 지금 상태를 읽는다.
+ SELECT coalesce(p_run_state,f.state) INTO run_state FROM public.fulfillment_runs f WHERE f.seller_id=p_seller AND f.id=l.fulfillment_id;
+ IF run_state IN ('이행중단','발송처리완료','수취인가림') THEN RETURN false; END IF;
+ -- 차수의 상태만 바꾸고 사건을 아직 쓰지 않았으면 결과의 까닭을 모른다. 그동안은 앞의 상태로 본다.
+ SELECT e.to_state INTO last_state FROM public.state_events e WHERE e.seller_id=p_seller AND e.batch_id=p.id ORDER BY e.aggregate_version DESC LIMIT 1;
+ sending:=p.state=ANY(flying) OR p.state IN ('전달실패','취소됨') AND coalesce(last_state=ANY(flying),false);
+ -- 받지 못한 것이 확실한 실패는 마지막 TRN-PO-07의 까닭 셋이다(§27.6.1).
+ IF NOT sending AND p.state IN ('전달실패','취소됨') THEN
+  unsure:=coalesce((SELECT (k.transition_id='TRN-PO-07' AND k.reason_code IN ('manual_handoff','post_failed','link_inactive')) IS NOT TRUE FROM public.state_events k
+   WHERE k.seller_id=p_seller AND k.batch_id=p.id AND k.to_state='전달실패' AND k.from_state<>'전달실패' ORDER BY k.aggregate_version DESC LIMIT 1),p.state='전달실패'); END IF;
+ IF run_state='발주대기' THEN
+  -- 받은 차수인데 발주전송됨이 되지 않은 주문도 결과가 이행에 적히기 전이다.
+  IF NOT (sending OR unsure OR p.delivered_at IS NOT NULL OR p.state NOT IN ('전달실패','취소됨')) THEN RETURN false; END IF;
+ ELSIF run_state IN ('신규','매칭필요','발주보류') THEN
+  -- 이 판부터 이런 줄을 실은 채 보내기를 시작하지 못한다. 전에 저장된 줄은 결과가 나온 뒤에 끝낼 수 있게 둔다.
+  IF NOT sending THEN RETURN false; END IF;
+ -- 이미 보낸 주문은 다시 보내는 중이어도 앞의 전달이 유효하다. 한 번도 전달되지 않았으면 이행의 상태만 앞서 적힌 것이다.
+ ELSIF NOT (sending OR unsure) OR p.delivered_at IS NOT NULL OR EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=p_seller AND e.batch_id=p.id AND e.to_state='전달됨') THEN RETURN false; END IF;
+ -- 품절로 돌아온 주문(TRN-ORD-18)의 옛 줄은 결과가 정해졌다. 대체 공급처의 줄은 아니다(so_run_left_sent와 같은 조건).
+ IF EXISTS(SELECT 1 FROM public.state_events e JOIN public.state_events b ON b.seller_id=e.seller_id AND b.fulfillment_id=e.fulfillment_id AND b.aggregate_version<e.aggregate_version AND b.transaction_id<>e.transaction_id
+   WHERE e.seller_id=p_seller AND e.fulfillment_id=l.fulfillment_id AND e.transition_id='TRN-ORD-18' AND b.recorded_at>l.created_at) THEN RETURN false; END IF;
+ -- 전송 직전 재확인에서 뺀 줄은 그 차수로 나가지 않는다.
+ RETURN NOT public.so_line_left_out(p_seller,l.id);
+END $$;
+
+
+--
+-- Name: so_send_start_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_send_start_guard() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE going uuid[]; fixed boolean; bad record; BEGIN
+ -- 이 문장이 차수 행을 이미 잠갔다. 상품주문까지 직접 잠근 뒤에 이행을 읽는다. 보류하는 쪽은 상품주문 행을 잡아야 끝난다.
+ PERFORM 1 FROM public.order_items i WHERE i.seller_id=NEW.seller_id AND i.id IN (SELECT l.order_item_id FROM public.po_lines l WHERE l.seller_id=NEW.seller_id AND l.batch_id=NEW.id) ORDER BY i.id FOR UPDATE;
+ -- 재확인에서 제외된 줄은 보내는 목록에 없다. 목록은 한 번만 읽는다.
+ going:=public.so_handoff_open_items(NEW.seller_id,NEW.id);
+ -- 제외가 이미 늦었을 수 있는 차수인가: 보내기를 시작한 적이 있거나, 양식 고정본으로 확정해 보낼 주문이 정해졌다. 그 밖의 첫 보내기의 제외는 보내기와 한 transaction에 적어도 된다.
+ fixed:=NEW.template_snapshot_id IS NOT NULL OR EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=NEW.seller_id AND e.batch_id=NEW.id AND e.to_state='전송중');
+ -- 이 줄이 생긴 뒤에 발주전송됨이 된 주문은 이미 이 발주서로 나갔다. 다른 발주서로 나갔던 것은 줄이 생기기 전이다.
+ SELECT x.item,x.why INTO bad FROM (SELECT l.order_item_id item,CASE
+   WHEN fixed AND EXISTS(SELECT 1 FROM public.po_exclusions x WHERE x.seller_id=l.seller_id AND x.line_id=l.id AND (x.override_by IS NULL OR x.reason='양식 필수 칸 비어 있음')) AND NOT public.so_line_left_out(l.seller_id,l.id) AND NOT sent.yes THEN '제외'
+   WHEN l.order_item_id<>ALL(going) THEN NULL
+   WHEN f.state IN ('신규','매칭필요','발주보류') THEN '보류'
+   WHEN (f.state='이행중단' OR f.state='수취인가림' AND f.stopped_at IS NOT NULL) AND NOT sent.yes THEN '중단' END why
+  FROM public.po_lines l JOIN public.fulfillment_runs f ON f.seller_id=l.seller_id AND f.id=l.fulfillment_id
+  CROSS JOIN LATERAL (SELECT EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=l.seller_id AND e.fulfillment_id=l.fulfillment_id AND e.to_state='발주전송됨' AND e.recorded_at>l.created_at) yes) sent
+  WHERE l.seller_id=NEW.seller_id AND l.batch_id=NEW.id AND l.ended_at IS NULL) x WHERE x.why IS NOT NULL ORDER BY x.item LIMIT 1;
+ IF bad.why='제외' THEN RAISE EXCEPTION '제외한 주문의 줄을 끝내기 전에는 발주서를 보낼 수 없음' USING ERRCODE='23514',DETAIL='order_item_id='||bad.item;
+ ELSIF bad.why='중단' THEN RAISE EXCEPTION '보내지 않고 이행이 중단된 주문이 남은 발주서는 보낼 수 없음' USING ERRCODE='23514',DETAIL='order_item_id='||bad.item;
+ ELSIF bad.why='보류' THEN RAISE EXCEPTION '보류됐거나 연결되지 않은 주문이 남은 발주서는 보낼 수 없음' USING ERRCODE='23514',DETAIL='order_item_id='||bad.item; END IF;
+ RETURN NULL;
 END $$;
 
 
@@ -16575,6 +16694,41 @@ CREATE TRIGGER zz_recipient_retention BEFORE INSERT OR UPDATE ON public.order_re
 
 
 --
+-- Name: claims zz_send_result; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER zz_send_result AFTER UPDATE ON public.claims FOR EACH ROW WHEN (((old.cancel_state = '감지됨'::text) AND (new.cancel_state <> ALL (ARRAY['감지됨'::text, '고객철회됨'::text, '취소거부됨'::text])))) EXECUTE FUNCTION public.so_send_result_guard();
+
+
+--
+-- Name: fulfillment_runs zz_send_result; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER zz_send_result AFTER UPDATE ON public.fulfillment_runs FOR EACH ROW WHEN (((old.state = '발주대기'::text) AND (new.state = '발주보류'::text))) EXECUTE FUNCTION public.so_send_result_guard();
+
+
+--
+-- Name: po_assignments zz_send_result; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER zz_send_result AFTER UPDATE ON public.po_assignments FOR EACH ROW WHEN (((old.line_id IS DISTINCT FROM new.line_id) OR (old.batch_id IS DISTINCT FROM new.batch_id))) EXECUTE FUNCTION public.so_send_result_guard();
+
+
+--
+-- Name: po_lines zz_send_result; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER zz_send_result AFTER UPDATE ON public.po_lines FOR EACH ROW WHEN (((old.ended_at IS NULL) AND (new.ended_at IS NOT NULL))) EXECUTE FUNCTION public.so_send_result_guard();
+
+
+--
+-- Name: purchase_orders zz_send_start; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER zz_send_start AFTER UPDATE ON public.purchase_orders FOR EACH ROW WHEN (((new.state = '전송중'::text) AND (old.state <> ALL (ARRAY['전송중'::text, '사람확인대기'::text])))) EXECUTE FUNCTION public.so_send_start_guard();
+
+
+--
 -- Name: asset_intakes asset_intakes_seller_id_asset_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -22488,4 +22642,6 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261226010000'),
     ('20261226020000'),
     ('20261226020100'),
-    ('20261226020200');
+    ('20261226020200'),
+    ('20261227020000'),
+    ('20261227020100');

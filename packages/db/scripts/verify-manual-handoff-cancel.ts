@@ -7,7 +7,8 @@ import { templateContext } from "./supplier-template-test.ts";
 
 // T277-157 묻는 중, 다시 보내기, 보내는 중의 취소, 취소로 끝나는 차수, 취소 거부 확정(DB.md §23.3·§23.5). 격리 PG17 전용.
 const t = await h.bench("handoffcancel"), { root, app, make, run, deny, state, count, ok } = t;
-const by = "so_handoff_event_guard", unanswered = { by, message: "답하기 전에는 취소를 진행할 수 없음" }, resend = { by, message: "답하기 전에는 다시 보낼 수 없음" };
+// 글은 같고 거부하는 함수가 셋이다. 아직 보내지 않은 주문의 묻기는 so_cancel_fulfillment_guard가, 다시 보내는 중의 저장은 so_send_result_guard가 쓰는 순간에 먼저 거부한다(DB.md §31).
+const by = "so_handoff_event_guard", unanswered = { by, message: "답하기 전에는 취소를 진행할 수 없음" }, unasked = { ...unanswered, by: "so_cancel_fulfillment_guard" }, waiting = { ...unanswered, by: "so_send_result_guard" }, resend = { by, message: "답하기 전에는 다시 보낼 수 없음" };
 const go = (x: h.Batch, ...names: [string, string, Parameters<typeof h.move>[4]?][]) => run(x, async db => { for (const [name, key, more] of names) await h.move(db, x.seller, name, key, more); });
 const asked = async (n = 2, o?: Parameters<typeof make>[1]) => { const x = await make(n, o); await run(x, db => h.download(db, x)); const c = await run(x, db => h.detect(db, x, x.items[0]!.item)); return { x, c, run0: x.items[0]!.run, item: x.items[0]!.item }; };
 const closed = async (db: pg.Client, x: h.Batch, name: string, key: string, event: h.Row = {}) => { const at = await h.now(db); await h.move(db, x.seller, name, key, { at, set: { closed_at: at }, event }); };
@@ -15,12 +16,12 @@ const cancelState = async (key: string) => (await h.one(root, "SELECT cancel_sta
 try {
   // MC01 묻는 중에는 취소도 다시 보내기도 막힌다
   { const { x, c, run0 } = await asked(); assert.equal(await h.asking(root, x), 1); assert.equal(await cancelState(c), "감지됨");
-    for (const name of ["CAN-02", "CAN-03", "CAN-20", "CAN-23"]) await deny(`답 없이 ${name}`, x, unanswered, db => h.move(db, x.seller, name, c));
+    for (const name of ["CAN-02", "CAN-03", "CAN-20", "CAN-23"]) await deny(`답 없이 ${name}`, x, name === "CAN-02" ? unanswered : unasked, db => h.move(db, x.seller, name, c));
     await deny("답 없이 ORD-05·CAN-01·ORD-07", x, unanswered, async db => h.drop(db, x, { ...(await h.waiting(db, x))[0]!, raw: "취소완료" })); await deny("답 없이 ORD-05", x, unanswered, db => h.move(db, x.seller, "ORD-05", run0)); await deny("받은 파일에 든 다른 주문의 ORD-05", x, unanswered, db => h.move(db, x.seller, "ORD-05", x.items[1]!.run));
     await deny("묻는 중 다시 보내기", x, resend, db => h.move(db, x.seller, "PO-08", x.batch));
     await deny("취소를 무시한 전달함", x, { by, message: "출고 중지 요청 필요" }, db => h.mark(db, x, { follow: false }));
     // 한 transaction의 뒤 단계가 조건을 지워도 앞의 상태로 본다.
-    await deny("PO-08과 취소 진행을 함께", x, { by }, async db => { await h.move(db, x.seller, "PO-08", x.batch); await h.drop(db, x, (await h.waiting(db, x))[0]!); });
+    await deny("PO-08과 취소 진행을 함께", x, waiting, async db => { await h.move(db, x.seller, "PO-08", x.batch); await h.drop(db, x, (await h.waiting(db, x))[0]!); });
     await deny("PO-08, 보내기 성공, 취소 진행을 함께", x, resend, async db => { const w = (await h.waiting(db, x))[0]!; await h.move(db, x.seller, "PO-08", x.batch); await h.delivered(db, x); await h.move(db, x.seller, "ORD-12", run0); await h.move(db, x.seller, "CAN-03", w.id); });
     await deny("전달함 없이 ORD-08과 CAN-23", x, unanswered, async db => { await h.move(db, x.seller, "ORD-08", run0); await h.move(db, x.seller, "ORD-12", run0); await h.move(db, x.seller, "CAN-23", c); });
     await deny("ORD-05 뒤 이행을 되돌리고 CAN-02", x, unanswered, async db => { await h.move(db, x.seller, "ORD-05", run0); await h.move(db, x.seller, "CAN-02", c); await h.move(db, x.seller, "ORD-06", run0); });
@@ -48,11 +49,14 @@ try {
   // MC03 다시 보내는 중에 감지된 취소
   const sending = async (raw = "취소요청") => { const x = await make(3); await run(x, db => h.download(db, x)); await go(x, ["PO-08", x.batch]); const c = await run(x, db => h.detect(db, x, x.items[0]!.item, raw)); assert.equal(await cancelState(c), "감지됨"); return { x, c, run0: x.items[0]!.run }; };
   { const { x, c, run0 } = await sending(); assert.equal(await h.asking(root, x), 0, "전송중에는 물음을 보이지 않음"); assert.equal((await h.waiting(root, x)).length, 1);
-    await deny("전송중 ORD-05", x, unanswered, db => h.move(db, x.seller, "ORD-05", run0)); await deny("전송중 CAN-02", x, unanswered, db => h.move(db, x.seller, "CAN-02", c)); await deny("전송중 ORD-05·CAN-01·ORD-07", x, unanswered, async db => h.drop(db, x, { ...(await h.waiting(db, x))[0]!, raw: "취소완료" })); await deny("전송중 ORD-05와 CAN-02", x, unanswered, async db => h.drop(db, x, (await h.waiting(db, x))[0]!));
+    await deny("전송중 ORD-05", x, waiting, db => h.move(db, x.seller, "ORD-05", run0)); await deny("전송중 CAN-02", x, waiting, db => h.move(db, x.seller, "CAN-02", c)); await deny("전송중 ORD-05·CAN-01·ORD-07", x, waiting, async db => h.drop(db, x, { ...(await h.waiting(db, x))[0]!, raw: "취소완료" })); await deny("전송중 ORD-05와 CAN-02", x, waiting, async db => h.drop(db, x, (await h.waiting(db, x))[0]!));
     const other = await run(x, db => h.detect(db, x, x.items[1]!.item)), third = await run(x, db => h.detect(db, x, x.items[2]!.item)); await run(x, db => closed(db, x, "CAN-17", other)); await run(x, db => closed(db, x, "CAN-32", third)); assert.equal(await cancelState(other), "고객철회됨");
     await run(x, async db => { await h.delivered(db, x); await h.move(db, x.seller, "ORD-12", run0); await h.move(db, x.seller, "CAN-03", c); }); assert.equal(await cancelState(c), "출고확인중"); }
   { const { x, c, run0 } = await sending("취소완료"); await run(x, db => h.delivered(db, x)); await run(x, async db => { await h.move(db, x.seller, "ORD-12", run0); await h.move(db, x.seller, "CAN-20", c); }); assert.equal(await cancelState(c), "출고확인중", "성공 뒤 다음 transaction"); }
-  { const { x } = await sending(); await run(x, db => h.fail(db, x, "post_failed")); assert.equal(await h.asking(root, x), 1); await deny("실패 뒤 다시 보내기", x, resend, db => h.move(db, x.seller, "PO-08", x.batch)); assert.equal(await run(x, db => h.notYet(db, x)), 2); }
+  { const { x, c, run0 } = await sending(); await run(x, db => h.fail(db, x, "post_failed")); assert.equal(await h.asking(root, x), 1);
+    // 확실한 실패여도 받은 파일을 전했는지가 먼저다. 보류와 발주 전 취소는 전부터 있던 검사가, 묻기는 so_cancel_fulfillment_guard가 같은 글로 거부한다.
+    await deny("확실한 실패 뒤 ORD-05", x, unanswered, db => h.move(db, x.seller, "ORD-05", run0)); await deny("확실한 실패 뒤 CAN-02", x, unanswered, db => h.move(db, x.seller, "CAN-02", c)); await deny("확실한 실패 뒤 CAN-03", x, unasked, db => h.move(db, x.seller, "CAN-03", c)); await deny("확실한 실패 뒤 ORD-05와 CAN-02", x, unanswered, async db => h.drop(db, x, (await h.waiting(db, x))[0]!));
+    await deny("실패 뒤 다시 보내기", x, resend, db => h.move(db, x.seller, "PO-08", x.batch)); assert.equal(await run(x, db => h.notYet(db, x)), 2); }
   ok("MC03 전송중에 감지된 취소는 감지됨에 남고 ORD-05·CAN-01·CAN-02 거부, 철회와 거부 확정은 통과. 성공 뒤 CAN-03·CAN-20, 실패 뒤 묻는 중");
 
   // MC04 전달함 전에 온 반품·교환은 저장만 한다
