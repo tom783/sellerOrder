@@ -504,7 +504,7 @@ export interface components {
         Dashboard: {
             connections: components["schemas"]["Connection"][];
             preparation: components["schemas"]["Preparation"];
-            /** @description 홈 세 수량과 모든 화면의 홈 배지가 함께 쓰는 seller 전체 집계. 신규 공급자는 필수로 투영한다. 구 응답 생략은 미지원이며 배열 길이/0으로 대체하지 않는다. */
+            /** @description 예외 ID로 세는 seller 전체 집계. 메뉴의 홈 수와 홈 요약 띠는 이 값이 아니라 getHomeSummary를 쓴다. 신규 공급자는 필수로 투영한다. 구 응답 생략은 미지원이며 배열 길이/0으로 대체하지 않는다. */
             counts?: components["schemas"]["DashboardCounts"];
             openBatches: components["schemas"]["Batch"][];
             exceptionGroups: {
@@ -573,7 +573,7 @@ export interface components {
         };
         /** @description 표시용 최대100개 배열과 독립인 전체 집계. 같은 응답 평가snapshot에서 비중복 할 일 집합을 만든다. exceptionGroups의 기존 count/urgentCount 의미는 보존하며 otherTodos를 그 합으로 추정하지 않는다. 날짜·범위별 수집 미확인을 0으로 숨기지 않고 connections의 상태·마지막 수집도 함께 반환한다. */
         DashboardCounts: {
-            /** @description 먼저 확인할 일 전체 수. seller의 미해소·현재 행동 필요 긴급/immediate 예외 ID를 중복 없이 센다. affectedCount/주문 수/urgentItems.length가 아니다. 모든 화면 홈 배지와 홈이 이 값을 공유한다. */
+            /** @description 먼저 확인할 일 전체 수. seller의 미해소·현재 행동 필요 긴급/immediate 예외 ID를 중복 없이 센다. affectedCount/주문 수/urgentItems.length가 아니다. 읽을 때 판정하는 보낼 발주(예외로 저장하지 않는 것)는 넣지 않아 getHomeSummary의 urgent와 다를 수 있다. 메뉴의 홈 수와 홈 요약 띠는 getHomeSummary의 urgent를 쓴다. */
             urgent: components["schemas"]["CountObservation"];
             todayDispatch: components["schemas"]["TodayDispatchCounts"];
             /** @description 종류별 할 일 전체 수. seller의 현재 행동 필요 예외 중 urgent 집합을 ID로 뺀 나머지. 해소/종결·단순 클레임 진행 상황은 제외한다. 제외 주문은 실제 미해소 할 일일 때만 해당 집합에 세고 주문마다 임의 할 일을 만들지 않는다. */

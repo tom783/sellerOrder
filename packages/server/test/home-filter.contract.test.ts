@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import type { components, operations } from "../../../apps/web/app/_shell/api.generated.ts";
 import { errorStatus } from "@sellerorder/contracts";
 import { allProducts, connectionSummary, date, dispatchFacts, dispatchPage, expectedProductIds, fact, mappingTarget, partialSummary, productPage, queries, remainingTasks, snapshot, summary, taskFacts, taskPage, urgentTasks, zeroSummary, type TaskFact } from "./fixtures/home-filter.ts";
+import { previousMenuCount } from "./fixtures/home-v2-projection.ts";
 import { asOf, known, legacyPage, uncollected } from "./fixtures/work-read.ts";
 import { claimReadDelayed, jobConfirmationTimedOut, orderCollectionDelayed, readScopeFacts, unscopedConnection } from "./fixtures/home-task-target-scope.ts";
 import { snapshotFailure, snapshotTimes } from "./fixtures/home-snapshot.ts";
@@ -373,6 +374,7 @@ describe("T277-85 기존 홈·상품 공개 계약 호환", () => {
         expect(value.description).toContain("전달 뒤 끝난 줄은 보낸 내역으로 포함한다");
         value.description = value.description.replace("확정 시 제외된 주문과 전달 전에 취소로 끝난 줄은 제외한다. 전달 뒤 끝난 줄은 보낸 내역으로 포함한다.", "po_exclusions의 주문은 제외한다.");
       }
+      if (entry.schema) previousMenuCount(entry.schema, value);
       expect(digest(value), entry.schema ?? entry.path).toBe(entry.sha256);
     }
   });

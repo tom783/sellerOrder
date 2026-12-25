@@ -17,6 +17,13 @@ export const homeV2Guards: Record<string, number> = { HomeTask: 34, HomeTaskRow:
 const schemas = ["HomeTaskBadgeKind", "HomeTaskDeadline", "HomeTaskClaim", "HomeTaskBadge", "HomeSalesChannel", "HomeTaskListing", "HomeTaskSupplier", "HomeTaskSupplierAnswer",
   "HomeTaskInspection", "HomeTaskDetail", "HomeNearestDeadline", "MarketplaceCheck"];
 
+/** 메뉴의 홈 수를 getHomeSummary에서 읽는다고 고친 설명 두 곳만 이전 문구로 되돌린다(T277-229). */
+export function previousMenuCount(name: string, schema: { properties: Record<string, { description: string }> }) {
+  const field = { Dashboard: schema.properties.counts, DashboardCounts: schema.properties.urgent }[name];
+  if (field) field.description = field.description
+    .replace("예외 ID로 세는 seller 전체 집계. 메뉴의 홈 수와 홈 요약 띠는 이 값이 아니라 getHomeSummary를 쓴다.", "홈 세 수량과 모든 화면의 홈 배지가 함께 쓰는 seller 전체 집계.")
+    .replace("읽을 때 판정하는 보낼 발주(예외로 저장하지 않는 것)는 넣지 않아 getHomeSummary의 urgent와 다를 수 있다. 메뉴의 홈 수와 홈 요약 띠는 getHomeSummary의 urgent를 쓴다.", "모든 화면 홈 배지와 홈이 이 값을 공유한다.");
+}
 /** T277-227의 추가분만 확인하고 뗀 계약. 나머지는 이전 기준과 계속 대조한다. 현재 모양은 home-v2.contract.test.ts가 검증한다. */
 export function withoutHomeV2(source: ReturnType<typeof parse>) {
   const api = structuredClone(source), all = api.components.schemas;
@@ -37,6 +44,8 @@ export function withoutHomeV2(source: ReturnType<typeof parse>) {
   deepStrictEqual(all.HomeTask.properties.relation.enum.pop(), "unlinked_claim");
   deepStrictEqual(all.HomeTaskRow.properties.kind.enum.splice(-2), ["supplier", "unlinked_claim"]);
   delete all.HomeTaskRow.properties.kind.description;
+  previousMenuCount("Dashboard", all.Dashboard);
+  previousMenuCount("DashboardCounts", all.DashboardCounts);
   all.HomeProductSalesRow.description = all.HomeProductSalesRow.description.replace(/오너가 확정한 홈 v2의 .*$/, "옵션 수/판매처 열 등 기획의 제안 표를 필수 화면으로 만들지 않는다.");
   api["x-home-product-sales-contract"].state = api["x-home-product-sales-contract"].state.replace("옵션 수와 판매처 열은 확정 홈 v2에 따라 선택 필드로 줌(T277-227).", "표현 방식은 기획의 제안 표를 필수 화면으로 승격하지 않음.");
   const retry = api.components.responses.Error429.headers["Retry-After"];

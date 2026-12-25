@@ -286,6 +286,12 @@ describe("요약과 판매 현황", () => {
     expect(schemas.HomeTaskCheckState.enum).toEqual(["checking", "failed", "complete"]);
     expect(guide).toContain("`taskCoverage=uncollected`");
   });
+  it("메뉴의 홈 수는 대시보드가 아니라 홈 요약에서 읽는다고 적는다", () => {
+    for (const text of [schemas.Dashboard.properties.counts.description, schemas.DashboardCounts.properties.urgent.description]) {
+      expect(text).toContain("메뉴의 홈 수와 홈 요약 띠는"); expect(text).toContain("getHomeSummary"); expect(text).not.toContain("모든 화면");
+    }
+    expect(guide).toContain("메뉴의 홈 수와 홈 요약 띠는 `counts.urgent`가 아니라 `getHomeSummary`의 `urgent`를 쓴다");
+  });
   it("판매 옵션 수와 판매처는 모름·없음·값을 가른다", () => {
     const row = salesPage().items[0]!;
     for (const value of [{ salesOptionCount: 2, salesChannels: channels }, { salesOptionCount: 0, salesChannels: [] }, { salesOptionCount: null, salesChannels: null }]) check("HomeProductSalesRow", { ...row, ...value });

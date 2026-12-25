@@ -2108,7 +2108,7 @@ R333에서 상품 전체 다음 발주는 보관되지 않은 모든 옵션(판�
 
 ### 홈 세 수량과 공통 홈 배지
 
-`Dashboard.counts`는 기존 홈 정책의 전체 집계 표현이다. `urgentItems`와 `openBatches`는 최대100개의 표시용 부분 배열이므로 길이/행 합으로 전체 수를 만들지 않는다. 홈과 셸의 홈 배지는 같은 `counts.urgent`를 소비한다. `from/to`는 revenue 표시만 바꾸고 아래 전체/오늘 범위는 바꾸지 않는다.
+`Dashboard.counts`는 기존 홈 정책의 전체 집계 표현이다. `urgentItems`와 `openBatches`는 최대100개의 표시용 부분 배열이므로 길이/행 합으로 전체 수를 만들지 않는다. 메뉴의 홈 수와 홈 요약 띠는 `counts.urgent`가 아니라 `getHomeSummary`의 `urgent`를 쓴다. 두 수가 같아야 하기 때문이다(SCR-01 "메뉴의 먼저 확인할 일 수"). `counts.urgent`는 열린 긴급 예외의 ID를 세고, 읽을 때 판정하는 보낼 발주(예외로 저장하지 않는 것)를 넣지 않는다. `getHomeSummary`의 `urgent`는 처리 줄을 세고 급한 보낼 발주를 넣으므로 두 값은 다를 수 있다. `from/to`는 revenue 표시만 바꾸고 아래 전체/오늘 범위는 바꾸지 않는다.
 
 | 필드 | 단위·포함 범위 |
 | --- | --- |
