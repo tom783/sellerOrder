@@ -138,6 +138,22 @@
     [
       "node",
       "scripts/verify-return-exchange.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-exchange-outcome.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-exchange-retention.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-exchange-beside.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-exchange-concurrency.ts"
     ]
   ],
   "c": [

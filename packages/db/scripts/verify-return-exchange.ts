@@ -111,5 +111,10 @@ try {
     await go(two, "송장", "ORD-10"); await no(`${k} 두 번째 재발송의 RET-07만`, play(two, "RET-07"), msg.r07, [claimOnly, left]); await yes(`${k} 두 번째 재발송의 정상 종료`, play(two, "RET-07", "ORD-45"));
   }
   process.stdout.write("통과 RX05 앞 재발송이 끝난 뒤의 새 교환: 끝나는 길 3개와 두 번째 재발송의 짝, 공급처 3종\n");
+  // RX06: 재발송하지 않는 이행중단의 시각을 수집 시각에서 얻었으면 그 교환을 끝낸 수집이 근거다(DB.md §26.3).
+  { const o = await reship("manual"); await go(o, "ORD-16", "RET-08"); const text = "취소 완료를 확인한 수집 시각 근거 필요", part = (seen: Date | null, end = "RET-25", when = at): Run => async c => { if (seen) await c.query("UPDATE claims SET observed_at=$2 WHERE id=$1", [o.swap, seen]); await b.move(c, a, o.swap, end, when); await b.move(c, a, o.run, "ORD-42", when, {}, { terminal_time_source: "collection_confirmation" }); };
+    for (const n of ["RET-05", "RET-09", "RET-25"]) await yes(`수집 시각으로 끝난 ${n}`, part(at, n)); const same: Change = ["so_stop_collection_basis", " AND c.observed_at=p_at", ""];
+    await no("그 시각에 읽지 않은 교환", part(late), text, [same]); await no("처음 본 시각이 다른 교환", part(null), text, [same]); await no("취소 완료를 확인한 시각은 근거가 아님", async c => { await b.collect(c, o.item, at, true); await part(null)(c); }, text, [same]); }
+  process.stdout.write("통과 RX06 수집 시각으로 끝난 재발송은 그 교환을 같은 시각에 읽은 수집만 근거\n");
   process.stdout.write(`통과 변이 ${killed()}종이 모두 드러남\n`);
 } finally { await e.close(); }
