@@ -33,7 +33,7 @@ export function supplierReply({ detail }: DetailTask, now: number): TaskRow {
 export function AlreadyShipped(props: TaskBodyProps) {
   const { task, now } = props, dispatched = task.detail?.marketplaceDispatched;
   return <>
-    <TaskReason urgent={task.urgent} icon="sales"><Sentences parts={["이미 보낸 주문이에요.", "판매처에서 취소를 거부하는 것을 권해요.", dispatched === false && "거부가 확인되면 송장을 이어서 올려요"]} /></TaskReason>
+    <TaskReason urgent={task.urgent} icon="sales"><Sentences parts={["이미 보낸 주문이에요.", ...(dispatched === false ? ["판매처에서 취소를 거부하는 것을 권해요.", "거부가 확인되면 송장을 이어서 올려요"] : ["판매처에서 취소를 거부하는 것을 권해요"])]} /></TaskReason>
     <TaskRows rows={[...firstRows(props), supplierReply(task, now), shipmentRow(task), (dispatched ? claimDueRow : cancelDueRow)("취소 처리 기한", task, now)]} />
   </>;
 }

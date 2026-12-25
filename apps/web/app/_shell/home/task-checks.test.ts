@@ -49,11 +49,12 @@ describe("확인할 일의 상세(T277-257)", () => {
     }
   });
   it("이미 출고됨은 판매처에서 발송 처리되지 않은 것이 확인됐을 때만 송장을 이어서 올린다고 하고, 발송 처리됐으면 발송 기한으로 채우지 않는다", () => {
-    const after = (marketplaceDispatched: boolean | null, patch = {}) => { const value = shown(read(checks.alreadyShipped, patch, { marketplaceDispatched })); return [value.reason.includes("이어서"), Object.entries(value.rows).at(-1)]; };
+    const after = (marketplaceDispatched: boolean | null, patch = {}) => { const value = shown(read(checks.alreadyShipped, patch, { marketplaceDispatched })); return [value.reason, Object.entries(value.rows).at(-1)]; };
+    const refuse = "이미 보낸 주문이에요. 판매처에서 취소를 거부하는 것을 권해요", upload = `${refuse}. 거부가 확인되면 송장을 이어서 올려요`;
     const cancel = ["취소 처리 기한", "오늘 17:30"], shipping = ["발송 기한", "12월 26일(토)"], none = ["송장", "예시택배 123456789035"];
-    expect([after(false), after(true), after(null)]).toEqual([[true, cancel], [false, cancel], [false, cancel]]);
-    expect([after(false, deadline("shipping")), after(true, deadline("shipping")), after(null, deadline("shipping"))]).toEqual([[true, shipping], [false, none], [false, shipping]]);
-    expect([after(null, { deadline: null }), after(true, { deadline: null })]).toEqual([[false, none], [false, none]]);
+    expect([after(false), after(true), after(null)]).toEqual([[upload, cancel], [refuse, cancel], [refuse, cancel]]);
+    expect([after(false, deadline("shipping")), after(true, deadline("shipping")), after(null, deadline("shipping"))]).toEqual([[upload, shipping], [refuse, none], [refuse, shipping]]);
+    expect([after(null, { deadline: null }), after(true, { deadline: null })]).toEqual([[refuse, none], [refuse, none]]);
   });
   it("공급처 답은 물은 적이 없으면 송장을 받은 때를 적고, 판매처에서 읽은 송장이나 직접 보낸 주문은 공급처가 답한 것으로 적지 않는다", () => {
     const { shipment } = read(checks.alreadyShipped).detail!, answer = { result: null, answeredAt: null, reasonCode: null, reasonText: null };

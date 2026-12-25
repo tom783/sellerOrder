@@ -24,7 +24,7 @@ const web = await startSmokeWeb(), browser = await chromium.launch();
 const observations = [], errors = [];
 try {
   await Promise.all(Array.from({ length: 6 }, async () => { for (let job; (job = jobs.shift());) {
-    const { name, width, height, scene: { open, path = "/?product=product-1", ...scene } } = job;
+    const { name, width, height, scene: { open, whole, path = "/?product=product-1", ...scene } } = job;
     const page = await browser.newPage({ viewport: { width, height } });
     page.on("pageerror", error => errors.push(`${name} ${width}: ${error}`));
     await attach(page, scene);
@@ -36,8 +36,8 @@ try {
     if (open) { await page.locator(open).first().click(); await page.waitForTimeout(300); await page.waitForLoadState("networkidle"); }
     await page.locator(".work-area").first().waitFor();
     observations.push({ name, width, height, ...await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, detailOverflow: (el => el && el.scrollWidth - el.clientWidth)(document.querySelector(".work-area")) })) });
-    // 좁은 폭에서는 상세가 목록 아래에 이어지므로 상세만 끝까지 찍고, 넓은 폭에서는 화면 그대로 찍는다.
-    if (width < 960) await page.locator(".work-area").screenshot({ path: join(output, `${name}-${width}.png`) });
+    // 좁은 폭에서는 상세가 목록 아래에 이어지므로 상세만 끝까지 찍고, 넓은 폭에서는 화면 그대로 찍는다. whole이면 좁아도 화면 그대로다.
+    if (width < 960 && !whole) await page.locator(".work-area").screenshot({ path: join(output, `${name}-${width}.png`) });
     else await page.screenshot({ path: join(output, `${name}-${width}.png`) });
     await page.close();
   } }));
