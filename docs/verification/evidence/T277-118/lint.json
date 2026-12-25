@@ -1,0 +1,174 @@
+{
+ "before": {
+  "home": {
+   "total": "검사: FAIL 33 · 경고 2 · 예외 2",
+   "lines": [
+    "[FAIL] F3 section.product-index>div.index-summary>button 13px@1440 · 13px@390 \"연결 필요 37개\" · 1절 글자 크기",
+    "[FAIL] F3 span#connection-summary-time 13px@1440 · 13px@390 \"· 기준\" · 1절 글자 크기",
+    "[FAIL] F3 span#connection-summary-time>time 13px@1440 · 13px@390 \"12. 15. 10:00\" · 1절 글자 크기",
+    "[FAIL] F3 section.product-index>div.index-summary>p 13px@1440 · 13px@390 \"정렬 30일 · 11. 1…\" · 1절 글자 크기",
+    "[FAIL] F3 section.product-index>div.index-summary>p 13px@1440 · 13px@390 \"표시 기간 · 11. 16…\" · 1절 글자 크기",
+    "[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 \"2개 옵션 · 할 일 1개\" ×2 · 1절 글자 크기",
+    "[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 \"표시 기간 판매 금액 정보…\" ×5 · 1절 글자 크기",
+    "[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 \"정렬 30일 120,000…\" · 1절 글자 크기",
+    "[FAIL] F3 a.product-index-row>span.product-flags>span.urgent 13px@1440 · 13px@390 \"긴급 1\" ×2 · 1절 글자 크기",
+    "[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 \"정렬 30일 110,000…\" · 1절 글자 크기",
+    "[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 \"2개 옵션\" ×3 · 1절 글자 크기",
+    "[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 \"정렬 30일 100,000…\" · 1절 글자 크기",
+    "[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 \"정렬 30일 90,000원…\" · 1절 글자 크기",
+    "[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 \"정렬 30일 80,000원…\" · 1절 글자 크기",
+    "[FAIL] F3 div.work-content>header.home-heading>p.as-of 13px@1440 \"응답 기준\" · 1절 글자 크기",
+    "[FAIL] F3 header.home-heading>p.as-of>time 13px@1440 \"12월 16일 23:59\" · 1절 글자 크기",
+    "[FAIL] F3 section.metric-header>button.metric-choice>span.metric-note 13px@1440 \"주문 63건\" · 1절 글자 크기",
+    "[FAIL] F3 section.metric-header>button.metric-choice>span.metric-note 13px@1440 \"기준\" · 1절 글자 크기",
+    "[FAIL] F3 button.metric-choice>span.metric-note>time 13px@1440 \"26. 12. 16. 오후…\" · 1절 글자 크기",
+    "[FAIL] F3 tr>td>small 13px@1440 \"미확인 1건 제외\" ×3 · 1절 글자 크기",
+    "[FAIL] F3 tr>td>small 13px@1440 \"공급가 모름 1건\" ×3 · 1절 글자 크기",
+    "[예외] F12 main#work-content 390에서 632px 넘침 · 원인 main#work-content +632px \"지금 할 일응답 기준 12월 …\", body>div.work-shell>section.product-index +48px \"제품검색연결 필요 37개 · …\", div.work-shell>section.product-index>d",
+    "[예외] F12 main#work-content 320에서 702px 넘침 · 원인 main#work-content +702px \"지금 할 일응답 기준 12월 …\", body>div.work-shell>section.product-index +118px \"제품검색연결 필요 37개 · …\", div.work-shell>section.product-index>",
+    "[경고] W5 button.metric-choice>span.metric-quantity>span.metric-value 히어로 아래 큰 숫자 4개 한 줄: 255 · 127 · 63 · 128 · 2절 히어로",
+    "[경고] W6 table>tbody>tr 1440×900 첫 화면 표 행 2개(6개 미만) · 2절 업무 화면"
+   ]
+  },
+  "home-product": {
+   "total": "검사: FAIL 27 · 경고 1 · 예외 2",
+   "lines": [
+    "[FAIL] F3 section.product-index>div.index-summary>button 13px@1440 · 13px@390 \"연결 필요 37개\" · 1절 글자 크기",
+    "[FAIL] F3 span#connection-summary-time 13px@1440 · 13px@390 \"· 기준\" · 1절 글자 크기",
+    "[FAIL] F3 span#connection-summary-time>time 13px@1440 · 13px@390 \"12. 15. 10:00\" · 1절 글자 크기",
+    "[FAIL] F3 section.product-index>div.index-summary>p 13px@1440 · 13px@390 \"정렬 30일 · 11. 1…\" · 1절 글자 크기",
+    "[FAIL] F3 section.product-index>div.index-summary>p 13px@1440 · 13px@390 \"표시 기간 · 11. 16…\" · 1절 글자 크기",
+    "[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 \"2개 옵션 · 할 일 1개\" ×2 · 1절 글자 크기",
+    "[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 \"표시 기간 판매 금액 정보…\" ×5 · 1절 글자 크기",
+    "[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 \"정렬 30일 120,000…\" · 1절 글자 크기",
+    "[FAIL] F3 a.product-index-row>span.product-flags>span.urgent 13px@1440 · 13px@390 \"긴급 1\" ×2 · 1절 글자 크기",
+    "[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 \"정렬 30일 110,000…\" · 1절 글자 크기",
+    "[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 \"2개 옵션\" ×3 · 1절 글자 크기",
+    "[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 \"정렬 30일 100,000…\" · 1절 글자 크기",
+    "[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 \"정렬 30일 90,000원…\" · 1절 글자 크기",
+    "[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 \"정렬 30일 80,000원…\" · 1절 글자 크기",
+    "[FAIL] F3 div.work-content>header.home-heading>p.as-of 13px@1440 \"응답 기준\" · 1절 글자 크기",
+    "[FAIL] F3 header.home-heading>p.as-of>time 13px@1440 \"12월 16일 23:59\" · 1절 글자 크기",
+    "[FAIL] F3 section.metric-header>button.metric-choice>span.metric-note 13px@1440 \"주문 63건\" · 1절 글자 크기",
+    "[FAIL] F3 section.metric-header>button.metric-choice>span.metric-note 13px@1440 \"기준\" · 1절 글자 크기",
+    "[FAIL] F3 button.metric-choice>span.metric-note>time 13px@1440 \"26. 12. 16. 오후…\" · 1절 글자 크기",
+    "[예외] F12 main#work-content 390에서 632px 넘침 · 원인 main#work-content +632px \"지금 할 일응답 기준 12월 …\", body>div.work-shell>section.product-index +48px \"제품검색연결 필요 37개 · …\", div.work-shell>section.product-index>d",
+    "[예외] F12 main#work-content 320에서 702px 넘침 · 원인 main#work-content +702px \"지금 할 일응답 기준 12월 …\", body>div.work-shell>section.product-index +118px \"제품검색연결 필요 37개 · …\", div.work-shell>section.product-index>",
+    "[경고] W6 document 표 행을 찾지 못함(tbody tr·role=row 없음) · 2절 업무 화면"
+   ]
+  },
+  "products": {
+   "total": "검사: FAIL 22 · 경고 1 · 예외 2",
+   "lines": [
+    "[FAIL] F3 section.product-index>div.index-summary>button 13px@1440 · 13px@390 \"연결 필요 37개\" · 1절 글자 크기",
+    "[FAIL] F3 span#connection-summary-time 13px@1440 · 13px@390 \"· 기준\" · 1절 글자 크기",
+    "[FAIL] F3 span#connection-summary-time>time 13px@1440 · 13px@390 \"12. 15. 10:00\" · 1절 글자 크기",
+    "[FAIL] F3 section.product-index>div.index-summary>p 13px@1440 · 13px@390 \"정렬 30일 · 11. 1…\" · 1절 글자 크기",
+    "[FAIL] F3 section.product-index>div.index-summary>p 13px@1440 · 13px@390 \"표시 기간 · 11. 16…\" · 1절 글자 크기",
+    "[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 \"2개 옵션 · 할 일 1개\" ×2 · 1절 글자 크기",
+    "[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 \"표시 기간 판매 금액 정보…\" ×5 · 1절 글자 크기",
+    "[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 \"정렬 30일 120,000…\" · 1절 글자 크기",
+    "[FAIL] F3 a.product-index-row>span.product-flags>span.urgent 13px@1440 · 13px@390 \"긴급 1\" ×2 · 1절 글자 크기",
+    "[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 \"정렬 30일 110,000…\" · 1절 글자 크기",
+    "[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 \"2개 옵션\" ×3 · 1절 글자 크기",
+    "[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 \"정렬 30일 100,000…\" · 1절 글자 크기",
+    "[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 \"정렬 30일 90,000원…\" · 1절 글자 크기",
+    "[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 \"정렬 30일 80,000원…\" · 1절 글자 크기",
+    "[예외] F12 main#work-content 390에서 632px 넘침 · 원인 main#work-content +632px \"제품 / 상품 목록상품 목록상…\", body>div.work-shell>section.product-index +48px \"제품검색연결 필요 37개 · …\", div.work-shell>section.product-index>d",
+    "[예외] F12 main#work-content 320에서 702px 넘침 · 원인 main#work-content +702px \"제품 / 상품 목록상품 목록상…\", body>div.work-shell>section.product-index +118px \"제품검색연결 필요 37개 · …\", div.work-shell>section.product-index>",
+    "[경고] W6 document 표 행을 찾지 못함(tbody tr·role=row 없음) · 2절 업무 화면"
+   ]
+  },
+  "product-detail": {
+   "total": "검사: FAIL 22 · 경고 1 · 예외 2",
+   "lines": [
+    "[FAIL] F3 section.product-index>div.index-summary>button 13px@1440 · 13px@390 \"연결 필요 37개\" · 1절 글자 크기",
+    "[FAIL] F3 span#connection-summary-time 13px@1440 · 13px@390 \"· 기준\" · 1절 글자 크기",
+    "[FAIL] F3 span#connection-summary-time>time 13px@1440 · 13px@390 \"12. 15. 10:00\" · 1절 글자 크기",
+    "[FAIL] F3 section.product-index>div.index-summary>p 13px@1440 · 13px@390 \"정렬 30일 · 11. 1…\" · 1절 글자 크기",
+    "[FAIL] F3 section.product-index>div.index-summary>p 13px@1440 · 13px@390 \"표시 기간 · 11. 16…\" · 1절 글자 크기",
+    "[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 \"2개 옵션 · 할 일 1개\" ×2 · 1절 글자 크기",
+    "[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 \"표시 기간 판매 금액 정보…\" ×5 · 1절 글자 크기",
+    "[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 \"정렬 30일 120,000…\" · 1절 글자 크기",
+    "[FAIL] F3 a.product-index-row>span.product-flags>span.urgent 13px@1440 · 13px@390 \"긴급 1\" ×2 · 1절 글자 크기",
+    "[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 \"정렬 30일 110,000…\" · 1절 글자 크기",
+    "[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 \"2개 옵션\" ×3 · 1절 글자 크기",
+    "[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 \"정렬 30일 100,000…\" · 1절 글자 크기",
+    "[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 \"정렬 30일 90,000원…\" · 1절 글자 크기",
+    "[FAIL] F3 a.product-index-row>span.product-text>span 13px@1440 · 13px@390 \"정렬 30일 80,000원…\" · 1절 글자 크기",
+    "[예외] F12 main#work-content 390에서 632px 넘침 · 원인 main#work-content +632px \"해남 꿀고구마2개 판매 옵션 …\", body>div.work-shell>section.product-index +48px \"제품검색연결 필요 37개 · …\", div.work-shell>section.product-index>d",
+    "[예외] F12 main#work-content 320에서 702px 넘침 · 원인 main#work-content +702px \"해남 꿀고구마2개 판매 옵션 …\", body>div.work-shell>section.product-index +118px \"제품검색연결 필요 37개 · …\", div.work-shell>section.product-index>",
+    "[경고] W6 document 표 행을 찾지 못함(tbody tr·role=row 없음) · 2절 업무 화면"
+   ]
+  },
+  "sales-orders": {
+   "total": "검사: FAIL 2 · 경고 1 · 예외 0",
+   "lines": [
+    "[FAIL] F12 main#work-content 390에서 632px 넘침 · 원인 main#work-content +632px \"판매 / 주문함주문함주문상품주…\" · 5절 2단계(가로 넘침)",
+    "[FAIL] F12 main#work-content 320에서 702px 넘침 · 원인 main#work-content +702px \"판매 / 주문함주문함주문상품주…\" · 5절 2단계(가로 넘침)",
+    "[경고] W6 table>tbody>tr 1440×900 첫 화면 표 행 2개(6개 미만) · 2절 업무 화면"
+   ]
+  },
+  "settings-connections": {
+   "total": "검사: FAIL 2 · 경고 1 · 예외 0",
+   "lines": [
+    "[FAIL] F12 main#work-content 390에서 632px 넘침 · 원인 main#work-content +632px \"설정 / 판매처 연결판매처 연…\" · 5절 2단계(가로 넘침)",
+    "[FAIL] F12 main#work-content 320에서 702px 넘침 · 원인 main#work-content +702px \"설정 / 판매처 연결판매처 연…\" · 5절 2단계(가로 넘침)",
+    "[경고] W6 document 표 행을 찾지 못함(tbody tr·role=row 없음) · 2절 업무 화면"
+   ]
+  }
+ },
+ "after": {
+  "home": {
+   "total": "검사: FAIL 0 · 경고 1 · 예외 2",
+   "lines": [
+    "[예외] F12 main#work-content 390에서 570px 넘침 · 원인 main#work-content +570px \"지금 할 일응답 기준 12월 …\", body>div.work-shell>section.product-index +208px \"제품검색연결 필요 37개 · …\", div.work-shell>section.product-index>",
+    "[예외] F12 main#work-content 320에서 640px 넘침 · 원인 main#work-content +640px \"지금 할 일응답 기준 12월 …\", body>div.work-shell>section.product-index +278px \"제품검색연결 필요 37개 · …\", div.work-shell>section.product-index>",
+    "[경고] W6 table>tbody>tr 1440×900 첫 화면 표 행 3개(6개 미만) · 2절 업무 화면"
+   ]
+  },
+  "home-product": {
+   "total": "검사: FAIL 0 · 경고 1 · 예외 2",
+   "lines": [
+    "[예외] F12 main#work-content 390에서 570px 넘침 · 원인 main#work-content +570px \"지금 할 일응답 기준 12월 …\", body>div.work-shell>section.product-index +208px \"제품검색연결 필요 37개 · …\", div.work-shell>section.product-index>",
+    "[예외] F12 main#work-content 320에서 640px 넘침 · 원인 main#work-content +640px \"지금 할 일응답 기준 12월 …\", body>div.work-shell>section.product-index +278px \"제품검색연결 필요 37개 · …\", div.work-shell>section.product-index>",
+    "[경고] W6 document 표 행을 찾지 못함(tbody tr·role=row 없음) · 2절 업무 화면"
+   ]
+  },
+  "products": {
+   "total": "검사: FAIL 0 · 경고 2 · 예외 2",
+   "lines": [
+    "[예외] F12 main#work-content 390에서 570px 넘침 · 원인 main#work-content +570px \"제품 / 상품 목록상품 목록상…\", body>div.work-shell>section.product-index +208px \"제품검색연결 필요 37개 · …\", div.work-shell>section.product-index>",
+    "[예외] F12 main#work-content 320에서 640px 넘침 · 원인 main#work-content +640px \"제품 / 상품 목록상품 목록상…\", body>div.work-shell>section.product-index +278px \"제품검색연결 필요 37개 · …\", div.work-shell>section.product-index>",
+    "[경고] W1 main#work-content>div.work-heading>p h1 위 14px 머리글 \"제품 / 상품 목록\" · 4절 가",
+    "[경고] W6 document 표 행을 찾지 못함(tbody tr·role=row 없음) · 2절 업무 화면"
+   ]
+  },
+  "product-detail": {
+   "total": "검사: FAIL 0 · 경고 1 · 예외 2",
+   "lines": [
+    "[예외] F12 main#work-content 390에서 570px 넘침 · 원인 main#work-content +570px \"해남 꿀고구마2개 판매 옵션 …\", body>div.work-shell>section.product-index +208px \"제품검색연결 필요 37개 · …\", div.work-shell>section.product-index>",
+    "[예외] F12 main#work-content 320에서 640px 넘침 · 원인 main#work-content +640px \"해남 꿀고구마2개 판매 옵션 …\", body>div.work-shell>section.product-index +278px \"제품검색연결 필요 37개 · …\", div.work-shell>section.product-index>",
+    "[경고] W6 document 표 행을 찾지 못함(tbody tr·role=row 없음) · 2절 업무 화면"
+   ]
+  },
+  "sales-orders": {
+   "total": "검사: FAIL 0 · 경고 2 · 예외 2",
+   "lines": [
+    "[예외] F12 main#work-content 390에서 570px 넘침 · 원인 main#work-content +570px \"판매 / 주문함주문함주문상품주…\" · 5절 2단계(가로 넘침)",
+    "[예외] F12 main#work-content 320에서 640px 넘침 · 원인 main#work-content +640px \"판매 / 주문함주문함주문상품주…\" · 5절 2단계(가로 넘침)",
+    "[경고] W1 main#work-content>div.work-heading>p h1 위 14px 머리글 \"판매 / 주문함\" · 4절 가",
+    "[경고] W6 table>tbody>tr 1440×900 첫 화면 표 행 2개(6개 미만) · 2절 업무 화면"
+   ]
+  },
+  "settings-connections": {
+   "total": "검사: FAIL 0 · 경고 2 · 예외 2",
+   "lines": [
+    "[예외] F12 main#work-content 390에서 570px 넘침 · 원인 main#work-content +570px \"설정 / 판매처 연결판매처 연…\" · 5절 2단계(가로 넘침)",
+    "[예외] F12 main#work-content 320에서 640px 넘침 · 원인 main#work-content +640px \"설정 / 판매처 연결판매처 연…\" · 5절 2단계(가로 넘침)",
+    "[경고] W1 main#work-content>div.work-heading>p h1 위 14px 머리글 \"설정 / 판매처 연결\" · 4절 가",
+    "[경고] W6 document 표 행을 찾지 못함(tbody tr·role=row 없음) · 2절 업무 화면"
+   ]
+  }
+ }
+}
