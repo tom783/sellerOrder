@@ -3,6 +3,7 @@ import { automatic, future, unknownCounts } from "./dispatch-fixture.ts";
 import { quietApi, quietCounts, salesRows, sentBatches } from "./empty-states-data.ts";
 import { allRows, deadlineRow, lowStockRow, soldOutRow } from "./task-list-data.ts";
 import { kst } from "./task-detail-data.ts";
+import { timeMissing, timeMissingRow } from "./task-kind-data.ts";
 import { problem } from "./fixtures.ts";
 
 const list = (page: Page) => page.getByRole("region", { name: "할 일 표시줄", exact: true });
@@ -69,6 +70,13 @@ test.describe("할 일 0건", () => {
       await expect(sales(page)).toBeVisible(); await expect(list(page).locator(".task-normal")).toHaveCount(0);
     }
   });
+});
+
+test("저절로 연 마지막 할 일이 없어져 0건이 되면 그 상세 대신 판매처 상태와 판매 현황을 보인다", async ({ page }) => {
+  const { scene } = await quietApi(page, { items: [timeMissingRow], tasks: [timeMissing], unknownRow: true }); await page.goto("/");
+  await expect(page.locator(".home-product-detail")).toBeVisible(); await expect(page.locator(".home-status")).toHaveCount(0);
+  Object.assign(scene, { items: [], tasks: [], unknownRow: false, snapshot: "snapshot-done" }); await list(page).getByRole("button", { name: "다시 확인하기", exact: true }).click();
+  await expect(title(page, "지금 할 일이 없어요")).toBeVisible(); await expect(shops(page)).toBeVisible(); await expect(sales(page)).toBeVisible(); await expect(page.locator(".home-product-detail")).toHaveCount(0);
 });
 
 test("고른 칸만 0건이면 그 칸이 비었다는 말만 하고 오른쪽을 판매 현황으로 채우지 않는다", async ({ page }) => {
