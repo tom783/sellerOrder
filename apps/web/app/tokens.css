@@ -182,6 +182,11 @@
   --typography-item-font-weight: 500;
   --typography-item-line-height: 21px;
   --typography-item-letter-spacing: 0px;
+  --typography-item-regular-font-family: var(--primitive-font-sans);
+  --typography-item-regular-font-size: var(--primitive-size-15);
+  --typography-item-regular-font-weight: 400;
+  --typography-item-regular-line-height: 21px;
+  --typography-item-regular-letter-spacing: 0px;
   --typography-item-strong-font-family: var(--primitive-font-sans);
   --typography-item-strong-font-size: var(--primitive-size-15);
   --typography-item-strong-font-weight: 600;
