@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import type pg from "pg";
-import { bench, day, flush, without, type C, type Kind, type Order, type Run, type Who } from "./cancel-close-fixture.ts";
+import { type bench, day, flush, without, type C, type Kind, type Order, type Run, type Who } from "./cancel-close-fixture.ts";
 import { id, insert } from "./g11-fixture.ts";
 import { reply, type Batch, type Item } from "./manual-handoff-fixture.ts";
 
