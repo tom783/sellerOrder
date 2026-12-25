@@ -8370,7 +8370,7 @@ down은 새 전이의 사건이 하나라도 있거나 2회차가 하나라도 �
 - 원인이 근거 예외의 종류(`stock_out`은 `own`, `supply_out_of_stock`은 `trading_partner`)와 같은지는 **DB가 아직 보지 못한다.** 판매 옵션을 원인으로 갖는 예외를 `so_relational_guard`가 거부하기 때문이다. T277-126·155가 그 예외를 열 때 이 대조를 더해야 한다.
 - **교환 재발송의 상태**를 정하는 법: `claims.replacement_run_id`가 NULL이거나 그 이행이 `신규`·`매칭필요`·`발주대기`면 `none`, 공급처에 보낸 것이 확인된 상태(`발주전송됨` 이후)면 `shipped`다. 보냈는지 확인하는 중이면 NULL이다. 우리가 멈춘 것(`stopped`)은 T277-253의 전이가 있어야 안다. 그 전의 `발주보류`는 까닭을 모르므로 NULL이다.
 - **클레임의 구분과 상태는 원천과 견준다.** 넣은 값이 그 클레임의 `kind`, 상태와 다르면 거부한다. 서버와 DB가 같은 스냅샷을 읽으므로 어긋나면 서버의 잘못이다.
-- `claim_task`의 목록은 T277-251의 계약(PR #293, 병합 `50575fb`)과 같다. T277-168이 "다시 보내 달라고 알리기"와 "돌려보내기"를 더할 때는 `read_snapshot_tasks_claim_task_check`를 지우고 넓힌 목록으로 다시 만든다. 이미 있는 행이 새 목록에 모두 들기 때문에 검증이 실패하지 않는다. 되돌릴 때는 새 값의 행이 만료되기를 기다린다.
+- `claim_task`의 목록은 T277-251의 계약(PR #293, 병합 `50575fb`)과 같다. T277-168의 계약이 더한 "다시 보내 달라고 알리기"와 "돌려보내기"는 T277-286이 저장에 더한다. 그때 `read_snapshot_tasks_claim_task_check`를 지우고 넓힌 목록으로 다시 만든다. 이미 있는 행이 새 목록에 모두 들기 때문에 검증이 실패하지 않는다. 되돌릴 때는 새 값의 행이 만료되기를 기다린다.
 - 원천을 견주는 검사는 새 trigger `read_snapshot_task_facts`가 한다. 대상이 클레임이거나 `claim_id`나 `shipment_id`가 있을 때만 돈다. `so_read_snapshot_guard`는 고치지 않았다.
 
 **연결되지 않은 클레임**(`relation='unlinked_claim'`). 대상은 `claim`, 구분은 `클레임`이고 걸린 상품은 비어 있다. 판매처와 이름 네 열(`listing_source_id`, `listing_external_product_id`, `listing_product_name`, `option_name`)은 서버가 넣어도 DB가 원천으로 덮는다. 판매 줄의 지금 연결도 있고 주문의 옵션(`order_items.sale_option_id`)도 있으면 거부한다. 둘 가운데 하나라도 없으면 받는다. 서버(`read-home.ts`)는 **주문의 옵션이 비었는지**로 가르기 때문이다. 옵션이 있는 주문의 클레임은 서버가 상품의 할 일로 넣는다.
