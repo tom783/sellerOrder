@@ -252,14 +252,11 @@ test.describe("발주 시각이 없어 기다리는 주문의 상세(R407)", () 
 
   test("기한을 모르면 줄을 숨기고 까닭 글 다음 간격은 줄이 있을 때와 같으며 어느 폭에서도 넘치지 않는다", async ({ page }) => {
     const gap = (next: string) => detail(page).evaluate((root, selector) => root.querySelector(selector)!.getBoundingClientRect().top - root.querySelector(".task-reason")!.getBoundingClientRect().bottom, next);
-    const spill = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-    const scene = await listApi(page, only()), undated = only({ earliestDeadline: null });
-    for (const width of [1440, 1024, 768, 390, 360, 320]) {
-      await page.setViewportSize({ width, height: 700 }); scene.items = only().items; await page.goto("/?task=supplier:supplier-6");
-      await expect(detail(page).locator(".task-rows")).toBeVisible(); const withRow = await gap(".task-rows"); expect(await spill(), `${width}`).toBeLessThanOrEqual(0);
-      scene.items = undated.items; await page.reload();
-      await expect(detail(page).locator(".affected-products")).toBeVisible(); await expect(detail(page).locator(".task-rows")).toHaveCount(0);
-      expect(await gap(".affected-products"), `${width}`).toBe(withRow); expect(await spill(), `${width}`).toBeLessThanOrEqual(0);
-    }
+    // 화면은 자료마다 한 번만 열고 폭을 바꾸며 잰다.
+    const measure = async (next: string) => { const gaps: number[] = []; for (const width of [1440, 1024, 768, 390, 360, 320]) { await page.setViewportSize({ width, height: 700 }); await expect(detail(page).locator(next)).toBeVisible();
+      expect(await page.evaluate(() => [innerWidth, Math.max(0, document.documentElement.scrollWidth - innerWidth)]), `${width}`).toEqual([width, 0]); gaps.push(await gap(next)); } return gaps; };
+    const scene = await listApi(page, only()); await page.goto("/?task=supplier:supplier-6"); const withRow = await measure(".task-rows");
+    scene.items = only({ earliestDeadline: null }).items; await page.reload(); await expect(detail(page).locator(".affected-products")).toBeVisible(); await expect(detail(page).locator(".task-rows")).toHaveCount(0);
+    expect(await measure(".affected-products")).toEqual(withRow);
   });
 });

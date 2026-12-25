@@ -231,18 +231,18 @@ test("상품과 무관한 할 일을 읽지 못하면 비었다고 하지 않고
 
 test("좁은 폭에서도 어느 상세든 가로로 넘치지 않는다", async ({ page }) => {
   const live = await kindApi(page, { tasks: [], claim: { reason: "상품이상했고포장도뜯어져있었어요띄어쓰기없이길게쓴까닭입니다상품이상했고포장도뜯어져있었어요" }, message: claimMessage, batch, unrelated: [orderDelay, claimDelay, productDelay, neverRead] });
-  for (const width of [390, 360, 320]) {
-    await page.setViewportSize({ width, height: 780 });
-    for (const task of [{ ...soldOutTask, detail: { ...soldOutTask.detail, supplierAnswer: { ...soldOutTask.detail!.supplierAnswer!, reasonCode: "custom" as const, reasonText: "띄어쓰기없이길게쓴까닭입니다이번주는비가많이와서수확을못했습니다".repeat(4) } } }, cancelStopped, cancelUnanswered, cancelUndelivered, returnChecked, missingSupplier, sheetBlank, noResponseSeven]) {
-      live.tasks = [task];
-      await page.goto(home);
-      await expect(reason(page)).toBeVisible();
-      await expect.poll(async () => (await rows(page)).flat()).not.toContain("확인 중");
-      expect(await page.evaluate(() => { const area = document.querySelector(".work-area")!; return [document.documentElement.scrollWidth - innerWidth, area.scrollWidth - area.clientWidth]; }), `${task.id} ${width}`).toEqual([0, 0]);
-    }
-    await page.goto("/");
-    await openUnrelated(page);
-    await expect(unrelated(page)).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `무관 ${width}`).toBe(0);
+  // 화면은 한 번만 열고 폭을 바꾸며 잰다. 셋 다 좁은 폭이라 같은 구성이다.
+  const each = async (check: (width: number) => Promise<void>) => { for (const width of [390, 360, 320]) { await page.setViewportSize({ width, height: 780 }); await check(width); } };
+  await page.setViewportSize({ width: 390, height: 780 });
+  for (const task of [{ ...soldOutTask, detail: { ...soldOutTask.detail, supplierAnswer: { ...soldOutTask.detail!.supplierAnswer!, reasonCode: "custom" as const, reasonText: "띄어쓰기없이길게쓴까닭입니다이번주는비가많이와서수확을못했습니다".repeat(4) } } }, cancelStopped, cancelUnanswered, cancelUndelivered, returnChecked, missingSupplier, sheetBlank, noResponseSeven]) {
+    live.tasks = [task];
+    await page.goto(home);
+    await expect(reason(page)).toBeVisible();
+    await expect.poll(async () => (await rows(page)).flat()).not.toContain("확인 중");
+    await each(async width => expect(await page.evaluate(() => { const area = document.querySelector(".work-area")!; return [innerWidth, document.documentElement.scrollWidth - innerWidth, area.scrollWidth - area.clientWidth]; }), `${task.id} ${width}`).toEqual([width, 0, 0]));
   }
+  await page.goto("/");
+  await openUnrelated(page);
+  await expect(unrelated(page)).toBeVisible();
+  await each(async width => expect(await page.evaluate(() => [innerWidth, document.documentElement.scrollWidth - innerWidth]), `무관 ${width}`).toEqual([width, 0]));
 });
