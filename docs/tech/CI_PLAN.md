@@ -106,6 +106,7 @@ TECH_SPEC 5-3 결정 3·TECH_REVIEW X-5(개발 총괄 결정): **`apps/worker`�
 - 액션은 커밋 SHA로 고정, `permissions:` 최소(기본 `contents: read`). **PR CI는 어떤 비밀도 쓰지 않는다**(포크·외부 기여 대비 포함).
 - **GCE 경계 시험:** 실제 VM에서 web/Caddy는 metadata·Secret Manager·KEK 접근을 거절하고 worker·PG/백업만 동일 VM 신원을 쓰는지 확인한다(INFRA 2-2·4·11절). PR의 코드 검사로 VM 경계 성공을 주장하지 않는다. web의 Google 비밀/복호화 SDK import 금지는 lint 후속 제안이며 실제 음성 시험은 별도 승인된 임시 staging에서 한다.
 - **서버 아키텍처 결정: `linux/amd64`.** INFRA 2-1절 후보 **`e2-standard-2`는 x86_64**이므로 ARM64 단독 이미지를 실행할 수 없다. PR `build`와 main `image-amd64.yml`은 `ubuntu-24.04`에서 `uname -m = x86_64`를 확인하고, 공통 `scripts/ci/server-image.sh`는 `docker build --platform linux/amd64` 및 산출 이미지 `.Architecture = amd64`를 검사한다. QEMU·다중 플랫폼 빌드는 추가하지 않는다. 기존 7잡·공유 870초 마감과 각 잡 timeout을 유지해 PR 15분 상한을 지킨다. 서버 Dockerfile/`ci:image-smoke` 미구현은 명시적으로 보류하며, Mac 설치 파일의 OS/아키텍처 시험은 별도 릴리스 계약으로 남긴다.
+- **CI가 실패하면 당분간 전체를 다시 돌린다(Re-run all jobs).** 실패한 잡만 다시 돌리면 `setup`이 다시 돌지 않아 `CI_DEADLINE`이 첫 시도 시각의 +870초에 머문다. 그러면 시험이 통과하던 중에도 exit 124로 끊길 수 있다([근거: 실행 51736945642의 두 번째 시도](https://github.com/tom783/sellerOrder/actions/runs/51736945642/attempts/2)).
 - 15분 초과가 3회 연속이면 가장 느린 잡을 샤딩/캐시/야간 이동 중 하나로 고친다. 상한을 늘리지 않는다.
 
 ### 3-0. 통합 잡 시간과 분리 결정 (T277-185)
