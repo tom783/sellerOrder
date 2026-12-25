@@ -7,6 +7,65 @@
  "browser": "160.0.8195.19",
  "observedAt": "2026-12-25T09:05:21.522Z",
  "errors": [],
+ "recaptured": [
+  {
+   "head": "0ea0e1122653bc90b754dcd74e99629e2c82dad6",
+   "dirty": false,
+   "buildId": "PxiuSQpE97Gq2Zo8JpUhG",
+   "buildAt": "2026-12-25T10:17:29.964Z",
+   "startedAt": "2026-12-25T10:19:44.059Z",
+   "browser": "160.0.8195.19",
+   "observedAt": "2026-12-25T10:20:16.224Z",
+   "errors": [],
+   "names": [
+    "unrelated-partial"
+   ],
+   "observations": [
+    {
+     "name": "unrelated-partial",
+     "width": 1440,
+     "height": 900,
+     "scrollWidth": 1440,
+     "detailOverflow": 0
+    },
+    {
+     "name": "unrelated-partial",
+     "width": 1024,
+     "height": 768,
+     "scrollWidth": 1024,
+     "detailOverflow": 0
+    },
+    {
+     "name": "unrelated-partial",
+     "width": 768,
+     "height": 1024,
+     "scrollWidth": 768,
+     "detailOverflow": 0
+    },
+    {
+     "name": "unrelated-partial",
+     "width": 390,
+     "height": 844,
+     "scrollWidth": 390,
+     "detailOverflow": 0
+    },
+    {
+     "name": "unrelated-partial",
+     "width": 360,
+     "height": 780,
+     "scrollWidth": 360,
+     "detailOverflow": 0
+    },
+    {
+     "name": "unrelated-partial",
+     "width": 320,
+     "height": 568,
+     "scrollWidth": 320,
+     "detailOverflow": 0
+    }
+   ]
+  }
+ ],
  "observations": [
   {
    "name": "sold-out",
@@ -969,48 +1028,6 @@
   },
   {
    "name": "unrelated",
-   "width": 320,
-   "height": 568,
-   "scrollWidth": 320,
-   "detailOverflow": 0
-  },
-  {
-   "name": "unrelated-partial",
-   "width": 1440,
-   "height": 900,
-   "scrollWidth": 1440,
-   "detailOverflow": 0
-  },
-  {
-   "name": "unrelated-partial",
-   "width": 1024,
-   "height": 768,
-   "scrollWidth": 1024,
-   "detailOverflow": 0
-  },
-  {
-   "name": "unrelated-partial",
-   "width": 768,
-   "height": 1024,
-   "scrollWidth": 768,
-   "detailOverflow": 0
-  },
-  {
-   "name": "unrelated-partial",
-   "width": 390,
-   "height": 844,
-   "scrollWidth": 390,
-   "detailOverflow": 0
-  },
-  {
-   "name": "unrelated-partial",
-   "width": 360,
-   "height": 780,
-   "scrollWidth": 360,
-   "detailOverflow": 0
-  },
-  {
-   "name": "unrelated-partial",
    "width": 320,
    "height": 568,
    "scrollWidth": 320,
