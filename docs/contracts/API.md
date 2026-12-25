@@ -2618,6 +2618,7 @@ SCR-01 "할 일의 상세" 표의 정보 줄마다 어디서 읽는지 적는다
 
 - "생길 때부터 급하다"는 할 일의 `state`가 `열림`일 수 없다는 뜻이다. 맡거나 미룬 것은 받는다.
 - 화면은 급한지를 계산하지 않는다. `urgent`와 `state`를 그대로 쓴다. 기다리는 주문이 0건으로 확인되면(`waitingOrderCount=0`) 급하지 않고 기한도 null이다.
+- `shipment.orderRevision`은 같은 snapshot의 송장 값과 같은 시점의 판이다. 그 뒤 주문이 바뀌었으면 저장이 412로 거절되고 화면이 다시 읽는다. 서버는 지금 판만 새로 읽어 옛 송장 값과 함께 주지 않는다. 판매자가 보지 못한 변경을 덮을 수 있기 때문이다.
 - `claimId`는 취소된 주문 출고처럼 `target.kind`가 `claim`이 아닌 클레임 할 일에서 `getClaim`과 `recordReturnHandling`을 부르는 데 쓴다.
 - `marketplaceDispatched=null`이면 화면은 송장을 이어서 올린다는 말을 하지 않는다.
 - `before=null`은 앞 값을 모르는 것이고 지금 값은 그대로 준다. 앞 값을 모를 때의 문구는 기획이 정한다.
@@ -2732,6 +2733,19 @@ SCR-05의 `ListingConnectionRow.waitingOrderCount`는 이 규칙으로 세기로
 2. 한 상품주문은 한 줄에만 센다.
 3. `taskId`는 같은 snapshot의 `listHomeTasks`에 있는 할 일이다.
 4. 줄은 까닭의 순서, 같으면 주문이 많은 순, 이름순, `productId` 순이다.
+
+### 가장 이른 다음 발주
+
+`HomeDispatchPage.nextDispatch`는 공급처 전체에서 가장 이른 다음 발주다(T277-251). 발주 요약에 보낼 것도 저절로 나갈 것도 없을 때 "다음 발주 {날짜 요일 시각}"으로 보인다(SERVICE_SPEC SCR-01). 기존 `NextDispatch`를 쓰고 같은 snapshot의 모든 페이지에서 같은 값이다.
+
+| 상태 | `state` | `at` |
+| --- | --- | --- |
+| 옛 서버 | 필드가 없음 | |
+| 모든 공급처의 일정을 확인했고 예정이 있음 | `scheduled` | 가장 이른 시각 |
+| 모든 공급처의 일정을 확인했고 예정이 없음 | `none` | null |
+| 일부 공급처라도 일정을 모름 | `unknown` | null |
+
+확인한 공급처의 시각만으로 `scheduled`를 주지 않는다. 모르는 공급처가 더 이를 수 있기 때문이다.
 
 ### 판매 현황 줄
 

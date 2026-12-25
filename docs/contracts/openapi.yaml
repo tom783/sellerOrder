@@ -36898,7 +36898,7 @@ components:
         trackingNumber: {type: string, minLength: 1, maxLength: 100, description: 'Tracking.trackingNumber와 같은 값이다.'}
         receivedAt: {type: [string, 'null'], format: date-time, pattern: 'Z$', description: '송장을 받은 시각(shipments.observed_at). null은 모르는 것이다.'}
         shipmentRevision: {type: integer, minimum: 0, description: '이 송장의 저장 판. requestShipmentSync의 shipmentRevision에 그대로 넣는다.'}
-        orderRevision: {$ref: '#/components/schemas/Revision', description: '그 상품주문의 판. OrderItem.revision과 같은 값이며 recordTracking과 requestShipmentSync의 X-Expected-Revision에 넣는다. 홈에서 개인정보가 든 getOrder를 읽지 않게 준다.'}
+        orderRevision: {$ref: '#/components/schemas/Revision', description: '그 상품주문의 판. OrderItem.revision과 같은 값이며 recordTracking과 requestShipmentSync의 X-Expected-Revision에 넣는다. 홈에서 개인정보가 든 getOrder를 읽지 않게 준다. 이 판은 같은 snapshot의 송장 값과 같은 시점의 판이다. 그 뒤 주문이 바뀌었으면 저장이 412로 거절되고 화면이 다시 읽는다. 서버는 지금 판만 새로 읽어 옛 송장 값과 함께 주지 않는다. 판매자가 보지 못한 변경을 덮을 수 있기 때문이다.'}
         uploadedAt: {type: [string, 'null'], format: date-time, pattern: 'Z$', description: '이 송장을 판매처에 올리기 시작한 시각. 송장 반영 확인에서만 준다. null은 모르는 것이고 올린 적이 없다는 뜻이 아니다.'}
       description: 그 상품주문의 지금 송장(T277-251). 회수 송장이 아니다. 회수 송장은 getClaim.collectionTracking이다.
     HomeTaskTrackingIssue:
@@ -37877,6 +37877,7 @@ components:
         coverage: {$ref: '#/components/schemas/HomeCoverage'}
         pendingDispatch: {$ref: '#/components/schemas/HomePendingDispatchSummary'}
         excludedOrders: {$ref: '#/components/schemas/HomeExcludedOrders', description: '발주 요약의 "이번 발주에서 빠진 주문"(T277-227, R381). 필드가 없으면 옛 서버다. 확인하지 못한 것은 state=uncollected이고 빠진 주문이 없는 것은 state=known과 0건이다. 발주서 줄이 아니라 요약 전체의 값이라 같은 snapshot의 모든 페이지에서 같다.'}
+        nextDispatch: {$ref: '#/components/schemas/NextDispatch', description: '공급처 전체에서 가장 이른 다음 발주(T277-251). 발주 요약에 보낼 것도 저절로 나갈 것도 없을 때 "다음 발주"로 보인다. 필드가 없으면 옛 서버다. scheduled는 모든 공급처의 일정을 확인한 가장 이른 시각, none은 모든 공급처를 확인했고 예정이 없음, unknown은 일부 공급처라도 일정을 모름이다. 확인한 공급처의 시각만으로 scheduled를 주지 않는다. 요약 전체의 값이라 같은 snapshot의 모든 페이지에서 같고 asOf는 페이지의 asOf와 같다.'}
       description: 저장된 예정 시각과 발송 시각에 따라 밀림·오늘·자동·미래·오늘 보냄·경로 미확인을 제공한다. 상품 미리보기는 같은 snapshot의 발주 줄을 이용한다. 페이지 배열에서 전체 합계를 계산하지 않는다.
     HomeExcludedReason:
       type: string

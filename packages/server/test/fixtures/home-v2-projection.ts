@@ -10,7 +10,7 @@ export const homeV2Fields: Record<string, readonly string[]> = {
   HomeTaskProduct: ["orderCount"],
   HomeTaskPage: ["selfShipCarrierCode"],
   HomeSummary: ["nearestDeadline", "taskGroupCounts"],
-  HomeDispatchPage: ["excludedOrders"],
+  HomeDispatchPage: ["excludedOrders", "nextDispatch"],
   HomeProductSalesRow: ["salesOptionCount", "salesChannels"],
   Command: ["marketplaceCheck"],
 };

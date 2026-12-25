@@ -5,7 +5,7 @@ import type { FormatsPlugin } from "ajv-formats";
 import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
 import type { components } from "../../../apps/web/app/_shell/api.generated.ts";
-import { partialSummary, summary } from "./fixtures/home-filter.ts";
+import { dispatchPage, partialSummary, summary } from "./fixtures/home-filter.ts";
 
 // T277-251 할 일 상세의 계약 시험. 명세 구조만 본다. 서버·DB·화면을 실행하지 않는다.
 type S = components["schemas"];
@@ -186,6 +186,13 @@ describe("홈 메뉴와 재고", () => {
   it("묶음별 건수는 모르는 묶음 이름도 담고 모르면 null이다", () => {
     accept("HomeSummary", [["아는 묶음", { ...summary, taskGroupCounts: { stock_claim: 2, other: 1 } }], ["새 묶음", { ...summary, taskGroupCounts: { new_group: 1 } }], ["없음", { ...summary, taskGroupCounts: {} }], ["모름", { ...partialSummary, taskGroupCounts: null }], ["옛 서버", summary]]);
     reject("HomeSummary", [["다 확인했는데 모름", { ...summary, taskGroupCounts: null }], ["일부만 확인했는데 건수", { ...partialSummary, taskGroupCounts: { other: 1 } }], ["0건인 묶음", { ...summary, taskGroupCounts: { other: 0 } }], ["이름이 아닌 키", { ...summary, taskGroupCounts: { "그 밖": 1 } }]]);
+  });
+  it("가장 이른 다음 발주는 정해진 시각, 없음, 모름을 가른다", () => {
+    const page = dispatchPage(), next = (state: string, at: string | null) => ({ ...page, nextDispatch: { state, at, asOf: page.asOf } });
+    accept("HomeDispatchPage", [["옛 서버", page], ["정해진 시각", next("scheduled", at)], ["예정 없음", next("none", null)], ["일부 공급처의 일정을 모름", next("unknown", null)]]);
+    reject("HomeDispatchPage", [["모르는데 시각이 있음", next("unknown", at)], ["없는데 시각이 있음", next("none", at)], ["정해졌는데 시각이 없음", next("scheduled", null)], ["null", { ...page, nextDispatch: null }]]);
+    expect(schemas.HomeDispatchPage.properties.nextDispatch.description).toContain("필드가 없으면 옛 서버다");
+    expect(guide).toMatch(/### 가장 이른 다음 발주[\s\S]{0,600}옛 서버 \| 필드가 없음/);
   });
   it("열린 보충 발주와 출고 뒤 다시 셈을 가른다 (R360)", () => {
     const recommendation = { quantity: 0, currentStock: 0, safetyStock: 0, targetStock: null, effectiveTarget: 0, pendingInbound: 0 };
