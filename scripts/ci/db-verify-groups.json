@@ -120,6 +120,10 @@
     [
       "node",
       "scripts/verify-send-result.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-schedule-count.ts"
     ]
   ],
   "b": [

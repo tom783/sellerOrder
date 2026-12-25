@@ -14,6 +14,7 @@
 - 보관 후속(draft.6, 당시 78개 테이블): [T277-26 검증 기록](../../docs/db/T277-26-verification.md) · [실행/복구·R35 차단 경로](../../docs/db/T277-26-runbook.md). 7일/30일 경로와 owner 전용 기록 primitive를 분리하며, 전체 기록 파기 개방은 T277-27 관문으로 차단한다.
 - 사업자명(T277-117): 계약·적용 순서·되돌리기는 [DB.md §20](../../docs/contracts/DB.md), 시험은 `scripts/verify-business-name.ts`(`db:verify`에 포함). `sellers.name`은 화면·상대에게 쓰지 않는다.
 - 홈 할 일의 상품·판매 옵션 대상(T277-125): 계약·판정식·적용 순서·되돌리기는 [DB.md §22](../../docs/contracts/DB.md), 시험은 `scripts/verify-home-snapshot-targets.ts`(`db:verify`에 포함). 판정식 SQL은 시험이 DB.md에서 읽어 그대로 실행한다.
+- 기다리는 주문이 있는 상품을 "발주 준비 안 됨"과 한 번만 세기(T277-255): 식은 [DB.md §22.6](../../docs/contracts/DB.md), 규칙은 §27.14, 시험은 `scripts/verify-schedule-count.ts`(`db:verify`에 포함). 조회 시간은 `scripts/measure-schedule-count.ts`로 재며 `db:verify`에는 넣지 않는다.
 - 차수의 전송 방식·전달 경로 고정, 자체 출고 전이, 보낼 발주 할 일(T277-140): [DB.md §24](../../docs/contracts/DB.md), 시험은 `scripts/verify-self-dispatch.ts`(`db:verify`에 포함). 홈 snapshot 저장 시간은 `scripts/measure-home-snapshot.ts`로 재며 `db:verify`에는 넣지 않는다.
 - 자체 출고 차수가 보내기와 공급사 취소 확인으로 새는 길 막기(T277-159): [DB.md §24.4](../../docs/contracts/DB.md), 시험은 `scripts/verify-self-dispatch-guard.ts`(`db:verify`에 포함).
 - 파일 최초 검사 결과(T277-142): 계약·부르는 순서·되돌리기는 [DB.md §25](../../docs/contracts/DB.md), 시험은 `scripts/verify-file-inspection.ts`(`db:verify`에 포함). 시험 자료도 `scripts/file-asset-test.ts`의 두 함수로 만든다. `file_assets` 직접 INSERT는 이 판 전의 자료를 흉내 낼 때만 쓴다.
