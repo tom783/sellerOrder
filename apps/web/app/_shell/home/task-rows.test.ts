@@ -41,6 +41,15 @@ describe("홈 목록의 계약 읽기", () => {
     const result = homeTaskPageSchema.parse({ snapshot: "s", asOf, nextCursor: null, hasMore: false, coverage: "complete", filter: "all", scope: "all", category: null, total: known(3), items: [task, { ...task, id: "b", taskKind: "brand_new" }, { ...task, id: "c", badgeKind: "brand_new" }] });
     expect(result.items.map(item => item.unsupported)).toEqual([false, true, false]);
   });
+  it("거래처 품절만 급해질 수 있고, 내 재고 품절과 다른 재고 일은 그대로 거부한다(R390)", () => {
+    const at = "2026-12-24T09:00:00Z", urgent = { urgent: true, state: "긴급", dueAt: at, deadline: deadline("shipping", "2026-12-24", at) };
+    const soldOut = { id: "a", processingAction: "inventory_out_of_stock", taskKind: "inventory_out_of_stock", stockCauses: ["trading_partner"], group: "stock_claim", badgeKind: "out_of_stock", target: { kind: "sale_option", id: "o1", salesSourceId: null, listingIdentity: null },
+      category: "발주·상품", urgent: false, relation: "product", products: [{ productId: "p1", productName: "감귤", salesOptionId: "o1", optionName: "3kg" }], state: "열림", dueAt: null, deadline: null, reason: "까닭", affectedCount: 1, actions: [], detail: { waitingOrderCount: 3 } };
+    const reads = (patch: object) => homeTaskPageSchema.safeParse({ snapshot: "s", asOf, nextCursor: null, hasMore: false, coverage: "complete", filter: "all", scope: "all", category: null, total: known(1), items: [{ ...soldOut, ...patch }] }).success;
+    for (const patch of [{}, urgent, { ...urgent, urgent: false, state: "열림" }, { ...urgent, stockCauses: ["own", "trading_partner"] }, { ...urgent, state: "담당중" }]) expect(reads(patch), JSON.stringify(patch)).toBe(true);
+    for (const patch of [{ ...urgent, stockCauses: ["own"] }, { dueAt: at, stockCauses: ["own"] }, { urgent: true, state: "긴급" }, { ...urgent, group: "shipping_deadline" },
+      { ...urgent, taskKind: "inventory_discrepancy", stockCauses: undefined, group: "connection_inventory", badgeKind: "stock_discrepancy" }]) expect(reads(patch), JSON.stringify(patch)).toBe(false);
+  });
 });
 
 describe("줄의 배지(R371·R375)", () => {

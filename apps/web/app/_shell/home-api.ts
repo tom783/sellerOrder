@@ -65,6 +65,8 @@ const dispatchAttention = z.object({ taskKind: z.literal("dispatch_after_due").n
   .refine(value => value.urgentReason !== "shipping_deadline" || value.earliestDeadline !== null);
 /** 제 대상과 묶음을 저마다 따로 확인하는 종류. */
 const laterKinds = new Set<string>(["dispatch_after_due", "dispatch_time_missing", "self_ship_tracking_required"]);
+/** 원인에 거래처가 든 재고 품절. 재고 할 일 가운데 이것만 기다리는 주문의 기한으로 급해진다(R390, T277-251). */
+const supplierSoldOut = (value: { taskKind?: string; stockCauses?: string[] }) => value.taskKind === "inventory_out_of_stock" && !!value.stockCauses?.includes("trading_partner");
 export const homeTaskSchema = z.object({ id: z.string().min(1), processingAction: z.string().min(1), target, category, urgent: z.boolean(),
   group: taskGroup.optional(),
   taskKind: taskKind.optional(),
@@ -75,7 +77,8 @@ export const homeTaskSchema = z.object({ id: z.string().min(1), processingAction
 }).refine(value => (value.relation === "product") === (value.products.length > 0))
   .refine(value => value.relation !== "unrelated" || value.category === "연결·실행기" && ["connection", "device"].includes(value.target.kind))
   .refine(value => value.relation !== "unrelated" || value.group === undefined)
-  .refine(value => !value.taskKind || laterKinds.has(value.taskKind) || value.category === "발주·상품" && value.relation === "product" && value.group !== undefined && (["mapping_missing_fields", "supplier_item_name_missing", "supply_connection_removed", "supply_product_reconfirmation"].includes(value.taskKind) || !value.urgent && value.dueAt === null))
+  .refine(value => !value.taskKind || laterKinds.has(value.taskKind) || value.category === "발주·상품" && value.relation === "product" && value.group !== undefined && (["mapping_missing_fields", "supplier_item_name_missing", "supply_connection_removed", "supply_product_reconfirmation"].includes(value.taskKind) || supplierSoldOut(value) || !value.urgent && value.dueAt === null))
+  .refine(value => !supplierSoldOut(value) || !value.urgent || value.dueAt !== null)
   .refine(value => value.taskKind !== "dispatch_after_due" || value.category === "발주·상품" && value.relation === "product" && value.group === "shipping_deadline" && value.urgent && value.target.kind === "batch")
   .refine(value => value.taskKind !== "dispatch_time_missing" || value.category === "발주·상품" && value.relation === "product" && value.group !== undefined && value.target.kind === "supplier")
   .refine(value => value.taskKind !== "self_ship_tracking_required" || value.category === "송장" && value.relation === "product" && value.group !== undefined && value.target.kind === "order_item")
