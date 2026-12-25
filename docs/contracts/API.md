@@ -2427,8 +2427,9 @@ TRN-CAN-45와 TRN-CAN-29의 넓힌 행위자는 기획 문서와 DB 전이가 �
 
 | 새 값을 모르는 쪽 | 받으면 |
 | --- | --- |
-| 지금 웹의 할 일 목록 | 새 `taskKind`가 든 줄만 지원하지 않는 줄로 읽는다. 같은 페이지의 다른 줄은 그대로 보인다. 다만 그런 줄이 하나라도 있으면 홈 머리 숫자 셋(전체·먼저·남은)이 모두 "확인 불가"가 된다(`dashboard-header.tsx`의 `failedTasks`). 보낼 발주 숫자는 그대로다 |
-| 지금 웹의 표시줄(`view=rows`) | 표시줄에는 `taskKind`가 없어 보통 상품 줄로 읽고 건수에 넣는다. 머리 숫자도 그대로 보인다 |
+| PR #297보다 앞선 웹의 할 일 목록 | 새 `taskKind`가 든 줄만 지원하지 않는 줄로 읽는다. 같은 페이지의 다른 줄은 그대로 보인다. 다만 그런 줄이 하나라도 있으면 홈 머리 숫자 셋(전체·먼저·남은)이 모두 "확인 불가"가 된다(`dashboard-header.tsx`의 `failedTasks`). 보낼 발주 숫자는 그대로다 |
+| 지금 웹(PR #297)의 할 일 목록 | 새 `taskKind`를 아는 줄로 그대로 읽는다 |
+| 웹의 표시줄(`view=rows`) | 표시줄에는 `taskKind`가 없어 보통 상품 줄로 읽고 건수에 넣는다. 머리 숫자도 그대로 보인다 |
 | 지금 서버의 홈 읽기 | 새 예외 `kind`나 `action_key`를 분류하지 못해 확인 실패(부분 확인)로 답한다. 전체 건수가 null이 된다 |
 
 그래서 새 종류를 아는 웹 → 새 종류를 읽는 서버 → 예외를 만드는 서버 순으로 켠다. 되돌릴 때는 만드는 쪽을 먼저 끄고, 열린 예외와 마지막 홈 snapshot(900초)이 남지 않았는지 본 뒤 읽는 쪽을 되돌린다. 화면·operation 표의 SCR-01과 SCR-08에는 `recordTracking`과 `recordClaimSupplierFact`가 이미 있어 더할 것이 없다.
@@ -2814,16 +2815,17 @@ SCR-05의 `ListingConnectionRow.waitingOrderCount`는 이 규칙으로 세기로
 
 ### 호환과 켜는 순서
 
-기존 필드의 뜻과 필수 여부는 위 두 곳(`syncClaim`의 판, 1분 제한의 남은 초)과 T277-251의 두 곳만 바뀌었다. T277-251은 `recordReturnHandling.note`를 선택으로 풀고, 원인에 거래처가 든 재고 품절이 급해지거나 기한을 가질 수 있게 풀었다. 지금 웹(`home-api.ts`)에 새 값을 넣어 읽어 본 결과다.
+기존 필드의 뜻과 필수 여부는 위 두 곳(`syncClaim`의 판, 1분 제한의 남은 초)과 T277-251의 두 곳만 바뀌었다. T277-251은 `recordReturnHandling.note`를 선택으로 풀고, 원인에 거래처가 든 재고 품절이 급해지거나 기한을 가질 수 있게 풀었다. 지금 웹(PR #297의 `home-api.ts`)에 새 값을 넣어 읽어 본 결과다. 앞의 여섯 줄은 `home-v2.contract.test.ts`, 마지막 줄은 그 시험과 `task-rows.test.ts`가 확인한다. **PR #297보다 앞선 웹은 둘째 줄부터 여섯째 줄까지의 값이 하나라도 있으면 그 페이지 전체를 거부한다**(공급처 대상은 `taskKind`도 모르는 값이면 그 줄만 숨긴다).
 
 | 새 값 | 지금 웹이 받으면 |
 | --- | --- |
-| `HomeTask`·`HomeTaskPage`·`HomeSummary`·`HomeDispatchPage`·`HomeProductSalesRow`의 새 필드 | 새 필드만 버리고 그대로 보인다 |
-| 급하거나 `dueAt`이 있는 재고 품절(원인에 거래처가 있음, T277-251) | **할 일 페이지 전체를 거부한다.** 급하지 않고 기한이 없는 것은 그대로 보인다 |
-| `HomeTaskRow`의 새 필드(`badge`, `listing`, `supplierTask`) | **표시줄 페이지 전체를 거부한다.** 줄 하나에만 있어도 같다 |
-| `HomeTaskRow.kind`의 `supplier`, `unlinked_claim` | **표시줄 페이지 전체를 거부한다** |
-| `HomeTask.relation=unlinked_claim` | **할 일 페이지 전체를 거부한다** |
-| `HomeTask.target.kind=supplier`(전부터 있던 값) | `taskKind`가 모르는 값이면 그 줄만 지원하지 않는 줄이 되고, 아니면 할 일 페이지 전체를 거부한다 |
+| `HomeTask`·`HomeTaskPage`·`HomeSummary`·`HomeDispatchPage`·`HomeProductSalesRow`의 새 필드 | 그대로 보인다. `HomeTask`의 `badgeKind`, `deadline`, `listing`은 읽고 나머지 새 필드는 버린다 |
+| 급하거나 `dueAt`이 있는 재고 품절(원인에 거래처가 있음, T277-251) | 그대로 보인다. 원인이 내 재고뿐인데 급하거나 기한이 있으면 계약에 어긋난 값이라 할 일 페이지를 거부한다 |
+| `HomeTaskRow`의 새 필드(`badge`, `listing`, `supplierTask`) | 읽어서 줄에 보인다. 모르는 종류의 배지나 기한이면 줄은 남기고 배지만 뺀다 |
+| `HomeTaskRow.kind`의 `supplier`, `unlinked_claim` | 그대로 보인다 |
+| `HomeTask.relation=unlinked_claim` | 그대로 읽는다 |
+| `HomeTask.target.kind=supplier`(전부터 있던 값) | `taskKind=dispatch_time_missing`인 할 일로 그대로 읽는다 |
+| 이 계약보다 뒤에 생길 종류(`group`, `taskKind`, `relation`, 줄의 `kind`, 대상의 `kind`) | 그 줄만 지원하지 않는 줄로 숨기고 나머지는 보인다. 그런 줄이 있으면 확인하지 못한 것이 있다고 본다 |
 
 그래서 **계약(T277-227, T277-251)을 병합하고, 새 값을 받는 웹(T277-230)이 배포된 뒤에, 새 값을 내는 서버(T277-228)를 켠다.** 웹을 병합한 것만으로는 부족하다. 서버를 먼저 켜면 홈 목록이 통째로 보이지 않는다. 새 웹이 배포된 뒤에도 옛 화면이 열려 있던 탭은 새로 읽기 전까지 목록이 확인 못 함이 될 수 있다. 되돌릴 때는 서버를 먼저 되돌리고, 새 값이 든 홈 snapshot(900초)이 남지 않은 뒤에 웹을 되돌린다. 새 웹은 새 필드가 없는 옛 서버의 응답도 읽어야 한다.
 

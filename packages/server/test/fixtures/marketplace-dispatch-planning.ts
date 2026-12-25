@@ -1,4 +1,4 @@
-// 판매처에서 이미 발송된 주문의 전이. 기획 원본(planning/index.json, PR #304의 d81fe072)의 글을 그대로 옮겼다.
+// 판매처에서 이미 발송된 주문의 전이. 기획 원본(planning/index.json, PR #304가 병합된 main ac3b0d0f)의 글을 그대로 옮겼다.
 // 계약 시험은 기획 문서를 직접 읽지 않는다(CI의 계약 입력은 contracts 문서 셋). 기획의 이 전이가 바뀌면 계약과 함께 고친다.
 export type PlannedTransition = { from: string; to: string; feedback: string; condition: string; effects: string };
 export const plannedTransitions = new Map<string, PlannedTransition>(Object.entries({
