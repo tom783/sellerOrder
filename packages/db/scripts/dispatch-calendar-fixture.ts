@@ -96,13 +96,15 @@ export async function stage(label: string, through?: string) {
     const batch = await one(c, "SELECT id FROM purchase_orders WHERE supplier_id=$1 AND scheduled_at=$2 AND state='차수열림'", [s, at]) as string; assert(batch, "이미 쓴 시각"); await assign(c, s, batch, i); return batch;
   }
   const channelOf = (c: pg.Client, s: string, fallback: string) => one(c, "SELECT CASE WHEN kind='self' THEN 'self' ELSE $2 END FROM suppliers WHERE id=$1", [s, fallback === "self" ? "manual" : fallback]) as Promise<string>;
-  type Save = { reload?: boolean; stopped?: boolean; slow?: (batch: string) => Promise<unknown> };
+  type Save = { reload?: boolean; stopped?: boolean; narrow?: boolean; slow?: (batch: string) => Promise<unknown> };
   /**
    * 설정 저장(§27.6). 공급처 → 상품주문 → 차수로 잠그고, 설정을 바꾸고, 열린 차수의 주문을 옮기고, 배정 없는 주문을 싣는다. 옮긴 주문 수를 준다.
+   * 옮긴 적이 있는 주문은 끝난 줄이 가리키는 옛 공급처도 함께 잠근다. commit 때 그 차수의 판이 오르며 옛 공급처를 잠가, 빠뜨리면 다른 저장과 교착한다.
    * 여러 공급처에 걸리는 저장은 부르는 쪽이 달력을 먼저 배타로 잠근다. 만들 때의 자체 출고 구분이 지금 종류와 다른 차수는 옮기지 않는다(R279).
    */
   async function save(c: pg.Client, suppliers: string | string[], change: () => Promise<unknown> = async () => {}, o: Save = {}) {
-    const list = [...new Set([suppliers].flat())].sort(); await lock(c, "suppliers", list); await change();
+    const list = [...new Set([suppliers].flat())].sort(); const past = async () => o.narrow ? [] : (await c.query("SELECT DISTINCT l.supplier_id s FROM fulfillment_runs f JOIN po_lines l ON l.fulfillment_id=f.id WHERE f.supplier_id=ANY($1) AND f.state IN ('발주대기','발주보류') AND f.ended_at IS NULL AND l.ended_at IS NOT NULL ORDER BY 1", [list])).rows.map(r => r.s as string);
+    const old = await past(); await lock(c, "suppliers", [...new Set([...list, ...old])].sort()); assert.deepEqual((await past()).filter(s => !old.includes(s) && !list.includes(s)), [], "잠근 뒤 옛 공급처가 다름: 처음부터 다시"); await change();
     const batches = (await c.query("SELECT b.id,b.supplier_id s,b.scheduled_at::text at,b.channel_snapshot channel FROM purchase_orders b JOIN suppliers s ON s.id=b.supplier_id WHERE b.supplier_id=ANY($1) AND b.state='차수열림' AND b.frozen_at IS NULL AND b.scheduled_at>clock_timestamp() AND (b.channel_snapshot='self')=(s.kind='self') ORDER BY b.id", [list])).rows;
     const items = (await c.query(`SELECT x.batch_id,x.item,x.run,coalesce(o.schedule_override_id,p.default_schedule_id) own,f.created_at::text base FROM (SELECT batch_id,order_item_id item,fulfillment_id run FROM po_assignments WHERE batch_id=ANY($1)) x ${OWN} ORDER BY 2`, [batches.map(x => x.id)])).rows;
     const waiting = async () => o.reload === false ? [] : (await c.query(`SELECT x.supplier_id s,x.item,x.run,coalesce(o.schedule_override_id,p.default_schedule_id) own,f.created_at::text base FROM so_unplaced_orders($1) x ${OWN} ORDER BY 2`, [list])).rows;

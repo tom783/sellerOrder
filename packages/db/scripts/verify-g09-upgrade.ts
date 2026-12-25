@@ -84,7 +84,7 @@ try {
         process.stdout.write(`통과 ${name}: 기존 종결 시각 NULL 사전 조사55000·DDL/history 전체 rollback·now backfill 없음\n`);
       } else {
         await run("dbmate", ["--migrations-dir", "./migrations", "--no-dump-schema", "migrate", "--strict"], target.toString());
-        assert.deepEqual((await db.query("SELECT to_jsonb(e)-'terminal_time_source' bytes FROM state_events e WHERE id=$1", [sourceEvent])).rows[0].bytes, original);
+        assert.deepEqual((await db.query("SELECT to_jsonb(e)-'terminal_time_source'-'switch_snapshot' bytes FROM state_events e WHERE id=$1", [sourceEvent])).rows[0].bytes, original);
         const ids = fks.map((r) => r.oid);
         assert.deepEqual((await db.query("SELECT oid,conrelid,conname,confdeltype,condeferrable,condeferred FROM pg_constraint WHERE oid=ANY($1::oid[]) ORDER BY oid", [ids])).rows, fks);
         const row = (await db.query("SELECT contact_ref,confirmation_due_rule,confirmation_due_minutes,mutation_revision FROM suppliers WHERE id=$1", [supplier])).rows[0];

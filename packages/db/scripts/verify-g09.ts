@@ -153,6 +153,8 @@ try {
     await transition(a.seller, "channel_connections", "state", connection, "connection", "connection_id", "TRN-CON-01", "미연결", "확인중");
     await rejects("40001", () => db.query("SELECT so_assert_mutation_revisions(ARRAY['channel_connections'],ARRAY[$1::uuid],ARRAY[$2::bigint])", [connection,old]));
   });
+  // 줄의 공급처는 이행의 공급처와 같아야 한다(T277-206).
+  await db.query("UPDATE fulfillment_runs SET supplier_id=$2 WHERE id=$1", [run, supplier]);
   const batch = await insert("purchase_orders", { seller_id: a.seller, supplier_id: supplier, scheduled_at: now, channel_snapshot: "portal", mode_snapshot: "manual", template_revision: 0, send_idempotency_key: id(), state: "차수열림" });
   const line = await insert("po_lines", { seller_id: a.seller, batch_id: batch, fulfillment_id: run, order_item_id: item, product_snapshot: "합성", option_snapshot: "합성", sku_snapshot: [], quantity: 1, supplier_id: supplier });
   await check("A 줄·결제 변경→item/공통 batch 판", async () => {
@@ -336,7 +338,7 @@ try {
     const at = new Date("2018-12-01T01:00:00Z");
     const o = await insert("orders", { seller_id: a.seller, sales_source_id: a.source, external_order_id: id(), origin: "manual", ordered_at: at });
     const i = await insert("order_items", { seller_id: a.seller, order_id: o, sales_source_id: a.source, external_order_item_id: id(), quantity: 1, name_snapshot: "기록 합성", option_snapshot: "합성", external_status_raw: "CANCELLED", external_order_type: "SALE", external_observed_at: at });
-    const f = await insert("fulfillment_runs", { seller_id: a.seller, order_item_id: i, kind: "primary", state: "신규", option_snapshot: {}, components_snapshot: [] });
+    const f = await insert("fulfillment_runs", { seller_id: a.seller, order_item_id: i, supplier_id: supplier, kind: "primary", state: "신규", option_snapshot: {}, components_snapshot: [] });
     await transition(a.seller, "fulfillment_runs", "state", f, "fulfillment", "fulfillment_id", "TRN-ORD-04", "신규", "발주보류", {}, { occurred_at: at });
     await transition(a.seller, "fulfillment_runs", "state", f, "fulfillment", "fulfillment_id", "TRN-ORD-07", "발주보류", "이행중단", { stopped_at: at }, { occurred_at: at, terminal_time_source: "channel" });
     const bt = await insert("purchase_orders", { seller_id: a.seller, supplier_id: supplier, scheduled_at: at, channel_snapshot: "portal", mode_snapshot: "manual", template_revision: 0, send_idempotency_key: id(), state: "차수열림" });
