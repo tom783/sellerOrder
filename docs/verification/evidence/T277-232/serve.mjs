@@ -1,13 +1,13 @@
 // 화면 검사 전용: 캡처와 같은 합성 자료를 붙인 이 워크트리의 빌드를 빈 포트에 띄운다.
 // SEARCH=<검색어>를 붙이면 홈의 검색 칸에 그 말을 넣은 화면이 된다(홈은 검색어를 주소에서 읽지 않는다).
-// SCENE=failed|checking|sent|partial|partial-checking node docs/verification/evidence/T277-232/serve.mjs -- <명령> [인자…]  (명령 속 {url}을 주소로 바꿔 실행한 뒤 스스로 내린다)
+// SCENE=failed|checking|sent|partial|partial-checking|list-error node docs/verification/evidence/T277-232/serve.mjs -- <명령> [인자…]  (명령 속 {url}을 주소로 바꿔 실행한 뒤 스스로 내린다)
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createServer, request } from "node:http";
 import { startSmokeWeb } from "../../../../apps/web/smoke-server.ts";
 import { allSent, dispatchApi, nothingRead, unknownCounts } from "../../../../tests/e2e/dispatch-fixture.ts";
 
-const scenes = { failed: { ...nothingRead, check: "failed" }, checking: { ...nothingRead, check: "checking" }, sent: allSent, partial: { check: "failed", counts: unknownCounts }, "partial-checking": { check: "checking", counts: unknownCounts } };
+const scenes = { failed: { ...nothingRead, check: "failed" }, checking: { ...nothingRead, check: "checking" }, sent: allSent, partial: { check: "failed", counts: unknownCounts }, "partial-checking": { check: "checking", counts: unknownCounts }, "list-error": { check: "failed", counts: unknownCounts, list: "fail" } };
 const routes = [];
 const glob = pattern => new RegExp(`${pattern.replace(/[.+^${}()|[\]\\?]/g, "\\$&").replaceAll("**", "\u0000").replaceAll("*", "[^/]*").replaceAll("\u0000", ".*")}$`);
 await dispatchApi({ route: async (pattern, handler) => { routes.unshift([glob(pattern), handler]); }, clock: { setFixedTime: async () => {} } }, scenes[process.env.SCENE] ?? {});

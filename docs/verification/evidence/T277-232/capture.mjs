@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { startSmokeWeb } from "../../../../apps/web/smoke-server.ts";
-import { allSent, counts, dispatchApi, file, nothingRead, overdue, productDispatches, today, unknownCounts } from "../../../../tests/e2e/dispatch-fixture.ts";
+import { allSent, counts, dispatchApi, dispatchProducts, file, nothingRead, overdue, productDispatches, today, unknownCounts } from "../../../../tests/e2e/dispatch-fixture.ts";
 import { problem } from "../../../../tests/e2e/fixtures.ts";
 
 const [label, output] = process.argv.slice(2);
@@ -28,6 +28,10 @@ const click = async (page, role, name) => { const target = page.getByRole(role, 
 const all = [1440, 1024, 768, 390, 360, 320], two = [1440, 390];
 const look = async (page, word) => { const input = page.locator(".home-search input:visible"); await input.fill(word); await input.press("Enter"); await page.waitForTimeout(300); };
 const away = async page => { for (const name of ["남은 할 일", "보낼 발주"]) { await page.getByRole("button", { name: `${name}로 상품 거르기`, exact: true }).click(); await page.locator(`button[aria-pressed=true][aria-label="${name}로 상품 거르기"]`).waitFor(); } await page.waitForTimeout(500); };
+// 홈 기준이 만료돼 홈부터 다시 읽게 한다.
+const expire = async page => { await page.route("**/v1/home/dispatches?*", route => route.fulfill({ status: 410, json: problem("CURSOR_EXPIRED", 410) }), { times: 1 }); await away(page); };
+// ONLY=<이름,이름>을 붙이면 그 장면만 찍는다.
+const only = process.env.ONLY?.split(",");
 // 이름, 주소, 자료, 그림을 남길 폭, 화면을 연 뒤 하는 일. 넘침은 모든 장면을 여섯 폭에서 잰다.
 const scenes = [
   ["dispatch", today_dispatch, {}, all, page => click(page, "button", /^여수예시수산/)],
@@ -37,13 +41,17 @@ const scenes = [
   ["dispatch-failed", today_dispatch, { ...nothingRead, check: "failed" }, two],
   ["dispatch-first-read", today_dispatch, { dispatches: "wait" }, two],
   ["dispatch-stale", today_dispatch, {}, two, async (page, scene) => { scene.dispatches = "fail"; await away(page); }],
-  ["dispatch-stale-home", today_dispatch, {}, two, async (page, scene) => { scene.home = "fail"; await page.route("**/v1/home/dispatches?*", route => route.fulfill({ status: 410, json: problem("CURSOR_EXPIRED", 410) }), { times: 1 }); await away(page); }],
+  ["dispatch-stale-home", today_dispatch, {}, two, async (page, scene) => { scene.home = "fail"; await expire(page); }],
   ["dispatch-search-empty", today_dispatch, {}, two, page => look(page, "수박")],
   ["dispatch-partial", today_dispatch, { check: "failed", counts: unknownCounts }, two],
   ["dispatch-partial-checking", today_dispatch, { check: "checking", counts: unknownCounts }, two],
   ["dispatch-partial-search", today_dispatch, { check: "failed", counts: unknownCounts }, two, page => look(page, "수박")],
   ["dispatch-partial-list", today_dispatch, { check: "complete", listCoverage: "partial" }, two],
   ["dispatch-product-partial", `${today_dispatch}&product=product-6`, { product: index => ({ ...productDispatches(index), coverage: "partial" }) }, two],
+  ["dispatch-recheck-new", today_dispatch, allSent, two, async (page, scene) => { Object.assign(scene, { check: "checking", counts: unknownCounts, snapshot: "next-snapshot", rows: [{ ...today, includedOrderCount: 7 }], products: [dispatchProducts[2]] }); await expire(page); }],
+  ["dispatch-recheck-none", today_dispatch, allSent, two, async (page, scene) => { Object.assign(scene, nothingRead, { check: "checking", snapshot: "next-snapshot" }); await expire(page); }],
+  ["dispatch-list-error", today_dispatch, { check: "failed", counts: unknownCounts, list: "fail" }, two],
+  ["dispatch-product-sent-unknown", `${today_dispatch}&product=product-6`, { product: index => ({ ...productDispatches(index), items: productDispatches(index).items.map(item => ({ ...item, deliveredAt: null })) }) }, two],
   ["task-row", "/", { tasks: true }, two, async page => { await page.getByRole("link", { name: /^여수예시수산/ }).click(); }],
   ["products", "/products", {}, all], ["product-detail", "/products/product-1", {}, all],
 ];
@@ -51,12 +59,12 @@ const web = await startSmokeWeb();
 const browser = await chromium.launch();
 const observations = [], errors = [];
 try {
-  const jobs = scenes.flatMap(([name, path, patch, widths, act]) => all.map(width => ({ name, path, patch, width, act, shot: widths.includes(width) })));
+  const jobs = scenes.filter(([name]) => !only || only.includes(name)).flatMap(([name, path, patch, widths, act]) => all.map(width => ({ name, path, patch, width, act, shot: widths.includes(width) })));
   const order = jobs.map(job => `${job.name}-${job.width}`);
   await Promise.all(Array.from({ length: 6 }, async () => { for (let job; (job = jobs.shift());) {
     const { name, path, patch: { tasks: rows, ...patch }, width, act, shot } = job;
     // 넓은 폭은 칸 안이 따로 넘어가므로 요약 끝까지 보이게 창을 높인다.
-    const page = await browser.newPage({ viewport: { width, height: width < 960 ? 844 : ["dispatch", "dispatch-sent", "dispatch-stale", "dispatch-partial", "dispatch-partial-checking", "task-row"].includes(name) ? 1500 : 840 } });
+    const page = await browser.newPage({ viewport: { width, height: width < 960 ? 844 : ["dispatch", "dispatch-sent", "dispatch-stale", "dispatch-partial", "dispatch-partial-checking", "dispatch-recheck-new", "dispatch-recheck-none", "dispatch-list-error", "task-row"].includes(name) ? 1500 : 840 } });
     page.on("pageerror", error => errors.push(`${name} ${width}: ${error}`));
     const scene = await dispatchApi(page, patch);
     if (rows) await page.route("**/v1/home/tasks?*", route => { const query = new URL(route.request().url()).searchParams; return query.get("view") === "rows" ? route.fulfill({ json: { ...tasks, snapshot: query.get("homeSnapshot") } }) : route.fallback(); });
