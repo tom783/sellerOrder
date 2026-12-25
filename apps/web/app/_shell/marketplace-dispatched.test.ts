@@ -9,9 +9,9 @@ describe("판매처에서 이미 발송된 주문의 새 값", () => {
     const before = taskPage("all"), shipment = { carrierCode: "CJ", trackingNumber: "1", receivedAt: before.asOf, shipmentRevision: 1, orderRevision: 1, source: "marketplace" } satisfies components["schemas"]["HomeTaskShipment"];
     const page: components["schemas"]["HomeTaskPage"] = { ...before, items: before.items.map((task, index) => index ? task : { ...task, detail: { shipment, marketplaceDispatched: true } }) };
     const parsed = homeTaskPageSchema.parse(page);
-    // 상세가 읽는 값(T277-252)이 하나도 없어 detail은 비고, 새 값은 버린다.
+    // 상세가 읽는 값(T277-257)만 남고 나머지는 버린다.
     const same = homeTaskPageSchema.parse(before);
-    expect(parsed).toEqual({ ...same, items: same.items.map((task, index) => index ? task : { ...task, detail: {} }) });
+    expect(parsed).toEqual({ ...same, items: same.items.map((task, index) => index ? task : { ...task, detail: { shipment: { carrierCode: "CJ", trackingNumber: "1", receivedAt: before.asOf, source: "marketplace" }, marketplaceDispatched: true } }) });
     expect(parsed.items[0]).toMatchObject({ id: before.items[0]!.id, unsupported: false });
   });
 });

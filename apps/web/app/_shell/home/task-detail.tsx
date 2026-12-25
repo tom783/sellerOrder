@@ -14,7 +14,7 @@ export function TaskReason({ urgent, icon, children }: { urgent: boolean; icon: 
   return <p className="task-reason" data-urgent={urgent || undefined}><MenuIcon name={icon} /><span>{children}</span></p>;
 }
 /** 정보 줄 하나. false인 줄은 보이지 않는다. */
-export type TaskRow = [label: string, value: string] | false;
+export type TaskRow = [label: string, value: ReactNode] | false;
 export function TaskRows({ rows }: { rows: TaskRow[] }) {
   return <dl className="task-rows">{rows.map(row => row && <div key={row[0]}><dt>{row[0]}</dt><dd>{row[1]}</dd></div>)}</dl>;
 }
@@ -36,20 +36,21 @@ export function TaskActions({ children }: { children: ReactNode }) {
   return <><div className="task-actions" data-stuck={stuck || undefined}>{children}</div><span ref={end} className="task-actions-end" /></>;
 }
 
-export type FoldItem = { id: string; name: string; due: { at: string; label: string } | null; /** 먼저 확인할 일인가. 접혀 있어도 급한 색을 쓴다. */ urgent?: boolean; body: ReactNode };
+export type FoldItem = { id: string; name: string; due: { /** null이면 때가 아니라 할 일을 적은 글이다. */ at: string | null; label: string } | null; /** 먼저 확인할 일인가. 접혀 있어도 급한 색을 쓴다. */ urgent?: boolean; body: ReactNode };
 /** 한 상품에 할 일이 여럿일 때. 첫 건을 펼치고, 접힌 줄을 누르면 그 줄이 펼쳐지고 펼쳐 있던 줄이 접힌다. */
-export function TaskFolds({ items }: { items: FoldItem[] }) {
+export function TaskFolds({ items, onOpen }: { items: FoldItem[]; /** 펼친 할 일이 바뀔 때 부른다. 모두 접으면 null이다. */ onOpen?: (id: string | null) => void }) {
   const id = useId();
   const [picked, setPicked] = useState<string | null>();
   // 펼친 할 일이 없어지면 다시 가장 급한 하나를 펼친다.
-  const open = picked === null || items.some(item => item.id === picked) ? picked : items[0]!.id;
+  const open = picked === null ? null : items.find(item => item.id === picked)?.id ?? items[0]!.id;
+  useEffect(() => onOpen?.(open), [open, onOpen]);
   return <div className="task-folds">{items.map((item, index) => {
     const expanded = item.id === open, body = `${id}-${index}`;
     // 줄이 바뀔 때 화살표만 떨어지지 않게 마지막 낱말과 묶는다.
     const tail = item.name.lastIndexOf(" ") + 1;
     return <section key={item.id} className="task-fold" data-open={expanded || undefined} data-urgent={item.urgent || undefined}>
       <h2><button type="button" aria-expanded={expanded} aria-controls={expanded ? body : undefined} onClick={() => setPicked(expanded ? null : item.id)}>
-        <span className="task-fold-name">{item.name.slice(0, tail)}<span>{item.name.slice(tail)}<MenuIcon name="chevron" /></span></span>{item.due && <time dateTime={item.due.at}>{item.due.label}</time>}
+        <span className="task-fold-name">{item.name.slice(0, tail)}<span>{item.name.slice(tail)}<MenuIcon name="chevron" /></span></span>{item.due && (item.due.at === null ? <span className="task-fold-due">{item.due.label}</span> : <time className="task-fold-due" dateTime={item.due.at}>{item.due.label}</time>)}
       </button></h2>
       {expanded && <div id={body} className="task-fold-body">{item.body}</div>}
     </section>;

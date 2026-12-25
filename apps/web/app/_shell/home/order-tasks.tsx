@@ -5,9 +5,9 @@ import { workHref } from "../navigation.ts";
 import { useWorkData } from "../work-data.tsx";
 import type { DetailTask } from "./product-tasks.ts";
 import { TaskReason, TaskRows } from "./task-detail.tsx";
-import { dayLabel, dueLabel, whenLabel } from "./task-format.ts";
+import { dayLabel, whenLabel } from "./task-format.ts";
 import type { TaskBodyProps } from "./task-kinds.tsx";
-import { channelRow, nextDispatchText, optionRow, orderRow, recentSalesRow, shippingDueRow, supplierName, taskRow, unknown } from "./task-values.ts";
+import { channelRow, nextDispatchText, optionRow, orderRow, recentSalesRow, shippingDueRow, supplierName, taskRow, unknown, waitingRows } from "./task-values.ts";
 
 /** 상품과 주문의 할 일 상세. 글은 COPY의 종류별 상세, 정보 줄은 SERVICE_SPEC "할 일의 상세" 표를 따른다. 서버가 없는 버튼과 입력 칸은 두지 않는다(R371). */
 
@@ -49,11 +49,9 @@ export function MissingSetup({ task, productId, product, recent, single }: TaskB
 
 /** 연결 필요. 가장 이른 발송 기한은 모르면 줄이 없다. */
 export function ConnectionRequired({ task, productId, product, single, now }: TaskBodyProps) {
-  const waiting = task.detail?.waitingOrderCount, due = task.detail?.earliestShippingDeadline;
   return <>
     <TaskReason urgent={task.urgent} icon="products">판매처 상품이 내 상품과 연결되지 않아 발주할 수 없어요</TaskReason>
-    <TaskRows rows={[single && taskRow(task), optionRow(task, productId), channelRow(task, product),
-      ["기다리는 주문", typeof waiting === "number" ? `${waiting.toLocaleString("ko-KR")}건` : unknown], due ? ["가장 이른 발송 기한", dueLabel(due, now)] : false]} />
+    <TaskRows rows={[single && taskRow(task), optionRow(task, productId), channelRow(task, product), ...waitingRows(task, now)]} />
   </>;
 }
 export function ConnectProduct() {

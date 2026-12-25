@@ -45,9 +45,9 @@
 .task-fold-name > span { white-space: nowrap; }
 .task-fold-name .menu-icon { display: inline-block; margin-left: var(--space-tight); vertical-align: text-bottom; width: var(--size-icon-sm); height: var(--size-icon-sm); background: var(--color-icon-default); }
 .task-fold[data-open] .menu-icon-chevron { transform: rotate(180deg); }
-.task-fold time { margin-left: auto; flex-shrink: 0; color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
+.task-fold-due { margin-left: auto; flex-shrink: 0; color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
 /* 급한 것이 접혀 있어도 급한 색을 그대로 쓴다(R392). 적을 기한이 없으면 이름에 쓴다. */
-.task-fold[data-urgent]:not([data-open]) :is(time, button:not(:has(time)) .task-fold-name) { color: var(--color-status-urgent-fg); }
+.task-fold[data-urgent]:not([data-open]) :is(.task-fold-due, button:not(:has(.task-fold-due)) .task-fold-name) { color: var(--color-status-urgent-fg); }
 .task-fold-body .task-rows { margin-top: var(--space-stack); }
 .task-fold-body .task-actions { margin-top: var(--space-group); }
 

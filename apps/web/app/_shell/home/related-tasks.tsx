@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { ReadFailure } from "../api.ts";
-import { homeFilters, homeTaskPageSchema, sameHomeSnapshot, shownName } from "../home-api.ts";
+import { homeFilters, homeTaskPageSchema, sameHomeSnapshot } from "../home-api.ts";
 import { workHref } from "../navigation.ts";
 import { observationLabel } from "../read-format.tsx";
 import { ReadStatus } from "../read-status.tsx";
@@ -13,7 +13,7 @@ import { useWorkData } from "../work-data.tsx";
 import { useHomeFilter } from "./filter-state.ts";
 import { useHomeSelection } from "./selection-state.tsx";
 import { useHomeTaskCheck } from "./task-check.tsx";
-import { taskKey } from "./task-rows.ts";
+import { listedName, taskKey } from "./task-rows.ts";
 import { UnrelatedTasks } from "./unrelated-tasks.tsx";
 
 /** DEC-045: 화면의 종류 이름은 "연결"이다. API와 DB의 값은 그대로 두고 보일 때만 바꾼다. */
@@ -45,9 +45,9 @@ export function RelatedTasks() {
   const href = (row: typeof supported[number]) => {
     if (row.target.kind === "connection") return workHref("/settings/connections", new URLSearchParams(search), null);
     if (row.target.kind === "device") return workHref("/settings/devices", new URLSearchParams(search), null);
-    if (row.relation === "unlinked_sale") return workHref("/products/mapping", new URLSearchParams(search), null);
     const key = taskKey(row);
     if (key !== null) return workHref("/", new URLSearchParams(search), null, { taskKey: key });
+    if (row.relation === "unlinked_sale") return workHref("/products/mapping", new URLSearchParams(search), null);
     if (row.products[0]) return workHref("/", new URLSearchParams(search), row.products[0].productId);
     return workHref(row.category === "송장" ? "/sales/orders" : "/sales/exceptions", new URLSearchParams(search), null);
   };
@@ -61,9 +61,9 @@ export function RelatedTasks() {
   return <section className="home-task-list" aria-labelledby="home-tasks-title"><div className="home-list-heading"><h2 id="home-tasks-title">{label} {!incomplete && data.total.state === "known" ? `${data.total.value}건` : "확인하지 못함"}</h2></div>
     {incomplete && <p role="status">할 일을 다 확인하지 못했어요 <button type="button" onClick={home.retry}>다시 확인하기</button></p>}
     {supported.length === 0 && <p role="status">{!incomplete ? "조건에 맞는 할 일이 없습니다." : "확인된 할 일이 없습니다."}</p>}
-    <ul>{supported.map(row => <li key={row.id}><div><strong>{row.products.length ? row.products.map(product => `${product.productName}${product.optionName ? ` · ${product.optionName}` : ""}`).join(" / ") : row.relation === "unlinked_sale" ? "연결 필요" : row.listing ? shownName(row.listing.productName) : "상품과 무관한 할 일"}</strong>
+    <ul>{supported.map(row => <li key={row.id}><div><strong>{row.products.length ? row.products.map(product => `${product.productName}${product.optionName ? ` · ${product.optionName}` : ""}`).join(" / ") : row.relation === "unlinked_sale" && taskKey(row) === null ? "연결 필요" : row.relation.startsWith("unlinked_") ? listedName(row) : "상품과 무관한 할 일"}</strong>
       <p>{categoryLabel(row.category)} · {row.state}{row.dueAt ? <> · <time dateTime={row.dueAt}>{observationLabel(row.dueAt)}</time>까지</> : ""}</p></div><p>{row.reason}</p>
-      <Link href={href(row)} scroll={false} onClick={() => { if (row.relation === "unlinked_sale") setConnectionSnapshot(home.state.status === "ready" ? home.state.data.connectionSummary.snapshot : undefined); }}>관련 업무</Link></li>)}</ul>
+      <Link href={href(row)} scroll={false} onClick={() => { if (row.relation === "unlinked_sale" && taskKey(row) === null) setConnectionSnapshot(home.state.status === "ready" ? home.state.data.connectionSummary.snapshot : undefined); }}>관련 업무</Link></li>)}</ul>
     {more}
   </section>;
 }

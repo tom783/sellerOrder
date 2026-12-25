@@ -33,7 +33,7 @@ const batchIds = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
 export function TaskList({ products }: { products: ProductIndexProps }) {
   const { home, productQuery: query } = useWorkData();
   const { homeFilter } = useHomeFilter();
-  const { productId, batchId, taskKey, row: opened, settleRow, unrelated: unrelatedOpen, selectUnrelated, clearUnrelated, undecided, suggest, expanded, setExpanded } = useHomeSelection();
+  const { productId, batchId, taskKey, row: opened, settleRow, unrelated: unrelatedOpen, selectUnrelated, clearUnrelated, undecided, suggest, expanded, setExpanded, missed } = useHomeSelection();
   const { reportTasks } = useHomeTaskCheck();
   const now = useNow();
   const summary = home.state.status === "ready" ? home.state.data : null;
@@ -102,6 +102,7 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
     ?? (group === "pending_dispatch" && filter === "all" && !query ? summary?.pendingDispatch.pendingBatchCount ?? null : null);
   const automatic = !homeFilter && !query && live?.coverage === "complete" && !live.unsupported ? summary?.automaticProductCount?.value : null;
   return <IndexFrame label="할 일 표시줄" search={products.search} top={<div className="task-list-top">
+    {missed && <p className="task-list-checking" role="status">보던 할 일은 처리됐거나 없어졌어요</p>}
     {checking && (any || query) && <p className="task-list-checking" role="status">확인한 할 일부터 보여 드려요. 나머지는 확인하고 있어요</p>}
     {data && summary && unrelated !== 0 && <button type="button" className="task-unrelated" aria-current={unrelatedSelected || undefined} onClick={selectUnrelated}>
       <MenuIcon name="plug" /><span>상품과 무관한 할 일{unrelated === null ? "" : ` ${unrelated.toLocaleString("ko-KR")}건`}</span>{unrelatedSelected && <MenuIcon name="check" />}<span className="task-unrelated-tag">연결</span></button>}

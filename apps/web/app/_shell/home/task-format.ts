@@ -1,4 +1,4 @@
-import { badgeKinds, type BadgeKind, type TaskDeadline } from "../home-api.ts";
+import { badgeKinds, type BadgeKind, type ClaimTask, type TaskDeadline } from "../home-api.ts";
 import type { MenuId } from "../navigation.ts";
 import type { DetailTask } from "./product-tasks.ts";
 
@@ -64,8 +64,12 @@ export function taskName(task: DetailTask) {
   const kind = task.badgeKind ?? oldKinds[task.taskKind ?? ""];
   return kind ? badgeNames[kind] : groupNames[task.group ?? ""] ?? "그 밖에 확인할 일";
 }
-/** 할 일에 적을 기한. 기한의 종류를 주는 서버가 이름 붙이지 않은 기한은 적지 않는다(API.md §21). */
-export function taskDue(task: DetailTask, now: number): { at: string; label: string } | null {
+/** 클레임 할 일의 종류. 종류를 주지 않는 옛 서버에서는 처리 종류로 가려지는 취소된 주문 출고만 안다. */
+export const claimTaskOf = ({ detail, processingAction }: Pick<DetailTask, "detail" | "processingAction">): ClaimTask | null | undefined =>
+  detail?.claimTask === undefined && processingAction === "canceled_shipment" ? "canceled_shipment" : detail?.claimTask;
+/** 할 일에 적을 기한. 취소된 주문 출고는 기한이 없어 그 자리에 바로 처리하라고 적는다(COPY). 기한의 종류를 주는 서버가 이름 붙이지 않은 기한은 적지 않는다(API.md §21). */
+export function taskDue(task: DetailTask, now: number): { at: string | null; label: string } | null {
+  if (claimTaskOf(task) === "canceled_shipment") return { at: null, label: "바로 처리해 주세요" };
   if (!task.deadline) return task.deadline === undefined && task.dueAt ? { at: task.dueAt, label: whenLabel(task.dueAt, now) } : null;
   return { at: task.deadline.when.at ?? task.deadline.when.date, label: dueLabel(task.deadline.when, now) };
 }
