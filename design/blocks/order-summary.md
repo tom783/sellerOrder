@@ -4,7 +4,7 @@ name: 발주 요약
 kind: 블록
 status: 후보
 figma: https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=782-5264
-tokens: [color.bg.surface, color.bg.scrim, color.text.primary, color.text.secondary, color.text.tertiary, color.text.link, color.action.primary-bg, color.action.primary-fg, color.action.primary-bg-hover, color.action.primary-bg-pressed, color.action.outline-bg, color.action.outline-border, color.action.outline-fg, color.action.outline-bg-hover, color.action.outline-bg-pressed, color.action.quiet-bg, color.action.quiet-fg, color.status.ok, color.status.caution-fg, color.border.focus, border.width.default, border.width.focus, border.offset.focus, border.color.subtle, space.tight, space.related, space.group, space.group-detail, space.page, space.box-inner, space.button-inner, space.row-inner, space.section, space.stack, radius.control, radius.tile, radius.surface, motion.duration.expand, motion.easing.default, layout.stack-below, size.layout.detail, size.control.button, size.control.button-mobile, size.control.touch-min, size.sheet.max-width, size.sheet.max-height-ratio, size.icon.sm, size.control.text-button, size.row.fold, size.row.fold-mobile, size.row.list, size.sheet.header, typography.title, typography.item, typography.item-strong, typography.label, typography.label-medium, typography.label-strong, color.bg.skeleton, radius.badge, space.group-mobile]
+tokens: [radius.control, color.text.link, typography.label-medium, color.text.tertiary, typography.label, typography.title, color.text.primary, typography.label-strong, typography.item-strong, typography.item, color.text.secondary, color.action.quiet-fg, color.action.primary-bg, color.action.primary-fg, size.control.button, size.control.button-mobile, color.action.outline-bg, color.action.outline-border, color.action.outline-fg, space.button-inner, border.width.default, border.color.subtle, color.bg.surface, size.layout.detail, radius.surface, space.page, space.group-detail, space.group, space.related, space.section, space.stack, size.control.touch-min, size.control.text-button, space.tight, size.icon.sm, space.box-inner, space.row-inner, size.row.fold, size.row.list, size.row.fold-mobile, color.bg.scrim, radius.tile, size.sheet.max-width, size.sheet.max-height-ratio, size.sheet.header, color.action.quiet-bg, color.status.ok, color.status.caution-fg, color.action.primary-bg-hover, color.action.outline-bg-hover, color.bg.row-hover, color.action.quiet-bg-hover, border.width.focus, color.border.focus, border.offset.focus, color.action.primary-bg-pressed, color.action.outline-bg-pressed, color.bg.row-pressed, color.action.quiet-bg-pressed, color.bg.skeleton, radius.badge, space.group-mobile, motion.duration.expand, motion.easing.default, layout.stack-below]
 states: [기본, 펼침, 모두 보냄, 보낸 결과, 주문 늘어남, 보내는 중, 일부만 보냄, 확인 못 함, 확인 중, 가리킴, 초점, 누름, 비활성]
 code: 없음
 owner: 웹디자이너
@@ -178,9 +178,9 @@ PC에서 이름 줄과 "빼기", "자세히"의 누르는 자리가 겹친 곳�
 | 일부만 보냄 | 확정 화면에 없어 아직 정하지 않음. 정책은 주문·발주 흐름에서 정한다 |
 | 확인 못 함 | 두 가지다. 아래 "확인 못 함과 확인 중" |
 | 확인 중 | 두 가지다. 누른 결과를 아직 모를 때는 아래 "확인 못 함과 확인 중", 발주 요약을 처음 읽을 때는 아래 "처음 읽는 동안" |
-| 가리킴 | 주 버튼 `color.action.primary-bg-hover`, 테두리 버튼 `color.action.outline-bg-hover`(가정, 오너 확인 전). 이름 줄과 글자 버튼은 아직 정하지 않음 |
-| 초점 | `border.width.focus`, `color.border.focus`, 바깥으로 `border.offset.focus`(가정, 오너 확인 전) |
-| 누름 | 주 버튼 `color.action.primary-bg-pressed`, 테두리 버튼 `color.action.outline-bg-pressed`(가정, 오너 확인 전). 이름 줄과 글자 버튼은 아직 정하지 않음 |
+| 가리킴 | 면: 주 버튼 `color.action.primary-bg-hover`, 테두리 버튼 `color.action.outline-bg-hover`, 이름 줄 `color.bg.row-hover`, 글자 버튼과 "닫기" `color.action.quiet-bg-hover`(F-051) |
+| 초점 | `border.width.focus`, `color.border.focus`, 바깥으로 `border.offset.focus`(F-051) |
+| 누름 | 면: 주 버튼 `color.action.primary-bg-pressed`, 테두리 버튼 `color.action.outline-bg-pressed`, 이름 줄 `color.bg.row-pressed`, 글자 버튼과 "닫기" `color.action.quiet-bg-pressed`(F-051) |
 | 비활성 | 확정 화면에서는 쓰지 않는다. 누를 수 없는 버튼은 없앤다. 못 누르는 버튼이 필요해지면 결정표 G의 비활성을 따른다 |
 
 ### 처음 읽는 동안
@@ -284,6 +284,7 @@ PC에서 이름 줄과 "빼기", "자세히"의 누르는 자리가 겹친 곳�
 
 ## 바뀐 기록
 
+- 2026-12-25 가리킴, 누름, 초점의 색을 확정으로 바꾸고 이름 줄과 글자 버튼의 색을 적음(F-051)
 - 2026-12-25 휴대폰의 창에서 가려진 것이 빈 여백뿐이면 버튼 위에 선을 두지 않는다고 적음
 - 2026-12-25 처음 읽는 동안, 보내는 방법을 확인하지 못한 발주, 오늘 보낸 발주를 편 줄, 휴대폰의 편 묶음과 다시 확인하지 못했을 때를 적음. 그림이 없는 값은 디자인 총괄이 정함
 - 2026-12-25 "빼기"를 누른 결과와, PC에서 누르는 자리가 겹친 곳을 적음(F-043)
