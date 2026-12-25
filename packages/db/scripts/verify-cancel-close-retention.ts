@@ -104,13 +104,13 @@ try {
   assert.equal(await steps(), 1); assert.equal(await steps(["so_purge_pii", ` AND NOT ${AF}(s,x.id)`, ""]), 2); killed(1);
   const kept5 = await b.make(a, "manual", "중단 뒤 가림", day(1)); await go(kept5, await add(kept5, day(20)), day(20), "CAN-44");
   assert.equal(said(await b.purge(a, kept5.item)), "저장됨"); await db.query("BEGIN"); await without(db, "so_purge_record_primitive", ` AND NOT ${AF}(s,c.id)`, ""); await db.query("SET LOCAL ROLE sellerorder_owner"); await db.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [a.seller, a.user]); await assert.rejects(db.query("SELECT so_purge_record_primitive('order_item',$1)", [kept5.item])); await db.query("ROLLBACK"); killed(1);
-  // 원 이행은 발송으로 끝났고 재발송만 이행중단인 주문. 새 취소는 원 주문의 것이므로 출고됨으로 가고 기한을 비운다. TRN-ORD-42는 시험 DB에만 더한다(T277-253).
-  const base = await b.make(a, "manual", "발송처리완료", day(1)), swap = await b.save(a, c => b.reship(c, a, base, base.supplier)); await b.save(a, async c => { await b.move(c, a, swap.run, "ORD-16", day(7)); await b.move(c, a, swap.swap, "RET-15", day(8), { closed_at: day(8) }); });
-  b.rules.set("TRN-ORD-42", { ...b.rules.get("TRN-ORD-19")!, transition_id: "TRN-ORD-42" }); const add42: Change = ["so_transition_rules", "('TRN-ORD-34',", "('TRN-ORD-42','fulfillment','공급사불가','이행중단','fulfillment_runs','state','fulfillment_id'),\n('TRN-ORD-34',"];
-  const reshipped = (want: Date | null, ...names: string[]): Run => async c => { await b.move(c, a, swap.run, "ORD-42", day(9)); await dueIs(c, swap, plus30(day(9))); await arrive(swap, ...names)(c); await dueIs(c, swap, want); }, on42 = async (run: Run, ...more: Change[]) => said(await b.attempt(a, run, async () => { for (const m of [add42, ...more]) await without(db, ...m); }));
+  // 원 이행은 발송으로 끝났고 재발송만 이행중단인 주문. 새 취소는 원 주문의 것이므로 출고됨으로 가고 기한을 비운다. 교환은 품절로 돌아온 뒤 철회로 끝난다(TRN-RET-08·25와 TRN-ORD-42, DB.md §32.2).
+  const base = await b.make(a, "manual", "발송처리완료", day(1)), swap = await b.save(a, c => b.reship(c, a, base, base.supplier)); await b.save(a, async c => { await b.move(c, a, swap.run, "ORD-16", day(7)); await b.move(c, a, swap.swap, "RET-08", day(7)); });
+  const end42 = async (c: C) => { await b.move(c, a, swap.swap, "RET-25", day(9)); await b.move(c, a, swap.run, "ORD-42", day(9)); };
+  const reshipped = (want: Date | null, ...names: string[]): Run => async c => { await end42(c); await dueIs(c, swap, plus30(day(9))); await arrive(swap, ...names)(c); await dueIs(c, swap, want); }, on42 = async (run: Run, ...more: Change[]) => said(await b.attempt(a, run, async () => { for (const m of more) await without(db, ...m); }));
   const anyRun: Change = ["so_original_run", " AND r.kind='primary'", ""];
   assert.equal(await on42(reshipped(null)), "저장됨"); assert.equal(await on42(reshipped(null, "CAN-42")), "저장됨"); assert.equal(await on42(reshipped(null, "CAN-44")), "23514 이미 이행중단으로 끝난 주문의 새 취소만 가능한 전이");
-  assert.equal(await on42(reshipped(null), anyRun, [guard, "IF stop.id IS NOT NULL AND EXISTS", "IF false AND EXISTS"]), `기한 기한 ${iso(plus30(day(9)))}`); assert.equal(await on42(async c => { await b.move(c, a, swap.run, "ORD-42", day(9)); await arrive(swap, "CAN-42")(c); }, anyRun), "23514 송장을 받은 주문만 바로 출고됨으로 갈 수 있음"); killed(2);
+  assert.equal(await on42(reshipped(null), anyRun, [guard, "IF stop.id IS NOT NULL AND EXISTS", "IF false AND EXISTS"]), `기한 기한 ${iso(plus30(day(9)))}`); assert.equal(await on42(async c => { await end42(c); await arrive(swap, "CAN-42")(c); }, anyRun), "23514 송장을 받은 주문만 바로 출고됨으로 갈 수 있음"); killed(2);
   process.stdout.write("통과 CC10 기한을 읽는 함수 넷과 판정을 하나씩 되돌린 변이, 재발송만 이행중단인 주문의 새 취소는 출고됨으로 가고 기한을 비움\n");
 
   // CC11: 같은 번호의 회차.
