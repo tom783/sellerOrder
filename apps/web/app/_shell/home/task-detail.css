@@ -15,6 +15,8 @@
 .task-actions[data-stuck] { border-top: var(--border-width-default) solid var(--border-color-subtle); padding-block: var(--space-stack); }
 .task-actions-end { display: block; height: 1px; margin-top: -1px; }
 .task-links { margin-top: var(--space-group-detail); }
+/* 상세 칸과 그 안의 상자는 좁아 네 칸이면 금액이 숫자 가운데에서 끊긴다. */
+.task-links .product-shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .task-links .product-sections { margin-bottom: 0; }
 
 .task-recheck { margin-top: var(--space-group); }

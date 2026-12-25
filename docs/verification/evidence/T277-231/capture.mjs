@@ -34,7 +34,7 @@ try {
     await page.evaluate(() => document.fonts.ready);
     // 화면 밖에 있는 "본문으로 이동"이 창보다 긴 캡처에만 찍히는 것을 막는다.
     await page.addStyleTag({ content: ".skip-link { display: none; }" });
-    if (open) { const row = page.getByRole("button", { name: new RegExp(`^${open}`) }).last(); if (await row.count()) await row.click(); }
+    if (open) { const row = page.getByRole("button", { name: new RegExp(`^${open}`) }).last(); if (await row.count()) { await row.click(); await page.waitForTimeout(300); } } // 펼친 내용의 아이콘이 불러와질 때까지.
     if (stale) {
       // 상세를 연 채로 목록의 "다시 확인하기"를 눌렀는데 할 일 읽기만 실패한 때.
       live.failed = true;
