@@ -1,6 +1,6 @@
 # T277-231 새 홈 상품 상세 · 앞뒤 증거
 
-- 앞: `a1f6a2e`(작업을 시작한 origin/main, clean) · 뒤: `3425b7d`(clean). 빌드 id와 관찰 시각은 `before.source.json`·`after.source.json`과 그림마다 적힌 줄에 있다. 뒤의 커밋은 이 폴더와 위키만 바꾼다.
+- 앞: `ce704d2`(origin/main, clean) · 뒤: `cdb2775`(ce704d2를 합친 커밋, clean). 빌드 id와 관찰 시각은 `before.source.json`·`after.source.json`과 그림마다 적힌 줄에 있다. 뒤의 커밋은 이 폴더와 위키만 바꾼다.
 - 자료는 모두 합성이고 앞뒤가 같다(`tests/e2e/task-detail-data.ts`, 지금은 2026-12-24 14:20). 실제 서버 자료로는 보지 않았다. 폭은 1440·1024·768·390·360·320이다.
 - `<장면>-<폭>.png`: 왼쪽이 앞, 오른쪽이 뒤. 960 미만은 상세만 잘라 찍었다. 두 source.json의 `observations`에 폭마다 잰 가로 넘침이 있다(모두 0).
 
