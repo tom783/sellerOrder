@@ -209,6 +209,23 @@ test("한 번도 할 일을 읽지 못하면 값을 지어내지 않고 알리�
   await expect(reason(page)).toHaveText("오늘 15:00까지 발송을 확인해 주세요");
 });
 
+test("좁은 폭에서 상품 상세의 제목은 위의 머리와 버튼에 붙지 않는다", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const live = await detailApi(page, { tasks: [] });
+  const gap = async (above: string) => {
+    const upper = (await detail(page).locator(above).boundingBox())!, heading = (await detail(page).locator(".product-heading > div").boundingBox())!;
+    return heading.y - upper.y - upper.height;
+  };
+  await page.goto(home);
+  await expect(title(page)).toHaveText(mandarin);
+  expect(await gap(".home-selection")).toBeGreaterThanOrEqual(12);
+  live.failed = true;
+  await page.goto(home);
+  await expect(detail(page)).toContainText("할 일을 확인하지 못했어요");
+  await expect(title(page)).toHaveText(mandarin);
+  expect(await gap(".task-recheck")).toBeGreaterThanOrEqual(24);
+});
+
 test("일부 할 일을 못 읽었으면 할 일이 없다고 하지 않고, 다 읽었고 없으면 상품 상세를 보인다", async ({ page }) => {
   const live = await detailApi(page, { tasks: [], coverage: "partial" });
   await page.goto(home);
