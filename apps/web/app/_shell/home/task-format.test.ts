@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { TaskDeadline } from "../home-api.ts";
 import type { DetailTask, TaskCheck } from "./product-tasks.ts";
 import { tasksOf } from "./product-tasks.ts";
 import { taskKindView } from "./task-kinds.tsx";
@@ -18,11 +19,18 @@ describe("할 일 상세의 문구(COPY)", () => {
     expect(checkedLabel(kst(23, "09:05"), now)).toBe("12월 23일(수) 09:05에 확인한 내용이에요");
   });
   it("기한의 종류를 알 때 발송 기한은 발송, 발주 시각은 발주로 말하고 지나면 바꾼다", () => {
-    expect(deadlineText("shipping", kst(24, "15:00"), now)).toEqual({ text: "오늘 15:00까지 발송을 확인해 주세요", passed: false });
-    expect(deadlineText("shipping", kst(26, "18:00"), now).text).toBe("12월 26일(토) 18:00까지 발송을 확인해 주세요");
-    expect(deadlineText("shipping", kst(24, "14:20"), now)).toEqual({ text: "발송 기한이 지났어요. 발송을 확인해 주세요", passed: true });
-    expect(deadlineText("dispatch", kst(24, "16:00"), now)).toEqual({ text: "오늘 16:00 발주 전에 확인해 주세요", passed: false });
-    expect(deadlineText("dispatch", kst(24, "14:00"), now)).toEqual({ text: "발주 시각이 지났어요. 확인해 주세요", passed: true });
+    const text = (kind: TaskDeadline["kind"], at: string | null, date = "2026-12-24") => deadlineText({ kind, when: { precision: at ? "datetime" : "date", date, at } }, now);
+    expect(text("shipping", kst(24, "15:00"))).toEqual({ text: "오늘 15:00까지 발송을 확인해 주세요", timed: true });
+    expect(text("shipping", kst(26, "18:00"))?.text).toBe("12월 26일(토) 18:00까지 발송을 확인해 주세요");
+    expect(text("shipping", kst(24, "14:20"))).toEqual({ text: "발송 기한이 지났어요. 발송을 확인해 주세요", timed: false });
+    expect(text("dispatch_schedule", kst(24, "16:00"))).toEqual({ text: "오늘 16:00 발주 전에 확인해 주세요", timed: true });
+    expect(text("dispatch_schedule", kst(24, "14:00"))).toEqual({ text: "발주 시각이 지났어요. 확인해 주세요", timed: false });
+    // 날짜만 알면 시각을 지어내지 않고, 그날이 끝나야 지난 것이다.
+    expect(text("shipping", null)).toEqual({ text: "오늘까지 발송을 확인해 주세요", timed: false });
+    expect(text("shipping", null, "2026-12-26")?.text).toBe("12월 26일(토)까지 발송을 확인해 주세요");
+    expect(text("shipping", null, "2026-12-23")?.text).toBe("발송 기한이 지났어요. 발송을 확인해 주세요");
+    // 문구가 없는 기한과 모르는 기한은 서버의 까닭을 쓴다.
+    expect([text("exchange_claim", kst(24, "15:00")), text("cancel_claim", kst(24, "15:00")), deadlineText(null, now), deadlineText(undefined, now)]).toEqual([null, null, null, null]);
   });
   it("이름은 배지와 1대1인 종류만 배지 이름이고 나머지는 묶음 이름이다", () => {
     const name = (group: string | undefined, taskKind?: string) => taskName(task({ group, taskKind }));

@@ -11,11 +11,12 @@ import { ProductPanel } from "./product-panel.tsx";
 import { ProductSales } from "./product-sales.tsx";
 import { RelatedTasks } from "./related-tasks.tsx";
 import { useHomeSelection } from "./selection-state.tsx";
+import { TaskPanel } from "./task-panel.tsx";
 
 /** 홈의 상세 자리. 무엇을 골랐는지에 따라 자리별 부품 하나를 고른다. */
 export function HomeDetail() {
   const { home } = useWorkData();
-  const { productId, batchId, unrelated, blank } = useHomeSelection();
+  const { productId, batchId, taskKey, unrelated, blank } = useHomeSelection();
   const { confirmed } = useDispatchState();
   const stacked = useStacked();
   const { homeFilter: chosen } = useHomeFilter();
@@ -31,6 +32,7 @@ export function HomeDetail() {
     {ready && !dispatch && !batchId && <p className="as-of home-as-of">응답 기준 <time dateTime={ready.asOf}>{new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(ready.asOf))}</time></p>}
     {dispatch ? productId ? <ProductDispatch key={productId} productId={productId} /> : !stacked && <DispatchSummary />
       : productId ? <ProductPanel productId={productId} />
+        : taskKey !== null ? <TaskPanel taskKey={taskKey} />
         : batchId && !unread ? <DispatchSummary />
           : !error && (homeFilter || unrelated) ? ready && <RelatedTasks />
             : <><ConnectionStatus /><ProductSales /></>}

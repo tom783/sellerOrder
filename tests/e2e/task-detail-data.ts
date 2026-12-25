@@ -19,7 +19,7 @@ export const detailProduct = (patch: Partial<(typeof products)[number]> = {}, am
   nextDispatch: { state: "scheduled" as "scheduled" | "none" | "unknown", at: kst(24, "16:00") as string | null, asOf: now }, ...patch,
   revenue: { ...products[0]!.revenue, salesAmount: amount === null ? null : money(amount), unknownAmountCount: 0 } });
 
-const task = (id: string, patch: Partial<Task>): Task => ({ id, processingAction: "template_input", category: "발주·상품", urgent: false, relation: "product", state: "열림",
+export const task = (id: string, patch: Partial<Task>): Task => ({ id, processingAction: "template_input", category: "발주·상품", urgent: false, relation: "product", state: "열림",
   target: { kind: "order_item", id: `order-${id}`, salesSourceId: null, listingIdentity: null },
   products: [{ productId: "product-1", productName: mandarin, salesOptionId: "option-1", optionName: "로얄과 / 3kg" }],
   dueAt: null, reason: "필수 입력 칸을 확인해 주세요.", affectedCount: 1, actions: [], ...patch });
