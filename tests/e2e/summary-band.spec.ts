@@ -37,6 +37,11 @@ const urgentCount = (page: Page) => page.locator(".work-menu .urgent-count");
 const css = (target: Locator, name: string) => target.evaluate((element, property) => getComputedStyle(element).getPropertyValue(property), name);
 const token = (page: Page, name: string) => page.evaluate(value => { const probe = document.createElement("span"); probe.style.color = `var(${value})`; document.body.append(probe); const color = getComputedStyle(probe).color; probe.remove(); return color; }, name);
 
+/** 발주 요약(T277-232). 보낸 발주는 접혀 있어 펴고 센다. */
+const dispatchSummary = (page: Page) => page.getByRole("region", { name: "발주 요약", exact: true });
+const dispatchLines = (page: Page) => dispatchSummary(page).locator(".dispatch-sheet, .dispatch-sent");
+const openSent = (page: Page) => dispatchSummary(page).getByRole("button", { name: /^오늘 보낸 발주.*펼치기$/ }).click();
+
 const dispatchUnread = { ...summary, dispatchCoverage: "uncollected", pendingDispatch: { ...summary.pendingDispatch, state: "uncollected", asOf: null,
   ...Object.fromEntries(Object.keys(summary.pendingDispatch).filter(key => /Count$/.test(key)).map(key => [key, null])) } };
 
@@ -54,8 +59,9 @@ test("칸을 고르면 가운데 목록과 오른쪽이 함께 바뀌고 앞 칸
   await expect(list(page)).toContainText("남은 감귤 1");
   await expect(right(page)).toHaveText("남은 할 일 128건");
   await cell(page, "보낼 발주").click();
-  await expect(page.getByRole("region", { name: "상품 목록", exact: true }).locator(".product-index-row")).toHaveCount(12);
-  await expect(page.locator(".home-dispatches > ul > li")).toHaveCount(100);
+  await expect(page.getByRole("region", { name: "상품 목록", exact: true }).locator(".dispatch-row")).toHaveCount(12);
+  await openSent(page);
+  await expect(dispatchLines(page)).toHaveCount(100);
   await cell(page, "전체 할 일").click();
   await expect(list(page)).toContainText("전체 고구마 1");
   await expect(page.locator(".home-sales")).toBeVisible();
@@ -202,25 +208,31 @@ for (const [state, taskCheckState, text] of [["확인 중", "checking", "보낼 
   await page.route("**/v1/products?*", route => { const all = productPage("today_dispatch"); return read ? route.fallback() : route.fulfill({ json: { ...all, items: [], hasMore: false, nextCursor: null, homeSelection: { ...all.homeSelection, coverage: "uncollected", total: partialSummary.urgent } } }); });
   await page.goto("/");
   await cell(page, "보낼 발주").click();
-  const middle = page.getByRole("region", { name: "상품 목록", exact: true }), detail = page.locator(".home-dispatches");
-  for (const place of [middle, detail]) await expect(place).toContainText(text);
-  await expect(page.locator(".work-surface")).not.toContainText(/없습니다|없어요|0장|0건/);
+  const middle = page.getByRole("region", { name: "상품 목록", exact: true }), detail = dispatchSummary(page);
+  await expect(middle).toContainText(text);
+  // 확인 중이면 오른쪽도 읽는 중이고, 확인하지 못했으면 발주 요약을 숨긴다(R385).
+  if (taskCheckState === "checking") { await expect(detail).toHaveAttribute("aria-busy", "true"); await expect(detail.locator(".dispatch-skeleton")).toBeVisible(); }
+  else await expect(detail).toHaveCount(0);
+  await expect(page.locator(".work-surface")).not.toContainText(/없습니다|(?<!알 수 )없어요|0장|0건/);
   await searchInput(page).fill("사과"); await searchInput(page).press("Enter");
   await expect(middle).toContainText("확인한 할 일에는 “사과”에 맞는 상품이 없어요");
   await expect(middle).toContainText(text);
   if (taskCheckState === "checking") return;
   read = true;
-  await detail.getByRole("button", { name: "다시 확인하기", exact: true }).click();
+  await middle.getByRole("button", { name: "다시 확인하기", exact: true }).click();
   await expect(section(page, "보낼 발주")).toContainText("63장");
-  await expect(detail.locator("> ul > li")).toHaveCount(100);
+  await openSent(page);
+  await expect(dispatchLines(page)).toHaveCount(100);
 });
 
 test("일부만 확인한 발주는 확인한 줄을 그대로 보인다", async ({ page }) => {
   await page.route("**/v1/home/summary", route => route.fulfill({ json: { ...dispatchUnread, dispatchCoverage: "partial" } }));
   await page.route("**/v1/home/dispatches?*", route => { const all = dispatchPage(); return route.fulfill({ json: { ...all, pendingDispatch: dispatchUnread.pendingDispatch, coverage: "partial", items: all.items.slice(0, 2), hasMore: false, nextCursor: null } }); });
   await page.goto("/?homeFilter=today_dispatch");
-  await expect(page.locator(".home-dispatches > ul > li")).toHaveCount(2);
-  await expect(page.locator(".home-dispatches")).toContainText("일부 발주만 확인했습니다.");
+  await openSent(page);
+  await expect(dispatchLines(page)).toHaveCount(2);
+  await expect(dispatchSummary(page).getByRole("heading", { level: 2 })).toHaveText("보낼 발주 확인 중");
+  await expect(page.getByRole("region", { name: "상품 목록", exact: true })).toContainText("발주를 다 확인하지 못했어요");
 });
 
 test("보낼 발주를 고른 채 다시 읽어 값을 모르게 돼도 고른 칸과 초점이 남고 나머지 세 칸으로 나간다", async ({ page }) => {

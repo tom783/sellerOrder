@@ -12,6 +12,7 @@ import { useWorkData } from "../work-data.tsx";
 import { workHref } from "../navigation.ts";
 import { ReadFailure } from "../api.ts";
 import { AllClear } from "./all-clear.tsx";
+import { useDispatchState } from "./dispatch-state.tsx";
 import { useHomeFilter } from "./filter-state.ts";
 import { SearchEmpty } from "./search-empty.tsx";
 import { useHomeSelection } from "./selection-state.tsx";
@@ -27,6 +28,7 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
   const { home, productQuery: query } = useWorkData();
   const { homeFilter } = useHomeFilter();
   const { selectUnrelated } = useHomeSelection();
+  const { batchId, selectBatch } = useDispatchState();
   const { reportTasks } = useHomeTaskCheck();
   const search = useSearchParams();
   const [expanded, setExpanded] = useState(false);
@@ -61,10 +63,10 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
         const count = data!.groupCounts?.[group];
         return <section key={group}><h3>{label}{count?.value ? ` ${count.value}건` : ""}</h3><ul>{rows.map(row => {
           if (row.unsupported) return null;
-          const href = row.kind === "dispatch" ? workHref(`/sales/batches/${encodeURIComponent(row.dispatch!.id)}`, new URLSearchParams(search), null)
+          const href = row.kind === "dispatch" ? workHref("/", new URLSearchParams(search), null)
             : row.kind === "unlinked_sale" ? workHref("/products/mapping", new URLSearchParams(search), null)
               : workHref("/", new URLSearchParams(search), row.representativeProductId);
-          return <li key={row.id}><Link className="product-index-row" href={href} scroll={false}><span className="product-text"><strong>{row.displayName}</strong>
+          return <li key={row.id}><Link className="product-index-row" href={href} scroll={false} {...row.kind === "dispatch" && { onClick: () => selectBatch(row.dispatch!.id), "aria-current": row.dispatch!.id === batchId || undefined }}><span className="product-text"><strong>{row.displayName}</strong>
             <span>{row.kind === "dispatch" ? `주문 ${row.dispatch!.includedOrderCount}건 · ${observationLabel(row.dispatch!.scheduledAt)} 발주` : `할 일 ${row.taskCount}건`}</span>
             {row.kind === "shared" && <span>외 상품 {row.productCount - 1}개</span>}{row.optionName && <span>{row.optionName}</span>}
           </span>{row.urgent && <span className="urgent">긴급</span>}</Link></li>;

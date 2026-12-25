@@ -1,1 +1,62 @@
-/* T277-232: 보낼 발주의 가운데 목록 */
+/* 보낼 발주의 가운데 목록(T277-232) */
+.dispatch-index .product-results { padding: var(--space-group-detail) var(--space-group); }
+.dispatch-index-group + .dispatch-index-group, .dispatch-none + .dispatch-index-group { margin-top: var(--space-group); }
+.dispatch-index .dispatch-index-group h3 { display: flex; align-items: center; min-height: 28px; margin: 0; padding: 0 var(--space-row-inner); color: var(--color-text-tertiary); font-size: var(--typography-label-strong-font-size); font-weight: var(--typography-label-strong-font-weight); line-height: var(--typography-label-strong-line-height); }
+.dispatch-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-row-inner); min-height: var(--size-row-list); padding: var(--space-related) var(--space-row-inner); border-radius: var(--radius-control); color: var(--color-text-primary); }
+.dispatch-row:focus-visible { outline-offset: calc(-1 * var(--border-offset-focus)); }
+.dispatch-index-group li:nth-child(odd) > .dispatch-row { background: var(--color-bg-canvas); }
+.dispatch-row strong > span { margin-left: var(--space-related); color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); }
+.dispatch-index-group li > .dispatch-row[aria-current] { background: var(--color-bg-selected); color: var(--color-text-link); }
+.dispatch-row[aria-current] strong { font-weight: var(--typography-item-strong-font-weight); }
+.dispatch-check { flex: 0 0 var(--size-icon-sm); height: var(--size-icon-sm); background: currentColor; mask: center / contain no-repeat; }
+.dispatch-index-group li > .dispatch-row:not([aria-current]):active { background: var(--color-bg-row-pressed); }
+.dispatch-none { padding: 0 var(--space-row-inner); }
+.dispatch-none p, .dispatch-index-note { margin-top: var(--space-related); color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
+.dispatch-index .dispatch-partial { margin: 18px 0 var(--space-tight); padding: 0 var(--space-row-inner); }
+.dispatch-index .dispatch-partial-checking { margin: var(--space-tight) 0 var(--space-group-detail); color: var(--color-text-secondary); }
+.dispatch-index .dispatch-partial-time { margin-top: calc(18px + var(--space-tight)); color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
+.dispatch-index-group + .dispatch-index-skeleton { margin-top: var(--space-section); }
+.dispatch-index .search-empty { padding: 0 var(--space-row-inner); }
+:is(.dispatch-unchecked, .dispatch-partial) + .search-empty { margin-top: var(--space-section); }
+.search-empty + .dispatch-index-skeleton { margin-top: var(--space-group); }
+.dispatch-index-note { margin: 0 0 var(--space-group); padding: 0 var(--space-row-inner); }
+.dispatch-index > .dispatch-index-note { margin: var(--space-group) var(--space-group) 0; }
+.dispatch-unchecked { margin-top: 18px; padding: 0 var(--space-row-inner); }
+.dispatch-unchecked p { margin-top: var(--space-stack); color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
+.dispatch-unchecked p > span { display: block; }
+.dispatch-recheck { border-color: transparent; font-size: var(--typography-item-strong-font-size); line-height: var(--typography-item-strong-line-height); }
+.dispatch-recheck:disabled { background: var(--color-action-disabled-bg); color: var(--color-action-disabled-fg); }
+.work-list:has(.dispatch-unchecked):has(+ .work-area > .work-content:empty) { border-right-color: transparent; }
+.dispatch-index-skeleton > div { display: grid; grid-template: 12px 12px / minmax(0, 1fr) 80px; align-content: center; gap: var(--space-stack); height: var(--size-row-list); padding: 0 var(--space-row-inner); }
+.dispatch-index-skeleton i { width: 212px; max-width: 100%; border-radius: var(--radius-badge); background: var(--color-bg-skeleton); }
+.dispatch-index-skeleton i:nth-child(2) { grid-area: 1 / 2 / 3; align-self: center; width: 80px; height: 12px; }
+.dispatch-index-skeleton i:nth-child(3) { width: 88px; }
+.dispatch-index-skeleton > div:nth-of-type(2) i:first-child { width: 156px; }
+.dispatch-index-skeleton > div:nth-of-type(2) i:last-child { width: 116px; }
+.dispatch-index .load-more { width: 100%; margin: var(--space-box-inner) 0 0; }
+.dispatch-index .read-status { padding: 0 var(--space-row-inner); }
+@media (width < 960px) {
+  /* 요약·목록·상세를 12씩 띄운 카드로 나눈다. */
+  .work-surface:has(.dispatch-index) { overflow: visible; border-radius: 0; background: transparent; }
+  .work-list > .dispatch-summary, .dispatch-index, .work-surface:has(.dispatch-index) > .work-area { border-radius: var(--radius-surface); background: var(--color-bg-surface); }
+  .work-list > .dispatch-summary { padding: var(--space-group) var(--space-group-detail) var(--space-page); }
+  .dispatch-summary + .dispatch-index { margin-top: var(--space-stack); }
+  .dispatch-recheck { min-height: var(--size-control-button-mobile); }
+  .dispatch-unchecked { margin-top: 0; }
+  .dispatch-index .dispatch-partial { margin: 0 0 var(--space-group); }
+  .dispatch-index .dispatch-partial .dispatch-recheck { margin-top: var(--space-group-mobile); }
+  .dispatch-index .dispatch-partial-time { margin-top: var(--space-group); }
+  .dispatch-unchecked p { margin-top: var(--space-group-mobile); }
+  .dispatch-unchecked .dispatch-recheck { margin-top: var(--space-group-mobile); }
+  .work-surface:has(.dispatch-index) > .work-area { margin-top: var(--space-stack); padding-inline: var(--space-group-detail); border-top: 0; }
+  .work-area:has(> .work-content:empty) { display: none; }
+  .dispatch-index .index-search:has(.home-search-list) { padding: var(--space-row-inner) var(--space-row-inner) 0; }
+  .dispatch-index .product-results { padding: var(--space-group) var(--space-row-inner) var(--space-row-inner); }
+  /* 고른 표시는 둘째 줄의 오른쪽 끝에 두어 상품 이름이 폭을 다 쓴다. */
+  .dispatch-row { position: relative; }
+  .dispatch-check { position: absolute; right: var(--space-row-inner); bottom: var(--space-stack); width: var(--size-icon-sm); }
+}
+@media (hover: hover) and (pointer: fine) {
+  .dispatch-row:hover { text-decoration: none; }
+  .dispatch-index-group li > .dispatch-row:not([aria-current], :active):hover { background: var(--color-bg-row-hover); }
+}

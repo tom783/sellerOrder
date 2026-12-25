@@ -68,7 +68,7 @@ test("네 칸은 늘 하나만 골라져 있고 같은 칸을 다시 눌러도 �
     await button.focus(); await page.keyboard.press("Enter");
     await expect(button).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator(".metric-choice[aria-pressed=true]")).toHaveCount(1);
-    await expect(page.locator(".product-index-row")).toHaveCount(100);
+    await expect(page.locator(filter === "today_dispatch" ? ".dispatch-row" : ".product-index-row")).toHaveCount(100);
     await expect.poll(() => queries.at(-1)?.searchParams.get("homeFilter")).toBe(filter);
     expect(queries.at(-1)!.searchParams.get("homeSnapshot")).toBe(snapshot);
     expect(await page.locator(".metric-selected").evaluate(element => getComputedStyle(element).backgroundColor)).toBe("rgb(255, 255, 255)");
@@ -85,17 +85,19 @@ test("네 칸은 늘 하나만 골라져 있고 같은 칸을 다시 눌러도 �
   await expect.poll(() => queries.at(-1)?.searchParams.has("homeFilter")).toBe(false);
 });
 
-test("보낼 발주에서 무관 줄만 숨기고 전체 연결 필요는 유지한다", async ({ page }) => {
+test("보낼 발주에서는 무관 줄과 연결 필요 줄을 두지 않고 발주를 끝까지 읽는다", async ({ page }) => {
   await page.goto("/?homeFilter=urgent");
   await expect(page.getByRole("button", { name: "상품과 무관한 할 일 1건", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: `연결 필요 ${connectionSummary.totalCount}개`, exact: true })).toBeVisible();
   await page.getByRole("button", { name: "보낼 발주로 상품 거르기", exact: true }).click();
   await expect(page.getByRole("button", { name: /상품과 무관한 할 일/ })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: `연결 필요 ${connectionSummary.totalCount}개`, exact: true })).toBeVisible();
-  await expect(page.getByRole("region", { name: "보낼 발주", exact: true }).last()).toContainText("주문 1건");
-  await expect(page.locator(".home-dispatches > ul > li")).toHaveCount(100);
-  await page.getByRole("button", { name: "발주 더 보기", exact: true }).click();
-  await expect(page.locator(".home-dispatches > ul > li")).toHaveCount(125);
+  await expect(page.getByRole("button", { name: /^연결 필요/ })).toHaveCount(0);
+  const summary = page.getByRole("region", { name: "발주 요약", exact: true });
+  await expect(summary).toContainText("주문 1건");
+  await summary.getByRole("button", { name: /^오늘 보낸 발주.*펼치기$/ }).click();
+  await expect(summary.locator(".dispatch-sheet, .dispatch-sent")).toHaveCount(100);
+  await summary.getByRole("button", { name: "발주 더 보기", exact: true }).click();
+  await expect(summary.locator(".dispatch-sheet, .dispatch-sent")).toHaveCount(125);
   await expect(page.locator(".metric-value")).toHaveText(["255", "127", "63", "128"]);
 });
 
@@ -268,8 +270,8 @@ test("보낼 발주의 미래·미확인 경로와 접힌 상품 나머지를 �
     ] } });
   });
   await page.goto("/?homeFilter=today_dispatch");
-  const section = page.locator(".home-dispatches");
-  await expect(section).toContainText("내일 이후 발주");
+  const section = page.getByRole("region", { name: "발주 요약", exact: true });
+  await expect(section).toContainText("내일 이후");
   await expect(section).toContainText("보내는 방법 확인 중");
-  await expect(section).toContainText("외 상품 2개 · 주문 2건");
+  await expect(section.locator("ul ul li").last()).toHaveText("외 상품 2개주문 2건");
 });
