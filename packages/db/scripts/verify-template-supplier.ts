@@ -161,7 +161,7 @@ try {
   ok("TS07 같은 옵션 두 공급처의 할 일 두 줄. 같은 짝과 같은 종류 두 번은 23505, 지금 열만 쓰는 INSERT는 통과");
 
   // TS08 발주 준비(§22.6): 다른 공급처의 품목명 할 일이 열려 있어도 옵션을 빼지 않는다.
-  { const names = ["seller", "on_sale_options"], read = async (query: ReturnType<typeof documented>) => (await query(root, x.seller, [x.option])).rows[0], sql = documented("preparation", names);
+  { const names = ["seller", "on_sale_options", "waiting_items"], read = async (query: ReturnType<typeof documented>) => (await query(root, x.seller, [x.option], [])).rows[0], sql = documented("preparation", names);
     const resolve = (key: string) => run(x, async db => { const at = await h.now(db); await db.query("UPDATE exceptions SET state='자동해소됨',version=version+1,resolved_at=$2 WHERE id=$1", [key, at]); const rule = await h.one(db, "SELECT transition_id t FROM so_transition_rules() WHERE domain='exception' AND from_state='열림' AND to_state='자동해소됨'"); await insert(db, "state_events", { seller_id: x.seller, domain: "exception", exception_id: key, transition_id: rule.t, from_state: "열림", to_state: "자동해소됨", actor_type: "system", occurred_at: at, policy_revision: "T277-205", correlation_id: id(), aggregate_version: 1 }); });
     assert.deepEqual([(await read(sql)).excluded, (await read(sql)).supplier_item_name_missing], [true, true], "지금 공급처의 할 일"); await resolve(A);
     assert.deepEqual([(await read(sql)).excluded, (await read(sql)).supplier_item_name_missing], [false, true], "대체 공급처의 할 일만 열림"); assert.equal((await read(documented("preparation", names, [" AND t.supplier_id = c.supplier_id", ""]))).excluded, true);
