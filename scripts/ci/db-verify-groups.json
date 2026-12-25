@@ -212,6 +212,10 @@
     [
       "node",
       "scripts/verify-state-event-index.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-schedule-count.ts"
     ]
   ],
   "d": [
