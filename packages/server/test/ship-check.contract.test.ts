@@ -159,6 +159,11 @@ describe("② 할 일 \"발송 확인\"", () => {
       ["종류 없이 배지만", without(shipCheckTask, "taskKind")], ["다른 종류의 상세", { ...shipCheckTask, taskKind: "self_ship_tracking_required", processingAction: "self_ship_tracking_required", badgeKind: "tracking_input" }],
       ["공급처의 답", { ...shipCheckTask, detail: { ...shipCheckTask.detail, supplierAnswer: null } }], ["우리 송장", { ...shipCheckTask, detail: { ...shipCheckTask.detail, shipment: null } }]]);
   });
+  it("주문 상세의 물음도 까닭과 송장이 맞아야 한다", () => {
+    const status: S["ShipCheckStatus"] = { stage: "asking", reason: "tracking_only", tracking: observed };
+    accept("ShipCheckStatus", [["송장만", status], ["교환 재발송, 송장 없음", { ...status, reason: "exchange_replacement_claim", tracking: null }], ["까닭이 사라짐", { stage: "recipient_unavailable", reason: null, tracking: null }]]);
+    reject("ShipCheckStatus", [["송장만인데 송장이 없음", { ...status, tracking: null }], ["묻는데 까닭이 없음", { ...status, reason: null }], ["모르는 까닭", { ...status, reason: "closed_claim" }], ["송장이 빠짐", without(status, "tracking")]]);
+  });
   it("묶음은 급하면 발송 마감 임박, 아니면 그 밖에 확인할 일이다", () => {
     for (const group of schemas.HomeTaskGroup.enum as string[]) {
       check("HomeTask", { ...shipCheckTask, group }, group === "other", `급하지 않음 ${group}`);
@@ -175,7 +180,7 @@ describe("② 할 일 \"발송 확인\"", () => {
     reject("HomeTask", [["연결 줄이 없음", without(unlinkedShipCheckTask, "listing")], ["상품이 있음", { ...unlinkedShipCheckTask, products: shipCheckTask.products }], ["갈 발주가 없는데 발주 시각", { ...unlinkedShipCheckTask, dueAt: nextAt, deadline: shipCheckTask.deadline }],
       ["연결 전에 가져오는 중", detail({ stage: "fetching_recipient" }, unlinkedShipCheckTask)], ["연결 전에 가져오지 못함", detail({ stage: "recipient_unavailable" }, unlinkedShipCheckTask)],
       ["다른 할 일의 관계", { ...unlinkedShipCheckTask, taskKind: undefined, processingAction: "tracking_confirmation", badgeKind: "tracking_check", detail: { orderNumber: "1" } }]]);
-    reject("HomeTaskRow", [["판매 금액 0원", { ...unlinkedOrderRow, sortRevenue: { amount: { amount: 0, currency: "KRW" }, period: null } }], ["상품 ID", { ...unlinkedOrderRow, representativeProductId: "p1" }], ["상품 수", { ...unlinkedOrderRow, productCount: 1 }], ["다른 배지", { ...unlinkedOrderRow, badge: { ...unlinkedOrderRow.badge!, kind: "tracking_check" } }],
+    reject("HomeTaskRow", [["판매 금액 0원", { ...unlinkedOrderRow, sortRevenue: { amount: 0, currency: "KRW" } }], ["상품 ID", { ...unlinkedOrderRow, representativeProductId: "p1" }], ["상품 수", { ...unlinkedOrderRow, productCount: 1 }], ["다른 배지", { ...unlinkedOrderRow, badge: { ...unlinkedOrderRow.badge!, kind: "tracking_check" } }],
       ["클레임 묶음", { ...unlinkedOrderRow, group: "stock_claim" }], ["옵션 자리 없음", without(unlinkedOrderRow, "optionName")], ["연결 줄 없음", without(unlinkedOrderRow, "listing")]]);
     expect(unlinkedOrderRow.listing).toEqual(listing);
     expect(contract.homeTask.unlinkedOrder).toMatchObject({ decision: "R376과 같다", sortRevenue: null, optionName: "판매처 옵션", rowKey: ["listing", "group"] });
