@@ -400,6 +400,35 @@ test("휴대폰에서는 상품을 누르기 전에 상세가 저절로 열리�
   await expect(reason(page)).toBeVisible();
 });
 
+test("값이 길면 넓은 화면은 제자리에서 줄을 바꾸고 휴대폰은 이름표 아래로 내린다", async ({ page }) => {
+  await detailApi(page, { tasks: [{ ...shipping, products: [{ ...shipping.products[0]!, optionName: "로얄과 / 3kg / 선물 포장 / 손편지 카드 함께 / 보냉 상자에 아이스팩 두 개 / 새벽 도착 / 부재 시 경비실에 맡김 / 재배송 없음" }] }] });
+  await page.goto(home);
+  const row = (name: string) => detail(page).locator(".task-rows > div").filter({ has: page.locator("dt", { hasText: new RegExp(`^${name}$`) }) }).evaluate(item => {
+    const text = (target: Element) => { const range = document.createRange(); range.selectNodeContents(target); return [...range.getClientRects()].at(0)!; };
+    const box = item.getBoundingClientRect(), label = item.querySelector("dt")!, value = item.querySelector("dd")!, l = label.getBoundingClientRect(), v = value.getBoundingClientRect();
+    return { height: box.height, lines: Math.round(v.height / 21), labelStart: l.left - box.left, valueStart: v.left - box.left, valueEnd: box.right - v.right, gap: v.top - l.bottom,
+      firstLine: Math.abs(text(label).bottom - text(value).bottom), top: Math.min(l.top, v.top) - box.top, bottom: box.bottom - Math.max(l.bottom, v.bottom) };
+  });
+  for (const width of [1440, 960]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect((await row("판매채널")).height).toBeCloseTo(52, 0);
+    const long = await row("판매 옵션");
+    expect(long.lines).toBeGreaterThan(1);
+    expect(long.valueStart).toBeCloseTo(136, 0);
+    expect(long.firstLine).toBeLessThan(3);
+    for (const pad of [long.top, long.bottom]) expect(Math.abs(pad - 16)).toBeLessThan(1);
+  }
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const short = await row("판매채널"), long = await row("판매 옵션");
+    expect(short.height).toBeCloseTo(44, 0);
+    expect(short.valueEnd).toBeCloseTo(0, 0);
+    expect(long.valueStart).toBeCloseTo(0, 0);
+    expect(Math.abs(long.gap - 4)).toBeLessThan(1);
+    for (const pad of [long.top, long.bottom]) expect(Math.abs(pad - 12)).toBeLessThan(1);
+  }
+});
+
 test("긴 내용은 상세 칸 안에서만 넘어가고 모든 폭과 200% 확대에서 가로로 넘치지 않는다", async ({ page }) => {
   await detailApi(page, { tasks: [shipping, claim, returned, { ...claim, id: "claim-2", reason: "고객이 배송지를 바꾸려고 취소했다가 다시 주문했어요. 공급처에 보낸 발주를 멈췄는지 확인하고 판매처에서 취소 요청을 처리해 주세요" }], product: detailProduct({ name: longName, salesChannels: ["토스쇼핑", "인스타그램", "아주 긴 이름의 합성 판매처 연결"] }) });
   // 720×450은 1440×900을 200%로 확대했을 때의 폭이다.

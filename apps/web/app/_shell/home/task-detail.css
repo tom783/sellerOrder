@@ -6,7 +6,8 @@
 /* 두 줄이면 아이콘은 첫 줄에 맞춘다. */
 .task-reason .menu-icon { flex-basis: var(--size-icon-sm); width: var(--size-icon-sm); height: var(--size-icon-sm); margin-top: calc((var(--typography-item-line-height) - var(--size-icon-sm)) / 2); }
 .task-rows { margin: var(--space-group-detail) 0 0; }
-.task-rows > div { display: flex; align-items: center; gap: var(--space-stack); min-height: var(--size-row-detail); padding-block: var(--space-related); border-bottom: var(--border-width-default) solid var(--border-color-subtle); }
+/* 위아래 여백은 한 줄일 때 줄 높이가 확정 값이 되는 만큼이다. 값이 두 줄이면 문서의 위아래 16px(휴대폰 12px)이 된다. */
+.task-rows > div { --row-pad: calc((var(--size-row-detail) - var(--typography-item-strong-line-height)) / 2); display: flex; align-items: baseline; gap: var(--space-stack); padding-block: var(--row-pad) calc(var(--row-pad) - var(--border-width-default)); border-bottom: var(--border-width-default) solid var(--border-color-subtle); }
 .task-rows dt { flex: 0 0 124px; color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
 .task-rows dd { min-width: 0; margin: 0; color: var(--color-text-primary); font-size: var(--typography-item-strong-font-size); font-weight: var(--typography-item-strong-font-weight); line-height: var(--typography-item-strong-line-height); }
 /* 붙는 기준은 상세 칸의 안쪽 여백 안이라, 여백만큼 내려야 칸의 아래 끝에 붙는다. */
@@ -47,9 +48,9 @@
 @media (width < 960px) {
   .task-head { gap: var(--space-related); }
   .task-rows { margin-top: var(--space-stack); }
-  .task-rows > div { justify-content: space-between; gap: var(--space-related); min-height: var(--size-row-detail-mobile); }
+  /* 값이 이름표 옆에 다 들어가지 않으면 이름표 아래로 내려 왼쪽에 맞춘다. */
+  .task-rows > div { --row-pad: calc((var(--size-row-detail-mobile) - var(--typography-item-strong-line-height)) / 2); flex-wrap: wrap; justify-content: space-between; gap: var(--space-tight) var(--space-related); }
   .task-rows dt { flex: 0 0 auto; }
-  .task-rows dd { text-align: right; }
   .task-actions { bottom: 0; flex-direction: column; flex-wrap: nowrap; }
   .task-actions > * { justify-content: center; width: 100%; min-height: var(--size-control-button-mobile); }
   .task-recheck button { justify-content: center; width: 100%; min-height: var(--size-control-button-mobile); }
