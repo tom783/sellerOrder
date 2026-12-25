@@ -144,10 +144,12 @@ test.describe("상품을 일부만 읽음(R431)", () => {
   });
 
   test("보이던 상품을 두는 것은 이 버튼으로 읽을 때뿐이고 홈 전체를 다시 읽으면 지운다", async ({ page }) => {
-    const { scene } = await quietApi(page, { salesSize: 20, salesPart: "expired", summary: "fail" }); await page.goto("/"); await expect(rows(page)).toHaveCount(20);
+    const { scene, asked } = await quietApi(page, { salesSize: 20, salesPart: "expired", summary: "fail" }); await page.goto("/"); await expect(rows(page)).toHaveCount(20);
     // 처음부터 다시 읽지도 못하면 읽었던 상품과 이 줄이 남는다.
     scene.sales = "fail"; await press(again(line(page))); await expect(again(line(page))).toBeEnabled(); await expect(line(page)).toBeVisible(); await expect(rows(page)).toHaveCount(20); await expect(again(line(page))).toBeFocused();
-    await again(list(page)).click(); await expect(sales(page)).toHaveCount(0); await expect(surface(page)).not.toContainText("횡성 한우");
+    const read = asked.sales.length; await again(list(page)).click();
+    // 새로 읽은 판매처 상태가 보이면 두 값의 답을 모두 받은 것이다.
+    await expect.poll(() => asked.sales.length).toBe(read + 1); await expect(shops(page)).toBeVisible(); await expect(sales(page)).toHaveCount(0); await expect(surface(page)).not.toContainText("횡성 한우");
   });
 
   test("휴대폰에서 여섯 개만 보이는 동안에는 숨기고 펼치면 보이며, 읽은 상품이 여섯 개보다 적으면 바로 보인다", async ({ page }) => {
