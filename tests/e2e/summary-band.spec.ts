@@ -215,7 +215,8 @@ for (const [state, taskCheckState, text] of [["확인 중", "checking", "보낼 
   // 확인 중이면 오른쪽도 읽는 중이고, 확인하지 못했으면 발주 요약을 숨긴다(R385).
   if (taskCheckState === "checking") { await expect(detail).toHaveAttribute("aria-busy", "true"); await expect(detail.locator(".dispatch-skeleton")).toBeVisible(); }
   else await expect(detail).toHaveCount(0);
-  await expect(page.locator(".work-surface")).not.toContainText(/없습니다|(?<!알 수 )없어요|0장|0건/);
+  await expect(page.locator(".work-surface")).not.toContainText(/없습니다|(?<!알 수 )없어요|0장(?!수)|0건/); // "취소·반품 0" 뒤에 "장수 사과"가 이어진다.
+  if (taskCheckState === "failed") await expect(page.getByRole("region", { name: "판매처 상태" })).toBeVisible();
   await searchInput(page).fill("사과"); await searchInput(page).press("Enter");
   await expect(middle).toContainText("확인한 할 일에는 “사과”에 맞는 상품이 없어요");
   await expect(middle).toContainText(text);
@@ -273,7 +274,7 @@ test("요약을 읽지 못하면 확인 못 함으로 두고 다시 시도하면
   await expect(cell(page, "먼저 확인할 일")).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("region", { name: "판매처 상태" })).toBeVisible();
   failing = false;
-  await page.locator(".home-unconfirmed [role=alert]").getByRole("button", { name: "다시 시도", exact: true }).click();
+  await page.locator(".task-unchecked").getByRole("button", { name: "다시 확인하기", exact: true }).click();
   await expect(page.locator(".metric-value")).toHaveText(["255", "127", "63", "128"]);
   await expect(list(page)).toContainText("급한 사과 1");
 });

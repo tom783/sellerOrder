@@ -221,7 +221,7 @@ for (const viewport of [{ width: 1440, height: 900 }, phone]) test(`다시 확�
   // 상품을 보고 돌아오면 요약을 다시 읽는다. 휴대폰은 다른 칸을 다녀온다.
   if (viewport.width > 960) { await list(page).getByRole("link", { name: /통영 건멸치/ }).click(); await detail(page).getByRole("link", { name: "발주 요약 보기", exact: true }).click(); }
   else await leaveAndReturn(page);
-  await expect(summary(page).getByRole("alert")).toHaveText("14:20에 확인한 내용이에요다시 확인하기");
+  await expect(summary(page).getByRole("alert")).toHaveText("14:20에 확인한 내용이에요");
   await expect(summary(page).locator(".dispatch-time")).toHaveCount(0);
   await expect(summary(page).getByRole("heading", { level: 2 })).toHaveText("보낼 발주 3장");
   await expect(summary(page).getByRole("button", { name: /오늘 보낸 발주.*펼치기/ })).toBeVisible();
@@ -430,7 +430,7 @@ for (const viewport of [{ width: 1440, height: 900 }, phone]) test(`한 번 읽�
   await expect(list(page).getByRole("link")).toHaveCount(9);
   scene.home = "fail"; await expire();
   await expect(title).toHaveText("보낼 발주 3장");
-  await expect(summary(page).getByRole("alert")).toHaveText("14:20에 확인한 내용이에요다시 확인하기");
+  await expect(summary(page).getByRole("alert")).toHaveText("14:20에 확인한 내용이에요");
   await expect(list(page).getByRole("link")).toHaveCount(9);
   await expect(page.getByRole("region", { name: "판매처 상태" })).toHaveCount(0);
   scene.home = undefined; scene.snapshot = "next-snapshot"; scene.counts = unknownCounts;
@@ -474,11 +474,13 @@ for (const viewport of [{ width: 1440, height: 900 }, phone]) {
       await expect(alert.getByRole("heading", { level: 2 })).toHaveText("보낼 발주를 확인하지 못했어요");
       await expect(alert.locator("p")).toHaveText(unchecked);
       await expect(summary(page)).toHaveCount(0);
-      await expect(page.locator(".work-surface")).not.toContainText(/0장|모두 보냈|발주가 없어요/);
+      await expect(page.locator(".work-surface")).not.toContainText(/0장(?!수)|모두 보냈|발주가 없어요/); // "취소·반품 0" 뒤에 "장수 사과"가 이어진다.
+      // PC의 오른쪽에는 이번에 읽은 판매처 상태와 판매 현황이 온다(R385).
+      await expect(page.locator(".home-status")).toHaveCount(viewport.width >= 960 ? 1 : 0);
       await expect(list(page).getByRole("link")).toHaveCount(0);
     }
     Object.assign(scene, { counts, rows: allRows, products: dispatchProducts, snapshot: "next-snapshot" });
-    await alert.getByRole("button", { name: "다시 확인하기", exact: true }).click();
+    await list(page).getByRole("button", { name: "다시 확인하기", exact: true }).click();
     await expect(summary(page).getByRole("heading", { level: 2 })).toHaveText("보낼 발주 3장");
     await expect(list(page).getByRole("link")).toHaveCount(9);
     await expect(alert).toHaveCount(0);
@@ -493,7 +495,7 @@ for (const viewport of [{ width: 1440, height: 900 }, phone]) {
     Object.assign(scene, nothingRead, { check: "failed", snapshot: "next-snapshot" });
     await page.route("**/v1/home/dispatches?*", route => route.fulfill({ status: 410, json: problem("CURSOR_EXPIRED", 410) }), { times: 1 });
     await leaveAndReturn(page);
-    await expect(summary(page).getByRole("alert")).toHaveText("14:20에 확인한 내용이에요다시 확인하기");
+    await expect(summary(page).getByRole("alert")).toHaveText("14:20에 확인한 내용이에요");
     await expect(summary(page).getByRole("heading", { level: 2 })).toHaveText("보낼 발주 3장");
     await expect(list(page).getByRole("link")).toHaveCount(9);
     await expect(list(page).getByRole("alert")).toHaveCount(0);
@@ -523,9 +525,9 @@ test("서버가 기다리라고 한 동안에는 다시 확인하지 못하게 �
   await dispatchApi(page);
   await page.route("**/v1/home/summary", route => route.fulfill({ status: 429, json: { ...problem("RATE_LIMITED", 429, true), retryAfterSeconds: 2 } }));
   await page.goto(path);
-  await expect(list(page).getByRole("alert").getByRole("button")).toBeDisabled();
-  await expect(list(page).getByRole("alert").getByRole("button")).toHaveText("다시 확인하기");
-  await expect(list(page).getByRole("alert").getByRole("button")).toBeEnabled();
+  await expect(list(page).locator(".dispatch-unchecked").getByRole("button")).toBeDisabled();
+  await expect(list(page).locator(".dispatch-unchecked").getByRole("button")).toHaveText("다시 확인하기");
+  await expect(list(page).locator(".dispatch-unchecked").getByRole("button")).toBeEnabled();
 });
 
 /** 홈 기준이 만료돼 홈부터 다시 읽게 한다. */
@@ -555,7 +557,7 @@ for (const viewport of [{ width: 1440, height: 900 }, phone]) {
     await expect(list(page).getByRole("link")).toHaveCount(4);
     Object.assign(scene, nothingRead, { check: "checking", snapshot: "next-snapshot" });
     await expireHome(page);
-    await expect(summary(page).getByRole("alert")).toHaveText("14:20에 확인한 내용이에요다시 확인하기");
+    await expect(summary(page).getByRole("alert")).toHaveText("14:20에 확인한 내용이에요");
     await expect(summary(page).locator(".dispatch-time")).toHaveCount(0);
     await expect(list(page).getByRole("link")).toHaveCount(4);
     await expect(list(page)).not.toContainText("보낼 발주가 없어요");

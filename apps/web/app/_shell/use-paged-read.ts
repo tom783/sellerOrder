@@ -5,11 +5,11 @@ import { readApi, ReadFailure } from "./api.ts";
 import type { ReadState } from "./use-api-read.ts";
 
 type Page = { items: { id: string }[]; nextCursor: string | null; hasMore: boolean; asOf: string };
-/** onExpire가 true면 부른 쪽이 새 기준으로 다시 읽기 시작했고 안내도 맡는다. false면 저절로 다시 읽지 않고 오류로 끝낸다. */
-export function usePagedRead<T extends Page>(url: string | null, schema: z.ZodType<T>, sameSnapshot?: (a: T, b: T) => boolean, onExpire?: (code?: string) => boolean | void) {
+/** visit이 바뀌면 같은 주소도 새 읽기로 보고 앞의 값을 돌려주지 않는다(use-api-read와 같다). onExpire가 true면 부른 쪽이 새 기준으로 다시 읽기 시작했고 안내도 맡는다. false면 저절로 다시 읽지 않고 오류로 끝낸다. */
+export function usePagedRead<T extends Page>(url: string | null, schema: z.ZodType<T>, sameSnapshot?: (a: T, b: T) => boolean, onExpire?: (code?: string) => boolean | void, visit = 0) {
   const [version, setVersion] = useState(0);
   const [notice, setNotice] = useState("");
-  const key = `${url}|${version}`;
+  const key = `${url}|${version}|${visit}`;
   const [result, setResult] = useState<{ key: string; state: ReadState<T> }>({ key: "", state: { status: "loading" } });
   const [pageStatus, setPageStatus] = useState<{ key: string; loading: boolean; error?: ReadFailure }>({ key: "", loading: false });
   const active = useRef<AbortController | null>(null);

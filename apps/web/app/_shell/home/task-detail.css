@@ -31,7 +31,6 @@
 .task-recheck [aria-disabled] { background: var(--color-action-disabled-bg); color: var(--color-action-disabled-fg); cursor: wait; }
 .task-recheck + .task-single, .task-recheck + .task-folds { margin-top: var(--space-group-detail); }
 /* 앞서 확인한 내용이 남아 있는 동안에는 오른쪽 위에 새 확인 시각을 두지 않는다. */
-.work-content:has([data-behind]) > .home-as-of { display: none; }
 .work-content:has([data-behind]) > .home-product-detail { margin-top: 0; }
 
 .task-folds { margin-top: var(--space-group-detail); }

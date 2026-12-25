@@ -101,7 +101,7 @@ test("보낼 발주에서는 무관 줄과 연결 필요 줄을 두지 않고 �
   await expect(page.locator(".metric-value")).toHaveText(["255", "127", "63", "128"]);
 });
 
-test("가운데 빈 검색과 페이지는 오른쪽 전체 요약·무관 목록·판매 현황을 줄이지 않는다", async ({ page }) => {
+test("가운데 빈 검색과 페이지는 오른쪽 전체 요약·무관 목록을 줄이지 않고 할 일이 있으면 판매 현황을 보이지 않는다", async ({ page }) => {
   const right: URL[] = [];
   page.on("request", request => { const url = new URL(request.url()); if (url.pathname.includes("/v1/home/") && url.searchParams.get("view") !== "rows") right.push(url); });
   await page.goto("/?homeFilter=remaining_todos");
@@ -117,30 +117,24 @@ test("가운데 빈 검색과 페이지는 오른쪽 전체 요약·무관 목�
   await expect(page.locator(".unrelated-detail li")).toHaveCount(2);
   await expect(page.locator(".unrelated-detail")).not.toContainText("연결 필요");
   await page.getByRole("button", { name: "전체 할 일로 상품 거르기", exact: true }).click();
-  await expect(page.locator(".home-sales tfoot")).toContainText("204,100원");
+  await expect(page.locator(".home-task-list")).toHaveCount(0);
+  await expect(page.locator(".home-sales, .connection-status")).toHaveCount(0);
   await expect(page.locator(".product-index-row")).toHaveCount(0);
   expect(right.every(url => !["q", "product", "productId", "salesChannel"].some(key => url.searchParams.has(key)))).toBe(true);
   expect(new URL(page.url()).searchParams.has("q")).toBe(false);
 });
 
-test("판매 금액의 확인0·미확인·공급가 부분집합과 전체125상품 합계를 보존한다", async ({ page }) => {
+test("판매 금액의 확인0·미확인과 전체125상품 합계를 보존한다", async ({ page }) => {
+  await page.route("**/v1/home/summary", route => route.fulfill({ json: zeroSummary }));
   await page.goto("/");
   const rows = page.locator(".home-sales tbody tr");
-  await expect(rows).toHaveCount(100);
-  await expect(rows.nth(1)).toContainText("15,000원");
-  await expect(rows.nth(1)).toContainText("4,000원");
-  await expect(rows.nth(1)).toContainText("공급가 모름 1건");
-  await expect(rows.nth(1)).not.toContainText("9,000원");
+  await expect(rows).toHaveCount(125); // 다음 쪽까지 저절로 읽는다.
+  await expect(rows.nth(1)).toContainText("15,000원미확인 1건 제외");
   await expect(rows.nth(2)).toContainText("정보 없음");
   await expect(rows.nth(3)).toContainText("10,000원");
-  await expect(rows.nth(4)).toContainText("-1,000원");
   await expect(rows.nth(5)).toContainText("0원");
-  await expect(rows.nth(6)).toContainText("판매 자료 확인 전");
   await expect(rows.nth(6)).toContainText("정보 없음");
   await expect(page.locator(".home-sales tfoot")).toContainText("204,100원");
-  await expect(page.locator(".home-sales tfoot")).toContainText("88,900원");
-  await page.getByRole("button", { name: "판매 현황 더 보기", exact: true }).click();
-  await expect(rows).toHaveCount(125);
   await expect(rows.nth(122)).toContainText("500원");
   await expect(page.locator(".home-sales tfoot")).toContainText("204,100원");
 });
@@ -160,7 +154,7 @@ for (const status of [401, 403, 503]) test(`홈 요약 ${status}는 네 칸을 �
   await expect(page.locator(".metric-value")).toHaveCount(0);
   await expect(page.locator(".metric-unknown")).toHaveText(["확인 못 함", "확인 못 함", "확인 못 함", "확인 못 함"]);
   for (const button of await page.locator(".metric-grid button").all()) await expect(button).toBeEnabled();
-  await expect(page.locator(".home-unconfirmed [role=alert]")).toContainText(status === 401 ? "로그인" : status === 403 ? "권한" : "불러오지 못");
+  await expect(page.locator(".task-unchecked")).toContainText(status === 401 ? "로그인" : status === 403 ? "권한" : "발주가 나갔는지도 지금은 알 수 없어요");
 });
 
 test("공유 snapshot이 어긋난 상품·관련 목록은 표시하지 않는다", async ({ page }) => {
@@ -248,14 +242,15 @@ test("기본 판매 읽기의 로딩·권한 실패·빈 상품·미수집을 �
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
   await page.route("**/v1/home/product-sales?*", async route => { await gate; await route.fulfill({ status: 403, json: problem("SCOPE_FORBIDDEN", 403) }); });
+  await page.route("**/v1/home/summary", route => route.fulfill({ json: zeroSummary }));
   await page.goto("/");
-  await expect(page.locator(".home-sales [role=status]")).toContainText("불러오는 중");
-  await expect(page.locator(".home-sales table")).toHaveCount(0);
-  release(); await expect(page.locator(".home-sales [role=alert]")).toContainText("권한");
+  await expect(page.locator(".home-status-skeleton")).toBeVisible();
+  await expect(page.locator(".home-sales")).toHaveCount(0);
+  release(); await expect(page.locator(".connection-status li")).toBeVisible(); await expect(page.locator(".home-sales")).toHaveText("상품별 판매 현황판매 현황을 확인하지 못했어요다시 확인하기");
   const empty = salesPage();
   await page.route("**/v1/home/product-sales?*", route => route.fulfill({ json: { ...empty, items: [], hasMore: false, nextCursor: null, productCount: zeroSummary.urgent } }));
-  await page.reload(); await expect(page.locator(".home-sales [role=status]")).toContainText("상품이 없습니다");
-  await page.route("**/v1/home/product-sales?*", route => route.fulfill({ json: { ...empty, items: [], hasMore: false, nextCursor: null, coverage: "uncollected", totals: null } }));
+  await page.reload(); await expect(page.locator(".home-sales [role=status]")).toContainText("아직 상품이 없어요");
+  await page.route("**/v1/home/product-sales?*", route => route.fulfill({ json: { ...empty, items: empty.items.map(item => ({ ...item, coverage: "uncollected", revenue: null })), hasMore: false, nextCursor: null, coverage: "uncollected", totals: null } }));
   await page.reload(); await expect(page.locator(".home-sales tfoot")).toContainText("정보 없음");
   await expect(page.locator(".home-sales tfoot")).not.toContainText("0원");
 });

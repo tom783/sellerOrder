@@ -12,6 +12,7 @@ import { usePagedRead } from "../use-paged-read.ts";
 import { useWorkData } from "../work-data.tsx";
 import { useHomeFilter } from "./filter-state.ts";
 import { useHomeSelection } from "./selection-state.tsx";
+import { noTasks } from "./empty-copy.ts";
 import { useHomeTaskCheck } from "./task-check.tsx";
 import { taskKey } from "./task-rows.ts";
 import { UnrelatedTasks } from "./unrelated-tasks.tsx";
@@ -41,7 +42,9 @@ export function RelatedTasks() {
   const sameTotal = allValue ? allValue.some(value => value.value === null) ? data.total.state === "uncollected" : data.total.value === allValue[0]!.value! + allValue[1]!.value! : JSON.stringify(data.total) === JSON.stringify(expected);
   if (home.state.status !== "ready" || data.snapshot !== home.state.data.snapshot || data.asOf !== home.state.data.asOf || data.filter !== filter || data.scope !== homeTaskScope || data.category !== null || !sameTotal) return <ReadStatus label={label} error={new ReadFailure("관련 목록의 조회 기준을 확인하지 못했습니다.", true)} onRetry={home.retry} />;
   const supported = data.items.filter(row => !row.unsupported);
-  const incomplete = data.coverage !== "complete" || supported.length !== data.items.length;
+  // 보낼 발주를 확인하지 못했으면 보일 줄이 없을 때 할 일이 없다고 하지 않는다(가운데 목록과 같다). 상품과 무관한 할 일에는 발주가 없다.
+  const unsure = !unrelated && supported.length === 0 && home.state.data.pendingDispatch.state !== "known";
+  const incomplete = data.coverage !== "complete" || supported.length !== data.items.length || unsure;
   const href = (row: typeof supported[number]) => {
     if (row.target.kind === "connection") return workHref("/settings/connections", new URLSearchParams(search), null);
     if (row.target.kind === "device") return workHref("/settings/devices", new URLSearchParams(search), null);
@@ -60,7 +63,7 @@ export function RelatedTasks() {
   </UnrelatedTasks>;
   return <section className="home-task-list" aria-labelledby="home-tasks-title"><div className="home-list-heading"><h2 id="home-tasks-title">{label} {!incomplete && data.total.state === "known" ? `${data.total.value}건` : "확인하지 못함"}</h2></div>
     {incomplete && <p role="status">할 일을 다 확인하지 못했어요 <button type="button" onClick={home.retry}>다시 확인하기</button></p>}
-    {supported.length === 0 && <p role="status">{!incomplete ? "조건에 맞는 할 일이 없습니다." : "확인된 할 일이 없습니다."}</p>}
+    {supported.length === 0 && !incomplete && <p role="status">{noTasks(filter)}</p>}
     <ul>{supported.map(row => <li key={row.id}><div><strong>{row.products.length ? row.products.map(product => `${product.productName}${product.optionName ? ` · ${product.optionName}` : ""}`).join(" / ") : row.relation === "unlinked_sale" ? "연결 필요" : row.listing ? shownName(row.listing.productName) : "상품과 무관한 할 일"}</strong>
       <p>{categoryLabel(row.category)} · {row.state}{row.dueAt ? <> · <time dateTime={row.dueAt}>{observationLabel(row.dueAt)}</time>까지</> : ""}</p></div><p>{row.reason}</p>
       <Link href={href(row)} scroll={false} onClick={() => { if (row.relation === "unlinked_sale") setConnectionSnapshot(home.state.status === "ready" ? home.state.data.connectionSummary.snapshot : undefined); }}>관련 업무</Link></li>)}</ul>

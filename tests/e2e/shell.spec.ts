@@ -75,7 +75,7 @@ test("요약 건수는 실제 텍스트·Pretendard 700·20/28이고 고른 칸�
 
 test("할 일이 하나도 없으면 홈 수량 아래에 판매처 상태와 마지막 수집 시각이 이어진다", async ({ page }) => {
   const none = { ...homeSummary.unrelatedUrgent, value: 0 };
-  await page.route("**/v1/home/summary", route => route.fulfill({ json: { ...homeSummary, unrelatedUrgent: none, unrelatedRemaining: none } }));
+  await page.route("**/v1/home/summary", route => route.fulfill({ json: { ...homeSummary, urgent: none, remainingTodos: none, unrelatedUrgent: none, unrelatedRemaining: none } }));
   await page.route("**/v1/home/tasks?*view=rows*", route => route.fulfill({ json: { ...taskRows(new URL(route.request().url()).searchParams), items: [], total: none, groupCounts: {} } }));
   await page.goto("/");
   const status = page.getByRole("region", { name: "판매처 상태" });
@@ -85,7 +85,7 @@ test("할 일이 하나도 없으면 홈 수량 아래에 판매처 상태와 �
   expect((await status.boundingBox())!.y).toBeGreaterThan((await page.locator(".metric-grid").boundingBox())!.y);
   await page.route("**/v1/dashboard?*", route => route.fulfill({ json: { ...dashboard, connections: [] } }));
   await page.reload();
-  await expect(status).toContainText("연결된 판매처가 없습니다.");
+  await expect(status).toContainText("연결된 판매처가 없어요");
 });
 
 test("상품 선택·메뉴 이동·새로고침·뒤로 가기에서 상품과 기간·거르기를 유지한다", async ({ page }) => {
@@ -203,7 +203,7 @@ test("느린 응답 동안 수치를 0으로 만들지 않는다", async ({ page
   const gate = new Promise<void>(resolve => { release = resolve; });
   await page.route("**/v1/home/summary", async route => { await gate; await route.fulfill({ json: homeSummary }); });
   await page.goto("/");
-  await expect(page.locator(".home-unconfirmed [role=status]").filter({ has: page.getByText("지금 할 일 불러오는 중입니다.", { exact: true }) })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "할 일을 확인하고 있어요" })).toBeVisible();
   await expect(page.locator(".metric-value")).toHaveCount(0);
   await capture(page, "state-loading.png");
   release(); await expect(page.locator(".metric-value")).toHaveCount(4);
@@ -355,7 +355,7 @@ test("검색 결과 밖 상품의 직접 경로에서도 실제 상품 상세를
 test("DB가 없는 실제 읽기 API는503과 기존 오류 표시를 반환하고 허위 숫자를 만들지 않는다", async ({ page }) => {
   await page.unrouteAll();
   await page.goto("/");
-  await expect(page.locator(".home-unconfirmed [role=alert]").filter({ hasText: "지금 할 일" })).toContainText("지금 할 일");
+  await expect(page.locator(".task-unchecked")).toContainText("할 일을 확인하지 못했어요");
   await expect(page.locator(".metric-value")).toHaveCount(0);
 
   // The smoke runner deliberately clears DATABASE_URL. An implemented owner route

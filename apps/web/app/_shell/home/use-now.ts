@@ -6,7 +6,10 @@ export function useNow() {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(timer);
+    // 가려진 화면의 타이머는 늦게 돈다. 다시 보이면 바로 잰다.
+    const seen = () => { if (!document.hidden) setNow(Date.now()); };
+    document.addEventListener("visibilitychange", seen);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", seen); };
   }, []);
   return now;
 }

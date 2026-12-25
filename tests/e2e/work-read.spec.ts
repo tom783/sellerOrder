@@ -254,7 +254,7 @@ test("구 상품 응답과 공급자 오류는 미지원·권한·실패로 표�
   await expect(page.getByRole("region", { name: "다음 발주", exact: true })).toContainText("다음 발주 정보 미지원");
   await page.route("**/v1/dashboard?*", route => route.fulfill({ status: 403, json: problem("SCOPE_FORBIDDEN", 403) }));
   await page.route("**/v1/home/summary", route => route.fulfill({ status: 403, json: problem("SCOPE_FORBIDDEN", 403) }));
-  await page.goto("/"); await expect(page.locator(".home-unconfirmed [role=alert]")).toContainText("볼 권한이 없습니다");
+  await page.goto("/"); await expect(page.locator(".task-unchecked")).toContainText("볼 권한이 없습니다");
   await expect(page.locator(".metric-value")).toHaveCount(0);
   await page.route("**/v1/orders?*", route => route.fulfill({ status: 503, json: problem("TEMPORARILY_UNAVAILABLE", 503, true) }));
   await page.goto("/sales/orders"); await expect(page.locator(".work-content [role=alert]")).toContainText("불러오지 못했습니다");

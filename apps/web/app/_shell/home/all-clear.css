@@ -1,2 +1,23 @@
-/* T277-233: 할 일이 없을 때 */
-.all-clear { padding: var(--space-group); }
+/* 할 일이 없을 때(T277-233, 654:1190·900:1460). 줄의 격자는 발주 요약의 .dispatch-sent와 같다. */
+.all-clear { padding: var(--space-related) var(--space-row-inner) 0; }
+.task-results:has(> .all-clear-done) { display: flex; flex-direction: column; padding-bottom: 0; }
+.all-clear-done { flex: 1; display: flex; flex-direction: column; }
+/* 상품과 무관한 할 일 줄처럼 목록이 짧아도 기록은 줄지 않는다. */
+.all-clear-done > * { flex-shrink: 0; }
+.all-clear-automatic { margin-top: 32px; }
+.all-clear-automatic p { color: var(--color-text-primary); font-size: var(--typography-item-strong-font-size); font-weight: var(--typography-item-strong-font-weight); line-height: var(--typography-item-strong-line-height); font-variant-numeric: tabular-nums; }
+.all-clear-automatic p + p { margin-top: var(--space-tight); }
+.all-clear-sent, .all-clear-recheck { margin-top: 36px; }
+.all-clear-sent h3 { display: flex; align-items: center; min-height: 28px; margin: 0; color: var(--color-text-tertiary); font-size: var(--typography-label-strong-font-size); font-weight: var(--typography-label-strong-font-weight); line-height: var(--typography-label-strong-line-height); }
+.all-clear-sent .dispatch-sent { color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); font-variant-numeric: tabular-nums; }
+.all-clear-sent > p { margin-top: var(--space-stack); }
+:is(.all-clear-sent, .all-clear-recheck) > p { color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
+.all-clear-sent > .all-clear-recheck { margin-top: var(--space-stack); }
+.all-clear-recheck .dispatch-recheck { margin-top: var(--space-stack); }
+.all-clear-done .task-normal { min-height: var(--size-row-fold); margin-top: auto; padding: var(--space-stack) 0; }
+@media (width < 960px) {
+  .all-clear { padding-top: var(--space-tight); }
+  .task-results:has(> .all-clear-done) { padding-bottom: var(--space-row-inner); }
+  .all-clear-automatic { margin-top: var(--space-stack); }
+  .all-clear-done .task-normal { margin-top: var(--space-stack); padding: 6px 0; }
+}
