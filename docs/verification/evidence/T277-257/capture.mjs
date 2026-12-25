@@ -24,7 +24,7 @@ const web = await startSmokeWeb(), browser = await chromium.launch();
 const observations = [], errors = [];
 try {
   await Promise.all(Array.from({ length: 6 }, async () => { for (let job; (job = jobs.shift());) {
-    const { name, width, height, scene: { open, whole, path = "/?product=product-1", ...scene } } = job;
+    const { name, width, height, scene: { open, select, whole, path = "/?product=product-1", ...scene } } = job;
     const page = await browser.newPage({ viewport: { width, height } });
     page.on("pageerror", error => errors.push(`${name} ${width}: ${error}`));
     await attach(page, scene);
@@ -33,6 +33,7 @@ try {
     await page.evaluate(() => document.fonts.ready);
     // 화면 밖에 있는 "본문으로 이동"이 창보다 긴 캡처에만 찍히는 것을 막는다.
     await page.addStyleTag({ content: ".skip-link { display: none; }" });
+    if (select) { await page.locator(select).first().click(); await page.locator(".task-single").waitFor(); }
     if (open) { await page.locator(open).first().click(); await page.waitForTimeout(300); await page.waitForLoadState("networkidle"); }
     await page.locator(".work-area").first().waitFor();
     observations.push({ name, width, height, ...await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, detailOverflow: (el => el && el.scrollWidth - el.clientWidth)(document.querySelector(".work-area")) })) });

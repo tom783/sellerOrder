@@ -34,8 +34,8 @@ export const scenes = {
   "claim-check-unread": one(data.claimCheckExchange),
   "stock-discrepancy-unread": one(data.stockDiscrepancy, { inventory: null }),
   "several": { tasks: [soldOutTask, data.canceledShipment, returnChecked].map(radish), ...named(radish(soldOutTask)) },
-  // 보던 할 일이 다시 확인한 뒤 없어짐. 목록 위의 글과 첫 줄이 열린 모습이다.
-  "task-gone": { path: "/", whole: true, api: goneApi, open: ".task-list-recheck button" },
+  // 보던 할 일이 다시 확인한 뒤 없어짐. 목록 위의 글이 보이고 PC에서는 첫 줄이 열린다. 휴대폰은 저절로 열지 않으므로 줄을 먼저 누른다(select).
+  "task-gone": { path: "/", whole: true, select: "a.task-row", api: goneApi, open: ".task-list-recheck button" },
 };
 /** 처음에는 두 상품의 할 일을 주고, 첫 상품의 일은 다음 확인부터 주지 않는다. */
 async function goneApi(page) {
