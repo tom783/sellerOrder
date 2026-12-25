@@ -56,17 +56,29 @@ try {
   const first = {} as Record<Kind, string>; for (const k of kinds) await b.save(a, async c => { first[k] = await b.supplier(c, a, k); });
   const reship = async (k: Kind, sentAlready = true): Promise<Swap> => { const o = await b.make(a, k, "발송처리완료"); return b.save(a, c => b.reship(c, a, o, first[k], day(6), sentAlready)); };
   const past = "이미 이행중단으로 끝난 재발송을 근거로 취소를 처리할 수 없음", spent: Change = ["so_cancel_fulfillment_guard", "IF shipping.kind='replacement' AND shipping.stopped_at IS NOT NULL AND NOT EXISTS", "IF false AND NOT EXISTS"], run = (o: Swap, ...names: string[]): Run => t.play(o, ...names.map(n => n.startsWith("ORD") ? b.step(o.kind, n) ?? n : n));
-  let four = 0;
+  let four = 0, asked = 0;
   for (const k of kinds) {
     const o = await reship(k); await b.save(a, async c => { await b.move(c, a, o.run, b.step(k, "ORD-16")!, at); await b.move(c, a, o.swap, "RET-08", at); }); await b.save(a, async c => { await b.move(c, a, o.swap, "RET-25", at); await b.move(c, a, o.run, "ORD-42", at); });
-    for (const n of ["CAN-01", "CAN-02"]) await no(`${k} 철회로 끝난 재발송: ${n}`, run(o, n), past, [spent]); await yes(`${k} 철회로 끝난 재발송: CAN-42`, run(o, "CAN-42")); await b.save(a, async c => { o.claim = await run(o, "CAN-42")(c) as string; await b.move(c, a, o.claim, "CAN-38", at); });
+    for (const n of ["CAN-01", "CAN-02", "CAN-39"]) await no(`${k} 철회로 끝난 재발송: ${n}`, run(o, n), past, n === "CAN-39" ? [] : [spent]);
+    // 이미 끝난 재발송의 출고 중지를 공급처에 묻거나 판매자에게 확인하지 않는다. 자체 출고의 넷과 CAN-28은 이 검사보다 먼저 so_self_dispatch_guard가 끝난 이행으로 거부한다. 철회와 거부는 받는다.
+    for (const n of ["CAN-03", "CAN-20", "CAN-23", "CAN-28"]) { const own = n === "CAN-28" ? "출고할 목록에 오른 자체 출고 주문만 가능한 전이" : k === "self" ? "자체 출고 주문의 공급사 출고 중지 확인 금지" : null, leave = "t NOT IN ('TRN-CAN-17','TRN-CAN-32','TRN-CAN-42')"; asked++;
+      await no(`${k} 철회로 끝난 재발송: ${n}`, run(o, n), own ?? past, own ? [] : [spent, [spent[0], leave, leave.replace("(", `('TRN-${n}',`)]]); }
+    for (const n of ["CAN-17", "CAN-32"]) await yes(`${k} 철회로 끝난 재발송: ${n}`, run(o, n)); await yes(`${k} 철회로 끝난 재발송: CAN-42`, run(o, "CAN-42")); await b.save(a, async c => { o.claim = await run(o, "CAN-42")(c) as string; await b.move(c, a, o.claim, "CAN-38", at); });
     // 재발송을 지금 끝내는 취소와, 앞에서 따로 끝낸 뒤의 취소.
     for (const [label, sentAlready, ask, stop, close] of [["보내기 전", false, ["ORD-05", "CAN-02"], ["ORD-07"], "CAN-09"], ["보낸 뒤 멈춤", true, ["ORD-12", k === "self" ? "CAN-28" : "CAN-03"], ["ORD-14", "ORD-28"], k === "self" ? "CAN-29" : "CAN-21"]] as const) {
       const x = await reship(k, sentAlready); x.claim = await b.save(a, async c => { x.claim = await b.claim(c, a, x, at); return run(x, ...ask)(c); }) as string; await yes(`${k} ${label}: ${close}와 재발송의 끝을 함께`, run(x, "확인", ...stop.slice(0, -1), close, stop.at(-1)!));
       await b.save(a, run(x, "확인", ...stop)); await no(`${k} ${label}: 재발송이 앞에서 끝난 ${close}`, run(x, close), past, [spent]); four++;
     }
   }
-  process.stdout.write(`통과 CX01 끝난 재발송을 근거로 한 CAN-01·02·09·21·29를 거부하고 CAN-42와 재발송을 지금 끝내는 취소 ${four}가지는 저장(공급처 3종)\n`);
+  // CX04: 취소보다 재발송을 먼저 따로 끝내면 그 취소는 취소 완료로 닫히지 않는다. 남는 길이 이것뿐이다(DB.md §32.6).
+  const every = [...b.rules.values()].filter(r => r.domain === "cancel") as { from_state: string; transition_id: string }[], left: Record<string, string[]> = { 판매처처리가능: ["CAN-18", "CAN-33"], 출고확인중: ["CAN-04", "CAN-05", "CAN-06", "CAN-19", "CAN-25", "CAN-26", "CAN-34"], 판매자전달대기: ["CAN-27", "CAN-35", "CAN-37"], 판매자확인필요: ["CAN-07", "CAN-08", "CAN-30", "CAN-36"] }; let stuck = 0;
+  for (const [state, k, ask] of [["판매처처리가능", "manual", ["ORD-12", "ORD-14", "CAN-03", "CAN-04"]], ["출고확인중", "trade_link", ["ORD-12", "ORD-14", "CAN-03"]], ["판매자전달대기", "manual", ["ORD-12", "ORD-14", "CAN-23"]], ["판매자확인필요", "manual", ["ORD-12", "ORD-14", "CAN-03", "CAN-06"]], ["판매자확인필요", "self", ["ORD-12", "CAN-28", "ORD-14"]]] as [string, Kind, string[]][]) {
+    const x = await reship(k); x.claim = await b.save(a, async c => { x.claim = await b.claim(c, a, x, at); return run(x, ...ask)(c); }) as string; await b.save(a, run(x, "확인", "ORD-28"));
+    const open: string[] = []; for (const r of every.filter(r => r.from_state === state)) if (said(await b.attempt(a, run(x, r.transition_id.slice(4)))) === "저장됨") open.push(r.transition_id.slice(4)); assert.deepEqual(open.sort(), left[state], `${k} ${state}`); stuck++;
+    for (const n of open.filter(n => ["CAN-05", "CAN-08", "CAN-26"].includes(n))) await yes(`${k} ${state}: ${n} 뒤 반송 처리로 닫음`, run(x, n, "CAN-22")); for (const n of open.filter(n => ["CAN-04", "CAN-07", "CAN-25"].includes(n))) await no(`${k} ${state}: ${n} 뒤의 취소 완료`, run(x, n, "CAN-09"), past, [spent]);
+  }
+  process.stdout.write(`통과 CX04 재발송이 먼저 따로 끝난 취소 ${stuck}가지에서 남는 길이 정한 것뿐이고, 출고됨을 거치면 반송 처리로 닫힘\n`);
+  process.stdout.write(`통과 CX01 끝난 재발송을 근거로 한 CAN-01·02·39·09·21·29와 공급처에 묻는 CAN-03·20·23·28(${asked}칸)을 거부하고 CAN-42·17·32와 재발송을 지금 끝내는 취소 ${four}가지는 저장(공급처 3종)\n`);
 
   // CX02: 회수 중에 온 취소와, 교환이 철회·거부된 뒤에 온 취소. 원 이행의 상태마다 가는 길이 회수가 없을 때와 같다.
   const table: [State, string, string][] = [["송장수령", "CAN-42", "CAN-02"], ["송장오류", "CAN-42", "CAN-02"], ["송장반영중", "CAN-42", "CAN-01"], ["반영확인필요", "CAN-42", "CAN-02"], ["발송처리완료", "CAN-42", "CAN-02"], ["발송 뒤 가림", "CAN-42", "CAN-01"], ["이행중단", "CAN-43", "CAN-42"], ["중단 뒤 가림", "CAN-43", "CAN-01"]]; let cells = 0;

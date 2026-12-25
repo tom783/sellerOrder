@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import type pg from "pg";
 import { begin, day, flush, workbench, type Refused, type Row, type Who } from "./cancel-stop-fixture.ts";
 import { id, insert } from "./g11-fixture.ts";
-import { outcome } from "./g11-test-env.ts";
+import { blocked, outcome } from "./g11-test-env.ts";
 
 // T277-171 취소가 온 주문을 끝내는 전이(DB.md §29)의 시험 자료. 지난 날짜로 만들어 가림과 5년 파기까지 실제로 돌린다. 격리 PG17 전용.
 export { begin, day, flush, type Refused, type Row, type Who };
@@ -114,4 +114,10 @@ export function judge(db: pg.Client, b: ReturnType<typeof bench>, who: Who) {
     if (changes.length) { const r = said(await b.attempt(who, run, async () => { for (const m of changes) await without(db, ...m); })); assert(then === "저장됨" ? r === then : r.includes(then), `${label}: 변이에서 ${r}`); killed(1); }
   }
   return { yes, no, killed };
+}
+/** A가 move를 쓰고, B가 touch를 쓰다 A를 기다리고, A가 같은 클레임에 after를 쓴다. root를 주면 두 세션이 모두 그것을 먼저 부른다(DB.md §32.8). [A, B]의 끝. */
+export async function weave(db: pg.Client, one: pg.Client, two: pg.Client, who: Who, move: Run, after: Run, touch: Run, root?: Run): Promise<[string, string]> {
+  const pid = async (c: pg.Client) => (await c.query("SELECT pg_backend_pid() p")).rows[0].p as number, p1 = await pid(one), p2 = await pid(two); await begin(one, who); await begin(two, who); if (root) await root(one); await move(one);
+  const b = outcome((async () => { if (root) await root(two); await touch(two); })()); await blocked(db, p2, p1); const end = async (c: pg.Client, r: { error?: unknown }) => { const last = r.error ? r : await outcome(c.query("COMMIT")); if (last.error) await c.query("ROLLBACK"); return said(last.error as Refused); };
+  const first = await end(one, await outcome(after(one))); return [first, await end(two, await b)];
 }

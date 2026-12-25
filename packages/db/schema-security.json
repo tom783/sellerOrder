@@ -181,8 +181,8 @@
       "sha256": "9817955c579854f0768d5a9f77eb24dd6ea6e7b99a3d17fd1747229f42be5176"
     },
     {
-      "file": "20261228010000_return_exchange.sql",
-      "sha256": "aa6a10a412d671f040174df428c499668a8fdd731cc26d41bcf8a12ea237dcaa"
+      "file": "20261228030000_return_exchange.sql",
+      "sha256": "b0861accadaf732f097582202d89dc2df5199d104318ed308427c9af3fabe14f"
     }
   ],
   "schema": [

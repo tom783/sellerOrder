@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { bench, day, said, without, type C, type Change, type Kind, type Order, type Refused, type Run } from "./cancel-close-fixture.ts";
+import { bench, day, said, weave, without, type C, type Change, type Kind, type Order, type Refused, type Run } from "./cancel-close-fixture.ts";
 import { id, insert } from "./g11-fixture.ts";
 import { blocked, environment, outcome } from "./g11-test-env.ts";
 import { download, mark, type Batch } from "./manual-handoff-fixture.ts";
@@ -56,7 +56,7 @@ try {
     const want = p.want[n]; if (want === "먼저 거부" || p.base.includes("받기") && k !== "manual") continue; const o = await lay(k, p), l = locked(o, p.left(o)), r = locked(o, p.right(o)), label = `${p.name} / ${k} / ${iso} / ${leftFirst ? "앞" : "뒤"}쪽 먼저`;
     const got = await race(iso, leftFirst ? l : r, leftFirst ? r : l); assert.equal(got[0], ok, label); if (iso === "REPEATABLE READ") assert.equal(got[1], serial, label); else if (want === state) assert.match(got[1], /앞 상태가 아님|허용 전이/, label); else assert.equal(got[1], want, label); await sound(o, label); ran++;
   }
-  process.stdout.write(`통과 XC01 짝 ${pairs.length}개를 먼저 저장하는 쪽과 격리 수준을 바꿔 ${ran}번. 어긋난 모습 0건, 40P01 0건, REPEATABLE READ의 나중 쪽은 40001\n`);
+  process.stdout.write(`통과 XC01 짝 ${pairs.length}개를 먼저 저장하는 쪽과 격리 수준을 바꿔 ${ran}번. 어긋난 모습 0건, 먼저 잠가 40P01 0건, REPEATABLE READ의 나중 쪽은 40001\n`);
 
   // XC02: 취소 감지와 회수 종결. 둘 다 저장되고, 취소가 열려 있으므로 기한은 비어 있다. 같은 클레임을 두 수집이 함께 읽으면 한 줄만 남는다.
   let both = 0; for (const kind of ["return", "exchange"] as const) for (const iso of isos) for (const claimFirst of [true, false]) {
@@ -79,4 +79,11 @@ try {
   const x = await pair(), got = await crossing(task(x.o, x.keys[0]!), task(x.o, x.keys[1]!)); assert.deepEqual(got, [ok, no("돌려보내기는 상품주문에 하나만 열림")]);
   const y = await pair(); assert.deepEqual(await crossing(task(y.o, y.keys[0]!), task(y.o, y.keys[1]!), [G, LOCK, ""]), [ok, ok]);
   process.stdout.write("통과 XC03 상품주문을 먼저 잠그지 않은 두 세션도 하나만 저장되고, 잠금을 뺀 변이에서는 둘 다 저장됨\n");
+
+  // XC04: 줄을 서지 않고 엇갈리는 차례. A가 재발송 이행을 옮기고, B가 같은 교환을 고치고, A가 그 교환을 옮긴다. 상품주문을 먼저 잠그면 B가 기다리고, 잠그지 않으면 서로 기다려 한쪽이 40P01이다.
+  const seen = { first: 0, bare: 0 }; for (const k of ["manual", "trade_link"] as const) for (const [name, move, after] of [["품절", ["ORD-16"], ["RET-08"]], ["정상 종료", ["송장", "ORD-10", "ORD-45"], ["RET-07"]]] as const) for (const touch of ["다시 읽음", "다른 결과"]) for (const root of [true, false]) {
+    const o = await lay(k, { ...pairs[0]!, base: [] }), read: Run = touch === "다시 읽음" ? c => c.query("UPDATE claims SET external_status_raw='다시 읽음' WHERE id=$1", [o.swap]) : steps(o, "=done"), got = await weave(db, one, two, a, steps(o, ...move), steps(o, ...after), read, root ? locked(o, async () => {}) : undefined), label = `${name} ↔ ${touch} / ${k} / ${root ? "먼저 잠금" : "잠그지 않음"}`;
+    if (root) { assert.deepEqual(got, [ok, touch === "다시 읽음" ? ok : check], label); seen.first++; } else { assert.equal(got.filter(x => x.startsWith("40P01")).length, 1, `${label}: ${got}`); seen.bare++; } await sound(o, label);
+  }
+  process.stdout.write(`통과 XC04 이행과 클레임을 엇갈려 쓰면 상품주문을 먼저 잠근 ${seen.first}번은 교착이 없고, 잠그지 않은 ${seen.bare}번은 한쪽이 40P01이며 어긋난 저장은 없음\n`);
 } finally { await e.close(); }

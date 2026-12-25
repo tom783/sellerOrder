@@ -869,8 +869,8 @@ DECLARE s uuid:=NEW.seller_id; t text:=''; done boolean:=false; leaves boolean:=
  -- 이 transaction에서 원 이행이 이행중단이 됐으면 그 사건.
  SELECT * INTO stop FROM public.state_events e WHERE e.seller_id=s AND e.fulfillment_id=f.id AND e.to_state='이행중단' AND e.transaction_id=pg_current_xact_id();
 
- -- 원 이행은 발송으로 끝났고 재발송은 앞에서 이미 이행중단으로 끝난 주문이다. 끝난 재발송은 이 취소의 근거가 아니므로 TRN-CAN-42로만 간다. 이 transaction에서 재발송을 함께 끝내는 취소는 지난다.
- IF (t IN ('TRN-CAN-01','TRN-CAN-02') OR done) AND f.dispatched_confirmed_at IS NOT NULL THEN
+ -- 원 이행은 발송으로 끝났고 재발송은 앞에서 이미 이행중단으로 끝난 주문이다. 끝난 재발송은 이 취소의 근거가 아니고 그 출고 중지를 물을 것도 없다. 감지됨을 떠나는 길은 TRN-CAN-42와 고객 철회(17), 거부(32)뿐이다. 이 transaction에서 재발송을 함께 끝내는 취소는 지난다.
+ IF (leaves AND t NOT IN ('TRN-CAN-17','TRN-CAN-32','TRN-CAN-42') OR done) AND f.dispatched_confirmed_at IS NOT NULL THEN
   SELECT * INTO shipping FROM public.fulfillment_runs r WHERE r.seller_id=s AND r.order_item_id=item ORDER BY r.ended_at DESC NULLS FIRST,r.created_at DESC,r.id LIMIT 1;
   IF shipping.kind='replacement' AND shipping.stopped_at IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=s AND e.fulfillment_id=shipping.id AND e.to_state='이행중단' AND e.transaction_id=pg_current_xact_id()) THEN
    RAISE EXCEPTION '이미 이행중단으로 끝난 재발송을 근거로 취소를 처리할 수 없음' USING ERRCODE='23514'; END IF;
@@ -23038,4 +23038,4 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261226020200'),
     ('20261227020000'),
     ('20261227020100'),
-    ('20261228010000');
+    ('20261228030000');
