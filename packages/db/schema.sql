@@ -4720,6 +4720,25 @@ END $$;
 
 
 --
+-- Name: so_send_start_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_send_start_guard() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE held uuid; BEGIN
+ -- 이 문장이 차수 행을 이미 잠갔다. 상품주문까지 직접 잠근 뒤에 이행을 읽는다. 보류하는 쪽은 상품주문 행을 잡아야 끝난다.
+ PERFORM 1 FROM public.order_items i WHERE i.seller_id=NEW.seller_id AND i.id IN (SELECT l.order_item_id FROM public.po_lines l WHERE l.seller_id=NEW.seller_id AND l.batch_id=NEW.id) ORDER BY i.id FOR UPDATE;
+ -- 재확인에서 제외된 줄은 보내는 목록에 없다(so_handoff_open_items).
+ SELECT l.order_item_id INTO held FROM public.po_lines l JOIN public.fulfillment_runs f ON f.seller_id=l.seller_id AND f.id=l.fulfillment_id
+  WHERE l.seller_id=NEW.seller_id AND l.batch_id=NEW.id AND l.ended_at IS NULL AND f.state IN ('발주보류','매칭필요') AND l.order_item_id=ANY(public.so_handoff_open_items(NEW.seller_id,NEW.id)) ORDER BY l.order_item_id LIMIT 1;
+ IF held IS NOT NULL THEN RAISE EXCEPTION '보류됐거나 연결되지 않은 주문이 남은 발주서는 보낼 수 없음' USING ERRCODE='23514',DETAIL='order_item_id='||held; END IF;
+ RETURN NULL;
+END $$;
+
+
+--
 -- Name: so_session_check_issue(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -16346,6 +16365,13 @@ CREATE TRIGGER zz_send_result AFTER UPDATE ON public.po_lines FOR EACH ROW WHEN 
 
 
 --
+-- Name: purchase_orders zz_send_start; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER zz_send_start AFTER UPDATE ON public.purchase_orders FOR EACH ROW WHEN (((new.state = '전송중'::text) AND (old.state <> ALL (ARRAY['전송중'::text, '사람확인대기'::text])))) EXECUTE FUNCTION public.so_send_start_guard();
+
+
+--
 -- Name: asset_intakes asset_intakes_seller_id_asset_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -22171,4 +22197,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261225020100'),
     ('20261225030000'),
     ('20261226010000'),
-    ('20261227020000');
+    ('20261227020000'),
+    ('20261227020100');

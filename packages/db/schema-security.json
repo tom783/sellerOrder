@@ -163,6 +163,10 @@
     {
       "file": "20261227020000_send_result.sql",
       "sha256": "f1a0a21adeded6f8d46dae8e72c838fabbcf1e3ea19782e49c865037c7f1b9a9"
+    },
+    {
+      "file": "20261227020100_send_start.sql",
+      "sha256": "3d5cb4b2ba9c5c799eb6c143d2b5e8eb47e2895e07e1295c09f76888432ea733"
     }
   ],
   "schema": [
@@ -3375,6 +3379,14 @@
     {
       "proname": "so_send_result_open",
       "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_send_start_guard",
+      "prosecdef": true,
       "owner": "sellerorder_owner",
       "acl": [
         "sellerorder_owner=X/sellerorder_owner"
