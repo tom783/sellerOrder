@@ -274,6 +274,7 @@ describe("직접 전달 자격과 오류 회귀", () => {
     expect(resolution["x-state-transitions"].map(({ id, from, to }: { id: string; from: string; to: string }) => [id, from, to])).toEqual([
       ["TRN-PO-17", "전달실패", "전달됨"], ["TRN-PO-33", "전달실패", "전달실패"], ["TRN-PO-34", "전달실패", "취소됨"],
       ["TRN-ORD-05", "발주대기", "발주보류"], ["TRN-ORD-07", "발주보류", "이행중단"], ["TRN-ORD-08", "발주대기", "발주전송됨"], ["TRN-ORD-12", "발주전송됨", "출고중지요청"],
+      ["TRN-ORD-51", "발주대기", "발송처리완료"], ["TRN-ORD-53", "발주전송됨", "발송처리완료"],
       ["TRN-CAN-01", "감지됨", "취소완료"], ["TRN-CAN-02", "감지됨", "판매처처리가능"], ["TRN-CAN-23", "감지됨", "판매자전달대기"],
     ]);
     expect(api.paths["/batches/{batchId}/delivered"].post["x-error-codes"]["409"]).toContain("CLAIM_OPEN");

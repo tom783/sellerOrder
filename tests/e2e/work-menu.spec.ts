@@ -5,7 +5,7 @@ test.beforeEach(async ({ page }) => {
   await fixtureApi(page);
   await page.setViewportSize({ width: 1280, height: 768 });
   await page.goto("/");
-  await expect(page.locator(".product-index-row")).toHaveCount(12);
+  await expect(page.locator(".task-row")).toHaveCount(12);
 });
 const menu = (page: Page) => page.getByRole("complementary", { name: "작업 메뉴", exact: true });
 const token = (page: Page, name: string) => page.evaluate(role => {
@@ -176,22 +176,22 @@ test("키보드 초점은 2px 선으로 보이고 가장자리가 잘리는 줄�
   expect(await focused()).toEqual(ring("-2px"));
   for (const [target, offset] of [
     [page.getByRole("searchbox", { name: "상품명 검색" }), "2px"], [page.getByRole("button", { name: "검색", exact: true }), "2px"],
-    [page.locator(".product-index-row").first(), "-2px"], [page.locator(".metric-choice").nth(1), "-2px"], [page.getByRole("link", { name: "판매처 연결", exact: true }), "2px"],
+    [page.locator(".task-row").first(), "-2px"], [page.locator(".metric-choice").nth(1), "-2px"], [page.getByRole("link", { name: "이 상품의 주문", exact: true }), "2px"],
   ] as const) {
     await target.focus(); await page.keyboard.press("Shift+Tab"); await page.keyboard.press("Tab");
     await expect(target).toBeFocused();
     expect(await focused()).toEqual(ring(offset));
   }
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/settings\/connections/);
+  await expect(page).toHaveURL(/\/sales\/orders/);
 });
 
 test("가리킴·누름 색은 고르지 않은 줄과 칸에만 바뀐다", async ({ page }) => {
   await page.goto("/?product=product-1");
-  await expect(page.locator(".product-index-row[aria-current]")).toHaveCount(1);
+  await expect(page.locator(".task-row[aria-current]")).toHaveCount(1);
   const menuLink = menu(page).getByRole("link", { name: "상품", exact: true });
   for (const [target, hover, pressed] of [
-    [page.locator(".product-index-row:not([aria-current])").first(), "--color-bg-row-hover", "--color-bg-row-pressed"],
+    [page.locator(".task-row:not([aria-current])").first(), "--color-bg-row-hover", "--color-bg-row-pressed"],
     [menuLink, "--color-bg-row-hover", "--color-bg-row-pressed"],
     [page.locator(".metric-header:not(.metric-selected) .metric-choice").first(), "--color-bg-summary-cell-hover", "--color-bg-summary-cell-pressed"],
     [page.locator(".primary-action"), "--color-action-primary-bg-hover", "--color-action-primary-bg-pressed"],
@@ -204,7 +204,7 @@ test("가리킴·누름 색은 고르지 않은 줄과 칸에만 바뀐다", asy
     expect(await style(target, "background-color"), pressed).toBe(await token(page, pressed));
     await page.mouse.move(700, 5); await page.mouse.up(); // 놓기 전에 벗어나 이동하지 않는다.
   }
-  for (const target of [page.locator(".product-index-row[aria-current]"), menu(page).locator(".menu-link[aria-current]"), page.locator(".metric-selected .metric-choice")]) {
+  for (const target of [page.locator(".task-row[aria-current]"), menu(page).locator(".menu-link[aria-current]"), page.locator(".metric-selected .metric-choice")]) {
     await page.mouse.move(700, 5);
     const before = await style(target, "background-color");
     await target.hover();
@@ -213,7 +213,7 @@ test("가리킴·누름 색은 고르지 않은 줄과 칸에만 바뀐다", asy
     expect(await style(target, "background-color")).toBe(before);
     await page.mouse.move(700, 5); await page.mouse.up();
   }
-  const link = page.getByRole("link", { name: "선택 풀기", exact: true });
+  const link = page.getByRole("link", { name: "이 상품의 주문", exact: true });
   await expect(link).toHaveCSS("text-decoration-line", "none");
   await link.hover();
   await expect(link).toHaveCSS("text-decoration-line", "underline");

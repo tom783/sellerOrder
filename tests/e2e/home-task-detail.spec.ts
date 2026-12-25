@@ -17,7 +17,7 @@ test("발송 마감은 사진·까닭·정보 줄을 확정 순서로 보이고 
   await expect(title(page)).toHaveText(mandarin);
   await expect(detail(page).locator(".home-selection p")).toHaveText("선택한 상품 / 상품 상세");
   await expect(reason(page)).toHaveText(shipping.reason);
-  expect(await rows(page)).toEqual([["처리할 일", "발송 마감 임박 · 1건"], ["판매 옵션", "로얄과 / 3kg"], ["판매채널", "토스쇼핑"], ["최근 30일 판매", "1,248,000원"]]);
+  await expect.poll(() => rows(page)).toEqual([["처리할 일", "발송 마감 임박 · 1건"], ["판매 옵션", "로얄과 / 3kg"], ["판매채널", "토스쇼핑"], ["최근 30일 판매", "1,248,000원"]]);
   await expect(detail(page).getByRole("button")).toHaveCount(0);
   await expect(detail(page).locator(".product-photo-detail")).toHaveCSS("width", "88px");
   await page.setViewportSize({ width: 959, height: 900 });
@@ -39,7 +39,7 @@ test("제 상세가 있는 종류는 발송 마감 묶음에 있어도 제 까�
     live.tasks = [task];
     await page.goto(home);
     await expect(reason(page)).toHaveText(task.reason);
-    expect(await rows(page)).toEqual([["처리할 일", "발송 마감 임박 · 1건"], ["다음 발주", "오늘 16:00"]]);
+    await expect.poll(() => rows(page)).toEqual([["처리할 일", "발송 마감 임박 · 1건"], ["다음 발주", "오늘 16:00"]]);
   }
 });
 
@@ -54,11 +54,13 @@ test("지금 계약으로는 기한의 종류를 알 수 없어 기한이 있어
   }
 });
 
-test("기한이 같으면 배지 표의 순서로 품절을 송장보다 먼저 펼친다", async ({ page }) => {
-  await detailApi(page, { tasks: [tracking, soldOut] });
+test("한 줄에 모인 일의 기한이 같으면 배지 표의 순서로 품절을 송장보다 먼저 펼친다", async ({ page }) => {
+  // 묶음이 다르면 줄도 달라 목록이 고른 줄의 일이 먼저다(home-task-list의 "목록이 고른 줄과 펼친 상세").
+  await detailApi(page, { tasks: [tracking, { ...soldOut, group: tracking.group }] });
   await page.goto(home);
-  await expect(detail(page).locator(".task-fold button")).toHaveText(["품절 · 취소·반품 · 1건오늘 15:00", "발송 마감 임박 · 1건오늘 15:00"]);
-  await expect(reason(page)).toHaveText(soldOut.reason);
+  const folds = detail(page).locator(".task-fold button");
+  await expect(folds).toHaveText(["발송 마감 임박 · 1건오늘 15:00", "발송 마감 임박 · 1건오늘 15:00"]);
+  await expect(folds.first()).toHaveAttribute("aria-expanded", "true"); await expect(reason(page)).toHaveText(soldOut.reason);
 });
 
 test("안전재고 부족은 재고 줄만 보이고 옵션이 둘 이상이면 판매 옵션을 맨 앞에 둔다", async ({ page }) => {
@@ -139,7 +141,7 @@ test("아직 만들지 않은 종류는 이름·까닭·다음 발주와 지금 
   await page.goto(home);
   await expect(title(page)).toHaveText(mandarin);
   await expect(reason(page)).toHaveText("취소 요청을 확인해 주세요");
-  expect(await rows(page)).toEqual([["처리할 일", "품절 · 취소·반품 · 1건"], ["다음 발주", "오늘 16:00"]]);
+  await expect.poll(() => rows(page)).toEqual([["처리할 일", "품절 · 취소·반품 · 1건"], ["다음 발주", "오늘 16:00"]]);
   await expect(detail(page).getByRole("link", { name: "이 상품의 주문", exact: true })).toHaveAttribute("href", /\/sales\/orders\?.*product/);
   await expect(detail(page).getByRole("link", { name: "이 상품의 예외", exact: true })).toBeVisible();
   await expect(detail(page).getByRole("link", { name: "상품별 발주 설정", exact: true })).toBeVisible();
@@ -153,7 +155,7 @@ test("아직 만들지 않은 종류는 이름·까닭·다음 발주와 지금 
 test("서버가 이 화면이 모르는 종류를 보내도 상세가 깨지지 않는다", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(String(error)));
-  await detailApi(page, { tasks: [{ ...shipping, taskKind: "self_ship_tracking_required", reason: "직접 출고할 주문의 송장을 넣어 주세요" }, { ...claim, group: "brand_new_group" }] });
+  await detailApi(page, { tasks: [{ ...shipping, taskKind: "brand_new_kind", reason: "직접 출고할 주문의 송장을 넣어 주세요" }, { ...claim, group: "brand_new_group" }] });
   await page.goto(home);
   await expect(detail(page).locator(".task-fold button")).toHaveText(["발송 마감 임박 · 1건오늘 15:00", "그 밖에 확인할 일 · 1건오늘 17:30"]);
   await expect(reason(page)).toHaveText("직접 출고할 주문의 송장을 넣어 주세요");
@@ -227,9 +229,11 @@ test("한 번도 할 일을 읽지 못하면 값을 지어내지 않고 알리�
 test("좁은 폭에서 상품 상세의 제목은 위의 머리와 버튼에 붙지 않는다", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const live = await detailApi(page, { tasks: [] });
+  // 확인 중 화면에도 제목은 먼저 보인다. 상품 상세가 온 뒤에, 목록이 바뀌어 밀려도 어긋나지 않게 두 자리를 한 번에 잰다.
   const gap = async (above: string) => {
-    const upper = (await detail(page).locator(above).boundingBox())!, heading = (await detail(page).locator(".product-heading > div").boundingBox())!;
-    return heading.y - upper.y - upper.height;
+    await expect(detail(page).locator(above)).toBeVisible();
+    await expect(detail(page).locator(".product-heading > div")).toBeVisible();
+    return detail(page).evaluate((region, above) => region.querySelector(".product-heading > div")!.getBoundingClientRect().top - region.querySelector(above)!.getBoundingClientRect().bottom, above);
   };
   await page.goto(home);
   await expect(title(page)).toHaveText(mandarin);
@@ -290,7 +294,7 @@ test("날이 바뀐 뒤에는 확인한 날짜까지 적는다", async ({ page }
 
 const quantities = (page: Page) => page.locator(".metric-quantity");
 const menu = (page: Page, name: string) => page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: new RegExp(`^${name}`) });
-const newer = { ...tracking, taskKind: "self_ship_tracking_required", reason: "직접 출고할 주문의 송장을 넣어 주세요" };
+const newer = { ...tracking, taskKind: "brand_new_kind", reason: "직접 출고할 주문의 송장을 넣어 주세요" };
 test("상세가 모르는 종류를 읽으면 띠와 메뉴도 확인 못 함이 되고 다음 확인에 없으면 풀린다", async ({ page }) => {
   // 모르는 종류는 둘째 쪽에 있고, 목록의 묶음은 모두 아는 것이라 목록은 알아채지 못한다.
   const live = await detailApi(page, { tasks: [claim, newer], pageSize: 1 });
@@ -301,7 +305,7 @@ test("상세가 모르는 종류를 읽으면 띠와 메뉴도 확인 못 함이
   await expect(menu(page, "홈")).toHaveText("홈 먼저 확인할 일 확인 못 함");
   live.snapshot = "home-next"; live.tasks = [claim];
   await menu(page, "홈").click();
-  await page.locator(".product-index-row").first().click();
+  await page.locator(".task-row").first().click();
   await expect(reason(page)).toHaveText(claim.reason);
   await expect(page.locator(".metric-value")).toHaveText(["255", "127", "63", "128"]);
 });
@@ -391,7 +395,7 @@ test("휴대폰에서는 상품을 누르기 전에 상세가 저절로 열리�
   await page.setViewportSize({ width: 390, height: 844 });
   await detailApi(page, { tasks: [shipping] });
   await page.goto("/");
-  const row = page.locator(".product-index-row").first();
+  const row = page.locator(".task-row").first();
   await expect(row).toContainText(mandarin);
   await page.waitForLoadState("networkidle");
   await expect(detail(page)).toHaveCount(0);
