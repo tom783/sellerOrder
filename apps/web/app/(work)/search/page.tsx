@@ -1,2 +1,2 @@
-import { WorkSearch } from "../../_shell/work-lists.tsx";
-export default function SearchPage() { return <WorkSearch />; }
+import { SearchRedirect } from "../../_shell/home/search-redirect.tsx";
+export default function SearchPage() { return <SearchRedirect />; }

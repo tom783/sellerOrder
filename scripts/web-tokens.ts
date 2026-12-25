@@ -15,6 +15,8 @@ export function tokenCss(source: object): string {
       tokens.set(key, node as Token);
       return;
     }
+    // 자식이 없는데 $value도 없으면 값을 빠뜨린 토큰이다. 조용히 건너뛰면 CSS에서 변수가 사라진다.
+    if (!Object.keys(node).some(name => name === "$root" || !name.startsWith("$"))) throw new Error(`토큰 값 없음: ${path.join(".")}`);
     for (const [name, child] of Object.entries(node)) {
       if (name === "$root") {
         if (!child || typeof child !== "object" || !("$value" in child)) throw new Error(`$root 토큰 형식 오류: ${path.join(".")}`);
@@ -69,7 +71,10 @@ export function tokenCss(source: object): string {
       for (const [property, field] of Object.entries(value as Record<string, Value>)) {
         const suffix = property.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`);
         const size = resolve((value as Record<string, Value>).fontSize!) as { value: number };
-        emit(`${name}-${suffix}`, property === "lineHeight" ? `${Number((Number(resolve(field)) * size.value).toFixed(6))}px` : css(field));
+        if (property !== "lineHeight") { emit(`${name}-${suffix}`, css(field)); continue; }
+        const ratio = resolve(field);
+        if (typeof ratio !== "number" || !Number.isFinite(ratio)) throw new Error(`줄 높이는 글자 크기에 곱하는 수여야 합니다: ${path}`);
+        emit(`${name}-${suffix}`, `${Number((ratio * size.value).toFixed(6))}px`);
       }
     } else if (token.$type === "duration") {
       const duration = value as Record<string, Value>;
@@ -82,6 +87,7 @@ export function tokenCss(source: object): string {
       emit(name, (value as string[]).map(font => font === "sans-serif" ? font : JSON.stringify(font)).join(", "));
     } else if (token.$type === "shadow") {
       const shadows = (Array.isArray(value) ? value : [value]) as Record<string, Value>[];
+      if (shadows.some(shadow => "inset" in (resolve(shadow) as Record<string, Value>))) throw new Error(`안쪽 그림자(inset)는 지원하지 않습니다: ${path}`);
       emit(name, shadows.map(shadow => ["offsetX", "offsetY", "blur", "spread", "color"].map(key => css(shadow[key]!)).join(" ")).join(", "));
     } else if (token.$type === "gradient") {
       const stops = value as Record<string, Value>[];

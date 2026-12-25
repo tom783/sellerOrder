@@ -1,0 +1,5 @@
+.business-name { display: flex; align-items: center; gap: var(--space-related); height: var(--size-business-name); padding: 0 var(--space-row-inner); border-radius: var(--radius-tile); background: var(--color-bg-surface); color: var(--color-text-primary); font-size: var(--typography-label-strong-font-size); font-weight: var(--typography-label-strong-font-weight); line-height: var(--typography-label-strong-line-height); }
+.business-name-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.business-name[data-state=unset] { color: var(--color-text-link); }
+.business-name[data-state=failed] { color: var(--color-text-tertiary); }
+.menu-icon-store { flex-basis: var(--size-icon-lg); width: var(--size-icon-lg); height: var(--size-icon-lg); background: var(--color-text-brand); }

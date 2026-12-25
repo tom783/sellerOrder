@@ -1,0 +1,14 @@
+{
+ "head": "d5ac3e277ccb05de9494801018daa5a7170c3f28",
+ "screens": {
+  "home": "검사: FAIL 0 · 경고 14 · 예외 0",
+  "home-product": "검사: FAIL 0 · 경고 13 · 예외 0",
+  "products": "검사: FAIL 0 · 경고 13 · 예외 0",
+  "product-detail": "검사: FAIL 0 · 경고 13 · 예외 0",
+  "products-mapping": "검사: FAIL 0 · 경고 13 · 예외 0",
+  "sales-orders": "검사: FAIL 0 · 경고 1 · 예외 0",
+  "sales-batches": "검사: FAIL 0 · 경고 2 · 예외 0",
+  "settings-connections": "검사: FAIL 0 · 경고 1 · 예외 0",
+  "settings-collection": "검사: FAIL 0 · 경고 1 · 예외 0"
+ }
+}
