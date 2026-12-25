@@ -10,7 +10,7 @@ import { ReadStatus } from "../read-status.tsx";
 import { useApiRead } from "../use-api-read.ts";
 import { useWorkData } from "../work-data.tsx";
 import { DispatchPartial } from "./dispatch-partial.tsx";
-import { useStacked } from "./dispatch-state.tsx";
+import { useDispatchState, useStacked } from "./dispatch-state.tsx";
 import { dayTime } from "./dispatch-time.ts";
 
 const row = z.object({ batchId: z.string().min(1), salesOptionId: z.string().min(1), salesOptionName: z.string(), supplierId: z.string().min(1), supplierName: z.string(),
@@ -47,9 +47,10 @@ export function ProductDispatch({ productId }: { productId: string }) {
 /** 넓은 폭은 같은 자리를 요약으로 바꾸고, 쌓는 폭은 고른 표시를 남긴 채 위에 있는 요약 카드로 올라간다. */
 function SummaryLink() {
   const search = useSearchParams();
+  const { returning } = useDispatchState();
   const toCard = () => { const card = document.getElementById("dispatch-summary-name"); card?.closest("section")?.scrollIntoView({ block: "start" }); card?.focus({ preventScroll: true }); };
   return useStacked() ? <button type="button" className="to-dispatch-summary" onClick={toCard}>발주 요약 보기</button>
-    : <Link className="to-dispatch-summary" href={workHref("/", new URLSearchParams(search), null)} scroll={false}>발주 요약 보기</Link>;
+    : <Link className="to-dispatch-summary" href={workHref("/", new URLSearchParams(search), null)} scroll={false} onNavigate={() => { returning.current = true; }}>발주 요약 보기</Link>;
 }
 
 function Dispatches({ productId, name, items, complete }: { productId: string; name: string; items: Row[]; complete: boolean }) {
@@ -66,8 +67,8 @@ function Dispatches({ productId, name, items, complete }: { productId: string; n
       {options.map(({ key, rows }) => <Fragment key={key}>
         <div><dt>판매 옵션</dt><dd>{rows[0]!.salesOptionName || "옵션 이름 없음"}</dd></div>
         <div><dt>공급처</dt><dd>{rows[0]!.supplierName}</dd></div>
-        {rows.map(item => { const at = item.group === "sent_today" && item.deliveredAt ? item.deliveredAt : item.scheduledAt;
-          return <div key={`${item.group}:${item.batchId}`}><dt><time dateTime={at}>{dayTime(at)}</time></dt><dd>{amount(item)}</dd></div>; })}
+        {rows.map(item => { const at = item.group === "sent_today" ? item.deliveredAt : item.scheduledAt; // 보낸 시각을 모르면 예정 시각으로 채우지 않는다.
+          return <div key={`${item.group}:${item.batchId}`}><dt>{at && <time dateTime={at}>{dayTime(at)}</time>}</dt><dd>{amount(item)}</dd></div>; })}
       </Fragment>)}
       {product?.revenue.salesAmount && <div><dt>최근 30일 판매</dt><dd>{product.revenue.salesAmount.amount.toLocaleString("ko-KR")}원{product.revenue.unknownAmountCount > 0 && ` · 미확인 ${product.revenue.unknownAmountCount}건 제외`}</dd></div>}
     </dl>

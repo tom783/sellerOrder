@@ -85,7 +85,19 @@ test("상품을 고르면 그 상품의 발주 내역이고 발주 요약 보기
   await expect(summary(page).getByRole("heading", { level: 2 })).toHaveText("보낼 발주 3장");
   await expect(summary(page).getByRole("button", { name: /^여수예시수산/ })).toHaveAttribute("aria-expanded", "true");
   await expect(list(page).locator("[aria-current]")).toHaveCount(0);
+  await expect(summary(page).getByText("발주 요약", { exact: true })).toBeFocused();
   expect(new URL(page.url()).searchParams.get("homeFilter")).toBe("today_dispatch");
+});
+
+test("보낸 시각을 모르면 예정 시각을 보낸 시각처럼 적지 않는다", async ({ page }) => {
+  const base = productDispatches(5).items[1]!;
+  await dispatchApi(page, { product: index => ({ ...productDispatches(index), items: [{ ...base, scheduledAt: overdue.scheduledAt, deliveredAt: null }] }), rows: [{ ...sent[0]!, deliveredAt: null }] });
+  await page.goto(`${path}&product=product-6`);
+  await expect(detail(page).locator("dl > div")).toHaveText(["판매 옵션로얄과 / 3kg", "공급처제주예시농원", "보냄 3건(3개)"]);
+  await expect(detail(page).locator("time")).toHaveCount(0);
+  await detail(page).getByRole("link", { name: "발주 요약 보기", exact: true }).click();
+  await summary(page).getByRole("button", { name: /^오늘 보낸 발주.*펼치기/ }).click();
+  await expect(summary(page).locator(".dispatch-sent")).toHaveText(["강원예시식품주문 21건"]);
 });
 
 test("상품 내역은 옵션과 공급처마다 나누고 모르는 수량과 금액은 적지 않는다", async ({ page }) => {
@@ -497,4 +509,95 @@ test("서버가 기다리라고 한 동안에는 다시 확인하지 못하게 �
   await expect(list(page).getByRole("alert").getByRole("button")).toBeDisabled();
   await expect(list(page).getByRole("alert").getByRole("button")).toHaveText("다시 확인하기");
   await expect(list(page).getByRole("alert").getByRole("button")).toBeEnabled();
+});
+
+/** 홈 기준이 만료돼 홈부터 다시 읽게 한다. */
+const expireHome = async (page: Page) => {
+  await page.route("**/v1/home/dispatches?*", route => route.fulfill({ status: 410, json: problem("CURSOR_EXPIRED", 410) }), { times: 1 });
+  await leaveAndReturn(page);
+};
+for (const viewport of [{ width: 1440, height: 900 }, phone]) {
+  test(`다시 읽은 답이 확인 중이어도 새로 읽은 발주가 있으면 예전 내용 대신 보인다(${viewport.width})`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    const scene = await dispatchApi(page, allSent), title = summary(page).getByRole("heading", { level: 2 }); await page.goto(path);
+    await expect(title).toHaveText("보낼 발주를 모두 보냈어요");
+    await expect(list(page).getByRole("link")).toHaveCount(4);
+    Object.assign(scene, { check: "checking", counts: unknownCounts, snapshot: "next-snapshot", rows: [{ ...today, includedOrderCount: 7 }], products: [dispatchProducts[2]!] });
+    await expireHome(page);
+    await expect(title).toHaveText("보낼 발주 확인 중");
+    await expect(summary(page).getByRole("button", { name: "나주예시농원 주문 7건" })).toBeVisible();
+    await expect(list(page).getByRole("link")).toHaveText([/나주 신고배 선물세트/]);
+    for (const place of [list(page), summary(page)]) await expect(place.locator(".dispatch-partial")).toHaveText(checkingText);
+    await expect(page.locator(".work-surface")).not.toContainText("모두 보냈어요");
+  });
+
+  test(`다시 읽은 답이 확인 중이고 새로 읽은 발주가 없으면 예전 내용의 시각과 다시 확인하기를 보인다(${viewport.width})`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    const scene = await dispatchApi(page, allSent), title = summary(page).getByRole("heading", { level: 2 }); await page.goto(path);
+    await expect(title).toHaveText("보낼 발주를 모두 보냈어요");
+    Object.assign(scene, nothingRead, { check: "checking", snapshot: "next-snapshot" });
+    await expireHome(page);
+    await expect(summary(page).getByRole("alert")).toHaveText("14:20에 확인한 내용이에요다시 확인하기");
+    await expect(summary(page).locator(".dispatch-time")).toHaveCount(0);
+    await expect(list(page).getByRole("link")).toHaveCount(4);
+    await expect(list(page)).not.toContainText("보낼 발주가 없어요");
+    Object.assign(scene, { check: "complete", counts, rows: allRows, products: dispatchProducts, snapshot: "last-snapshot" });
+    await summary(page).getByRole("button", { name: "다시 확인하기", exact: true }).click();
+    await expect(title).toHaveText("보낼 발주 3장");
+    await expect(list(page).getByRole("link")).toHaveCount(9);
+    await expect(summary(page).getByRole("alert")).toHaveCount(0);
+  });
+}
+
+for (const [name, check] of [["확인 중", "checking"], ["확인 못 함", "failed"], ["옛 응답", undefined]] as const) test(`${name}일 때 상품 목록을 읽지 못하면 빈 줄 대신 오류와 다시 시도할 버튼을 보인다`, async ({ page }) => {
+  const scene = await dispatchApi(page, { check, counts: unknownCounts, list: "fail" }); await page.goto(path);
+  await expect(summary(page).locator(".dispatch-sheet")).toHaveCount(7);
+  await expect(list(page).getByRole("alert")).toContainText("상품 목록");
+  await expect(list(page).locator(".dispatch-index-skeleton")).toHaveCount(0);
+  scene.list = undefined; await list(page).getByRole("alert").getByRole("button").click();
+  await expect(list(page).getByRole("link")).toHaveCount(9);
+  await expect(list(page).getByRole("alert")).toHaveCount(0);
+});
+
+/** 할 일 목록에서 통영 발주서를 누르고, 발주는 쪽마다 정한 줄과 다음 cursor로 답한다. 받은 cursor를 돌려준다. */
+const openFromTasks = async (page: Page, pages: Record<string, { items: typeof allRows; next: string | null }>, patch: Parameters<typeof dispatchApi>[1] = {}) => {
+  const scene = await dispatchApi(page, patch), asked: string[] = [], known = (value: number) => ({ value, state: "known", asOf: counts.asOf, stale: false });
+  await page.route("**/v1/home/dispatches?*", route => {
+    const cursor = new URL(route.request().url()).searchParams.get("cursor") ?? "first", { items, next } = pages[cursor]!; asked.push(cursor);
+    return route.fulfill({ json: { items, nextCursor: next, hasMore: next !== null, asOf: counts.asOf, snapshot: scene.snapshot, coverage: scene.counts.state === "known" ? "complete" : "partial", pendingDispatch: scene.counts } });
+  });
+  await page.route("**/v1/home/tasks?*", route => new URL(route.request().url()).searchParams.get("view") !== "rows" ? route.fallback() : route.fulfill({ json: { view: "rows", snapshot: scene.snapshot, asOf: counts.asOf, filter: "all", coverage: "complete", total: known(1),
+    groupCounts: { pending_dispatch: known(1) }, dispatchFold: { foldedBatchCount: 0, overdueBatchCount: 0, earliestScheduledAt: null, sameScheduledAt: null, hasUrgent: null }, hasMore: false, nextCursor: null,
+    items: [{ id: `task-${file.id}`, kind: "dispatch", group: "pending_dispatch", displayName: file.supplierName, representativeProductId: null, productCount: 0, matchedProductName: null, taskCount: 1, urgent: false, sortRevenue: null, dispatch: file }] } }));
+  await page.goto("/"); await page.getByRole("region", { name: "할 일 표시줄" }).getByRole("link", { name: /통영예시수산/ }).click();
+  return asked;
+};
+const chosenSheet = (page: Page) => summary(page).getByRole("button", { name: /^통영예시수산/ });
+test("고른 발주서가 첫 쪽에 없으면 새 줄이 없는 쪽을 지나서도 나올 때까지만 이어 읽는다", async ({ page }) => {
+  const asked = await openFromTasks(page, { first: { items: [overdue], next: "a" }, a: { items: [], next: "b" }, b: { items: [overdue], next: "c" }, c: { items: [file], next: "d" }, d: { items: [today], next: null } });
+  await expect(chosenSheet(page)).toHaveAttribute("aria-expanded", "true");
+  await page.waitForTimeout(500);
+  expect(asked).toEqual(["first", "a", "b", "c"]);
+});
+test("첫 쪽에 줄이 없어도 다음 쪽이 있으면 이어 읽고 없다고 말하지 않는다", async ({ page }) => {
+  const asked = await openFromTasks(page, { first: { items: [], next: "a" }, a: { items: [file], next: null } }, { check: "failed", counts: unknownCounts });
+  await expect(chosenSheet(page)).toHaveAttribute("aria-expanded", "true");
+  expect(asked).toEqual(["first", "a"]);
+});
+for (const [name, loop] of [["같은 cursor가", { a: { items: [], next: "a" } }], ["cursor 둘이 번갈아", { a: { items: [], next: "b" }, b: { items: [], next: "a" } }]] as const) test(`고른 발주서를 찾는 동안 ${name} 되풀이되면 멈춘다`, async ({ page }) => {
+  const pages = { first: { items: [overdue], next: "a" }, ...loop } as unknown as Parameters<typeof openFromTasks>[1];
+  const asked = await openFromTasks(page, pages);
+  await expect(summary(page).getByRole("button", { name: /^여수예시수산/ })).toBeVisible();
+  await page.waitForTimeout(1000);
+  expect(asked).toEqual(["first", ...Object.keys(loop)]);
+});
+
+for (const [name, status, code] of [["로그인", 401, "UNAUTHENTICATED"], ["권한", 403, "SCOPE_FORBIDDEN"]] as const) for (const target of ["home/summary", "home/dispatches?*"]) test(`읽은 뒤 ${name}을 잃으면 예전 발주 요약을 보이지 않는다(${target})`, async ({ page }) => {
+  await dispatchApi(page); await page.goto(path);
+  await expect(summary(page).getByRole("heading", { level: 2 })).toHaveText("보낼 발주 3장");
+  await page.route(`**/v1/${target}`, route => route.fulfill({ status, json: problem(code, status) }));
+  if (target === "home/summary") await expireHome(page); else await leaveAndReturn(page);
+  await expect(page.locator(".work-surface").getByRole("alert").first()).toBeVisible();
+  await expect(page.locator(".dispatch-sheet, .dispatch-sent, .dispatch-title")).toHaveCount(0);
+  await expect(page.locator(".work-surface")).not.toContainText("에 확인한 내용이에요");
 });

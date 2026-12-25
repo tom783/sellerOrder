@@ -27,17 +27,18 @@ export function DispatchList(props: ProductIndexProps) {
   const check = pendingCheck(home.state), snapshot = home.state.status === "ready" ? home.state.data.snapshot : null;
   const answer = state.status === "ready" ? state.data : null;
   const past = seen?.query === query ? seen.page : null;
-  // 보던 목록이 있으면 다시 확인하는 동안에는 줄을 그대로 둔다. 다 확인하지 못했어도 이번에 읽은 줄이 있으면 보인다(R389).
-  const rechecking = check === "checking" && past !== null && past.homeSelection?.snapshot !== snapshot;
-  const live = answer && !rechecking && (!check || answer.items.length > 0) ? answer : null;
+  // 다 확인하지 못했어도 이번에 읽은 줄이 있으면 보인다(R389).
+  const live = answer && (!check || answer.items.length > 0) ? answer : null;
   useEffect(() => { if (live) remember(query, live); }, [live, query, remember]);
-  // 이번에 읽은 줄이 목록에 없을 때는, 발주 요약에도 없는 경우에만 보던 목록을 남긴다(R384).
-  const data = live ?? ((check || state.status === "loading") && (snapshot === null || confirmed?.snapshot !== snapshot) ? past : null);
+  // 읽는 동안에는 보던 목록을 둔다. 답에 읽은 줄이 없으면 발주 요약에도 없는 경우에만 남긴다(R384).
+  const data = live ?? (state.status === "loading" || check && (snapshot === null || confirmed?.snapshot !== snapshot) ? past : null);
   // 목록과 발주 요약의 답을 모두 받은 뒤에 하나도 확인하지 못했다고 말한다(R385). 상품을 고른 넓은 폭에는 발주 요약이 없다.
   const answered = snapshot === null || state.status !== "loading" && (nothing === snapshot || !stacked && props.selectedId !== null);
   const failed = check === "failed" && !data && !confirmed && answered;
   const partial = data ? data === live && (check !== null || data.homeSelection?.coverage !== "complete")
     : state.status === "ready" && (check === "failed" && confirmed !== null || check === "old" && query !== "");
+  // 발주 요약의 답에 따라 실패 화면이 될 수 있으면 그 답까지 기다린다.
+  const broken = state.status === "error" && (check !== "failed" || confirmed !== null) ? state.error : null;
   const unmatched = !!query && answer?.items.length === 0 && (data === live || failed || partial);
   const count = home.state.status === "ready" ? home.state.data.pendingDispatch : null;
   const rows = (group?: string) => data?.items.filter(item => item.pendingDispatch?.group === group) ?? [];
@@ -53,10 +54,9 @@ export function DispatchList(props: ProductIndexProps) {
           <DispatchRecheck error={home.state.status === "error" ? home.state.error : undefined} onRetry={home.retry} /></div>}
         {partial && <DispatchPartial heading asOf={home.state.status === "ready" ? home.state.data.asOf : undefined} />}
         {unmatched && <SearchEmpty incomplete={partial || check !== null} />}
-        {!data && !failed && !partial && (check !== null || state.status === "loading") && <Skeleton rows={8} />}
-        {!data && !check && state.status === "error" && <ReadStatus label="상품 목록" error={state.error} onRetry={props.onRetry} />}
+        {!data && !failed && !partial && (broken ? <ReadStatus label="상품 목록" error={broken} onRetry={props.onRetry} /> : <Skeleton rows={8} />)}
         {data && <>
-          {!query && !partial && count?.pendingBatchCount === 0 && <div className="dispatch-none"><h2>보낼 발주가 없어요</h2>
+          {!query && live && !partial && count?.pendingBatchCount === 0 && <div className="dispatch-none"><h2>보낼 발주가 없어요</h2>
             {count.automaticBatchCount! > 0 && <p>발주서 {count.automaticBatchCount}장(주문 {count.automaticOrderCount}건)은 저절로 나가요</p>}</div>}
           {groups.map(([group, name]) => { const items = rows(group); return items.length > 0 && <section key={group} className="dispatch-index-group" aria-label={name}><h3>{name}</h3>{list(items)}</section>; })}
           {rows().length > 0 && <div className="dispatch-index-group">{list(rows())}</div>}

@@ -1,6 +1,6 @@
 "use client";
 import { usePathname, useSearchParams } from "next/navigation";
-import { createContext, useCallback, useContext, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import type { z } from "zod";
 import type { IndexPage } from "../api.ts";
 import { homeMetrics, unreadMetrics, type HomeSummary, type homeDispatchPageSchema } from "../home-api.ts";
@@ -13,7 +13,7 @@ type Place = { home: boolean; homeFilter: string | null; productId: string | nul
 /** confirmed와 seen은 마지막으로 읽은 요약과 목록, nothing은 발주 요약에서 읽은 줄이 하나도 없던 홈 기준이다. */
 type State = { batchId: string | null; open: Record<string, boolean>; confirmed: DispatchPage | null; seen: { query: string; page: IndexPage } | null; nothing: string | null };
 const empty: State = { batchId: null, open: {}, confirmed: null, seen: null, nothing: null };
-type Store = State & { selectBatch: (id: string) => void; setOpen: (key: string, open: boolean) => void; confirm: (page: DispatchPage) => void; remember: (query: string, page: IndexPage) => void; foundNothing: (snapshot: string) => void };
+type Store = State & { selectBatch: (id: string) => void; setOpen: (key: string, open: boolean) => void; confirm: (page: DispatchPage) => void; remember: (query: string, page: IndexPage) => void; foundNothing: (snapshot: string) => void; returning: RefObject<boolean> };
 const DispatchContext = createContext<Store | null>(null);
 
 /** 발주 요약의 화면 상태(T277-232). 상품이나 다른 칸을 보고 와도 남고 홈을 떠나면 처음으로 돌아간다. */
@@ -23,6 +23,7 @@ export function DispatchStateProvider({ children }: { children: ReactNode }) {
   const { unrelated, clearUnrelated } = useHomeSelection();
   const [place, setPlace] = useState<Place>({ home, homeFilter, productId, unrelated });
   const [state, setState] = useState(empty);
+  const returning = useRef(false);
   if (place.home !== home || place.homeFilter !== homeFilter || place.productId !== productId || place.unrelated !== unrelated) {
     setPlace({ home, homeFilter, productId, unrelated });
     // 다른 칸·다른 상품·상품과 무관한 할 일을 고르면 목록에서 고른 발주서를 푼다.
@@ -34,7 +35,7 @@ export function DispatchStateProvider({ children }: { children: ReactNode }) {
   const remember = useCallback((query: string, page: IndexPage) => setState(value => value.seen?.page === page && value.seen.query === query ? value : { ...value, seen: { query, page } }), []);
   const foundNothing = useCallback((snapshot: string) => setState(value => value.nothing === snapshot ? value : { ...value, nothing: snapshot }), []);
   const selectBatch = (id: string) => { clearUnrelated(); setState(value => ({ ...value, batchId: id, open: { ...value.open, [id]: true } })); };
-  return <DispatchContext.Provider value={{ ...state, selectBatch, setOpen, confirm, remember, foundNothing }}>{children}</DispatchContext.Provider>;
+  return <DispatchContext.Provider value={{ ...state, selectBatch, setOpen, confirm, remember, foundNothing, returning }}>{children}</DispatchContext.Provider>;
 }
 export function useDispatchState() {
   const context = useContext(DispatchContext);

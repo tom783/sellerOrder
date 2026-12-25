@@ -1,6 +1,6 @@
 "use client";
 import "./dispatch-summary.css";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ReadFailure } from "../api.ts";
 import chevronDown from "../icons/chevron-down.svg";
 import { homeDispatchPageSchema, sameHomeSnapshot, samePendingDispatch } from "../home-api.ts";
@@ -27,21 +27,23 @@ export function DispatchSummary() {
   const read = usePagedRead(snapshot === null ? null : `/v1/home/dispatches?${new URLSearchParams({ homeSnapshot: snapshot })}`, homeDispatchPageSchema, (a, b) => sameHomeSnapshot(a, b) && samePendingDispatch(a.pendingDispatch, b.pendingDispatch), home.retry);
   const loaded = read.state.status === "ready" ? read.state.data : null;
   const matches = loaded && home.state.status === "ready" && sameHomeSnapshot(loaded, home.state.data) && samePendingDispatch(loaded.pendingDispatch, home.state.data.pendingDispatch);
+  const { loadMore, pageStatus } = read;
+  // 줄이 하나도 없는 쪽이거나 고른 발주서가 아직 없으면 다음 쪽을 이어 읽는다. 따라간 cursor가 다시 오면 멈춘다.
+  const [followed, setFollowed] = useState<string[]>([]);
+  if (!loaded && followed.length > 0) setFollowed([]);
+  const blank = !!loaded && !!matches && loaded.hasMore && loaded.items.length === 0;
+  const cursor = loaded && matches && (blank || batchId && !loaded.items.some(row => row.id === batchId)) ? loaded.nextCursor : null;
+  const follow = cursor !== null && !pageStatus.loading && !pageStatus.error, repeated = follow && followed.includes(cursor);
+  useEffect(() => { if (follow && !repeated) { setFollowed(cursors => [...cursors, cursor]); void loadMore(); } }, [follow, repeated, cursor, loadMore]);
   const error = home.state.status === "error" ? home.state.error : read.state.status === "error" ? read.state.error
-    : loaded && !matches ? new ReadFailure("관련 목록의 조회 기준을 확인하지 못했습니다.", true) : undefined;
-  // 다 확인하지 못했어도 이번에 읽은 발주가 있으면 보인다(R389). 하나도 없으면 없다고 말하지 않게 fresh로 치지 않는다.
-  const nothing = !!loaded && !!matches && check !== null && loaded.items.length === 0;
-  const fresh = matches && !nothing ? loaded : null;
-  // 보던 내용이 있으면 다시 확인하는 동안에는 줄을 그대로 둔다.
-  const rechecking = check === "checking" && confirmed !== null && confirmed.snapshot !== snapshot;
-  const live = rechecking ? null : fresh;
+    : loaded && !matches ? new ReadFailure("관련 목록의 조회 기준을 확인하지 못했습니다.", true)
+      : blank ? pageStatus.error ?? (repeated ? new ReadFailure("다음 목록을 불러오지 못했습니다.", true) : undefined) : undefined;
+  // 다 확인하지 못했어도 이번에 읽은 발주가 있으면 보인다(R389). 하나도 없으면 없다고 말하지 않게 읽은 것으로 치지 않는다.
+  const nothing = !!loaded && !!matches && check !== null && !loaded.hasMore && loaded.items.length === 0;
+  const live = matches && !nothing && !blank ? loaded : null;
   useEffect(() => { if (live) confirm(live); }, [live, confirm]);
   const empty = snapshot !== null && (nothing || error !== undefined);
   useEffect(() => { if (empty) foundNothing(snapshot); }, [empty, snapshot, foundNothing]);
-  // 목록에서 고른 발주서가 첫 쪽에 없으면 나올 때까지 이어 읽는다.
-  const { loadMore, pageStatus } = read;
-  const missing = !!live && !!batchId && live.hasMore && !live.items.some(row => row.id === batchId);
-  useEffect(() => { if (missing && !pageStatus.loading && !pageStatus.error) void loadMore(); }, [missing, pageStatus.loading, pageStatus.error, loadMore]);
 
   // 한 번이라도 읽었으면 다시 읽는 동안에도 보던 내용을 둔다. 로그인이나 권한이 없으면 예전 내용도 보이지 않는다.
   const data = live ?? (!error || error.retryable ? confirmed : null);
@@ -54,7 +56,7 @@ export function DispatchSummary() {
     }
     return error ? <Frame><ReadStatus label="보낼 발주" error={error} onRetry={home.retry} /></Frame> : <Frame busy><Skeleton /></Frame>;
   }
-  const stale = !live && !rechecking && (nothing || error !== undefined);
+  const stale = !live && (nothing || error !== undefined);
   return <Frame time={stale ? undefined : dayTime(data.asOf)}>
     <h2 className="dispatch-title">{title(data, stale || check === "failed")}</h2>
     {stale && <div className="dispatch-stale" role="alert"><p>{plainTime(data.asOf)}에 확인한 내용이에요</p><DispatchRecheck error={error} onRetry={home.retry} /></div>}
@@ -67,8 +69,12 @@ export function DispatchSummary() {
 }
 
 function Frame({ time, busy, children }: { time?: string; busy?: boolean; children: ReactNode }) {
+  const { returning } = useDispatchState();
+  const name = useRef<HTMLParagraphElement>(null);
+  // 상품 내역의 "발주 요약 보기"는 누르면 사라지므로 초점을 요약으로 옮긴다.
+  useEffect(() => { if (returning.current) name.current?.focus({ preventScroll: true }); returning.current = false; }, [returning]);
   return <section className="dispatch-summary" aria-labelledby="dispatch-summary-name" aria-busy={busy}>
-    <header><p id="dispatch-summary-name" tabIndex={-1}>발주 요약</p>{time && <p className="dispatch-time">{time}</p>}</header>
+    <header><p id="dispatch-summary-name" ref={name} tabIndex={-1}>발주 요약</p>{time && <p className="dispatch-time">{time}</p>}</header>
     {children}
   </section>;
 }
