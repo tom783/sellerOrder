@@ -10,14 +10,14 @@
 .home-sales table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
 .home-sales :is(th, td) { padding: var(--space-related); font-size: var(--typography-item-font-size); font-weight: var(--typography-item-font-weight); line-height: var(--typography-item-line-height); text-align: right; overflow-wrap: anywhere; }
 .home-sales :is(th:first-child, td[colspan]) { text-align: left; }
-.home-sales thead th { position: sticky; top: 0; height: var(--size-row-detail); padding-block: var(--space-tight); border-bottom: var(--border-width-default) solid var(--border-color-subtle); background: var(--color-bg-surface); color: var(--color-text-tertiary); font-size: var(--typography-label-strong-font-size); font-weight: var(--typography-label-strong-font-weight); line-height: var(--typography-label-strong-line-height); overflow-wrap: normal; }
+.home-sales thead th { position: sticky; top: 0; height: var(--size-row-detail); padding-block: var(--space-tight); border-bottom: var(--border-width-default) solid var(--border-color-subtle); background: var(--color-bg-surface); color: var(--color-text-tertiary); font-size: var(--typography-label-strong-font-size); font-weight: var(--typography-label-strong-font-weight); line-height: var(--typography-label-strong-line-height); overflow-wrap: normal; text-wrap: balance; }
 .home-sales thead th:nth-child(2) { width: 64px; }
-.home-sales thead th:nth-child(3) { width: 72px; }
-.home-sales thead th:nth-child(4) { width: 112px; }
-.home-sales thead th:nth-child(5) { width: 76px; }
+.home-sales thead th:nth-child(3) { width: 64px; }
+.home-sales thead th:nth-child(4) { width: 124px; }
+.home-sales thead th:nth-child(5) { width: 80px; }
 .home-sales tbody :is(th, td:not([colspan])) { height: 54px; }
 .home-sales tbody td:nth-child(3) { font-size: var(--typography-label-medium-font-size); font-weight: var(--typography-label-medium-font-weight); line-height: var(--typography-label-medium-line-height); }
-.home-sales :is(thead th, tbody td):nth-child(3) { text-align: center; }
+.home-sales :is(thead th, tbody td):nth-child(3) { padding-inline: var(--space-tight); text-align: center; }
 .home-sales tbody tr:nth-child(odd) > :not([colspan]) { background: var(--color-bg-canvas); }
 .home-sales td[colspan] { padding: 0; }
 .home-sales tfoot :is(th, td) { position: sticky; bottom: 0; height: var(--size-row-detail); background: var(--color-bg-band); font-weight: var(--typography-item-strong-font-weight); }

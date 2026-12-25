@@ -148,8 +148,13 @@ test("할 일을 읽었어도 보낼 발주를 확인하지 못해 그 칸을 �
   await expect(page.locator(".dispatch-unchecked")).toContainText("보낼 발주를 확인하지 못했어요");
   await expect(shops(page)).toBeVisible(); await expect(sales(page).locator("header p")).toHaveText("50개 상품");
   await page.setViewportSize(phone); await expect(page.locator(".home-status")).toHaveCount(0);
+  // 발주를 모르면 다른 칸에서도 할 일이 없다고 하지 않는다.
+  for (const name of ["전체 할 일", "먼저 확인할 일"]) {
+    await cell(page, name).click(); await expect(title(page, "할 일을 다 확인하지 못했어요")).toBeVisible(); await expect(list(page).getByRole("button", { name: "다시 확인하기", exact: true })).toBeVisible();
+    await expect(list(page)).not.toContainText(nothing); await expect(page.locator(".home-status")).toHaveCount(0);
+  }
   // 이미 열어 둔 발주 요약을 다시 확인하지 못한 때는 그 요약을 남긴다(782:7323).
-  await page.setViewportSize({ width: 1440, height: 900 }); Object.assign(scene, { count: quietCounts, sent: sentBatches, auto: automatic, snapshot: "read" }); await page.reload();
+  await page.setViewportSize({ width: 1440, height: 900 }); Object.assign(scene, { count: quietCounts, sent: sentBatches, auto: automatic, snapshot: "read" }); await page.goto("/?homeFilter=today_dispatch");
   const summary = page.getByRole("region", { name: "발주 요약", exact: true }); await expect(summary.getByRole("heading", { level: 2 })).toHaveText("보낼 발주를 모두 보냈어요");
   Object.assign(scene, { count: unknownCounts, sent: [], auto: [], snapshot: "unread" });
   await page.route("**/v1/home/dispatches?*", route => route.fulfill({ status: 410, json: problem("CURSOR_EXPIRED", 410) }), { times: 1 });
@@ -204,6 +209,10 @@ test.describe("상품별 판매 현황", () => {
     const more = sales(page).getByRole("button"); await expect(more).toHaveText("나머지 44개 상품 보기"); await more.focus(); await page.keyboard.press("Enter");
     await expect(sales(page).locator("li")).toHaveCount(50); await expect(more).toHaveText("접기"); await expect(more).toBeFocused();
     await page.keyboard.press("Enter"); await expect(sales(page).locator("li")).toHaveCount(6);
+    // 표로 보이는 쌓는 폭에서는 합계가 표의 끝에 있고 열 이름을 덮지 않는다.
+    await page.setViewportSize({ width: 768, height: 700 }); await expect(sales(page).locator("tbody a")).toHaveCount(6); await page.evaluate(() => scrollTo(0, 0));
+    const [last, foot, amount] = await Promise.all(["tbody a >> nth=5", "tfoot tr", "tfoot td:nth-child(4)"].map(part => sales(page).locator(part).boundingBox()));
+    expect(foot!.y).toBeGreaterThan(last!.y + last!.height); expect(amount!.height).toBeLessThanOrEqual(52);
   });
 
   test("연결됨이 아닌 판매처는 주의 색이고 모은 적이 없으면 시각을 지어내지 않는다", async ({ page }) => {

@@ -80,12 +80,15 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
   const settled = Boolean(live) || old || failed, any = rows.length > 0;
   // 요약 띠와 같은 판정을 쓴다. 확인 상태를 주지 않는 옛 응답은 정말 확인하고 있는지 알 수 없어 나머지를 확인하고 있다고 말하지 않는다.
   const checking = data !== null && data.coverage !== "complete" && (!summary ? !data.unsupported : summary.taskCheckState !== undefined && taskCheck(summary, data.unsupported) === "checking");
-  const partial = data !== null && (data.coverage !== "complete" || data.unsupported) && !checking;
-  // 할 일이 정말 0건인가. 검색 결과가 없거나 고른 칸만 빈 것은 할 일이 없는 것이 아니다(R393). 목록이 앞의 기준이면 그 기준의 요약으로 본다.
+  // 목록이 앞의 기준이면 그 기준의 요약으로 본다.
   const basis = summary ?? (data && kept?.page === data ? kept.summary : null);
-  const zero = basis !== null && !data?.unsupported && basis.urgent.value === 0 && basis.remainingTodos.value === 0;
+  // 할 일을 다 읽었어도 보낼 발주를 확인하지 못했으면 보일 줄이 없을 때 할 일이 없다고 하지 않는다.
+  const unsure = !any && !query && basis !== null && basis.pendingDispatch.state !== "known";
+  const partial = data !== null && (data.coverage !== "complete" || data.unsupported || unsure) && !checking;
+  // 할 일이 정말 0건인가. 검색 결과가 없거나 고른 칸만 빈 것은 할 일이 없는 것이 아니다(R393).
+  const zero = basis !== null && !data?.unsupported && basis.pendingDispatch.state === "known" && basis.urgent.value === 0 && basis.remainingTodos.value === 0;
   // 이번에 확인한 할 일이 하나도 없다. 다른 칸이나 검색어에 가려진 할 일이 있을 수 있으면 하나도 없다고 하지 않는다.
-  const blankPage = partial && !any && !data.hasMore && !unrelated && !homeFilter && !query && !data.unsupported && !data.dispatchFold?.foldedBatchCount && !basis?.pendingDispatch.pendingBatchCount;
+  const blankPage = partial && data.coverage !== "complete" && !any && !data.hasMore && !unrelated && !homeFilter && !query && !data.unsupported && !data.dispatchFold?.foldedBatchCount && !basis?.pendingDispatch.pendingBatchCount;
   const listed = failed && !old || blankPage ? "unread" : zero ? "empty" : old ? "old" : any || query ? "nothing" : checking ? "checking" : partial ? "nothing" : "none";
   useEffect(() => {
     if (!settled) { if (!data) suggest({ kind: "reading" }); return; }

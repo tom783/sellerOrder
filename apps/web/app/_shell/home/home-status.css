@@ -6,19 +6,24 @@
 .home-status-skeleton i:nth-child(3) { width: 88px; }
 .home-status-skeleton > div:nth-child(2) i:first-child { width: 156px; }
 .home-status-skeleton > div:nth-child(2) i:last-child { width: 116px; }
-@media (width >= 960px) {
-  .work-content:has(> .home-status) { height: 100%; }
-  .home-status { height: 100%; }
-  .connection-status { flex-shrink: 0; }
-  .home-status > .home-sales { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-  .home-sales > :not(.sales-scroll) { flex-shrink: 0; }
-  .sales-scroll { flex: 0 1 auto; min-height: calc(4 * var(--size-row-detail)); overflow-y: auto; }
-  .sales-scroll:focus-visible { outline-offset: calc(-1 * var(--border-offset-focus)); }
-}
+.work-content:has(> .home-status) { height: 100%; }
+.home-status { height: 100%; }
+.connection-status { flex-shrink: 0; }
+.home-status > .home-sales { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.home-sales > :not(.sales-scroll) { flex-shrink: 0; }
+.sales-scroll { flex: 0 1 auto; min-height: calc(4 * var(--size-row-detail)); overflow-y: auto; }
+/* 안쪽에 그리면 줄의 배경에 가려 끊긴다. */
+.sales-scroll:focus-visible { outline-offset: 0; }
 @media (width < 960px) {
+  /* 쌓는 폭은 화면 전체를 넘긴다. */
+  .work-content:has(> .home-status), .home-status { height: auto; }
+  .home-status > .home-sales { display: block; }
+  .sales-scroll { min-height: 0; overflow: visible; }
   /* 할 일 카드와 판매처·판매 현황 카드를 12 띄운다(900:1460). */
   .work-surface:has(.home-status) { overflow: visible; border-radius: 0; background: transparent; }
   .work-surface:has(.home-status) > :is(.work-list, .work-area) { border-radius: var(--radius-surface); background: var(--color-bg-surface); }
   .work-surface:has(.home-status) > .work-area { margin-top: var(--space-stack); padding: var(--space-group-detail) var(--space-row-inner) var(--space-group); border-top: 0; }
+  /* 화면 전체를 넘기는 폭에서는 합계가 창 아래에 붙어 열 이름을 덮지 않게 제자리에 둔다. */
+  .home-sales .sales-scroll :is(thead, tfoot) :is(th, td) { position: static; }
   .connection-status, .home-sales > header, .home-sales > p[role=status] { padding-inline: var(--space-row-inner); }
 }
