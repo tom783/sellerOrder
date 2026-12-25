@@ -50,7 +50,7 @@ export function CancelBlock({ task, productId, product, single, now }: TaskBodyP
     <TaskReason urgent={task.urgent} icon="sales">{cancelReason(task)}</TaskReason>
     <TaskRows rows={[single && taskRow(task), optionRow(task, productId), channelRow(task, product), orderRow(task),
       asked && (answer?.result === "stopped" ? ["공급처 답", `${supplierName(task)} · ${at}출고 중지`] : ["공급처", supplierName(task)]),
-      unanswered && ["연락처", unknown], (unanswered ? cancelDueRow : claimDueRow)("취소 처리 기한", task, now)]} />
+      unanswered && ["연락처", unknown], cancelDueRow("취소 처리 기한", task, now)]} />
   </>;
 }
 

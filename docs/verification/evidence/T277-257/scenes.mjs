@@ -1,7 +1,7 @@
 // 캡처와 화면 검사가 함께 쓰는 장면. 자료는 모두 합성이고 값은 확정 그림과 같다(tests/e2e/task-check-data.ts).
 import * as data from "../../../../tests/e2e/task-check-data.ts";
 import { detailProduct, kst, others } from "../../../../tests/e2e/task-detail-data.ts";
-import { kindApi, returnChecked, soldOutTask } from "../../../../tests/e2e/task-kind-data.ts";
+import { cancelStopped, kindApi, returnChecked, soldOutTask } from "../../../../tests/e2e/task-kind-data.ts";
 import { cancelRow, deadlineRow, listApi, lowStockRow, tasks, unlinkedSaleRow } from "../../../../tests/e2e/task-list-data.ts";
 const named = (task, patch = {}) => ({ product: detailProduct({ name: task.products[0].productName, thumbnailUrl: null, ...patch }) });
 const one = (task, more = {}) => ({ tasks: [task, others], ...named(task), ...more });
@@ -33,6 +33,7 @@ export const scenes = {
   // 지금 서버처럼 클레임과 재고를 읽지 못하는 때.
   "claim-check-unread": one(data.claimCheckExchange),
   "stock-discrepancy-unread": one(data.stockDiscrepancy, { inventory: null }),
+  "cancel-stopped-shipping": one({ ...cancelStopped, deadline: { kind: "shipping", when: { precision: "date", date: "2026-12-26", at: null } } }),
   "several": { tasks: [soldOutTask, data.canceledShipment, returnChecked].map(radish), ...named(radish(soldOutTask)) },
   // 보던 할 일이 다시 확인한 뒤 없어짐. 목록 위의 글이 보이고 PC에서는 첫 줄이 열린다. 휴대폰은 저절로 열지 않으므로 줄을 먼저 누른다(select).
   "task-gone": { path: "/", whole: true, select: "a.task-row", api: goneApi, open: ".task-list-recheck button" },

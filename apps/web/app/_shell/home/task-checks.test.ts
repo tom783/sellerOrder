@@ -8,7 +8,6 @@ import { changedWords } from "./changed-words.ts";
 import type { DetailTask } from "./product-tasks.ts";
 import { taskDue } from "./task-format.ts";
 import { taskKindView } from "./task-kinds.tsx";
-import { uploadedDuplicates } from "./tracking-tasks.tsx";
 
 const now = Date.parse("2026-12-24T14:20:00+09:00"), unread = { status: "failed" } as const;
 type Detail = NonNullable<DetailTask["detail"]>;
@@ -20,7 +19,7 @@ function shown(task: DetailTask) {
   return { html, reason: plain(/class="task-reason"[^>]*>(.*?)<\/p>/.exec(html)![1]!), icon: /class="task-reason"[^>]*><span class="menu-icon menu-icon-(\S+?)"/.exec(html)?.[1],
     rows: Object.fromEntries([...html.matchAll(/<dt>(.*?)<\/dt><dd>(.*?)<\/dd>/g)].map(row => [row[1], plain(row[2]!)])) };
 }
-const deadline = (kind: "shipping" | "cancel_claim" | "exchange_claim") => ({ deadline: { kind, when: { precision: "date" as const, date: "2026-12-26", at: null } } });
+const deadline = (kind: "shipping" | "dispatch_schedule" | "cancel_claim" | "exchange_claim") => ({ deadline: { kind, when: { precision: "date" as const, date: "2026-12-26", at: null } } });
 const unknown = "확인 못 함";
 
 describe("확인할 일의 상세(T277-257)", () => {
@@ -32,7 +31,7 @@ describe("확인할 일의 상세(T277-257)", () => {
       [checks.connectionRenamed, "판매처에서 상품 이름이나 옵션이 바뀌었어요. 연결이 맞는지 확인해 주세요", "products", { ...top("연결 확인", "곶감 / 1kg"), "판매처 옵션": "곶감 / 1kg → 반건시 / 1kg", "기다리는 주문": "1건", "가장 이른 발송 기한": "12월 26일(토)" }],
       [checks.productRemoved, "연결된 내 상품이 삭제됐어요. 다른 상품에 연결해 주세요", "products", { "처리할 일": "연결 확인 · 1건", "판매처 옵션": "반건시 / 1kg", "판매채널": "토스쇼핑", "연결됐던 상품": "상주 곶감 1kg · 곶감 / 1kg", "기다리는 주문": "1건", "가장 이른 발송 기한": "12월 26일(토)" }],
       [checks.trackingFormat, "송장번호의 자릿수나 글자가 맞지 않아요. 공급처에 다시 넣어 달라고 요청했어요. 직접 고쳐도 돼요", "sales", { ...top("발송 마감 임박", "한우 국거리 / 300g"), "주문번호": "TS-100258", "공급처": "강원예시식품", "연락처": unknown, "받은 송장": "예시택배 12345678901 · 오늘 13:40", "발송 기한": "오늘 17:00" }],
-      [checks.trackingDuplicate, "같은 송장번호가 다른 주문에도 있어요. 공급처에 확인하고 고쳐 주세요", "sales", { ...top("송장 확인", "건멸치 / 1kg"), "주문번호": "TS-100260", "공급처": "통영예시수산", "연락처": unknown, "받은 송장": "예시택배 123456789013 · 오늘 11:32", "겹친 주문": "TS-100254", "발송 기한": "12월 26일(토)" }],
+      [checks.trackingDuplicate, "같은 송장번호가 다른 주문에도 있어요. 공급처에 확인하고 고쳐 주세요", "sales", { ...top("송장 확인", "건멸치 / 1kg"), "주문번호": "TS-100260", "공급처": "통영예시수산", "연락처": unknown, "받은 송장": "예시택배 123456789013 · 오늘 11:32", "겹친 주문": "TS-100254 이 주문의 송장이 틀렸을 수도 있어요", "발송 기한": "12월 26일(토)" }],
       [checks.trackingApply, "판매처에 송장이 올라갔는지 확인하지 못했어요. 판매처에서 확인해 주세요", "sales", { ...top("송장 반영 확인", "도라지배즙 / 30포"), "주문번호": "TS-100263", "송장": "예시택배 123456789024", "올린 시각": "오늘 11:05", "발송 기한": "12월 26일(토)" }],
       [checks.cancelWhileSending, "발주를 보냈는지 확인하고 있어요. 급하면 공급처에 받았는지 물어봐 주세요", "sales", { ...top("취소 확인", "특상 / 3kg"), "주문번호": "TS-100243", "공급처": "해남예시농산", "연락처": unknown, "취소 처리 기한": "오늘 17:30" }],
       [checks.alreadyShipped, "이미 보낸 주문이에요. 판매처에서 취소를 거부하는 것을 권해요. 거부가 확인되면 송장을 이어서 올려요", "sales", { ...top("취소 확인", "손질 은갈치 / 4토막"), "주문번호": "TS-100266", "공급처 답": "이미 보냄 · 오늘 13:10", "송장": "예시택배 123456789035", "취소 처리 기한": "오늘 17:30" }],
@@ -74,8 +73,12 @@ describe("확인할 일의 상세(T277-257)", () => {
     expect(last(checks.claimCheckCancel, deadline("shipping"))).toEqual(["발송 기한", "12월 26일(토)"]);
     expect(last(checks.claimCheckExchange, deadline("shipping"))).toEqual(["판매처 상태", "확인 중"]);
     expect(last(checks.claimCheckExchange, deadline("exchange_claim"))).toEqual(["처리 기한", "12월 26일(토)"]);
-    // 다른 취소 차단은 발송 기한으로 채우지 않는다.
-    expect(last(data.cancelStopped, deadline("shipping"))![0]).toBe("공급처 답");
+    // 공급처가 멈춘 취소, 발주하기 전에 온 취소, 직접 보내는 주문의 취소(R426). 발송 기한이 아닌 기한으로는 채우지 않는다.
+    for (const [task, before] of [[data.cancelStopped, "공급처 답"], [data.cancelBeforeOrder, "주문번호"], [data.cancelSelfShip, "주문번호"], [data.cancelSelfShipKept, "주문번호"]] as const) {
+      expect(last(task, deadline("cancel_claim")), task.id).toEqual(["취소 처리 기한", "12월 26일(토)"]);
+      expect(last(task, deadline("shipping")), task.id).toEqual(["발송 기한", "12월 26일(토)"]);
+      for (const patch of [{ deadline: null }, deadline("dispatch_schedule")]) expect(last(task, patch)![0], task.id).toBe(before);
+    }
   });
   it("직접 보낸 주문은 공급처와 연락처가 없고, 재발송을 보냈는지 모르는 교환은 보냈다고 하지 않는다", () => {
     for (const task of [checks.cancelWhileSending, checks.canceledShipment]) expect(Object.keys(shown(read(task, {}, { supplier: undefined })).rows)).not.toContain("공급처");
@@ -97,10 +100,12 @@ describe("확인할 일의 상세(T277-257)", () => {
     expect(after({}, { deadline: null }).rows["발송 기한"]).toBeUndefined();
     expect(after({}, deadline("exchange_claim")).rows["교환 처리 기한"]).toBe("12월 26일(토)");
   });
-  it("겹친 주문은 판매처에 올라간 것이 확인된 주문만 고칠 주문으로 본다", () => {
-    const order = (orderItemId: string, uploaded: boolean | null) => ({ orderItemId, orderNumber: null, uploaded });
-    expect(uploadedDuplicates([order("a", true), order("b", false), order("c", null)]).map(value => value.orderItemId)).toEqual(["a"]);
-    expect([uploadedDuplicates(null), uploadedDuplicates(undefined)]).toEqual([[], []]);
+  it("겹친 주문은 누를 수 없는 번호이고, 판매처에 올라간 것이 확인된 주문 아래에만 그 송장이 틀렸을 수 있다고 적는다(R426)", () => {
+    const order = (orderNumber: string, uploaded: boolean | null) => ({ orderItemId: orderNumber, orderNumber, uploaded }), issue = read(checks.trackingDuplicate).detail!.trackingIssue!;
+    const after = (...duplicates: ReturnType<typeof order>[]) => { const value = shown(read(checks.trackingDuplicate, {}, { trackingIssue: { ...issue, duplicates } })); expect(value.html).not.toMatch(/<(button|a)\b/); return value.rows["겹친 주문"]; };
+    expect(after(order("TS-1", true))).toBe("TS-1 이 주문의 송장이 틀렸을 수도 있어요");
+    expect([after(order("TS-1", false)), after(order("TS-1", null))]).toEqual(["TS-1", "TS-1"]);
+    expect(after(order("TS-1", null), order("TS-2", true), order("TS-3", false))).toBe("TS-1TS-2 이 주문의 송장이 틀렸을 수도 있어요TS-3");
   });
   it("연결 확인은 까닭마다 앞 문장이 다르고, 까닭을 모르면 서버의 까닭과 지금 값을 보인다", () => {
     const after = (connectionCheck: Detail["connectionCheck"]) => shown(read(checks.connectionRenamed, {}, { connectionCheck }));

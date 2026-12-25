@@ -41,7 +41,7 @@ export const severalOptionsRow = (task: DetailTask, productId: string | null, pr
 /** 클레임의 처리 기한. 클레임의 기한이 아니거나 모르면 줄이 없다. */
 export const claimDueRow = (label: string, { deadline }: DetailTask, now: number): TaskRow =>
   deadline?.kind.endsWith("_claim") === true && [label, dueLabel(deadline.when, now)];
-/** 취소의 처리 기한. 모르면 발송 기한이고, 둘 다 모르면 줄이 없다(R406, R422). */
+/** 취소의 처리 기한. 모르면 발송 기한이고, 둘 다 모르면 줄이 없다(R406, R422, R426). */
 export const cancelDueRow = (label: string, task: DetailTask, now: number): TaskRow => claimDueRow(label, task, now) || task.deadline?.kind === "shipping" && shippingDueRow(task, now);
 /** 주문의 발송 기한. 교환 재발송이면 교환 처리 기한이다. 모르면 줄이 없다(R422). */
 export function shippingDueRow({ deadline }: DetailTask, now: number): TaskRow {

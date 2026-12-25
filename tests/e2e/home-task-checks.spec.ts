@@ -47,6 +47,13 @@ test("바뀐 값은 달라진 낱말만 굵고, 문장과 전·지금은 덩어�
       await page.setViewportSize({ width, height: 780 });
       expect(await page.evaluate(() => { const area = document.querySelector(".work-area")!; return [document.documentElement.scrollWidth - innerWidth, area.scrollWidth - area.clientWidth]; }), `${task.id} ${width}`).toEqual([0, 0]);
     }
+    if (task !== trackingDuplicate) continue;
+    // 겹친 주문의 안내는 휴대폰에서 값의 오른쪽에, PC에서 왼쪽에 맞춘다.
+    const edges = () => detail(page).locator(".task-value-line").evaluate(line => { const box = (node: Node) => { const range = document.createRange(); range.selectNodeContents(node); return range.getBoundingClientRect(); }, number = box(line.firstChild!), note = box(line.querySelector(".task-value-note")!); return { left: Math.round(note.left - number.left), right: Math.round(note.right - number.right), below: note.top >= number.bottom }; });
+    expect(await edges()).toMatchObject({ right: 0, below: true });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    expect(await edges()).toMatchObject({ left: 0, below: true });
+    await page.setViewportSize(phone);
   }
 });
 

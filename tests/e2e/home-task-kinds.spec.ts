@@ -50,12 +50,11 @@ test("공급처가 답한 까닭마다 그 말로 적고, 까닭을 모르면 �
   }
 });
 
-test("공급처가 답하지 않은 취소는 취소 처리 기한을 모르면 발송 기한을, 둘 다 모르면 줄을 두지 않는다", async ({ page }) => {
+test("취소 차단은 취소 처리 기한을 모르면 발송 기한을, 둘 다 모르면 줄을 두지 않는다", async ({ page }) => {
   const live = await kindApi(page, { tasks: [] });
   const shippingDue = { kind: "shipping", when: { precision: "date", date: "2026-12-26", at: null } };
   for (const [task, last] of [[cancelUnanswered, ["취소 처리 기한", "오늘 17:30"]], [{ ...cancelUnanswered, deadline: shippingDue }, ["발송 기한", "12월 26일(토)"]], [{ ...cancelUnanswered, deadline: null }, ["연락처", "확인 못 함"]],
-    // 다른 취소는 발송 기한으로 채우지 않는다.
-    [{ ...cancelStopped, deadline: shippingDue }, ["공급처 답", "해남예시농산 · 오늘 13:05에 출고 중지"]]] as const) {
+    [{ ...cancelStopped, deadline: shippingDue }, ["발송 기한", "12월 26일(토)"]]] as const) {
     live.tasks = [task];
     await page.goto(home);
     await expect.poll(async () => (await rows(page)).at(-1)).toEqual(last);
