@@ -641,15 +641,17 @@ END $$;
 -- 클레임, 이행, 확인 시각을 쓰는 문장이 상품주문 행을 이미 잠갔으므로 새 잠금을 잡지 않는다.
 CREATE FUNCTION public.so_cancel_fulfillment_guard() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
-DECLARE s uuid:=NEW.seller_id; t text:=''; leaves boolean:=false; ending boolean:=false; run_event boolean:=false; item uuid; f public.fulfillment_runs; shipping public.fulfillment_runs; stop public.state_events; batch uuid; confirmed timestamptz; one uuid; BEGIN
+DECLARE s uuid:=NEW.seller_id; t text:=''; leaves boolean:=false; ending boolean:=false; run_event boolean:=false; item uuid; f public.fulfillment_runs; shipping public.fulfillment_runs; stop public.state_events; batch uuid; confirmed timestamptz; one uuid; answers boolean:=false; began text; reached text; asked boolean; late constant text[]:=ARRAY['공급사불가','송장수령','송장오류','송장반영중','반영확인필요','발송처리완료']; BEGIN
  IF TG_TABLE_NAME='state_events' THEN
-  t:=NEW.transition_id;
+  t:=NEW.transition_id; answers:=NEW.domain='fulfillment' AND NEW.to_state IN ('공급사불가','송장수령');
   leaves:=NEW.domain='cancel' AND NEW.from_state='감지됨' AND t NOT IN ('TRN-CAN-43','TRN-CAN-44'); run_event:=NEW.domain<>'cancel';
   ending:=NEW.to_state IN ('이행중단','발송처리완료','취소완료','취소거부됨','고객철회됨','출고후취소확인');
   IF NEW.domain='cancel' THEN one:=NEW.claim_id; SELECT c.order_item_id INTO item FROM public.claims c WHERE c.seller_id=s AND c.id=one;
   ELSE SELECT r.order_item_id INTO item FROM public.fulfillment_runs r WHERE r.seller_id=s AND r.id=NEW.fulfillment_id; END IF;
  ELSIF TG_TABLE_NAME='claims' THEN item:=NEW.order_item_id; one:=NEW.id;
  ELSE item:=NEW.id; END IF;
+ -- 품절이나 송장이 들어온 사건은 같은 transaction에서 공급처에 묻기 시작한 취소가 있을 때만 다시 본다. 묻는 쪽의 검사를 먼저 당겨 지났을 수 있다.
+ IF answers AND NOT EXISTS(SELECT 1 FROM public.claims c JOIN public.state_events e ON e.seller_id=c.seller_id AND e.claim_id=c.id AND e.transaction_id=pg_current_xact_id() AND e.transition_id IN ('TRN-CAN-03','TRN-CAN-20','TRN-CAN-23') WHERE c.seller_id=s AND c.order_item_id=item) THEN RETURN NULL; END IF;
  IF ending THEN
   -- 이 시각에서 가림 기한을 센다. 앞날의 시각은 state_events의 CHECK가 막는다. 주문하기 전에 끝날 수 없고, 이른 시각은 받는 사람 정보를 곧바로 지우게 한다. 판매처의 시각은 초나 날짜까지만 오기도 하므로 하루까지는 받는다.
   IF NEW.occurred_at<(SELECT o.ordered_at-interval '1 day' FROM public.order_items i JOIN public.orders o ON o.seller_id=i.seller_id AND o.id=i.order_id WHERE i.seller_id=s AND i.id=item) THEN RAISE EXCEPTION '이행과 취소의 종결 시각은 주문한 때보다 이를 수 없음' USING ERRCODE='23514'; END IF;
@@ -660,9 +662,18 @@ DECLARE s uuid:=NEW.seller_id; t text:=''; leaves boolean:=false; ending boolean
  -- 이 transaction에서 원 이행이 이행중단이 됐으면 그 사건.
  SELECT * INTO stop FROM public.state_events e WHERE e.seller_id=s AND e.fulfillment_id=f.id AND e.to_state='이행중단' AND e.transaction_id=pg_current_xact_id();
 
- IF t IN ('TRN-CAN-03','TRN-CAN-20','TRN-CAN-23') THEN
+ IF answers OR t IN ('TRN-CAN-03','TRN-CAN-20','TRN-CAN-23') THEN
   -- 공급처에 묻는 것은 지금 보내는 이행이다.
   SELECT * INTO shipping FROM public.fulfillment_runs r WHERE r.seller_id=s AND r.order_item_id=item ORDER BY r.ended_at DESC NULLS FIRST,r.created_at DESC,r.id LIMIT 1;
+  -- 품절이거나 송장을 받은 뒤면 묻지 않는다. 이 transaction에 들어올 때(began)와 끝날 때(reached)를 모두 본다. 함께 이행중단이 됐으면 그 직전 상태가 끝날 때다.
+  -- 들어올 때는 아니었고 출고 중지를 요청한 답으로 바뀐 것(asked)은 묻기와 답을 한 번에 저장한 것이라 받는다.
+  SELECT (array_agg(e.from_state ORDER BY e.aggregate_version))[1],max(e.from_state) FILTER (WHERE e.to_state='이행중단'),bool_or(e.from_state='출고중지요청') INTO began,reached,asked
+   FROM public.state_events e WHERE e.seller_id=s AND e.fulfillment_id=shipping.id AND e.transaction_id=pg_current_xact_id();
+  reached:=coalesce(reached,CASE WHEN shipping.state='수취인가림' AND shipping.dispatched_confirmed_at IS NOT NULL THEN '발송처리완료' ELSE shipping.state END); began:=coalesce(began,reached);
+  IF began=ANY(late) OR reached=ANY(late) AND asked IS NOT TRUE THEN
+   IF '공급사불가' IN (began,reached) THEN RAISE EXCEPTION '품절로 답한 주문의 취소는 출고 중지를 묻지 않음' USING ERRCODE='23514'; END IF;
+   RAISE EXCEPTION '송장을 받은 주문의 취소는 출고 중지를 묻지 않음' USING ERRCODE='23514'; END IF;
+  IF answers THEN RETURN NULL; END IF;
   IF (shipping.state IN ('신규','매칭필요','발주대기','발주보류')) IS NOT FALSE THEN
   -- 전송중처럼 이미 나갔을 수 있는 차수는 전과 같이 받는다. 보내는 중에는 저장만 한다는 답(R379, TRN-CAN-46)은 T277-256이 넣는다(DB.md §29.13).
   SELECT a.batch_id INTO batch FROM public.po_assignments a WHERE a.seller_id=s AND a.order_item_id=item AND a.fulfillment_id=shipping.id;
@@ -713,7 +724,7 @@ DECLARE s uuid:=NEW.seller_id; t text:=''; leaves boolean:=false; ending boolean
 END $$;
 REVOKE ALL ON FUNCTION public.so_cancel_fulfillment_guard() FROM PUBLIC;
 CREATE CONSTRAINT TRIGGER cancel_fulfillment_event AFTER INSERT ON public.state_events DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
- WHEN (NEW.domain='cancel' OR NEW.domain='fulfillment' AND (NEW.to_state IN ('이행중단','발송처리완료') OR NEW.transition_id='TRN-ORD-18')) EXECUTE FUNCTION public.so_cancel_fulfillment_guard();
+ WHEN (NEW.domain='cancel' OR NEW.domain='fulfillment' AND (NEW.to_state IN ('이행중단','발송처리완료','공급사불가','송장수령') OR NEW.transition_id='TRN-ORD-18')) EXECUTE FUNCTION public.so_cancel_fulfillment_guard();
 CREATE CONSTRAINT TRIGGER cancel_fulfillment_claim AFTER INSERT ON public.claims DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
  WHEN (NEW.kind='cancel') EXECUTE FUNCTION public.so_cancel_fulfillment_guard();
 CREATE CONSTRAINT TRIGGER cancel_fulfillment_confirmed AFTER UPDATE ON public.order_items DEFERRABLE INITIALLY DEFERRED FOR EACH ROW

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { bench, day, flush, judge, kinds, said, states, type C, type Change, type Kind, type Order, type Run, type State } from "./cancel-close-fixture.ts";
+import { bench, day, flush, judge, kinds, said, states, type C, type Change, type Kind, type Order, type Run, type State, without } from "./cancel-close-fixture.ts";
 import { insert } from "./g11-fixture.ts";
 import { environment } from "./g11-test-env.ts";
 import { fixture } from "./supplier-template-test.ts";
@@ -30,7 +30,7 @@ try {
   const orders = new Map<string, Order>(); for (const k of kinds) for (const s of states) orders.set(k + s, await b.make(a, k, s));
   const of = (k: Kind, s: State) => orders.get(k + s)!;
   const before: State[] = ["신규", "매칭필요", "발주대기", "발주보류"], stopped: State[] = ["이행중단", "중단 뒤 가림"], tracked: State[] = ["송장수령", "송장오류", "송장반영중", "반영확인필요"], shipped: State[] = [...tracked, "발송처리완료", "발송 뒤 가림"];
-  const live = states.filter(s => !stopped.includes(s)), onlyNew = "이미 이행중단으로 끝난 주문의 새 취소는 TRN-CAN-43·44로만 처리", notSent = "발주를 보내기 전에는 출고 중지를 확인하지 않음", needInvoice = "송장을 받은 주문만 바로 출고됨으로 갈 수 있음", notNew = "이미 이행중단으로 끝난 주문의 새 취소만 가능한 전이", r51 = "R51 유효 이행 종결/취소완료 원 사건·시각 불완전", selfOnly = "자체 출고 주문의 공급사 출고 중지 확인 금지", leaveOpen = "이행이 끝나지 않은 주문은 반송 처리로 닫을 수 없음", withStop = "취소 완료를 확인한 주문은 이행중단과 함께 저장";
+  const live = states.filter(s => !stopped.includes(s)), onlyNew = "이미 이행중단으로 끝난 주문의 새 취소는 TRN-CAN-43·44로만 처리", notSent = "발주를 보내기 전에는 출고 중지를 확인하지 않음", soldOut = "품절로 답한 주문의 취소는 출고 중지를 묻지 않음", invoiced = "송장을 받은 주문의 취소는 출고 중지를 묻지 않음", needInvoice = "송장을 받은 주문만 바로 출고됨으로 갈 수 있음", notNew = "이미 이행중단으로 끝난 주문의 새 취소만 가능한 전이", r51 = "R51 유효 이행 종결/취소완료 원 사건·시각 불완전", selfOnly = "자체 출고 주문의 공급사 출고 중지 확인 금지", leaveOpen = "이행이 끝나지 않은 주문은 반송 처리로 닫을 수 없음", withStop = "취소 완료를 확인한 주문은 이행중단과 함께 저장";
   type Row2 = [string, string[], (k: Kind) => State[], (s: State, k: Kind) => string];
   const table: Row2[] = [
     ["새 취소를 읽음", [], () => [...states], () => ""],
@@ -38,7 +38,7 @@ try {
     ["고객 철회(CAN-17)", ["CAN-17"], () => live, () => onlyNew],
     ["거부(CAN-32)", ["CAN-32"], () => live, () => onlyNew],
     ["품절 주문의 처리(CAN-39)", ["CAN-39"], () => ["공급사불가"], () => "품절로 답한 주문만 바로 판매처 처리로 갈 수 있음"],
-    ...["CAN-03", "CAN-20", "CAN-23"].map((t): Row2 => [`공급처에 묻기(${t})`, [t], k => k === "self" ? [] : live.filter(s => !before.includes(s)), (s, k) => k === "self" && (s === "발주대기" || !before.includes(s)) ? selfOnly : before.includes(s) ? notSent : onlyNew]),
+    ...["CAN-03", "CAN-20", "CAN-23"].map((t): Row2 => [`공급처에 묻기(${t})`, [t], k => k === "self" ? [] : ["발주전송됨", "공급사확인", "출고중지요청", "출고중지됨"], (s, k) => k === "self" && (s === "발주대기" || !before.includes(s)) ? selfOnly : before.includes(s) ? notSent : s === "공급사불가" ? soldOut : shipped.includes(s) ? invoiced : onlyNew]),
     ["송장을 받은 뒤(CAN-42)", ["CAN-42"], () => shipped, () => needInvoice],
     ["출고된 뒤 거부(CAN-42·10)", ["CAN-42", "CAN-10"], () => shipped, () => needInvoice],
     ["출고된 뒤 철회(CAN-42·38)", ["CAN-42", "CAN-38"], () => shipped, () => needInvoice],
@@ -78,9 +78,36 @@ try {
   await no("이행중단 주문의 CAN-17", play(O("이행중단"), "CAN-17"), onlyNew, [drop("IF leaves AND f.stopped_at IS NOT NULL", "IF false AND f.stopped_at IS NOT NULL")]);
   await no("품절이 아닌 주문의 CAN-39", play(O("공급사확인"), "CAN-39"), "품절로 답한 주문만 바로 판매처 처리로 갈 수 있음", [drop("IF (f.state='공급사불가') IS NOT TRUE", "IF false")]);
   for (const t of ["CAN-03", "CAN-20", "CAN-23"]) { await no(`배정 없는 주문의 ${t}`, play(O("발주보류"), t), notSent, [drop("t IN ('TRN-CAN-03','TRN-CAN-20','TRN-CAN-23')", `t IN (${["CAN-03", "CAN-20", "CAN-23"].map(x => x === t ? "'없음'" : `'TRN-${x}'`).join(",")})`)]); await no(`차수에만 넣은 주문의 ${t}`, play(O("발주대기"), t), notSent, [drop("OR NOT public.so_batch_maybe_sent(s,batch,item,'infinity')", "")]); }
+  // 품절이거나 송장을 받은 뒤에는 공급처에 묻지 않는다. 상태를 하나씩 뺀 변이, 한 transaction에 이행까지 옮기는 길, 검사를 당기는 길.
+  const lateOnly = (x: string): Change => { const all = ["공급사불가", "송장수령", "송장오류", "송장반영중", "반영확인필요", "발송처리완료"], list = (v: string[]) => `late constant text[]:=ARRAY[${v.map(y => `'${y}'`).join(",")}]`; return drop(list(all), list(all.filter(y => y !== x))); };
+  for (const s of ["공급사불가", ...shipped] as State[]) for (const t of ["CAN-03", "CAN-20", "CAN-23"]) await no(`${s} 주문의 ${t}`, play(O(s), t), s === "공급사불가" ? soldOut : invoiced, [s === "발송 뒤 가림" ? drop("CASE WHEN shipping.state='수취인가림' AND shipping.dispatched_confirmed_at IS NOT NULL THEN '발송처리완료' ELSE shipping.state END", "shipping.state") : lateOnly(s)]);
+  const asking = (o: Order, ...names: string[]): Run => async c => { if (names.some(n => /^ORD-1[05]$/.test(n))) await b.ship(c, a, o.run, at); await play(o, ...names)(c); };
+  const noStop = drop("FILTER (WHERE e.to_state='이행중단')", "FILTER (WHERE false)"), noBegan = drop("IF began=ANY(late) OR reached=ANY(late)", "IF reached=ANY(late)"), noAnswers = drop("answers:=NEW.domain='fulfillment' AND", "answers:=false AND");
+  for (const k of ["manual", "trade_link"] as const) {
+    const sent = O("발주전송됨", k), kept = O("공급사확인", k);
+    // 출고 중지 요청과 "이미 출고" 답을 한 번에 저장. 쓰는 차례를 바꾸거나 문장마다 당겨도 같다.
+    for (const [label, o, names] of [["ORD-12, CAN-20, ORD-15, CAN-05", sent, ["ORD-12", "CAN-20", "ORD-15", "CAN-05"]], ["묻기를 먼저 씀", sent, ["CAN-03", "ORD-12", "ORD-15", "CAN-05"]], ["이행을 먼저 씀", sent, ["ORD-12", "ORD-15", "CAN-20", "CAN-05"]], ["공급사확인", kept, ["ORD-13", "CAN-20", "ORD-15", "CAN-05"]], ["CAN-23", sent, ["ORD-12", "CAN-23", "ORD-15", "CAN-37"]], ["취소 완료까지", sent, ["확인", "ORD-12", "CAN-20", "ORD-15", "CAN-05", "ORD-31"]]] as [string, Order, string[]][]) {
+      const run = asking(o, ...names); await yes(`${k} 묻기와 답을 한 번에: ${label}`, run); if (label !== "취소 완료까지") await yes(`${k} 문장마다 당김: ${label}`, asking(o, ...names.flatMap(n => [n, "당김"])));
+      assert.equal(said(await b.attempt(a, run, () => without(db, guard, " AND asked IS NOT TRUE", ""))), `23514 ${invoiced}`, `${label}: 요청에 대한 답인지 보지 않는 변이`); killed(1);
+    }
+    // 묻지 않고 받은 답은 그 답 뒤의 상태다. 묻는 쪽의 검사를 먼저 당겨도, 이행중단까지 가도 같다.
+    await no(`${k} CAN-03과 송장`, asking(sent, "CAN-03", "ORD-10"), invoiced); await no(`${k} CAN-03을 당긴 뒤 송장`, asking(sent, "CAN-03", "당김", "ORD-10"), invoiced, [noAnswers]);
+    await no(`${k} CAN-03을 당긴 뒤 품절`, asking(sent, "CAN-03", "당김", "ORD-16"), soldOut, [noAnswers]); await no(`${k} CAN-03과 품절`, asking(sent, "ORD-16", "CAN-03"), soldOut);
+    await no(`${k} 송장을 받고 이행중단까지`, asking(sent, "확인", "ORD-10", "CAN-20", "CAN-05", "ORD-31"), invoiced, [noStop]);
+    for (const [s, stop] of [["송장수령", "ORD-31"], ["반영확인필요", "ORD-43"], ["송장오류", "ORD-44"]] as const) for (const names of [["CAN-20", "CAN-05", stop], [stop, "CAN-20", "CAN-05"]]) await no(`${k} ${s} 주문을 ${names.join(", ")}`, play(O(s, k), "확인", ...names), invoiced, [noBegan, noStop]);
+    await no(`${k} 품절 주문을 CAN-20·21과 ORD-19로`, play(O("공급사불가", k), "확인", "CAN-20", "CAN-21", "ORD-19"), soldOut, [noBegan, noStop]);
+    // 철회로 닫고 대체 공급처까지 정하면 끝날 때는 발주대기다. 들어올 때의 상태를 보지 않으면 이유가 틀린다.
+    await no(`${k} 품절 주문에 묻고 철회한 뒤 대체 공급처`, play(O("공급사불가", k), "CAN-03", "CAN-19", "ORD-18"), soldOut, [noBegan], notSent);
+    // 앞 transaction에서 묻기 시작한 취소가 있어도 송장과 품절의 답은 저장된다.
+    const waiting = await b.make(a, k, "발주전송됨"); await b.save(a, play(waiting, "CAN-03"));
+    for (const n of ["ORD-10", "ORD-16"]) { const run: Run = async c => { if (n === "ORD-10") await b.ship(c, a, waiting.run, at); await only(waiting, n)(c); }; await yes(`${k} 묻는 중의 ${n}`, run); assert.match(said(await b.attempt(a, run, () => without(db, guard, "IF answers AND NOT EXISTS(", "IF false AND NOT EXISTS("))), /^23514 (품절로|송장을)/, `${n}: 함께 물었는지 보지 않는 변이`); killed(1); }
+    // 교환 재발송은 지금 보내는 이행으로 본다.
+    const again = await b.make(a, k, "발송처리완료"), sentAgain = await b.save(a, c => b.reship(c, a, again, suppliers[k].다음!)); await yes(`${k} 보낸 재발송의 CAN-03`, play(sentAgain, "CAN-03"));
+    await b.save(a, async c => { await b.ship(c, a, sentAgain.run, at); await only(sentAgain, "ORD-10")(c); }); await no(`${k} 송장을 받은 재발송의 CAN-03`, play(sentAgain, "CAN-03"), invoiced, [lateOnly("송장수령")]);
+  }
   // 보내는 중(전송중)인 차수의 취소는 지금 저장되는 대로 적어 둔다. T277-256이 거부로 바꾼다(R379의 답, TRN-CAN-46). 그때 이 줄과 so_cancel_fulfillment_guard의 maybe_sent를 함께 고친다.
   const leaving = await b.make(a, "manual", "발주대기"); await b.save(a, c => b.sending(c, a, leaving.batch, day(0))); for (const t of ["CAN-03", "CAN-20", "CAN-23"]) await yes(`보내는 중의 ${t}`, play(leaving, t));
-  process.stdout.write("통과 CC03 짝이 되는 전이의 한쪽만 저장, 다른 시각, 같은 transaction의 이행중단과 새 취소를 거부\n");
+  process.stdout.write("통과 CC03 짝이 되는 전이의 한쪽만 저장, 다른 시각, 같은 transaction의 이행중단과 새 취소를 거부. 품절과 송장을 받은 뒤에는 공급처에 묻지 않고, 묻기와 그 답을 한 번에 저장하는 것은 받음\n");
 
   // CC04: 앞의 검사를 IMMEDIATE로 당겨 지난 뒤 나머지를 바꾸는 길과 쓰는 차례.
   const openCancel = "열린 취소 요청이 있으면 대체 공급처를 정할 수 없음", again = "이 주문에 품절로 답한 공급처는 대체 공급처로 정할 수 없음", q = O("공급사불가"), only18 = (c: C) => switchTo(c, q, "다음");
