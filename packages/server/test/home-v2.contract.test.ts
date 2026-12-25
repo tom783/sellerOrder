@@ -251,6 +251,25 @@ describe("할 일의 기한·주문한 날·상세", () => {
     // 취소 처리 기한을 모르면 발송 기한이고, 이미 판매처에서 발송 처리됐으면 null이라 줄을 숨긴다. 화면은 종류로 이름표를 고른다.
     check("HomeTask", { ...shipped, deadline: time("shipping") }, true, "발송 기한"); check("HomeTask", { ...shipped, dueAt: null, deadline: null }, true, "줄을 숨김");
   });
+  it("다른 조건이 함께 막지 않는 틀린 짝도 하나씩 거부한다", () => {
+    const answered = soldOut.detail!.supplierAnswer!, waiting = { state: "waiting", result: null, answeredAt: null, reasonCode: null, reasonText: null };
+    check("HomeTaskSupplierAnswer", answered); check("HomeTaskSupplierAnswer", waiting); check("HomeTaskSupplierAnswer", { ...answered, answeredAt: null, reasonCode: null, reasonText: null }, true, "답한 시각과 까닭을 모름");
+    reject("HomeTaskSupplierAnswer", [["답을 받았는데 답이 없음", { ...waiting, state: "answered" }], ["기다리는데 답", { ...waiting, result: "stopped" }], ["기다리는데 답한 시각", { ...waiting, answeredAt: at }],
+      ["기다리는데 까닭", { ...waiting, result: "out_of_stock", reasonCode: "sold_out" }], ["기다리는데 까닭 글", { ...waiting, result: "out_of_stock", reasonCode: "custom", reasonText: "산지 사정" }]]);
+    const checked = returnTask.detail!.inspection!, notChecked = { state: "not_checked", result: null, photoCount: null, checkedAt: null };
+    check("HomeTaskInspection", checked); check("HomeTaskInspection", notChecked); check("HomeTaskInspection", { ...checked, photoCount: null, checkedAt: null }, true, "사진 수와 시각을 모름");
+    reject("HomeTaskInspection", [["확인했는데 결과가 없음", { ...checked, result: null }], ["확인 전인데 결과", { ...notChecked, result: "정상" }], ["확인 전인데 사진 수", { ...notChecked, photoCount: 0 }], ["확인 전인데 확인한 시각", { ...notChecked, checkedAt: at }]]);
+    reject("HomeTaskBadge", [["취소 확인에 반품", badge("cancel_check", { claim: { type: "return", shipped: true } })], ["교환 확인에 취소", badge("exchange_check", { claim: { type: "cancel", shipped: true } })]]);
+    const bare = { ...base, group: undefined };
+    reject("HomeTask", [["클레임에 품절 배지", { ...bare, category: "클레임", badgeKind: "out_of_stock" }], ["송장에 클레임 상태", { ...bare, detail: { claimState: "출고됨" } }], ["송장에 확인 결과", { ...bare, detail: { inspection: null } }],
+      ["재고 품절에 다른 배지", { ...bare, category: "발주·상품", taskKind: "inventory_out_of_stock", stockCauses: ["own"], badgeKind: "low_stock" }],
+      ["연결되지 않은 클레임이 다른 종류", { ...unlinkedClaim, category: "발주·상품", badgeKind: undefined, claim: undefined, detail: undefined, deadline: null }], ["연결되지 않은 클레임이 다른 묶음", { ...unlinkedClaim, group: "other", badgeKind: undefined, claim: undefined, detail: undefined }],
+      ["배지 없이 양식의 빈칸", { ...bare, detail: { templateMissingColumns: null } }], ["배지 없이 빠진 칸", { ...bare, detail: { missingFields: null } }]]);
+    const { supplierTask } = supplierRow, wide = { ...supplierRow, group: "other" };
+    reject("HomeTaskRow", [["상품 줄에 공급처 재료", { ...productRow, supplierTask: { ...supplierTask!, taskKind: "dispatch_time_missing", scheduledAt: null } }], ["공급처 줄의 두 건", { ...supplierRow, taskCount: 2 }],
+      ["공급처 줄의 상품 ID", { ...supplierRow, representativeProductId: "p1" }], ["기한을 넘기는 줄이 급하지 않음", { ...wide, group: undefined, urgent: false }], ["연결되지 않은 줄의 맞은 상품", { ...unlinkedRow, matchedProductName: "사과" }]]);
+    check("HomeExcludedOrders", { state: "known", orderCount: 0, items: [], omittedOrderCount: 1 }, false, "0건인데 싣지 못한 수");
+  });
   it("할 일 종류와 클레임 구분마다 배지가 정해져 있다", () => {
     const stock = { target: target("sale_option"), category: "발주·상품" as const, group: "connection_inventory" as const, products: [{ ...base.products[0]! }] };
     const kinds: [NonNullable<S["HomeTask"]["taskKind"]>, S["HomeTaskBadgeKind"][], Partial<S["HomeTask"]>][] = [
