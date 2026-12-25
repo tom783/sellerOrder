@@ -19,6 +19,15 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 1
+        with:
+          persist-credentials: false
+      - name: 저장소 다시 받기
+        if: steps.checkout.outcome != 'success'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        timeout-minutes: 2
         with:
           persist-credentials: false
       - name: 실행 마감 설정
