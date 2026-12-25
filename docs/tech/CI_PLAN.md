@@ -1,6 +1,6 @@
 # sellerOrder CI·배포 계획 (P2 초안)
 
-> 판: **CI-PLAN-draft-10** · 작성: DevOps · **T277-69**(5절 preflight 실행 신원 상태 구분; draft-9는 T277-66, draft-8은 T277-62, draft-7은 T277-50, draft-6까지는 T277-30) · 보완: **T277-80**(웹 API 생성 타입 재현 검사)·**T277-240**(DB 시험 세 잡, 3-0절, 2026-12-25 KST) · 확인일: **2026-12-17 KST**
+> 판: **CI-PLAN-draft-10** · 작성: DevOps · **T277-69**(5절 preflight 실행 신원 상태 구분; draft-9는 T277-66, draft-8은 T277-62, draft-7은 T277-50, draft-6까지는 T277-30) · 보완: **T277-80**(웹 API 생성 타입 재현 검사)·**T277-240**(DB 시험 세 잡, 3-0절, 2026-12-25 KST)·**T277-258**(e2e-smoke의 apt 설치 제거, 3-1-1절) · 확인일: **2026-12-17 KST**
 > 기준: [INFRA](../contracts/INFRA.md) **INFRA-draft-6**([PR #60](https://github.com/tom783/sellerOrder/pull/60), 파일 `9150815`, 병합 `c18a1d7`; main `890caca`까지 INFRA 변경 없음) · 개발 총괄 **R34**·DevOps **R36** 및 최종 보완판의 배포 전 조건 · [TECH_SPEC](TECH_SPEC.md) **0.2.1-p2**·[TECH_REVIEW](TECH_REVIEW.md) **1.1-p2**([PR #15](https://github.com/tom783/sellerOrder/pull/15), 병합 `f0efd94`)의 GCP 수렴과 이미지 하나/명령 둘·라우팅·확인 유예 계약. 배포 서비스·아키텍처는 현재 INFRA(draft-6)를 따른다.
 > DB 인계 근거: [T277-17 1차 DB 실행·중단·복구](https://github.com/tom783/sellerOrder/blob/796d163e719cd0e02a934992ab927fb2b08e787c/docs/db/T277-17-core-runbook.md)([PR #32](https://github.com/tom783/sellerOrder/pull/32), head `796d163e719cd0e02a934992ab927fb2b08e787c`·병합 `96e8b34a9a615547145bb57dd6f4653a192c5472`의 런북 내용 동일 확인). 후속판의 런북이 바뀌면 다시 대조한다. 운영 실행 승인은 아니다.
 > draft-7 DB·신뢰 입력 근거: main `7088796`(migration 9개)의 [T277-17 런북](../db/T277-17-core-runbook.md)·[T277-34 G11 런북](../db/T277-34-auth-runbook.md)·[T277-34 R59 런북](../db/T277-34-r59-runbook.md)·[T277-35 인계](../db/T277-35-public-selection-handoff.md)·[T277-36 인계](../db/T277-36-supply-cost-handoff.md), 그리고 [PR #45](https://github.com/tom783/sellerOrder/pull/45)(T277-37, 확인 head `388259c`, **미병합**)의 `PUBLIC_ORIGIN`·`CONSENT_MANIFEST_DIGEST` 읽기·거부 방식. 4-2·4-3절에 합쳤다.
@@ -212,6 +212,15 @@ TECH_SPEC 5-3 결정 3·TECH_REVIEW X-5(개발 총괄 결정): **`apps/worker`�
 - **앱 쪽 계약:** `ci:e2e-smoke`는 Chromium 설치·앱 기동·2샤드 실행을 맡고(`PLAYWRIGHT_PROJECT`·`PLAYWRIGHT_SHARDS` 소비, [구축 기록](CI_T277_11.md)), 샤드 결과를 합친 JSON 하나를 위 경로에 쓴다(`json` 리포터 또는 `merge-reports --reporter json`).
 - 문서·local 전용 PR(server=false)은 지금처럼 "실행 범위 밖"으로 끝난다. 보류/강제 표시는 그대로 남는다. 10분 잡 상한·870초 공유 마감은 바꾸지 않는다.
 - **누가 언제 확인하나:** 웹 첫 화면 PR(첫 Playwright 설정·`ci:e2e-smoke`가 들어오는 PR)의 검수 항목으로, 개발 총괄이 병합 전 그 head의 `e2e-smoke` 요약이 "강제 모드"이고 "실행된 브라우저 검사: N건"(N≥1)인지 확인하고 run 링크를 병합 기록에 남긴다.
+
+#### 3-1-1. 브라우저 준비 — apt를 쓰지 않음 (T277-258, 2026-12-25)
+
+- **지금 방식:** 의존성 설치 뒤 `Chromium 내려받기` 단계가 `playwright install --only-shell chromium`만 돌린다. 한 번에 90초, 두 번까지다. 두 번 모두 안 되면 시험 전에 이유를 남기고 실패한다. `scripts/e2e-smoke.ts`는 CI에서도 `--with-deps`를 쓰지 않는다.
+- **왜:** `--with-deps`는 Ubuntu 패키지 서버에서 37.6 MB(목록 14.9, 패키지 22.7)를 받는다. 이 서버가 느린 날에는 8분을 넘겨 10분 한도에 취소됐다([1차](https://github.com/tom783/sellerOrder/actions/runs/51709129841), [2차](https://github.com/tom783/sellerOrder/actions/runs/51735152799/attempts/1), [3차](https://github.com/tom783/sellerOrder/actions/runs/51736945642/attempts/1)).
+- **잰 값:** 2026-12-25 실행의 e2e-smoke 58건에서 apt 단계는 최소 10초, 중앙값 18초, 최대 591초(끝나지 못하고 취소)다. Chromium 내려받기는 56건에서 3~5초다.
+- **빠지는 것:** 새로 깔리던 9개는 모두 글꼴과 글꼴 도구다. 라이브러리는 `ubuntu-24.04` 이미지에 이미 있고 apt는 그중 13개의 판만 올렸다.
+- **글꼴 영향:** 화면은 저장소의 `PretendardVariable.woff2`를 쓰고, `apps/web`의 화면 코드와 `tests/e2e`의 글자는 모두 이 글꼴에 있다. 화면 그림을 비교하는 시험은 없다. Pretendard에 없는 글자(한자, 이모지 등)의 폭을 재는 시험을 더할 때는 그 글꼴을 저장소에 넣는다. apt로 받지 않는다.
+- **이미지가 바뀌어 라이브러리가 빠지면:** Playwright가 브라우저를 켤 때 빠진 이름을 대며 실패한다. 그때 그 패키지만 시간 제한을 두고 설치한다.
 
 ### 3-2. 웹 API 생성 타입 재현 검사 (T277-80)
 
@@ -462,6 +471,12 @@ T277-17·T277-34 런북과 T277-35·T277-36 인계를 **main `7088796`의 migrat
 | GCP 자원/IAM·WIF claim/권한 실증·실제 원가·공동 VM 신원 인수·복구/물리 파기 증거 | 오너·인프라·DevOps·DB·개발 총괄 | **실제 배포 차단**, 문서 PR 병합 차단과 구분 | INFRA 10-2·11~12절·R36/R37, T277-29. 원화 규칙은 item:297 오너 결정으로 확정(T277-49 반영)됐고 사용월별 기준 날짜·ECOS 출처·R·100×R원 기록과 실제 KRW 원가 검증은 미확인. 계획/CI 성공으로 해소하지 않음 |
 
 ## 6. 바뀐 것
+
+### draft-10 보완 — e2e-smoke의 apt 설치 제거 (T277-258)
+
+| 위치 | 바뀐 점 | 근거 |
+|---|---|---|
+| 3-1-1절·`ci.yml` `e2e-smoke`·`scripts/e2e-smoke.ts` | `--with-deps`를 빼고 Chromium 내려받기를 90초씩 두 번으로 묶음. 잡 한도·체크 이름·시험은 그대로 | Ubuntu 패키지 서버가 느려 시험 전후로 취소된 실행 세 건 |
 
 ### draft-10 보완 — 이름 바꾸기 판정·`tokens:check` 자리 (T277-249)
 
