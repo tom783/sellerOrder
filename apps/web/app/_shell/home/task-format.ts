@@ -31,13 +31,17 @@ export function checkedLabel(at: string, now: number) {
   return `${isToday ? time : `${date} ${time}`}에 확인한 내용이에요`;
 }
 
+/** 기한의 표기. 날짜만 아는 기한에는 시각을 적지 않는다. */
+export const dueLabel = ({ date, at }: TaskDeadline["when"], now: number) => at === null ? dayLabel(date, now) : whenLabel(at, now);
 /**
- * 기한의 종류를 아는 때의 까닭 글(COPY). 아직 부르는 곳이 없다: 지금 계약의 dueAt은 발송 기한인지 발주 시각인지 말해 주지 않는다.
- * 계약에 deadline(#274)이 들어오면 상세가 이 함수를 쓴다.
+ * 발송 마감의 까닭 글(COPY "상품 상세의 마감 안내"). 발송 기한과 발주 시각만 문구가 있어 나머지는 null이고, 부르는 쪽이 서버의 까닭을 쓴다.
+ * timed는 글에 시각이 있는지다. 있으면 까닭 글의 아이콘이 시계다.
  */
-export function deadlineText(kind: "shipping" | "dispatch", at: string, now: number): { text: string; passed: boolean } {
-  if (Date.parse(at) <= now) return { text: kind === "shipping" ? "발송 기한이 지났어요. 발송을 확인해 주세요" : "발주 시각이 지났어요. 확인해 주세요", passed: true };
-  return { text: kind === "shipping" ? `${whenLabel(at, now)}까지 발송을 확인해 주세요` : `${whenLabel(at, now)} 발주 전에 확인해 주세요`, passed: false };
+export function deadlineText(deadline: TaskDeadline | null | undefined, now: number): { text: string; timed: boolean } | null {
+  if (deadline?.kind !== "shipping" && deadline?.kind !== "dispatch_schedule") return null;
+  const shipping = deadline.kind === "shipping", when = dueLabel(deadline.when, now);
+  if (deadlinePassed(deadline, now)) return { text: shipping ? "발송 기한이 지났어요. 발송을 확인해 주세요" : "발주 시각이 지났어요. 확인해 주세요", timed: false };
+  return { text: shipping ? `${when}까지 발송을 확인해 주세요` : `${when} 발주 전에 확인해 주세요`, timed: deadline.when.at !== null };
 }
 
 /** SERVICE_SPEC "줄의 배지" 표의 이름. 종류 하나에 이름 하나다. */
@@ -63,8 +67,7 @@ export function taskName(task: DetailTask) {
 /** 할 일에 적을 기한. 기한의 종류를 주는 서버가 이름 붙이지 않은 기한은 적지 않는다(API.md §21). */
 export function taskDue(task: DetailTask, now: number): { at: string; label: string } | null {
   if (!task.deadline) return task.deadline === undefined && task.dueAt ? { at: task.dueAt, label: whenLabel(task.dueAt, now) } : null;
-  const { date, at } = task.deadline.when;
-  return at === null ? { at: date, label: dayLabel(date, now) } : { at, label: whenLabel(at, now) };
+  return { at: task.deadline.when.at ?? task.deadline.when.date, label: dueLabel(task.deadline.when, now) };
 }
 
 /** 그 일을 처리하는 메뉴. 까닭 글에 이 메뉴의 아이콘을 쓴다. */

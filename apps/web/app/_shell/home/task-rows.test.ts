@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { homeTaskRowPageSchema, homeTaskPageSchema, type TaskRow } from "../home-api.ts";
-import { tasksOf, type DetailTask } from "./product-tasks.ts";
-import { foldText, rowKey, rowName, rowNote, rowOpens, taskInRow } from "./task-rows.ts";
+import { tasksOf, tasksOfKey, type DetailTask } from "./product-tasks.ts";
+import { foldText, rowKey, rowName, rowNote, rowOpens, taskInRow, taskKey } from "./task-rows.ts";
 
 const now = Date.parse("2026-12-24T05:20:00Z"), asOf = "2026-12-24T05:20:00Z"; // 한국 시간 2026-12-24(목) 14:20
 const known = (value: number) => ({ value, state: "known", asOf, stale: false });
@@ -83,10 +83,28 @@ describe("줄의 배지(R371·R375)", () => {
 });
 
 describe("줄의 갈 곳(R393)", () => {
-  it("상품 줄과 발주서 줄만 홈 안에서 연다", () => {
+  it("연결 필요만 다른 화면으로 가고 나머지는 홈 안에서 연다", () => {
     expect(rowOpens(row())).toEqual({ in: "product", productId: "p1" });
     expect(rowOpens(row({ group: "shipping_deadline", urgent: true, ...supplier("dispatch_after_due") }))).toEqual({ in: "batch", batchId: "target" });
-    expect(rowOpens(row(supplier("dispatch_time_missing")))).toEqual({ in: "away", path: "/products/suppliers" });
+    expect(rowOpens(row(supplier("dispatch_time_missing")))).toEqual({ in: "task", key: "supplier:target" });
+    expect(rowOpens(row(unlinked()))).toMatchObject({ in: "task" });
+    expect(rowOpens(row({ kind: "unlinked_sale", group: "connection_inventory", representativeProductId: null, productCount: 0, taskId: "t", processingAction: "mapping", optionName: "2kg", target: { kind: "listing_connection", id: null, salesSourceId: "s1", listingIdentity: identity } }))).toEqual({ in: "away", path: "/products/mapping" });
+  });
+  const identity = { kind: "external_product_id", externalProductId: "e1", productNameRaw: null, optionText: "2kg" };
+  const unlinked = (patch: object = {}, salesSourceId = "s1") => ({ kind: "unlinked_claim", representativeProductId: null, productCount: 0, optionName: "2kg", listing: { salesSourceId, listingIdentity: { ...identity, ...patch }, productName: "포도", optionName: "2kg" } });
+  const claim = (id: string, line: object, patch: object = {}) => ({ id, relation: "unlinked_claim", category: "클레임", products: [], urgent: false, dueAt: null, reason: "까닭", group: "stock_claim", ...line, ...patch }) as unknown as DetailTask;
+  it("상품이 없는 할 일은 줄과 할 일이 같은 값을 쓰고, 판매처나 옵션이 다르면 다른 줄이다", () => {
+    const line = unlinked(), key = rowKey(row(line));
+    expect(taskKey(claim("c1", line))).toBe(key);
+    for (const other of [unlinked({}, "s2"), unlinked({ optionText: "3kg" }), unlinked({ externalProductId: "e2" }), unlinked({ kind: "product_name", externalProductId: null, productNameRaw: "포도" })]) expect(rowKey(row(other))).not.toBe(key);
+    const missing = { ...claim("m", {}), relation: "product", taskKind: "dispatch_time_missing", target: { kind: "supplier", id: "target" } };
+    expect(taskKey(missing)).toBe(rowKey(row(supplier("dispatch_time_missing"))));
+    expect(taskKey(claim("p", {}, { relation: "product", listing: undefined }))).toBeNull();
+  });
+  it("한 연결 줄의 취소·반품은 고른 칸에 드는 것부터 배지와 같은 순서로 모은다", () => {
+    const line = unlinked(), items = [claim("return", line, { badgeKind: "return_check" }), claim("cancel", line, { badgeKind: "cancel_block", urgent: true }), claim("other", unlinked({}, "s2"))];
+    const order = (filter: Parameters<typeof tasksOfKey>[2]) => tasksOfKey({ asOf, complete: true, items }, rowKey(row(line)), filter).map(item => item.id);
+    expect(order(null)).toEqual(["cancel", "return"]); expect(order("remaining_todos")).toEqual(["return", "cancel"]);
   });
 });
 
@@ -99,6 +117,9 @@ describe("상세에서 펼치는 순서(R392)", () => {
   it("고른 칸에 드는 것을 먼저, 들지 않는 것을 뒤에 두고 저마다 같은 순서다", () => { expect(order(items, "remaining_todos")).toEqual(["sooner", "later", "sold-out", "blank", "urgent"]); expect(order(items, "urgent")).toEqual(["urgent", "sooner", "later", "sold-out", "blank"]); });
   it("누른 줄의 첫 할 일을 맨 앞에 둔다. 그 줄이 없어졌으면 고른 칸의 첫 일이다", () => {
     expect(order(items, null, "stock_claim")[0]).toBe("sooner"); expect(order(items, "remaining_todos", "other")).toEqual(["blank", "sooner", "later", "sold-out", "urgent"]); expect(order(items, null, "shipping_deadline")[0]).toBe("urgent");
+  });
+  it("발주 시각이 없어 기다리는 주문은 공급처의 줄이라 상품의 할 일에 넣지 않는다", () => {
+    expect(order([...items, task("waiting", { taskKind: "dispatch_time_missing", target: { kind: "supplier", id: "s" } })])).not.toContain("waiting");
   });
   it("여러 상품에 걸친 일은 제 줄로 찾고 상품 줄에는 세지 않는다", () => {
     const products = ["p1", "p2"].map(productId => ({ productId, productName: "감귤", salesOptionId: null, optionName: null })), shared = task("shared", { products, processingAction: "template_input", target: { kind: "batch", id: "b1" } });
