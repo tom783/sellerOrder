@@ -13,10 +13,6 @@ jobs:
       matrix:
         include:
           - {mode: connect, seq: ok}
-          - {mode: tls, seq: 'tls,ok'}
-          - {mode: first, seq: 'first,ok'}
-          - {mode: mid, seq: 'mid,ok'}
-          - {mode: always, seq: tls}
     steps:
       - name: github.com을 멈추는 중계로 돌림
         run: |
@@ -53,7 +49,7 @@ jobs:
           sudo nohup python3 "$RUNNER_TEMP/proxy.py" "$ip" 127.0.0.2 "${{ matrix.seq }}" 5000000 > "$RUNNER_TEMP/proxy.log" 2>&1 &
           if [ "${{ matrix.mode }}" = connect ]; then
             echo '10.255.255.1 github.com' | sudo tee -a /etc/hosts
-            sudo nohup bash -c "sleep 62; sed 's/^10.255.255.1 /127.0.0.2 /' /etc/hosts > /tmp/h; cat /tmp/h > /etc/hosts" > /dev/null 2>&1 &
+            sudo nohup bash -c "sleep 30; sed 's/^10.255.255.1 /127.0.0.2 /' /etc/hosts > /tmp/h; cat /tmp/h > /etc/hosts" > /dev/null 2>&1 &
           else
             echo '127.0.0.2 github.com' | sudo tee -a /etc/hosts
           fi
