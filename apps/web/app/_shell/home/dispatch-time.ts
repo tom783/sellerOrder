@@ -16,5 +16,7 @@ export const plainTime = (value: string, now = new Date()) => label(value, time 
  * 켜 둔 채 자정을 넘기고 새로 읽기 전이어도 "내일 이후"에 "오늘 09:00"이 서지 않는다.
  */
 export const dayOf = (date: string) => new Date(`${date}T12:00:00+09:00`);
+/** "12월 25일(금)". 날짜만 말하는 문장에 쓰고, 오늘이어도 날짜로 적는다. */
+export const dayName = (value: string) => { const at = read(new Date(value)); return `${at.month}월 ${at.day}일(${at.weekday})`; };
 /** 한국 날짜 "2026-12-23". 요약의 기준 날짜와 견준다. */
 export const kstDate = (value: string) => { const at = read(new Date(value)); return `${at.year}-${at.month!.padStart(2, "0")}-${at.day!.padStart(2, "0")}`; };

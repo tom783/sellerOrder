@@ -85,7 +85,7 @@ test("할 일이 하나도 없으면 홈 수량 아래에 판매처 상태와 �
   expect((await status.boundingBox())!.y).toBeGreaterThan((await page.locator(".metric-grid").boundingBox())!.y);
   await page.route("**/v1/dashboard?*", route => route.fulfill({ json: { ...dashboard, connections: [] } }));
   await page.reload();
-  await expect(status).toContainText("연결된 판매처가 없습니다.");
+  await expect(status).toContainText("연결된 판매처가 없어요");
 });
 
 test("상품 선택·메뉴 이동·새로고침·뒤로 가기에서 상품과 기간·거르기를 유지한다", async ({ page }) => {

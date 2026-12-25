@@ -9,7 +9,7 @@ import { workHref } from "../navigation.ts";
 import { ReadStatus } from "../read-status.tsx";
 import type { usePagedRead } from "../use-paged-read.ts";
 import { useStacked } from "./dispatch-state.tsx";
-import { optionTotal, salesNote, statusCopy } from "./empty-copy.ts";
+import { doubt, noProducts, optionTotal, salesNote, statusCopy } from "./empty-copy.ts";
 
 type Sales = z.infer<typeof homeProductSalesPageSchema>;
 type Revenue = Sales["totals"];
@@ -24,7 +24,7 @@ function Amount({ revenue }: { revenue: Revenue }) {
   return <>{revenue?.salesAmount ? `${number(revenue.salesAmount.amount)}원` : statusCopy.unknown}{revenue && revenue.unknownAmountCount > 0 && <small>{statusCopy.someUnknown(revenue.unknownAmountCount)}</small>}</>;
 }
 function Doubt({ coverage, revenue }: { coverage: Sales["coverage"]; revenue: Revenue }) {
-  const text = [coverage === "partial" && statusCopy.partial, revenue?.stale && statusCopy.stale].filter(Boolean).join(" · ");
+  const text = doubt(coverage, revenue?.stale ?? false);
   return text && <small>{text}</small>;
 }
 
@@ -42,7 +42,7 @@ function useWide() {
 }
 
 /** 상품별 판매 현황. 넓은 화면에서는 이 자리 안에서 끝까지 넘겨 보고, 쌓는 폭에서는 여섯 개만 먼저 보인다. */
-export function ProductSales({ read, data, zero }: { read: ReturnType<typeof usePagedRead<Sales>>; data: Sales; zero: boolean }) {
+export function ProductSales({ read, data, zero, linked }: { read: ReturnType<typeof usePagedRead<Sales>>; data: Sales; zero: boolean; /** 연결한 판매처가 있는지. 모르면 null */ linked: boolean | null }) {
   const search = useSearchParams(), stacked = useStacked();
   const [element, table] = useWide(), [open, setOpen] = useState(false);
   const { loadMore, pageStatus } = read;
@@ -57,7 +57,7 @@ export function ProductSales({ read, data, zero }: { read: ReturnType<typeof use
   const more = stacked && rest > 0 && <button type="button" className="sales-more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "접기" : `나머지 ${number(rest)}개 상품 보기`}</button>;
   return <section className="home-sales" ref={element} aria-labelledby="home-sales-title" data-shape={table ? "table" : "list"}>
     <header><h2 id="home-sales-title">{statusCopy.sales}</h2>{note && <p>{note}</p>}</header>
-    {data.items.length === 0 ? <p role="status">{statusCopy.noProducts}</p> : <>
+    {data.items.length === 0 ? <p role="status">{noProducts(total, linked)}</p> : <>
       <div className="sales-scroll" tabIndex={stacked ? undefined : 0} role={stacked ? undefined : "group"} aria-label={stacked ? undefined : `${statusCopy.sales} 스크롤`}>
         {table ? <table><thead><tr>{statusCopy.columns.map(column => <th key={column} scope="col">{column}</th>)}</tr></thead>
           <tbody>{rows.map(row => <tr key={row.productId}><th scope="row"><Link href={href(row.productId)} scroll={false}>{row.productName}</Link><Doubt coverage={row.coverage} revenue={row.revenue} /></th>

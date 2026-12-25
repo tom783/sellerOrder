@@ -39,13 +39,16 @@ export function AllClear({ summary, children }: { summary: HomeSummary; children
   const [kept, setKept] = useState<DispatchPage | null>(null);
   if (done && kept !== done) setKept(done);
   const failed = state.status === "error" || page !== null && !matches || matches && page.hasMore && (pageStatus.error !== undefined || repeated);
-  const data = done ?? (failed ? null : kept);
+  // 끝까지 읽지 못했어도 읽은 줄은 보인다. 다른 기준의 줄은 섞지 않는다.
+  const data = done ?? (failed ? matches ? page : null : kept), sentRows = data?.items.filter(row => row.group === "sent_today") ?? [];
+  // 보낸 주문이 있다는데 줄이 없으면 다 읽은 것이 아니다.
+  const whole = !failed && data?.coverage === "complete" && !(sentOrders && !sentRows.length);
+  const recheck = (failed || data && !whole) && <div className="all-clear-recheck" role="status"><p>발주를 다 확인하지 못했어요</p>
+    <DispatchRecheck error={state.status === "error" ? state.error : pageStatus.error} onRetry={home.retry} /></div>;
   return <div className="all-clear all-clear-done">
     <div role="status"><h2>{noTasks(null)}</h2></div>
     {promise && (data || failed) && <Automatic count={count} data={data} />}
-    {data ? <Sent data={data} /> : null}
-    {(failed || data && data.coverage !== "complete") && (sentOrders !== 0 || promise) && <div className="all-clear-recheck" role="status"><p>발주를 다 확인하지 못했어요</p>
-      <DispatchRecheck error={state.status === "error" ? state.error : undefined} onRetry={home.retry} /></div>}
+    {(data || failed) && <Sent count={count} rows={sentRows} whole={whole}>{recheck}</Sent>}
     {children}
   </div>;
 }
@@ -57,12 +60,13 @@ function Automatic({ count, data }: { count: HomeSummary["pendingDispatch"]; dat
   const times = Object.entries(Object.groupBy(rows, row => row.scheduledAt)).sort(([a], [b]) => Date.parse(a) - Date.parse(b)), day = dayOf(count.date);
   return <div className="all-clear-automatic">{times.map(([at, batches]) => <p key={at}>발주서 {orders(batches!.length)}장(주문 {orders(batches!.reduce((sum, row) => sum + row.includedOrderCount, 0))}건)은 <time dateTime={at}>{dayTime(at, day)}</time>에 저절로 나가요</p>)}</div>;
 }
-/** 오늘 보낸 발주 기록. 보낸 것이 없으면 통째로 숨긴다. */
-function Sent({ data }: { data: DispatchPage }) {
-  const rows = data.items.filter(row => row.group === "sent_today").sort(bySent), total = data.pendingDispatch.sentTodayOrderCount, day = dayOf(data.pendingDispatch.date);
-  if (!rows.length) return null;
-  return <section className="all-clear-sent" aria-labelledby="all-clear-sent-title"><h3 id="all-clear-sent-title">오늘 보낸 발주{total === null ? "" : ` · 주문 ${orders(total)}건`}</h3>
-    <ul>{rows.slice(0, recordRows).map(row => <li key={row.id} className="dispatch-sent"><span>{row.supplierName}</span><span>{row.deliveredAt && <time dateTime={row.deliveredAt}>{dayTime(row.deliveredAt, day)}</time>}</span><span>주문 {orders(row.includedOrderCount)}건</span></li>)}</ul>
-    {rows.length > recordRows && <p>외 발주서 {orders(rows.length - recordRows)}장</p>}
+/** 오늘 보낸 발주 기록. 보낸 것이 없다고 확인했을 때만 통째로 숨기고, 다 읽기 전(whole이 아님)에는 전체 수를 적지 않는다(R414). children은 다시 확인하기다. */
+function Sent({ count, rows: read, whole, children }: { count: HomeSummary["pendingDispatch"]; rows: DispatchPage["items"]; whole: boolean; children: ReactNode }) {
+  const rows = read.toSorted(bySent), total = count.sentTodayOrderCount, day = dayOf(count.date);
+  if (total === 0 || whole && !rows.length) return children;
+  return <section className="all-clear-sent" aria-labelledby="all-clear-sent-title"><h3 id="all-clear-sent-title">오늘 보낸 발주{whole && total !== null && ` · 주문 ${orders(total)}건`}</h3>
+    {rows.length > 0 && <ul>{rows.slice(0, recordRows).map(row => <li key={row.id} className="dispatch-sent"><span>{row.supplierName}</span><span>{row.deliveredAt && <time dateTime={row.deliveredAt}>{dayTime(row.deliveredAt, day)}</time>}</span><span>주문 {orders(row.includedOrderCount)}건</span></li>)}</ul>}
+    {whole && rows.length > recordRows && <p>외 발주서 {orders(rows.length - recordRows)}장</p>}
+    {children}
   </section>;
 }

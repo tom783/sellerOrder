@@ -45,7 +45,7 @@ export const productPageSchema = z.object({ ...pageFields, items: z.array(produc
 export type IndexProduct = z.infer<typeof productSchema>;
 export type IndexPage = z.infer<typeof productPageSchema>;
 export const dashboardSchema = z.object({
-  connections: z.array(z.object({ id: z.string(), name: z.string(), state: z.enum(["미연결", "확인중", "연결됨", "만료임박", "재인증필요", "연결실패", "해제됨"]), lastSuccessAt: z.iso.datetime().nullable() })),
+  connections: z.array(z.object({ id: z.string(), name: z.string(), state: z.enum(["미연결", "확인중", "연결됨", "만료임박", "재인증필요", "연결실패", "해제됨"]), credentialExpiresAt: z.iso.datetime().nullable(), lastSuccessAt: z.iso.datetime().nullable() })),
   counts: z.object({ urgent: observation, todayDispatch: today, otherTodos: observation }).optional(), asOf: z.iso.datetime(),
 });
 export type HeaderDashboard = z.infer<typeof dashboardSchema>;

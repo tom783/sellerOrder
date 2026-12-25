@@ -246,10 +246,10 @@ test("기본 판매 읽기의 로딩·권한 실패·빈 상품·미수집을 �
   await page.goto("/");
   await expect(page.locator(".home-status-skeleton")).toBeVisible();
   await expect(page.locator(".home-sales")).toHaveCount(0);
-  release(); await expect(page.locator(".connection-status")).toBeVisible(); await expect(page.locator(".home-sales")).toHaveCount(0);
+  release(); await expect(page.locator(".connection-status li")).toBeVisible(); await expect(page.locator(".home-sales")).toHaveText("상품별 판매 현황판매 현황을 확인하지 못했어요다시 확인하기");
   const empty = salesPage();
   await page.route("**/v1/home/product-sales?*", route => route.fulfill({ json: { ...empty, items: [], hasMore: false, nextCursor: null, productCount: zeroSummary.urgent } }));
-  await page.reload(); await expect(page.locator(".home-sales [role=status]")).toContainText("확인된 상품이 없습니다.");
+  await page.reload(); await expect(page.locator(".home-sales [role=status]")).toContainText("아직 상품이 없어요");
   await page.route("**/v1/home/product-sales?*", route => route.fulfill({ json: { ...empty, items: empty.items.map(item => ({ ...item, coverage: "uncollected", revenue: null })), hasMore: false, nextCursor: null, coverage: "uncollected", totals: null } }));
   await page.reload(); await expect(page.locator(".home-sales tfoot")).toContainText("정보 없음");
   await expect(page.locator(".home-sales tfoot")).not.toContainText("0원");

@@ -20,7 +20,7 @@ export function salesRows(size = 50): SalesRow[] {
     return { productId: products[index]?.id ?? `product-${index + 1}`, productName: names[index] ?? `합성 상품 ${index + 1}`, coverage: "complete", revenue, workSortRevenue: revenue, lastCheckedAt: now, salesOptionCount: 2, salesChannels: [{ salesSourceId: "source-1", name: "토스쇼핑" }] };
   });
 }
-export type QuietScene = ListScene & { sales: SalesRow[] | "fail"; /** 한 쪽에 담는 상품 수 */ salesSize: number; count: S["HomePendingDispatchSummary"]; sent: Batch[]; auto: Batch[]; summary: "ok" | "fail" | "offline"; dispatch: "ok" | "fail"; shops: S["Connection"][] | "fail" };
+export type QuietScene = ListScene & { sales: SalesRow[] | "fail"; /** 한 쪽에 담는 상품 수 */ salesSize: number; count: S["HomePendingDispatchSummary"]; sent: Batch[]; auto: Batch[]; summary: "ok" | "fail" | "offline"; /** part는 보낸 발주 세 장만 주고 다음 쪽에서 실패한다. */ dispatch: "ok" | "fail" | "part"; shops: S["Connection"][] | "fail" };
 /** 할 일이 0건인 날(2026-12-24 목 14:20). 돌려준 장면을 고치면 다음 요청부터 바뀐다. items와 unrelated를 넣으면 할 일이 있는 날이다. */
 export async function quietApi(page: Page, patch: Partial<QuietScene> = {}) {
   const scene = Object.assign(await listApi(page, { items: [], unrelated: [0, 0], automatic: 50, ...patch }), { sales: salesRows(), salesSize: 100, count: quietCounts, sent: sentBatches, auto: automatic, summary: "ok", dispatch: "ok",
@@ -35,9 +35,9 @@ export async function quietApi(page: Page, patch: Partial<QuietScene> = {}) {
     return route.fulfill({ json: { ...homeSummary, snapshot: scene.snapshot, asOf: now, taskCheckState: "complete", taskCoverage: "complete", dispatchCoverage: scene.count.state === "known" ? "complete" : "partial", urgent: none, remainingTodos: none, unrelatedUrgent: none, unrelatedRemaining: none,
       remainingByCategory: { preparation: none, tracking: none, connection: none, claim: none }, automaticProductCount: known(scene.automatic), todoBreakdown: undefined, remainingTodoBreakdown: undefined, pendingDispatch: scene.count, connectionSummary: { ...homeSummary.connectionSummary, asOf: now } } });
   });
-  await page.route("**/v1/home/dispatches?*", route => scene.dispatch === "fail" ? route.fulfill({ status: 503, json: problem("TEMPORARILY_UNAVAILABLE", 503, true) })
+  await page.route("**/v1/home/dispatches?*", route => scene.dispatch === "fail" || scene.dispatch === "part" && route.request().url().includes("cursor=") ? route.fulfill({ status: 503, json: problem("TEMPORARILY_UNAVAILABLE", 503, true) })
     : scene.items.length || scene.partial ? route.fallback()
-      : route.fulfill({ json: { items: [...scene.sent, ...scene.auto], nextCursor: null, hasMore: false, asOf: now, snapshot: scene.snapshot, coverage: scene.count.state === "known" ? "complete" : "partial", pendingDispatch: scene.count } }));
+      : route.fulfill({ json: { ...scene.dispatch === "part" ? { items: scene.sent.slice(0, 3), nextCursor: "rest", hasMore: true } : { items: [...scene.sent, ...scene.auto], nextCursor: null, hasMore: false }, asOf: now, snapshot: scene.snapshot, coverage: scene.count.state === "known" ? "complete" : "partial", pendingDispatch: scene.count } }));
   // 보낼 발주 칸의 목록. 0건인 날에는 담을 상품이 없다.
   await page.route("**/v1/products?*", route => {
     const checked = scene.count.state === "known", url = new URL(route.request().url());

@@ -12,6 +12,7 @@
 .all-clear-sent .dispatch-sent { color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); font-variant-numeric: tabular-nums; }
 .all-clear-sent > p { margin-top: var(--space-stack); }
 :is(.all-clear-sent, .all-clear-recheck) > p { color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
+.all-clear-sent > .all-clear-recheck { margin-top: var(--space-stack); }
 .all-clear-recheck .dispatch-recheck { margin-top: var(--space-stack); }
 .all-clear-done .task-normal { min-height: var(--size-row-fold); margin-top: auto; padding: var(--space-stack) 0; }
 @media (width < 960px) {

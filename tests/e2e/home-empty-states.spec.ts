@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { automatic, future, unknownCounts } from "./dispatch-fixture.ts";
 import { quietApi, quietCounts, salesRows, sentBatches } from "./empty-states-data.ts";
 import { allRows, deadlineRow, lowStockRow, soldOutRow } from "./task-list-data.ts";
@@ -51,11 +51,15 @@ test.describe("할 일 0건", () => {
     await expect(list(page).locator(".task-results")).toHaveText("지금 할 일이 없어요");
   });
 
-  test("보낸 기록을 읽지 못하면 없는 것처럼 두지 않고 다시 확인하게 한다", async ({ page }) => {
+  test("보낸 기록을 하나도 못 읽으면 이름과 한 줄만, 일부만 읽으면 읽은 줄까지 보이고 전체 수는 다 읽은 뒤에만 적는다", async ({ page }) => {
     const { scene } = await quietApi(page, { dispatch: "fail" }); await page.goto("/");
-    await expect(list(page)).toContainText("발주를 다 확인하지 못했어요"); await expect(list(page)).toContainText("발주서 2장(주문 8건)은 저절로 나가요");
-    scene.dispatch = "ok"; scene.snapshot = "next-snapshot"; await list(page).getByRole("button", { name: "다시 확인하기", exact: true }).click();
-    await expect(list(page).locator(".dispatch-sent")).toHaveCount(6); await expect(list(page)).not.toContainText("다 확인하지 못했어요");
+    const record = list(page).locator(".all-clear-sent"), again = record.getByRole("button", { name: "다시 확인하기", exact: true });
+    await expect(record).toHaveText("오늘 보낸 발주발주를 다 확인하지 못했어요다시 확인하기"); await expect(list(page)).toContainText("발주서 2장(주문 8건)은 저절로 나가요");
+    scene.dispatch = "part"; scene.snapshot = "part-snapshot"; await again.click();
+    await expect(record.locator(".dispatch-sent")).toHaveText(["이천예시상회오늘 10:00주문 9건", "경북예시과수오늘 09:00주문 11건", "동해예시수산오늘 09:00주문 10건"]);
+    await expect(record.getByRole("heading")).toHaveText("오늘 보낸 발주"); await expect(record).toContainText("발주를 다 확인하지 못했어요"); await expect(record).not.toContainText("외 발주서");
+    scene.dispatch = "ok"; scene.snapshot = "next-snapshot"; await again.click();
+    await expect(record.locator(".dispatch-sent")).toHaveCount(6); await expect(record.getByRole("heading")).toHaveText("오늘 보낸 발주 · 주문 80건"); await expect(record).toContainText("외 발주서 2장"); await expect(record).not.toContainText("다 확인하지 못했어요");
   });
 
   test("먼저·남은 칸을 골라도 0건 화면과 판매 현황은 그대로이고 정상 상품 안내만 전체에서 보인다", async ({ page }) => {
@@ -128,14 +132,32 @@ test.describe("확인 중과 확인 못 함", () => {
     await context.setOffline(false); await expect(title(page, "할 일을 확인하지 못했어요")).toBeVisible();
     Object.assign(scene, { summary: "ok", sales: salesRows(), shops: [] });
     const again = list(page).getByRole("button", { name: "다시 확인하기", exact: true }); await again.focus(); await page.keyboard.press("Enter");
-    await expect(title(page, "지금 할 일이 없어요")).toBeVisible(); await expect(sales(page)).toBeVisible(); await expect(shops(page)).toContainText("연결된 판매처가 없습니다.");
+    await expect(title(page, "지금 할 일이 없어요")).toBeVisible(); await expect(sales(page)).toBeVisible(); await expect(shops(page)).toContainText("연결된 판매처가 없어요");
   });
 
-  test("0건인 날 한쪽만 읽지 못하면 그쪽만 숨긴다", async ({ page }) => {
-    const { scene } = await quietApi(page, { sales: "fail" }); await page.goto("/");
-    await expect(shops(page)).toBeVisible(); await expect(sales(page)).toHaveCount(0);
-    scene.sales = salesRows(); scene.shops = "fail"; await page.reload();
-    await expect(sales(page)).toBeVisible(); await expect(shops(page)).toHaveCount(0);
+  test("0건인 날 읽지 못한 쪽은 이름과 한 줄로 말하고 다시 확인하면 그쪽만 다시 읽는다", async ({ page }) => {
+    const { scene, asked } = await quietApi(page, { sales: "fail", shops: "fail" }); await page.goto("/");
+    await expect(shops(page)).toHaveText("판매처 상태판매처 상태를 확인하지 못했어요다시 확인하기"); await expect(sales(page)).toHaveText("상품별 판매 현황판매 현황을 확인하지 못했어요다시 확인하기");
+    const again = (side: Locator) => side.getByRole("button", { name: "다시 확인하기", exact: true }), counts = () => [asked.summary, asked.dashboard, asked.sales.length];
+    const [summary, dashboard, rows] = counts(); let release!: () => void; const gate = new Promise<void>(resolve => { release = resolve; });
+    scene.sales = salesRows(); await page.route("**/v1/home/product-sales?*", async route => { await gate; await route.fallback(); }, { times: 1 });
+    // 읽는 동안 다른 쪽은 그대로이고, 키보드로 누른 자리를 잃지 않는다.
+    await again(sales(page)).focus(); await page.keyboard.press("Enter");
+    await expect(sales(page).locator(".home-status-skeleton")).toBeVisible(); await expect(again(shops(page))).toBeVisible();
+    release(); await expect(sales(page).locator("tbody tr")).toHaveCount(50); expect(counts()).toEqual([summary, dashboard, rows! + 1]);
+    await page.keyboard.press("Tab"); await expect(sales(page).locator(".sales-scroll")).toBeFocused();
+    await again(shops(page)).click(); await expect.poll(counts).toEqual([summary, dashboard! + 1, rows! + 1]); await expect(again(shops(page))).toBeVisible();
+    scene.shops = []; await again(shops(page)).click(); await expect(shops(page)).toHaveText("판매처 상태연결된 판매처가 없어요"); expect(counts()).toEqual([summary, dashboard! + 2, rows! + 1]);
+    await expect(sales(page).locator("tbody tr")).toHaveCount(50);
+    // 상품도 없으면 판매처를 연결하라고 한다.
+    scene.sales = []; await page.reload(); await expect(sales(page).getByRole("status")).toHaveText("판매처를 연결하면 상품이 들어와요");
+  });
+
+  test("할 일이나 보낼 발주를 확인하지 못한 날에는 읽지 못한 쪽을 숨긴다", async ({ page }) => {
+    const { scene } = await quietApi(page, { summary: "fail", sales: "fail" }); await page.goto("/");
+    await expect(shops(page)).toBeVisible(); await expect(right(page)).not.toContainText("확인하지 못했어요");
+    Object.assign(scene, { summary: "ok", count: unknownCounts, sent: [], auto: [], sales: salesRows(), shops: "fail" }); await page.goto("/?homeFilter=today_dispatch");
+    await expect(sales(page)).toBeVisible(); await expect(right(page)).not.toContainText("확인하지 못했어요");
   });
 
   test("고른 칸에 확인한 줄이 없으면 없다고도 하나도 확인하지 못했다고도 하지 않는다", async ({ page }) => {
@@ -220,11 +242,15 @@ test.describe("상품별 판매 현황", () => {
     expect(foot!.y).toBeGreaterThan(last!.y + last!.height); expect(amount!.height).toBeLessThanOrEqual(52);
   });
 
-  test("연결됨이 아닌 판매처는 주의 색이고 모은 적이 없으면 시각을 지어내지 않는다", async ({ page }) => {
-    const { scene } = await quietApi(page); const shop = (scene.shops as Exclude<typeof scene.shops, "fail">)[0]!;
-    scene.shops = [shop, { ...shop, id: "connection-2", name: "둘째 판매처", state: "재인증필요", lastSuccessAt: null }]; await page.goto("/");
-    await expect(shops(page).getByRole("listitem")).toHaveText(["토스쇼핑연결됨마지막 수집 오늘 14:15", "둘째 판매처재인증필요마지막 수집 기록 없음"]);
-    const colors = await shops(page).locator(".connection-state").evaluateAll(elements => elements.map(element => getComputedStyle(element).color)); expect(colors[0]).not.toBe(colors[1]);
+  test("판매처의 상태를 판매자의 말로 적고 끊긴 판매처와 모은 적 없는 판매처를 나눈다", async ({ page }) => {
+    const { scene } = await quietApi(page), shop = (scene.shops as Exclude<typeof scene.shops, "fail">)[0]!;
+    const shopOf = (name: string, state: typeof shop.state, patch: Partial<typeof shop> = {}) => ({ ...shop, id: name, name, state, ...patch });
+    scene.shops = [shop, shopOf("둘", "확인중", { lastSuccessAt: null }), shopOf("셋", "만료임박", { credentialExpiresAt: "2026-12-27T15:00:00Z" }), shopOf("넷", "재인증필요"), shopOf("다섯", "재인증필요", { lastSuccessAt: null }), shopOf("여섯", "연결실패"), shopOf("일곱", "해제됨"), shopOf("여덟", "미연결")]; await page.goto("/");
+    await expect(shops(page).getByRole("listitem")).toHaveText(["토스쇼핑연결됨마지막 수집 오늘 14:15", "둘연결 확인 중아직 한 번도 가져오지 못했어요", "셋12월 28일(월)에 끊겨요마지막 수집 오늘 14:15",
+      "넷연결 끊김마지막 수집 오늘 14:15 · 수집이 멈췄어요", "다섯연결 끊김아직 한 번도 가져오지 못했어요", "여섯연결하지 못함마지막 수집 오늘 14:15"]);
+    const [ok, wait, soon, ...rest] = await shops(page).locator(".connection-state").evaluateAll(elements => elements.map(element => getComputedStyle(element).color));
+    expect(new Set([ok, wait, soon]).size).toBe(3); expect(rest).toEqual([soon, soon, soon]);
+    scene.shops = [shopOf("일곱", "해제됨")]; await page.reload(); await expect(shops(page)).toHaveText("판매처 상태연결된 판매처가 없어요");
   });
 });
 
@@ -261,7 +287,9 @@ test.describe("켜 둔 채 자정을 넘김", () => {
 test("여섯 폭 모두 긴 이름과 큰 수에도 가로로 넘치지 않는다", async ({ page }) => {
   const long = "아주긴이름이한줄에다들어가지않는농업회사법인".repeat(2), { scene } = await quietApi(page);
   scene.sales = salesRows().map(row => ({ ...row, productName: long, salesOptionCount: 1234, salesChannels: ["토스쇼핑", "인스타그램", long].map((name, index) => ({ salesSourceId: `${index}`, name })), revenue: { ...row.revenue!, unknownAmountCount: 12345, salesAmount: { currency: "KRW", amount: 9_876_543_210 }, cancelCount: 12345 } }));
-  scene.sent = sentBatches.map(row => ({ ...row, supplierName: long, includedOrderCount: 12345 })); scene.shops = (scene.shops as Exclude<typeof scene.shops, "fail">).map(shop => ({ ...shop, name: long }));
+  scene.sent = sentBatches.map(row => ({ ...row, supplierName: long, includedOrderCount: 12345 })); const shop = (scene.shops as Exclude<typeof scene.shops, "fail">)[0]!;
+  // 판매처 줄에서 가장 긴 글은 날이 바뀐 뒤의 멈춘 수집과 두 자리 날짜다.
+  scene.shops = [long, "토스쇼핑"].flatMap((name, index) => [{ ...shop, id: `stopped-${index}`, name, state: "재인증필요" as const, lastSuccessAt: "2026-12-22T14:15:00Z" }, { ...shop, id: `soon-${index}`, name, state: "만료임박" as const, credentialExpiresAt: "2026-12-29T15:00:00Z", lastSuccessAt: null }]);
   const overflow = () => page.evaluate(() => [document.documentElement, ...document.querySelectorAll(".work-surface, .work-list, .work-area, .task-results, .all-clear, .home-status, .home-sales, .sales-scroll, .home-sales :is(th, td, li > a), .connection-status li, .sales-total, .task-normal")].filter(element => element.scrollWidth > element.clientWidth + 1).map(element => `${element.tagName}.${element.className}`));
   const fits = async () => { for (const width of [1440, 1024, 768, 390, 360, 320]) {
     await page.setViewportSize({ width, height: 844 }); await expect(sales(page)).toHaveAttribute("data-shape", width === 1440 || width === 768 ? "table" : "list");
