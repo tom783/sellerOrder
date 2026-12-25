@@ -1,11 +1,11 @@
 {
- "head": "25351438e4fc4e049dffd5973609c796d00aac84",
+ "head": "015456cd1b06eb734613ba11b17592702d205b3d",
  "dirty": false,
- "buildId": "bZi7lxIX8uwUSzIQhTgiM",
- "buildAt": "2026-12-25T05:45:31.268Z",
- "startedAt": "2026-12-25T05:49:32.207Z",
+ "buildId": "wL78y2gm7bAn7AleU4uVb",
+ "buildAt": "2026-12-25T09:04:29.190Z",
+ "startedAt": "2026-12-25T09:04:31.013Z",
  "browser": "160.0.8195.19",
- "observedAt": "2026-12-25T05:50:07.488Z",
+ "observedAt": "2026-12-25T09:05:21.522Z",
  "errors": [],
  "observations": [
   {
@@ -1017,6 +1017,216 @@
    "detailOverflow": 0
   },
   {
+   "name": "time-missing",
+   "width": 1440,
+   "height": 900,
+   "scrollWidth": 1440,
+   "detailOverflow": 0
+  },
+  {
+   "name": "time-missing",
+   "width": 1024,
+   "height": 768,
+   "scrollWidth": 1024,
+   "detailOverflow": 0
+  },
+  {
+   "name": "time-missing",
+   "width": 768,
+   "height": 1024,
+   "scrollWidth": 768,
+   "detailOverflow": 0
+  },
+  {
+   "name": "time-missing",
+   "width": 390,
+   "height": 844,
+   "scrollWidth": 390,
+   "detailOverflow": 0
+  },
+  {
+   "name": "time-missing",
+   "width": 360,
+   "height": 780,
+   "scrollWidth": 360,
+   "detailOverflow": 0
+  },
+  {
+   "name": "time-missing",
+   "width": 320,
+   "height": 568,
+   "scrollWidth": 320,
+   "detailOverflow": 0
+  },
+  {
+   "name": "time-missing-undated",
+   "width": 1440,
+   "height": 900,
+   "scrollWidth": 1440,
+   "detailOverflow": 0
+  },
+  {
+   "name": "time-missing-undated",
+   "width": 1024,
+   "height": 768,
+   "scrollWidth": 1024,
+   "detailOverflow": 0
+  },
+  {
+   "name": "time-missing-undated",
+   "width": 768,
+   "height": 1024,
+   "scrollWidth": 768,
+   "detailOverflow": 0
+  },
+  {
+   "name": "time-missing-undated",
+   "width": 390,
+   "height": 844,
+   "scrollWidth": 390,
+   "detailOverflow": 0
+  },
+  {
+   "name": "time-missing-undated",
+   "width": 360,
+   "height": 780,
+   "scrollWidth": 360,
+   "detailOverflow": 0
+  },
+  {
+   "name": "time-missing-undated",
+   "width": 320,
+   "height": 568,
+   "scrollWidth": 320,
+   "detailOverflow": 0
+  },
+  {
+   "name": "unlinked-cancel",
+   "width": 1440,
+   "height": 900,
+   "scrollWidth": 1440,
+   "detailOverflow": 0
+  },
+  {
+   "name": "unlinked-cancel",
+   "width": 1024,
+   "height": 768,
+   "scrollWidth": 1024,
+   "detailOverflow": 0
+  },
+  {
+   "name": "unlinked-cancel",
+   "width": 768,
+   "height": 1024,
+   "scrollWidth": 768,
+   "detailOverflow": 0
+  },
+  {
+   "name": "unlinked-cancel",
+   "width": 390,
+   "height": 844,
+   "scrollWidth": 390,
+   "detailOverflow": 0
+  },
+  {
+   "name": "unlinked-cancel",
+   "width": 360,
+   "height": 780,
+   "scrollWidth": 360,
+   "detailOverflow": 0
+  },
+  {
+   "name": "unlinked-cancel",
+   "width": 320,
+   "height": 568,
+   "scrollWidth": 320,
+   "detailOverflow": 0
+  },
+  {
+   "name": "unlinked-return",
+   "width": 1440,
+   "height": 900,
+   "scrollWidth": 1440,
+   "detailOverflow": 0
+  },
+  {
+   "name": "unlinked-return",
+   "width": 1024,
+   "height": 768,
+   "scrollWidth": 1024,
+   "detailOverflow": 0
+  },
+  {
+   "name": "unlinked-return",
+   "width": 768,
+   "height": 1024,
+   "scrollWidth": 768,
+   "detailOverflow": 0
+  },
+  {
+   "name": "unlinked-return",
+   "width": 390,
+   "height": 844,
+   "scrollWidth": 390,
+   "detailOverflow": 0
+  },
+  {
+   "name": "unlinked-return",
+   "width": 360,
+   "height": 780,
+   "scrollWidth": 360,
+   "detailOverflow": 0
+  },
+  {
+   "name": "unlinked-return",
+   "width": 320,
+   "height": 568,
+   "scrollWidth": 320,
+   "detailOverflow": 0
+  },
+  {
+   "name": "unlinked-several",
+   "width": 1440,
+   "height": 900,
+   "scrollWidth": 1440,
+   "detailOverflow": 0
+  },
+  {
+   "name": "unlinked-several",
+   "width": 1024,
+   "height": 768,
+   "scrollWidth": 1024,
+   "detailOverflow": 0
+  },
+  {
+   "name": "unlinked-several",
+   "width": 768,
+   "height": 1024,
+   "scrollWidth": 768,
+   "detailOverflow": 0
+  },
+  {
+   "name": "unlinked-several",
+   "width": 390,
+   "height": 844,
+   "scrollWidth": 390,
+   "detailOverflow": 0
+  },
+  {
+   "name": "unlinked-several",
+   "width": 360,
+   "height": 780,
+   "scrollWidth": 360,
+   "detailOverflow": 0
+  },
+  {
+   "name": "unlinked-several",
+   "width": 320,
+   "height": 568,
+   "scrollWidth": 320,
+   "detailOverflow": 0
+  },
+  {
    "name": "part-tracking",
    "width": 1440,
    "height": 900,
@@ -1137,90 +1347,6 @@
   },
   {
    "name": "part-connection",
-   "width": 320,
-   "height": 568,
-   "scrollWidth": 320,
-   "detailOverflow": 0
-  },
-  {
-   "name": "part-time-missing",
-   "width": 1440,
-   "height": 900,
-   "scrollWidth": 1440,
-   "detailOverflow": 0
-  },
-  {
-   "name": "part-time-missing",
-   "width": 1024,
-   "height": 768,
-   "scrollWidth": 1024,
-   "detailOverflow": 0
-  },
-  {
-   "name": "part-time-missing",
-   "width": 768,
-   "height": 1024,
-   "scrollWidth": 768,
-   "detailOverflow": 0
-  },
-  {
-   "name": "part-time-missing",
-   "width": 390,
-   "height": 844,
-   "scrollWidth": 390,
-   "detailOverflow": 0
-  },
-  {
-   "name": "part-time-missing",
-   "width": 360,
-   "height": 780,
-   "scrollWidth": 360,
-   "detailOverflow": 0
-  },
-  {
-   "name": "part-time-missing",
-   "width": 320,
-   "height": 568,
-   "scrollWidth": 320,
-   "detailOverflow": 0
-  },
-  {
-   "name": "part-time-missing-undated",
-   "width": 1440,
-   "height": 900,
-   "scrollWidth": 1440,
-   "detailOverflow": 0
-  },
-  {
-   "name": "part-time-missing-undated",
-   "width": 1024,
-   "height": 768,
-   "scrollWidth": 1024,
-   "detailOverflow": 0
-  },
-  {
-   "name": "part-time-missing-undated",
-   "width": 768,
-   "height": 1024,
-   "scrollWidth": 768,
-   "detailOverflow": 0
-  },
-  {
-   "name": "part-time-missing-undated",
-   "width": 390,
-   "height": 844,
-   "scrollWidth": 390,
-   "detailOverflow": 0
-  },
-  {
-   "name": "part-time-missing-undated",
-   "width": 360,
-   "height": 780,
-   "scrollWidth": 360,
-   "detailOverflow": 0
-  },
-  {
-   "name": "part-time-missing-undated",
    "width": 320,
    "height": 568,
    "scrollWidth": 320,
