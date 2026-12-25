@@ -79,11 +79,15 @@ test("고른 칸만 0건이면 그 칸이 비었다는 말만 하고 오른쪽�
 
 test("할 일이 있는 날에는 어느 폭과 칸에서도 판매처 상태와 판매 현황을 보이지도 읽지도 않는다", async ({ page }) => {
   const { asked } = await quietApi(page, { items: allRows, unrelated: [1, 1] });
-  for (const width of [1440, 960, 959, 390]) for (const path of ["/", "/?homeFilter=urgent", "/?homeFilter=remaining_todos"]) {
-    await page.setViewportSize({ width, height: 844 }); await page.goto(path);
-    await expect(list(page).locator(".task-row").first()).toBeVisible(); await page.waitForLoadState("networkidle");
-    await expect(page.locator(".connection-status, .home-sales, .home-status-skeleton"), `${width} ${path}`).toHaveCount(0);
+  await page.goto("/");
+  for (const name of ["전체 할 일", "먼저 확인할 일", "남은 할 일"]) {
+    await cell(page, name).click(); await expect(cell(page, name)).toHaveAttribute("aria-pressed", "true");
+    for (const width of [1440, 960, 959, 390]) {
+      await page.setViewportSize({ width, height: 844 }); await expect(list(page).locator(".task-row").first()).toBeVisible();
+      await expect(page.locator(".connection-status, .home-sales, .home-status-skeleton"), `${width} ${name}`).toHaveCount(0);
+    }
   }
+  await page.waitForLoadState("networkidle");
   expect(asked.sales).toHaveLength(0);
 });
 
@@ -254,12 +258,15 @@ test.describe("켜 둔 채 자정을 넘김", () => {
   });
 });
 
-for (const width of [1440, 1024, 768, 390, 360, 320]) test(`${width}에서 긴 이름과 큰 수에도 가로로 넘치지 않는다`, async ({ page }) => {
-  await page.setViewportSize({ width, height: 844 });
+test("여섯 폭 모두 긴 이름과 큰 수에도 가로로 넘치지 않는다", async ({ page }) => {
   const long = "아주긴이름이한줄에다들어가지않는농업회사법인".repeat(2), { scene } = await quietApi(page);
   scene.sales = salesRows().map(row => ({ ...row, productName: long, salesOptionCount: 1234, salesChannels: ["토스쇼핑", "인스타그램", long].map((name, index) => ({ salesSourceId: `${index}`, name })), revenue: { ...row.revenue!, unknownAmountCount: 12345, salesAmount: { currency: "KRW", amount: 9_876_543_210 }, cancelCount: 12345 } }));
   scene.sent = sentBatches.map(row => ({ ...row, supplierName: long, includedOrderCount: 12345 })); scene.shops = (scene.shops as Exclude<typeof scene.shops, "fail">).map(shop => ({ ...shop, name: long }));
   const overflow = () => page.evaluate(() => [document.documentElement, ...document.querySelectorAll(".work-surface, .work-list, .work-area, .task-results, .all-clear, .home-status, .home-sales, .sales-scroll, .home-sales :is(th, td, li > a), .connection-status li, .sales-total, .task-normal")].filter(element => element.scrollWidth > element.clientWidth + 1).map(element => `${element.tagName}.${element.className}`));
-  await page.goto("/"); await expect(sales(page)).toBeVisible(); await expect(list(page).locator(".dispatch-sent")).toHaveCount(6); expect(await overflow()).toEqual([]);
-  scene.summary = "fail"; await page.reload(); await expect(title(page, "할 일을 확인하지 못했어요")).toBeVisible(); await expect(sales(page)).toBeVisible(); expect(await overflow()).toEqual([]);
+  const fits = async () => { for (const width of [1440, 1024, 768, 390, 360, 320]) {
+    await page.setViewportSize({ width, height: 844 }); await expect(sales(page)).toHaveAttribute("data-shape", width === 1440 || width === 768 ? "table" : "list");
+    expect(await overflow(), `${width}`).toEqual([]);
+  } };
+  await page.goto("/"); await expect(sales(page)).toBeVisible(); await expect(list(page).locator(".dispatch-sent")).toHaveCount(6); await fits();
+  scene.summary = "fail"; await page.reload(); await expect(title(page, "할 일을 확인하지 못했어요")).toBeVisible(); await expect(sales(page)).toBeVisible(); await fits();
 });
