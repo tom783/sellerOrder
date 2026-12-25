@@ -1,0 +1,33 @@
+{
+  "a": [
+    "test/auth.integration.test.ts",
+    "test/away-notice-lock.integration.test.ts",
+    "test/exclusion-line.integration.test.ts",
+    "test/foundation.integration.test.ts",
+    "test/home-pending-summary.integration.test.ts",
+    "test/home-r355.integration.test.ts",
+    "test/home-snapshot-batches.integration.test.ts",
+    "test/local-web.integration.test.ts",
+    "test/next-tls.integration.test.ts",
+    "test/product-detail.integration.test.ts",
+    "test/read-snapshot.integration.test.ts",
+    "test/supplier-item-name.integration.test.ts",
+    "test/system-transition.integration.test.ts"
+  ],
+  "b": [
+    "test/batch-channel.integration.test.ts",
+    "test/business-name.integration.test.ts",
+    "test/home-claim-option.integration.test.ts",
+    "test/home-judgment-regression.integration.test.ts",
+    "test/home-product-quantity.integration.test.ts",
+    "test/home-read.integration.test.ts",
+    "test/local-consents.integration.test.ts",
+    "test/local-next.integration.test.ts",
+    "test/pg-fixture.integration.test.ts",
+    "test/read-identity.integration.test.ts",
+    "test/read-provider.integration.test.ts",
+    "test/read-retention.integration.test.ts",
+    "test/supplier-template.integration.test.ts",
+    "test/write-hardening.integration.test.ts"
+  ]
+}
