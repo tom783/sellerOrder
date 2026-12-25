@@ -1,0 +1,16 @@
+/* 상품과 무관한 할 일. PC는 줄마다 아래에 선이 있고 휴대폰은 줄 사이에만 있다. 16px은 문서에도 토큰이 없는 위아래 여백이다. */
+.unrelated-heading { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-related); }
+.unrelated-heading button { flex: none; }
+.unrelated-detail ul { margin: var(--space-stack) 0 0; padding: 0; list-style: none; }
+.unrelated-detail li { padding-block: 16px; border-bottom: var(--border-width-default) solid var(--border-color-subtle); }
+.unrelated-detail li strong { display: block; color: var(--color-text-primary); font-size: var(--typography-item-strong-font-size); font-weight: var(--typography-item-strong-font-weight); line-height: var(--typography-item-strong-line-height); }
+.unrelated-detail li p { margin-top: var(--space-tight); color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
+/* 줄이 모자라면 뒤 문장을 통째로 다음 줄에 둔다. */
+.unrelated-detail li p span { display: inline-block; }
+.unrelated-detail > :is(p, button) { margin-top: var(--space-stack); }
+
+@media (width < 960px) {
+  .unrelated-detail ul { margin-top: 0; }
+  .unrelated-detail li { padding-top: var(--space-stack); }
+  .unrelated-detail li:last-child { border-bottom: 0; }
+}

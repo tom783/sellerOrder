@@ -1,0 +1,12 @@
+/* 여러 상품에 걸친 한 건의 상품 줄(design/blocks/task-detail.md "간격과 크기"). */
+.affected-products { margin-top: var(--space-group-detail); }
+.affected-products ul { margin: 0; padding: 0; list-style: none; }
+.affected-products li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-stack); min-height: var(--size-row-list); border-bottom: var(--border-width-default) solid var(--border-color-subtle); }
+.affected-products li > div { min-width: 0; padding-block: var(--space-related); }
+.affected-products p { margin: 0; color: var(--color-text-primary); font-size: var(--typography-item-font-size); font-weight: var(--typography-item-font-weight); line-height: var(--typography-item-line-height); }
+.affected-products p + p { margin-top: var(--space-tight); color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
+.affected-products strong { flex-shrink: 0; color: var(--color-text-primary); font-size: var(--typography-item-strong-font-size); font-weight: var(--typography-item-strong-font-weight); line-height: var(--typography-item-strong-line-height); }
+.affected-products button { min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--color-text-link); font-size: var(--typography-label-strong-font-size); font-weight: var(--typography-label-strong-font-weight); line-height: var(--typography-label-strong-line-height); text-align: left; }
+
+/* 정보 줄이 하나도 없으면 까닭 글 다음의 간격은 정보 줄이 있을 때와 같다. */
+@media (width < 960px) { .task-reason + .affected-products { margin-top: var(--space-stack); } }
