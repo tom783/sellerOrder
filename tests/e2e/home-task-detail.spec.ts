@@ -35,11 +35,12 @@ test("까닭 글의 색은 종류가 아니라 먼저 확인할 일에 드는지
 
 test("제 상세가 있는 종류는 발송 마감 묶음에 있어도 제 까닭과 처리할 일을 보인다", async ({ page }) => {
   const live = await detailApi(page, { tasks: [] });
-  for (const task of [nameMissing, tracking, trackingSent, { ...claim, group: "shipping_deadline" }]) {
+  // 급해도 종류를 알면 그 이름이고, 모르는 동안에는 묶음 이름이다(R433).
+  for (const [task, name] of [[nameMissing, "품목명 없음"], [tracking, "발송 마감 임박"], [trackingSent, "발송 마감 임박"], [{ ...claim, group: "shipping_deadline" }, "발송 마감 임박"]] as const) {
     live.tasks = [task];
     await page.goto(home);
     await expect(reason(page)).toHaveText(task.reason);
-    await expect.poll(() => rows(page)).toEqual([["처리할 일", "발송 마감 임박 · 1건"], ["다음 발주", "오늘 16:00"]]);
+    await expect.poll(() => rows(page)).toEqual([["처리할 일", `${name} · 1건`], ["다음 발주", "오늘 16:00"]]);
   }
 });
 
@@ -428,7 +429,7 @@ test("값이 길면 넓은 화면은 제자리에서 줄을 바꾸고 휴대폰�
 });
 
 test("긴 내용은 상세 칸 안에서만 넘어가고 모든 폭과 200% 확대에서 가로로 넘치지 않는다", async ({ page }) => {
-  await detailApi(page, { tasks: [shipping, claim, returned, { ...claim, id: "claim-2", reason: "고객이 배송지를 바꾸려고 취소했다가 다시 주문했어요. 공급처에 보낸 발주를 멈췄는지 확인하고 판매처에서 취소 요청을 처리해 주세요" }], product: detailProduct({ name: longName, salesChannels: ["토스쇼핑", "인스타그램", "아주 긴 이름의 합성 판매처 연결"] }) });
+  await detailApi(page, { tasks: [shipping, claim, returned, { ...claim, id: "claim-2", target: { ...claim.target, id: "order-claim-2" }, reason: "고객이 배송지를 바꾸려고 취소했다가 다시 주문했어요. 공급처에 보낸 발주를 멈췄는지 확인하고 판매처에서 취소 요청을 처리해 주세요" }], product: detailProduct({ name: longName, salesChannels: ["토스쇼핑", "인스타그램", "아주 긴 이름의 합성 판매처 연결"] }) });
   // 720×450은 1440×900을 200%로 확대했을 때의 폭이다.
   for (const [width, height] of [[1440, 500], [1024, 768], [768, 1024], [720, 450], [390, 844], [360, 780], [320, 568]] as const) {
     await page.setViewportSize({ width, height });

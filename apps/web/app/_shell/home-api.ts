@@ -65,10 +65,16 @@ const at = z.iso.datetime().nullable();
  * 할 일의 상세가 쓰는 선택 필드(API.md §21 "할 일의 상세 정보 줄"). 정보 줄의 재료일 뿐이라 읽을 수 없는 값이 와도 할 일을 버리지 않고 그 값만 모르는 것으로 읽는다.
  * null은 모름이다. 다만 orderNumber는 판매처 주문번호가 없는 주문, lastCollectedAt은 한 번도 읽지 못한 것이라 모름을 undefined로 둔다.
  */
+const textChange = z.object({ /** null은 앞 값을 모르는 것이고, 빈 글은 전에 값이 없었던 것이다. */ before: z.string().nullable(), now: z.string() });
+export type TextChange = z.infer<typeof textChange>;
+/** 클레임 할 일의 종류. 이 목록에 없는 종류가 오면 모르는 것(null)으로 읽는다. */
+const claimTask = z.enum(["cancel_before_shipping", "cancel_while_sending", "already_shipped", "canceled_shipment", "claim_check", "collection_notice", "collection_delayed",
+  "marketplace_processing", "shipment_resume_notice", "send_back_to_customer"]) satisfies z.ZodType<components["schemas"]["HomeTaskClaimKind"]>;
+export type ClaimTask = z.infer<typeof claimTask>;
 const taskDetail = z.object({
   orderNumber: z.string().min(1).nullable().optional().catch(undefined),
   supplier: z.object({ name: z.string().min(1) }).nullable().optional().catch(null),
-  supplierAnswer: z.object({ state: z.enum(["before_order", "self_ship", "needs_delivery", "waiting", "answered"]), result: z.enum(["out_of_stock", "stopped", "already_shipped"]).nullable(),
+  supplierAnswer: z.object({ state: z.enum(["before_order", "self_ship", "needs_delivery", "waiting", "answered", "not_asked"]), result: z.enum(["out_of_stock", "stopped", "already_shipped"]).nullable(),
     answeredAt: at, reasonCode: z.enum(["sold_out", "discontinued", "undeliverable_area", "custom"]).nullable().catch(null), reasonText: z.string().min(1).nullable() }).nullable().optional().catch(null),
   claimState: z.string().min(1).nullable().optional().catch(null),
   inspection: z.object({ state: z.enum(["not_checked", "checked"]), result: z.enum(["정상", "이상"]).nullable(), photoCount: count.nullable(), checkedAt: at }).nullable().optional().catch(null),
@@ -77,6 +83,16 @@ const taskDetail = z.object({
   earliestShippingDeadline: dispatchDeadline.nullable().optional().catch(null),
   nextDispatch: z.object({ state: z.enum(["scheduled", "none", "unknown"]), at }).refine(value => (value.state === "scheduled") === (value.at !== null)).optional().catch(undefined),
   lastCollectedAt: at.optional().catch(undefined),
+  claimTask: claimTask.nullable().optional().catch(null),
+  claimId: z.string().min(1).optional().catch(undefined),
+  shipment: z.object({ carrierCode: z.string().min(1), trackingNumber: z.string().min(1), receivedAt: at, uploadedAt: at.optional(), source: z.string().optional() }).nullable().optional().catch(null),
+  marketplaceDispatched: z.boolean().nullable().optional().catch(null),
+  replacement: z.enum(["none", "stopped", "shipped"]).nullable().optional().catch(null),
+  trackingIssue: z.object({ reason: z.enum(["format", "carrier_mismatch", "duplicate"]).nullable().catch(null), sentBy: z.enum(["connected_supplier", "unregistered_supplier", "seller"]).nullable().catch(null),
+    duplicates: z.array(z.object({ orderItemId: z.string().min(1), orderNumber: z.string().min(1).nullable(), uploaded: z.boolean().nullable() })).nullable() }).nullable().optional().catch(null),
+  connectionCheck: z.object({ reason: z.enum(["renamed", "first_seen", "sales_stopped", "product_removed"]).nullable().catch(null), productName: textChange.optional(), optionName: textChange.optional(),
+    previousProduct: z.object({ productName: z.string().min(1), optionName: z.string() }).nullable().optional() }).nullable().optional().catch(null),
+  supplyLink: z.object({ changes: z.array(textChange).min(1).nullable().optional(), unlinkedAt: at.optional(), unlinkedBy: z.enum(["seller", "trading_partner"]).nullable().optional().catch(null), requestedAt: at.optional() }).nullable().optional().catch(null),
 });
 const detailFields = { orderedAt: at.optional().catch(null), salesChannels: z.array(z.object({ name: z.string().min(1) })).nullable().optional().catch(null),
   detail: taskDetail.optional().catch(undefined) };

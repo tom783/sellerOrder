@@ -1,4 +1,4 @@
-import { badgeKinds, type BadgeKind, type TaskDeadline } from "../home-api.ts";
+import { badgeKinds, type BadgeKind, type ClaimTask, type TaskDeadline } from "../home-api.ts";
 import type { MenuId } from "../navigation.ts";
 import type { DetailTask } from "./product-tasks.ts";
 
@@ -57,15 +57,18 @@ const oldKinds: Record<string, BadgeKind> = {
   inventory_out_of_stock: "out_of_stock", inventory_low_stock: "low_stock", inventory_discrepancy: "stock_discrepancy", inventory_reconfirmation: "stock_check",
   supplier_item_name_missing: "missing_item_name", supply_connection_removed: "supply_connection_removed", supply_product_reconfirmation: "supply_product_changed",
 };
-const groupNames: Record<string, string> = { stock_claim: "품절 · 취소·반품", connection_inventory: "연결 · 안전재고 확인" };
-/** 할 일의 이름. 발송 마감 임박 묶음은 묶음 이름을, 나머지는 배지 이름을 쓰고 배지 종류를 모르면 묶음 이름을 쓴다. */
+const groupNames: Record<string, string> = { shipping_deadline: "발송 마감 임박", stock_claim: "품절 · 취소·반품", connection_inventory: "연결 · 안전재고 확인" };
+/** 할 일의 이름. 급해도 배지 이름을 쓰고(R433), 종류를 모르면 묶음 이름을 쓴다. 발송 마감의 상세로 여는 일은 종류가 없어 "발송 마감 임박"이다. */
 export function taskName(task: DetailTask) {
-  if (task.group === "shipping_deadline") return "발송 마감 임박";
   const kind = task.badgeKind ?? oldKinds[task.taskKind ?? ""];
   return kind ? badgeNames[kind] : groupNames[task.group ?? ""] ?? "그 밖에 확인할 일";
 }
-/** 할 일에 적을 기한. 기한의 종류를 주는 서버가 이름 붙이지 않은 기한은 적지 않는다(API.md §21). */
-export function taskDue(task: DetailTask, now: number): { at: string; label: string } | null {
+/** 클레임 할 일의 종류. 종류를 주지 않는 옛 서버에서는 처리 종류로 가려지는 취소된 주문 출고만 안다. */
+export const claimTaskOf = ({ detail, processingAction }: Pick<DetailTask, "detail" | "processingAction">): ClaimTask | null | undefined =>
+  detail?.claimTask === undefined && processingAction === "canceled_shipment" ? "canceled_shipment" : detail?.claimTask;
+/** 할 일에 적을 기한. 취소된 주문 출고는 기한이 없어 그 자리에 바로 처리하라고 적는다(COPY). 기한의 종류를 주는 서버가 이름 붙이지 않은 기한은 적지 않는다(API.md §21). */
+export function taskDue(task: DetailTask, now: number): { at: string | null; label: string } | null {
+  if (claimTaskOf(task) === "canceled_shipment") return { at: null, label: "바로 처리해 주세요" };
   if (!task.deadline) return task.deadline === undefined && task.dueAt ? { at: task.dueAt, label: whenLabel(task.dueAt, now) } : null;
   return { at: task.deadline.when.at ?? task.deadline.when.date, label: dueLabel(task.deadline.when, now) };
 }

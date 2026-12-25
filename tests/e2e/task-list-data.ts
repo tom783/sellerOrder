@@ -67,7 +67,7 @@ export const tasks = {
 };
 
 export type ListScene = DispatchScene & { items: Row[]; tasks: unknown[]; unrelated: [number, number]; automatic: number;
-  /** 홈의 목록·상세·발주 요약이 이 기준(snapshot)이면 만료로 답한다. "always"는 늘 만료다. */ expired?: string | "always"; /** 다음 답을 붙잡아 둔다. */ hold?: Promise<void>; status?: number; partial?: boolean; unknownRow?: boolean };
+  /** 홈의 목록·상세·발주 요약이 이 기준(snapshot)이면 만료로 답한다. "always"는 늘 만료다. */ expired?: string | "always"; /** 다음 답을 붙잡아 둔다. */ hold?: Promise<void>; status?: number; partial?: boolean; unknownRow?: boolean; /** 상세가 읽는 할 일을 다 읽지 못했다. */ partialTasks?: boolean };
 /** 서버처럼 걸러서 준다: 고른 칸 → 검색어 → 세 장 뒤로 둘 이상이면 접기(고른 발주서는 접지 않는다). */
 export function rowsPage(scene: ListScene, params: URLSearchParams) {
   const filter = (params.get("filter") ?? "all") as "all" | "urgent" | "remaining_todos", query = params.get("q");
@@ -118,7 +118,7 @@ export async function listApi(page: Page, patch: Partial<ListScene> = {}) {
       return route.fulfill({ json: { items, nextCursor: null, hasMore: false, asOf: now, snapshot: params.get("homeSnapshot"), filter, scope, category: null, coverage: "complete", total: known(items.length) } });
     }
     asked.tasks++;
-    return route.fulfill({ json: { items: scene.tasks, nextCursor: null, hasMore: false, asOf: now, snapshot: params.get("homeSnapshot"), filter: "all", scope: "all", category: null, coverage: "complete", total: known(scene.tasks.length) } });
+    return route.fulfill({ json: { items: scene.tasks, nextCursor: null, hasMore: false, asOf: now, snapshot: params.get("homeSnapshot"), filter: "all", scope: "all", category: null, ...(scene.partialTasks ? { coverage: "partial", total: unknown } : { coverage: "complete", total: known(scene.tasks.length) }) } });
   });
   await page.route("**/v1/home/dispatches?*", route => { asked.dispatches++;
     const params = new URL(route.request().url()).searchParams;
