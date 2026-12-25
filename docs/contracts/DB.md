@@ -1,4 +1,6 @@
-# sellerOrder DB 계약 — 0.1.0-draft.44 상태를 바꿀 때의 사건 검사가 색인을 타는 판
+# sellerOrder DB 계약 — 0.1.0-draft.45 취소가 온 주문을 끝내는 판
+
+> T277-171은 취소가 온 주문을 끝내는 전이(TRN-CAN-38·39·40·42·43·44, TRN-ORD-43·44)와 그 짝의 검사, 이행중단 뒤에 읽힌 새 취소를 뺀 가림 기한, 같은 번호의 다음 취소를 가르는 `claims.claim_round`, 대체 공급처를 정할 때의 품절 이력 검사를 더하고, 확인한 시각 없이 수집 시각으로 끝내던 길(§26.3)을 없앴다. 규칙, 조합 표, 이미 있는 자료의 조회, 두 세션의 결과, 서버의 의무, 적용과 되돌리기는 **§29**다. 격리 PG17 시험까지이며 서버와 운영 실행은 포함하지 않는다.
 
 > T277-245는 상태를 바꾼 행마다 같은 transaction의 사건을 찾는 검사(`so_state_event_required`)가 있는 색인 `state_event_version_once`를 타게 했다. **막고 받는 규칙은 하나도 바뀌지 않는다.** 바꾼 조건, 적용과 되돌리기, 잰 시간은 **§27.11**이고, 사건의 대상 열을 늘릴 때 함께 고칠 것은 **§19.27.3**이다. 새 표·열·색인은 없다. 격리 PG17 시험까지이며 운영 실행은 포함하지 않는다.
 
@@ -248,7 +250,7 @@ ERD의 사용자–판매자 1:1은 가입 완료 뒤의 1단계 경계다. 필�
 | `purchase_orders` | id, supplier_id, scheduled_at, state, channel_snapshot, mode_snapshot, template_revision, frozen_at?, completed_at?, confirmation_due_at?, locked_at?, expires_at?, send_idempotency_key, slot_released, advanced_from_at? | `(seller_id,supplier_id,scheduled_at)` UNIQUE(TRN-PO-41로 비운 차수만 뺀다. 미리 보낸 차수는 확정 전에 예정 시각을 지금으로 바꾼다, §27.5). 예정 차수의 동일 발생은 재생성하지 않음. 수동 지금 발주는 별도 실제 발생 instant·명령키. `mode_snapshot`(§19.27.2)과 `channel_snapshot`이 `self`인지 아닌지는 차수를 만들 때부터 고정하고, supplier_id·scheduled_at·template_revision과 `channel_snapshot`의 나머지 값은 발송 확정(frozen_at) 뒤 고정한다. `channel_snapshot`의 값과 뜻은 §24.2 | DR-006·BR-008·TRN-PO-* |
 | `po_lines`, `po_assignments`, `po_exclusions` | line(id,batch_id,fulfillment_id,order_item_id,product/option/sku_snapshot,quantity,supplier_id,ended_at?); assignment(order_item_id,fulfillment_id,batch_id,line_id); exclusion(batch_id,order_item_id,line_id?,reason,checked_at,override_by?,override_at?). `line_id`는 옛 행에만 비어 있을 수 있다(§16.2) | assignment PK `(seller_id,order_item_id)`로 활성 차수 1개. line의 차수·상품주문·공급처 소속 복합 FK. 이전 발주 종료 뒤에만 새 assignment로 이동. 전송 후 포함 행 불변 | BR-004·005·008·DR-006 |
 | `shipments`, `tracking_reservations` | shipment(id,fulfillment_id,revision,carrier_code,tracking_number_raw,tracking_number_key,validation_result,submitted_by,source,observed_at,superseded_at?); reservation(order_item_id,shipment_id,tracking_number_key) | 잘못된/중복 입력도 검증 기록으로 보관. `submitted_by`는 필수다. 거래 연결 송장(`source='trade_link'`)에서만 비고 제출자는 사건에 남는다(§19.29.2, migration 예정). 유효 reservation은 판매자별 송장번호 UNIQUE; 택배사쌍 검색 색인은 별도. carrier가 달라도 같은 번호면 먼저 멈춤 | BR-010·DEC-016·DR-007 |
-| `claims` | id, order_item_id, sales_source_id, connection_id?, external_claim_group_id?, external_claim_key, origin, kind, external_status_raw, external_created_at?, observed_at, cancel_state? / return_state?, deadline_at?, supplier_reply_due_at?, closed_at?, replacement_run_id?, original_item_ref? | `(seller_id,sales_source_id,external_claim_key,order_item_id,kind)` UNIQUE. 판매처 클레임 없는 취소는 `order-state-cancel:<원 상품주문ID>` 합성 key와 origin 기록. kind별 상태 열 XOR. 환불은 판매처 원 금액/상태 snapshot만 | DR-008·BR-004·012·TRN-CAN-*·TRN-RET-* |
+| `claims` | id, order_item_id, sales_source_id, connection_id?, external_claim_group_id?, external_claim_key, claim_round, origin, kind, external_status_raw, external_created_at?, observed_at, cancel_state? / return_state?, deadline_at?, supplier_reply_due_at?, closed_at?, replacement_run_id?, original_item_ref? | `(seller_id,sales_source_id,external_claim_key,order_item_id,kind,claim_round)` UNIQUE. 철회나 거부로 끝난 취소의 번호로 다시 오면 다음 회차의 새 줄이고 이 열들은 만든 뒤 바꿀 수 없다(§29.7). 판매처 클레임 없는 취소는 `order-state-cancel:<원 상품주문ID>` 합성 key와 origin 기록. kind별 상태 열 XOR. 환불은 판매처 원 금액/상태 snapshot만 | DR-008·BR-004·012·TRN-CAN-*·TRN-RET-* |
 | `supplier_replies` | id, batch_id?, line_id?, claim_id?, order_item_id, grant_id?, receipt_id, reply_kind, reply_source, actor_user_id?, client_request_uuid, request_digest, occurred_at, recorded_at, result, reason?, shipment_id?, photo_asset_id? | 포털 client_request_uuid는 **HTTP Idempotency-Key와 같은 UUID**. 여러 행 요청은 receipt+대상별 fact를 남기며 `(seller_id,grant_id,client_request_uuid,reply_kind,line_id 또는 claim+item)` 업무 UNIQUE. 요청 전체 중복은 receipts의 actor+operation+UUID로 보장(6.1). 대표 수동 입력은 owner actor·receipt로 구분. 이미 출고면 송장 필수, 검수 이상이면 사진 필수 | EVT-005·C-05·TRN-CAN-05·08·26·TRN-RET-03·19 |
 | `delivery_attempts` | id, batch_id?/claim_id?, share_attempt_id?, channel, provider_app_ref?, provider_event_id?, room_fingerprint?, confirmation_kind, confirmed_by?, confirmed_at?, file_downloaded_at?, failure_code? | share FK는 같은 batch/claim 소속. 서버 확인/웹훅/판매자 표시 구별. 카카오 이벤트는 앱+provider_event_id 부분 UNIQUE로 중복 접수 억제, 지난 시도 콜백은 감사만. 카톡 파일 “보냈어요”를 웹훅/방 확인으로 과장하지 않음. file_downloaded_at은 쓰지 않는다: 직접 전달의 파일 판·받은 기록과 전달함 열(handoff_file_id, mark_event_id)은 §23.2(계약만) | TRN-PO-17~29·DEC-023·029·030·C-04 |
 | `portal_grants` | id, supplier_id, batch_id?, claim_id?, order_item_id?, purpose(order/return), token_hash, verified_phone_ref, verified_at?, locked_at?, expires_at?, revoked_at? | 원 토큰 비저장. 발주 grant는 차수, 회수 grant는 한 claim+item·수취인 없음. 발주 링크 재개 없음. 회수용은 종결+7일 | BR-009·DEC-024·BEH-PO r7 |
@@ -431,8 +433,8 @@ draft.6의 보존 추가 저장 요구(아래 DB-INVARIANT-19~21)는 **후속 mi
 | TRN-ORD-15 | fulfillment_runs.state | 출고중지요청 → 송장수령 | 이미 출고 — 송장 회신. BR-004 송장을 받아도 자동 반영하지 않음 | 2절 CAS/허용전이·tenant + 송장 입력 보존하되 claim guard로 자동 반영 차단 |
 | TRN-ORD-16 | fulfillment_runs.state | 발주전송됨 → 공급사불가 | 품절·출고 불가 회신(사유). 사유 입력 필수 | 2절 CAS/허용전이·tenant + order_items 원 상태·관측 시각, 현재 연결/차수/송장 참조 |
 | TRN-ORD-17 | fulfillment_runs.state | 공급사확인 → 공급사불가 | 확인 뒤 품절 회신(사유). 사유 입력 필수 | 2절 CAS/허용전이·tenant + order_items 원 상태·관측 시각, 현재 연결/차수/송장 참조 |
-| TRN-ORD-18 | fulfillment_runs.state | 공급사불가 → 발주대기 | 대체 공급처 지정. BR-008 대체 공급처의 다음 차수로 이월 | 2절 CAS/허용전이·tenant + 원 po_line 종료·assignment 교체를 원자 수행 |
-| TRN-ORD-19 | fulfillment_runs.state | 공급사불가 → 이행중단 | 판매자가 판매처에서 품절 판매취소를 처리한 것을 조회로 확인. BR-012 sellerOrder는 판매취소를 쓰지 않고 판매처 값을 조회로만 확인 | 2절 CAS/허용전이·tenant + order_items 원 상태·관측 시각, 현재 연결/차수/송장 참조 |
+| TRN-ORD-18 | fulfillment_runs.state | 공급사불가 → 발주대기 | 대체 공급처 지정. BR-008 대체 공급처의 다음 차수로 이월 | 2절 CAS/허용전이·tenant + 원 po_line 종료·assignment 교체를 원자 수행·열린 취소와 품절로 답한 공급처 거부(§29.1, §29.4) |
+| TRN-ORD-19 | fulfillment_runs.state | 공급사불가 → 이행중단 | 판매자가 판매처에서 품절 판매취소를 처리한 것을 조회로 확인. BR-012 sellerOrder는 판매취소를 쓰지 않고 판매처 값을 조회로만 확인 | 2절 CAS/허용전이·tenant + order_items 원 상태·관측 시각, 현재 연결/차수/송장 참조·취소와 함께 끝나면 TRN-CAN-09·40과 같은 transaction(§29.3) |
 | TRN-ORD-20 | fulfillment_runs.state | 송장수령 → 송장반영중 | 자동 반영 시작. BR-010 송장 검증 통과 AND BR-004 열린 클레임 없음 AND 판매처 상태가 취소 완료가 아님(BR-005 송장 반영 직전 재조회 결과). 우리가 만든 교환 재발송 이행이 아님(TRN-ORD-45로 끝남, §19.29.1) | 2절 CAS/허용전이·tenant + 검증/최신 관측·portal_locked_at·송장 write Job/outbox |
 | TRN-ORD-21 | fulfillment_runs.state | 송장수령 → 송장반영중 | 열린 클레임이 있는 건에서 판매자가 판매처에서 거부 처리한 뒤 “지금 확인”을 누름. BR-004 즉시 조회로 클레임이 거부·종결로 확인됨(확인되지 않으면 보류 유지). BR-012 sellerOrder는 거부를 쓰지 않음 | 2절 CAS/허용전이·tenant + 판매처에서 거부/종결한 조회 증거·portal_locked_at·송장 Job |
 | TRN-ORD-22 | fulfillment_runs.state | 송장수령 → 송장오류 | 송장 검증 실패. BR-010 형식·택배사 불일치·다른 상품주문과 중복(합포장은 1단계에서 지원하지 않음, DEC-016) | 2절 CAS/허용전이·tenant + shipment.validation_result·중복 대상, reservation 충돌이면 반영 Job 없음 |
@@ -444,7 +446,7 @@ draft.6의 보존 추가 저장 요구(아래 DB-INVARIANT-19~21)는 **후속 mi
 | TRN-ORD-28 | fulfillment_runs.state | 출고중지됨 → 이행중단 | 판매처에서 취소 완료 확인. 판매처 상태=취소 완료 | 2절 CAS/허용전이·tenant + order_items 원 상태·관측 시각, 현재 연결/차수/송장 참조 |
 | TRN-ORD-29 | fulfillment_runs.state | 출고중지됨 → 발주전송됨 | 고객이 취소 요청 철회하거나 판매처의 거부가 확정됨. BR-004 열린 클레임 없음 | 2절 CAS/허용전이·tenant + **자체 출고 차수 금지(§24.4)**·같은 po_line/assignment 유지·출고 재개 전달 사건, 새 발주 금지 |
 | TRN-ORD-30 | fulfillment_runs.state | 출고중지요청 → 발주전송됨 | 공급사 회신 전 고객이 취소 요청 철회 또는 판매처의 거부 확정. BR-004 열린 클레임 없음 | 2절 CAS/허용전이·tenant + **자체 출고 차수 금지(§24.4)**·같은 po_line 유지·출고 중지 요청 철회 전달 사건 |
-| TRN-ORD-31 | fulfillment_runs.state | 송장수령 → 이행중단 | 판매처에서 이미 취소 완료된 상품주문의 송장 수령. 판매처 상태=취소 완료(판매처 직접·자동 취소 뒤 출고된 경우) | 2절 CAS/허용전이·tenant + loss_risk 사유·immediate_action 긴급 예외, shipment.write 없음 |
+| TRN-ORD-31 | fulfillment_runs.state | 송장수령 → 이행중단 | 판매처에서 이미 취소 완료된 상품주문의 송장 수령. 판매처 상태=취소 완료(판매처 직접·자동 취소 뒤 출고된 경우) | 2절 CAS/허용전이·tenant + loss_risk 사유·immediate_action 긴급 예외, shipment.write 없음·`출고됨`인 취소 필요(§29.3) |
 | TRN-ORD-32 | fulfillment_runs.state | 발송처리완료 → 수취인가림 | 발송처리 뒤 가림 기간 경과(30일, DEC-024 확정). BR-009 열린 클레임이 없음. 열린 클레임이 있으면 종결 뒤 같은 기간 경과 후 | 2절 CAS/허용전이·tenant + order_recipients PII 제거·masked_at·자산 정리. 직전 이행 상태는 비민감 이력 보존 |
 | TRN-ORD-33 | fulfillment_runs.state | 이행중단 → 수취인가림 | 이행중단 뒤 가림 기간 경과(30일, DEC-024 확정). BR-009 열린 클레임이 없음 | 2절 CAS/허용전이·tenant + order_recipients PII 제거·masked_at·자산 정리 |
 | TRN-ORD-34 | fulfillment_runs.state | 매칭필요 → 이행중단 | 시스템: 상품 연결 전 판매처 취소 완료 확인. 판매처 상태=취소 완료 AND 발주 전송 전 | §12.8·TRN-CAN-01과 동일 transaction/원 시각·현재 유효 run, 같은 seller/item의 어느 run에도 전송/전달/발송 이력 없음(자체 출고 목록에 오른 이력 포함, §24.5). 매칭필요 잔여0의 EXC04/07/11/12 자동 해소 실행은 BE |
@@ -453,6 +455,8 @@ draft.6의 보존 추가 저장 요구(아래 DB-INVARIANT-19~21)는 **후속 mi
 | TRN-ORD-37 | fulfillment_runs.state | 발주대기 → 공급사확인 | 자체 출고 차수가 출고할 목록이 됨(TRN-PO-30). BR-005 재확인 통과, BR-008 이번 차수 포함 | 2절 CAS/허용전이·tenant + 지금 배정된 차수가 출고할 목록이 된(TRN-PO-30) `self`이고 확정할 때 남은 줄(§24.4). 줄이 지금도 끝나지 않음 |
 | TRN-ORD-38 | fulfillment_runs.state | 출고중지요청 → 공급사확인 | 자체 출고 주문에서 판매자가 답하기 전에 고객이 취소 요청 철회 또는 판매처의 거부 확정. BR-004 열린 클레임 없음 | 2절 CAS/허용전이·tenant + 지금 배정된 차수가 출고할 목록이 된(TRN-PO-30) `self`이고 확정할 때 남은 줄(§24.4) |
 | TRN-ORD-39 | fulfillment_runs.state | 출고중지됨 → 공급사확인 | 자체 출고 주문에서 “아직 안 보냈어요” 뒤 고객이 취소 요청 철회 또는 판매처의 거부 확정. BR-004 열린 클레임 없음 | 2절 CAS/허용전이·tenant + 지금 배정된 차수가 출고할 목록이 된(TRN-PO-30) `self`이고 확정할 때 남은 줄(§24.4) |
+| TRN-ORD-43 | fulfillment_runs.state | 반영확인필요 → 이행중단 | 판매처에서 취소 완료를 확인. 송장이 판매처에 반영되지 않음 | TRN-ORD-31과 같음. 클레임은 TRN-CAN-42(§29.3) |
+| TRN-ORD-44 | fulfillment_runs.state | 송장오류 → 이행중단 | 판매처에서 취소 완료를 확인 | 위와 같음 |
 | TRN-ORD-46 | fulfillment_runs.state | 발주대기 → 발주대기 | 상품의 공급처를 바꾸거나 상품을 다른 상품·옵션에 연결함(TRN-MAP-08). BR-025 아직 보내지 않은 주문 | 2절 CAS/허용전이·tenant + `owner`·까닭 둘·옮긴 기록(`switch_snapshot`)과 이행의 실제 변경이 같음·§27.6.1의 검사 |
 | TRN-ORD-47 | fulfillment_runs.state | 발주보류 → 발주보류 | 위와 같음. 보류는 그대로 | 위와 같음 |
 
@@ -515,21 +519,21 @@ draft.6의 보존 추가 저장 요구(아래 DB-INVARIANT-19~21)는 **후속 mi
 | --- | --- | --- | --- | --- |
 | TRN-CAN-01 | claims.cancel_state | 감지됨 → 취소완료 | 판매처 상태가 이미 취소 완료(고객 즉시 취소). 판매처 상태=취소 완료 AND 발주 전송 전 | 2절 CAS/허용전이·tenant + 판매처 취소 원 상태·closed_at·이행중단(매칭필요는 ORD34, 발주보류는 ORD07)·assignment 제외 |
 | TRN-CAN-02 | claims.cancel_state | 감지됨 → 판매처처리가능 | 아직 발주 전송 전. BR-004 이행 축을 발주보류로 | 2절 CAS/허용전이·tenant + external_status_raw·observed_at·공급사 회신/전달 사실 |
-| TRN-CAN-03 | claims.cancel_state | 감지됨 → 출고확인중 | 이미 발주 전송됨. BR-004 이행 축을 출고중지요청으로 AND 공급처 채널이 카톡 엑셀 공유가 아님(카톡 공급처는 TRN-CAN-23) | 2절 CAS/허용전이·tenant + **자체 출고 차수 금지(§24.4)**·external_status_raw·observed_at·공급사 회신/전달 사실 |
+| TRN-CAN-03 | claims.cancel_state | 감지됨 → 출고확인중 | 이미 발주 전송됨. BR-004 이행 축을 출고중지요청으로 AND 공급처 채널이 카톡 엑셀 공유가 아님(카톡 공급처는 TRN-CAN-23) | 2절 CAS/허용전이·tenant + **자체 출고 차수 금지(§24.4)**·보내기 전의 주문 금지(§29.1)·external_status_raw·observed_at·공급사 회신/전달 사실 |
 | TRN-CAN-04 | claims.cancel_state | 출고확인중 → 판매처처리가능 | 출고 중지 확인. 공급사 회신 기록 | 2절 CAS/허용전이·tenant + external_status_raw·observed_at·공급사 회신/전달 사실 |
 | TRN-CAN-05 | claims.cancel_state | 출고확인중 → 출고됨 | 이미 출고(송장 함께 회신). 송장 입력 필수 | 2절 CAS/허용전이·tenant + external_status_raw·observed_at·공급사 회신/전달 사실 |
 | TRN-CAN-06 | claims.cancel_state | 출고확인중 → 판매자확인필요 | 공급사 응답 기한 초과. BR-014 판매처 클레임 처리 기한을 고려한 기한. 판매처에서 이미 취소 완료된 건(토스쇼핑 상품준비중 즉시 취소)은 클레임 처리 기한이 없으므로 DEC-017의 판매처 발송 기한 당일 15시를 긴급 기준으로 쓴다(공급처가 당일 출고하기 전 확인) | 2절 CAS/허용전이·tenant + 응답 기한, 취소완료로 claim 기한 없으면 발송기한 당일15시 urgent_at |
 | TRN-CAN-07 | claims.cancel_state | 판매자확인필요 → 판매처처리가능 | 공급사와 직접 확인 — “출고 중지됨” 표시. 확인 방법 메모 | 2절 CAS/허용전이·tenant + external_status_raw·observed_at·공급사 회신/전달 사실 |
 | TRN-CAN-08 | claims.cancel_state | 판매자확인필요 → 출고됨 | “이미 출고” 표시와 송장 입력. 송장 입력 필수 | 2절 CAS/허용전이·tenant + external_status_raw·observed_at·공급사 회신/전달 사실 |
 | TRN-CAN-09 | claims.cancel_state | 판매처처리가능 → 취소완료 | 판매자가 판매처에서 취소를 승인한 것을 조회로 확인. BR-012 sellerOrder는 승인을 쓰지 않고 판매처 값을 조회로만 확인. 판매처 상태=취소 완료 | 2절 CAS/허용전이·tenant + external 관측·closed_at·이행중단 |
-| TRN-CAN-10 | claims.cancel_state | 출고됨 → 취소거부됨 | 판매자가 판매처에서 취소를 거부한 것을 조회로 확인. BR-012 sellerOrder는 거부를 쓰지 않고 판매처 값을 조회로만 확인. 판매처에서 클레임이 거부·종결됨 | 2절 CAS/허용전이·tenant + external 관측·closed_at·이행/송장 보류 재검사 |
+| TRN-CAN-10 | claims.cancel_state | 출고됨 → 취소거부됨 | 판매자가 판매처에서 취소를 거부한 것을 조회로 확인. BR-012 sellerOrder는 거부를 쓰지 않고 판매처 값을 조회로만 확인. 판매처에서 클레임이 거부·종결됨 | 2절 CAS/허용전이·tenant + external 관측·closed_at·이행/송장 보류 재검사·이행중단인 주문은 거부(§29.1) |
 | TRN-CAN-17 | claims.cancel_state | 감지됨 → 고객철회됨 | 판매처에서 고객 철회 감지. 판매처 상태=철회 | 2절 CAS/허용전이·tenant + external_status_raw·observed_at·공급사 회신/전달 사실 |
 | TRN-CAN-18 | claims.cancel_state | 판매처처리가능 → 고객철회됨 | 판매처에서 고객 철회 감지. 판매처 상태=철회 | 2절 CAS/허용전이·tenant + closed_at·assignment 다음 차수, 전송 뒤 재출고 경로는 별도 |
 | TRN-CAN-19 | claims.cancel_state | 출고확인중 → 고객철회됨 | 판매처에서 고객 철회 감지. 판매처 상태=철회 | 2절 CAS/허용전이·tenant + external_status_raw·observed_at·공급사 회신/전달 사실 |
-| TRN-CAN-20 | claims.cancel_state | 감지됨 → 출고확인중 | 판매처에서 이미 취소 완료됐으나 발주는 전송됨(판매처 직접·자동 취소). BR-004 판매처 상태=취소 완료 AND 발주 전송됨 | 2절 CAS/허용전이·tenant + **자체 출고 차수 금지(§24.4)**·external_status_raw·observed_at·공급사 회신/전달 사실 |
+| TRN-CAN-20 | claims.cancel_state | 감지됨 → 출고확인중 | 판매처에서 이미 취소 완료됐으나 발주는 전송됨(판매처 직접·자동 취소). BR-004 판매처 상태=취소 완료 AND 발주 전송됨 | 2절 CAS/허용전이·tenant + **자체 출고 차수 금지(§24.4)**·보내기 전의 주문 금지(§29.1)·external_status_raw·observed_at·공급사 회신/전달 사실 |
 | TRN-CAN-21 | claims.cancel_state | 출고확인중 → 취소완료 | 출고 중지 확인. 판매처 상태가 이미 취소 완료(판매처 쓰기 불필요) | 2절 CAS/허용전이·tenant + external_status_raw·observed_at·공급사 회신/전달 사실 |
-| TRN-CAN-22 | claims.cancel_state | 출고됨 → 출고후취소확인 | 반송·회수를 직접 처리했다고 표시. BR-012 판매처 상태가 이미 취소 완료라 거부 불가, 판매자만 표시 | 2절 CAS/허용전이·tenant + 대표의 반송/회수 처리 사실·loss_risk 기록, 판매처 쓰기 없음 |
-| TRN-CAN-23 | claims.cancel_state | 감지됨 → 판매자전달대기 | 이미 발주 전송됨, 공급처 채널이 카톡 엑셀 공유. DEC-030 BR-004 이행 축을 출고중지요청으로. 요청 문구에는 수취인 정보 없음(BR-009) | 2절 CAS/허용전이·tenant + **자체 출고 차수 금지(§24.4)**·PII 없는 요청 문구·전달대기 exception, 이행 출고중지요청 |
+| TRN-CAN-22 | claims.cancel_state | 출고됨 → 출고후취소확인 | 반송·회수를 직접 처리했다고 표시. BR-012 판매처 상태가 이미 취소 완료라 거부 불가, 판매자만 표시 | 2절 CAS/허용전이·tenant + 대표의 반송/회수 처리 사실·loss_risk 기록, 판매처 쓰기 없음·이행이 끝나 있어야 함(§29.3) |
+| TRN-CAN-23 | claims.cancel_state | 감지됨 → 판매자전달대기 | 이미 발주 전송됨, 공급처 채널이 카톡 엑셀 공유. DEC-030 BR-004 이행 축을 출고중지요청으로. 요청 문구에는 수취인 정보 없음(BR-009) | 2절 CAS/허용전이·tenant + **자체 출고 차수 금지(§24.4)**·보내기 전의 주문 금지(§29.1)·PII 없는 요청 문구·전달대기 exception, 이행 출고중지요청 |
 | TRN-CAN-24 | claims.cancel_state | 판매자전달대기 → 출고확인중 | 공유 창으로 보낸 뒤 “보냈어요”. DEC-030 보낸 방은 시스템이 알 수 없어 판매자 표시로 기록 | 2절 CAS/허용전이·tenant + seller 표시 actor/시각·delivery_attempt, 방 자동 관측 없음 |
 | TRN-CAN-25 | claims.cancel_state | 출고확인중 → 판매처처리가능 | 공급처가 카톡으로 “중지함” 답 — 판매자가 기록. DEC-030 카톡 엑셀 공유 공급처. 공급처 답은 카톡으로 와 판매자만 볼 수 있음 | 2절 CAS/허용전이·tenant + supplier_replies.source=seller_recorded·표시 주체 |
 | TRN-CAN-26 | claims.cancel_state | 출고확인중 → 출고됨 | 공급처가 카톡으로 “이미 출고” 답 — 판매자가 기록하고 송장 입력. DEC-030 송장 입력 필수 | 2절 CAS/허용전이·tenant + seller_recorded reply·shipment 필수·이행 송장수령 |
@@ -543,6 +547,12 @@ draft.6의 보존 추가 저장 요구(아래 DB-INVARIANT-19~21)는 **후속 mi
 | TRN-CAN-35 | claims.cancel_state | 판매자전달대기 → 취소거부됨 | 미가입 공급처에 전했다고 표시하기 전 판매처의 거부 확정을 조회로 확인 | 2절 CAS/허용전이·tenant + 이행은 TRN-ORD-30 |
 | TRN-CAN-36 | claims.cancel_state | 판매자확인필요 → 취소거부됨 | 판매자나 공급처가 답하기 전 판매처의 거부 확정을 조회로 확인 | 2절 CAS/허용전이·tenant + 이행은 TRN-ORD-30, 자체 출고는 TRN-ORD-38 |
 | TRN-CAN-37 | claims.cancel_state | 판매자전달대기 → 고객철회됨 | 미가입 공급처에 전했다고 표시하기 전 고객 철회 감지 | 2절 CAS/허용전이·tenant + 이행은 TRN-ORD-30 |
+| TRN-CAN-38 | claims.cancel_state | 출고됨 → 고객철회됨 | 송장을 받은 뒤 고객이 취소를 철회 | 2절 CAS/허용전이·tenant + §29.1의 검사 |
+| TRN-CAN-39 | claims.cancel_state | 감지됨 → 판매처처리가능 | 공급사가 품절로 답한 주문에 취소 요청이 감지됨 | 2절 CAS/허용전이·tenant + §29.1의 검사 |
+| TRN-CAN-40 | claims.cancel_state | 감지됨 → 취소완료 | 공급사가 품절로 답한 주문의 취소 완료를 확인 | 2절 CAS/허용전이·tenant + §29.1의 검사 |
+| TRN-CAN-42 | claims.cancel_state | 감지됨 → 출고됨 | 송장을 받은 주문에 취소 요청이나 취소 완료가 감지됨 | 2절 CAS/허용전이·tenant + §29.1의 검사 |
+| TRN-CAN-43 | claims.cancel_state | 감지됨 → 취소완료 | 이행중단으로 끝난 주문에 새 취소가 취소 완료로 읽힘 | 2절 CAS/허용전이·tenant + §29.1의 검사 |
+| TRN-CAN-44 | claims.cancel_state | 감지됨 → 감지됨 | 이행중단으로 끝난 주문에 새 취소가 취소 완료가 아닌 값으로 읽힘 | 2절 CAS/허용전이·tenant + §29.1의 검사 |
 
 미가입 공급처에 전할 파일을 받은 뒤 감지된 취소(TRN-CAN-31)는 사건으로 저장하지 않는다. 판매자가 답하기 전에는 고객 철회(TRN-CAN-17)와 판매처 거부 확정(TRN-CAN-32) 말고는 `감지됨`에서 나가지 못한다. 답에 따른 TRN-CAN-01·02·23의 순서와 TRN-CAN-24의 전달함 기록은 §23이 원본이다.
 
@@ -3834,13 +3844,13 @@ A는 발주한 판매자, B는 공급하는 판매자(거래 상대)다. 지금 
 
 | 이것을 저장할 때 | 함께 저장하거나 확인할 것 | 빠뜨리면 |
 | --- | --- | --- |
-| `이미출고`(TRN-CAN-05·08), 판매처가 취소를 완료함 | TRN-ORD-31. 취소 완료를 수집하는 쪽도 이행이 `송장수령`이고 클레임이 `출고됨`이면 넣음 | 취소된 주문의 송장이 판매처에 반영될 수 있음 |
+| `이미출고`(TRN-CAN-05·08), 판매처가 취소를 완료함 | TRN-ORD-31. 취소 완료를 수집하는 쪽도 이행이 `송장수령`이고 클레임이 `출고됨`이면 넣음 | 취소 완료를 확인했고 `출고됨`이면 DB가 23514로 거부(§29.3). 확인을 적지 않으면 취소된 주문의 송장이 판매처에 반영될 수 있음 |
 | 늦은 `중지함`(TRN-CAN-29) | TRN-ORD-28 | DB가 `23514`로 거부(CAN-21도 같음) |
 | 재발송 줄의 품절 | TRN-ORD-16·17과 TRN-RET-08 둘 다 | 교환 클레임이나 재발송 이행이 멈춘 채 남음 |
 | 재발송 줄의 `can_ship` | TRN-ORD-40과 TRN-RET-22 둘 다 | 교환 불가 할 일이 남음 |
 | 교환이 TRN-RET-05·09·25로 끝나고 재발송 이행이 `공급사불가` | TRN-ORD-42. `공급사불가`면 지금의 품절 뒤에 대체 공급처를 정하지 않은 것이다. TRN-ORD-18의 이력이 있어도 거부하지 않는다 | 재발송 건이 열린 채 남고 가린 뒤에도 끝나지 않음 |
-| 정상 교환의 끝(TRN-RET-07), 우리가 만든 재발송 이행(`kind='replacement'`)이 있음 | TRN-ORD-45(`송장수령` → `발송처리완료`). `closed_at`, `dispatched_confirmed_at`, 두 사건의 `occurred_at`이 같다. 판매처가 새로 만든 재발송 주문은 TRN-ORD-24로 끝나므로 넣지 않는다 | T277-171의 검사가 거부. 없으면 재발송 주소의 30일이 시작되지 않음 |
-| TRN-CAN-38 | 이행이 `이행중단`이 아닌지 확인 | 이미 취소된 주문의 클레임이 철회로 적힘 |
+| 정상 교환의 끝(TRN-RET-07), 우리가 만든 재발송 이행(`kind='replacement'`)이 있음 | TRN-ORD-45(`송장수령` → `발송처리완료`). `closed_at`, `dispatched_confirmed_at`, 두 사건의 `occurred_at`이 같다. 판매처가 새로 만든 재발송 주문은 TRN-ORD-24로 끝나므로 넣지 않는다 | T277-253의 검사가 거부. 없으면 재발송 주소의 30일이 시작되지 않음 |
+| TRN-CAN-38 | 이행이 `이행중단`이 아닌지 확인 | T277-171부터 DB가 23514로 거부(§29.3) |
 
 **누가 지키나**
 
@@ -4264,7 +4274,7 @@ READ COMMITTED에서 진 쪽은 잠금을 얻은 뒤 상태를 **다시 읽는�
 
 #### 19.29.9 만드는 작업과 시험
 
-아래는 모두 아직 하지 않은 일이다. migration은 T277-163(끝남) → T277-159(끝남) → T277-157(migration 있음) → T277-171 → T277-144 → T277-155 순서를 권한다. T277-171이 만드는 전이(TRN-ORD-42·45, CAN-38~40, RET-21)가 회신 함수보다 먼저 있어야 T277-155가 짝을 함께 시험한다. T277-170은 교환 재발송 건을 만드는 첫 서버 코드 전이면 된다. T277-200은 T277-155보다 먼저다.
+아래는 모두 아직 하지 않은 일이다. migration은 T277-163(끝남) → T277-159(끝남) → T277-157(migration 있음) → T277-171(취소, 끝남) → T277-253(회수·교환) → T277-144 → T277-155 순서를 권한다. T277-171과 T277-253이 만드는 전이(CAN-38~40과 TRN-ORD-42·45, RET-21)가 회신 함수보다 먼저 있어야 T277-155가 짝을 함께 시험한다. T277-170은 교환 재발송 건을 만드는 첫 서버 코드 전이면 된다. T277-200은 T277-155보다 먼저다.
 
 **만드는 곳.** 항목마다 한 작업이다. 받은 발주 줄(`trade_inbound_lines`)을 읽는 함수는 T277-155, 읽지 않는 것은 T277-144다.
 
@@ -4288,9 +4298,9 @@ READ COMMITTED에서 진 쪽은 잠금을 얻은 뒤 상태를 **다시 읽는�
 | `so_trade_recipient`, `so_trade_shipments`, `so_trade_file_open`. `so_trade_recipient`의 재발송 줄 갈래는 T277-170이 만들고, T277-155가 먼저면 재발송 줄은 "아직 받지 못함"을 돌려준다 | T277-155 |
 | 발주서의 셈(회신과 취소가 부름), TRN-PO-37·40, 같은 차수의 두 번째 확인. `so_batch_facts`와 `so_read_deadline_event`를 바꿈(§23.12) | T277-157 |
 | 취소의 거부·철회 TRN-CAN-32~37 | T277-157 |
-| TRN-CAN-38·39·40·42, TRN-ORD-42·43·44, TRN-RET-21·23·24·25 | T277-171 |
-| TRN-ORD-45와 TRN-RET-07의 짝, 재발송 건의 TRN-ORD-05·06과 "클레임 확인 필요"(§19.29.7), 재발송 건의 TRN-ORD-20 거부, TRN-RET-09의 돌려보내기 할 일 | T277-171 |
-| TRN-ORD-19를 취소와 함께 끝날 때로 넓힘, TRN-ORD-18의 열린 취소 요청 거부, `so_stop_collection_basis`의 새 갈래(§26.3) | T277-171 |
+| TRN-CAN-38·39·40·42, TRN-ORD-42·43·44, TRN-RET-21·23·24·25 | TRN-CAN-38·39·40·42와 TRN-ORD-43·44는 T277-171(끝남, §29). 나머지는 T277-253 |
+| TRN-ORD-45와 TRN-RET-07의 짝, 재발송 건의 TRN-ORD-05·06과 "클레임 확인 필요"(§19.29.7), 재발송 건의 TRN-ORD-20 거부, TRN-RET-09의 돌려보내기 할 일 | T277-253 |
+| TRN-ORD-19를 취소와 함께 끝날 때로 넓힘, TRN-ORD-18의 열린 취소 요청 거부, `so_stop_collection_basis`의 새 갈래(§26.3) | T277-171(끝남, §29). 교환의 갈래(TRN-ORD-42)는 T277-253 |
 | 재발송 건의 받는 사람 정보와 그 기한, 가림, 재발송 파일의 기한(§19.29.11) | T277-170 |
 | 재발송 건의 출고 차감(§19.17) | T277-126 |
 | 재발송 건의 송금 후보(§19.27.5 ⓓ) | T277-115 |
@@ -4308,15 +4318,15 @@ READ COMMITTED에서 진 쪽은 잠금을 얻은 뒤 상태를 **다시 읽는�
 | 4a. **이미 출고와 취소 완료:** 송장, ORD-15, CAN-05, ORD-31이 한 transaction에 저장. 판매처 반영 작업 0건, 긴급 예외와 손실 위험 기록 있음. 취소 완료 수집과 순서를 바꿔도 끝이 같음 | T277-155 |
 | 4b. **늦은 답:** 판매처가 취소를 완료한 뒤의 늦은 `이미출고`(CAN-08)에 ORD-31, 늦은 `중지함`(CAN-29)에 ORD-28이 함께 저장. 함수에서 하나를 뺀 변이는 시험이 실패. A가 먼저 답했으면 거부 | T277-155 |
 | 4c. **자기 답만 고침:** A가 직접 답한 TRN-CAN-07, 같은 상품주문의 앞 취소에 남긴 `중지함`, 다른 연결의 `중지함`, 판매처 취소 완료 뒤는 모두 거부 | T277-155 |
-| 4d. **TRN-CAN-38**은 이행이 `이행중단`이면 거부 | T277-171 |
+| 4d. **TRN-CAN-38**은 이행이 `이행중단`이면 거부 | T277-171(끝남, `verify-cancel-close.ts` CC03·CC04) |
 | 5a. **재발송 줄 품절:** ORD-16·17과 RET-08이 함께 저장되고 할 일이 1건. 하나를 뺀 변이는 실패. 재발송을 대체 공급처가 맡아도 `replacement_claim_id`로 클레임을 찾음 | T277-155 |
 | 5b. **보낼 수 있어요:** ORD-40(재발송 줄이면 RET-22도). 열린 취소 클레임, 끝난 줄, 교환 처리 완료면 거부. 반품·교환 클레임은 막지 않음 | T277-155 |
-| 5c. **교환이 끝날 때:** 재발송 이행이 `공급사불가`면 RET-05·09·25에 ORD-42가 함께 저장되고 시각 근거를 받음. 다른 클레임, 다른 transaction, 다른 시각이면 거부 | T277-171 |
-| 5d. **할 일:** 품절 → 취소 감지 → 철회·거부 → 품절로 돌아오는 동안 열린 할 일이 늘 1건 | T277-171. 회신이 여닫는 것은 T277-155 |
-| 5e. **대체 공급처도 품절인 뒤의 거부(SCN-RET-16):** TRN-ORD-18의 이력이 있는 재발송 이행이 다시 `공급사불가`가 된 뒤 TRN-RET-09로 끝나면 TRN-ORD-42가 함께 저장됨 | T277-171 |
-| 5f. **정상 교환의 끝:** 우리가 만든 재발송 이행이 있는데 TRN-RET-07만 있으면 거부, TRN-ORD-45만 있어도 거부, 우리가 만들지 않은 이행의 TRN-ORD-45 거부, 재발송 건의 TRN-ORD-20 거부 | T277-171 |
-| 5g. **교환 승인 뒤 다른 결과:** §19.29.7의 네 경우마다 클레임이 `재발송대기` 그대로이고 할 일 1건. `발주대기`인 재발송 건만 멈추고 이미 보낸 건은 그대로. 교환 승인으로 돌아온 때만 TRN-ORD-06이 통과. 교환 클레임이 열린 것만으로는 보류하지 않음 | T277-171 |
-| 5h. **재발송의 출고 차감:** TRN-ORD-45를 두 번 처리해도 차감 1줄 | 자기 재고는 T277-126과 T277-171 가운데 뒤에 하는 쪽, 받은 발주는 T277-155 |
+| 5c. **교환이 끝날 때:** 재발송 이행이 `공급사불가`면 RET-05·09·25에 ORD-42가 함께 저장되고 시각 근거를 받음. 다른 클레임, 다른 transaction, 다른 시각이면 거부 | T277-253 |
+| 5d. **할 일:** 품절 → 취소 감지 → 철회·거부 → 품절로 돌아오는 동안 열린 할 일이 늘 1건 | T277-171(끝남, CC05b). 회신이 여닫는 것은 T277-155 |
+| 5e. **대체 공급처도 품절인 뒤의 거부(SCN-RET-16):** TRN-ORD-18의 이력이 있는 재발송 이행이 다시 `공급사불가`가 된 뒤 TRN-RET-09로 끝나면 TRN-ORD-42가 함께 저장됨 | T277-253 |
+| 5f. **정상 교환의 끝:** 우리가 만든 재발송 이행이 있는데 TRN-RET-07만 있으면 거부, TRN-ORD-45만 있어도 거부, 우리가 만들지 않은 이행의 TRN-ORD-45 거부, 재발송 건의 TRN-ORD-20 거부 | T277-253 |
+| 5g. **교환 승인 뒤 다른 결과:** §19.29.7의 네 경우마다 클레임이 `재발송대기` 그대로이고 할 일 1건. `발주대기`인 재발송 건만 멈추고 이미 보낸 건은 그대로. 교환 승인으로 돌아온 때만 TRN-ORD-06이 통과. 교환 클레임이 열린 것만으로는 보류하지 않음 | T277-253 |
+| 5h. **재발송의 출고 차감:** TRN-ORD-45를 두 번 처리해도 차감 1줄 | 자기 재고는 T277-126과 T277-253 가운데 뒤에 하는 쪽, 받은 발주는 T277-155 |
 | 6. **대체 공급처 뒤의 옛 공급처:** 품절, 송장, 발주 확인, 보낼 수 있어요가 모두 거부되고 새 이행의 상태와 판이 그대로. 응답에 새 공급처 쪽 상태와 판이 없음. 재발송이 다른 공급처로 간 뒤 원 공급처의 클레임 회신과 사진도 같음 | T277-155 |
 | 7a. **발주서의 셈:** §19.29.1의 여섯 칸을 회신 종류마다. 셈 자체는 T277-157이 직접 값으로, 여기서는 회신으로 같은 결과인지. 확인했다가 품절로 바뀐 줄은 확인으로 세지 않음 | T277-155(셈 자체는 T277-157) |
 | 7b. **취소가 섞인 셈:** 한 줄은 송장 뒤 취소 완료이고 나머지가 품절이면 확인완료. 한 줄은 중지함 뒤 취소 완료이고 나머지가 품절이면 `전달됨` 그대로(무응답이었으면 TRN-PO-37). 마지막으로 기다리던 줄이 취소 감지로 빠지면 `system`의 TRN-PO-11·13 | T277-157, 회신으로 하는 것은 T277-155 |
@@ -5732,7 +5742,7 @@ R237의 다섯은 모두 답이 왔다.
 
 중지 요청을 이미 전한 뒤에 철회나 거부가 오면 "다시 보내 달라고 알리기" 할 일을 만든다. 저장은 T277-168이다. 받은 파일의 주문에 온 반품·교환은 R243이 정했다(§23.5).
 
-**남은 것:** "아직 안 전했어요" 뒤에 상품 연결을 풀거나 바꿔 빠진 주문의 새 판이다. 기획은 정했고 전이의 저장이 없다. 지금은 새 판을 거부한다(§23.6). `manual`로 확정한 차수를 연결로 다시 보낼 때의 값은 §23.8에 있다. 받은 파일에 든 재발송 건의 교환이 승인 뒤 다른 결과가 된 때(§19.29.7)는 T277-171이 맡는다.
+**남은 것:** "아직 안 전했어요" 뒤에 상품 연결을 풀거나 바꿔 빠진 주문의 새 판이다. 기획은 정했고 전이의 저장이 없다. 지금은 새 판을 거부한다(§23.6). `manual`로 확정한 차수를 연결로 다시 보낼 때의 값은 §23.8에 있다. 받은 파일에 든 재발송 건의 교환이 승인 뒤 다른 결과가 된 때(§19.29.7)는 T277-253이 맡는다.
 
 ### 23.12 구현과 시험 (T277-157)
 
@@ -5961,10 +5971,10 @@ WHERE d.seller_id = :seller AND d.snapshot_id = :snapshot
 
 | 경로 | 지금 | 맡는 곳 |
 | --- | --- | --- |
-| 송장을 넣은 뒤 들어온 자체 출고 주문의 취소(발송처리완료로 끝난 주문 포함) | 갈 전이가 없어 `감지됨`에 머문다. TRN-CAN-28은 송장 전만이다 | T277-171의 TRN-CAN-42 |
-| 이행중단으로 끝난 자체 출고 주문(수취인가림 포함)에 새로 온 취소 | 갈 전이가 없어 `감지됨`에 머문다. 기획이 정했다(R293): 판매처에서 취소 완료면 `취소완료`로 닫고(TRN-CAN-43), 아니면 `감지됨`에 둔 채 "클레임 확인 필요"를 만든다(TRN-CAN-44) | T277-171의 TRN-CAN-43·44 |
+| 송장을 넣은 뒤 들어온 자체 출고 주문의 취소(발송처리완료로 끝난 주문 포함) | TRN-CAN-42로 간다. TRN-CAN-28은 송장 전만이다 | T277-171(끝남, §29.1) |
+| 이행중단으로 끝난 자체 출고 주문(수취인가림 포함)에 새로 온 취소 | 기획이 정했다(R293): 판매처에서 취소 완료면 `취소완료`로 닫고(TRN-CAN-43), 아니면 `감지됨`에 둔 채 "클레임 확인 필요"를 만든다(TRN-CAN-44) | T277-171의 TRN-CAN-43·44(끝남, §29.6) |
 | 배정이 없는 이행을 TRN-ORD-08로 보낸 뒤 그 주문의 줄만 `self` 차수에 넣음 | 저장된다. `발주전송됨`인 주문에 `self` 줄이 남지만 배정이 거부되어 출고할 목록에는 오르지 못한다 | 막지 않는다. 막으려면 TRN-ORD-08에 배정을 요구해야 해서 외부 차수의 판정이 바뀐다 |
-| 외부 차수에서 발주 전송 전의 TRN-CAN-03·20·23 | 저장된다. BR-004는 보낸 주문에만 쓰라고 하지만 DB는 이행이 `발주전송됨`을 지났는지 확인하지 않는다. 그 뒤 답이 와 `판매자확인필요`가 되면(TRN-CAN-06·27) `self`로 배정되어 출고할 목록까지 오른다. 보낸 주문은 이행이 `발주전송됨` 이후라 배정이 거부된다 | T277-171 |
+| 외부 차수에서 발주 전송 전의 TRN-CAN-03·20·23 | 거부된다(§29.1). 보내는 중(`전송중`)인 차수는 아직 저장된다(§29.13). 그 뒤 답이 와 `판매자확인필요`가 되면(TRN-CAN-06·27) `self`로 배정되어 출고할 목록까지 오른다. 보낸 주문은 이행이 `발주전송됨` 이후라 배정이 거부된다 | T277-171(끝남). 보내는 중은 T277-256이 막는다(R379의 답, BR-005·TRN-CAN-46, §29.13) |
 
 T277-176이 외부 차수의 확정 없는 전송중과 확정한 차수의 줄 옮기기를 막아 위 표에서 뺐다(§24.11). `so_self_list_guard`와 `so_self_assignment_guard`는 이름과 달리 그 규칙을 모든 차수에서 본다.
 
@@ -6788,13 +6798,13 @@ TRN-CAN-22는 `closed_at`을 적으면 23514였고, 적지 않으면 저장되�
 
 `terminal_time_source='collection_confirmation'`인 이행중단은 `so_stop_collection_basis`가 참일 때만 저장된다. 아니면 23514 "취소 완료를 확인한 수집 시각 근거 필요"다. 출처가 `channel`인 저장은 이 함수를 거치지 않는다.
 
-1. 전이가 TRN-ORD-07·19·28·31·34 가운데 하나다. **목록에 없는 전이는 거부한다.**
+1. 전이가 TRN-ORD-07·19·28·31·34·43·44 가운데 하나다. **목록에 없는 전이는 거부한다.**
 2. 같은 판매자, 같은 상품주문의 `cancel_confirmed_at`이 있으면 사건의 `occurred_at`이 그 값과 같고, 그 값이 `external_observed_at`보다 늦지 않다.
-3. `cancel_confirmed_at`이 NULL이면 직전 판의 식 그대로다: 같은 transaction에 같은 상품주문의 TRN-CAN-01이 있고 `claims.observed_at`이 `occurred_at`과 같다.
+3. `cancel_confirmed_at`이 NULL이면 거부한다. T277-163이 남겨 둔, 같은 transaction의 TRN-CAN-01과 클레임을 처음 본 시각으로 받던 경로는 T277-171이 없앴다.
 
 `external_observed_at`은 그 상품주문을 마지막으로 읽은 시각이다. 그보다 늦은 확인 시각은 수집한 시각이 아니라 회신 시각이나 서버의 지금 시각이다.
 
-| 시각 | `cancel_confirmed_at`이 있을 때의 결과 |
+| 시각 | 결과 |
 | --- | --- |
 | 취소 완료를 확인한 수집의 시각(확인과 이행중단이 다른 transaction이어도, 클레임이 없어도) | 저장 |
 | 상대가 회신한 시각, 서버의 지금 시각, 취소 요청을 처음 본 시각 | 거부 |
@@ -6802,17 +6812,12 @@ TRN-CAN-22는 `closed_at`을 적으면 23514였고, 적지 않으면 저장되�
 | 같은 판매자의 다른 주문이나 다른 판매자의 주문이 확인한 시각 | 거부 |
 | 회신을 저장하며 확인 시각을 회신 시각으로 적은 것, 클레임만 읽고 `external_observed_at`을 갱신하지 않은 것 | 거부 |
 
-**`cancel_confirmed_at`이 NULL일 때는 위 표가 아니라 3번을 따른다.** 같은 transaction에 TRN-CAN-01이 없으면 어떤 시각이든 거부한다. TRN-CAN-01이 있으면 `claims.observed_at`과 같은지만 본다. 그래서 틀린 시각이 저장되고 맞는 시각이 거부될 수 있다.
-
-- 예: 클레임을 T1에 `감지됨`으로 저장하고, T3에 취소 완료를 확인하면서 `external_observed_at`만 T3로 적고 `cancel_confirmed_at`을 적지 않는다. 이행중단과 클레임 종결을 T1로 적으면 저장되고 가림 기한이 T1+30일로 일찍 잡힌다. 맞는 값인 T3는 23514다.
-- 직전 판과 같은 동작이다. T277-171에서 이 NULL 경로를 없앤다. 그 전에는 서버가 §26.4의 첫 줄을 지켜야 막힌다.
-
-**뒤에 전이를 더할 때.** 이 함수 한곳만 고친다. T277-171이 한다. 그 전에는 전이 표가 아래의 새 전이를 거부한다.
+**뒤에 전이를 더할 때.** 이 함수 한곳만 고친다. 아래 가운데 첫 두 줄은 T277-171이 했고 TRN-ORD-42는 T277-253이 한다.
 
 | 전이 | 근거 | 고칠 것 |
 | --- | --- | --- |
 | TRN-ORD-19가 TRN-CAN-09나 TRN-CAN-40과 함께 끝남 | 취소 완료를 확인한 수집. 1·2번 그대로 | 없음. TRN-CAN-40은 TRN-ORD-19와 **한 transaction**이다(빠지면 "취소완료 원 사건" 검사가 commit을 거부) |
-| TRN-ORD-43·44(반영확인필요·송장오류 → 이행중단) | 07·31과 같은 취소 완료 확인 | TRN-CAN-42와 함께 전이 표에 더하는 판에서 1번 목록에 이름을 넣음 |
+| TRN-ORD-43·44(반영확인필요·송장오류 → 이행중단) | 07·31과 같은 취소 완료 확인 | 1번 목록에 이름을 넣음(끝남) |
 | TRN-ORD-42(교환이 끝나 재발송하지 않음) | 취소가 아니라 교환의 종결 | 아래 갈래를 따로 둠. 1번 목록에 이름만 넣지 않음 |
 
 TRN-ORD-42의 갈래는 다음이 모두 참일 때만 받는다. 함수의 인자는 바꾸지 않는다.
@@ -6834,7 +6839,7 @@ DB는 외부 시각의 진위를 모른다. 두 열을 함께 틀리게 적으�
 - 일부 수량만 취소됐으면 적지 않는다.
 - 회신을 저장하는 transaction은 `cancel_confirmed_at`을 적지 않고 저장된 값을 읽는다.
 - 판매처가 완료 시각을 주면 그 시각과 `channel`을 쓴다. 주지 않을 때만 수집 시각을 쓴다.
-- "이미 출고"가 먼저 저장된 주문의 취소 완료를 수집하면 같은 transaction에 TRN-ORD-31을 넣는다. 빠뜨려도 DB는 막지 않는다(§19.29.1).
+- "이미 출고"가 먼저 저장된 주문의 취소 완료를 수집하면 같은 transaction에 TRN-ORD-31을 넣는다. 빠뜨리면 DB가 거부한다(§29.3).
 - 클레임을 종결 상태로 옮길 때 `closed_at`을 그 사건의 `occurred_at`과 같게 적는다.
 
 ### 26.5 이미 저장된 닫지 못한 클레임
@@ -6883,7 +6888,7 @@ migration을 서버보다 먼저 적용한다. `order_items`, `state_events`, `c
 **남은 것**
 
 - 서버 구현은 이 판에 없다. §26.4는 시험하지 않았다.
-- 기획의 취소·주문·반품 전이 가운데 TRN-CAN-31~42, TRN-ORD-40~44, TRN-RET-20~25는 `so_transition_rules`에 없다. 여기서 만들지 않았다. TRN-ORD-35·36은 T277-206이 더했다.
+- 기획의 취소·주문·반품 전이 가운데 TRN-CAN-31~42, TRN-ORD-40~44, TRN-RET-20~25는 이 판의 `so_transition_rules`에 없었다. TRN-CAN-38~40·42와 TRN-ORD-43·44는 T277-171이 더했다(§29). TRN-ORD-35·36은 T277-206이 더했다.
 - 토스쇼핑이 취소 완료 시각을 늘 주는지 확인하지 못했다.
 
 ## 27. 공급처 발주 시각과 쉬는 날 (T277-178, BR-025)
@@ -8058,3 +8063,223 @@ WHERE v.seller_id = p.seller_id AND v.period_end_at = p.until AND v.sent_day_cou
 둘째 줄에서 어느 올리기가 반영됐는지를 남길 자리는 있다. 다시 쓰기 직전의 조회는 `job_target_observations`의 `stage='preflight'`, `result='applied'`로, 실제로 쓴 시도는 `job_write_permits`의 행(시도마다 하나)으로 남길 수 있다. 직전 조회가 `applied`이고 그 시도의 쓰기 허가가 없으면 앞의 올리기가 반영된 것이다. 이 두 표에 쓰는 코드는 아직 없고, `applied`면 허가를 내주지 않는 규칙을 DB가 강제하지는 않는다. 허가까지 받아 다시 썼으면 어느 쪽이 반영됐는지 이 기록만으로는 모른다. 어느 쪽이든 판정은 같으므로 세는 문장은 이 표들을 읽지 않는다.
 
 `TRN-PO-31`("이대로 보내기"를 눌렀지만 보내지 않음)처럼 상태가 그대로인 전이는 판매자의 행동으로 치지 않는다. 이 전이는 아직 `so_transition_rules`에 없어, 시험 DB의 전이 표에만 넣고 HV05에서 시험했다. `TRN-PO-41`은 T277-184가 더했다. 판매자의 사건이 있는 차수에서 빠져나와 `owner`의 사건이 없는 새 차수로 나가면 센다는 것은 HV05가, 실제 41로 비운 차수에서 옮긴 주문은 최신 판까지 올린 뒤 HV14가 시험한다.
+
+## 29. 취소가 온 주문을 끝내기와 받는 사람 정보의 기한 (T277-171)
+
+기획 근거는 [SERVICE_SPEC](../SERVICE_SPEC.md)의 BR-004·009·012, TRN-CAN-03·20·22·23·38~40·42~44, TRN-ORD-18·19·31·43·44와 개발 질문의 답 R263·R293·R387이다. R387의 두 가지(교환 재발송의 품절 범위, 발송 뒤 가린 주문의 새 취소)는 main의 TRN-ORD-18·TRN-CAN-42와 SCN-CAN-42·SCN-RET-10에 적혀 있다. 기준 main은 `982e252`, migration은 `20261226010000_cancel_close.sql`이다. 새 표는 없고 `claims.claim_round` 한 열이 는다. 새 함수 여섯 개는 어떤 앱 역할도 직접 실행할 수 없다.
+
+### 29.1 더한 전이와 넓힌 전이
+
+| 전이 | 쓰는 때 | commit 때 보는 것(`so_cancel_fulfillment_guard`) |
+| --- | --- | --- |
+| TRN-CAN-38 출고됨 → 고객철회됨 | 송장을 받은 뒤 고객이 철회 | 원 이행이 이행중단이면 거부. 그 취소는 판매처에서 이미 끝났다. TRN-CAN-10도 같다 |
+| TRN-CAN-39 감지됨 → 판매처처리가능 | 품절로 답한 주문의 취소 요청 | 원 이행이 `공급사불가` |
+| TRN-CAN-40 감지됨 → 취소완료 | 품절로 답한 주문의 취소 완료 | 같은 transaction, 같은 시각의 TRN-ORD-19 |
+| TRN-CAN-42 감지됨 → 출고됨 | 송장을 받은 뒤의 취소 | 원 이행이 `송장수령`·`송장오류`·`송장반영중`·`반영확인필요`·`발송처리완료`이거나, 발송으로 끝난 뒤 가린 것이거나, 같은 transaction에서 TRN-ORD-31·43·44로 끝남 |
+| TRN-CAN-43 감지됨 → 취소완료, TRN-CAN-44 감지됨 그대로 | 이행중단으로 끝난 주문에 새로 읽힌 취소 | 원 이행이 **앞 transaction에서** 이행중단으로 끝남(가린 뒤도 됨). 앞의 취소가 모두 닫힘 |
+| TRN-ORD-43 반영확인필요 → 이행중단, TRN-ORD-44 송장오류 → 이행중단 | 그 상태에서 취소 완료를 확인 | TRN-ORD-31과 같이 `출고됨`인 취소가 있거나, 같은 transaction에서 반송 처리(TRN-CAN-22)까지 끝남 |
+| TRN-ORD-19 공급사불가 → 이행중단 | 취소와 함께 끝날 때도 씀 | 이행중단과 함께 열린 취소가 남지 않음. 클레임 없이 품절 취소만 한 것은 전과 같음 |
+| TRN-ORD-18 공급사불가 → 발주대기 | 대체 공급처 | 열린 취소가 없음. 공급처가 이 이행에 품절로 답한 적이 없음(§29.4). 교환만 열린 재발송 건은 됨 |
+| TRN-CAN-03·20·23 | 공급처에 묻기 | 지금 이행이 보내기 전(`신규`·`매칭필요`·`발주대기`·`발주보류`)이면 거부. 배정된 차수가 이미 나갔을 수 있으면 됨 |
+| TRN-CAN-22 출고됨 → 출고후취소확인 | 반송 처리 표시 | 원 이행이 끝났음(발송 또는 이행중단). 시각이 `출고됨`이 된 때보다 이르지 않음 |
+
+**원 이행**은 `kind='primary'`인 이행이다(`so_original_run`). 판매처의 취소는 원 주문에 오므로 교환 재발송의 상태로 가르지 않는다. 원 이행은 발송으로 끝났고 재발송만 이행중단이면 새 취소는 TRN-CAN-42로 가고 가림 기한이 빈다. 공급처에 묻는 세 전이만 지금 보내는 이행을 본다. DB는 `primary` 이행을 상품주문마다 하나로 막지 않으므로, 여럿이면 살아 있는 것, 마지막에 끝난 것 차례로 고른다.
+
+`수취인가림`의 앞 상태는 `dispatched_confirmed_at`과 `stopped_at`으로 안다. 끝난 이행은 둘 가운데 하나만 있고 그 사건의 시각과 같아야 한다(`so_terminal_integrity`).
+
+`송장반영중`에서는 결과를 기다린다. TRN-CAN-42와 취소 완료의 확인만 저장하고, 결과가 TRN-ORD-25면 TRN-ORD-43으로, TRN-ORD-24면 `발송처리완료` 그대로 둔다.
+
+### 29.2 공급처 종류, 이행 상태, 취소의 조합
+
+자체 출고, 미가입 공급처, 연결된 공급처가 같다. 다른 곳은 공급처에 묻는 줄뿐이다. ○는 저장, 빈칸은 23514다. `verify-cancel-close.ts`의 CC02가 765칸을 모두 저장해 본다.
+
+| 새 취소가 갈 길 | 신규·매칭필요·발주대기·발주보류 | 발주전송됨·공급사확인·출고중지요청·출고중지됨 | 공급사불가 | 송장수령·송장오류·반영확인필요 | 송장반영중 | 발송처리완료, 발송 뒤 가림 | 이행중단, 중단 뒤 가림 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 감지됨으로 저장 | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
+| TRN-CAN-02·17·32 | ○ | ○ | ○ | ○ | ○ | ○ | |
+| TRN-CAN-03·20·23(자체 출고는 모두 거부) | | ○ | ○ | ○ | ○ | ○ | |
+| TRN-CAN-39, TRN-CAN-40과 TRN-ORD-19 | | | ○ | | | | |
+| TRN-CAN-42, 이어서 10·38 | | | | ○ | ○ | ○ | |
+| TRN-CAN-42와 취소 완료 확인만(이행은 그대로) | | | | | ○ | ○ | |
+| TRN-CAN-42와 취소 완료 확인, TRN-ORD-31·44·43 | | | | ○ | | | |
+| TRN-CAN-42, 이어서 22 | | | | 이행중단 뒤 | 결과 뒤 | ○ | |
+| TRN-CAN-43·44 | | | | | | | ○ |
+
+표의 ○는 DB가 막지 않는다는 뜻이다. 예를 들어 송장을 받은 주문의 TRN-CAN-03은 저장되지만 서버는 TRN-CAN-42로 보낸다(§29.10).
+
+### 29.3 짝과 순서
+
+| 이것만 저장하면 | 결과(23514) |
+| --- | --- |
+| TRN-ORD-31·43·44만 | "송장을 받은 주문의 이행중단에는 출고됨인 취소가 필요" |
+| 취소 완료를 확인했고 이행이 `송장수령`·`송장오류`·`반영확인필요`인데 TRN-CAN-42만 | "취소 완료를 확인한 주문은 이행중단과 함께 저장" |
+| TRN-CAN-40만, 또는 TRN-ORD-19와 시각이 다름 | "R51 …" 또는 "품절 주문의 취소 완료는 같은 시각의 TRN-ORD-19와 함께 저장" |
+| 이행중단과 함께 `출고됨`이 아닌 열린 취소가 남음 | "이행중단과 함께 처리하지 않은 취소가 남음" |
+| 이행이 끝나지 않은 TRN-CAN-22 | "이행이 끝나지 않은 주문은 반송 처리로 닫을 수 없음" |
+
+- **따로 저장해도 되는 것:** 취소 완료를 확인하지 않은 TRN-CAN-42(아직 요청이다), 클레임이 없는 TRN-ORD-19(판매자가 품절 취소만 했다), 이행중단 뒤 TRN-CAN-44가 없는 `감지됨`(§29.6). `송장반영중`에서 TRN-CAN-42와 취소 완료를 저장하고 이행중단을 나중에 저장하는 것.
+- **순서를 바꿔 지나는 길:** 검사는 지연 trigger이고 그때의 행을 읽는다. 어떤 문장이든 `SET CONSTRAINTS … IMMEDIATE`로 당겨 지난 뒤 나머지를 바꾸면, 그 변경의 사건·클레임 INSERT·`cancel_confirmed_at`이 다시 검사한다. 공급처만 다시 바꾸는 길은 사건이 없어서 `so_run_supplier_guard`가 같은 검사를 한 번 더 한다.
+- TRN-CAN-39 뒤에 같은 transaction에서 TRN-CAN-09와 TRN-ORD-19까지 끝내면 거부된다. 처음부터 취소 완료면 TRN-CAN-40을 쓴다.
+
+### 29.4 품절로 답한 공급처
+
+사건에는 공급처가 없다. `so_out_of_stock_suppliers`는 그 이행의 TRN-ORD-16·17마다, **그때 이미 나갔던 차수의 발주 줄 가운데 가장 나중에 만든 것**의 공급처를 답한 쪽으로 본다. 보낸 차수의 줄은 공급처를 바꿀 수 없으므로(`so_freeze_guard`) 뒤에 이행의 공급처를 바꿔도 이력이 남는다. `fulfillment_runs.supplier_id`는 지금 값이라 쓰지 않는다.
+
+| 경우 | 결과 |
+| --- | --- |
+| 판매자가 미가입 공급처 대신 적은 품절 | 품절로 센다. 전이가 같다 |
+| 대체 공급처도 품절 | 둘 다 고를 수 없다 |
+| 품절보다 먼저 만들어 두었지만 보내지 않은 줄, 품절 뒤에 만든 줄 | 답한 줄이 아니다 |
+| 만든 때가 같은 두 줄 | 어느 쪽인지 모르므로 둘 다 센다 |
+| 답한 줄이 없는 품절 | 조용히 지나가지 않는다. "품절로 답한 공급처를 알 수 없어 대체 공급처를 정할 수 없음" |
+| 교환 재발송 | 그 재발송 이행에서 답한 품절만 센다. 원 주문이나 앞 재발송의 품절은 세지 않는다(R387) |
+| "보낼 수 있어요"로 고친 품절(TRN-ORD-40) | 바로 다음 판이 TRN-ORD-40이면 세지 않는다. 그 뒤 다시 품절이면 새 사건이라 센다 |
+
+마지막 줄은 TRN-ORD-40의 행이 아직 없어 돌리지 못했다. **T277-144가 행을 더할 때 두 가지를 시험한다:** 품절 → TRN-ORD-40 → 다른 공급처의 품절 뒤 처음 공급처를 고르면 저장된다. 품절 → TRN-ORD-40 → 같은 공급처의 품절 뒤 그 공급처를 고르면 거부된다.
+
+### 29.5 가림 기한
+
+기한은 **이행이 끝난 때와 취소가 끝난 때 가운데 늦은 때부터 720시간(30일)**이다. 열린 취소가 있으면 NULL이고 가리지 않는다.
+
+| 차례 | 기한 |
+| --- | --- |
+| 발송이나 이행중단이 먼저, 취소가 나중에 끝남 | 취소가 끝난 때 + 30일 |
+| 취소가 먼저 끝나고 이행이 나중 | 이행이 끝난 때 + 30일. 그 전에는 NULL |
+| 같은 때(TRN-CAN-40과 TRN-ORD-19) | 그때 + 30일 |
+| 철회로 끝난 뒤 2회차가 열림 → 닫힘 | NULL → 2회차가 끝난 때 + 30일. 1회차 행은 그대로 |
+| `출고됨`으로 남은 이행중단 | NULL. TRN-CAN-22의 때 + 30일 |
+| 원 이행이 이행중단으로 끝난 뒤 읽힌 새 취소 | 처음 정한 기한 그대로(§29.6) |
+
+**시각의 검사.** 기한을 세는 여섯 상태(`이행중단`, `발송처리완료`, `취소완료`, `취소거부됨`, `고객철회됨`, `출고후취소확인`)의 `occurred_at`은 앞날일 수 없고(`state_events_check1`), `orders.ordered_at`보다 하루 넘게 이를 수 없다. 하루를 두는 것은 판매처의 시각이 초나 날짜까지만 올 수 있어서다. `infinity`와 `-infinity`도 이 둘에 걸린다. 하루 안에서 틀린 시각은 DB가 모른다.
+
+§26.3의 3번 경로(확인 시각을 적지 않고 처음 본 시각으로 끝내기)는 없앴다. `collection_confirmation`은 `cancel_confirmed_at`과 같은 시각만 받는다.
+
+### 29.6 이행중단 뒤에 읽힌 새 취소
+
+`so_cancel_after_stop`이 참인 취소는 기한과 기록 파기에서 뺀다. TRN-CAN-43으로 닫혔거나, 원 이행이 이행중단으로 끝난 주문의 `감지됨`이다. TRN-CAN-44가 있든 없든 같다. 이행중단과 함께 `감지됨`을 남길 수 없으므로, 이행중단인 주문의 `감지됨`은 모두 그 뒤에 읽힌 것이다.
+
+- 열려 있어도, 닫혀도 `mask_due_at`·`retention_base_at`·`record_purge_due_at`·`retention_basis`가 처음 값 그대로다. 이미 가린 정보도 되살아나지 않는다.
+- 다른 열린 클레임(반품, 교환, `출고됨`인 취소)이 있으면 전과 같이 가리지 않고 파기하지 않는다.
+- 이행중단인 주문에 앞의 취소가 열려 있으면(반송 처리 전) 새 취소를 열지 않는다. "앞의 취소가 열려 있으면 그 기록에 이어야 함"(23514).
+- 발송으로 끝난 뒤 가린 주문의 새 취소는 TRN-CAN-42로 간다. 가린 정보와 5년의 시작은 그대로다. 취소가 열려 있는 동안 5년이 되면 파기하지 않고, 끝난 뒤에 파기한다.
+
+이 판정을 읽는 함수는 넷이다: `so_refresh_order_retention`, `so_recipient_retention_guard`, `so_purge_pii`, `so_purge_record_primitive`. **앞의 둘은 함께 고친다.** 하나만 고치면 가린 뒤 받는 사람을 다시 적는 저장이 23514가 된다.
+
+클레임을 닫는 UPDATE 바로 뒤에는 사건이 아직 없어 기한이 잠시 다르게 보인다. commit의 지연 검사가 다시 센다. 같은 transaction에서 이 값을 읽어 쓰지 않는다.
+
+**확인 필요를 만들지 않은 취소 찾기.** 판매처에서 다시 조회해 TRN-CAN-43으로 닫거나 TRN-CAN-44와 할 일을 저장한다. 저장하기 전까지 대표에게 보이지 않으므로 서버가 수집마다 본다.
+
+<!-- sql:find-unread-cancel -->
+```sql
+SELECT c.seller_id, c.id AS claim_id, c.order_item_id, c.observed_at
+FROM claims c
+WHERE c.cancel_state = '감지됨'
+ AND EXISTS (SELECT 1 FROM fulfillment_runs f WHERE f.seller_id = c.seller_id AND f.order_item_id = c.order_item_id AND f.kind = 'primary' AND f.stopped_at IS NOT NULL)
+ AND NOT EXISTS (SELECT 1 FROM state_events e WHERE e.seller_id = c.seller_id AND e.claim_id = c.id AND e.transition_id = 'TRN-CAN-44')
+ORDER BY c.seller_id, c.id
+```
+
+### 29.7 같은 번호의 다음 취소: 회차
+
+판매처가 철회되거나 거부된 취소와 같은 번호로 다시 알려도 앞의 기록을 고치지 않고 새 줄을 연다. `claims.claim_round`가 가른다. 기본값은 1이고 있던 줄은 모두 1이다. 판매처의 묶음 번호인 `external_claim_group_id`는 쓰지 않는다.
+
+- UNIQUE는 `(seller_id, sales_source_id, external_claim_key, order_item_id, kind, claim_round)`다.
+- 2회차부터는 `kind='cancel'`이고, 바로 앞 회차가 `고객철회됨`이나 `취소거부됨`으로 끝나 있어야 한다. 열려 있거나 `취소완료`·`출고후취소확인`이면 거부한다. 회차를 건너뛸 수 없다. 반품·교환의 회차는 T277-253이 정한다.
+- 판매처, 번호, 종류, 회차는 만든 뒤 바꿀 수 없다. 상품주문은 전부터 바꿀 수 없다.
+
+**잠금.** 회차를 읽는 `ab_claim_round`는 이름이 앞서 먼저 도는 `aa_claim_retention_lock`(`so_retention_parent_lock`)의 상품주문 행 `FOR UPDATE`에 기댄다. 그 trigger를 빼거나 이름을 뒤로 바꾸거나 잠그지 않게 하면, 앞 회차를 닫는 저장을 기다리지 않고 옛 상태를 읽어 정상인 2회차를 거부한다. **앞 회차 줄은 잠그지 않는다.** 닫는 UPDATE는 클레임 줄을 먼저 잡고 상품주문을 기다리므로 서로 기다리게 된다.
+
+| 두 세션 | 상품주문 잠금만(지금) | 앞 회차 줄도 `FOR UPDATE` |
+| --- | --- | --- |
+| 수집이 상품주문을 쥐고 2회차를 넣는데 다른 세션이 1회차를 닫음(클레임부터) | 2회차 23514, 닫기는 저장 | 닫기가 40P01 |
+| 같은 경우, 닫는 쪽도 상품주문부터 | 2회차 23514, 닫기는 저장 | 같음 |
+| 1회차를 닫는 commit이 먼저 | 2회차가 기다렸다가 저장 | 같음 |
+| 동시에 2회차 둘 | 하나만 저장, 둘째 23505 | 같음 |
+
+REPEATABLE READ에서는 뒤의 두 경우의 나중 쪽이 40001이다. 어느 경우에도 2회차가 둘 남거나 앞 회차가 열린 채 2회차가 저장되지 않는다.
+
+### 29.8 이미 있는 자료
+
+migration은 있던 행을 고치지 않고 어긋난 행이 있어도 지나간다. 어긋난 행의 다른 열을 바꾸는 저장도 막지 않는다. 취소를 저장하는 서버가 없어 0건으로 보지만 운영 DB를 본 것은 아니다. **적용하기 전에 아래 조회를 `sellerorder_owner`로 돌린다. 0건이 아니면 적용을 멈추고 오너에게 묻는다.**
+
+<!-- sql:find-cancel-mismatch -->
+```sql
+SELECT x.why, x.seller_id, x.order_item_id FROM (
+ SELECT '이행이 끝나지 않았는데 반송 처리로 닫힘' AS why, c.seller_id, c.order_item_id
+ FROM claims c WHERE c.cancel_state = '출고후취소확인'
+  AND NOT EXISTS (SELECT 1 FROM fulfillment_runs f WHERE f.seller_id = c.seller_id AND f.order_item_id = c.order_item_id AND f.kind = 'primary' AND num_nonnulls(f.dispatched_confirmed_at, f.stopped_at) = 1)
+ UNION ALL
+ SELECT '모두 끝났는데 가림 기한이 없음', r.seller_id, r.order_item_id
+ FROM order_recipients r WHERE r.mask_due_at IS NULL
+  AND EXISTS (SELECT 1 FROM fulfillment_runs f WHERE f.seller_id = r.seller_id AND f.order_item_id = r.order_item_id)
+  AND NOT EXISTS (SELECT 1 FROM fulfillment_runs f WHERE f.seller_id = r.seller_id AND f.order_item_id = r.order_item_id AND num_nonnulls(f.dispatched_confirmed_at, f.stopped_at) = 0)
+  AND NOT EXISTS (SELECT 1 FROM claims c WHERE c.seller_id = r.seller_id AND c.order_item_id = r.order_item_id AND c.closed_at IS NULL)
+ UNION ALL
+ SELECT '확인한 시각 없이 수집 시각으로 끝남', f.seller_id, f.order_item_id
+ FROM fulfillment_runs f JOIN order_items i ON i.seller_id = f.seller_id AND i.id = f.order_item_id
+ JOIN state_events e ON e.seller_id = f.seller_id AND e.fulfillment_id = f.id AND e.to_state = '이행중단'
+ WHERE e.terminal_time_source = 'collection_confirmation' AND i.cancel_confirmed_at IS DISTINCT FROM e.occurred_at
+ UNION ALL
+ SELECT '이행중단인데 감지됨인 취소가 남음', c.seller_id, c.order_item_id
+ FROM claims c WHERE c.cancel_state = '감지됨'
+  AND EXISTS (SELECT 1 FROM fulfillment_runs f WHERE f.seller_id = c.seller_id AND f.order_item_id = c.order_item_id AND f.kind = 'primary' AND f.stopped_at IS NOT NULL)
+ UNION ALL
+ SELECT '주문보다 하루 넘게 일찍 끝남', i.seller_id, i.id
+ FROM order_items i JOIN orders o ON o.seller_id = i.seller_id AND o.id = i.order_id
+ WHERE EXISTS (SELECT 1 FROM fulfillment_runs f WHERE f.seller_id = i.seller_id AND f.order_item_id = i.id AND coalesce(f.dispatched_confirmed_at, f.stopped_at) < o.ordered_at - interval '1 day')
+  OR EXISTS (SELECT 1 FROM claims c WHERE c.seller_id = i.seller_id AND c.order_item_id = i.id AND c.closed_at < o.ordered_at - interval '1 day')
+) x ORDER BY 1, 2, 3
+```
+
+넷째 줄의 행은 이행중단과 함께 남은 것인지 뒤에 읽힌 것인지 가를 수 없다. 이 판을 적용하면 다음 계산부터 기한에서 빠져 이행중단부터 30일이 된다. 셋째 줄은 확인한 시각을 이행중단 뒤에 NULL로 바로잡은 정상 자료도 나온다.
+
+### 29.9 두 세션
+
+클레임, 이행, 확인 시각을 쓰는 저장은 모두 상품주문 행을 먼저 잠그므로 한 상품주문의 저장은 차례로 된다. 새 검사는 새 잠금을 잡지 않는다. 짝 여덟 개를 commit 순서와 격리 수준을 바꿔 54번 돌렸고 40P01은 없었다. **서버가 잠그는 차례는 상품주문 → 클레임·이행이다.** 클레임을 먼저 고친 뒤 상품주문을 고치는 두 세션은 전부터 서로 기다릴 수 있다.
+
+| 짝 | 나중에 commit하는 쪽(READ COMMITTED) |
+| --- | --- |
+| 취소 감지 ↔ TRN-ORD-18 | ORD-18이 나중이면 23514. 감지가 나중이면 둘 다 저장되고 서버가 발주보류(TRN-ORD-05)로 이어 간다 |
+| 취소 감지·TRN-CAN-03 ↔ 송장 받기(TRN-ORD-10) | 둘 다 저장. 감지됨이면 TRN-CAN-42로 이어 간다 |
+| 취소 감지 ↔ TRN-ORD-19 | 이행중단이 나중이면 23514. 감지가 나중이면 이행중단 뒤의 새 취소이고 기한이 그대로다 |
+| TRN-CAN-38 ↔ TRN-ORD-24 | 둘 다 저장. 기한은 늦은 쪽부터 |
+| TRN-CAN-38 ↔ TRN-ORD-31 | 나중 쪽 23514 |
+| 같은 취소를 두 번 읽은 수집 | 한 줄만 남고 나중 쪽 23505 |
+
+REPEATABLE READ에서는 나중 쪽이 모두 40001이다. 클레임을 넣을 때 `so_refresh_order_retention`이 상품주문 행을 실제로 고치므로, 취소가 commit되기 전의 snapshot을 가진 이행중단이 그 취소를 못 보고 지나가지 못한다. **이 UPDATE를 없애는 변경은 이 보장을 깬다.**
+
+### 29.10 서버가 지킬 것
+
+- (T277-218) 판매처의 취소는 번호로 **마지막 회차**를 찾아 잇는다. 앞 회차가 철회나 거부로 끝났을 때만 `claim_round`를 1 올려 새로 넣는다.
+- (T277-218) 2회차가 23514나 40001로 거부되면 그 취소는 아직 저장되지 않은 것이다. 마지막 회차를 다시 읽어 저장하고, 저장하기 전에는 수집 위치를 넘기지 않는다.
+- 송장을 받은 주문의 새 취소에는 TRN-CAN-03·20·23을 쓰지 않고 TRN-CAN-42를 쓴다. 품절이면 TRN-CAN-39·40을 쓴다. DB는 앞의 셋을 막지 않는다.
+- 취소 완료를 확인하면 상품주문의 `cancel_confirmed_at`, TRN-CAN-42, TRN-ORD-31·43·44를 한 transaction에 저장한다. `송장반영중`이면 결과를 저장한 다음에 이행중단을 저장한다.
+- 이행중단으로 끝난 주문의 새 취소는 저장한 뒤 다시 조회해 TRN-CAN-43이나 TRN-CAN-44로 잇는다. 빠진 것은 §29.6의 조회로 찾는다.
+- 이행중단을 저장하기 전에 그 상품주문의 열린 취소를 읽어 함께 끝낸다.
+- 품절과 취소 승인은 종류가 다른 할 일이라 DB가 1건으로 막지 않는다. 한 transaction에서 하나를 닫고 하나를 연다(§19.29.1).
+- TRN-CAN-31은 사건으로 저장하지 않는다. 감지 시각은 `claims.observed_at`에 있고 "묻는 중"은 계산한다.
+
+### 29.11 적용과 되돌리기
+
+적용은 `order_items`, `claims`, `state_events`를 이 차례로 잠근다(`claims`는 읽기도 멈춘다). `lock_timeout`은 5초이고 실패하면 적용된 것 없이 되돌아간다. 새 열의 기본값은 표를 다시 쓰지 않는다. UNIQUE를 다시 만드느라 `claims`를 한 번 읽는다. 앱보다 먼저 적용한다. 지금 서버는 `claim_round`를 몰라도 1회차로 저장한다.
+
+down은 새 전이의 사건이 하나라도 있거나 2회차가 하나라도 있으면 55000으로 거부한다. 없으면 함수 일곱 개의 직전 본문과 직전 UNIQUE로 돌아간다. 이 판의 규칙으로 저장된 다른 자료는 직전 판도 받던 것이라 그대로 둔다. TRN-ORD-19와 함께 끝난 취소는 TRN-CAN-09나 40을 거치므로, 40이 있으면 거부된다. 운영 DB에는 적용하지 않았다.
+
+### 29.12 시험과 잰 것
+
+| 시험 | 보는 것 |
+| --- | --- |
+| `verify-cancel-close.ts` (CC01~05) | 전이 목록, 조합 765칸, 짝, IMMEDIATE로 당긴 길, 품절 이력과 재발송 |
+| `verify-cancel-close-retention.ts` (CC06~11) | 가림 기한과 실제 가리기, 시각, 이행중단 뒤의 새 취소, 5년 파기, 회차 |
+| `verify-cancel-close-concurrency.ts` (CR01~04) | 두 세션, 회차의 잠금 변이 |
+| `verify-cancel-close-upgrade.ts` (CU01~05, `db:verify:migrations`) | 어긋난 자료가 있는 적용, 함수의 권한과 본문, 되돌리기와 거부 |
+
+- **상품 하나의 주문 1,500건을 옮기는 저장**(`node scripts/measure-supplier-switch.ts 1500 5 1500 지금`): `COMMIT` 한 문장의 중앙값 2.85초(2.50~3.88, 5번). 기준은 5초다. 다른 프로그램이 함께 돌던 부하 26~32에서 쟀다. 그 가운데 `so_refresh_order_retention`은 3,000번에 0.56초다. 이 저장에는 취소가 없어 새 trigger `cancel_fulfillment_claim`과 `cancel_fulfillment_confirmed`는 돌지 않는다.
+- **새 조회의 실행 계획**: 상품주문·이행·발주 줄·클레임을 2만 건씩, 사건을 8만 건 쌓고 `auto_explain`으로 함수 안의 문장까지 봤다(TRN-CAN-03·40·43, TRN-ORD-18·19). 새 함수가 읽는 클레임·이행·사건·발주 줄은 모두 색인을 탔다. 통째로 훑은 표는 이 자료에서 몇 줄뿐인 `orders`·`sellers`·`sales_sources`·`sale_options`·`order_recipients`뿐이고, 가장 오래 걸린 문장이 1.3ms다. 새 색인은 회차의 UNIQUE 하나뿐이다.
+
+### 29.13 남은 것
+
+- **보내는 중(`전송중`)인 차수의 TRN-CAN-03·20·23**은 지금 전과 같이 저장된다. 이 판을 쓰는 동안 기획의 답(R379, BR-005·TRN-CAN-46·SCN-CAN-43)이 정해졌다. 보내기를 시작한 뒤에는 취소를 저장만 하고, 보냈으면 TRN-ORD-08 뒤에 TRN-CAN-03·20·23으로, 받지 못한 것이 확실하면 TRN-CAN-01·02로 간다. **DB가 이를 지키게 하는 것은 T277-256이다.** `so_cancel_fulfillment_guard`에서 `so_batch_maybe_sent`를 부르는 한 곳과 CC03의 마지막 시험을 함께 고친다. 그때까지는 서버가 보내는 중에 이 세 전이를 저장하지 않아야 한다.
+- **T277-253:** 회수·교환의 전이, 반품·교환의 회차. TRN-ORD-42를 더할 때 원 이행이 발송으로 끝난 주문의 새 취소가 TRN-CAN-42로 가는지 다시 본다(시험 DB에만 행을 더해 확인했다). 원 이행이 발송으로 끝나고 재발송이 이행중단이면 TRN-CAN-01·09의 `취소완료`가 저장된다. `so_terminal_integrity`가 살아 있는 이행만 보기 때문이고 이 판은 바꾸지 않았다.
+- **T277-144:** TRN-ORD-40과 품절 이력의 시험 둘(§29.4).
+- 서버 구현은 이 판에 없다. §29.10은 시험하지 않았다.
