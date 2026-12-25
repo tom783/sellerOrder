@@ -116,6 +116,14 @@
     [
       "node",
       "scripts/verify-cancel-close-retention.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-send-result.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-send-result-concurrency.ts"
     ]
   ],
   "b": [
@@ -150,14 +158,6 @@
     [
       "node",
       "scripts/verify-cancel-close.ts"
-    ],
-    [
-      "node",
-      "scripts/verify-send-result.ts"
-    ],
-    [
-      "node",
-      "scripts/verify-send-result-concurrency.ts"
     ]
   ],
   "c": [
