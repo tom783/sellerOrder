@@ -1,4 +1,7 @@
-"""묶음 대조가 누락·중복·유령 시험을 차단하는지 확인한다."""
+"""묶음 대조가 누락·중복·유령 시험과 잘못된 묶음을 차단하는지 확인한다."""
+import contextlib
+import io
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -9,34 +12,67 @@ from scripts.ci import db_groups
 
 class DbGroupsTest(unittest.TestCase):
     def setUp(self):
-        self.one = ('node', 'scripts/verify-one.ts')
-        self.two = ('node', 'scripts/verify-two.ts')
-        self.groups = {'a': [list(self.one)], 'b': [list(self.two)]}
-        self.available = {self.one[1], self.two[1]}
+        self.commands = [('node', f'scripts/verify-{name}.ts') for name in ('one', 'two', 'three')]
+        self.groups = {name: [list(command)] for name, command in zip(db_groups.NAMES, self.commands, strict=True)}
+        self.available = {command[1] for command in self.commands}
 
-    def test_missing_duplicate_and_stale(self):
-        db_groups.validate(self.groups, [self.one, self.two], self.available)
-        cases = [
-            ({'a': [list(self.one)], 'b': [list(self.one)]}, [self.one, self.two], self.available),
-            ({'a': [list(self.one)], 'b': [list(self.one), list(self.two)]}, [self.one, self.two], self.available),
-            (self.groups, [self.one], self.available),
-            (self.groups, [self.one, self.two], {self.one[1]}),
-        ]
-        for groups, expected, available in cases:
-            with self.subTest(groups=groups, expected=expected, available=available):
-                with self.assertRaises(ValueError):
-                    db_groups.validate(groups, expected, available)
+    def rejected(self, message, groups=None, expected=None, available=None):
+        with self.assertRaisesRegex(ValueError, message):
+            db_groups.validate(self.groups if groups is None else groups,
+                               self.commands if expected is None else expected,
+                               self.available if available is None else available)
+
+    def test_valid_groups_pass(self):
+        self.assertEqual(db_groups.validate(self.groups, self.commands, self.available), self.commands)
+
+    def test_missing_from_every_group(self):
+        new = ('node', 'scripts/verify-new.ts')
+        self.rejected(r"미등록=\[\('node', 'scripts/verify-new.ts'\)\]", expected=[*self.commands, new],
+                      available={*self.available, new[1]})
+
+    def test_duplicate_between_any_two_groups(self):
+        for source in db_groups.NAMES:
+            for target in db_groups.NAMES:
+                with self.subTest(source=source, target=target):
+                    groups = {**self.groups, target: [*self.groups[target], self.groups[source][0]]}
+                    self.rejected(r"미등록=\[\], 중복=\[\('node'", groups=groups)
+
+    def test_stale_and_absent(self):
+        self.rejected(r"원본에 없음=\[\('node'", expected=self.commands[:2])
+        self.rejected(r"파일 없음=\[\('node'", available={self.commands[0][1], self.commands[1][1]})
+
+    def test_unknown_and_lacking_group_names(self):
+        self.rejected(r"없는 묶음 이름=\['d'\]", groups={**self.groups, 'd': [list(self.commands[0])]})
+        for name in db_groups.NAMES:
+            with self.subTest(name=name):
+                self.rejected(rf"빠진 묶음=\['{name}'\]",
+                              groups={k: v for k, v in self.groups.items() if k != name})
+
+    def test_empty_group(self):
+        for name in db_groups.NAMES:
+            with self.subTest(name=name):
+                self.rejected(rf"빈 묶음=\['{name}'\]", groups={**self.groups, name: []})
+
+    def test_running_unknown_group_fails(self):
+        with patch.object(db_groups, 'check', return_value=self.groups), \
+                patch.object(db_groups.subprocess, 'run') as run, \
+                patch.object(db_groups.sys, 'argv', ['db_groups.py', 'run', 'd']), \
+                contextlib.redirect_stderr(io.StringIO()):  # Actions가 ::error::를 주석으로 읽지 않게 한다
+            self.assertEqual(db_groups.main(), 1)
+            run.assert_not_called()
 
     def test_unregistered_file_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)
             (base / 'scripts').mkdir()
-            (base / 'scripts/verify-one.ts').write_text('')
-            (base / 'scripts/verify-two.ts').write_text('')
+            for command in self.commands:
+                (base / command[1]).write_text('')
             (base / 'scripts/verify-new.ts').write_text('')
-            (base / 'package.json').write_text('{"scripts":{"db:verify":"node scripts/verify-one.ts && node scripts/verify-two.ts", "db:verify:migrations":"node scripts/verify-one.ts", "db:verify:retention:suite":"node scripts/verify-two.ts"}}')
+            (base / 'package.json').write_text(json.dumps({'scripts': {
+                'db:verify': ' && '.join(' '.join(command) for command in self.commands),
+                'db:verify:migrations': 'node scripts/verify-one.ts',
+                'db:verify:retention:suite': 'node scripts/verify-two.ts'}}))
             manifest = base / 'groups.json'
-            import json
             manifest.write_text(json.dumps(self.groups))
             with patch.object(db_groups, 'DB', base), patch.object(db_groups, 'GROUPS', manifest):
                 with self.assertRaisesRegex(ValueError, 'verify-new.ts'):

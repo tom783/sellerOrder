@@ -95,10 +95,6 @@
     ],
     [
       "node",
-      "scripts/verify-home-visits.ts"
-    ],
-    [
-      "node",
       "scripts/verify-manual-handoff.ts"
     ],
     [
@@ -115,39 +111,7 @@
     ],
     [
       "node",
-      "scripts/verify-dispatch-calendar.ts"
-    ],
-    [
-      "node",
-      "scripts/verify-dispatch-slot.ts"
-    ],
-    [
-      "node",
-      "scripts/verify-dispatch-calendar-concurrency.ts"
-    ],
-    [
-      "node",
       "scripts/verify-mutation-propagate.ts"
-    ],
-    [
-      "node",
-      "scripts/verify-supplier-switch.ts"
-    ],
-    [
-      "node",
-      "scripts/verify-supplier-switch-guard.ts"
-    ],
-    [
-      "node",
-      "scripts/verify-supplier-switch-path.ts"
-    ],
-    [
-      "node",
-      "scripts/verify-supplier-switch-concurrency.ts"
-    ],
-    [
-      "node",
-      "scripts/verify-state-event-index.ts"
     ]
   ],
   "b": [
@@ -178,7 +142,9 @@
     [
       "node",
       "scripts/verify-product-list-snapshot.ts"
-    ],
+    ]
+  ],
+  "c": [
     [
       "node",
       "scripts/verify-business-name.ts"
@@ -205,6 +171,10 @@
     ],
     [
       "node",
+      "scripts/verify-home-visits.ts"
+    ],
+    [
+      "node",
       "scripts/verify-dispatch-freeze.ts"
     ],
     [
@@ -222,6 +192,38 @@
     [
       "node",
       "scripts/verify-snapshot-remaining.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-dispatch-calendar.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-dispatch-slot.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-dispatch-calendar-concurrency.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-supplier-switch.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-supplier-switch-guard.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-supplier-switch-path.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-supplier-switch-concurrency.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-state-event-index.ts"
     ]
   ]
 }

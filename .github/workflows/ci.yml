@@ -257,6 +257,65 @@ jobs:
         run: |
           echo '서버·공유 코드 및 DB 검증 입력 변경 없음: PG 컨테이너와 integration 검사 생략.' >> "$GITHUB_STEP_SUMMARY"
 
+  integration-db-c:
+    needs: setup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CI_DEADLINE: ${{ needs.setup.outputs.deadline }}
+      # 격리 검증 PG의 socket·작업 임시 폴더. 보관 하네스는 /tmp/sellerorder-t27726-* socket만 허용한다.
+      # 두 폴더를 같은 경로로 컨테이너에 마운트해 컨테이너 pg_dump/pg_restore(17.12)가 같은 경로를 본다.
+      DB_VERIFY_SOCKET: /tmp/sellerorder-t27726-ci-socket
+      DB_VERIFY_TMP: /tmp/sellerorder-t27726-ci-tmp
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/pnpm
+        if: needs.setup.outputs.server == 'true' || needs.setup.outputs.db_verify == 'true'
+      - name: 격리 검증 PG 준비
+        if: (needs.setup.outputs.server == 'true' || needs.setup.outputs.db_verify == 'true') && hashFiles('packages/db/migrations/*.sql') != ''
+        env:
+          # db:verify는 /tmp Unix socket·TCP 수신 없음·sellerorder_verify* DB만 허용한다.
+          # 네트워크 없는 별도 PG 17.12 컨테이너를 socket 전용으로 띄워 그 조건을 그대로 만족시킨다.
+          PGUSER: sellerorder
+          DB_VERIFY_ISOLATED: '1'
+          DB_VERIFY_DATABASE_URL: postgresql:///sellerorder_verify_ci?host=${{ env.DB_VERIFY_SOCKET }}&sslmode=disable
+        run: |
+          install -d -m 0777 "$DB_VERIFY_SOCKET" "$DB_VERIFY_TMP"
+          docker run -d --name sellerorder-verify-pg --network none \
+            -e POSTGRES_USER=sellerorder -e POSTGRES_PASSWORD=ci-only -e POSTGRES_DB=sellerorder_verify_ci \
+            -v "$DB_VERIFY_SOCKET:/var/run/postgresql" \
+            -v "$DB_VERIFY_SOCKET:$DB_VERIFY_SOCKET" \
+            -v "$DB_VERIFY_TMP:$DB_VERIFY_TMP" \
+            postgres:17.12-alpine -c listen_addresses= >/dev/null
+          for _ in $(seq 1 60); do
+            if docker logs sellerorder-verify-pg 2>&1 | grep -q 'init process complete' \
+              && docker exec sellerorder-verify-pg pg_isready -q -U sellerorder -d sellerorder_verify_ci; then
+              break
+            fi
+            sleep 1
+          done
+          docker exec sellerorder-verify-pg pg_isready -U sellerorder -d sellerorder_verify_ci
+      - name: DB 제약 시험 C
+        if: (needs.setup.outputs.server == 'true' || needs.setup.outputs.db_verify == 'true') && hashFiles('packages/db/migrations/*.sql') != ''
+        env:
+          PGUSER: sellerorder
+          DB_VERIFY_ISOLATED: '1'
+          DB_VERIFY_DATABASE_URL: postgresql:///sellerorder_verify_ci?host=${{ env.DB_VERIFY_SOCKET }}&sslmode=disable
+        run: |
+          DATABASE_URL="$DB_VERIFY_DATABASE_URL" bash scripts/ci/within-budget.sh pnpm --filter @sellerorder/db db:prepare:isolated
+          DATABASE_URL="$DB_VERIFY_DATABASE_URL" bash scripts/ci/within-budget.sh pnpm --filter @sellerorder/db exec \
+            dbmate --migrations-dir ./migrations --no-dump-schema --migration-lock migrate --strict
+          bash scripts/ci/within-budget.sh pnpm --filter @sellerorder/db exec python3 ../../scripts/ci/db_groups.py run c
+      - name: 격리 검증 PG 정리
+        if: always() && (needs.setup.outputs.server == 'true' || needs.setup.outputs.db_verify == 'true')
+        run: docker rm -f sellerorder-verify-pg >/dev/null 2>&1 || true
+      - name: 실행 범위 밖
+        if: needs.setup.outputs.server != 'true' && needs.setup.outputs.db_verify != 'true'
+        run: |
+          echo '서버·공유 코드 및 DB 검증 입력 변경 없음: PG 컨테이너와 integration 검사 생략.' >> "$GITHUB_STEP_SUMMARY"
+
   integration-server:
     needs: setup
     runs-on: ubuntu-24.04
@@ -325,7 +384,7 @@ jobs:
 
   integration:
     if: always()
-    needs: [setup, integration-db, integration-db-extra, integration-server]
+    needs: [setup, integration-db, integration-db-extra, integration-db-c, integration-server]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
@@ -334,11 +393,12 @@ jobs:
           SETUP_RESULT: ${{ needs.setup.result }}
           DB_RESULT: ${{ needs.integration-db.result }}
           DB_EXTRA_RESULT: ${{ needs.integration-db-extra.result }}
+          DB_C_RESULT: ${{ needs.integration-db-c.result }}
           SERVER_RESULT: ${{ needs.integration-server.result }}
         run: |
-          for result in "$SETUP_RESULT" "$DB_RESULT" "$DB_EXTRA_RESULT" "$SERVER_RESULT"; do
+          for result in "$SETUP_RESULT" "$DB_RESULT" "$DB_EXTRA_RESULT" "$DB_C_RESULT" "$SERVER_RESULT"; do
             if [[ "$result" != success ]]; then
-              echo "::error::통합 검사 선행 잡이 success가 아닙니다: setup=$SETUP_RESULT, DB=$DB_RESULT, DB-extra=$DB_EXTRA_RESULT, server=$SERVER_RESULT"
+              echo "::error::통합 검사 선행 잡이 success가 아닙니다: setup=$SETUP_RESULT, DB=$DB_RESULT, DB-extra=$DB_EXTRA_RESULT, DB-c=$DB_C_RESULT, server=$SERVER_RESULT"
               exit 1
             fi
           done

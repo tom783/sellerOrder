@@ -319,6 +319,12 @@
       "$description": "상품명, 금액, 메뉴",
       "$extensions": { "orca.figma": { "fontStyle": "Medium" } }
     },
+    "item-regular": {
+      "$type": "typography",
+      "$value": { "fontFamily": "{primitive.font.sans}", "fontSize": "{primitive.size.15}", "fontWeight": 400, "lineHeight": 1.4, "letterSpacing": { "value": 0, "unit": "px" } },
+      "$description": "전과 지금을 견주는 값의 보통 굵기",
+      "$extensions": { "orca.figma": { "fontStyle": "Regular" } }
+    },
     "item-strong": {
       "$type": "typography",
       "$value": { "fontFamily": "{primitive.font.sans}", "fontSize": "{primitive.size.15}", "fontWeight": 600, "lineHeight": 1.4, "letterSpacing": { "value": 0, "unit": "px" } },

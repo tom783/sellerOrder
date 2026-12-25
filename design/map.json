@@ -9,8 +9,8 @@
     },
     "business-name": {
       "figma": { "component": null, "node": "571:692" },
-      "variants": { "상태": ["보통", "긴 이름", "없음", "가리킴", "초점", "누름", "비활성"] },
-      "code": "apps/web/app/_shell/business-name.tsx"
+      "variants": { "상태": ["보통", "긴 이름", "없음", "읽는 중", "못 읽음", "가리킴", "초점", "누름", "비활성"] },
+      "code": { "path": "apps/web/app/_shell/business-name.tsx" }
     },
     "order-summary": {
       "figma": { "component": null, "node": "782:5264" },

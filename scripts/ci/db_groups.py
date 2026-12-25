@@ -10,6 +10,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 GROUPS = ROOT / 'scripts/ci/db-verify-groups.json'
 DB = ROOT / 'packages/db'
+# 묶음 하나가 DB 시험 잡 하나다. 어느 잡이 돌리는지는 test_integration_workflow.py가 ci.yml과 대조한다.
+NAMES = ('a', 'b', 'c')
 
 
 def commands(script):
@@ -20,9 +22,13 @@ def commands(script):
 
 
 def validate(groups, expected, available):
-    if set(groups) != {'a', 'b'} or any(not isinstance(groups[k], list) or not groups[k] for k in ('a', 'b')):
-        raise ValueError('a와 b 두 묶음에 시험을 지정해야 합니다')
-    assigned = [tuple(command) for k in ('a', 'b') for command in groups[k]]
+    unknown, lacking = sorted(set(groups) - set(NAMES)), sorted(set(NAMES) - set(groups))
+    if unknown or lacking:
+        raise ValueError(f'없는 묶음 이름={unknown}, 빠진 묶음={lacking}')
+    empty = [k for k in NAMES if not isinstance(groups[k], list) or not groups[k]]
+    if empty:
+        raise ValueError(f'빈 묶음={empty}')
+    assigned = [tuple(command) for k in NAMES for command in groups[k]]
     count = Counter(assigned)
     duplicate = sorted(c for c, n in count.items() if n > 1)
     missing = sorted(set(expected) - set(assigned))
@@ -54,7 +60,7 @@ def check():
     unregistered = sorted(all_files - reachable)
     if unregistered:
         raise ValueError(f'CI에서 참조하지 않는 시험 파일={unregistered}')
-    print(f'DB 제약 명령 대조: 기존 {len(expected)}개, A {len(groups["a"])}개 + B {len(groups["b"])}개 = {len(assigned)}개, 빠짐 0, 겹침 0, 없는 시험 0', flush=True)
+    print(f'DB 제약 명령 대조: 기존 {len(expected)}개, {" + ".join(f"{k.upper()} {len(groups[k])}개" for k in NAMES)} = {len(assigned)}개, 빠짐 0, 겹침 0, 없는 시험 0', flush=True)
     return groups
 
 
@@ -68,7 +74,7 @@ def main():
                 subprocess.run(command, cwd=DB, check=True)
             print(f'[{group.upper()}] 실행 완료: {len(groups[group])}개', flush=True)
         elif sys.argv[1:] != ['check']:
-            raise ValueError('사용법: db_groups.py check | run a | run b')
+            raise ValueError('사용법: db_groups.py check | run a | run b | run c')
     except (ValueError, OSError, subprocess.CalledProcessError, KeyError, TypeError) as error:
         print(f'::error::DB 시험 목록 오류: {error}. packages/db/package.json과 scripts/ci/db-verify-groups.json을 확인하세요.', file=sys.stderr)
         return 1
