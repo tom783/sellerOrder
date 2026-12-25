@@ -41,8 +41,8 @@
 .dispatch-more, .dispatch-notice, .dispatch-summary > .read-status { margin-top: var(--space-group-detail); }
 
 .dispatch-skeleton { margin-top: var(--space-group); }
-.dispatch-skeleton > div { display: grid; grid-template-columns: auto 80px; grid-template-rows: 12px 12px; justify-content: space-between; gap: var(--space-stack) 0; height: var(--size-row-list); }
-.dispatch-skeleton span { width: 212px; border-radius: var(--radius-badge); background: var(--color-bg-skeleton); }
+.dispatch-skeleton > div { display: grid; grid-template: 12px 12px / minmax(0, 1fr) 80px; gap: var(--space-stack); height: var(--size-row-list); }
+.dispatch-skeleton span { width: 212px; max-width: 100%; border-radius: var(--radius-badge); background: var(--color-bg-skeleton); }
 .dispatch-skeleton span:nth-child(2) { grid-area: 1 / 2; width: 80px; }
 .dispatch-skeleton span:nth-child(3) { width: 88px; }
 .dispatch-skeleton > div:nth-child(2) span:first-child { width: 156px; }
@@ -52,6 +52,8 @@
   .dispatch-title, .dispatch-group, .dispatch-title + .dispatch-group, .dispatch-skeleton { margin-top: var(--space-group-detail); }
   .dispatch-stale { margin-top: var(--space-stack); }
   .dispatch-stale > button { justify-content: center; width: 100%; margin-top: var(--space-group-mobile); }
+  /* 할 일에서 연 요약도 카드와 같은 안쪽 여백을 쓴다. */
+  .work-content > .dispatch-summary { margin-inline: calc(-1 * var(--space-box-inner)); padding-inline: var(--space-group-detail); }
   .dispatch-sheet { margin-top: var(--space-tight); padding-block: 0 var(--space-stack); }
   .dispatch-sheet:first-child { margin-top: 0; }
   .dispatch-sheet h4 > * { min-height: var(--size-control-touch-min); margin-block: 0; }

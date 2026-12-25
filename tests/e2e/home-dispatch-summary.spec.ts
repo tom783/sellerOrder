@@ -259,16 +259,20 @@ test("할 일 목록의 발주서 줄을 누르면 칸은 그대로 두고 그 �
   }
 });
 
+const overflow = (page: Page) => page.evaluate(() => [document.documentElement, ...document.querySelectorAll(".work-surface, .work-list, .work-area, .dispatch-summary, .dispatch-index, .dispatch-skeleton > div, .dispatch-index-skeleton > div, .product-dispatch")].filter(el => el.scrollWidth > el.clientWidth).map(el => `${el.className} ${el.scrollWidth}`));
 for (const width of [1440, 1024, 768, 390, 360, 320]) test(`${width}에서 긴 이름을 펴도 가로로 넘치지 않는다`, async ({ page }) => {
   const supplierName = "아주긴공급처이름이한줄에다들어가지않는농업회사법인".repeat(2);
   const rows = allRows.map(item => ({ ...item, supplierName, includedOrderCount: 12345, productPreview: item.productPreview && { ...item.productPreview, products: item.productPreview.products.map(product => ({ ...product, name: `${product.name} ${supplierName}` })) } }));
-  await page.setViewportSize({ width, height: 844 }); await dispatchApi(page, { rows }); await page.goto(path);
+  await page.setViewportSize({ width, height: 844 }); const scene = await dispatchApi(page, { rows, check: "checking", counts: unknownCounts }); await page.goto(path);
+  await expect(list(page).locator(".dispatch-index-skeleton")).toBeVisible();
+  expect(await overflow(page)).toEqual([]);
+  scene.counts = counts; await page.reload();
   await summary(page).getByRole("button", { name: /^오늘 보낸 발주.*펼치기/ }).click();
   await summary(page).locator(".dispatch-today button").first().click();
   for (const product of ["", "&product=product-6"]) {
     if (product) await page.goto(path + product);
     await expect(product ? detail(page) : summary(page)).toBeVisible();
-    expect(await page.evaluate(() => [document.documentElement, ...document.querySelectorAll(".work-surface, .work-list, .work-area, .dispatch-summary, .dispatch-index, .product-dispatch")].filter(el => el.scrollWidth > el.clientWidth).map(el => `${el.className} ${el.scrollWidth}`))).toEqual([]);
+    expect(await overflow(page)).toEqual([]);
   }
 });
 
