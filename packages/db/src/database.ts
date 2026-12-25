@@ -1364,6 +1364,7 @@ export interface ReadSnapshotTasksTable {
   prior_return_type: ColumnType<"none" | "return" | "exchange" | null, "none" | "return" | "exchange" | null | undefined, never>;
   prior_return_supplier_id: ColumnType<string | null, string | null | undefined, never>;
   prior_return_self_ship: ColumnType<boolean | null, boolean | null | undefined, never>;
+  send_back_self_ship: ColumnType<boolean | null, boolean | null | undefined, never>;
 }
 
 export interface ReadSnapshotTokensTable {

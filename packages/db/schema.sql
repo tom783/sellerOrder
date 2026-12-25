@@ -8363,6 +8363,7 @@ CREATE TABLE public.read_snapshot_tasks (
     prior_return_type text,
     prior_return_supplier_id uuid,
     prior_return_self_ship boolean,
+    send_back_self_ship boolean,
     CONSTRAINT read_snapshot_task_answer CHECK ((((num_nonnulls(supplier_answer_result, supplier_answered_at) = 0) OR ((supplier_answer_state = 'answered'::text) AND ((supplier_answered_at IS NULL) OR isfinite(supplier_answered_at)))) IS TRUE)),
     CONSTRAINT read_snapshot_task_claim CHECK ((((num_nonnulls(claim_state, claim_shipped) = 0) OR ((claim_type IS NOT NULL) AND ((claim_state IS NULL) OR (claim_state = ANY (
 CASE claim_type
@@ -8374,7 +8375,7 @@ END))))) IS TRUE)),
     CONSTRAINT read_snapshot_task_collected CHECK (isfinite(last_collected_at)),
     CONSTRAINT read_snapshot_task_connection_check CHECK (((connection_check_reason IS NULL) OR (NOT (badge_kind IS DISTINCT FROM 'connection_check'::text)))),
     CONSTRAINT read_snapshot_task_deadline CHECK ((((num_nonnulls(deadline_kind, due_date_only) = 0) OR (isfinite(due_at) AND ((due_date_only IS NULL) OR (due_date_only = (((due_at AT TIME ZONE 'Asia/Seoul'::text))::time without time zone = '23:59:59.999'::time without time zone))))) IS TRUE)),
-    CONSTRAINT read_snapshot_task_facts_known CHECK (((facts_version IS NOT NULL) OR (num_nonnulls(badge_kind, deadline_kind, due_date_only, missing_fields, ordered_at, claim_type, claim_state, claim_shipped, supplier_answer_state, supplier_answer_result, supplier_answered_at, detail_supplier_id, waiting_order_count, earliest_shipping_due_at, last_collected_at, claim_task, claim_id, marketplace_dispatched, replacement_state, connection_check_reason, shipment_id, order_revision, stock_causes, recipient_masked, sent_outside_connection, prior_return_type, prior_return_supplier_id, prior_return_self_ship) = 0))),
+    CONSTRAINT read_snapshot_task_facts_known CHECK (((facts_version IS NOT NULL) OR (num_nonnulls(badge_kind, deadline_kind, due_date_only, missing_fields, ordered_at, claim_type, claim_state, claim_shipped, supplier_answer_state, supplier_answer_result, supplier_answered_at, detail_supplier_id, waiting_order_count, earliest_shipping_due_at, last_collected_at, claim_task, claim_id, marketplace_dispatched, replacement_state, connection_check_reason, shipment_id, order_revision, stock_causes, recipient_masked, sent_outside_connection, prior_return_type, prior_return_supplier_id, prior_return_self_ship, send_back_self_ship) = 0))),
     CONSTRAINT read_snapshot_task_followup CHECK ((((claim_task IS NULL) OR (claim_task <> ALL (ARRAY['shipment_resume_notice'::text, 'send_back_to_customer'::text])) OR ((target_kind = 'order_item'::text) AND (claim_id IS NOT NULL) AND
 CASE claim_task
     WHEN 'shipment_resume_notice'::text THEN ((claim_type = 'cancel'::text) AND ((claim_state IS NULL) OR (claim_state = ANY (ARRAY['고객철회됨'::text, '취소거부됨'::text]))) AND (claim_shipped IS DISTINCT FROM true) AND (supplier_answer_state IS NULL))
@@ -8404,6 +8405,7 @@ CASE
     ELSE 0
 END)) IS TRUE)),
     CONSTRAINT read_snapshot_task_recipient_masked CHECK (((recipient_masked IS NULL) OR (NOT (claim_task IS DISTINCT FROM 'send_back_to_customer'::text)))),
+    CONSTRAINT read_snapshot_task_send_back_self_ship CHECK ((((send_back_self_ship IS NULL) OR (send_back_self_ship AND (claim_task = 'send_back_to_customer'::text) AND (detail_supplier_id IS NULL))) IS TRUE)),
     CONSTRAINT read_snapshot_task_sent_outside CHECK ((((sent_outside_connection IS NULL) OR ((claim_task = ANY (ARRAY['cancel_before_shipping'::text, 'collection_notice'::text, 'shipment_resume_notice'::text])) AND ((NOT sent_outside_connection) OR ((detail_supplier_id IS NOT NULL) AND (COALESCE(supplier_answer_state, ''::text) <> ALL (ARRAY['before_order'::text, 'self_ship'::text])))))) IS TRUE)),
     CONSTRAINT read_snapshot_task_shipment CHECK ((num_nonnulls(shipment_id, order_revision) = ANY (ARRAY[0, 2]))),
     CONSTRAINT read_snapshot_task_stock CHECK (((((stock_causes IS NULL) OR ((action_key = 'inventory_out_of_stock'::text) AND ((stock_causes = ARRAY['own'::text]) OR (stock_causes = ARRAY['trading_partner'::text]) OR (stock_causes = ARRAY['own'::text, 'trading_partner'::text])))) AND ((action_key <> 'inventory_out_of_stock'::text) OR ((NOT urgent) AND (due_at IS NULL)) OR ('trading_partner'::text = ANY (stock_causes)))) IS TRUE)),

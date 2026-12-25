@@ -103,6 +103,7 @@ try {
   const task = (kind: string, claim_id: string, claim_type: string, claim_state: string | null, more: Row = {}) => ({ category: "클레임", action_key: kind, claim_task: kind, claim_id, claim_type, claim_state, ...more });
   const resume = (more: Row = {}) => task("shipment_resume_notice", withdrawn, "cancel", "고객철회됨", { claim_shipped: false, detail_supplier_id: s.supplier, sent_outside_connection: true, ...more });
   const send = (more: Row = {}) => task("send_back_to_customer", back, "return", "고객철회됨", { claim_shipped: true, detail_supplier_id: s.supplier, recipient_masked: true, ...more });
+  const mine = (more: Row = {}) => send({ detail_supplier_id: null, send_back_self_ship: true, ...more });
   const stop = (more: Row = {}) => task("cancel_before_shipping", stopping, "cancel", "출고확인중", { claim_shipped: false, detail_supplier_id: s.supplier, supplier_answer_state: "needs_delivery", ...more });
   const notice = (more: Row = {}) => task("collection_notice", again, "return", "접수감지", { claim_shipped: true, detail_supplier_id: s.supplier, supplier_answer_state: "needs_delivery", ...more });
   const processing = (more: Row = {}) => ({ ...notice(more), action_key: "marketplace_processing", claim_task: "marketplace_processing" }), shipped = (more: Row = {}) => ({ ...stop({ claim_shipped: true, supplier_answer_state: "waiting", ...more }), action_key: "already_shipped", claim_task: "already_shipped" });
@@ -125,9 +126,21 @@ try {
     { k: "shipment_resume_notice", m: null, o: true, p: null, ps: null, pp: null }, { k: "send_back_to_customer", m: true, o: null, p: null, ps: null, pp: null }, { k: "collection_notice", m: null, o: false, p: "return", ps: null, pp: true }]);
   ok(`CF01 두 종류와 새 값의 저장 ${good.length}가지. 모르면 NULL이고 보일 줄이 없음(none)과 다름`);
 
+  // CF06 돌려보낼 물건이 있는 곳(detail.supplier)과 이 상품주문의 지금 유효한 답(supplier_answer_state)은 다른 것을 가리킨다. 어긋나도 그대로 저장되고 갈라 읽힌다.
+  const places: [string, Row, supplier: "필드 없음" | "모름" | "공급처", answer: string | null][] = [
+    ["직접 출고한 물건, 재발송을 맡은 다른 공급처가 품절로 답함", mine({ supplier_answer_state: "answered", supplier_answer_result: "out_of_stock" }), "필드 없음", "answered"], ["공급처에 있는 물건, 지금 이행은 직접 출고", send({ supplier_answer_state: "self_ship" }), "공급처", "self_ship"],
+    ["어느 공급처인지 모르는 물건, 지금 이행은 직접 출고", send({ detail_supplier_id: null, supplier_answer_state: "self_ship" }), "모름", "self_ship"], ["직접 출고한 물건, 답을 모름", mine(), "필드 없음", null], ["공급처도 답도 모름", send({ detail_supplier_id: null }), "모름", null], ["직접 출고", mine({ supplier_answer_state: "self_ship" }), "필드 없음", "self_ship"],
+  ];
+  await open(app, s); const spots = (await home(app, s, {}, [s.product])).root;
+  for (const [label, row, supplier, answer] of places) {
+    await app.query("SAVEPOINT place"); await orderTask(app, s, spots, row); await app.query("SET CONSTRAINTS ALL IMMEDIATE");
+    const got = (await app.query("SELECT CASE WHEN send_back_self_ship THEN '필드 없음' WHEN detail_supplier_id=$2 THEN '공급처' WHEN detail_supplier_id IS NULL THEN '모름' END supplier,supplier_answer_state answer FROM read_snapshot_tasks WHERE snapshot_id=$1", [spots, s.supplier])).rows; assert.deepEqual(got, [{ supplier, answer }], label); await app.query("ROLLBACK TO SAVEPOINT place; RELEASE SAVEPOINT place");
+  }
+  await app.query("ROLLBACK"); ok(`CF06 돌려보낼 물건이 있는 곳 ${places.length}가지. 직접 출고(필드 없음), 공급처, 모름(null)이 지금의 답과 상관없이 갈림`);
+
   // CF02 거부. 검사마다 그 조건을 뒤집은 변이에서 저장되는지 함께 본다.
   type Turn = [from: string, to: string] | "모두";
-  const F = "read_snapshot_task_followup", M = "read_snapshot_task_recipient_masked", O = "read_snapshot_task_sent_outside", P = "read_snapshot_task_prior_return", K = "read_snapshot_tasks_claim_task_check";
+  const F = "read_snapshot_task_followup", M = "read_snapshot_task_recipient_masked", O = "read_snapshot_task_sent_outside", P = "read_snapshot_task_prior_return", S = "read_snapshot_task_send_back_self_ship", K = "read_snapshot_tasks_claim_task_check";
   const where = (e: Refused | (Error & { constraint?: string; code?: string }) | undefined) => { const x = e as { code?: string; constraint?: string; message?: string } | undefined; return x ? `${x.code} ${x.constraint ?? x.message}` : "저장됨"; };
   /** 제약의 조각을 바꾼 채 한 줄을 넣어 본다. */
   async function mutant(client: pg.Client, name: string, turn: Turn, row: Row) {
@@ -147,6 +160,8 @@ try {
     ["다시 보내 달라고 알리기: 이미 보냄", resume({ claim_shipped: true }), F, ["(claim_shipped IS DISTINCT FROM true)", "true"]], ["돌려보내기: 보내지 않음", send({ claim_shipped: false }), F, ["(claim_shipped IS DISTINCT FROM false)", "true"]],
     ["다시 보내 달라고 알리기: 공급처의 답", resume({ supplier_answer_state: "waiting" }), F, ["(supplier_answer_state IS NULL)", "true"]],
     ["가렸는지: 다시 보내 달라고 알리기", resume({ recipient_masked: false }), M, "모두"], ["가렸는지: 회수 안내", notice({ recipient_masked: true }), M, "모두"], ["가렸는지: 종류를 모름", { recipient_masked: false }, M, ["IS DISTINCT FROM 'send_back_to_customer'::text", "<> 'send_back_to_customer'::text"]],
+    ["물건이 있는 곳: 거짓", mine({ send_back_self_ship: false }), S, ["OR (send_back_self_ship AND", "OR (true AND"]], ["물건이 있는 곳: 직접 출고인데 공급처", mine({ detail_supplier_id: s.supplier }), S, ["(detail_supplier_id IS NULL)", "true"]],
+    ["물건이 있는 곳: 다시 보내 달라고 알리기", resume({ detail_supplier_id: null, sent_outside_connection: null, send_back_self_ship: true }), S, ["(claim_task = 'send_back_to_customer'::text)", "true"]], ["물건이 있는 곳: 회수 안내", notice({ detail_supplier_id: null, send_back_self_ship: true }), S, ["(claim_task = 'send_back_to_customer'::text)", "true"]], ["물건이 있는 곳: 종류를 모름", { send_back_self_ship: true }, S, ["IS TRUE", "IS NOT FALSE"]],
     ["보낸 길: 돌려보내기", send({ sent_outside_connection: false }), O, "모두"], ["보낸 길: 회수 지연", delayed({ sent_outside_connection: false }), O, "모두"], ["보낸 길: 종류를 모름", { sent_outside_connection: false }, O, ["IS TRUE", "IS NOT FALSE"]],
     ["보낸 길: 공급처를 모름", resume({ detail_supplier_id: null }), O, ["(detail_supplier_id IS NOT NULL)", "true"]], ["보낸 길: 보내기 전", stop({ sent_outside_connection: true, supplier_answer_state: "before_order" }), O, ["'before_order'::text, ", ""]], ["보낸 길: 직접 출고", stop({ sent_outside_connection: true, supplier_answer_state: "self_ship" }), O, [", 'self_ship'::text", ""]],
     ["앞 물건: 취소 차단", stop({ prior_return_type: "none" }), P, "모두"], ["앞 물건: 돌려보내기", send({ prior_return_type: "return", prior_return_self_ship: true }), P, "모두"], ["앞 물건: 종류를 모름", { prior_return_type: "none" }, P, ["IS TRUE", "IS NOT FALSE"]],
@@ -164,9 +179,15 @@ try {
   ok(`CF02 거부 ${bad.length}가지. 새 조건을 하나씩 뒤집으면 저장됨`);
 
   // CF03 값을 넣었으면 facts_version이 있어야 한다. 열마다 앞의 검사들을 빼고 본다.
-  const lone5: Row[] = [{ recipient_masked: false }, { sent_outside_connection: false }, { prior_return_type: "none" }, { prior_return_supplier_id: s.supplier }, { prior_return_self_ship: true }];
-  for (const row of lone5) { await db.query("BEGIN ISOLATION LEVEL REPEATABLE READ"); await db.query(`ALTER TABLE read_snapshot_tasks DROP CONSTRAINT ${M},DROP CONSTRAINT ${O},DROP CONSTRAINT ${P}`); await db.query("SET LOCAL ROLE sellerorder_app"); await db.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [s.seller, s.user]); const h = await home(db, s, {}, [s.product]); assert.equal(where(await attempt(db, () => orderTask(db, s, h.root, { ...row, facts_version: null }))), "23514 read_snapshot_task_facts_known", JSON.stringify(row)); assert.equal(await attempt(db, () => orderTask(db, s, h.root, row)), undefined); await db.query("ROLLBACK"); }
-  ok("CF03 새 열 5개는 하나라도 있으면 facts_version이 있어야 함");
+  const alone: Row[] = [{ recipient_masked: false }, { sent_outside_connection: false }, { prior_return_type: "none" }, { prior_return_supplier_id: s.supplier }, { prior_return_self_ship: true }, { send_back_self_ship: true }];
+  for (const row of alone) { await db.query("BEGIN ISOLATION LEVEL REPEATABLE READ"); await db.query(`ALTER TABLE read_snapshot_tasks DROP CONSTRAINT ${M},DROP CONSTRAINT ${O},DROP CONSTRAINT ${P},DROP CONSTRAINT ${S}`); await db.query("SET LOCAL ROLE sellerorder_app"); await db.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [s.seller, s.user]); const h = await home(db, s, {}, [s.product]); assert.equal(where(await attempt(db, () => orderTask(db, s, h.root, { ...row, facts_version: null }))), "23514 read_snapshot_task_facts_known", JSON.stringify(row)); assert.equal(await attempt(db, () => orderTask(db, s, h.root, row)), undefined); await db.query("ROLLBACK"); }
+  // 목록에서 그 열을 빼면 facts_version 없이도 저장된다.
+  for (const row of alone) {
+    const [column] = Object.keys(row) as [string]; await db.query("BEGIN ISOLATION LEVEL REPEATABLE READ"); const def = (await db.query("SELECT pg_get_constraintdef(oid) d FROM pg_constraint WHERE conname='read_snapshot_task_facts_known'")).rows[0].d as string; assert.equal(def.split(`, ${column}`).length, 2, column);
+    await db.query(`ALTER TABLE read_snapshot_tasks DROP CONSTRAINT ${M},DROP CONSTRAINT ${O},DROP CONSTRAINT ${P},DROP CONSTRAINT ${S},DROP CONSTRAINT read_snapshot_task_facts_known,ADD CONSTRAINT read_snapshot_task_facts_known ${def.replace(`, ${column}`, "")}`); await db.query("SET LOCAL ROLE sellerorder_app"); await db.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [s.seller, s.user]);
+    const h = await home(db, s, {}, [s.product]); assert.equal(await attempt(db, () => orderTask(db, s, h.root, { ...row, facts_version: null })), undefined, `${column}: 목록에서 빼면 저장됨`); await db.query("ROLLBACK"); killed(1);
+  }
+  ok("CF03 새 열 6개는 하나라도 있으면 facts_version이 있어야 함. 목록에서 열을 하나씩 빼면 저장됨");
 
   // CF04 다른 판매자의 공급처, 다른 판매자가 읽는 것, 공급처의 삭제
   const foreignSupplier = async (now: boolean) => { await open(app, s); const h = await home(app, s, {}, [s.product]); const r = await outcome(orderTask(app, s, h.root, notice({ prior_return_type: "return", prior_return_supplier_id: t.supplier })).then(() => now ? app.query("SET CONSTRAINTS ALL IMMEDIATE") : app.query("SELECT 1"))); await app.query("ROLLBACK"); return where(r.error); };
@@ -176,7 +197,7 @@ try {
   ok("CF04 다른 판매자의 공급처는 앞 물건의 공급처로 저장되지 않음, 다른 판매자는 이 홈을 읽지 못함");
 
   // CF05 앞 판까지의 열 목록은 verify-home-snapshot-facts.ts HF08이 본다. 여기는 이 판이 더한 열이다. 받는 사람, 시각, 이름은 넣지 않는다. 열을 더하면 개인정보인지 다시 보고 이 목록도 고친다.
-  assert.deepEqual((await db.query("SELECT attname::text n,format_type(atttypid,atttypmod) t FROM pg_attribute WHERE attrelid='read_snapshot_tasks'::regclass AND NOT attisdropped AND attnum>(SELECT attnum FROM pg_attribute WHERE attrelid='read_snapshot_tasks'::regclass AND attname='stock_causes') ORDER BY attnum")).rows.map(r => `${r.n} ${r.t}`), ["recipient_masked boolean", "sent_outside_connection boolean", "prior_return_type text", "prior_return_supplier_id uuid", "prior_return_self_ship boolean"]);
-  ok("CF05 할 일에 더한 열 5개가 적어 둔 목록과 같음");
+  assert.deepEqual((await db.query("SELECT attname::text n,format_type(atttypid,atttypmod) t FROM pg_attribute WHERE attrelid='read_snapshot_tasks'::regclass AND NOT attisdropped AND attnum>(SELECT attnum FROM pg_attribute WHERE attrelid='read_snapshot_tasks'::regclass AND attname='stock_causes') ORDER BY attnum")).rows.map(r => `${r.n} ${r.t}`), ["recipient_masked boolean", "sent_outside_connection boolean", "prior_return_type text", "prior_return_supplier_id uuid", "prior_return_self_ship boolean", "send_back_self_ship boolean"]);
+  ok("CF05 할 일에 더한 열 6개가 적어 둔 목록과 같음");
   ok(`변이 ${killed()}개를 모두 잡음`);
 } finally { await e.close(); }

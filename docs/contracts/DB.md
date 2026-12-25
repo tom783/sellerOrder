@@ -1,6 +1,6 @@
 # sellerOrder DB 계약 — 0.1.0-draft.49 클레임이 끝난 뒤의 할 일과 늦은 "전달함" 판
 
-> T277-286은 클레임이 끝난 뒤의 할 일 두 종류(다시 보내 달라고 알리기, 돌려보내기)를 홈 스냅샷이 받게 하고, 받는 사람 정보를 가렸는지, 앱으로 알릴 수 없는 발주인지, 앞 반품·교환의 물건이 남아 있을 수 있는지를 함께 고정한다(**§30.11**). "전달함" 없이 기한이 지난 취소에서 뒤늦게 전한 것을 한 번 받는 TRN-CAN-47도 더했다(**§23.13**). 새 표와 색인은 없다. 격리 PG17 시험까지이며 이 값을 쓰고 읽는 서버와 운영 실행은 포함하지 않는다.
+> T277-286은 클레임이 끝난 뒤의 할 일 두 종류(다시 보내 달라고 알리기, 돌려보내기)를 홈 스냅샷이 받게 하고, 받는 사람 정보를 가렸는지, 앱으로 알릴 수 없는 발주인지, 앞 반품·교환의 물건이 남아 있을 수 있는지, 돌려보낼 물건을 판매자가 갖고 있는지를 함께 고정한다(**§30.11**). "전달함" 없이 기한이 지난 취소에서 뒤늦게 전한 것을 한 번 받는 TRN-CAN-47도 더했다(**§23.13**). 새 표와 색인은 없다. 격리 PG17 시험까지이며 이 값을 쓰고 읽는 서버와 운영 실행은 포함하지 않는다.
 
 > T277-255는 "발주 시각이 없어 기다리는 주문"의 할 일이 열려 있을 때 "발주 준비 안 됨"에서 무엇을 빼는지 바꿨다(R373·R429·R430). 공급처의 시각을 모두 껐을 때만 공급처 단위로 빼고, 켜져 있거나 정한 적이 없으면 기다리는 주문과 같은 시각으로 풀리는 상품만 뺀다. 식은 **§22.6**의 `schedule_counted_elsewhere`이고 인자 `:waiting_items`가 늘었다. 규칙과 경우의 표는 **§27.14**, 시험과 잰 시간은 §22.10이다. 이 값은 저장하지 않고 서버가 조회문으로 구하므로 DB 객체가 바뀌지 않으며 migration이 없다. 이미 만든 스냅샷은 그대로 읽힌다. 격리 PG17 시험까지이며 식을 쓰는 서버(T277-228)는 포함하지 않는다.
 
@@ -8448,7 +8448,7 @@ down은 새 전이의 사건이 하나라도 있거나 2회차가 하나라도 �
 | 표 | 더한 것 |
 | --- | --- |
 | `claims` | `deadline_date_only`, 처음 저장한 시각(`created_at`)의 보호 |
-| `read_snapshot_tasks` | 열 24개, `relation='unlinked_claim'`. T277-286이 5개를 더했다(§30.11) |
+| `read_snapshot_tasks` | 열 24개, `relation='unlinked_claim'`. T277-286이 6개를 더했다(§30.11) |
 | `read_snapshots` | `excluded_order_count` |
 | `read_snapshot_excluded_orders` | 새 표. 이번 발주에서 빠진 주문 |
 
@@ -8467,7 +8467,7 @@ down은 새 전이의 사건이 하나라도 있거나 2회차가 하나라도 �
 | `claim_type`, `claim_state`, `claim_shipped` | 구분, 그 구분의 상태, 참거짓 | `claim_type`의 NULL은 클레임이 아님. 나머지는 모름 |
 | `supplier_answer_state` | `before_order`, `self_ship`, `needs_delivery`, `waiting`, `answered`, `not_asked` | `not_asked`는 물은 적이 없음을 확인한 것 |
 | `supplier_answer_result`, `supplier_answered_at` | 결과 셋, 시각 | `answered`일 때만 있다. 그때의 NULL은 모름 |
-| `detail_supplier_id` | 공급처 | 기존 `supplier_id`는 고유 키에 들어 있어 넓히지 않았다 |
+| `detail_supplier_id` | 공급처 | 기존 `supplier_id`는 고유 키에 들어 있어 넓히지 않았다. 돌려보내기에서는 돌아온 물건이 있는 원래 공급처이고, NULL일 때 직접 출고인지는 `send_back_self_ship`이 가른다(§30.11) |
 | `waiting_order_count`, `earliest_shipping_due_at` | 0 이상, 시각 | 수 0은 확인된 0건이고 기한을 가질 수 없다. 수가 1 이상인데 기한이 NULL이면 아는 기한이 없음. 시각의 형식은 §27.8 |
 | `last_collected_at` | 시각 | **한 번도 성공하지 않음**(`facts_version=1`인 수집 할 일) |
 | `claim_task` | 8개와 §30.11의 2개 | 클레임일 때만 |
@@ -8707,7 +8707,7 @@ FK는 같은 스냅샷의 상품과 할 일만 가리키게 하는 규칙이라 
 | `claim_shipped` | 거짓이나 NULL | 참이나 NULL |
 | `supplier_answer_state` | 늘 NULL | 막지 않음 |
 
-**새 열 다섯.** NULL은 확인하지 못함이다.
+**새 열 여섯.** NULL은 확인하지 못함이다.
 
 | 열 | 값 | NULL과 DB가 막는 것 |
 | --- | --- | --- |
@@ -8716,6 +8716,7 @@ FK는 같은 스냅샷의 상품과 할 일만 가리키게 하는 규칙이라 
 | `prior_return_type` | `none`, `return`, `exchange` | `collection_notice`, `collection_delayed`에만. **`none`은 보일 줄이 없음이고 NULL은 확인하지 못함이다** |
 | `prior_return_supplier_id` | 공급처 | 앞 물건을 받은 공급처. 이름은 두지 않고 읽을 때 붙인다(`detail_supplier_id`와 같다). 다른 판매자의 공급처는 FK가 거부한다 |
 | `prior_return_self_ship` | 참 | 앞 물건을 판매자가 받음(직접 출고). 거짓은 거부한다 |
+| `send_back_self_ship` | 참 | 돌려보낼 물건을 판매자가 갖고 있음(직접 출고). `send_back_to_customer`에만. 거짓은 거부하고, 참이면 `detail_supplier_id`가 NULL이어야 한다. `supplier_answer_state`와는 묶지 않는다 |
 
 `return`과 `exchange`에는 공급처와 직접 출고 가운데 **정확히 하나**가 있어야 한다. 계약에서 `supplier`가 없는 것은 직접 출고라는 뜻이고, 공급처를 모르면 `priorReturn` 자체를 뺀다. 그래서 받은 쪽을 모르는데 종류만 적는 것을 막는다. 직접 출고를 `suppliers.kind`로 읽지 않는 까닭은 종류가 바뀔 수 있어서다.
 
@@ -8725,6 +8726,25 @@ FK는 같은 스냅샷의 상품과 할 일만 가리키게 하는 규칙이라 
 | `none` | `null` |
 | `return`·`exchange`와 공급처 | `{claimType, supplier}` |
 | `return`·`exchange`와 직접 출고 | `{claimType}` |
+
+돌려보낼 물건이 있는 곳은 셋으로 읽는다.
+
+| 저장된 값 | 응답의 `detail.supplier` |
+| --- | --- |
+| `send_back_self_ship`이 참 | 필드를 뺀다(직접 출고) |
+| `detail_supplier_id`가 있음 | 그 공급처 |
+| 둘 다 NULL | `null`(모름). 공급처의 물건인데 어느 공급처인지 모르는 것도 이것이다 |
+
+거짓을 받지 않는 까닭은 거짓과 NULL이 같은 응답(`null`)이 되어 뜻이 같은 값이 둘 생기기 때문이다.
+
+**물건이 있는 곳을 공급처의 답으로 가르지 않는다.** `detail.supplier`는 돌아온 물건이 있는 원래 공급처이고 `supplier_answer_state`는 이 상품주문의 지금 유효한 답이라 서로 다른 것을 가리킨다. 아래 넷이 모두 저장되고 갈라 읽힌다.
+
+| 경우 | 저장 |
+| --- | --- |
+| 직접 출고한 물건이 돌아왔고, 교환 재발송을 맡은 다른 공급처가 품절로 답함 | 참, 공급처 NULL, `answered` |
+| 물건은 공급처에 있고 지금 이행은 직접 출고 | NULL, 그 공급처, `self_ship` |
+| 위와 같은데 어느 공급처인지 모름 | NULL, 공급처 NULL, `self_ship` |
+| 직접 출고한 물건이 돌아왔고 답을 모름 | 참, 공급처 NULL, 답 NULL |
 
 **DB가 막지 않는 것.** 배지, 기한, 급함, `action_key`의 조합은 §30.3처럼 서버가 지킨다. 계약에서 `action_key`(`processingAction`)와 `claim_task`는 같은 글자이고, 돌려보내기는 기한이 없고 급하지 않다. `shipment_resume_notice`의 `sentOutsideConnection`은 계약에서 필드가 필수지만 값은 null일 수 있어 NULL을 받는다. 가렸는지와 앞 물건이 정말 그런지도 원천과 견주지 않는다. 클레임의 구분과 상태는 전과 같이 `read_snapshot_task_facts`가 원천과 견준다.
 
@@ -8742,7 +8762,7 @@ FK는 같은 스냅샷의 상품과 할 일만 가리키게 하는 규칙이라 
 
 **되돌리기.** 할 일을 넣는 새 서버를 먼저 되돌린다. 앞 판은 두 종류를 담지 못하므로 그 줄이 있는 홈 스냅샷을 토큰까지 통째로 지운다. 나머지 홈은 새 열만 잃는다. TRN-CAN-47의 사건이 있으면 `010000`은 되돌리지 못하지만 앞의 두 파일은 되돌릴 수 있다.
 
-**시험.** `verify-claim-followup.ts` CF01~CF05(저장, 거부, 조건마다의 변이, 다른 판매자, 열 목록)와 `verify-claim-followup-upgrade.ts` UF01~UF04(자료가 있는 앞 판에서 올리기, 홈을 저장하는 중의 올리기, 되돌리기와 다시 올리기)다. 시험하지 못한 것: 이 값을 넣는 실제 서버(T277-228과 뒤의 서버 작업), 운영 자료.
+**시험.** `verify-claim-followup.ts` CF01~CF06(저장, 거부, 조건마다의 변이, 다른 판매자, 열 목록, 돌려보낼 물건이 있는 곳)와 `verify-claim-followup-upgrade.ts` UF01~UF04(자료가 있는 앞 판에서 올리기, 홈을 저장하는 중의 올리기, 되돌리기와 다시 올리기)다. 시험하지 못한 것: 이 값을 넣는 실제 서버(T277-228과 뒤의 서버 작업), 운영 자료.
 
 ## 31. 발주서를 보내는 중에 온 취소 (T277-256)
 
