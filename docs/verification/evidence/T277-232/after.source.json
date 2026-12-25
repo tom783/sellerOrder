@@ -1,13 +1,13 @@
 {
  "label": "뒤",
- "head": "7e7142a30c52251b8e79fcb5167957b1527b74c7",
- "base": "5707363b9caff18fd94df1430b259543e4d2860b",
+ "head": "4066dabe9cf3c325beef6aee65b011072fb56d04",
+ "base": "60769daef95a08f960aed99b4fca2d5046c84bba",
  "dirty": false,
- "buildId": "GmsP3-jyRyOK5l0-8fQgK",
- "buildAt": "2026-12-25T02:55:32.057Z",
- "startedAt": "2026-12-25T02:57:01.192Z",
+ "buildId": "pu1vb3QUdKUMgE4JxELwA",
+ "buildAt": "2026-12-25T03:07:22.173Z",
+ "startedAt": "2026-12-25T03:15:23.887Z",
  "browser": "160.0.8195.19",
- "observedAt": "2026-12-25T02:57:26.661Z",
+ "observedAt": "2026-12-25T03:15:48.386Z",
  "errors": [],
  "observations": [
   {
