@@ -32,8 +32,8 @@ export const scenes = {
   "already-shipped": one(data.alreadyShipped),
   "already-shipped-dispatched": one(detail({ ...data.alreadyShipped, deadline: null, dueAt: null, urgent: false, state: "열림" }, { marketplaceDispatched: true, supplierAnswer: notAsked, shipment: { ...shipped.shipment, receivedAt: kst(24, "12:30") } })),
   "canceled-shipment": one(data.canceledShipment),
-  "claim-check-cancel": one(data.claimCheckCancel, { claim: data.claimRead("CLAIM_REQUESTED_CANCEL") }),
-  "claim-check-exchange": one(data.claimCheckExchange, { claim: data.claimRead("COMPLETED_EXCHANGE") }),
+  "claim-check-cancel": one(data.claimCheckCancel, { claim: data.claimRead, order: data.orderRead("CLAIM_REQUESTED_CANCEL") }),
+  "claim-check-exchange": one(data.claimCheckExchange, { claim: data.claimRead, order: data.orderRead("COMPLETED_EXCHANGE") }),
   // 지금 서버처럼 클레임과 재고를 읽지 못하는 때.
   "claim-check-unread": one(data.claimCheckExchange),
   "stock-discrepancy-unread": one(data.stockDiscrepancy, { inventory: null }),
