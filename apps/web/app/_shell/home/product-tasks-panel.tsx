@@ -29,14 +29,14 @@ export function ProductTasksPanel({ productId }: { productId: string }) {
   // 기간 없이 읽으면 최근 30일이다. 주소에 고른 기간이 있을 때만 따로 읽는다.
   const recent = useCheckedRead(period.size ? path : null, productSchema, round);
   const tasks = check ? tasksOf(check, productId, homeFilter, row) : [];
-  const unresolved = useAddressedTask(productId, initialTask, tasks, shown, productId);
+  const addressed = useAddressedTask(productId, initialTask, tasks, shown, productId), unresolved = addressed !== null;
   // 어느 줄의 일을 펼지는 목록이 정한다. 주소만으로 정해지지 않으면 목록이 정할 때까지 기다린다. 먼저 펴 두면 보던 일이 바뀐다.
   const waiting = !returnedFromDetail && tasks.length > 1 && !rowSettled && !tasks.some(task => taskIdentity(task) === initialTask || row !== null && inFilter(task, homeFilter) && taskInRow(task, row));
   const product = latest(read.value) ?? null;
   const name = product?.name ?? tasks[0]?.products.find(value => value.productId === productId)?.productName;
 
   const knownTasks = check !== null && check.complete && !check.items.some(task => task.newer);
-  const { panel, notice } = useRecheck(shown, now, unresolved ? knownTasks : check?.complete);
+  const { panel, notice } = useRecheck(shown, now, addressed === "unresolved" && !shown.busy ? false : check?.complete);
   // 보던 할 일이 모두 끝났으면 상품만 남겨 두지 않는다. 보던 자리에 있던 초점은 목록에 둔다.
   const onOpen = useViewed(productId, unresolved || awaitingTaskChoice ? [] : tasks, shown, !unresolved && !awaitingTaskChoice && !waiting && knownTasks, useCallback(() => {
     if (document.activeElement === document.body || panel.current?.contains(document.activeElement)) focusList();

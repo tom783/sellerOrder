@@ -253,6 +253,30 @@ test("부분 조회에서 없던 일은 전체를 읽은 뒤에만 사라졌다�
   await expect(detail).toHaveCount(0);
 });
 
+test("조회에 실패했거나 지정한 일이 다른 상품에 있으면 사라졌다고 알리지 않고 다시 확인하게 한다", async ({ page }) => {
+  const other = dispatchProducts[1]!;
+  const live = await kindApi(page, { failed: true, tasks: [soldOut, { ...quantityTask, products: [product(other.name, null, 1, other.id)] }],
+    product: detailProduct({ name: firstProduct.name }) });
+  const detail = page.getByRole("region", { name: "선택한 상품", exact: true });
+  const retry = detail.getByRole("button", { name: "열어 둔 할 일 다시 확인하기", exact: true });
+  await page.goto(addressedPath);
+  await expect(detail.getByText("할 일을 확인하지 못했어요", { exact: true })).toBeVisible();
+  await expect(page.getByText(absentMessage, { exact: true })).toHaveCount(0);
+
+  live.failed = false;
+  live.snapshot = "task-found-outside-product";
+  await retry.click();
+  await expect(detail.getByText("할 일을 다 확인하지 못했어요", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(url => url.searchParams.has("taskDetail"));
+  await expect(page.getByText(absentMessage, { exact: true })).toHaveCount(0);
+  await expect(detail.locator(".task-reason")).toHaveCount(0);
+
+  live.tasks = [soldOut, quantityTask];
+  live.snapshot = "task-found-in-product";
+  await retry.click();
+  await expect(detail.getByText(quantityHelp, { exact: true })).toBeVisible();
+});
+
 test("사라진 할 일의 주소를 다시 열고 되돌아갈 때는 이번 조회에서 정한 목록을 보인다", async ({ page }) => {
   const live = await kindApi(page, { tasks: [soldOut, quantityTask], product: detailProduct({ name: firstProduct.name }) });
   await page.goto(addressedPath);
@@ -293,6 +317,19 @@ test("목록을 다시 읽어도 사라진 할 일 안내를 한 번만 유지�
   await expect(tracking).toHaveAttribute("aria-expanded", "true");
   await expect(stock).toHaveAttribute("aria-expanded", "false");
   await expect(status).toHaveCount(0);
+});
+
+test("휴대폰에서 사라진 할 일의 상품 선택을 풀면 전체 목록에 안내를 유지한다", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await kindApi(page, { tasks: [soldOut], product: detailProduct({ name: firstProduct.name }) });
+  await page.goto(addressedPath);
+  const list = page.getByRole("region", { name: "할 일 표시줄" });
+  const status = list.getByRole("status").filter({ hasText: absentMessage });
+  await expect(status).toHaveCount(1);
+  await page.getByRole("link", { name: "선택 풀기" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(status).toHaveCount(1);
+  await expect(page.getByRole("region", { name: "선택한 상품", exact: true })).toHaveCount(0);
 });
 
 test("수량이 알려지지 않은 주문은 상품 내역과 발주서의 합에 수량 확인 못 함을 보인다", async ({ page }) => {

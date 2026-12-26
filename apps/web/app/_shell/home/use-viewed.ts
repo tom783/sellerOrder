@@ -21,7 +21,7 @@ export function useAddressedTask(scope: string, initialTask: string | null, task
   const gone = unresolved && fresh && check?.complete && !check.items.some(task => task.newer) && !has(check, initialTask);
   const remainingProduct = tasks.length > 0 ? productId : null;
   useEffect(() => { if (gone) returnFromMissingDetail(remainingProduct); }, [gone, remainingProduct, returnFromMissingDetail]);
-  return unresolved;
+  return unresolved ? gone ? "missing" : "unresolved" : null;
 }
 
 /** 없어졌다고 알린 할 일이 새로 확인한 할 일에 다시 있으면 알림을 지운다. 다 읽지 못한 답이어도 있는 것은 있는 것이다. */

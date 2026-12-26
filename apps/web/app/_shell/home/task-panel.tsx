@@ -22,9 +22,9 @@ export function TaskPanel({ taskKey }: { taskKey: string }) {
   const found = check ? tasksOfKey(check, taskKey, homeFilter) : [], supplierTask = check?.supplierTask;
   // 줄의 값이 없는 공급처의 할 일은 주문 수를 말할 수 없고, 이 화면이 모르는 종류가 있으면 그것이 고른 일일 수 있다.
   const tasks = supplier && !supplierTask ? [] : found;
-  const unresolved = useAddressedTask(taskKey, initialTask, tasks, shown, null);
+  const addressed = useAddressedTask(taskKey, initialTask, tasks, shown, null), unresolved = addressed !== null;
   const complete = check !== null && check.complete && (tasks.length > 0 || !found.length && !check.items.some(task => task.newer));
-  const { panel, notice } = useRecheck(shown, now, complete && (!unresolved || !check?.items.some(task => task.newer))), onOpen = useViewed(taskKey, unresolved ? [] : tasks, shown, complete && !unresolved);
+  const { panel, notice } = useRecheck(shown, now, complete && (addressed !== "unresolved" || shown.busy)), onOpen = useViewed(taskKey, unresolved ? [] : tasks, shown, complete && !unresolved);
   // 고른 일이 끝나 없어졌으면 고르지 않은 것으로 되돌린다. 보던 자리에 있던 초점은 목록에 둔다.
   const gone = !unresolved && fresh && complete && !tasks.length && home.state.status === "ready" ? home.state.data.snapshot : null, seen = useRef(false);
   useEffect(() => { if (tasks.length) seen.current = true; }, [tasks.length]);

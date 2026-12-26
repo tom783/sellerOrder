@@ -17,6 +17,13 @@ const fixed = ["product", "batch", "task", "unrelated"];
 const steady = [...fixed, "nothing", "none", "empty", "old"];
 type Place = { home: boolean; homeFilter: string | null };
 type DetailReturn = { from: string | null; to: string; chosen: boolean };
+function detailReturnAt(value: DetailReturn | null, address: string, home: boolean, search: ReturnType<typeof useSearchParams>) {
+  if (value === null || address === value.from) return value;
+  if (address === value.to) return value.from === null ? value : { ...value, from: null };
+  // 상품 선택을 풀거나 홈의 칸을 바꿔도 다음 줄을 직접 고르기 전에는 안내를 남긴다(R493).
+  const picking = ["product", "row", "batch", "task", "taskDetail"].some(key => search.has(key));
+  return home && !picking && !value.chosen && value.from === null ? { ...value, to: address } : null;
+}
 /** 주소만으로는 어느 줄인지 정해지지 않을 때(줄을 적지 않았거나 그 줄이 없어짐) 목록이 고른 줄. asked는 그때 고른 것이라 다른 것을 고르면 쓰지 않는다. */
 type SettledRow = { asked: string; row: string };
 type State = Place & { unrelated: boolean; auto: AutoSelection | null; settledRow: SettledRow | null; /** 확인해 보니 없어진 할 일과 그때의 기준. 같은 기준에서는 저절로 다시 고르지 않고, 새로 확인한 목록에 다시 있으면 고른다. */ gone: { key: string; snapshot: string } | null; /** 접힌 보낼 발주를 펼쳤는가. 칸을 바꿔도 남고 홈을 떠나면 접힌다. */ expanded: boolean;
@@ -28,8 +35,7 @@ export function HomeSelectionProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname(), search = useSearchParams(), home = pathname === "/", { homeFilter } = useHomeFilter();
   const address = search.size ? `${pathname}?${search}` : pathname;
   const [state, setState] = useState<State>({ home, homeFilter, unrelated: false, auto: null, settledRow: null, gone: null, expanded: false, missed: null, detailReturn: null });
-  const returning = address === state.detailReturn?.to ? state.detailReturn.from === null ? state.detailReturn : { ...state.detailReturn, from: null }
-    : address === state.detailReturn?.from ? state.detailReturn : null;
+  const returning = detailReturnAt(state.detailReturn, address, home, search);
   if (state.home !== home || state.homeFilter !== homeFilter) setState({ home, homeFilter, unrelated: false, auto: null, settledRow: null, gone: null, expanded: home && state.expanded, missed: home ? state.missed : null, detailReturn: returning });
   else if (returning !== state.detailReturn) setState({ ...state, detailReturn: returning });
   const setUnrelated = useCallback((unrelated: boolean) => setState(value => ({ ...value, unrelated, missed: null, detailReturn: null })), []);
