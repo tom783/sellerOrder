@@ -224,19 +224,25 @@ test("홈의 검색 칸은 가리키면 붙어 있는 검색 버튼까지 한 �
   expect(await css(input, "outline-style")).toBe("solid");
 });
 
-test("터치에서는 누르는 동안에만 누름이 보이고, 뗀 뒤에 가리킴이 남지 않는다", async ({ browser }) => {
+test("터치에서는 누르는 동안에만 누름이 보이고, 가리킴은 걸려도 보이지 않는다", async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const page = await context.newPage(), client = await context.newCDPSession(page);
+  await client.send("DOM.enable"); await client.send("CSS.enable");
+  // 리눅스의 Chromium은 만들어 낸 터치에 :active를 켜지 않는다. 터치 기기의 규칙이 맞는지만 보면 되므로 상태를 직접 건다.
+  const force = async (target: Locator, forcedPseudoClasses: string[]) => {
+    await target.evaluate(element => element.setAttribute("data-forced", ""));
+    const { root } = await client.send("DOM.getDocument"), { nodeId } = await client.send("DOM.querySelector", { nodeId: root.nodeId, selector: "[data-forced]" });
+    await client.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses });
+    await target.evaluate(element => element.removeAttribute("data-forced"));
+  };
   const press = async (target: Locator, look: Look, name: string, rest: string | undefined) => {
     await expect(target, name).toBeVisible();
-    await target.scrollIntoViewIfNeeded();
-    const box = (await target.boundingBox())!, point = { x: box.x + box.width / 2, y: box.y + box.height / 2 }, before = await token(page, rest);
+    const before = await token(page, rest);
     expect(await face(target), `${name} 기본`).toBe(before);
-    // 길게 누르면 뗄 때 눌린 것으로 치지 않아 화면이 넘어가지 않는다.
-    const tapped = client.send("Input.synthesizeTapGesture", { ...point, duration: 1500, gestureSourceType: "touch" });
-    await expect.poll(() => face(target), { message: `${name} 누름`, intervals: [50] }).toBe(await token(page, look.pressed));
-    await tapped;
-    await expect.poll(() => face(target), { message: `${name} 뗀 뒤` }).toBe(before);
+    // 손을 뗀 뒤에 브라우저가 가리킴을 남겨 두어도 보이지 않는다.
+    for (const [states, shown] of [[["active"], await token(page, look.pressed)], [["hover", "active"], await token(page, look.pressed)], [["hover"], before], [[], before]] as const) {
+      await force(target, [...states]); await expect.poll(() => face(target), { message: `${name} ${states.join()}` }).toBe(shown);
+    }
   };
   try {
     await listApi(page); await page.goto("/");
