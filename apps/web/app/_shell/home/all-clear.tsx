@@ -46,7 +46,7 @@ export function AllClear({ summary, stale, children }: { summary: HomeSummary; s
   // 보낸 주문이 있다는데 줄이 없으면 다 읽은 것이 아니다.
   const whole = !failed && data?.coverage === "complete" && !(sentOrders && !sentRows.length);
   const recheck = (failed || data && !whole) && <div className="all-clear-recheck"><p role="status">발주를 다 확인하지 못했어요</p>
-    <DispatchRecheck error={state.status === "error" ? state.error : pageStatus.error} onRetry={home.retry} /></div>;
+    <DispatchRecheck target="sent" error={state.status === "error" ? state.error : pageStatus.error} onRetry={home.retry} /></div>;
   return <div className="all-clear all-clear-done">
     {!stale && <div role="status"><h2>{noTasks(null)}</h2></div>}
     {promise && (data || failed) && <Automatic count={count} data={data} />}

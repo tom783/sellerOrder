@@ -10,7 +10,7 @@ const shops = (page: Page) => page.getByRole("region", { name: "판매처 상태
 const sales = (page: Page) => page.getByRole("region", { name: "상품별 판매 현황", exact: true });
 const cell = (page: Page, name: string) => page.getByRole("button", { name: `${name}로 상품 거르기`, exact: true });
 const title = (page: Page, name: string) => list(page).getByRole("heading", { level: 2, name, exact: true });
-const again = (place: Locator) => place.getByRole("button", { name: "다시 확인하기", exact: true });
+const again = (place: Locator) => place.getByRole("button", { name: /다시 확인하기$/ });
 const band = (page: Page) => page.locator(".metric-quantity");
 const unchecked = "할 일을 다 확인하지 못했어요", unknown = "확인 못 함", phone = { width: 390, height: 844 };
 const taskCells = ["전체 할 일", "먼저 확인할 일", "남은 할 일"];
@@ -95,6 +95,17 @@ test.describe("할 일이 0건인데 최근 값이 아님", () => {
     Object.assign(scene, { stale: true, snapshot: "stale-again" }); await page.reload(); await expect(title(page, unchecked)).toBeVisible();
     Object.assign(scene, { stale: false, items: [soldOutRow], snapshot: "found" }); await press(button);
     await expect(list(page).locator(".task-row")).toHaveCount(1); await expect(title(page, unchecked)).toHaveCount(0); await expect(band(page)).toHaveText(["1건", "1건", "0장", "0건"]); await expect(area).toBeFocused();
+  });
+
+  // 요약과 목록은 따로 온다. 새 요약이 먼저 와서 할 일이 있다고 하면, 앞서 비어 있던 목록을 보고 없다고 하지 않는다(T277-275).
+  for (const [name, item, numbers] of [["먼저 확인할 일", soldOutRow, ["1건", "1건", "0장", "0건"]], ["남은 할 일", lowStockRow, ["1건", "0건", "0장", "1건"]], ["전체 할 일", soldOutRow, ["1건", "1건", "0장", "0건"]]] as const) test(`${name}에서 다시 확인해 1건이 됐는데 목록이 늦으면 할 일이 없다고 하지 않는다`, async ({ page }) => {
+    const { scene } = await quietApi(page, { stale: true }); await page.goto("/"); await expect(title(page, unchecked)).toBeVisible();
+    // 옮긴 칸의 목록까지 다 온 뒤에 누른다.
+    await cell(page, name).click(); await expect(cell(page, name)).toHaveAttribute("aria-pressed", "true"); await expect(list(page).locator(".task-results")).toHaveAttribute("aria-busy", "false");
+    let release!: () => void; Object.assign(scene, { stale: false, items: [item], snapshot: "found", hold: new Promise<void>(resolve => { release = resolve; }) });
+    await press(again(list(page))); await expect(band(page)).toHaveText([...numbers]);
+    await expect(list(page)).not.toContainText(/할 일이 없어요/); await expect(title(page, "할 일을 확인하고 있어요")).toBeVisible(); await expect(list(page).locator(".task-results")).toBeFocused();
+    release(); await expect(list(page).locator(".task-row")).toHaveCount(1); await expect(title(page, "할 일을 확인하고 있어요")).toHaveCount(0); await expect(list(page).locator(".task-results")).toBeFocused();
   });
 
   test("다른 메뉴에 있을 때도 급한 일이 없는 것처럼 비우지 않는다", async ({ page }) => {

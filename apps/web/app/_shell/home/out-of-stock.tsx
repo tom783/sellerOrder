@@ -28,7 +28,7 @@ export function StockSoldOut(props: TaskBodyProps) {
   return <>
     <TaskReason urgent={task.urgent} icon="inventory"><Sentences parts={own} /></TaskReason>
     <TaskRows rows={[severalOptionsRow(task, productId, product), ...soldOutStockRows(read.value, recent)]} />
-    <ReadRecheck reads={[read]} />
+    <ReadRecheck target="stock" reads={[read]} />
   </>;
 }
 /** 거래처 재고 품절. "공급처 바꾸기"는 상품의 발주 설정 화면이 생기면 Actions로 더한다. */
@@ -49,6 +49,6 @@ export function BothSoldOut(props: TaskBodyProps) {
   return <>
     <TaskReason urgent={task.urgent} icon="products"><Sentences apart parts={[<Sentences key="partner" parts={partner} />, <Sentences key="own" parts={ownToo} />]} /></TaskReason>
     <TaskRows rows={[...supplyRows(props), ...waitingRows(task, now), ...stock]} />
-    <ReadRecheck reads={[read]} />
+    <ReadRecheck target="stock" reads={[read]} />
   </>;
 }

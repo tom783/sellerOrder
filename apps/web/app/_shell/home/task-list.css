@@ -43,6 +43,8 @@
 .task-fold-note[data-urgent] { color: var(--color-status-urgent-fg); }
 
 .task-list-recheck { padding: 0 var(--space-row-inner); }
+/* 아래에 줄이 없으면 오른쪽에 판매처 상태가 온다. "지금 할 일이 없어요"처럼 그 제목과 높이를 맞춘다. */
+.task-list-recheck:not(:has(~ .task-group)) { margin-top: var(--space-related); }
 .task-unchecked { margin-top: 22px; padding: 0 var(--space-row-inner); }
 .task-unchecked p { margin-top: var(--space-stack); color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
 .task-unchecked p > span { display: block; }
@@ -80,7 +82,7 @@
   .task-amount { grid-column: 3; }
   .task-row .menu-icon + .task-amount { margin-left: 0; }
   .task-list-recheck .primary-action { min-height: var(--size-control-button-mobile); margin-top: var(--space-group-mobile); }
-  .task-unchecked { margin-top: 0; }
+  .task-unchecked, .task-list-recheck:not(:has(~ .task-group)) { margin-top: 0; }
   .task-unchecked :is(p, .dispatch-recheck) { margin-top: var(--space-group-mobile); }
   .task-list-loading { margin: 0 0 var(--space-related); }
   .task-list-more { justify-content: center; width: 100%; min-height: var(--size-control-button-mobile); }

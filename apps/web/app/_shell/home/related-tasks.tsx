@@ -14,6 +14,7 @@ import { useWorkData } from "../work-data.tsx";
 import { useHomeFilter } from "./filter-state.ts";
 import { useHomeSelection } from "./selection-state.tsx";
 import { noTasks } from "./empty-copy.ts";
+import { recheckCopy } from "./recheck-copy.ts";
 import { useHomeTaskCheck } from "./task-check.tsx";
 import { listedName, taskKey } from "./task-rows.ts";
 import { UnrelatedTasks } from "./unrelated-tasks.tsx";
@@ -25,7 +26,7 @@ export function RelatedTasks() {
   const { home, setConnectionSnapshot } = useWorkData();
   const { homeFilter } = useHomeFilter();
   const { unrelated, unrelatedClosable, clearUnrelated } = useHomeSelection();
-  const { reportTasks } = useHomeTaskCheck();
+  const { reportTasks, listNews } = useHomeTaskCheck();
   const homeTaskScope = unrelated ? "unrelated" : "all";
   const search = useSearchParams();
   const filter = homeFilter === "urgent" ? "urgent" : homeFilter === "remaining_todos" ? "remaining_todos" : "all";
@@ -57,13 +58,15 @@ export function RelatedTasks() {
   };
   const more = <>{data.hasMore && <Button onClick={read.loadMore} disabled={read.pageStatus.loading}>할 일 더 보기</Button>}
     {read.pageStatus.error && <ReadStatus label="다음 할 일" error={read.pageStatus.error} onRetry={read.pageStatus.error.restartList ? home.retry : read.loadMore} />}</>;
+  // 목록이 같은 말을 알렸으면 여기서는 보이기만 한다.
+  const live = listNews === "quiet", notice = incomplete && <p key={String(live)} role={live ? "status" : undefined}>할 일을 다 확인하지 못했어요 <Button aria-label={recheckCopy.name("tasks")} onClick={home.retry}>{recheckCopy.button}</Button></p>;
   // "선택 풀기"는 휴대폰 창의 "닫기"(T277-234)가 들어올 때까지의 임시 자리다.
   if (unrelated) return <UnrelatedTasks tasks={supported} total={incomplete ? null : data.total.value} back={unrelatedClosable && <Button onClick={clearUnrelated}>선택 풀기</Button>}
-    notice={incomplete && <p role="status">할 일을 다 확인하지 못했어요 <Button onClick={home.retry}>다시 확인하기</Button></p>}>
+    notice={notice}>
     {more}
   </UnrelatedTasks>;
   return <section className="home-task-list" aria-labelledby="home-tasks-title"><div className="home-list-heading"><h2 id="home-tasks-title">{label} {!incomplete && data.total.state === "known" ? `${data.total.value}건` : "확인하지 못함"}</h2></div>
-    {incomplete && <p role="status">할 일을 다 확인하지 못했어요 <Button onClick={home.retry}>다시 확인하기</Button></p>}
+    {notice}
     {supported.length === 0 && !incomplete && <p role="status">{noTasks(filter)}</p>}
     <ul>{supported.map(row => <li key={row.id}><div><strong>{row.products.length ? row.products.map(product => `${product.productName}${product.optionName ? ` · ${product.optionName}` : ""}`).join(" / ") : row.relation === "unlinked_sale" && taskKey(row) === null ? "연결 필요" : row.relation.startsWith("unlinked_") ? listedName(row) : "상품과 무관한 할 일"}</strong>
       <p>{categoryLabel(row.category)} · {row.state}{row.dueAt ? <> · <time dateTime={row.dueAt}>{observationLabel(row.dueAt)}</time>까지</> : ""}</p></div><p>{row.reason}</p>
