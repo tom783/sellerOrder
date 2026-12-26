@@ -4621,7 +4621,7 @@ paths:
     post:
       operationId: confirmMappingLine
       summary: 연결이 맞아요
-      description: '재확인필요인 줄의 지금 연결을 그대로 두고 맞다고 확인한다(TRN-MAP-06). 화면에 보인 이름 전부(shownNames)와 보인 연결(shownConnection)을 보내면 그 이름만 확인한 이름에 더한다. 확인한 이름의 기록이 없던 연결이면 같은 상품으로 새 목록을 만든다. 전에 확인한 이름은 처음 확인한 때를 그대로 둔다. 읽은 뒤에 새 이름이 들어왔거나 이름이 사라져 줄의 지금 이름과 다르면 아무것도 저장하지 않고 409 LINE_NAMES_CHANGED와 지금 줄을 준다. 연결이 그사이 바뀌었으면 409 LINE_CONNECTION_CHANGED다. 그래서 보이지 않은 이름은 확인한 것이 되지 않는다. 확인하면 줄의 모든 저장 행이 연결됨이 되고(발견됨이 섞였어도 줄 전체가 같은 상품에 연결된다), 기다리던 주문은 발견됨이던 판매의 것까지 발주대기로 간다(TRN-ORD-03). 취소가 열린 주문은 발주보류로 간다(TRN-ORD-48). 반품·교환이 들어온 원 주문과 이미 보냈는지 묻는 주문은 가지 않는다. 연결된 상품과 이미 발주된 주문은 바뀌지 않는다. 판매처가 담는 수량을 바꾼 때는 quantityMultiplier로 배수만 고쳐 확인할 수 있다(R466). 보내지 않으면 지금 배수를 그대로 쓴다. 줄의 연결은 새 배수 하나가 되고 기다리던 주문과 새 주문부터 쓴다. 이미 지금 연결을 따르던 주문은 바뀌기 전 이름으로 팔린 것이라 전 배수 그대로다. 옮기는 주문이 없으므로 확인 창과 impactToken이 없다. 발주서에 든 주문을 옮기지 않으므로 보내는 중이어도 받는다. 연결된 내 상품이 삭제됐으면 MAPPED_PRODUCT_REMOVED, 한 줄에 지금 연결이 둘 이상이면 MULTIPLE_CONNECTIONS, 다시 확인할 것이 없으면 STATE_NOT_ELIGIBLE이다. 순서는 현재 권한, 줄을 찾음(404), 같은 요청의 재생(멱등), 연결이 둘 이상(409), 연결의 바뀜(409), 그 밖의 받아들일 수 없는 사유(409), 이름의 바뀜(409), 판(412)이다. 같은 키의 재전송은 최초 결과를 재생하고 이름을 다시 더하지 않는다. 다른 키로 다시 누르면 이미 연결됨이라 409 STATE_NOT_ELIGIBLE이다.'
+      description: '재확인필요인 줄의 지금 연결을 그대로 두고 맞다고 확인한다(TRN-MAP-06). 화면에 보인 이름 전부(shownNames)와 보인 연결(shownConnection)을 보내면 그 이름만 확인한 이름에 더한다. 확인한 이름의 기록이 없던 연결이면 같은 상품으로 새 목록을 만든다. 배수를 고치지 않은 확인이면 전에 확인한 이름은 처음 확인한 때를 그대로 둔다. 읽은 뒤에 새 이름이 들어왔거나 이름이 사라져 줄의 지금 이름과 다르면 아무것도 저장하지 않고 409 LINE_NAMES_CHANGED와 지금 줄을 준다. 연결이 그사이 바뀌었으면 409 LINE_CONNECTION_CHANGED다. 그래서 보이지 않은 이름은 확인한 것이 되지 않는다. 확인하면 줄의 모든 저장 행이 연결됨이 되고(발견됨이 섞였어도 줄 전체가 같은 상품에 연결된다), 기다리던 주문은 발견됨이던 판매의 것까지 발주대기로 간다(TRN-ORD-03). 취소가 열린 주문은 발주보류로 간다(TRN-ORD-48). 반품·교환이 들어온 원 주문과 이미 보냈는지 묻는 주문은 가지 않는다. 연결된 상품과 이미 발주된 주문은 바뀌지 않는다. 판매처가 담는 수량을 바꾼 때는 quantityMultiplier로 배수만 고쳐 확인할 수 있다(R466). 보내지 않으면 지금 배수를 그대로 쓴다. 줄의 연결은 새 배수 하나가 되고 기다리던 주문과 새 주문부터 쓴다. 이미 지금 연결을 따르던 주문은 바뀌기 전 이름으로 팔린 것이라 전 배수 그대로다. 배수를 고치면 확인한 이름 목록은 shownNames만으로 새로 시작하고 확인한 때도 그때가 된다(R467). 그 판매 줄을 고른 주문서는 다시 고를 때까지 409 ORDER_FORM_SELECTION_CHANGED다. 옮기는 주문이 없으므로 확인 창과 impactToken이 없다. 발주서에 든 주문을 옮기지 않으므로 보내는 중이어도 받는다. 연결된 내 상품이 삭제됐으면 MAPPED_PRODUCT_REMOVED, 한 줄에 지금 연결이 둘 이상이면 MULTIPLE_CONNECTIONS, 다시 확인할 것이 없으면 STATE_NOT_ELIGIBLE이다. 순서는 현재 권한, 줄을 찾음(404), 같은 요청의 재생(멱등), 연결이 둘 이상(409), 연결의 바뀜(409), 그 밖의 받아들일 수 없는 사유(409), 이름의 바뀜(409), 판(412)이다. 같은 키의 재전송은 최초 결과를 재생하고 이름을 다시 더하지 않는다. 다른 키로 다시 누르면 이미 연결됨이라 409 STATE_NOT_ELIGIBLE이다.'
       tags: [owner]
       security: [{SellerSession: [], SellerCsrf: []}]
       x-fr-ids: [FR-004]
@@ -37797,7 +37797,7 @@ components:
       additionalProperties: false
       required: [revision, items]
       properties:
-        revision: {$ref: '#/components/schemas/Revision', description: '확인한 이름 목록의 판. 같은 연결에서 이름을 더할 때마다 오른다. 다른 상품에 연결하거나 다시 연결하면 새로 시작하므로 앞의 값보다 작을 수 있다. 다른 연결의 판과 크기를 견주지 않는다. 쓰기의 X-Expected-Revision에는 이것이 아니라 MappingLine.revision을 넣는다.'}
+        revision: {$ref: '#/components/schemas/Revision', description: '확인한 이름 목록의 판. 같은 연결에서 이름을 더할 때마다 오른다. 다른 상품에 연결하거나 다시 연결하거나 배수를 고쳐 확인하면 새로 시작하므로 앞의 값보다 작을 수 있다. 다른 연결의 판과 크기를 견주지 않는다. 쓰기의 X-Expected-Revision에는 이것이 아니라 MappingLine.revision을 넣는다.'}
         items:
           type: array
           minItems: 1
@@ -37807,7 +37807,7 @@ components:
             required: [name, confirmedAt]
             properties:
               name: {type: string, maxLength: 200}
-              confirmedAt: {type: string, format: date-time, pattern: 'Z$', description: '그 이름을 처음 확인한 때. 다시 확인해도 바뀌지 않는다.'}
+              confirmedAt: {type: string, format: date-time, pattern: 'Z$', description: '지금 연결에서 그 이름을 처음 확인한 때. 배수를 고치지 않고 다시 확인하면 바뀌지 않는다. 배수를 고쳐 확인하면 목록이 새로 시작하므로 그때가 된다.'}
           description: 지금 연결에서 확인한 이름 전부. 지금은 팔지 않아 names에 없는 이름도 있다. 이 이름으로 처음 들어온 판매는 자동으로 연결된다.
       description: 확인한 이름 목록과 그 판(SCN-MAP-09).
     MappingLineConnection:
@@ -37883,7 +37883,7 @@ components:
             quantityMultiplier: {type: integer, minimum: 1, maximum: 2147483647}
           description: 화면에 보인 지금 연결. MappingLine.connections의 하나뿐인 값이다. 줄의 지금 연결과 다르면 409 LINE_CONNECTION_CHANGED다.
         shownNames: {$ref: '#/components/schemas/MappingLineShownNames'}
-        quantityMultiplier: {type: integer, minimum: 1, maximum: 2147483647, description: '고친 배수. 보내지 않으면 지금 배수를 그대로 쓴다. shownConnection에는 고치기 전의 배수를 넣는다. 기다리던 주문과 새 주문부터 쓰고, 이미 지금 연결을 따르던 주문은 전 배수 그대로다(R466).'}
+        quantityMultiplier: {type: integer, minimum: 1, maximum: 2147483647, description: '고친 배수. 보내지 않거나 지금 배수와 같으면 고친 것이 아니다. shownConnection에는 고치기 전의 배수를 넣는다. 기다리던 주문과 새 주문부터 쓰고, 이미 지금 연결을 따르던 주문은 전 배수 그대로다(R466).'}
       description: '"연결이 맞아요"를 누른 줄과 그때 보인 연결과 이름. 배수를 고쳤으면 새 배수.'
     MappingLineTarget:
       type: object
@@ -37925,7 +37925,7 @@ components:
         to:
           anyOf: [{$ref: '#/components/schemas/MappingLineConnection'}, {type: 'null'}]
           description: 새 연결. 해제면 null이다.
-        affectedOrderCount: {type: integer, minimum: 0, maximum: 9007199254740991, description: '이 줄의 저장 행에 붙은 연결을 따르던 아직 발주 안 된 상품주문 수. 배수를 고쳐 확인한 뒤 전 배수로 남은 주문도 센다. 지금 연결이 둘 이상이고 그 가운데 한 옵션을 고르면, 이미 그 옵션을 따르는 주문은 바뀌지 않으므로 세지 않는다. 같은 판매 옵션을 쓰는 다른 줄의 주문은 세지 않고, 옵션 글이 바뀌어 다른 줄로 옮겨 간 판매의 주문은 옮겨 간 줄에서 센다. 해제면 매칭 필요로 돌아갈 수, 연결이면 새 연결로 옮길 수다. 발주대기와 발주보류를 센다. 이미 매칭 필요인 주문은 joiningOrderCount로 따로 주고, 보냈거나 파일을 받은 발주서의 주문, 공급처가 받았는지 모르는 주문, 교환 재발송, 출고할 목록이 된(TRN-PO-30) 자체 출고 주문도 세지 않는다. 받은 파일을 아직 안 전했다고 답했고 새 파일을 받기 전이면 센다.'}
+        affectedOrderCount: {type: integer, minimum: 0, maximum: 9007199254740991, description: '이 줄에서 팔렸고 판매 옵션이 그 저장 행의 지금 연결과 같은, 아직 발주 안 된 상품주문 수(R467). 배수는 견주지 않으므로 전 배수로 남은 주문도 센다. 연결이 바뀐 뒤 대체 공급처를 정해 돌아온 옛 상품의 주문은 판매 옵션이 달라 세지 않는다. 지금 연결이 둘 이상이고 그 가운데 한 옵션을 고르면, 이미 그 옵션인 주문은 옮기지 않고 전 배수 그대로이며 세지 않는다. 같은 판매 옵션을 쓰는 다른 줄의 주문은 세지 않고, 옵션 글이 바뀌어 다른 줄로 옮겨 간 판매의 주문은 옮겨 간 줄에서 센다. 해제면 매칭 필요로 돌아갈 수, 연결이면 새 연결로 옮길 수다. 발주대기와 발주보류를 센다. 이미 매칭 필요인 주문은 joiningOrderCount로 따로 주고, 보냈거나 파일을 받은 발주서의 주문, 공급처가 받았는지 모르는 주문, 교환 재발송, 출고할 목록이 된(TRN-PO-30) 자체 출고 주문도 세지 않는다. 받은 파일을 아직 안 전했다고 답했고 새 파일을 받기 전이면 센다.'}
         joiningOrderCount: {type: integer, minimum: 0, maximum: 9007199254740991, description: '연결하면 새로 다음 발주에 들어갈 기다리는 주문 수. MappingLine.joiningOrderCount와 같은 집합이고 affectedOrderCount와 겹치지 않는다. 화면은 0이 아니면 따로 보인다. 해제면 0이다.'}
         reroutedOrderCount: {type: integer, minimum: 0, maximum: 9007199254740991, description: 'affectedOrderCount 가운데 판매자가 그 주문만 다른 공급처로 정해 둔 주문 수. 대체 공급처를 정했고(TRN-ORD-18), 그 뒤에 해제나 옮김(TRN-ORD-35·36·46·47)이 없고, 지금 공급처가 바꾸기 전 상품의 공급처와 다른 것이다. 바꾸면 새 상품의 공급처로 가고, 해제하면 다시 연결할 때 연결한 상품의 공급처로 간다. affectedOrderCount보다 클 수 없다.'}
       allOf:
@@ -42651,7 +42651,7 @@ x-marketplace-dispatched-contract:
 
 x-mapping-line-contract:
   task: T277-265
-  planning: [기획 PR 345, 기획 PR 348, BR-007, BR-025, TRN-MAP-02, TRN-MAP-03, TRN-MAP-06, TRN-MAP-07, TRN-MAP-08, TRN-MAP-09, TRN-ORD-03, TRN-ORD-35, TRN-ORD-36, TRN-ORD-46, TRN-ORD-47, TRN-ORD-48, SCN-MAP-04, SCN-MAP-06, SCN-MAP-08, SCN-MAP-09, SCN-MAP-10, SCN-ORD-18, SCN-ORD-19, R282, R321, R376, R395, R462, R463, R464, R466]
+  planning: [기획 PR 345, 기획 PR 348, BR-007, BR-025, TRN-MAP-02, TRN-MAP-03, TRN-MAP-06, TRN-MAP-07, TRN-MAP-08, TRN-MAP-09, TRN-ORD-03, TRN-ORD-35, TRN-ORD-36, TRN-ORD-46, TRN-ORD-47, TRN-ORD-48, SCN-MAP-04, SCN-MAP-06, SCN-MAP-08, SCN-MAP-09, SCN-MAP-10, SCN-ORD-18, SCN-ORD-19, R282, R321, R376, R395, R462, R463, R464, R466, R467]
   scope: 공개 계약·생성 타입·계약 시험만. 서버·DB·화면 구현을 뜻하지 않는다.
   lineKey: {fields: [salesSourceId, identity], equality: raw_exact_no_trim_nfc_casefold, sameAs: [HomeTask.target, ListingConnectionRow], notAccepted: [ListingConnectionRow.id, Listing.id]}
   revision: {read: [MappingLine.revision, MappingLineChangePreview.revision], write: X-Expected-Revision, monotonic: true, step: at_least_1, risesOn: [member_added, member_removed, name, state, connection, confirmed_name], notOn: [order_arrived_without_new_member]}
@@ -42660,14 +42660,14 @@ x-mapping-line-contract:
     connectMappingLine: [authorization, line_404, replay, connection_409, state_409, setup_409, incomplete_422, sending_409, names_409, orders_409, revision_412]
     unlinkMappingLine: [authorization, line_404, replay, connection_409, state_409, sending_409, orders_409, revision_412]
   allOrNothing: [members, confirmed_names, orders, batches]
-  confirmNames: {added: shownNames, unseenName: LINE_NAMES_CHANGED, keepsFirstConfirmedAt: true, inheritedOnReconnect: false, revisionRestartsOn: new_connection, nullWhen: [no_connection, connected_before_names_were_kept, option_text_changed_into_new_line]}
+  confirmNames: {added: shownNames, unseenName: LINE_NAMES_CHANGED, keepsFirstConfirmedAt: multiplier_not_changed, inheritedOnReconnect: false, revisionRestartsOn: [new_connection, multiplier_changed], nullWhen: [no_connection, connected_before_names_were_kept, option_text_changed_into_new_line]}
   target: {required: [saleOptionId, quantityMultiplier], setup: [sku, supplierId, scheduleTimes], setupAccepted: [was_empty, same_as_current], setupRejected: OPTION_SETUP_ALREADY_SET, emptyScheduleTimes: same_as_supplier, scheduleEmptyWhen: no_effective_time, otherLines: '비어 있던 값을 채우면 같은 옵션에 연결된 다른 줄에서 그 값이 없어 기다리던 주문도 발주에 들어갈 수 있다. 세 수와 결과의 수와 확인값에 넣지 않는다.'}
   impact:
     boundTo: {connection: [line, action, from, to], orders: [affected_order_ids, joining_order_ids, rerouted_order_ids]}
     changedCode: {connection: LINE_CONNECTION_CHANGED, orders: LINE_ORDERS_CHANGED, both: LINE_CONNECTION_CHANGED}
     sameCountDifferentOrders: changed
     stored: false
-    affected: {states: [발주대기, 발주보류], notCounted: [매칭필요], batchesSameAs: x-dispatch-supplier-change-contract, differs: {individuallyRerouted: 새 상품의 공급처로 옮기고 센다. 상품의 공급처를 바꿀 때는 그대로 둔다}, moves: [open_including_elapsed, review_pending, failed_confirmed_not_received, unassigned, stopped_disconnected, claim_held], orders: members_of_this_line, includes: [left_on_previous_multiplier], excludes: [already_on_chosen_option], retained: [sent, file_received, failed_unknown_received, left_possibly_sent_batch, exchange_resend, supplier_unavailable_undecided, self_ship_listed], fileException: file_received_then_not_delivered_before_new_file_moves}
+    affected: {states: [발주대기, 발주보류], notCounted: [매칭필요], batchesSameAs: x-dispatch-supplier-change-contract, differs: {individuallyRerouted: 새 상품의 공급처로 옮기고 센다. 상품의 공급처를 바꿀 때는 그대로 둔다}, moves: [open_including_elapsed, review_pending, failed_confirmed_not_received, unassigned, stopped_disconnected, claim_held], orders: {listing: member_of_this_line, option: same_as_live_connection_of_its_listing, multiplier: not_compared, connectOnly: option_differs_from_chosen}, retained: [sent, file_received, failed_unknown_received, left_possibly_sent_batch, exchange_resend, supplier_unavailable_undecided, self_ship_listed], fileException: file_received_then_not_delivered_before_new_file_moves}
     blocked: {states: [pre_dispatch_check, dispatching], operations: [previewMappingLineChange, connectMappingLine, unlinkMappingLine], reason: DISPATCH_IN_PROGRESS}
   feedback:
     confirmMappingLine: {count: nextDispatchOrderCount, zero: 앞 문장만}
@@ -42683,6 +42683,7 @@ x-mapping-line-contract:
     lastConfirmedValues: T277-272
     beforeReady: 다섯 operation을 켜지 않는다(404). 화면은 버튼을 그리지 않는다.
   server: T277-319
+  serverRules: {multiplier: order_mapping_rule_id, onMove: [sale_option_id, mapping_rule_id], onUnlink: 주문의 sale_option_id와 mapping_rule_id를 함께 비운다, missedOrders: DB가 찾아 주지 않는다}
   screen: {confirm: T277-257, connect: T277-292}
   enableOrder: [contract, storage, server_read, web, server_writes]
   multiplier:
@@ -42692,8 +42693,8 @@ x-mapping-line-contract:
     confirmAppliesTo: [joining_orders, new_orders]
     confirmKeepsPrevious: [orders_following_current_connection]
     confirmPreview: false
-    otherQuantities: 발주, 송금, 재고의 수량에 곱하는 것은 다른 작업이다. 이 계약은 다른 operation의 수량을 고치지 않는다.
-  pendingStorage: {question: 배수를 고쳐 확인한 뒤 전 배수로 남은 주문을 이 줄의 대상으로 세고 옮길 수 있는지, status: 데이터베이스 설계의 답을 기다린다}
+    readFrom: 주문이 가리키는 적용(order_items.mapping_rule_id). 저장 행의 살아 있는 적용으로 읽지 않는다
+    otherQuantities: 발주, 송금, 재고의 수량에 곱하는 것은 다른 작업이다(발주 양식은 T277-321). 이 계약은 다른 operation의 수량을 고치지 않는다.
   legacy:
     updateMapping: {replacedBy: connectMappingLine, server: 열지 않는다, reason: 저장 행 하나만 바꾸고 바꾸기 전 확인과 이름 목록이 없다}
     unlinkMapping: {replacedBy: unlinkMappingLine, server: 열지 않는다, reason: 저장 행 하나만 풀고 돌아갈 주문 수의 확인이 없다}
