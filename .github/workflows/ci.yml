@@ -705,6 +705,110 @@ jobs:
       CI_DEADLINE: ${{ needs.setup.outputs.deadline }}
       EXTERNAL_SERVICES_MODE: mock
       PLAYWRIGHT_PROJECT: chromium
+      PLAYWRIGHT_SHARDS: '3'
+      E2E_REPORT: e2e-smoke-report.json
+      PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ github.workspace }}/e2e-smoke-report.json
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 1
+        with:
+          persist-credentials: false
+      - name: 저장소 다시 받기
+        if: steps.checkout.outcome != 'success'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        timeout-minutes: 2
+        with:
+          persist-credentials: false
+      - name: 브라우저 검사 상태 판정(보류·강제)
+        id: e2e
+        run: |
+          # 강제 신호(CI_PLAN 3-1절) 중 하나라도 저장소에 있으면 보류 분기를 쓰지 않는다.
+          signals=()
+          if node -e 'process.exit(JSON.parse(require("fs").readFileSync("package.json","utf8")).scripts?.["ci:e2e-smoke"] ? 0 : 1)'; then
+            signals+=("루트 package.json의 ci:e2e-smoke")
+          fi
+          while IFS= read -r f; do
+            [ -n "$f" ] && signals+=("$f")
+          done < <(git ls-files | grep -E '(^|/)playwright\.config\.(ts|mts|cts|js|mjs|cjs)$' || true)
+          while IFS= read -r f; do
+            [ -n "$f" ] && signals+=("$f의 @playwright/test")
+          done < <(git ls-files -- 'package.json' '*/package.json' | xargs grep -l '"@playwright/test"' 2>/dev/null || true)
+          if [ "${#signals[@]}" -eq 0 ]; then
+            msg='브라우저 명령 미구현 — 검사 0건'
+            echo "$msg"
+            echo "::notice title=e2e-smoke 보류(검사 0건)::${msg}. 이 잡의 녹색은 브라우저 검사 통과가 아니다(CI_PLAN 3-1절)."
+            {
+              echo "### e2e-smoke: 보류 — ${msg}"
+              echo ''
+              echo '- 상태: **보류(표시만)**. Playwright 명령·설정이 저장소에 없어 브라우저 검사를 한 건도 실행하지 않았다.'
+              echo '- 이 잡의 success는 브라우저 검사 통과가 아니다. "필수 7잡 녹색"을 브라우저 검증으로 보고하지 않는다.'
+              echo '- 전환: 루트 `ci:e2e-smoke` 스크립트, `playwright.config.*`, `@playwright/test` 의존성 중 하나가 생기면 강제 모드로 바뀌어 명령 없음·검사 0건이 실패한다(docs/tech/CI_PLAN.md 3-1절).'
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo 'mode=pending' >> "$GITHUB_OUTPUT"
+          else
+            echo "브라우저 검사 강제 모드 — 신호: ${signals[*]}"
+            {
+              echo '### e2e-smoke: 강제 모드'
+              echo ''
+              for s in "${signals[@]}"; do echo "- 신호: \`$s\`"; done
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo 'mode=enforce' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: ./.github/actions/pnpm
+        if: needs.setup.outputs.server == 'true' && steps.e2e.outputs.mode == 'enforce'
+      - name: Chromium 내려받기(apt 없음, 90초씩 두 번)
+        if: needs.setup.outputs.server == 'true' && steps.e2e.outputs.mode == 'enforce'
+        run: |
+          # 필요한 라이브러리는 러너 이미지에 있어 --with-deps(apt)를 쓰지 않는다. 근거: docs/tech/CI_PLAN.md 3-1-1절.
+          for attempt in 1 2; do
+            if timeout --kill-after=5s 90s pnpm exec playwright install --only-shell chromium; then exit 0; fi
+            echo "::warning title=Chromium 내려받기 실패::${attempt}번째 시도가 실패했거나 90초를 넘었다."
+          done
+          echo '::error title=Chromium 내려받기 실패::두 번 모두 실패했다. 브라우저 시험은 실행되지 않았다(CI_PLAN 3-1-1절).'
+          exit 1
+      - name: Chromium 앱 스모크(강제 모드 — 명령 없음·검사 0건이면 실패)
+        if: needs.setup.outputs.server == 'true' && steps.e2e.outputs.mode == 'enforce'
+        run: |
+          if ! node -e 'process.exit(JSON.parse(require("fs").readFileSync("package.json","utf8")).scripts?.["ci:e2e-smoke"] ? 0 : 1)'; then
+            echo '::error title=e2e-smoke 명령 없음::브라우저 검사 설정이 있으나 루트 ci:e2e-smoke 스크립트가 없다(CI_PLAN 3-1절).'
+            echo '- 실패: 루트 `ci:e2e-smoke` 스크립트 없음.' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          lscpu | awk -F: '/^(CPU\(s\)|Model name):/ { print $1 ":" $2 }'
+          rm -f "$E2E_REPORT"
+          bash scripts/ci/within-budget.sh pnpm run ci:e2e-smoke
+          if [ ! -s "$E2E_REPORT" ]; then
+            echo "::error title=e2e-smoke 결과 없음::Playwright JSON 결과 $E2E_REPORT 가 없다. 실행 검사 수를 판정할 수 없다."
+            echo "- 실패: \`$E2E_REPORT\` 없음(검사 수 판정 불가)." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          ran=$(node -e 'const s=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).stats||{};console.log((s.expected||0)+(s.unexpected||0)+(s.flaky||0))' "$E2E_REPORT")
+          echo "실행된 브라우저 검사: ${ran}건" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$ran" -eq 0 ]; then
+            echo '::error title=e2e-smoke 검사 0건::브라우저 검사가 한 건도 실행되지 않았다(CI_PLAN 3-1절).'
+            exit 1
+          fi
+      - name: 보류 확인(검사 0건 — 녹색은 브라우저 통과 아님)
+        if: steps.e2e.outputs.mode == 'pending'
+        run: |
+          echo '브라우저 명령 미구현 — 검사 0건. 웹 첫 화면 PR에서 강제 모드로 전환한다(CI_PLAN 3-1절).'
+      - name: 실행 범위 밖
+        if: needs.setup.outputs.server != 'true'
+        run: |
+          echo '문서·local 전용 변경: e2e-smoke 검사 생략.' >> "$GITHUB_STEP_SUMMARY"
+
+  e2e-benchmark-two:
+    # 체크 이름은 G2 필수 7잡 목록과 맞추기 위해 `e2e-smoke` 그대로 둔다. 보류 여부는 notice·요약으로 드러낸다.
+    # 보류→실패 전환 기준: docs/tech/CI_PLAN.md 3-1절.
+    needs: setup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CI_DEADLINE: ${{ needs.setup.outputs.deadline }}
+      EXTERNAL_SERVICES_MODE: mock
+      PLAYWRIGHT_PROJECT: chromium
       PLAYWRIGHT_SHARDS: '2'
       E2E_REPORT: e2e-smoke-report.json
       PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ github.workspace }}/e2e-smoke-report.json
@@ -776,6 +880,116 @@ jobs:
             echo '- 실패: 루트 `ci:e2e-smoke` 스크립트 없음.' >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
+          lscpu | awk -F: '/^(CPU\(s\)|Model name):/ { print $1 ":" $2 }'
+          rm -f "$E2E_REPORT"
+          bash scripts/ci/within-budget.sh pnpm run ci:e2e-smoke
+          if [ ! -s "$E2E_REPORT" ]; then
+            echo "::error title=e2e-smoke 결과 없음::Playwright JSON 결과 $E2E_REPORT 가 없다. 실행 검사 수를 판정할 수 없다."
+            echo "- 실패: \`$E2E_REPORT\` 없음(검사 수 판정 불가)." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          ran=$(node -e 'const s=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).stats||{};console.log((s.expected||0)+(s.unexpected||0)+(s.flaky||0))' "$E2E_REPORT")
+          echo "실행된 브라우저 검사: ${ran}건" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$ran" -eq 0 ]; then
+            echo '::error title=e2e-smoke 검사 0건::브라우저 검사가 한 건도 실행되지 않았다(CI_PLAN 3-1절).'
+            exit 1
+          fi
+      - name: 보류 확인(검사 0건 — 녹색은 브라우저 통과 아님)
+        if: steps.e2e.outputs.mode == 'pending'
+        run: |
+          echo '브라우저 명령 미구현 — 검사 0건. 웹 첫 화면 PR에서 강제 모드로 전환한다(CI_PLAN 3-1절).'
+      - name: 실행 범위 밖
+        if: needs.setup.outputs.server != 'true'
+        run: |
+          echo '문서·local 전용 변경: e2e-smoke 검사 생략.' >> "$GITHUB_STEP_SUMMARY"
+
+  e2e-benchmark-split:
+    # 체크 이름은 G2 필수 7잡 목록과 맞추기 위해 `e2e-smoke` 그대로 둔다. 보류 여부는 notice·요약으로 드러낸다.
+    # 보류→실패 전환 기준: docs/tech/CI_PLAN.md 3-1절.
+    needs: setup
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CI_DEADLINE: ${{ needs.setup.outputs.deadline }}
+      EXTERNAL_SERVICES_MODE: mock
+      PLAYWRIGHT_PROJECT: chromium
+      PLAYWRIGHT_SHARDS: '3'
+      PLAYWRIGHT_BENCHMARK_SHARD: ${{ matrix.shard }}
+      E2E_REPORT: e2e-smoke-report.json
+      PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ github.workspace }}/e2e-smoke-report.json
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 1
+        with:
+          persist-credentials: false
+      - name: 저장소 다시 받기
+        if: steps.checkout.outcome != 'success'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        timeout-minutes: 2
+        with:
+          persist-credentials: false
+      - name: 브라우저 검사 상태 판정(보류·강제)
+        id: e2e
+        run: |
+          # 강제 신호(CI_PLAN 3-1절) 중 하나라도 저장소에 있으면 보류 분기를 쓰지 않는다.
+          signals=()
+          if node -e 'process.exit(JSON.parse(require("fs").readFileSync("package.json","utf8")).scripts?.["ci:e2e-smoke"] ? 0 : 1)'; then
+            signals+=("루트 package.json의 ci:e2e-smoke")
+          fi
+          while IFS= read -r f; do
+            [ -n "$f" ] && signals+=("$f")
+          done < <(git ls-files | grep -E '(^|/)playwright\.config\.(ts|mts|cts|js|mjs|cjs)$' || true)
+          while IFS= read -r f; do
+            [ -n "$f" ] && signals+=("$f의 @playwright/test")
+          done < <(git ls-files -- 'package.json' '*/package.json' | xargs grep -l '"@playwright/test"' 2>/dev/null || true)
+          if [ "${#signals[@]}" -eq 0 ]; then
+            msg='브라우저 명령 미구현 — 검사 0건'
+            echo "$msg"
+            echo "::notice title=e2e-smoke 보류(검사 0건)::${msg}. 이 잡의 녹색은 브라우저 검사 통과가 아니다(CI_PLAN 3-1절)."
+            {
+              echo "### e2e-smoke: 보류 — ${msg}"
+              echo ''
+              echo '- 상태: **보류(표시만)**. Playwright 명령·설정이 저장소에 없어 브라우저 검사를 한 건도 실행하지 않았다.'
+              echo '- 이 잡의 success는 브라우저 검사 통과가 아니다. "필수 7잡 녹색"을 브라우저 검증으로 보고하지 않는다.'
+              echo '- 전환: 루트 `ci:e2e-smoke` 스크립트, `playwright.config.*`, `@playwright/test` 의존성 중 하나가 생기면 강제 모드로 바뀌어 명령 없음·검사 0건이 실패한다(docs/tech/CI_PLAN.md 3-1절).'
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo 'mode=pending' >> "$GITHUB_OUTPUT"
+          else
+            echo "브라우저 검사 강제 모드 — 신호: ${signals[*]}"
+            {
+              echo '### e2e-smoke: 강제 모드'
+              echo ''
+              for s in "${signals[@]}"; do echo "- 신호: \`$s\`"; done
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo 'mode=enforce' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: ./.github/actions/pnpm
+        if: needs.setup.outputs.server == 'true' && steps.e2e.outputs.mode == 'enforce'
+      - name: Chromium 내려받기(apt 없음, 90초씩 두 번)
+        if: needs.setup.outputs.server == 'true' && steps.e2e.outputs.mode == 'enforce'
+        run: |
+          # 필요한 라이브러리는 러너 이미지에 있어 --with-deps(apt)를 쓰지 않는다. 근거: docs/tech/CI_PLAN.md 3-1-1절.
+          for attempt in 1 2; do
+            if timeout --kill-after=5s 90s pnpm exec playwright install --only-shell chromium; then exit 0; fi
+            echo "::warning title=Chromium 내려받기 실패::${attempt}번째 시도가 실패했거나 90초를 넘었다."
+          done
+          echo '::error title=Chromium 내려받기 실패::두 번 모두 실패했다. 브라우저 시험은 실행되지 않았다(CI_PLAN 3-1-1절).'
+          exit 1
+      - name: Chromium 앱 스모크(강제 모드 — 명령 없음·검사 0건이면 실패)
+        if: needs.setup.outputs.server == 'true' && steps.e2e.outputs.mode == 'enforce'
+        run: |
+          if ! node -e 'process.exit(JSON.parse(require("fs").readFileSync("package.json","utf8")).scripts?.["ci:e2e-smoke"] ? 0 : 1)'; then
+            echo '::error title=e2e-smoke 명령 없음::브라우저 검사 설정이 있으나 루트 ci:e2e-smoke 스크립트가 없다(CI_PLAN 3-1절).'
+            echo '- 실패: 루트 `ci:e2e-smoke` 스크립트 없음.' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          lscpu | awk -F: '/^(CPU\(s\)|Model name):/ { print $1 ":" $2 }'
           rm -f "$E2E_REPORT"
           bash scripts/ci/within-budget.sh pnpm run ci:e2e-smoke
           if [ ! -s "$E2E_REPORT" ]; then
