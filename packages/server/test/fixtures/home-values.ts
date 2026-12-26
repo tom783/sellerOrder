@@ -47,7 +47,7 @@ export function homeValues(pg: Fixture, owner: Owner) {
     },
     async order(option: string | null, state: string, { due = null, item: itemMore = {}, run: runMore = {}, orderedAt = hours(-30) }: { due?: Date | null; item?: Row; run?: Row; orderedAt?: Date } = {}) {
       const order = await put("orders", { sales_source_id: source, external_order_id: randomUUID(), origin: "manual", ordered_at: orderedAt });
-      const item = await put("order_items", { order_id: order, sales_source_id: source, external_order_item_id: randomUUID(), sale_option_id: option, quantity: 1, name_snapshot: "합성", option_snapshot: "기본",
+      const item = await put("order_items", { order_id: order, sales_source_id: source, external_order_item_id: randomUUID(), sale_option_id: option, quantity: 1, quantity_unit: "listing", name_snapshot: "합성", option_snapshot: "기본",
         external_status_raw: "합성", external_order_type: "SALE", external_observed_at: hours(-1), dispatch_due_at: due, ...itemMore });
       const run = await put("fulfillment_runs", { order_item_id: item, kind: "primary", option_snapshot: "{}", components_snapshot: "[]", state, ...runMore });
       return { item, run };

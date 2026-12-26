@@ -1,4 +1,6 @@
-# sellerOrder DB 계약 — 0.1.0-draft.51 준비된 상품만 정상으로 세는 판
+# sellerOrder DB 계약 — 0.1.0-draft.52 발주 수량에 연결 배수를 곱하는 판
+
+> T277-321은 상품 연결의 수량 배수를 발주 양식의 주문 수량과 낱개 수량에 곱하고, 발주할 때의 배수를 발주 줄에 남긴다(R466·R474). 주문 수량이 판매처가 센 것인지 내 판매 옵션을 센 것인지를 `order_items.quantity_unit`에 적고 곱할지는 이 열로만 가른다. 발주 줄의 배수 `po_lines.mapping_multiplier`는 발송을 확정할 때 DB가 적고 그 뒤 바뀌지 않는다. 식, 접수별 표, 서버의 의무, 적용과 되돌리기, 다른 카드가 쓸 식은 **§16.5**다. 거래 연결의 `buyer_quantity`(§19.6), 재고(§19.18·§19.26.5), 송금할 금액(§19.27.5)의 식도 그 자리에서 고쳤다. 격리 PG17 시험까지이며 서버와 운영 실행은 포함하지 않는다.
 
 > T277-301은 "정상 자동 처리 중" 상품 수(나머지 N, **§22.7**)에서 발주 준비가 안 된 상품을 뺀다(R437). 판매 중이고 네 칸을 모두 갖춘 상품 가운데 할 일이 없는 상품만 센다. 준비됐는지를 홈 스냅샷의 상품 행에 고정하는 `read_snapshot_products.dispatch_ready`와 CHECK 하나를 더하고(**§22.2**), 상품으로 모으는 식을 **§22.6**에 적었다. 이 열이 없던 판에서 만든 스냅샷은 판매 중 상품이 있으면 N이 모름(NULL)이다. 적용과 되돌리기는 **§22.9**, 시험과 잰 시간은 §22.10이다. §18.2·§22.1·§22.5·§24.10·§27.14의 어긋난 문장은 그 자리에서 고쳤다. 격리 PG17 시험까지이며, 숫자를 실제로 여는 것(T277-291·126)과 운영 실행은 포함하지 않는다.
 
@@ -220,7 +222,7 @@ ERD의 사용자–판매자 1:1은 가입 완료 뒤의 1단계 경계다. 필�
 | --- | --- | --- | --- |
 | `products` | id, name, default_supplier_id?, default_schedule_id?, representative_image_id?, retired_at? | 상품은 최상위 묶음. 공급처가 NULL이면 준비 미완료. 스케줄이 NULL이면 "공급처와 같게"다(§27.2) | DEC-031·BR-017·DR-003·015 |
 | `sale_options` | id, product_id, name, supplier_override_id?, schedule_override_id?, retired_at? | 옵션은 상품 하나 소속. NULL override는 상품 기본값 상속, 미상과 구별. 상품의 스케줄도 NULL이면 공급처를 따른다(§27.2) | CORE_VALUE 세 층·DEC-010·DR-003 |
-| `skus`, `option_components` | skus(id,code,name,supplier_id?,supplier_item_code?); components(sale_option_id,sku_id,units) | SKU code 판매자별 UNIQUE, `(seller_id,sale_option_id,sku_id)` UNIQUE, units>0. 옵션 판매 수량×구성 수량으로 발주. 구성 SKU끼리 공급처가 서로 다르면 준비되지 않음(NULL은 견주지 않고, 서로 같으면 옵션의 공급처와 달라도 됨. DB-INVARIANT-10·§16.2). 서로 갈리면 매칭필요·분할 발주 없음 | DR-003·BR-007 세트 예외·BR-008 R25 보강 |
+| `skus`, `option_components` | skus(id,code,name,supplier_id?,supplier_item_code?); components(sale_option_id,sku_id,units) | SKU code 판매자별 UNIQUE, `(seller_id,sale_option_id,sku_id)` UNIQUE, units>0. 내 판매 옵션 수량(§16.5)×구성 수량으로 발주. 구성 SKU끼리 공급처가 서로 다르면 준비되지 않음(NULL은 견주지 않고, 서로 같으면 옵션의 공급처와 달라도 됨. DB-INVARIANT-10·§16.2). 서로 갈리면 매칭필요·분할 발주 없음 | DR-003·BR-007 세트 예외·BR-008 R25 보강 |
 | `sales_listings` | id, sales_source_id, source_listing_key, external_product_id?, external_option_id?, product_name_raw, option_text_raw, price_krw?, sale_status_raw?, observed_at?, missing_since?, mapping_state, retired_at? | `(seller_id,sales_source_id,source_listing_key)` UNIQUE는 저장행 식별이며 SCR-05 표시줄의 유일성을 보장하지 않음. 외부 옵션 ID는 탐지 보조키. 표시줄의 원문 정확값 대응은 아래 R110 계약을 따름. 직접/SNS의 자체 listing key와 표시줄 키가 같다고 가정하지 않음 | DR-004·015·BR-007·017·R110 |
 | `mapping_rules`, `mapping_proposals` | rule(listing_id,sales_source_id,external_product_id,option_text_exact,sale_option_id,quantity_multiplier,revision,approved_by,approved_at,retired_at?); proposal(listing_id,candidate_option_id,input_revision,status,origin,confidence?,rejected_at?) | 활성 규칙 `(seller_id,sales_source_id,external_product_id,option_text_exact)` 부분 UNIQUE·정확 비교. 저장행/표시줄 단일성을 대신하지 않음. 수량 배수>0. 제안 거절 identity 보존, 같은 후보 반복 제안 금지. R110과 현재 저장 모델의 차이는 아래에 명시 | BR-007·TRN-MAP-01~07·DR-004·R110 |
 | `option_cost_versions` | id, sale_option_id, amount_krw?, recorded_at, effective_from?, initial_backfill, approved_by, value_state, cost_contract_revision? | value는 amount>=0·비NULL, cleared는 amount=NULL·후속판만. 미입력 0행, 최초 숫자만 한 번 소급. R67 동일 숫자/반복 비움 무변경. 기존 판·참조·최초 UNIQUE 보존, 상세 §14 | TRN-PRD-11·12·BR-018·API6·R67 |
@@ -256,11 +258,11 @@ ERD의 사용자–판매자 1:1은 가입 완료 뒤의 1단계 경계다. 필�
 | 테이블 | 주요 저장 열 | 키·불변식·NULL 의미 | 근거 ID |
 | --- | --- | --- | --- |
 | `orders` | id, sales_source_id, connection_id?, external_order_id, origin, ordered_at, paid_at?, seller_confirmed_at?, payment_confirmed_by?, intake_id? | `(seller_id,sales_source_id,external_order_id)` UNIQUE. 연결 FK는 같은 source 소속. manual은 연결 NULL, 결제 미확인은 paid_at NULL | DR-001·012·BR-013·018 |
-| `order_items` | id, order_id, sales_source_id, external_order_item_id, listing_id?, sale_option_id?, mapping_rule_id?, quantity, name/option_snapshot, external_status_raw, external_order_type, external_observed_at, dispatch_due_at?, gross_line_krw?, discount_line_krw?, price_basis?, cost_version_id?, cancel_confirmed_at?, return_confirmed_at?, dispatch_wait_chosen_at? | `(seller_id,sales_source_id,external_order_item_id)` UNIQUE; 주문 소속 복합 FK. 수집으로 확정된 원 상태만 갱신. `cancel_confirmed_at`은 상품주문 전체의 취소 완료를 처음 확인한 수집의 시각이며 덮지 않는다(§26.2). `dispatch_wait_chosen_at`은 "기다리기"를 고른 때로 한 번만 넣는다(§27.8). 미연결 listing/option은 NULL로 드러냄 | DR-001·BR-006·007·018·SCR-02 |
+| `order_items` | id, order_id, sales_source_id, external_order_item_id, listing_id?, sale_option_id?, mapping_rule_id?, quantity, quantity_unit, name/option_snapshot, external_status_raw, external_order_type, external_observed_at, dispatch_due_at?, gross_line_krw?, discount_line_krw?, price_basis?, cost_version_id?, cancel_confirmed_at?, return_confirmed_at?, dispatch_wait_chosen_at? | `(seller_id,sales_source_id,external_order_item_id)` UNIQUE; 주문 소속 복합 FK. 수집으로 확정된 원 상태만 갱신. `cancel_confirmed_at`은 상품주문 전체의 취소 완료를 처음 확인한 수집의 시각이며 덮지 않는다(§26.2). `dispatch_wait_chosen_at`은 "기다리기"를 고른 때로 한 번만 넣는다(§27.8). `quantity`는 접수된 수 그대로이고 `quantity_unit`(`listing`/`sale_option`)이 무엇을 센 것인지 말한다. 등록할 때 정하고 바꾸지 못한다(§16.5). 미연결 listing/option은 NULL로 드러냄 | DR-001·BR-006·007·018·SCR-02 |
 | `order_recipients` | order_item_id, encrypted_name?, encrypted_phone?, phone_kind?, encrypted_address?, encrypted_postcode?, encrypted_memo?, privacy_state, masked_at?, mask_due_at?, restore_reapplied_at? | 상품주문 1:1. 배송 메모 등도 PII 검사. 가림 후 해당 값/복호화 가능한 별도 원본 남기지 않음. 주소 변경은 최신 값·시각만, 장기 PII 이력 금지 | DR-002·BR-009·TRN-ORD-32·33 |
 | `fulfillment_runs` | id, order_item_id, kind(primary/replacement), state, supplier_id?, option_snapshot, components_snapshot, mapping_revision?, replacement_claim_id?, prior_run_id?, dispatched_confirmed_at?, stopped_at?, ended_at?, terminal_outcome?, current_shipment_id?, portal_locked_at?, confirmation_wait_until? | 원 판매와 재발송 분리. `confirmation_wait_until`은 기다리기 시작한 때의 다음 발주 시각이고 `발주전송됨`인 동안만 있다(§27.7). `created_at`은 다음 발주를 셀 때 "주문이 온 때"다(§27.3). 같은 상품주문 활성 이행 하나. 교환 claim당 유효 replacement 하나 부분 UNIQUE. source EXCHANGE_REPLACEMENT는 신규 매출 아님. 수취인가림 뒤에도 terminal_outcome에 발송/중단 결과 유지 | BEH-ORDER·BR-008·018·TRN-RET-06·TRN-ORD-32·33 |
 | `purchase_orders` | id, supplier_id, scheduled_at, state, channel_snapshot, mode_snapshot, template_revision, frozen_at?, completed_at?, confirmation_due_at?, locked_at?, expires_at?, send_idempotency_key, slot_released, advanced_from_at? | `(seller_id,supplier_id,scheduled_at)` UNIQUE(TRN-PO-41로 비운 차수만 뺀다. 미리 보낸 차수는 확정 전에 예정 시각을 지금으로 바꾼다, §27.5). 예정 차수의 동일 발생은 재생성하지 않음. 수동 지금 발주는 별도 실제 발생 instant·명령키. `mode_snapshot`(§19.27.2)과 `channel_snapshot`이 `self`인지 아닌지는 차수를 만들 때부터 고정하고, supplier_id·scheduled_at·template_revision과 `channel_snapshot`의 나머지 값은 발송 확정(frozen_at) 뒤 고정한다. `channel_snapshot`의 값과 뜻은 §24.2 | DR-006·BR-008·TRN-PO-* |
-| `po_lines`, `po_assignments`, `po_exclusions` | line(id,batch_id,fulfillment_id,order_item_id,product/option/sku_snapshot,quantity,supplier_id,ended_at?); assignment(order_item_id,fulfillment_id,batch_id,line_id); exclusion(batch_id,order_item_id,line_id?,reason,checked_at,override_by?,override_at?). `line_id`는 옛 행에만 비어 있을 수 있다(§16.2) | assignment PK `(seller_id,order_item_id)`로 활성 차수 1개. line의 차수·상품주문·공급처 소속 복합 FK. 이전 발주 종료 뒤에만 새 assignment로 이동. 전송 후 포함 행 불변 | BR-004·005·008·DR-006 |
+| `po_lines`, `po_assignments`, `po_exclusions` | line(id,batch_id,fulfillment_id,order_item_id,product/option/sku_snapshot,quantity,mapping_multiplier?,supplier_id,ended_at?); assignment(order_item_id,fulfillment_id,batch_id,line_id); exclusion(batch_id,order_item_id,line_id?,reason,checked_at,override_by?,override_at?). `line_id`는 옛 행에만 비어 있을 수 있다(§16.2) | assignment PK `(seller_id,order_item_id)`로 활성 차수 1개. line의 차수·상품주문·공급처 소속 복합 FK. 이전 발주 종료 뒤에만 새 assignment로 이동. 전송 후 포함 행 불변. `quantity`는 배수를 곱하기 전의 주문 수량이고 `mapping_multiplier`는 확정할 때 DB가 적은 연결 배수다(§16.5) | BR-004·005·008·DR-006 |
 | `shipments`, `tracking_reservations` | shipment(id,fulfillment_id,revision,carrier_code,tracking_number_raw,tracking_number_key,validation_result,submitted_by,source,observed_at,superseded_at?); reservation(order_item_id,shipment_id,tracking_number_key) | 잘못된/중복 입력도 검증 기록으로 보관. `submitted_by`는 필수다. 거래 연결 송장(`source='trade_link'`)에서만 비고 제출자는 사건에 남는다(§19.29.2, migration 예정). 유효 reservation은 판매자별 송장번호 UNIQUE; 택배사쌍 검색 색인은 별도. carrier가 달라도 같은 번호면 먼저 멈춤 | BR-010·DEC-016·DR-007 |
 | `claims` | id, order_item_id, sales_source_id, connection_id?, external_claim_group_id?, external_claim_key, claim_round, origin, kind, external_status_raw, external_created_at?, observed_at, cancel_state? / return_state?, deadline_at?, deadline_date_only?, supplier_reply_due_at?, closed_at?, replacement_run_id?, original_item_ref? | `(seller_id,sales_source_id,external_claim_key,order_item_id,kind,claim_round)` UNIQUE. 철회나 거부로 끝난 취소의 번호로 다시 오면 다음 회차의 새 줄이고 이 열들은 만든 뒤 바꿀 수 없다(§29.7). `created_at`은 DB가 정하고 고칠 수 없으며, 기한이 날짜만인지는 `deadline_at`과 함께 쓴다(§30.6). 판매처 클레임 없는 취소는 `order-state-cancel:<원 상품주문ID>` 합성 key와 origin 기록. kind별 상태 열 XOR. 환불은 판매처 원 금액/상태 snapshot만 | DR-008·BR-004·012·TRN-CAN-*·TRN-RET-* |
 | `supplier_replies` | id, batch_id?, line_id?, claim_id?, order_item_id, grant_id?, receipt_id, reply_kind, reply_source, actor_user_id?, client_request_uuid, request_digest, occurred_at, recorded_at, result, reason?, shipment_id?, photo_asset_id? | 포털 client_request_uuid는 **HTTP Idempotency-Key와 같은 UUID**. 여러 행 요청은 receipt+대상별 fact를 남기며 `(seller_id,grant_id,client_request_uuid,reply_kind,line_id 또는 claim+item)` 업무 UNIQUE. 요청 전체 중복은 receipts의 actor+operation+UUID로 보장(6.1). 대표 수동 입력은 owner actor·receipt로 구분. 이미 출고면 송장 필수, 검수 이상이면 사진 필수 | EVT-005·C-05·TRN-CAN-05·08·26·TRN-RET-03·19 |
@@ -2009,7 +2011,7 @@ app은 새 양식판/품목명/생성 snapshot의 직접 DML 권한이 없고 te
 | `so_create_batch_template_snapshot(batch,expected)→uuid` | supplier/product/option/item/batch의 정렬 root 집합 잠금 후 집합·batch CAS 재확인. 생성 때의 현재 양식판과 비수취인 행 사실을 고정. 끝난 줄(`ended_at`)과 제외된 줄은 출력 snapshot에 넣지 않음. 생성 자체는 batch 판을 올리지 않음 |
 | `so_template_date_text(date,format)→text` | 승인된 날짜 네 형식만 고정 분기로 반환. 사용자 format을 SQL formatter로 실행하지 않음 |
 
-전제 불일치는40001, 잘못된 codec/소속/불변식은23514/FK23503/중복23505, 권한은42501이다. 업무 상태 version·저장판 revision·규칙 형식판·root mutation_revision은 별개다. DB bigint/numeric codec의 문자열과 안전 정수 범위를 유지한다. 단일 구성의 낱개 수량은 주문 수×units를 text로 고정한다. 구성2개 이상에서 낱개 수량은 임의 합산하지 않고 선택 칸이면 NULL로 고정하며 writer가 문자 빈칸으로 출력한다. 필수 칸이면 BE가 해당 주문만 `양식 필수 칸 비어 있음`으로 제외하고 칸/예외/target을 원자 저장한 뒤 나머지 정상 행을 생성한다. 구성0개는 칸 필수 여부와 무관하게 `MAPPING_INCOMPLETE`로 제외하고 매칭 필요로 돌리며 빈칸으로 전송하지 않는다(R100). 단일 구성은 기존 주문 수×units다. 미제외 행이 남아 있으면 DB는23514로 잘못된 writer를 거부하며, 이는 차수 전체의 업무409나55000 분기가 아니다. 제외·매칭 전이는 기존 BE transaction이 소유한다.
+전제 불일치는40001, 잘못된 codec/소속/불변식은23514/FK23503/중복23505, 권한은42501이다. 업무 상태 version·저장판 revision·규칙 형식판·root mutation_revision은 별개다. DB bigint/numeric codec의 문자열과 안전 정수 범위를 유지한다. 주문 수량은 내 판매 옵션 수량(주문 수량 × 연결 배수, §16.5)이고 단일 구성의 낱개 수량은 내 판매 옵션 수량×units다. 둘 다 text로 고정한다. 구성2개 이상에서 낱개 수량은 임의 합산하지 않고 선택 칸이면 NULL로 고정하며 writer가 문자 빈칸으로 출력한다. 필수 칸이면 BE가 해당 주문만 `양식 필수 칸 비어 있음`으로 제외하고 칸/예외/target을 원자 저장한 뒤 나머지 정상 행을 생성한다. 구성0개는 칸 필수 여부와 무관하게 `MAPPING_INCOMPLETE`로 제외하고 매칭 필요로 돌리며 빈칸으로 전송하지 않는다(R100). 단일 구성은 내 판매 옵션 수량×units다. 미제외 행이 남아 있으면 DB는23514로 잘못된 writer를 거부하며, 이는 차수 전체의 업무409나55000 분기가 아니다. 제외·매칭 전이는 기존 BE transaction이 소유한다.
 
 **줄의 공급처(T277-205).** 어느 공급처에 보낼지는 그 주문의 이행이 정한다. `so_create_batch_template_snapshot`은 줄의 `po_lines.supplier_id`와 이행의 `fulfillment_runs.supplier_id`를 차수의 공급처와 견주고, 하나라도 다르면 23514("생성 행의 이행 공급처 불일치")로 차수 전체를 거부한다. 상품과 옵션의 공급처는 다음 주문의 기본값이라 견주지 않는다. 그래서 대체 공급처로 정한 주문(TRN-ORD-18)과, 상품의 공급처를 바꿨지만 이미 보냈거나 파일을 받아 옮기지 않은 주문(§27.6.1)이 저장된다.
 
@@ -2111,6 +2113,108 @@ R97 시험 연결: `db:verify`가 양식 정상/정책/경합/실제 변이를 �
 T277-205의 시험은 `verify-template-supplier.ts`와 `verify-template-supplier-concurrency.ts`(`db:verify`), `verify-template-supplier-upgrade.ts`(`db:verify:migrations`)다. 앞 판에서 막히던 일을 SQLSTATE와 거부한 함수·제약까지 먼저 고정하고, 같은 자료를 올려 통과하는지 본다. 닫기와 옮기기(§24.11)는 TS09~TS12가 보고, TU05가 `20261224090000`까지 차례로 되돌리고 다시 올린다. §16.2의 SKU 문장, §22.6의 문장, 위의 적용 전 확인 조회는 이 문서에서 읽어 그대로 실행한다. 확인 조회는 `line_id`가 없는 앞 판에서 돌린다.
 
 줄 5,000개 차수의 양식 저장은 격리 PG 17.12에서 앱 역할로 번갈아 7번씩 재어 앞 판 중앙값 1,102ms(1,033~1,661), 이 판 1,105ms(1,040~1,419)였다. 표 통계가 있는 자료이고 다른 작업이 함께 도는 컴퓨터에서 쟀다(부하 평균 16~21).
+
+### 16.5 연결 배수와 발주할 때의 배수(T277-321)
+
+기획은 SERVICE_SPEC의 "상품 연결의 수량 배수"(R466)이고 접수별로 무엇을 센 수인지는 R468·R474로 정했다. 연결 배수(`mapping_rules.quantity_multiplier`)는 판매처 상품 1개가 내 판매 옵션 몇 개인지다.
+
+```text
+내 판매 옵션 수량 = order_items.quantity × 배수
+배수              = 1                                  (quantity_unit = 'sale_option')
+                  = 주문이 따르는 연결의 quantity_multiplier (quantity_unit = 'listing')
+양식의 주문 수량  = 내 판매 옵션 수량
+양식의 낱개 수량  = 내 판매 옵션 수량 × option_components.units (구성 하나일 때)
+```
+
+판매 금액(`gross_line_krw` 등)과 주문 건수에는 곱하지 않는다. 판매처의 값 그대로다.
+
+**무엇을 센 수인가.** `order_items.quantity_unit`이 말한다. NOT NULL이고 기본값이 없어 등록하는 서버가 반드시 적는다. `mapping_rule_id`가 찼는지로 가르지 않는다. 엑셀은 한 파일에 두 길이 섞이고, 연결이 아직 없는 수집 주문과 내 옵션을 바로 고른 주문은 둘 다 연결이 비어 있어 가를 수 없다.
+
+| 접수 | 받는 값 | 까닭 |
+| --- | --- | --- |
+| 판매처 수집(`orders.intake_id` NULL) | `listing` | 판매처가 자기 상품을 센 수 |
+| 주문서 링크(`form`) | `listing` | 고객이 본 판매 목록을 센 수 |
+| 직접 입력(`direct`), 문구(`paste`) | `sale_option` | 판매자가 내 판매 옵션을 골라 적은 수 |
+| 엑셀(`excel`) | 둘 다 | 판매처 상품으로 찾은 줄은 `listing`, 내 판매 옵션으로 고른 줄은 `sale_option` |
+
+`so_quantity_unit_guard`가 표 밖의 값을 23514(`order_items_quantity_unit_intake`)로 거부한다. 등록한 뒤 단위나 소속 주문을 바꾸는 것(`order_items_quantity_unit_fixed`), 상품주문이 있는 주문의 접수를 바꾸는 것, 주문을 등록한 접수의 방법을 바꾸는 것도 거부한다. 뒤의 둘을 열어 두면 표를 지난 값이 뒤에서 어긋난다. 주문은 상품주문보다 먼저 넣는다(없으면 23503).
+
+**주문서 링크는 산 연결로만 등록한다.** 상품주문을 넣을 때 `mapping_rule_id`는 그 접수의 줄이 가리키는 `order_form_lines.selected_mapping_rule_id` 가운데 하나여야 한다(`order_items_form_mapping`). 견주는 것은 살 때의 값이라, 산 뒤에 연결이 퇴역하거나 해제되거나 다른 배수로 다시 연결돼도 등록을 막지 않고 살 때의 배수로 발주한다. 살아 있는 연결로 견주면 산 것과 다른 수를 보낸다. 판매 옵션만으로 짝짓지 않는 것은 한 접수에 같은 옵션의 2개 묶음과 3개 묶음이 함께 있을 수 있기 때문이다. 고른 네 값은 바뀌지 않고(`so_form_selection_guard`) 접수가 가리키는 줄은 지울 수 없다(FK RESTRICT). 이 검사는 INSERT에만 있다. 등록한 뒤 연결을 옮기는 것은 막지 않는다. 해제하고 다시 연결하면 아직 나가지 않은 주문서 주문도 판매처에서 수집한 주문과 똑같이 새 배수로 나가기 때문이다(R475). 재확인필요인 줄에서 배수만 고쳐 확인하면 이미 연결을 따르던 주문은 주문서 링크로 들어온 것도 전 배수 그대로다(R475). 그 주문의 `mapping_rule_id`를 옮기지 않으면 그렇게 된다. 어느 주문을 옮길지는 T277-174가 정한 대로 서버가 하고, 저장은 두 경우에 같다. 등록하기 전에 다시 연결된 접수는 살 때의 연결로 넣은 다음 같은 transaction에서 새 연결로 옮겨야 그 답이 지켜진다. 옮기지 않으면 살 때의 배수로 나간다(T277-323·T277-174).
+
+**배수를 읽는 곳.** `so_order_item_multiplier(판매자, 상품주문)` 하나다. 주문이 가리키는 `mapping_rules` 행을 퇴역했어도 그대로 읽는다. 지금 살아 있는 연결을 찾지 않으므로 한 발주서에 같은 옵션의 배수 1과 2가 함께 있을 수 있다. `listing`인데 연결이 없으면 23514(`order_item_multiplier_known`), 곱이 2,147,483,647을 넘으면 22003(`order_item_multiplier_range`)이고 `DETAIL`에 상품주문 ID를 적는다. 1로 보고 보내지 않는다. 양식 고정(`so_create_batch_template_snapshot`), 양식 줄을 넣을 때의 재검사(`so_template_snapshot_guard`), 확정이 모두 이것을 부른다. 앱 역할은 부르지 못한다.
+
+**연결은 세 열이 함께 찬다.** `mapping_rule_id`가 차 있으면 `listing_id`와 `sale_option_id`도 차 있어야 한다(23514, `order_items_mapping_complete`). 연결과 판매 목록·판매 옵션이 맞는지 보는 FK(`fk_277`)는 하나라도 비면 검사하지 않아, 판매 목록만 비운 주문이 다른 옵션의 배수로 나갈 수 있었다. CHECK는 commit까지 미룰 수 없으므로 연결을 풀거나 옮길 때는 세 열을 **한 문장에서 함께** 바꾼다. 연결 없이 판매 목록이나 판매 옵션만 찬 주문은 그대로 저장된다.
+
+**발주할 때의 배수.** `po_lines.mapping_multiplier`다. `frozen_at`이 처음 채워지는 문장에서 `so_freeze_multiplier`가 보낼 줄마다 위 함수로 적는다. 양식의 유무, 직접 전달, 거래 연결, 포털, 자체 출고가 모두 `frozen_at`을 거치므로(§24.11) 양식 고정 함수가 아니라 확정에 두었다. 교환 재발송도 새 줄에 같은 규칙으로 적는다. 앱이 적거나 고치면 23514(`po_lines_mapping_multiplier_owner`)이고, 확정한 뒤에는 `so_freeze_guard`도 막는다. 그 뒤 연결을 바꾸거나 해제해도 바뀌지 않는다. 양식을 만든 뒤 확정하기 전에 연결을 바꾸면 차수의 판이 올라 확정이 40001로 멈춘다(§16.3). 양식에 적힌 주문 수량이 `quantity × 배수`와 다르면 확정을 40001(`order_item_multiplier_form`)로 거부한다. 이 판을 올리기 전에 배수를 곱하지 않고 만들어 둔 양식이 그렇고, 양식을 다시 만들면 된다. 배수가 1인 주문만 든 양식은 그대로 확정된다.
+
+**확정할 때 줄의 수량도 주문과 같아야 한다.** 보낸 수는 뒤에 `po_lines.quantity × mapping_multiplier`로 읽는데 양식은 `order_items.quantity`로 만든다. 보낼 줄 하나라도 `po_lines.quantity`가 `order_items.quantity`와 다르면 확정을 40001(`po_lines_order_quantity`)로 거부하고 `DETAIL`에 상품주문 ID를 적는다. 양식이 없거나 직접 전달, 거래 연결, 자체 출고, 교환 재발송이어도 같다. 제외된 줄과 이미 끝난 줄은 보지 않는다. **같은 요청을 그대로 다시 보내면 또 실패한다.** 서버가 줄의 수량을 고치고, 양식이 있으면 다시 만든 뒤 확정한다.
+
+**확정할 때 빠진 줄은 확정한 뒤에 되살리지 못한다.** 양식 고정본이 없는 차수는 남은 줄을 제외 기록으로 정하므로(§23.1), 확정한 뒤에 되살리면 배수를 모르는 줄이 다시 보낼 줄이 된다. 그 줄의 배수가 NULL이면 제외가 더는 적용되지 않게 하는 UPDATE를 23514(`po_exclusions_revive_frozen`)로 거부한다. 보내려면 줄을 끝내고 다른 차수에 새 줄로 넣는다.
+
+| 확정한 차수에서 제외를 푸는 때 | 결과 |
+| --- | --- |
+| 고정본 없음, 확정할 때 빠진 줄 | 거부 |
+| 고정본 없음, 확정한 뒤에 적은 제외 | 저장된다. 줄에 배수가 있다 |
+| 고정본 있음 | 저장된다. 남은 줄은 고정본이 정하므로 그 줄은 여전히 보내지 않는다 |
+| 이 판 전에 고정본 없이 확정한 차수 | 모두 거부. 배수가 모두 NULL이라 확정한 뒤에 적은 제외인지 가릴 수 없다 |
+
+`zz_exclusion_revive`는 `z_mutation_propagate`가 차수를 잠근 다음에 돈다. 확정이 먼저면 되살리기가 기다린 뒤 거부되고, 되살리기가 먼저면 확정이 기다린 뒤 그 줄에도 배수를 적는다.
+
+| `mapping_multiplier` | 뜻 | 읽는 쪽 |
+| --- | --- | --- |
+| 1 이상 | 이 수를 곱해 발주했다 | `po_lines.quantity × mapping_multiplier` |
+| NULL, 차수가 확정 전 | 아직 발주하지 않았다 | 미리 보기는 위 함수와 같은 식으로 계산한다 |
+| NULL, 제외된 줄 | 이 발주서로 보내지 않았다 | 보낸 수에는 세지 않고, 화면에 보일 때는 주문의 연결로 읽는다(API.md §26) |
+| NULL, 확정하기 전에 끝난 줄(`ended_at`이 `frozen_at`과 같거나 앞) | 이 발주서로 보내지 않았다 | 제외된 줄과 같다 |
+| 1 이상, 확정한 뒤에 제외를 적은 줄(고정본 없는 차수) | 배수가 남아 있어도 보내지 않은 줄이다 | 제외를 먼저 보고 보낸 수에 세지 않는다 |
+| NULL, 확정했고 제외되지 않은 줄 | 이 열이 생기기 전에 확정해 모른다 | 1로 보지 않는다. 양식이 있으면 `batch_template_line_snapshots.order_quantity_text`가 실제로 보낸 수다. 없으면 사람이 확인한다 |
+
+확정은 그 순간 `ended_at`이 비어 있는 줄에 배수를 적고, 읽는 쪽은 `ended_at`과 `frozen_at`을 견준다. 자체 출고는 둘이 어긋나면 DB가 거부한다(§24.4). **외부 차수는 거부하지 않는다.** 서버가 `frozen_at`에 쓸 시각을 잠그기 전에 읽어 두면 그 사이에 끝난 줄의 `ended_at`이 `frozen_at`보다 뒤가 되고, 배수가 NULL이라 확정하고 보낸 줄의 모름으로 읽힌다. 서버는 §23.7의 차례로 잠근 뒤에 읽은 시각을 `frozen_at`에 적는다.
+
+이미 확정한 줄은 채우지 않았다. 앞 판의 양식은 배수를 곱하지 않았으므로 지금 배수로 채우면 틀린다. 1로 채우지도 않았다. 양식 없이 확정한 줄은 무엇을 보냈는지 DB에 남아 있지 않고, 되돌렸다가 다시 올리면 배수를 곱해 보낸 줄까지 1이 되기 때문이다.
+
+**서버가 지킬 것.**
+
+- 등록할 때 `quantity_unit`을 위 표대로 적는다. 엑셀은 줄마다 정한다(T277-323).
+- 직접 입력의 `mapping_rule_id`는 비운다(R468). DB는 거부하지 않고, 차 있어도 곱하지 않는다.
+- 주문서 링크는 산 줄의 `selected_mapping_rule_id`와 그 `listing_id`를 상품주문에 넣는다.
+- 연결을 풀거나 옮길 때 `listing_id`·`sale_option_id`·`mapping_rule_id`를 한 문장에서 함께 바꾼다. 나눠 쓰면 앞 문장이 `order_items_mapping_complete`로 실패한다.
+- 접수에서 온 주문은 `orders`에 `intake_id`를 넣은 다음 상품주문을 넣는다. 상품주문을 넣은 뒤에는 접수를 붙이거나 바꿀 수 없다.
+- 확정 전에 줄의 수량을 고칠 때도 공급처 → 상품주문 → 발주서를 먼저 잠근다(§23.7). `po_lines`부터 잠그면 확정과 서로 물려 40P01이 난다.
+- `mapping_rule_id`가 있는지로 곱할지를 정하지 않는다. 확정 전에는 `quantity_unit`, 확정한 뒤에는 `mapping_multiplier`를 읽는다(T277-322).
+- 연결이 없는 `listing` 주문은 지금처럼 `MAPPING_INCOMPLETE`로 먼저 제외한다. 제외한 줄은 배수를 묻지 않는다. 배수를 읽지 못한 주문도 그 주문만 빼 매칭 필요로 두고 같은 발주의 다른 주문은 보낸다(R478). DB는 한 건이라도 남아 있으면 그 문장 전체를 거부하므로, 서버가 만들기 전에 가려내거나 `DETAIL`의 상품주문 ID를 제외하고 다시 부른다.
+
+**남은 것.** 카드마다 쓸 식과 읽을 열이다. 이 판은 글만 고쳤고 거래 연결·송금·재고의 저장은 만들지 않았다.
+
+| 카드 | 쓸 식 | 읽을 열 |
+| --- | --- | --- |
+| T277-155 거래 연결 게시·받은 발주 줄 | `buyer_quantity = quantity × mapping_multiplier`, 받은 수량은 `buyer_quantity × k` 한 번 | A의 `po_lines`(§19.6·§19.26.5) |
+| T277-115 송금할 금액 | 단가 × `quantity × mapping_multiplier`. 취소·반품 조정은 판매처가 센 수면 같은 배수를 곱함 | `po_lines`, `po_line_cost_snapshots`(§19.27.5) |
+| T277-126 재고 빼기·취소 복원 | 빼기는 `quantity × mapping_multiplier`. 복원은 원장의 수를 그대로 쓰고 다시 곱하지 않음 | 나간 이행의 `po_lines`, 원 `dispatch` 원장 줄(§19.18·§19.25.3) |
+| T277-144 반품·교환 | 반품 복원은 내 판매 옵션 단위로 확인한 수. 재발송은 원 주문과 같은 연결의 배수 | 원장 줄, 재발송 이행의 `po_lines` |
+| T277-174 상품 연결 바꾸기 | `quantity_unit`이 `sale_option`인 주문은 옮기지도 멈추지도 않음(R478). `listing`이고 보내지 않은 주문의 `listing_id`·`sale_option_id`·`mapping_rule_id`를 한 문장에서 함께 옮기고(나눠 쓰면 `order_items_mapping_complete`가 거부) `quantity_unit`은 두며, 새 연결의 배수를 따름. 주문서 링크로 산 주문도 같다. 배수만 고쳐 확인할 때는 이미 연결을 따르던 주문을 옮기지 않아 전 배수로 나간다(R475) | `order_items` |
+| T277-322 이미 만든 서버 | 확정 전은 `quantity_unit`으로 가르고 확정한 뒤는 `mapping_multiplier` | 문구의 개수, 홈과 발주 내역의 수량, 공급가를 곱하는 수량 |
+| T277-323 주문 등록 서버 | 접수마다 `quantity_unit`과 연결을 정함 | `intakes`, `intake_lines`, `order_form_lines` |
+
+**적용할 때.** `20261228050000_quantity_multiplier.sql` 하나다.
+
+1. 먼저 아래 조회로 엑셀 주문이 없는지 본다. 엑셀 주문은 어느 쪽을 센 수인지 남은 값으로 알 수 없어, 한 건이라도 있으면 migration이 건수를 적고 55000으로 전체를 멈춘다. 연결만 차고 판매 목록이나 판매 옵션이 빈 주문(`partial_mappings`)도 한 건이라도 있으면 `order_items_mapping_complete` 위반(23514)으로 전체가 멈춘다. 둘 가운데 하나라도 0이 아니면 멈추고 개발 총괄에게 알린다.
+2. 주문을 넣거나 발주를 확정하는 세션이 없을 때 적용한다. `intakes`, `orders`, `order_items`, `purchase_orders`, `po_lines`, `po_exclusions`를 이 차례로 잠근다. 세고 채우는 사이에 새 주문이 끼지 못한다. `order_items`와 `po_lines`에는 읽기도 막는 잠금(ACCESS EXCLUSIVE)을 건다. **적용하는 동안 홈과 주문 읽기가 최대 약 10초 기다릴 수 있다**(검수에서 3.6초를 재현했다). `lock_timeout`은 5초이고 잠금마다 따로 센다. `order_items`를 5초 가까이 기다린 뒤 `po_lines`를 또 5초 가까이 기다리면 약 10초다. 서로 다른 세션이 나머지 표까지 잇달아 붙들면 더 길어질 수 있으니 한가한 때 적용한다. 실패하면 적용된 것 없이 통째로 되돌아가므로 다시 실행한다.
+   - 55P03: 5초 안에 잠금을 얻지 못했다.
+   - 40P01: 이 표들을 다른 차례로 쓰거나 읽는 요청과 서로 물렸다. migration 대신 그 요청이 실패하고 migration은 적용될 수도 있다.
+3. 옛 주문은 표대로 채운다. 수집과 주문서 링크는 행을 다시 쓰지 않는다. 직접 입력과 문구는 행 trigger 없이 고쳐 주문의 판, `updated_at`, 이미 만든 양식이 그대로다. 확정하지 않은 양식 가운데 배수가 2 이상인 주문이 든 것만 다시 만든다(확정할 때 40001).
+4. 적용한 뒤에는 `quantity_unit`을 적지 않는 서버의 주문 등록이 23502로 실패한다. 서버를 함께 올린다.
+
+```sql
+BEGIN TRANSACTION READ ONLY;
+SET LOCAL ROLE sellerorder_owner;
+SELECT count(*) AS excel_orders FROM public.orders o JOIN public.intakes i ON i.seller_id=o.seller_id AND i.id=o.intake_id
+WHERE i.intake_method='excel' AND EXISTS(SELECT 1 FROM public.order_items x WHERE x.seller_id=o.seller_id AND x.order_id=o.id);
+SELECT count(*) AS partial_mappings FROM public.order_items WHERE mapping_rule_id IS NOT NULL AND (listing_id IS NULL OR sale_option_id IS NULL);
+ROLLBACK;
+```
+
+**되돌릴 때.** `quantity_unit`과 `mapping_multiplier`를 쓰는 서버를 먼저 되돌린 다음 down을 한다. 서버가 남아 있으면 주문 등록과 조회가 없는 열(42703)로 실패한다. down을 막는 데이터는 없고, 잠금과 기다림은 적용할 때와 같다. 주문의 단위와 발주할 때의 배수를 잃고, 양식은 다시 배수를 곱하지 않으며, 줄의 수량·되살리기·세 열의 검사도 없어진다. 이미 만든 양식의 수량은 그대로 남는다. 다시 올리면 옛 주문은 표대로 채워지고 이미 확정한 줄의 배수는 NULL(모름)이다. 그 사이나 앞서 엑셀 주문이 생겼으면 다시 올리지 못한다.
 
 ## 17. T277-79 표시줄 승인과 listing별 적용 — 제안·검토 대기
 
@@ -2487,7 +2591,7 @@ B 쪽 수신 행(§19.6)의 회수 뒤 처리(R179 확정): B 소유 `trade_inbo
 
 | 신규(migration 예정) | 열·제약 |
 | --- | --- |
-| `trade_inbound_lines` | id, seller_id(=B), trade_link_id, sales_source_id(B2B 채널), origin_batch_id, origin_line_id(A의 `po_lines.id`, 불투명 참조), sale_option_id(B의 옵션, 게시 때 `연결됨` 공급 상품 연결에서 채움, NOT NULL), trade_product_link_id, buyer_quantity int≥1(원 A 주문 수량), quantity_multiplier_snapshot int≥1(게시 때 적용한 배수 k), quantity int≥1(**B 단위**, CHECK `quantity = buyer_quantity * quantity_multiplier_snapshot`, 게시 때 1회 계산하고 세 열 모두 UPDATE 금지, §19.26.5), unit_price_krw_snapshot?(게시 시점 합의 공급가, 없으면 NULL), product/option 이름 snapshot(A가 공개한 공급사 품목명), state, version, received_at, tracking_submitted_at?(송장 접수), dispatched_at?(출고 확정), dispatch_event_key?, cancelled_at?. `UNIQUE(seller_id,trade_link_id,origin_line_id)` — 같은 줄 두 번 수신 금지. 수취인·판매 금액·원가 열 없음. `cancelled_at`은 누가 언제 채우는지 정해지지 않았으므로 취소의 근거로 읽지 않는다. A의 취소 확정은 필요할 때 A의 값을 읽는다(§19.25.3) |
+| `trade_inbound_lines` | id, seller_id(=B), trade_link_id, sales_source_id(B2B 채널), origin_batch_id, origin_line_id(A의 `po_lines.id`, 불투명 참조), sale_option_id(B의 옵션, 게시 때 `연결됨` 공급 상품 연결에서 채움, NOT NULL), trade_product_link_id, buyer_quantity int≥1(A의 내 판매 옵션 수량 = A 줄의 `quantity × mapping_multiplier`, §16.5), quantity_multiplier_snapshot int≥1(게시 때 적용한 배수 k), quantity int≥1(**B 단위**, CHECK `quantity = buyer_quantity * quantity_multiplier_snapshot`, 게시 때 1회 계산하고 세 열 모두 UPDATE 금지, §19.26.5), unit_price_krw_snapshot?(게시 시점 합의 공급가, 없으면 NULL), product/option 이름 snapshot(A가 공개한 공급사 품목명), state, version, received_at, tracking_submitted_at?(송장 접수), dispatched_at?(출고 확정), dispatch_event_key?, cancelled_at?. `UNIQUE(seller_id,trade_link_id,origin_line_id)` — 같은 줄 두 번 수신 금지. 수취인·판매 금액·원가 열 없음. `cancelled_at`은 누가 언제 채우는지 정해지지 않았으므로 취소의 근거로 읽지 않는다. A의 취소 확정은 필요할 때 A의 값을 읽는다(§19.25.3) |
 
 수신 행은 A가 연결로 차수를 게시(§19.9 `전달됨`)하는 transaction 안에서 만든다. B는 자기 화면에서 수신 행을 B2B 판매채널 주문으로 본다. 수취인이 필요한 B의 작업(송장 출력 등)은 §19.8의 `so_trade_recipient`로 A 원본을 열람하고 열람 기록을 남긴다. B가 받은 줄을 자기 하위 거래처에 다시 발주하는 다단계 전달(A→B→C)은 1단계 저장에 넣지 않으며 **기획 확인 필요**다.
 
@@ -2684,9 +2788,9 @@ HAVING (b.on_hand IS NULL AND COUNT(l.id) > 0)
 ### 19.18 차감·복원 시점 (T277-107, BR-020)
 
 - 기초 재고: 재고 관리를 켜도 판매자가 기초 재고(정수 ≥0)를 넣기 전에는 `미입력`이다. 입력 시 `opening` 행 1건과 `확인됨` 전환을 한 transaction으로 남기고, 이때부터 차감·판정이 동작한다. 미입력 옵션을 0으로 채우지 않는다(BR-018).
-- 출고 차감: 송장 확정·발송 처리 완료 시점(거래 연결 상대의 송장 반영으로 출고가 확정된 시점 포함)에 1회. 수량은 판매자 자기 주문이면 주문 수량 × `mapping_rules.quantity_multiplier`, B2B 수신 행이면 이미 B 단위로 고정된 `trade_inbound_lines.quantity` 그대로다(거래 연결 배수를 다시 곱하지 않음, R179 §19.26.5). **거래 연결 직배송 줄은 출고 주체 B만 차감하고 A는 자기 옵션 재고를 차감하지 않는다**(BR-020 R180). 송장 **접수**(`submitTradeTracking`·일괄 가져오기 행 성공)는 송장 정보만 기록하고 차감하지 않는다(BR-020·API ad456b4 "공급자 송장 접수만으로 차감하지 않음"). 차감의 원인 사건은 **출고 확정 사실**뿐이다: 판매자 출고 경로는 `fulfillment_runs.dispatched_confirmed_at`이 처음 채워지는 transaction(원인 사건 키 = 그 이행 ID + `dispatch` + 확정 사건 ID), B2B 수신은 연결된 A 줄의 이행이 출고 확정되는 같은 transaction에서 B 수신 행 `dispatched_at`·`dispatch_event_key`를 채우고 차감한다(원인 사건 키 = 수신 행 ID + `dispatch` + 그 확정 사건 ID). 송장 접수와 출고 확정은 다른 사실·다른 명령이다. 거래 연결 배수(`trade_product_link_buy_ends.quantity_multiplier`)는 게시 때 수신 행에 한 번만 반영된다. 연결이 회수된 뒤에도 회수 전에 게시된 줄의 B 차감은 시스템 사실로 수행한다(§19.26.6). 주문 접수·발주 단계에서는 미리 빼지 않는다. 재고 관리 끔·`미입력`·`재확인대기` 옵션은 차감하지 않는다. **우리가 만든 교환 재발송 이행**의 TRN-ORD-45도 `dispatched_confirmed_at`을 처음 채우므로 같은 규칙으로 내보낸 쪽을 한 번 뺀다(BR-020). 키에 이행 ID가 있어 원 출고와 겹치지 않으며, 전이 번호로 가르지 않는다. 받은 발주 줄이면 TRN-ORD-24와 같은 함수(`so_trade_confirm_dispatch`)를 거친다.
+- 출고 차감: 송장 확정·발송 처리 완료 시점(거래 연결 상대의 송장 반영으로 출고가 확정된 시점 포함)에 1회. 수량은 판매자 자기 주문이면 그 이행이 나간 발주 줄의 `quantity × mapping_multiplier`(내 판매 옵션 수량, §16.5. `mapping_rules`를 다시 읽지 않으며 직접 입력처럼 내 판매 옵션을 센 주문은 배수가 1이다), B2B 수신 행이면 이미 B 단위로 고정된 `trade_inbound_lines.quantity` 그대로다(거래 연결 배수를 다시 곱하지 않음, R179 §19.26.5). **거래 연결 직배송 줄은 출고 주체 B만 차감하고 A는 자기 옵션 재고를 차감하지 않는다**(BR-020 R180). 송장 **접수**(`submitTradeTracking`·일괄 가져오기 행 성공)는 송장 정보만 기록하고 차감하지 않는다(BR-020·API ad456b4 "공급자 송장 접수만으로 차감하지 않음"). 차감의 원인 사건은 **출고 확정 사실**뿐이다: 판매자 출고 경로는 `fulfillment_runs.dispatched_confirmed_at`이 처음 채워지는 transaction(원인 사건 키 = 그 이행 ID + `dispatch` + 확정 사건 ID), B2B 수신은 연결된 A 줄의 이행이 출고 확정되는 같은 transaction에서 B 수신 행 `dispatched_at`·`dispatch_event_key`를 채우고 차감한다(원인 사건 키 = 수신 행 ID + `dispatch` + 그 확정 사건 ID). 송장 접수와 출고 확정은 다른 사실·다른 명령이다. 거래 연결 배수(`trade_product_link_buy_ends.quantity_multiplier`)는 게시 때 수신 행에 한 번만 반영된다. 연결이 회수된 뒤에도 회수 전에 게시된 줄의 B 차감은 시스템 사실로 수행한다(§19.26.6). 주문 접수·발주 단계에서는 미리 빼지 않는다. 재고 관리 끔·`미입력`·`재확인대기` 옵션은 차감하지 않는다. **우리가 만든 교환 재발송 이행**의 TRN-ORD-45도 `dispatched_confirmed_at`을 처음 채우므로 같은 규칙으로 내보낸 쪽을 한 번 뺀다(BR-020). 키에 이행 ID가 있어 원 출고와 겹치지 않으며, 전이 번호로 가르지 않는다. 받은 발주 줄이면 TRN-ORD-24와 같은 함수(`so_trade_confirm_dispatch`)를 거친다.
 - 취소 복원: 차감 전 취소는 원장 변동 없음. 차감 뒤에는 출고 확정 뒤 취소된 상품주문에서 **실제로 내보내는 쪽**이 "나가지 않았어요"를 누른 때에만 `cancel_restoration`을 남긴다(BR-020, SCN-STOCK-07). 직접 출고는 판매자, 거래 연결 직배송은 공급하는 B다. 되돌리는 수는 그 출고에서 아직 되돌리지 않은 전부다. 누른 사람에게 수량을 묻지 않는다. 취소 완료나 BEH-CANCEL의 전이만으로는 복원하지 않는다. 저장, 확인 순서, 거부 코드는 §19.25.3이다.
-- 반품 복원: 반품 요청·회수 완료만으로는 복원하지 않는다. 회수 완료 뒤 판매자(또는 출고 주체)가 재판매 가능 양품 수량(0~원 출고 수량)을 확인해 "재고 복원"을 확정한 명령에서만 그 수량만큼 `return_restoration`. 0이면 행을 만들지 않는다. 불량·폐기 수량은 복원하지 않는다.
+- 반품 복원: 반품 요청·회수 완료만으로는 복원하지 않는다. 회수 완료 뒤 판매자(또는 출고 주체)가 재판매 가능 양품 수량(0~원 출고 수량, 내 판매 옵션 단위라 배수를 다시 곱하지 않음)을 확인해 "재고 복원"을 확정한 명령에서만 그 수량만큼 `return_restoration`. 0이면 행을 만들지 않는다. 불량·폐기 수량은 복원하지 않는다.
 - 입고·조정: 판매자 수동 입력. `receipt`는 양의 정수, 실사 조정은 0이 아닌 변화량 또는 목표 잔액(≥0) 입력 시 잠근 현재 값과의 차이를 `adjustment`로 남긴다. 입고는 열린 보충 발주 기록을 먼저 적은 것부터 줄인다(§19.28.3).
 
 ### 19.19 동시 차감 정합·음수 재고 (T277-107, BR-020)
@@ -2821,7 +2925,7 @@ API 교차 확인 필요(T277-108): 초대 발급·수락 응답과 토큰/코�
 | `cause_kind` / `cause_ref` | `order_item` / 상품주문 ID | `trade_inbound_line` / 받은 발주 줄 ID |
 | `event_kind` / `source_event_key` | `cancel_restoration` / 되돌릴 `dispatch` 원장 줄 ID | 같음. B 원장의 줄 |
 | 취소 확정 | 자기 `order_items.cancel_confirmed_at` | A의 같은 열. 누를 때 `so_trade_internal_primary_cancelled`(§19.26.2)로 읽음. B에 복사하지 않음 |
-| 되돌리는 수 | 출고한 수 − 이미 되돌린 수(반품 복원 포함) | 같음. B 단위이고 배수를 다시 곱하지 않음 |
+| 되돌리는 수 | 출고한 수(내 판매 옵션 단위, `dispatch` 원장 줄의 수) − 이미 되돌린 수(반품 복원 포함). 배수를 다시 곱하지 않음 | 같음. B 단위이고 배수를 다시 곱하지 않음 |
 | 되돌리는 옵션과 새 원장 줄 | 원 `dispatch` 줄의 `sale_option_id`. `restores_ledger_id`는 그 줄 | 같음. `source_kind='trade_inbound_line'` |
 | 명령 접수 | `command_receipts`. `response_ref`는 비움(§19.28.3) | B의 `trade_command_receipts`. `response_ref`는 `inventory_cause_results.id`(FK 없음). 기한은 §19.24 |
 | 여는 때 | T277-126 뒤 | T277-155 뒤 |
@@ -3153,7 +3257,7 @@ DB에 판매자 멤버십 전용 표는 없다. 1단계 소속 근거는 `seller
 원문: [BR-020](../SERVICE_SPEC.md#BR-020)·[BR-021](../SERVICE_SPEC.md#BR-021)(main `45a3d80`, 정책 표의 BR-020·BR-021 줄 "[R180 보강]"). R179 지시의 "미정·제안값"은 이 원문으로 대체한다.
 
 - **배수**: `trade_product_link_buy_ends.quantity_multiplier` integer NOT NULL DEFAULT 1 CHECK(≥1). 단일 옵션 사이 정수만이며 소수 배수·다품목 복합 BOM은 1단계에서 두지 않는다. 배수는 구매 측 끝 행에만 있으므로 구매 측 끝이 없는 공급 측 단독 제안(`제안됨`)에는 값이 없고 API `quantityMultiplier`는 null이다(R181). A가 적고 바꾸며 B에게는 보이기만 한다(BR-021, §19.28.5).
-- **B 단위 저장과 1회 환산**: `so_trade_post_batch`가 게시 때 한 번 `quantity = buyer_quantity × k`를 계산해 수신 행에 원 A 수량(`buyer_quantity`)·적용 배수(`quantity_multiplier_snapshot`)·환산 B 수량(`quantity`)을 함께 고정한다(§19.6, CHECK와 UPDATE 금지). 이후 연결의 k가 바뀌어도 게시된 발주·송장·수불·취소/반품 복원 수량은 바뀌지 않는다. B 출고 차감은 `quantity`를 그대로 쓰고 배수를 다시 곱하지 않는다(§19.18).
+- **B 단위 저장과 1회 환산**: `so_trade_post_batch`가 게시 때 한 번 `quantity = buyer_quantity × k`를 계산해 수신 행에 A의 내 판매 옵션 수량(`buyer_quantity` = A 줄의 `quantity × mapping_multiplier`)·적용 배수(`quantity_multiplier_snapshot`)·환산 B 수량(`quantity`)을 함께 고정한다(§19.6, CHECK와 UPDATE 금지). 상품 연결의 배수(판매처 → A 옵션)와 거래 연결의 k(A 옵션 → B 옵션)는 다른 값이고 하나로 합치지 않는다. 판매처 주문 1개, 상품 연결 배수 2, k 3이면 `buyer_quantity` 2, `quantity` 6이다. 이후 연결의 k가 바뀌어도 게시된 발주·송장·수불·취소/반품 복원 수량은 바뀌지 않는다. B 출고 차감은 `quantity`를 그대로 쓰고 배수를 다시 곱하지 않는다(§19.18).
 - **복원 수량**: B의 반품 복원은 B 단위 정수 0~`quantity`이고, 취소 복원은 그 출고에서 아직 되돌리지 않은 전부다(§19.25.3). 누적 상한도 B 단위다(원 `dispatch` 원장 행의 delta 절댓값 = `quantity`).
 - **직배송 줄**: 거래 연결로 게시한 줄은 출고 주체 B만 차감한다. A가 자기 옵션 재고를 켜 두고 일부 주문만 B 직배송으로 보낸 경우에도 그 줄은 A가 차감하지 않는다. 저장 규칙: A의 자동 출고 차감은 대상 주문줄의 `po_lines` 차수에 `trade_link_batches` 행이 있으면 원장 행과 원인 결과를 만들지 않는다. 취소·반품 복원도 B 원장에서만 하며 A 자동 복원은 없다. 반품 물건이 예외로 A 창고에 들어와 재판매하면 A가 일반 수동 입고(`receipt`, source `manual`)로 따로 기록한다.
 - **입고형 발주(사입)**: B 출고 차감(위와 같음) + A 입고 확인 때 A `receipt` 행. A 입고의 원인 사건은 신규(migration 예정) A 소유 `trade_receipt_confirmations`(id, seller_id=A, trade_link_id, trade_inbound_line_ref(공개 참조), buyer_sale_option_id, quantity int≥1(A 단위), confirmed_at, receipt_id)의 행이다. 멱등 키는 `inventory_cause_results`의 `(seller_id=A, cause_kind='trade_receipt_confirmation', cause_ref=확인 행 id, event_kind='receipt', source_event_key=확인 행 id)`이고, 수신 줄당 A 입고 누적은 `buyer_quantity`(A 단위)를 넘지 못한다(제약 트리거). 이 확인은 회수 뒤에도 A 자기 기록이므로 A가 할 수 있다. 입고형 차수를 어디에 기록하는지는 §19.25.12의 미정이며 그 전에는 이 명령을 열지 않는다.
@@ -3317,9 +3421,9 @@ BR-023이 계좌 등록 주체(판매자가 자기 카드에 등록·수정, 공
 
 #### 19.27.5 금액 근거·미상 금액·합계 (R187 5순위, BR-023)
 
-원문: 지급 대상 기준 시각 = 출고 확정 시각(송장 확정·발송 처리 완료, KST), 금액 = 발주 게시/생성 시점 공급가 스냅샷 × 확정 수량, 미상 줄은 0원으로 더하지 않고 "확인된 합계 ○원 + 금액 미상 n건"으로 표시, 미상 줄이 든 묶음은 완료 불가(미상 줄을 빼고 확인된 줄만 완료 가능), 합계 0원 이하이면 완료 불가([S L369-L375](https://github.com/tom783/sellerOrder/blob/0c7fb09a09e034a7f3e5c86bdb0ca791b648da14/docs/SERVICE_SPEC.md#L369-L375)). 미상을 0으로 쓰지 않는 것은 핵심 가치(상품이 기준, 미상은 미상으로)와 BR-018의 저장 근거다.
+원문: 지급 대상 기준 시각 = 출고 확정 시각(송장 확정·발송 처리 완료, KST), 금액 = 발주 게시/생성 시점 공급가 스냅샷 × 확정 수량, 미상 줄은 0원으로 더하지 않고 "확인된 합계 ○원 + 금액 미상 n건"으로 표시, 미상 줄이 든 묶음은 완료 불가(미상 줄을 빼고 확인된 줄만 완료 가능), 합계 0원 이하이면 완료 불가([S L369-L375](https://github.com/tom783/sellerOrder/blob/0c7fb09a09e034a7f3e5c86bdb0ca791b648da14/docs/SERVICE_SPEC.md#L369-L375)). 확정 수량은 내 판매 옵션 수량이다(R466, §16.5): 연결 배수 2, 공급가 9,000원, 판매처 주문 1개면 9,000 × 2 = 18,000원이다. 미상을 0으로 쓰지 않는 것은 핵심 가치(상품이 기준, 미상은 미상으로)와 BR-018의 저장 근거다.
 
-정산 행(`payout_settlement_lines`, §19.12 대체) 열: seller_id, id, settlement_id, po_line_id, basis_at(출고 확정 시각, 아래 ⓓ), quantity int>0(확정 수량), amount_state(`known`/`unknown`), unit_cost_krw bigint?, amount_krw bigint?, included_at, released_at?, release_reason?(`voided`). 금액 근거는 같은 `po_line_id`의 `po_line_cost_snapshots` 행(아래 ⓔ)이며 `(seller_id,po_line_id)` 복합 FK로 가리킨다. CHECK:
+정산 행(`payout_settlement_lines`, §19.12 대체) 열: seller_id, id, settlement_id, po_line_id, basis_at(출고 확정 시각, 아래 ⓓ), quantity int>0(확정 수량, 내 판매 옵션 단위. §16.5), amount_state(`known`/`unknown`), unit_cost_krw bigint?, amount_krw bigint?, included_at, released_at?, release_reason?(`voided`). 금액 근거는 같은 `po_line_id`의 `po_line_cost_snapshots` 행(아래 ⓔ)이며 `(seller_id,po_line_id)` 복합 FK로 가리킨다. CHECK:
 
 - amount_state=`known` ⇔ `unit_cost_krw IS NOT NULL ∧ unit_cost_krw ≥ 0 ∧ amount_krw = unit_cost_krw * quantity`(값은 스냅샷 행의 단가·확정 수량을 복사)
 - amount_state=`unknown` ⇔ `unit_cost_krw IS NULL ∧ amount_krw IS NULL`(0을 쓰지 않음)
@@ -3338,7 +3442,7 @@ BR-023이 계좌 등록 주체(판매자가 자기 카드에 등록·수정, 공
 
 조정(`payout_adjustments`, §19.12 대체) 열: id, seller_id, supplier_id, settlement_id, kind(`post_completion_reversal`), po_line_id, order_item_id(원 주문줄), source_settlement_id(원 송금 완료 묶음), cause_kind(`claim`/`order_cancel_confirmed`/`order_return_confirmed`), claim_id?, cause_event_ref text?(클레임 없는 원인 사건 참조, 재고 `source_event_key`와 같은 성격), reversed_quantity int>0, unit_cost_krw bigint≥0, amount_krw bigint<0, reason, created_at, released_at?, release_reason?(`voided`). `po_line_id`·`order_item_id`·`source_settlement_id`는 NOT NULL이다(원문 "원 발주 줄(및 원 주문줄·원 송금 완료 참조)은 필수", [S L374](https://github.com/tom783/sellerOrder/blob/0c7fb09a09e034a7f3e5c86bdb0ca791b648da14/docs/SERVICE_SPEC.md#L374)). 복합 FK: `(seller_id,po_line_id)`→`po_lines`, `(seller_id,order_item_id)`→`order_items`, `(seller_id,source_settlement_id)`→`payout_settlements`, `(seller_id,claim_id)`→`claims`. `order_item_id`는 그 발주 줄의 주문줄과 같고, `claim_id`가 있으면 `claims.order_item_id`가 같은 주문줄이다(생성 함수가 복사·확인). CHECK:
 
-- `amount_krw = -(unit_cost_krw * reversed_quantity)`. `unit_cost_krw`는 원 발주 줄 스냅샷 단가와 같아야 한다(생성 함수가 복사).
+- `amount_krw = -(unit_cost_krw * reversed_quantity)`. `reversed_quantity`는 단가와 같은 단위다. 판매처가 센 취소·반품 수에는 그 발주 줄의 `mapping_multiplier`를 곱하고, 이미 내 판매 옵션을 센 수는 그대로 쓴다. `unit_cost_krw`는 원 발주 줄 스냅샷 단가와 같아야 한다(생성 함수가 복사).
 - 원인 구분(ⓗ ①·②): `(cause_kind = 'claim') = (claim_id IS NOT NULL)`, `(cause_kind <> 'claim') = (cause_event_ref IS NOT NULL ∧ length(cause_event_ref) > 0)`. 클레임이 없는 사후 취소·환불은 `claim_id` NULL, `order_cancel_confirmed`/`order_return_confirmed`, 그 확정 사건의 `cause_event_ref`로 남는다.
 - (released_at IS NULL) = (release_reason IS NULL)
 
@@ -3362,7 +3466,7 @@ BR-023이 계좌 등록 주체(판매자가 자기 카드에 등록·수정, 공
 
 | 신규(migration 예정) | 열·제약 |
 | --- | --- |
-| `po_line_cost_snapshots` | seller_id, po_line_id, unit_basis(`buyer_option`/`supplier_option`, 단가 기준 단위), quantity int>0(확정 수량, 같은 단위), unit_cost_krw bigint≥0?, line_amount_krw bigint≥0?, source(`trade_agreed_price`/`option_cost`/`seller_filled`/`none`), cost_version_id?, fixed_at, filled_by_user_id?, filled_at?. PK `(seller_id,po_line_id)`, `(seller_id,po_line_id)`→`po_lines` 복합 FK. CHECK: (unit_cost_krw IS NULL) = (line_amount_krw IS NULL); 값이 있으면 `line_amount_krw = unit_cost_krw * quantity`; source=`option_cost` ⇒ cost_version_id NOT NULL; source=`seller_filled` ⇔ filled_by_user_id·filled_at NOT NULL; source=`none`(원천 없음, R190 조건 1) ⇒ `unit_cost_krw IS NULL ∧ line_amount_krw IS NULL ∧ cost_version_id IS NULL`. 다른 source의 위 CHECK는 그대로다. FORCE RLS·`tenant_scope` |
+| `po_line_cost_snapshots` | seller_id, po_line_id, unit_basis(`buyer_option`/`supplier_option`, 단가 기준 단위), quantity int>0(확정 수량, 같은 단위. `buyer_option`이면 발주 줄의 `quantity × mapping_multiplier`, §16.5), unit_cost_krw bigint≥0?, line_amount_krw bigint≥0?, source(`trade_agreed_price`/`option_cost`/`seller_filled`/`none`), cost_version_id?, fixed_at, filled_by_user_id?, filled_at?. PK `(seller_id,po_line_id)`, `(seller_id,po_line_id)`→`po_lines` 복합 FK. CHECK: (unit_cost_krw IS NULL) = (line_amount_krw IS NULL); 값이 있으면 `line_amount_krw = unit_cost_krw * quantity`; source=`option_cost` ⇒ cost_version_id NOT NULL; source=`seller_filled` ⇔ filled_by_user_id·filled_at NOT NULL; source=`none`(원천 없음, R190 조건 1) ⇒ `unit_cost_krw IS NULL ∧ line_amount_krw IS NULL ∧ cost_version_id IS NULL`. 다른 source의 위 CHECK는 그대로다. FORCE RLS·`tenant_scope` |
 
 - 쓰는 때: 발주 줄이 게시·생성되는 transaction(차수 확정, DB-TX-06)에서 한 번 넣는다. 활성 연결(B2B)은 승인된 공급 상품 연결의 합의 공급가, 없으면 판매자 옵션 공급가(`option_cost_versions` 현재 판, BR-018과 같은 원천)이다. 미가입 경로는 판매자 옵션 공급가다. 원천이 없으면(합의가가 없고 옵션 공급가 판도 없거나 현재 판이 `cleared`로 값이 없음) 같은 transaction에서 source=`none`, 단가·줄 금액·`cost_version_id` NULL 행을 넣는다. 따라서 이 경로 뒤에 만든 발주 줄은 모두 스냅샷 행을 가진다.
 - 보완 입력: 단가가 `null`이고 그 줄이 아직 완료 묶음에 없을 때만 판매자 대표가 한 번 채울 수 있다(`seller_filled`, UPDATE는 null→값만, 트리거). 단가가 `null`인 행은 source=`none` 행이므로 보완은 같은 UPDATE에서 `source`를 `none`→`seller_filled`로 바꾸고 단가·줄 금액·`filled_by_user_id`·`filled_at`을 채운다(`cost_version_id`는 NULL 그대로). 허용하는 source 전이는 이것 하나다. 이미 숫자가 고정된 행은 바꾸지 않는다(BR-021 비소급). 채우면 같은 transaction에서 집계중 묶음의 해당 정산 줄을 `known`으로 갱신하고 version을 올린다(§19.27.7 쓰기 경로).
@@ -3421,7 +3525,7 @@ draft.19의 "집계중 정산 사이 `(seller_id,po_line_id)` 부분 UNIQUE"는 
 | 5. 계좌 등록 주체·예금주명 암호화 | A가 자기 카드에 등록·수정, 계좌번호·예금주명 암호화 | [S L367-L368](https://github.com/tom783/sellerOrder/blob/0c7fb09a09e034a7f3e5c86bdb0ca791b648da14/docs/SERVICE_SPEC.md#L367-L368) | §19.27.4 |
 | 6. 미상 합계 표시 | "확인된 합계 + 미상 n건" 분리, 미상 포함 묶음 완료 불가 | [S L372](https://github.com/tom783/sellerOrder/blob/0c7fb09a09e034a7f3e5c86bdb0ca791b648da14/docs/SERVICE_SPEC.md#L372) | §19.27.5 |
 | 기존: 자동 전환 기산점·"또는"·오류 정의·계수 초기화·재전환 | 첫 정상 게시 + 14일 ∧ 무오류 1차수, 또는 무오류 20차수 중 먼저. 초기화 없음 | [S L356-L361](https://github.com/tom783/sellerOrder/blob/0c7fb09a09e034a7f3e5c86bdb0ca791b648da14/docs/SERVICE_SPEC.md#L356-L361) | §19.27.2 자격 판정 |
-| 기존: 송금 기준 시각·금액 근거 | 출고 확정 시각(KST), 공급가 스냅샷 × 확정 수량 | [S L369-L371](https://github.com/tom783/sellerOrder/blob/0c7fb09a09e034a7f3e5c86bdb0ca791b648da14/docs/SERVICE_SPEC.md#L369-L371) | §19.27.5 줄 열 `basis_at`·`quantity`·`unit_cost_krw` |
+| 기존: 송금 기준 시각·금액 근거 | 출고 확정 시각(KST), 공급가 스냅샷 × 확정 수량(내 판매 옵션 단위, §16.5) | [S L369-L371](https://github.com/tom783/sellerOrder/blob/0c7fb09a09e034a7f3e5c86bdb0ca791b648da14/docs/SERVICE_SPEC.md#L369-L371) | §19.27.5 줄 열 `basis_at`·`quantity`·`unit_cost_krw` |
 | 기존: 취소·반품 조정 | 완료 전 차감/제외, 완료 뒤 다음 집계 음수 조정 행, 0원 이하 완료 불가 | [S L373-L375](https://github.com/tom783/sellerOrder/blob/0c7fb09a09e034a7f3e5c86bdb0ca791b648da14/docs/SERVICE_SPEC.md#L373-L375) | §19.27.5 조정 표, `total_krw > 0` |
 | 기존: 완료 취소 | 대표가 사유와 함께 역분개, 원 행 보존 | [S L376](https://github.com/tom783/sellerOrder/blob/0c7fb09a09e034a7f3e5c86bdb0ca791b648da14/docs/SERVICE_SPEC.md#L376) | §19.27.6·§19.27.7 |
 | 기존: B 열람 | 비공개 | [S L377](https://github.com/tom783/sellerOrder/blob/0c7fb09a09e034a7f3e5c86bdb0ca791b648da14/docs/SERVICE_SPEC.md#L377) | §19.15·§19.27.8 |
@@ -3430,7 +3534,7 @@ draft.19의 "집계중 정산 사이 `(seller_id,po_line_id)` 부분 UNIQUE"는 
 | ⓒ 14일·평가 시점 | 336시간, 사건 기반(확인완료 때·다음 차수 생성 때), 타이머 없음. 미해소 오류 0건일 때만 전환 | [S L357](https://github.com/tom783/sellerOrder/blob/0c7fb09a09e034a7f3e5c86bdb0ca791b648da14/docs/SERVICE_SPEC.md#L357)·[S L358](https://github.com/tom783/sellerOrder/blob/0c7fb09a09e034a7f3e5c86bdb0ca791b648da14/docs/SERVICE_SPEC.md#L358) | §19.27.2 자격 판정(직전 오류 → 미해소 0건으로 되돌림) |
 | ⓓ 경로별 출고 확정 시각 | B2B·미가입: 송장 확정·발송 처리 완료 기록 시각(KST), 직접·SNS는 송장 확정·출고 완료 기록, 자기 출고는 비대상 | [S L370](https://github.com/tom783/sellerOrder/blob/0c7fb09a09e034a7f3e5c86bdb0ca791b648da14/docs/SERVICE_SPEC.md#L370) | §19.27.5 ⓓ `fulfillment_runs.dispatched_confirmed_at`, `basis_at` |
 | ⓔ 공급가 스냅샷 저장 | 발주 줄 또는 1:1 정산 스냅샷에 단위·단가·확정 수량·줄 금액. B2B 합의가(없으면 옵션 공급가), 미가입 옵션 공급가, 미입력 null, null만 보완 입력, 비소급 | [S L371](https://github.com/tom783/sellerOrder/blob/0c7fb09a09e034a7f3e5c86bdb0ca791b648da14/docs/SERVICE_SPEC.md#L371) | §19.27.5 ⓔ 신규 `po_line_cost_snapshots`(기존 `po_lines` 변경 없음) |
-| ⓕ 음수 조정 금액 | -(원 고정 단가 × 취소/반품 확정 수량), 비정형 항목 제외 | [S L373](https://github.com/tom783/sellerOrder/blob/0c7fb09a09e034a7f3e5c86bdb0ca791b648da14/docs/SERVICE_SPEC.md#L373) | §19.27.5 조정 열·CHECK |
+| ⓕ 음수 조정 금액 | -(원 고정 단가 × 취소/반품 확정 수량), 비정형 항목 제외. 수량은 내 판매 옵션 단위(§16.5) | [S L373](https://github.com/tom783/sellerOrder/blob/0c7fb09a09e034a7f3e5c86bdb0ca791b648da14/docs/SERVICE_SPEC.md#L373) | §19.27.5 조정 열·CHECK |
 | ⓖ 조정 포함·완료 취소 | 미정산 음수 조정은 묶음에 자동 포함(뺄 수 없음). 완료 취소는 줄과 조정 행 모두 원자적으로 되돌림 | [S L375](https://github.com/tom783/sellerOrder/blob/0c7fb09a09e034a7f3e5c86bdb0ca791b648da14/docs/SERVICE_SPEC.md#L375)·[S L376](https://github.com/tom783/sellerOrder/blob/0c7fb09a09e034a7f3e5c86bdb0ca791b648da14/docs/SERVICE_SPEC.md#L376) | §19.27.5 ⓖ, §19.27.6 완료 취소 |
 | ⓗ 클레임 없는 사후 취소 참조·멱등 | 원 발주 줄·원 주문줄·원 송금 완료 참조 필수, `claimId` nullable. 멱등은 원인 사건별: ① 클레임 기반 (원 발주 줄 + 조정 유형 + claimId/claimLineId), ② 클레임 없는 주문 취소·환불 (원 발주 줄 + 조정 유형 + 확정 사건 ID). 같은 원 발주 줄 누적 수량·금액 절대값은 원 확정 수량·완료 고정 금액 이하 | [S L374](https://github.com/tom783/sellerOrder/blob/0c7fb09a09e034a7f3e5c86bdb0ca791b648da14/docs/SERVICE_SPEC.md#L374) | §19.27.5 조정 열·원인 사건 키 두 부분 UNIQUE(② `cause_event_ref`)·재생·누적 상한 함수, §19.27.7 잠금 순서. ② 경로는 사건 ID 원천 전까지 닫힘 |
 
@@ -5448,7 +5552,7 @@ RLS를 받지 않는 superuser로 직접 넣으면 두 경우에 이름이 남�
 **준비됨을 고정하는 판(T277-301, `20261228040000_home_dispatch_ready.sql`).** `read_snapshot_products`에 NULL을 받는 열 하나와 CHECK 하나를 더한다.
 
 1. **DB를 먼저, 서버를 나중에 적용한다.** 옛 서버는 새 열을 모른 채 그대로 읽고 쓴다. 그 서버가 넣은 행은 NULL이다. 새 서버는 나머지 N의 조건이 열렸을 때만 새 열을 쓰므로 지금은 어느 쪽을 먼저 해도 화면이 같지만, 조건을 연 서버는 이 판이 없으면 홈을 만들지 못한다.
-2. **잠금:** 이 표 하나에 ACCESS EXCLUSIVE를 건다. 열을 더하는 것은 행을 다시 쓰지 않는다. CHECK 확인으로 표를 한 번 읽는데, 스냅샷은 900초짜리라 남은 행이 적다. `lock_timeout`은 5초다. 홈이 상품을 저장하는 중이면 기다리다 55P03으로 실패하고 남는 것이 없으니 다시 실행한다. 다른 표를 잠그지 않으므로 이 migration이 홈 저장과 서로 물리는 일은 없다.
+2. **잠금:** 이 표 하나에 ACCESS EXCLUSIVE를 건다. 열을 더하는 것은 행을 다시 쓰지 않는다. CHECK 확인으로 표를 한 번 읽는데, 스냅샷은 900초짜리라 남은 행이 적다. `lock_timeout`은 5초다. 홈이 상품을 저장하는 중이면 기다리다 55P03으로 실패하고 남는 것이 없으니 다시 실행한다. 잠금을 기다리는 최대 5초 동안 뒤에 온 새 홈 읽기도 기다린다. 다른 표를 잠그지 않으므로 이 migration이 홈 저장과 서로 물리는 일은 없다.
 3. **있던 스냅샷:** 행을 채우지 않는다. 지금의 준비됨을 옛 스냅샷에 넣으면 만든 때의 값이 아니다. 판매 중 상품이 있으면 N은 모름이고, 새로 만든 홈부터 숫자다. 길어야 900초다.
 4. **되돌리기:** 서버를 먼저 되돌리거나 조건을 닫고, 그다음 DB down을 한다. down은 언제나 되고 열과 CHECK만 없앤다. 잃는 것은 스냅샷에 적힌 준비됨뿐이고 원본은 그대로다. 옛 서버는 새 열이 있어도 되므로 DB는 그대로 두는 것이 기본이다. 준비되지 않은 상품까지 세던 앞의 식으로 돌아간다는 점을 함께 본다.
 5. **다시 적용:** down 뒤에 다시 올리면 구조가 처음과 같다. 그 사이에 남아 있던 스냅샷은 3번과 같이 모름이다.
@@ -5539,7 +5643,7 @@ HT07과 SD10은 앞 판에 고정된 시험이라 새 열이 없다. 문서의 �
 | --- | --- |
 | 판 | 판매자에게 내려준 발주 파일 하나. `batch_handoff_files` 한 행 |
 | 현재 판 | 대체되지 않은 판. 발주서마다 0개 또는 1개 |
-| 남은 발주 줄 | 그 차수의 `po_lines` 가운데 `ended_at`이 NULL이고 확정할 때 제외되지 않은 줄. 양식 snapshot이 있으면 `batch_template_line_snapshots`에 없는 줄이 제외된 줄이다. 없으면 `line_id`가 그 줄인 `po_exclusions` 행 가운데 `override_by IS NULL OR reason='양식 필수 칸 비어 있음'`인 것이 있는 줄이 제외된 줄이다(`so_create_batch_template_snapshot`과 같은 조건). 같은 상품주문의 다른 줄에 붙은 제외는 보지 않는다. 그래서 옛 제외가 남은 채 같은 차수로 돌아온 주문은 남은 줄이다(T277-205, §16.2). 판매자가 되살린 줄은 `po_exclusions`에 행이 있어도 제외가 아니다. 확정한 뒤 `po_exclusions`를 더하거나 고치는 것은 자체 출고 차수에서만 DB가 막는다(§24.4). 외부 차수에서 제외만 남겨도 되는 때는 이렇다. **양식 고정본(snapshot)이 있으면 고정본을 만들기 전까지**다. 만든 뒤의 제외는 고정본을 바꾸지 않으므로 그 줄은 여전히 남은 줄이다. **고정본이 없으면 처음 보내기를 시작할 때까지**다. 그 뒤에 빠지는 주문은 제외만 적지 않고 줄을 끝낸다(§31.8). 제외만 적고 보내면 DB가 거부한다(§31.4) |
+| 남은 발주 줄 | 그 차수의 `po_lines` 가운데 `ended_at`이 NULL이고 확정할 때 제외되지 않은 줄. 양식 snapshot이 있으면 `batch_template_line_snapshots`에 없는 줄이 제외된 줄이다. 없으면 `line_id`가 그 줄인 `po_exclusions` 행 가운데 `override_by IS NULL OR reason='양식 필수 칸 비어 있음'`인 것이 있는 줄이 제외된 줄이다(`so_create_batch_template_snapshot`과 같은 조건). 같은 상품주문의 다른 줄에 붙은 제외는 보지 않는다. 그래서 옛 제외가 남은 채 같은 차수로 돌아온 주문은 남은 줄이다(T277-205, §16.2). 판매자가 되살린 줄은 `po_exclusions`에 행이 있어도 제외가 아니다. 확정한 뒤 `po_exclusions`를 더하거나 고치는 것은 자체 출고 차수에서는 DB가 모두 막는다(§24.4). 외부 차수에서는 고정본 없이 확정할 때 빠진 줄을 되살리는 것만 막는다(§16.5). 외부 차수에서 제외만 남겨도 되는 때는 이렇다. **양식 고정본(snapshot)이 있으면 고정본을 만들기 전까지**다. 만든 뒤의 제외는 고정본을 바꾸지 않으므로 그 줄은 여전히 남은 줄이다. **고정본이 없으면 처음 보내기를 시작할 때까지**다. 그 뒤에 빠지는 주문은 제외만 적지 않고 줄을 끝낸다(§31.8). 제외만 적고 보내면 DB가 거부한다(§31.4) |
 | 빠진 주문 | 직전 판에는 들었고 남은 발주 줄에는 없는 상품주문 |
 
 ### 23.2 새 표와 열
@@ -6378,7 +6482,7 @@ migration은 `20261224090000_dispatch_freeze_guard.sql`이다. 표, 열, 색인�
 | 경로 | 지금 |
 | --- | --- |
 | TRN-PO-15로 닫을 때 남은 줄과 배정 | 저장된다. DB로 막지 않기로 했다. 재확인에서 보낼 주문이 0건인 차수라, 보류되거나 필수 칸이 빈 주문이 남는 것이 정상이다(SCN-PO-18). 배정은 서버가 닫을 때나 보류를 풀 때 위 방법으로 옮긴다. 새로 넣는 것은 막힌다 |
-| 취소된 차수의 제외 기록을 되돌리기(`override_by`) | 외부 차수는 저장되고, 제외했던 줄이 끝나지 않았으면 남은 줄(§23.1)이 다시 생긴다. 배정은 못 넣으므로 그 주문은 다른 차수에 넣을 수 있다. 끝난 줄을 되살리는 길은 T277-194가 막았다(§24.12) |
+| 취소된 차수의 제외 기록을 되돌리기(`override_by`) | 확정하지 않고 취소된 외부 차수는 저장되고, 제외했던 줄이 끝나지 않았으면 남은 줄(§23.1)이 다시 생긴다. 고정본 없이 확정한 뒤 취소된 차수에서 확정할 때 빠진 줄을 되살리는 것은 T277-321부터 거부한다(§16.5). 배정은 못 넣으므로 그 주문은 다른 차수에 넣을 수 있다. 끝난 줄을 되살리는 길은 T277-194가 막았다(§24.12) |
 | 양식 고정본이 있는 차수의 줄 옮기기 | 이 판 전부터 `batch_template_line_snapshots`의 FK가 23503으로 막는다. 이 판은 고정본이 없는 차수까지 막는다 |
 
 제외 기록만 지우거나 다른 차수로 옮기는 것은 저장되지 않는다. 앱 역할에는 `po_exclusions`의 DELETE 권한이 없다(42501). `batch_id`를 바꾸면 그 차수에 그 줄이 없어 commit에서 23503(`po_exclusions_line`)이고, `line_id`까지 바꾸면 23514("제외한 줄 변경 금지")다. 옮기기는 T277-205 앞의 판에서는 저장됐다. 확정하지 않은 차수에서 줄, 배정, 제외의 `batch_id`를 한 transaction에서 모두 바꾸면 저장되지만 서버는 쓰지 않는다. 줄이 없던 옛 행(`line_id`가 NULL)은 FK가 보지 않지만 아무 줄도 빼지 않는다.

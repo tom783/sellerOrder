@@ -39,7 +39,7 @@ try {
   for (const sql of [
     "INSERT INTO products(id,seller_id,name) SELECT DISTINCT product,$1::uuid,'상품 '||((n+1)/2) FROM measure",
     "INSERT INTO sale_options(id,seller_id,product_id,name) SELECT option,$1,product,'옵션 '||n FROM measure",
-    "INSERT INTO order_items(id,seller_id,order_id,sales_source_id,external_order_item_id,sale_option_id,quantity,name_snapshot,option_snapshot,external_status_raw,external_order_type,external_observed_at) SELECT item,$1,$2,$3,'측정-'||n,option,1,'상품','옵션','합성','SALE',now() FROM measure",
+    "INSERT INTO order_items(id,seller_id,order_id,sales_source_id,external_order_item_id,sale_option_id,quantity,quantity_unit,name_snapshot,option_snapshot,external_status_raw,external_order_type,external_observed_at) SELECT item,$1,$2,$3,'측정-'||n,option,1,'listing','상품','옵션','합성','SALE',now() FROM measure",
     "INSERT INTO exceptions(id,seller_id,kind,cause_domain,cause_id,category,immediate_action,state) SELECT exception,$1,'template_required_missing','order_item',item,'발주',false,'열림' FROM measure",
     "INSERT INTO sales_listings(id,seller_id,sales_source_id,source_listing_key,external_product_id,product_name_raw,option_text_raw,mapping_state) SELECT listing,$1,$4,'줄-'||n,'외부-'||n,'판매 상품 '||n,'판매 옵션 '||n,'연결됨' FROM measure",
     "INSERT INTO mapping_rules(seller_id,listing_id,sales_source_id,external_product_id,option_text_exact,sale_option_id,quantity_multiplier,revision,approved_by,approved_at) SELECT $1,listing,$4,'외부-'||n,'판매 옵션 '||n,option,1,1,$5,now() FROM measure",

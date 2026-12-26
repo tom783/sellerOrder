@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import type pg from "pg";
 import { id, insert } from "./g11-fixture.ts";
 import type { fixture } from "./supplier-template-test.ts";
+import { linked } from "./order-link-fixture.ts";
 
 // T277-163 이행중단의 시험 자료. 고치기 전과 뒤에 같은 순서를 그대로 돌린다. 격리 PG17 전용.
 export type Who = Awaited<ReturnType<typeof fixture>>;
@@ -54,7 +55,7 @@ export function workbench(db: pg.Client, app: pg.Client) {
   async function order(client: pg.Client, who: Who, start: string[], self = false): Promise<Order> {
     const s = { seller_id: who.seller }, base = day(0);
     const parent = await insert(client, "orders", { ...s, sales_source_id: who.source, external_order_id: id(), origin: "manual", ordered_at: base });
-    const item = await insert(client, "order_items", { ...s, order_id: parent, sales_source_id: who.source, external_order_item_id: id(), sale_option_id: who.option, quantity: 1, name_snapshot: "감귤", option_snapshot: "합성", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: base });
+    const item = await insert(client, "order_items", { ...s, order_id: parent, sales_source_id: who.source, external_order_item_id: id(), sale_option_id: who.option, ...await linked(client, s.seller_id, who.source, who.option), quantity: 1, name_snapshot: "감귤", option_snapshot: "합성", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: base });
     await insert(client, "order_recipients", { ...s, order_item_id: item, encrypted_name: Buffer.from("합성"), privacy_state: "보관" });
     const supplier = self ? await insert(client, "suppliers", { ...s, name: "자체", kind: "self", contact_ref: "합성", delivery_channel: "manual", send_mode: "review", confirmation_due_rule: "합성" }) : who.supplier;
     const run = await insert(client, "fulfillment_runs", { ...s, order_item_id: item, supplier_id: supplier, kind: "primary", option_snapshot: {}, components_snapshot: [], state: "신규" });
