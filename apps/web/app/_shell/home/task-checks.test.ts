@@ -88,6 +88,16 @@ describe("확인할 일의 상세(T277-257)", () => {
     expect(exchange.reason).not.toContain("재발송");
     expect(Object.keys(exchange.rows)).not.toContain("공급처");
   });
+  it("송장 확인은 앱이 요청한 발주에만 요청했다고 말한다 (T277-289)", () => {
+    // 서버가 새 뜻의 값을 먼저 내도 지금 웹이 할 일을 그대로 읽고 맞는 글을 고른다.
+    const after = (sentBy: string | null, sentOutsideConnection?: boolean | null) => shown(read({ ...checks.trackingFormat, detail: { ...checks.trackingFormat.detail, trackingIssue: { reason: "format", sentBy, duplicates: [] }, ...(sentOutsideConnection === undefined ? {} : { sentOutsideConnection }) } })).reason;
+    const wrong = "송장번호의 자릿수나 글자가 맞지 않아요.", asked = "공급처에 다시 넣어 달라고 요청했어요";
+    expect(after("connected_supplier", false)).toBe(`${wrong} ${asked}. 직접 고쳐도 돼요`);
+    for (const outside of [true, false]) expect(after("unregistered_supplier", outside)).toBe(`${wrong} 공급처에 확인하고 고쳐 주세요`);
+    expect(after("seller")).toBe(`${wrong} 확인하고 고쳐 주세요`);
+    expect(after(null, null)).toBe(checks.trackingFormat.reason);
+    expect(after(null, null)).not.toContain(asked);
+  });
   it("송장 확인은 무엇이 틀렸는지와 누가 넣었는지를 이어 말하고, 하나라도 모르면 서버의 까닭을 보인다", () => {
     const { trackingIssue } = read(checks.trackingDuplicate).detail!;
     const after = (issue: object | null, patch: Partial<DetailTask> = {}) => shown(read(checks.trackingDuplicate, patch, { trackingIssue: issue === null ? null : { ...trackingIssue!, ...issue } }));

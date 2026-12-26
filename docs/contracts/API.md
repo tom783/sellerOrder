@@ -2612,7 +2612,7 @@ SCR-01 "할 일의 상세" 표의 정보 줄마다 어디서 읽는지 적는다
 | 거래처 상품 연결 끊김 | 끊긴 때와 끊은 쪽, 다시 요청한 시각 | **`detail.supplyLink`**의 `unlinkedAt`, `unlinkedBy`, `requestedAt` |
 | 재고 확인, 재고 불일치 | 끄기 전 재고, 지금 재고 | 기존 `getOptionInventory`의 `previousQuantity`, `quantity` |
 | 송장 확인 | 받은 송장과 시각 | **`detail.shipment`** |
-| 송장 확인 | 까닭, 보낸 쪽, 겹친 주문의 주문번호와 이미 판매처에 올라갔는지 | **`detail.trackingIssue`** |
+| 송장 확인 | 까닭, 앱이 공급처에 다시 넣어 달라고 요청했는지(`sentBy`, §23), 겹친 주문의 주문번호와 이미 판매처에 올라갔는지 | **`detail.trackingIssue`** |
 | 송장 반영 확인 | 송장, 올린 시각 | **`detail.shipment`**, `detail.shipment.uploadedAt` |
 | 송장 반영 확인 | 판매처에 들어 있는 다른 송장과 확인한 시각, "다시 올리기"를 보일지 | **`detail.shipment.observedMarketplaceTracking`**(T277-276, §22) |
 | 발송 확인 | 주문번호, 판매처 상태와 확인한 시각, 판매처 송장, 발송 기한, 단계 | `detail.orderNumber`, **`detail.shipCheck`**(T277-276, §24) |
@@ -2626,7 +2626,7 @@ SCR-01 "할 일의 상세" 표의 정보 줄마다 어디서 읽는지 적는다
 | 다시 보내 달라고 알리기, 돌려보내기 | 주문번호, 공급처, 발송 기한 | 기존 `detail.orderNumber`, `detail.supplier`, `deadline`. 여닫는 조건은 §23(T277-168) |
 | 다시 보내 달라고 알리기 | 공급처에 전할 글 | 기존 `getClaimManualMessage`. 경로는 `detail.claimId` |
 | 돌려보내기 | 받는 사람 정보를 가렸다는 글 | **`detail.recipientMasked`**(T277-168). true일 때만 버튼 바로 위에 보인다 |
-| 취소 차단, 다시 보내 달라고 알리기, 회수 안내 | 지금 연결된 공급처인데 앱으로 알릴 수 없는 까닭 | **`detail.sentOutsideConnection`**(T277-285, §23). true일 때만 보인다 |
+| 취소 차단, 다시 보내 달라고 알리기, 회수 안내, 송장 확인 | 지금 연결된 공급처인데 앱으로 알릴 수 없는 까닭 | **`detail.sentOutsideConnection`**(T277-285, 송장 확인은 T277-289, §23). true일 때만 보인다 |
 | 회수 안내, 회수 지연 | 앞 반품·교환의 물건이 아직 있을 수 있다는 줄 | **`detail.priorReturn`**(T277-285, §23). 주문 상세는 `OrderItem.priorReturn` |
 | 연락처가 있는 모든 할 일 | 연락처 | 취소 차단, 회수 안내, 다시 보내 달라고 알리기는 `getClaimManualMessage`의 자리, 나머지는 기존 `listSuppliers`의 `Supplier` 연락처다. 홈 응답에는 넣지 않는다. 읽는 worker(T277-63)가 들어오기 전에는 값을 받을 수 없다 |
 
@@ -2859,7 +2859,7 @@ SCR-05의 `ListingConnectionRow.waitingOrderCount`는 이 규칙으로 세기로
 
 ## 22. 판매처에서 이미 발송된 주문 (T277-241)
 
-근거: 기획 [SERVICE_SPEC](../SERVICE_SPEC.md) "판매처에서 이미 발송된 주문", BR-005·009·010·020·023, TRN-ORD-24·25·27·49~62, TRN-PO-17·33·34, SCN-ORD-29~34와 [COPY](../COPY.md)다(기획 PR #269, #270, #304). 누르기 전의 확인, 다른 송장의 값, 되돌림의 까닭은 T277-276이 더했다(기획 PR #304, #328, #338, R438, R449). 기계가 읽는 원본은 openapi의 `x-marketplace-dispatched-contract`다. 서버·DB·화면은 이 계약에서 만들지 않는다.
+근거: 기획 [SERVICE_SPEC](../SERVICE_SPEC.md) "판매처에서 이미 발송된 주문", BR-005·009·010·020·023, TRN-ORD-24·25·27·49~62, TRN-PO-17·33·34, SCN-ORD-29~34와 [COPY](../COPY.md)다(기획 PR #269, #270, #304). 누르기 전의 확인, 다른 송장의 값, 되돌림의 까닭은 T277-276이 더했다(기획 PR #304, #328, #338, R438, R449). 공급처에 알릴지는 T277-289가 그 발주를 전한 길로 고쳤다(BR-024, 기획 PR #320, R425). 기계가 읽는 원본은 openapi의 `x-marketplace-dispatched-contract`다. 서버·DB·화면은 이 계약에서 만들지 않는다.
 
 새 필드는 모두 선택 필드다. 필수였던 것 가운데 바뀐 것은 `NormalizedOrder.recipient`가 null도 받는 것 하나다.
 
@@ -2876,7 +2876,7 @@ SCR-05의 `ListingConnectionRow.waitingOrderCount`는 이 규칙으로 세기로
 | `supplierDidNotShip.markedAt` | 받지 않는다(필수) | 아직 누르지 않음. 누를 수 있음 |
 | `PayoutLine.marketplaceTracking` | 옛 서버이거나 저장이 준비되지 않음 | "판매처에서 읽은 송장"으로 표시할 줄이 아님 |
 | `manualHandoff.marketplaceShippedOrderCount` | 옛 서버이거나 아직 세지 않음 | 쓰지 않음. 0은 확인된 0건 |
-| `TradeOrderDetailLine.sellerShippedOnMarketplace` | 옛 서버이거나 저장이 준비되지 않음 | 쓰지 않음 |
+| `TradeOrderDetailLine.sellerShippedOnMarketplace` | 옛 서버이거나 저장이 준비되지 않음. 살아 있는 연결로 올리지 않은 발주는 받은 발주에 줄 자체가 없음 | 쓰지 않음 |
 | `HomeTaskShipment.source` | 옛 서버 | 쓰지 않음 |
 | `HomeTaskShipment.observedMarketplaceTracking`, `MarketplaceCheck.observedMarketplaceTracking` | 옛 서버이거나 판매처를 확인하지 못함. 송장이 없다는 뜻이 아니므로 "다시 올리기"를 보이지 않음 | 쓰지 않음 |
 | `SupplierDidNotShip.deduction` | `markSupplierDidNotShip`이 아직 켜지지 않은 서버이거나 이미 누른 주문. 누르지 않은 주문인데 없으면 버튼을 보이지 않음 | 쓰지 않음 |
@@ -3016,7 +3016,7 @@ SCR-05의 `ListingConnectionRow.waitingOrderCount`는 이 규칙으로 세기로
 | --- | --- | --- | --- | --- | --- |
 | `before_order` | TRN-ORD-49~52 | 판매처에서 이미 발송했어요. 발주하지 않아요. 송장을 읽지 못했으면 "송장번호는 판매처에서 확인해 주세요"도 보인다 | 없음 | 없음 | 없음 |
 | `sold_out` | TRN-ORD-55 | 판매처에서 이미 발송했어요. 품절 할 일을 닫았어요. 송장을 읽지 못했으면 위와 같은 말도 보인다 | 없음 | 없음 | 없음 |
-| `after_order` | TRN-ORD-53·54·56 | 발송처리 완료(판매처 확인 시각) · 판매처에서 읽은 송장. 송장을 읽지 못했으면 위와 같은 말도 보인다 | **있음** | **있음** | 연결된 공급처만 |
+| `after_order` | TRN-ORD-53·54·56 | 발송처리 완료(판매처 확인 시각) · 판매처에서 읽은 송장. 송장을 읽지 못했으면 위와 같은 말도 보인다 | **있음** | **있음** | 살아 있는 연결로 올린 발주만 |
 | `after_order` | TRN-ORD-54의 직접 출고, TRN-ORD-57~59 | 위와 같음 | 없음 | 없음 | 없음 |
 
 ### 공급처가 보낸 것이 아니에요
@@ -3088,7 +3088,7 @@ SCR-05의 `ListingConnectionRow.waitingOrderCount`는 이 규칙으로 세기로
 
 | 발송으로 본 근거 | 이미 전했어요 | 아직 안 전했어요 |
 | --- | --- | --- |
-| 발송 상태나 발송 시각이 있음 | TRN-ORD-53으로 끝냄. 연결된 공급처면 알림 | TRN-ORD-51로 끝냄. 알림 없음 |
+| 발송 상태나 발송 시각이 있음 | TRN-ORD-53으로 끝냄. 파일로 전한 발주라 알림 없음 | TRN-ORD-51로 끝냄. 알림 없음 |
 | 반품·교환만 있음 | **끝내지 않음.** 발주전송됨에 남아 종전 클레임 규칙을 따름. 알림 없음 | TRN-ORD-51로 끝냄. 알림 없음 |
 
 TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 때 TRN-ORD-53·54"와 같은 조건이다.
@@ -3098,9 +3098,21 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 - 발주한 뒤 판매처에서 발송되어 끝난 줄은 공급처의 답이 온 것으로 본다(TRN-PO-11·13).
 - 멈춰야 할 재발송의 물음(TRN-RET-26)은 `heldReplacementOrderCount`다(§24).
 
-### 연결된 공급처에 알리는 것
+### 살아 있는 연결로 올린 발주의 공급처에 알리는 것
 
-웹 푸시 본문은 `TradeMarketplaceShippedPush`다. 알림 ID, 종류, 고정 문장, 앱 안 경로 넷뿐인 닫힌 객체라 받는 사람 정보, 배송 메모, 상품명, 주문번호, 송장번호를 넣을 자리가 없다. 경로에는 쿼리와 외부 주소를 받지 않는다. 받은 발주에는 `sellerShippedOnMarketplace=true`만 주고 판매처의 송장, 발송 시각, 판매자가 누른 표시는 주지 않는다. 미가입 공급처와 직접 출고에는 보내지 않는다. 발주한 뒤 반품·교환만 들어온 주문은 끝나지 않았으므로 보내지 않는다.
+웹 푸시 본문은 `TradeMarketplaceShippedPush`다. 알림 ID, 종류, 고정 문장, 앱 안 경로 넷뿐인 닫힌 객체라 받는 사람 정보, 배송 메모, 상품명, 주문번호, 송장번호를 넣을 자리가 없다. 경로에는 쿼리와 외부 주소를 받지 않는다. 받은 발주에는 `sellerShippedOnMarketplace=true`만 주고 판매처의 송장, 발송 시각, 판매자가 누른 표시는 주지 않는다. 발주한 뒤 반품·교환만 들어온 주문은 끝나지 않았으므로 보내지 않는다.
+
+알릴지는 지금 연결된 공급처인지가 아니라 그 발주를 전한 길로 정한다(BR-024, §23 "틀린 송장의 요청과 이미 발송됨 알림"). 살아 있는 거래 연결로 올린 발주가 아니면 **셋 다 생기지 않는다.**
+
+| | 살아 있는 연결로 올린 발주 | 그 밖의 발주와 직접 출고 |
+| --- | --- | --- |
+| 웹 푸시(`TradeMarketplaceShippedPush`) | 보냄 | 없음 |
+| 공급처의 받은 발주 줄(`sellerShippedOnMarketplace=true`) | 있음 | 없음. 받은 발주에 보일 줄이 없다 |
+| 판매자 알림과 할 일 | 없음 | 없음(R425). 판매처에 넣은 송장은 보통 공급처가 알려 준 것이라 따로 알리지 않는다 |
+
+- 주문을 끝내는 transaction에서 그 발주서의 연결을 잠그고 정한다. 끊기가 먼저면 알리지 않고 나중이면 알린다. 시각을 적는 법은 §23 서버 규칙 6과 같다.
+- 연결을 읽지 못하면 그 transaction을 저장하지 않는다. 주문을 끝내지 않았으므로 알림도 없고 다음 확인에서 다시 정한다.
+- 알리기로 정했어도 보내기 직전에 활성 연결을 다시 본다. 그사이 끊겼으면 보내지 않고 판매자에게도 알리지 않는다.
 
 ### 이미 있는 값과 대조
 
@@ -3126,7 +3138,7 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 거부하는 자리는 수집 결과를 받는 서버뿐이다. 켜는 순서는 다음과 같다.
 
 1. 이 계약을 병합한다.
-2. 저장(T277-242)을 준비한다. 공급처 알림의 종류와 대상은 T277-273, 송금 완료 뒤 음수 조정의 원인은 T277-115가 맡는다. 준비되기 전에는 그 알림과 조정을 만들지 않는다.
+2. 저장(T277-242)을 준비한다. 공급처 알림의 종류와 대상은 T277-273, 그 발주를 올린 거래 연결은 T277-144, 송금 완료 뒤 음수 조정의 원인은 T277-115가 맡는다. 준비되기 전에는 그 알림과 조정을 만들지 않는다.
 3. 새 값을 보이는 웹을 배포한다. 새 필드가 없는 옛 서버의 응답도 읽어야 한다. 먼저 배포하지 않으면 깨지지는 않지만, 이미 발송된 주문만 있는 물음에서 0건이 보이거나 가져오지 않은 정보가 "정보 없음"으로 보인다.
 4. 조회와 `markSupplierDidNotShip`(T277-311), 합친 물음의 답을 하는 서버를 켠다. `supplierDidNotShip.deduction`은 `markSupplierDidNotShip`과 함께 준다. 먼저 주면 버튼이 보이고 누르면 404다.
 5. 수집 결과의 새 칸과 null을 받는 서버를 켠다.
@@ -3136,7 +3148,7 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 
 저장이 준비되기 전의 서버는 새 선택 필드를 **빼고** 답하며 `markSupplierDidNotShip`은 켜지 않는다(404). 화면은 필드가 없으면 버튼과 표시를 그리지 않는다. 끝난 주문이 아니라고 null로 답하거나 0건이라고 답하지 않는다.
 
-## 23. 클레임이 끝난 뒤의 할 일 (T277-168, T277-285)
+## 23. 클레임이 끝난 뒤의 할 일 (T277-168, T277-285, T277-289)
 
 근거: 기획 [SERVICE_SPEC](../SERVICE_SPEC.md) BEH-CANCEL "다시 보내 달라고 알리기", BEH-RETURN, BR-004·009·012·014·024, TRN-CAN-03·07·17~20·23·24·27·30·32~37·47, TRN-RET-01·02·03·05·07·09·15~17·19·20·23~26, TRN-ORD-05·06·08·10·11·15~18·29·30·40·41·45·53·54·56·57, TRN-PO-14·17, SCN-CAN-29·44~48, SCN-RET-12·13·20과 [COPY](../COPY.md)다. 답은 R263, R275, R282, R397, R398, R401, R406, R410, R415~R419, R421, R425에 있다. 기계가 읽는 원본은 openapi의 `x-claim-followup-contract`다. 서버·DB·화면은 이 계약에서 만들지 않는다.
 
@@ -3153,7 +3165,7 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 
 ### 앱이 알릴지 판매자가 알릴지
 
-출고 중지, 출고 재개, 회수를 앱이 알릴지 판매자가 직접 알릴지는 **지금 연결됐는지가 아니라 그 발주를 전한 길로 정한다**(BR-024, R421). 지금 살아 있는 거래 연결로 올린 발주면 앱이고 아니면 판매자다. 이 절에서 "판매자가 알려야 하는 발주"는 이 표의 판매자 줄이다.
+출고 중지, 출고 재개, 회수를 앱이 알릴지 판매자가 직접 알릴지는 **지금 연결됐는지가 아니라 그 발주를 전한 길로 정한다**(BR-024, R421). 지금 살아 있는 거래 연결로 올린 발주면 앱이고 아니면 판매자다. 이 절에서 "판매자가 알려야 하는 발주"는 이 표의 판매자 줄이다. 틀린 송장을 다시 넣어 달라는 요청과 판매처에서 이미 발송됨 알림도 같은 기준이다(T277-289, 아래).
 
 | 발주를 전한 길 | 지금 공급처 | 알리는 쪽 | 까닭 한 줄(`detail.sentOutsideConnection`) |
 | --- | --- | --- | --- |
@@ -3168,14 +3180,50 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 | 출고 중지 | TRN-CAN-03·20 | TRN-CAN-23 |
 | 출고 재개, 요청 철회 | TRN-ORD-29·30과 함께 알림 | "다시 보내 달라고 알리기" |
 | 회수 | TRN-RET-01 | TRN-RET-17 |
+| 틀린 송장을 다시 넣어 달라는 요청(TRN-ORD-22) | 공급처 화면에 재입력 요청 | 요청하지 않음. 판매자가 확인하고 고침 |
+| 판매처에서 이미 발송됨(TRN-ORD-53·54·56) | 웹 푸시와 받은 발주의 줄(§22) | 알리지 않음. 판매자에게도 따로 알리지 않음 |
 
 - 알리는 때마다 다시 본다. 올릴 때 살아 있던 연결이 지금 끊겼으면 판매자다.
 - 저장은 그 발주서의 `trade_link_batches` 행과 그 연결의 상태로 가른다. 공급처 카드의 지금 연결로 가리지 않는다. 이 표가 생기기 전(T277-144)에는 연결로 올린 발주가 없으므로 모두 판매자다.
 - 지난 사건 때 앱이 알렸는지는 그 사건의 `recorded_at`이 그 발주서를 그 연결로 올린 `posted_at`과 같거나 뒤이고 그 연결의 `revoked_at`보다 앞인지로 안다. 파일로 전한 차수를 나중에 연결로 다시 보냈으면 `posted_at` 앞의 사건은 앱이 알린 것이 아니다.
 - 사건의 순서와 `revoked_at` 비교는 `recorded_at`으로 하고 `occurred_at`은 쓰지 않는다. `occurred_at`은 판매처가 준 지난 시각일 수 있다. 멈춘 상태, 아직 돌려보내지 않은 물건, 앞 물건의 한 줄도 같다. 예를 들어 고객이 판매처에서 철회한 뒤 연결이 끊기고 그다음에 우리가 철회를 읽었으면, 앱은 알리지 못했으므로 판매자가 알린다.
 - 판매자가 직접 알린 발주는 공급처의 답도 판매자가 적는다(TRN-CAN-25·26, TRN-RET-19). 지금 연결된 공급처여도 같다.
-- `sentOutsideConnection=true`면 상세에 "연결로 보낸 발주가 아니라서 앱으로 알릴 수 없어요"를 보인다. 취소 차단, 다시 보내 달라고 알리기, 회수 안내에만 준다.
+- `sentOutsideConnection=true`면 상세에 "연결로 보낸 발주가 아니라서 앱으로 알릴 수 없어요"를 보인다. 취소 차단, 다시 보내 달라고 알리기, 회수 안내와 송장 확인에만 준다.
 - 직접 출고는 알릴 공급처가 없어 이 표를 쓰지 않는다.
+
+### 틀린 송장의 요청과 이미 발송됨 알림 (T277-289)
+
+위의 기준을 그대로 쓴다. 새 기준은 없다. 기계가 읽는 원본은 openapi의 `x-app-dispatch-only-contract`다.
+
+| 경우 | 알리는 쪽 | 송장 확인의 `trackingIssue.sentBy` | `sentOutsideConnection` | 이미 발송됨 알림 |
+| --- | --- | --- | --- | --- |
+| 살아 있는 연결로 올림 | 앱 | `connected_supplier` | false | 있음 |
+| 연결하기 전에 파일로 전했고 지금은 연결됨 | 판매자 | `unregistered_supplier` | true | 없음 |
+| 미가입 공급처에 파일로 전함 | 판매자 | `unregistered_supplier` | false | 없음 |
+| 연결로 올렸는데 그 연결이 끊김 | 판매자 | `unregistered_supplier` | false | 없음 |
+| 끊긴 옛 연결로 올렸고 새로 연결됨 | 판매자 | `unregistered_supplier` | true | 없음 |
+| 파일로 전한 뒤 같은 차수를 연결로 다시 올림. 사건이 올린 뒤 | 앱 | `connected_supplier` | false | 있음 |
+| 파일로 전한 뒤 같은 차수를 연결로 다시 올림. 사건이 올리기 전 | 판매자 | `unregistered_supplier` | false | 없음 |
+| 전한 길을 모름 | 모름 | null | null | 없음 |
+| 직접 출고 | 이 표를 쓰지 않음 | `seller` | 필드 없음 | 없음 |
+| 대체 공급처로 바뀌었고 새 줄을 살아 있는 연결로 올림 | 앱 | `connected_supplier` | false | 있음 |
+| 대체 공급처로 바뀌었고 새 줄을 미가입 공급처에 파일로 전함 | 판매자 | `unregistered_supplier` | false | 없음 |
+
+**송장 확인의 뒤 문장**은 `sentBy`로 고른다.
+
+| `sentBy` | 뒤 문장 |
+| --- | --- |
+| `connected_supplier` | 공급처에 다시 넣어 달라고 요청했어요. 직접 고쳐도 돼요 |
+| `unregistered_supplier` | 공급처에 확인하고 고쳐 주세요. `sentOutsideConnection=true`면 "연결로 보낸 발주가 아니라서 앱으로 알릴 수 없어요"도 보인다 |
+| `seller` | 확인하고 고쳐 주세요 |
+| null | 어느 문장도 쓰지 않고 서버가 준 `reason`을 보인다 |
+
+- **값은 늘리지 않고 뜻을 바로잡았다.** `sentBy`는 공급처가 지금 연결됐는지가 아니라 앱이 요청했는지를 말한다. `unregistered_supplier`에는 지금 연결된 공급처도 든다. 공급처가 가입했는지 알리는 값으로 쓰지 않는다.
+- 앱이 요청했다고 말하려면 둘 다 맞아야 한다. 그 발주서를 올린 연결이 **지금** 살아 있고, 그 줄의 마지막 TRN-ORD-22가 그 연결로 올린 뒤에 저장됐다.
+- 발주서는 그 상품주문의 **끝나지 않은 발주 줄**이 든 것으로 본다. 대체 공급처로 새로 전했으면 앞 공급처에 어떻게 전했는지는 보지 않는다.
+- `sentOutsideConnection`과 `sentBy`는 같은 때의 값으로 준다. true면 `unregistered_supplier`, false면 `connected_supplier`나 `unregistered_supplier`, null이면 `sentBy`도 모른다.
+- `HomeTask.reason`에도 앱이 요청하지 않았거나 모르면 요청했다고 적지 않는다.
+- 이미 발송됨 알림에서 생기지 않는 셋과 정하는 때는 §22에 있다.
 
 ### 기한이 지난 뒤의 "전달함" (TRN-CAN-47)
 
@@ -3391,7 +3439,8 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 | --- | --- | --- |
 | `detail.claimTask` | 옛 서버 | 종류를 모름. 새 두 종류는 `processingAction`이 있으면 `claimTask`도 있다 |
 | `detail.recipientMasked` | 돌려보내기가 아닌 할 일 | 가렸는지 모름. 글을 보이지 않음 |
-| `detail.sentOutsideConnection` | 옛 서버이거나 이 줄이 없는 할 일. 다시 보내 달라고 알리기에는 늘 있음 | 어느 길로 전했는지 모름. 글을 보이지 않음 |
+| `detail.sentOutsideConnection` | 옛 서버이거나 이 줄이 없는 할 일. 직접 보낸 주문의 송장 확인에도 없음. 다시 보내 달라고 알리기에는 늘 있음 | 어느 길로 전했는지 모름. 글을 보이지 않음 |
+| `detail.trackingIssue.sentBy` | 받지 않는다(필수) | 어느 길로 전했는지 모름. 요청했다고 말하지 않음 |
 | `detail.priorReturn`, `OrderItem.priorReturn` | 옛 서버이거나 이력이나 공급처를 확인하지 못함 | 보일 줄이 없음. 모름이 아님 |
 | `priorReturn.supplier` | 직접 출고 | 쓰지 않음 |
 | `OrderItem.claimEndNotice`, `Notification.claimEndNotice` | 옛 서버이거나 이력을 확인하지 못함 | 보일 줄이 없음. 모름이 아님 |
@@ -3406,6 +3455,7 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 | 할 일 두 종류(`processingAction`, `detail.claimTask`, `detail.recipientMasked`, `detail.sentOutsideConnection`, `detail.priorReturn`) | **목록을 거부하지 않는다.** 할 일 페이지와 줄 페이지가 그대로 읽히고 배지(취소 확인, 반품 확인, 교환 확인)와 기한이 보인다. `detail`에서 주문번호, 공급처, 답은 읽지만(T277-252) `claimTask`, `recipientMasked`, `sentOutsideConnection`, `priorReturn`은 읽지 않고 버린다. 상세는 "아직 만들지 않은 종류"로 열려 까닭은 서버가 준 `reason`이고 버튼은 없다 |
 | `OrderItem.claimEndNotice`, `OrderItem.priorReturn` | 주문 목록이 그대로 보인다. 한 줄은 보이지 않는다 |
 | `Notification.claimEndNotice` | 알림을 읽는 화면이 아직 없다 |
+| 뜻이 바뀐 `trackingIssue.sentBy`, 송장 확인의 `detail.sentOutsideConnection`(T277-289) | **맞는 글이 보인다.** 값은 그대로라 `unregistered_supplier`면 "공급처에 확인하고 고쳐 주세요"다. 까닭 한 줄만 버린다(`home/task-checks.test.ts`) |
 | 두 닫는 요청, 넓어진 `getClaimManualMessage` | 부르는 화면이 아직 없다 |
 
 거부하는 자리가 없어 웹이 서버보다 먼저여야 목록이 깨지지 않는 것은 아니다. 그래도 웹을 먼저 배포한다. 버튼이 없는 할 일이 보이면 판매자가 닫을 수 없기 때문이다. 켜는 순서는 다음과 같다.
@@ -3418,6 +3468,15 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 6. 두 할 일을 여는 서버를 켠다.
 
 되돌릴 때는 거꾸로 한다. 여는 서버를 먼저 끄고, 열린 할 일이 남아 있는 동안에는 읽는 서버와 닫는 요청을 되돌리지 않는다.
+
+**송장 확인과 이미 발송됨 알림(T277-289)을 켜는 순서.** 지금 `sentBy`를 내는 서버는 없다.
+
+1. 이 계약을 병합한다.
+2. 저장을 준비한다. 발주를 올린 연결과 시각(T277-144), 송장 확인의 `sentOutsideConnection`, 공급처 알림(T277-273)이다. 연결 저장이 생기기 전에는 연결로 올린 발주가 없으므로 서버는 `connected_supplier`를 내지 않고 이미 발송됨을 공급처에 알리지 않는다.
+3. 송장 확인에 까닭 한 줄을 보이는 웹을 배포한다. 서버가 먼저여도 깨지지 않고 그 줄만 빠진다.
+4. 공급처 화면에 재입력 요청을 보인다. 이것이 없는데 `connected_supplier`를 내면 하지 않은 요청을 했다고 말한다.
+5. 전한 길로 `sentBy`와 `sentOutsideConnection`을 내는 홈 서버(T277-228)를 켠다.
+6. 이미 발송됨으로 끝내고 알리는 서버(T277-243)를 켠다.
 
 ### 저장에 필요한 변경
 
@@ -3436,6 +3495,9 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 | 판매처에서 이미 발송된 주문을 끝내는 전이(TRN-ORD-53·54·56·57)를 받음 | 허용 전이. 지금은 없음 | T277-242 |
 | 교환 재발송의 완료(TRN-ORD-45)를 받음 | 허용 전이. 지금은 없음 | T277-253 |
 | 파일로 전한 차수를 나중에 연결로 다시 보낼 때 올린 시각과 전달 경로를 적음 | `trade_link_batches.posted_at`과 DB.md §23.8. 아직 정하지 않음 | T277-155 |
+| 홈 snapshot의 `sent_outside_connection`을 송장 확인에도 받음(T277-289) | `read_snapshot_tasks`의 종류별 CHECK와 DB.md §30.11. 지금은 클레임 할 일 셋만 받음 | 새 작업 필요 |
+| `sentBy`를 공급처의 지금 연결이 아니라 전한 길로 정하고, `sentOutsideConnection`과 같은 때의 값으로 줌(T277-289) | DB.md §30.1·§30.7의 글. 지금은 거래 연결이 있는지로 정함 | 새 작업 필요 |
+| 이미 발송됨 알림의 종류와 대상. 받는 쪽은 살아 있는 연결로 올린 발주의 공급처뿐(T277-289) | `notifications` | T277-273 |
 
 ## 24. 발송 확인 (T277-276)
 

@@ -726,7 +726,7 @@ x-manual-handoff-contract:
     alreadyDeliveredWhen: 발주전송됨이 된 뒤 발주한 주문으로 다시 판정한다. TRN-ORD-53의 조건(발송 상태나 dispatchedAt)에 맞는 주문만 끝낸다.
     planningNote: TRN-ORD-61과 TRN-PO-17의 결과에 적힌 조건과 같다.
     outcomes:
-    - {answer: already_delivered, evidence: shipped_state_or_dispatched_at, transition: TRN-ORD-53, state: 발송처리완료, supplierNotice: connected_only}
+    - {answer: already_delivered, evidence: shipped_state_or_dispatched_at, transition: TRN-ORD-53, state: 발송처리완료, supplierNotice: false, why: 받은 파일은 연결로 올린 적이 없는 발주다(question의 전달 이력 없음). 판매자가 파일로 전했으므로 앱이 알리지 않는다(BR-024, T277-289)}
     - {answer: already_delivered, evidence: return_or_exchange_only, transition: null, state: 발주전송됨, supplierNotice: false, next: 끝내지 않고 종전 클레임 규칙을 따른다.}
     - {answer: not_delivered, evidence: shipped_state_or_dispatched_at, transition: TRN-ORD-51, state: 발송처리완료, supplierNotice: false}
     - {answer: not_delivered, evidence: return_or_exchange_only, transition: TRN-ORD-51, state: 발송처리완료, supplierNotice: false}
@@ -27438,7 +27438,7 @@ components:
         optionName: {type: string}
         quantity: {type: integer, minimum: 1, description: BR-021·R180. 게시 시 고정된 B 판매 옵션 단위 수량이며 A 수량 × 적용 배수로 한 번 산출하고 송장·출고·부분 취소/반품에서 A 주문 수량이나 배수를 다시 적용하지 않는다.}
         canConfirmNotShipped: {type: boolean, description: 공급 B 전용. DB can_confirm_not_shipped의 읽기 시점 값이며 명령에서 다시 검사한다.}
-        sellerShippedOnMarketplace: {type: boolean, description: 'true면 공급처가 송장을 넣기 전에 판매자가 판매처에 송장을 넣어 끝난 줄이다(TRN-ORD-53·54·56, T277-241). 화면은 "판매자가 판매처에 송장을 넣었어요. 직접 보낸 주문이 아니면 보내지 마세요"를 보인다. 판매처의 송장번호와 발송 시각, 판매자가 누른 표시는 공급처에 주지 않는다. 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이다. null은 쓰지 않는다.'}
+        sellerShippedOnMarketplace: {type: boolean, description: 'true면 공급처가 송장을 넣기 전에 판매자가 판매처에 송장을 넣어 끝난 줄이다(TRN-ORD-53·54·56, T277-241). 끝날 때 살아 있는 거래 연결로 올린 발주의 줄에만 준다(BR-024, T277-289). 파일로 전했거나 끊긴 옛 연결로 올린 발주는 지금 연결된 공급처라도 받은 발주에 없으므로 보일 줄이 없다. 파일로 전한 발주를 나중에 연결로 다시 올렸어도 올리기 전에 끝난 주문에는 true를 주지 않는다. 화면은 "판매자가 판매처에 송장을 넣었어요. 직접 보낸 주문이 아니면 보내지 마세요"를 보인다. 판매처의 송장번호와 발송 시각, 판매자가 누른 표시는 공급처에 주지 않는다. 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이다. null은 쓰지 않는다.'}
         recipient:
           $ref: "#/components/schemas/TradeOrderRecipient"
         revision:
@@ -28454,7 +28454,7 @@ components:
         kind: {const: trade_marketplace_shipped}
         message: {const: '판매자가 판매처에 송장을 넣었어요. 직접 보낸 주문이 아니면 보내지 마세요'}
         link: {type: string, minLength: 2, maxLength: 1000, pattern: '^/(?!/)[A-Za-z0-9_/-]+$', description: '로그인한 뒤 여는 받은 발주 화면의 앱 안 경로. 불투명 ID만 넣고 쿼리와 외부 주소를 넣지 않는다.'}
-      description: 연결된 공급처에 보내는 웹 푸시 본문(TRN-ORD-53·54·56, BR-009, T277-241). 받는 사람의 이름·연락처·주소, 배송 메모, 상품명, 주문번호, 송장번호를 넣을 자리가 없다. 문장은 고정이다. 미가입 공급처와 직접 출고에는 보내지 않는다. 본문을 받는 공개 API는 없고 서버가 조립한다. 보내기 직전에 활성 연결을 다시 확인하는 규칙은 x-t277-105-policy-boundaries.push를 따른다.
+      description: 살아 있는 거래 연결로 올린 발주의 공급처에만 보내는 웹 푸시 본문(TRN-ORD-53·54·56, BR-009, BR-024, T277-241, T277-289). 받는 사람의 이름·연락처·주소, 배송 메모, 상품명, 주문번호, 송장번호를 넣을 자리가 없다. 문장은 고정이다. 미가입 공급처, 파일로 전했거나 끊긴 옛 연결로 올린 발주, 직접 출고에는 보내지 않는다. 지금 연결된 공급처라도 같다. 본문을 받는 공개 API는 없고 서버가 조립한다. 보내기 직전에 활성 연결을 다시 확인하는 규칙은 x-t277-105-policy-boundaries.push를 따른다.
       x-db-status: 수렴 필요. 이 알림의 종류와 대상(받은 발주)을 notifications에 저장할 자리가 없다.
     ClaimEndNotice:
       type: string
@@ -37914,7 +37914,7 @@ components:
       required: [reason, sentBy, duplicates]
       properties:
         reason: {type: [string, 'null'], enum: [format, carrier_mismatch, duplicate, null], description: 'format은 자릿수나 글자가 맞지 않음, carrier_mismatch는 고른 택배사의 번호가 아닌 것으로 보임, duplicate는 같은 송장번호가 다른 주문에도 있음. null은 까닭을 모르는 것이다.'}
-        sentBy: {type: [string, 'null'], enum: [connected_supplier, unregistered_supplier, seller, null], description: '송장을 고쳐야 하는 쪽을 가르는 값. 연결된 공급처, 미가입 공급처, 직접 보낸 주문이다. null은 모르는 것이다.'}
+        sentBy: {type: [string, 'null'], enum: [connected_supplier, unregistered_supplier, seller, null], description: '틀린 송장을 다시 넣어 달라고 앱이 공급처에 요청했는지를 가르는 값(TRN-ORD-22, BR-024, T277-289). 지금 연결됐는지가 아니라 그 발주를 전한 길로 정한다(x-app-dispatch-only-contract). connected_supplier는 지금 살아 있는 거래 연결로 올린 발주라 앱이 요청한 것이고, 화면은 "공급처에 다시 넣어 달라고 요청했어요. 직접 고쳐도 돼요"를 보인다. unregistered_supplier는 앱이 요청하지 않은 공급처의 주문이다. 미가입 공급처뿐 아니라 파일로 전했거나 끊긴 연결로 올린 발주도 들고, 지금 연결된 공급처여도 같다. 화면은 "공급처에 확인하고 고쳐 주세요"를 보인다. seller는 직접 보낸 주문이고 화면은 "확인하고 고쳐 주세요"를 보인다. null은 모르는 것이고 화면은 요청했다고 말하지 않는다. 공급처가 가입했는지 알리는 값으로 쓰지 않는다.'}
         duplicates:
           type: [array, 'null']
           maxItems: 100
@@ -38031,7 +38031,7 @@ components:
         marketplaceDispatched: {type: [boolean, 'null'], description: '이미 출고됨에서 판매처가 이미 발송 처리했는지. true면 발송 기한을 기한으로 쓰지 않고, 화면은 거부가 확인되면 송장을 이어서 올린다는 말을 뺀다. null은 모르는 것이고 화면은 그 말을 하지 않는다.'}
         replacement: {type: [string, 'null'], enum: [none, stopped, shipped, null], description: '교환의 클레임 확인 필요에서 재발송이 어떻게 됐는지. none은 재발송이 없거나 멈추지도 보내지도 않음, stopped는 재발송을 멈춤, shipped는 이미 보냄. shipped일 때만 supplier를 함께 준다. null은 모르는 것이다.'}
         recipientMasked: {type: [boolean, 'null'], description: '돌려보내기에서 받는 사람 정보를 가렸는지(T277-168, R401). RecipientView.masked와 같은 뜻이다. true면 화면은 "돌려보냈어요" 바로 위에 "받는 사람 정보를 가렸어요. 주소는 판매처에서 확인해 주세요"를 보인다. 할 일과 버튼은 그대로 둔다. false면 아직 가리지 않은 것이고, null은 모르는 것이라 그 글을 보이지 않는다. 가린 시각과 받는 사람 정보는 주지 않는다. 미리 알리지 않으므로 가릴 예정도 주지 않는다. 처음 읽을 때 이미 발송되어 받는 사람 정보를 가져오지 않은 주문은 가린 적이 없으므로 false이고, 30일이 지나도 false다. 그 사실은 getOrder(target.id)의 recipient.notCollected로 알고, 화면은 그것을 먼저 보아 true면 "이미 발송된 주문이라 받는 사람 정보를 가져오지 않았어요. 주소는 판매처에서 확인해 주세요"를 같은 자리에 보인다(T277-285, R425). 필드가 없으면 돌려보내기가 아니다.'}
-        sentOutsideConnection: {type: [boolean, 'null'], description: '지금 연결된 공급처인데 그 발주를 살아 있는 거래 연결로 올리지 않아 판매자가 직접 알려야 하는지(T277-285, BR-024, R421). true면 화면은 "연결로 보낸 발주가 아니라서 앱으로 알릴 수 없어요"를 보인다. 연결 전에 파일로 전했거나 끊긴 옛 연결로 올린 발주다. false면 그 줄이 없다. 미가입이거나 지금 연결이 끊긴 공급처도 false다. null은 모르는 것이고 줄을 보이지 않는다. 취소 차단, 다시 보내 달라고 알리기, 회수 안내에만 준다. 다시 보내 달라고 알리기에는 필수이고, 나머지 둘에서 필드가 없으면 옛 서버다.'}
+        sentOutsideConnection: {type: [boolean, 'null'], description: '지금 연결된 공급처인데 그 발주를 살아 있는 거래 연결로 올리지 않아 판매자가 직접 알려야 하는지(T277-285, BR-024, R421). true면 화면은 "연결로 보낸 발주가 아니라서 앱으로 알릴 수 없어요"를 보인다. 연결 전에 파일로 전했거나 끊긴 옛 연결로 올린 발주다. false면 그 줄이 없다. 미가입이거나 지금 연결이 끊긴 공급처도 false다. null은 모르는 것이고 줄을 보이지 않는다. 취소 차단, 다시 보내 달라고 알리기, 회수 안내와 송장 확인(T277-289)에만 준다. 다시 보내 달라고 알리기에는 필수이고, 나머지에서 필드가 없으면 옛 서버다. 송장 확인에서는 trackingIssue.sentBy와 짝이다. true면 unregistered_supplier, false면 connected_supplier나 unregistered_supplier, null이면 sentBy도 모르는 것이고, 직접 보낸 주문에는 필드가 없다.'}
         priorReturn:
           anyOf: [{$ref: '#/components/schemas/PriorReturn'}, {type: 'null'}]
           description: '회수 안내와 회수 지연에서 앞 반품·교환으로 받은 물건이 아직 있을 수 있는지(T277-285, R421). OrderItem.priorReturn과 같은 뜻이다. null은 보일 줄이 없는 것이고 모름이 아니다. 필드가 없으면 옛 서버이거나 확인하지 못한 것이며 줄을 보이지 않는다.'
@@ -38618,7 +38618,19 @@ components:
         then: {properties: {detail: {required: [claimTask], properties: {claimTask: {const: send_back_to_customer}}}}}
       - x-claim-followup-guard: true
         if: {required: [detail], properties: {detail: {type: object, required: [sentOutsideConnection]}}}
-        then: {properties: {detail: {required: [claimTask], properties: {claimTask: {enum: [cancel_before_shipping, collection_notice, shipment_resume_notice]}}}}}
+        then:
+          anyOf:
+          - {properties: {detail: {required: [claimTask], properties: {claimTask: {enum: [cancel_before_shipping, collection_notice, shipment_resume_notice]}}}}}
+          - {required: [badgeKind], properties: {badgeKind: {const: tracking_check}, detail: {required: [trackingIssue]}}}
+      - x-claim-followup-guard: true
+        if: {required: [badgeKind, detail], properties: {badgeKind: {const: tracking_check}, detail: {type: object, required: [sentOutsideConnection]}}}
+        then:
+          properties:
+            detail:
+              anyOf:
+              - {properties: {sentOutsideConnection: {const: true}, trackingIssue: {type: object, properties: {sentBy: {const: unregistered_supplier}}}}}
+              - {properties: {sentOutsideConnection: {const: false}, trackingIssue: {type: object, properties: {sentBy: {enum: [connected_supplier, unregistered_supplier]}}}}}
+              - {properties: {sentOutsideConnection: {type: 'null'}, trackingIssue: {anyOf: [{type: 'null'}, {type: object, properties: {sentBy: {type: 'null'}}}]}}}
       - x-claim-followup-guard: true
         if: {required: [detail], properties: {detail: {type: object, required: [sentOutsideConnection], properties: {sentOutsideConnection: {const: true}}}}}
         then: {properties: {detail: {required: [supplier], properties: {supplier: {type: object}, supplierAnswer: {anyOf: [{type: 'null'}, {type: object, properties: {state: {not: {enum: [before_order, self_ship]}}}}]}}}}}
@@ -41993,7 +42005,7 @@ x-marketplace-dispatched-contract:
   transitions:
   - {ids: [TRN-ORD-49, TRN-ORD-50, TRN-ORD-51, TRN-ORD-52], phase: before_order, supplierDidNotShip: false, payoutLabel: false, supplierNotice: false}
   - {ids: [TRN-ORD-55], phase: sold_out, supplierDidNotShip: false, payoutLabel: false, supplierNotice: false}
-  - {ids: [TRN-ORD-53, TRN-ORD-54, TRN-ORD-56], phase: after_order, supplierDidNotShip: true, payoutLabel: true, supplierNotice: connected_only, selfShip: {supplierDidNotShip: false, payoutLabel: false, supplierNotice: false}}
+  - {ids: [TRN-ORD-53, TRN-ORD-54, TRN-ORD-56], phase: after_order, supplierDidNotShip: true, payoutLabel: true, supplierNotice: app_only, selfShip: {supplierDidNotShip: false, payoutLabel: false, supplierNotice: false}}
   - {ids: [TRN-ORD-57, TRN-ORD-58, TRN-ORD-59], phase: after_order, supplierDidNotShip: false, payoutLabel: false, supplierNotice: false}
   stock:
   - {ids: [TRN-ORD-49], deduct: 직접 출고하는 상품만 수량을 마지막으로 센 시각 뒤에 발송된 것을 한 번, dispatchedAtUnknown: none}
@@ -42029,14 +42041,14 @@ x-marketplace-dispatched-contract:
         - {line: 0, adjustments: [], completed: false, amountKrw: 0}
         - {line: null, adjustments: [], completed: false, amountKrw: null}
     unchanged: [fulfillmentState, maskAt, recipient]
-  supplierNotice: {push: '#/components/schemas/TradeMarketplaceShippedPush', receivedOrder: TradeOrderDetailLine.sellerShippedOnMarketplace, when: TRN-ORD-53·54·56으로 끝난 주문만. 발주한 뒤 반품·교환만 들어온 주문은 끝나지 않았으므로 알리지 않는다}
+  supplierNotice: {push: '#/components/schemas/TradeMarketplaceShippedPush', receivedOrder: TradeOrderDetailLine.sellerShippedOnMarketplace, appOnly: x-app-dispatch-only-contract.marketplaceShipped, when: TRN-ORD-53·54·56으로 끝난 주문 가운데 살아 있는 거래 연결로 올린 발주만(BR-024). 발주한 뒤 반품·교환만 들어온 주문은 끝나지 않았으므로 알리지 않는다}
   sameMeaning:
     marketplace_shipped: [HomeExcludedReason, Batch.manualHandoff.marketplaceShippedOrderCount]
   differentMeaning:
     HomeTaskDetail.marketplaceDispatched: 판매처가 발송 처리했는지만 본다. 우리가 올린 송장으로 처리된 것도 true다.
     OrderItem.closedByMarketplace: 판매처에서 이미 발송된 것을 보고 우리 주문을 끝낸 사실이다. 우리가 올린 송장으로 끝난 주문은 null이다.
   enableOrder: [contract, web, server_read_and_actions, server_collect_receiver, collect_adapters]
-  storage: 저장이 없는 값은 T277-242가 맡는다. 판매처에 들어 있는 다른 송장은 T277-310, markSupplierDidNotShip의 서버는 T277-311이다. 공급처 알림의 종류와 대상은 T277-273, 송금 완료 뒤 음수 조정의 원인은 T277-115다. 준비되기 전 서버는 새 선택 필드를 빼고 markSupplierDidNotShip을 켜지 않는다.
+  storage: 저장이 없는 값은 T277-242가 맡는다. 판매처에 들어 있는 다른 송장은 T277-310, markSupplierDidNotShip의 서버는 T277-311이다. 공급처 알림의 종류와 대상은 T277-273, 그 발주를 올린 거래 연결은 T277-144, 송금 완료 뒤 음수 조정의 원인은 T277-115다. 준비되기 전 서버는 새 선택 필드를 빼고 markSupplierDidNotShip을 켜지 않는다.
 
 x-ship-check-contract:
   task: T277-276
@@ -42223,7 +42235,7 @@ x-claim-followup-contract:
   notifyPath:
     decision: [R421]
     policy: BR-024
-    rule: 출고 중지, 출고 재개, 회수를 앱이 알릴지 판매자가 직접 알릴지는 지금 연결됐는지가 아니라 그 발주를 전한 길로 정한다. 지금 살아 있는 거래 연결로 올린 발주면 앱이고 아니면 판매자다. 자체 출고는 알릴 공급처가 없어 이 표를 쓰지 않는다.
+    rule: 출고 중지, 출고 재개, 회수를 앱이 알릴지 판매자가 직접 알릴지는 지금 연결됐는지가 아니라 그 발주를 전한 길로 정한다. 지금 살아 있는 거래 연결로 올린 발주면 앱이고 아니면 판매자다. 자체 출고는 알릴 공급처가 없어 이 표를 쓰지 않는다. 틀린 송장을 다시 넣어 달라는 요청과 판매처에서 이미 발송됨 알림도 이 기준을 쓴다(T277-289, x-app-dispatch-only-contract).
     judgedAt: 알리는 때마다 다시 본다. 올릴 때 살아 있던 연결이 지금 끊겼으면 판매자다.
     storedAs: 그 발주서의 trade_link_batches 행이 있고 그 행이 가리키는 trade_links.state가 활성이면 앱이다. 행이 없거나 회수됐으면 판매자다. 새 열을 만들지 않는다. 이 표가 생기기 전(T277-144)에는 연결로 올린 발주가 없으므로 모두 판매자다. 공급처 카드의 지금 연결로 가리지 않는다. 지난 사건 때 앱이 알렸는지는 그 사건의 recorded_at이 그 발주서를 그 연결로 올린 posted_at과 같거나 뒤이고 그 연결의 revoked_at보다 앞인지로 안다. 파일로 전한 차수를 나중에 연결로 다시 보냈으면 posted_at 앞의 사건은 앱이 알린 것이 아니다. 사건의 순서와 revoked_at 비교는 recorded_at으로 하고 occurred_at은 쓰지 않는다. occurred_at은 판매처가 준 지난 시각일 수 있다.
     appWhen: {row: trade_link_batches, linkState: [활성], pastEvent: {clock: recorded_at, atOrAfter: posted_at, before: revoked_at, neverUse: occurred_at}}
@@ -42237,7 +42249,7 @@ x-claim-followup-contract:
       app: {stop: [TRN-CAN-03, TRN-CAN-20], resume: [TRN-ORD-29, TRN-ORD-30], collection: [TRN-RET-01]}
       seller: {stop: [TRN-CAN-23], resume: [shipment_resume_notice], collection: [TRN-RET-17]}
     sellerRecordsAnswer: 판매자가 직접 알린 발주는 공급처의 답도 판매자가 적는다(TRN-CAN-25·26, TRN-RET-19). 지금 연결된 공급처여도 같다.
-    reasonLine: {field: HomeTaskDetail.sentOutsideConnection, line: 연결로 보낸 발주가 아니라서 앱으로 알릴 수 없어요, claimTasks: [cancel_before_shipping, shipment_resume_notice, collection_notice], onlyWhen: 지금 연결된 공급처}
+    reasonLine: {field: HomeTaskDetail.sentOutsideConnection, line: 연결로 보낸 발주가 아니라서 앱으로 알릴 수 없어요, claimTasks: [cancel_before_shipping, shipment_resume_notice, collection_notice], badgeKinds: [tracking_check], onlyWhen: 지금 연결된 공급처}
   lateDelivered:
     decision: [R416]
     operation: markClaimManualDelivered
@@ -42440,6 +42452,68 @@ x-claim-followup-contract:
     - {what: 판매처에서 이미 발송된 주문을 끝내는 전이(TRN-ORD-53·54·56·57)를 받음, where: so_transition_rules의 허용 전이. 지금은 없음, owner: T277-242}
     - {what: 교환 재발송의 완료(TRN-ORD-45)를 받음, where: so_transition_rules의 허용 전이. 지금은 없음, owner: T277-253}
     - {what: 파일로 전한 차수를 나중에 연결로 다시 보낼 때 올린 시각과 전달 경로를 적음, where: trade_link_batches.posted_at과 DB.md §23.8(아직 정하지 않음), owner: T277-155}
+
+x-app-dispatch-only-contract:
+  task: T277-289
+  planning: [BR-024, BR-009, BR-010, TRN-ORD-22·23, TRN-ORD-53·54·56, TRN-ORD-18, TRN-PO-08·14, SCN-ORD-30, R421, R425, 기획 PR 320]
+  scope: 공개 계약·생성 타입·계약 시험만. 서버·DB·화면 구현을 뜻하지 않는다.
+  criterion:
+    path: x-claim-followup-contract.notifyPath
+    appWhen: x-claim-followup-contract.notifyPath.appWhen
+    rule: 새 기준을 정하지 않는다. 앱인지 판매자인지, 어느 행과 어느 시각으로 아는지는 모두 notifyPath를 따른다. 여기에는 그 답에 따라 무엇이 보이고 무엇이 생기지 않는지만 적는다.
+    orderSheet: 그 상품주문의 끝나지 않은 발주 줄이 든 발주서로 본다. 이미 발송됨은 그 사건으로 끝나는 줄이다. 대체 공급처로 새로 전했으면(TRN-ORD-18·08) 새 줄의 발주서이고 앞 공급처에 어떻게 전했는지는 보지 않는다.
+  trackingCheck:
+    event: TRN-ORD-22
+    whichEvent: 그 발주 줄의 마지막 TRN-ORD-22
+    asked: 앱이 요청했다고 말하려면 둘 다 맞아야 한다. 그 발주서를 올린 연결이 지금 살아 있고(appWhen.linkState), 그 사건이 그 연결로 올린 뒤에 저장됐다(appWhen.pastEvent).
+    fields: {asked: HomeTaskTrackingIssue.sentBy, reason: HomeTaskDetail.sentOutsideConnection}
+    answers:
+    - {by: app, sentBy: connected_supplier, line: 공급처에 다시 넣어 달라고 요청했어요. 직접 고쳐도 돼요}
+    - {by: seller, sentBy: unregistered_supplier, line: 공급처에 확인하고 고쳐 주세요}
+    - {by: self_ship, sentBy: seller, line: 확인하고 고쳐 주세요}
+    - {by: unknown, sentBy: null, line: null}
+    reasonLine:
+      line: x-claim-followup-contract.notifyPath.reasonLine.line
+      shownWhen: true
+      'true': 지금 연결된 공급처인데 그 발주서를 살아 있는 연결로 올리지 않음
+      'false': 살아 있는 연결로 올렸거나, 미가입이거나 지금 연결이 끊긴 공급처
+      'null': 모름
+      absent: 옛 서버이거나 직접 보낸 주문
+    serverReason: HomeTask.reason도 앱이 요청하지 않았거나 모르면 요청했다고 적지 않는다. sentBy를 모르는 화면은 그 글을 그대로 보인다.
+  marketplaceShipped:
+    transitions: [TRN-ORD-53, TRN-ORD-54, TRN-ORD-56]
+    fields: {push: TradeMarketplaceShippedPush, receivedOrderLine: TradeOrderDetailLine.sellerShippedOnMarketplace}
+    answers:
+    - {by: app, push: true, receivedOrderLine: true, sellerNotice: false}
+    - {by: seller, push: false, receivedOrderLine: false, sellerNotice: false}
+    - {by: self_ship, push: false, receivedOrderLine: false, sellerNotice: false}
+    noSellerNotice: 앱이 공급처에 알리지 않아도 판매자에게 따로 알리지 않고 할 일도 만들지 않는다(R425). 판매처에 넣은 송장은 보통 공급처가 알려 준 것이다.
+    judgedIn: 주문을 끝내는 transaction에서 그 발주서의 연결을 잠그고 정한다. 끊기가 먼저면 알리지 않고 나중이면 알린다. 시각을 적는 법은 x-claim-followup-contract.serverRules.connectionRace와 같다.
+    unknownPath: 연결을 읽지 못하면 그 transaction을 저장하지 않는다. 주문을 끝내지 않았으므로 알림도 없고 다음 확인에서 다시 정한다. 모른 채 끝내고 알림만 빠뜨리지 않는다.
+    beforeSend: 알리기로 정했어도 보내기 직전에 활성 연결을 다시 본다(x-t277-105-policy-boundaries.push). 그사이 끊겼으면 보내지 않고 판매자에게도 알리지 않는다.
+  cases:
+  - {id: live, posted: live_connection, now: connected, by: app, sentBy: connected_supplier, sentOutsideConnection: false, shippedNotice: true}
+  - {id: file_then_connected, posted: file, now: connected, by: seller, sentBy: unregistered_supplier, sentOutsideConnection: true, shippedNotice: false}
+  - {id: unregistered, posted: file, now: unregistered, by: seller, sentBy: unregistered_supplier, sentOutsideConnection: false, shippedNotice: false}
+  - {id: disconnected, posted: live_connection, now: disconnected, by: seller, sentBy: unregistered_supplier, sentOutsideConnection: false, shippedNotice: false}
+  - {id: reconnected, posted: revoked_connection, now: reconnected, by: seller, sentBy: unregistered_supplier, sentOutsideConnection: true, shippedNotice: false}
+  - {id: file_then_reposted_after, posted: file_then_live_connection, now: connected, event: after_posted, by: app, sentBy: connected_supplier, sentOutsideConnection: false, shippedNotice: true}
+  - {id: file_then_reposted_before, posted: file_then_live_connection, now: connected, event: before_posted, by: seller, sentBy: unregistered_supplier, sentOutsideConnection: false, shippedNotice: false}
+  - {id: unknown, posted: unknown, now: unknown, by: unknown, sentBy: null, sentOutsideConnection: null, shippedNotice: false}
+  - {id: self_ship, posted: none, now: none, by: self_ship, sentBy: seller, sentOutsideConnection: absent, shippedNotice: false}
+  - {id: replacement_live, posted: replacement_live_connection, now: connected, by: app, sentBy: connected_supplier, sentOutsideConnection: false, shippedNotice: true}
+  - {id: replacement_file, posted: replacement_file, now: unregistered, by: seller, sentBy: unregistered_supplier, sentOutsideConnection: false, shippedNotice: false}
+  compatibility: sentBy의 값은 늘리지 않고 뜻만 전한 길로 바꿨다. 지금 웹은 새 뜻의 값으로 맞는 글을 보이고 까닭 한 줄만 빠진다. 지금 sentBy를 내는 서버는 없다.
+  enableOrder: [contract, storage, web, supplier_reentry_screen, server_read_home, server_marketplace_close]
+  beforeStorage: trade_link_batches가 생기기 전(T277-144)에는 연결로 올린 발주가 없다. 서버는 connected_supplier를 내지 않고 이미 발송됨을 공급처에 알리지 않는다.
+  storage:
+    needed:
+    - {what: 그 발주서를 올린 연결과 올린 시각·끊긴 시각을 읽음, where: trade_link_batches·trade_links, owner: T277-144}
+    - {what: 파일로 전한 차수를 연결로 다시 올린 시각을 적음, where: trade_link_batches.posted_at과 DB.md §23.8(아직 정하지 않음), owner: T277-155}
+    - {what: 홈 snapshot의 sent_outside_connection을 송장 확인에도 받음, where: 'read_snapshot_tasks의 종류별 CHECK와 DB.md §30.11(지금은 클레임 할 일 셋만 받음)', owner: 새 작업 필요}
+    - {what: sentBy를 거래 연결이 있는지가 아니라 전한 길로 정함, where: 'DB.md §30.1·§30.7(지금 글은 공급처의 지금 연결로 정함). sentBy를 읽을 때 정하고 sentOutsideConnection만 고정하면 둘의 짝이 어긋날 수 있으므로 같은 때의 값으로 준다', owner: 새 작업 필요}
+    - {what: 공급처 알림의 종류와 대상, where: notifications, owner: T277-273}
+    - {what: 이미 발송됨으로 끝내는 전이, where: so_transition_rules의 허용 전이, owner: T277-242}
 
 x-home-v2-contract:
   task: T277-227

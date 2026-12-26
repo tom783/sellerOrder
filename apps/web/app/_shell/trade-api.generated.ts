@@ -1396,7 +1396,7 @@ export interface components {
             quantity: number;
             /** @description 공급 B 전용. DB can_confirm_not_shipped의 읽기 시점 값이며 명령에서 다시 검사한다. */
             canConfirmNotShipped: boolean;
-            /** @description true면 공급처가 송장을 넣기 전에 판매자가 판매처에 송장을 넣어 끝난 줄이다(TRN-ORD-53·54·56, T277-241). 화면은 "판매자가 판매처에 송장을 넣었어요. 직접 보낸 주문이 아니면 보내지 마세요"를 보인다. 판매처의 송장번호와 발송 시각, 판매자가 누른 표시는 공급처에 주지 않는다. 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이다. null은 쓰지 않는다. */
+            /** @description true면 공급처가 송장을 넣기 전에 판매자가 판매처에 송장을 넣어 끝난 줄이다(TRN-ORD-53·54·56, T277-241). 끝날 때 살아 있는 거래 연결로 올린 발주의 줄에만 준다(BR-024, T277-289). 파일로 전했거나 끊긴 옛 연결로 올린 발주는 지금 연결된 공급처라도 받은 발주에 없으므로 보일 줄이 없다. 파일로 전한 발주를 나중에 연결로 다시 올렸어도 올리기 전에 끝난 주문에는 true를 주지 않는다. 화면은 "판매자가 판매처에 송장을 넣었어요. 직접 보낸 주문이 아니면 보내지 마세요"를 보인다. 판매처의 송장번호와 발송 시각, 판매자가 누른 표시는 공급처에 주지 않는다. 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이다. null은 쓰지 않는다. */
             sellerShippedOnMarketplace?: boolean;
             recipient: components["schemas"]["TradeOrderRecipient"];
             /** @description 해당 발주 줄 이행의 판. 유효하지 않거나 다른 공급처로 넘어간 줄은 null이며 숫자가 회신 가능함을 보장하지 않는다. */

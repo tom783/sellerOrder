@@ -138,7 +138,7 @@ describe("①-1 발송 판정", () => {
       expect((row as unknown as { next: string }).next).toContain("끝내지 않고 공급처에 알리지 않는다. 종전 클레임 규칙");
     }
     expect(judge({ rawState: "PREPARING_PRODUCT", claims: [{ kind: "RETURN", open: false }], ordered: true }).result).toBe("continue");
-    expect(contract.supplierNotice.when).toContain("반품·교환만 들어온 주문은 끝나지 않았으므로 알리지 않는다");
+    expect(contract.supplierNotice.when).toContain("살아 있는 거래 연결로 올린 발주만(BR-024). 발주한 뒤 반품·교환만 들어온 주문은 끝나지 않았으므로 알리지 않는다");
     expect(judged.ordered).toContain("발주한 뒤에는 발송 상태나 발송 시각이 있어야 끝낸다");
     expect(section).toContain("**발주한 뒤(TRN-ORD-53~59)에는 발송 상태나 발송 시각이 있어야 끝낸다.**");
     expect(schemas.MarketplaceClosure.properties.dispatchedAt.description).toContain("발주한 뒤에는 반품이나 교환만으로 끝내지 않는다");
@@ -389,16 +389,17 @@ describe("⑤ 받은 파일의 물음 하나", () => {
   });
   it("근거와 답의 네 경우에서 반품·교환만 있고 이미 전한 주문만 끝내지 않는다", () => {
     const rule = api["x-manual-handoff-contract"].marketplaceShipped, notice = schemas.TradeMarketplaceShippedPush.properties.message.const;
-    type Outcome = { answer: string; evidence: string; transition: string | null; state: string; supplierNotice: false | string };
+    type Outcome = { answer: string; evidence: string; transition: string | null; state: string; supplierNotice: false; why?: string };
     const outcomes = rule.outcomes as Outcome[], returnOnly = "return_or_exchange_only", shippedEvidence = "shipped_state_or_dispatched_at";
     expect(outcomes.map(row => [row.answer, row.evidence, row.transition, row.state, row.supplierNotice])).toEqual([
-      ["already_delivered", shippedEvidence, "TRN-ORD-53", "발송처리완료", "connected_only"], ["already_delivered", returnOnly, null, "발주전송됨", false],
+      ["already_delivered", shippedEvidence, "TRN-ORD-53", "발송처리완료", false], ["already_delivered", returnOnly, null, "발주전송됨", false],
       ["not_delivered", shippedEvidence, "TRN-ORD-51", "발송처리완료", false], ["not_delivered", returnOnly, "TRN-ORD-51", "발송처리완료", false]]);
     for (const row of outcomes) {
       if (row.transition === null) { expect(transitions.get("TRN-ORD-53")!.condition).not.toContain("반품이나 교환이 들어옴"); continue; }
       const planned = transitions.get(row.transition)!;
       expect(planned.to).toBe(row.state);
-      expect(planned.feedback.includes(notice)).toBe(row.supplierNotice !== false);
+      // TRN-ORD-53은 살아 있는 연결로 올린 발주에만 알린다. 받은 파일은 판매자가 파일로 전한 발주라 알림이 없다(BR-024, T277-289).
+      expect(planned.feedback.includes(`그 발주를 살아 있는 거래 연결로 올린 공급처에만 “${notice}”`)).toBe(row.why?.includes("앱이 알리지 않는다") ?? false);
       if (row.evidence === returnOnly) expect(planned.condition).toContain("반품이나 교환이 들어옴");
     }
     // 기획 문서가 같은 조건을 적었으므로 계약이 더 적었다고 말하지 않는다.
@@ -427,7 +428,7 @@ describe("⑤ 받은 파일의 물음 하나", () => {
   });
 });
 
-describe("⑥ 연결된 공급처의 알림", () => {
+describe("⑥ 살아 있는 연결로 올린 발주의 공급처 알림", () => {
   const push = { id: "n1", kind: "trade_marketplace_shipped", message: "판매자가 판매처에 송장을 넣었어요. 직접 보낸 주문이 아니면 보내지 마세요", link: "/received-orders/order-1" };
   it("받는 사람 정보와 주문, 송장을 넣을 자리가 없다", () => {
     check("TradeMarketplaceShippedPush", push);
