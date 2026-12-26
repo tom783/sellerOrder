@@ -108,7 +108,7 @@ describe("옵션이 보관된 주문의 할 일", () => {
 });
 
 describe("옵션이 없는 주문의 클레임", () => {
-  it.each([{ name: "남은 할 일", urgent: false }, { name: "먼저 확인할 일", urgent: true }])("$name: 이것만 부분 확인이고 나머지 줄과 보낼 발주는 그대로이며, 해소되면 확인 완료다", async ({ name, urgent }) => {
+  it.each([{ name: "남은 할 일", urgent: false }, { name: "먼저 확인할 일", urgent: true }])("$name: 판매처의 이름으로 할 일과 줄이 하나 생기고 나머지 줄과 보낼 발주는 그대로이며, 해소되면 없어진다", async ({ name, urgent }) => {
     const o = await pg.owner(`옵션 없는 클레임 ${name}`), data = await seedReadProvider(pg, o, 3), { batch } = await seedTodayDispatch(pg, o, data);
     const lines = await linesOf(batch), order = randomUUID(), item = randomUUID(), run = randomUUID();
     await write(o, async () => {
@@ -121,7 +121,7 @@ describe("옵션이 없는 주문의 클레임", () => {
       await move(o, run, "TRN-ORD-02");
     });
     const comparable = (value: Awaited<ReturnType<typeof home>>) => ({
-      tasks: value.tasks.items.map(task => ({ ...task, id: null })).sort((a, b) => a.processingAction.localeCompare(b.processingAction)),
+      tasks: value.tasks.items.map(({ detail, ...task }) => ({ ...task, id: null, detail: task.processingAction === "mapping" ? null : detail })).sort((a, b) => a.processingAction.localeCompare(b.processingAction)),
       rows: value.rows.items.map(row => ({ ...row, id: null, taskId: null })),
       pending: { ...value.summary.pendingDispatch, asOf: null },
     });
@@ -131,21 +131,25 @@ describe("옵션이 없는 주문의 클레임", () => {
     const made = await write(o, () => claim(o, data.sourceId, item, urgent));
     const warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
     let during: Awaited<ReturnType<typeof home>>;
-    try {
-      during = await home(o);
-      const logged = warnings.mock.calls.map(call => String(call[0]));
-      expect(logged.length).toBeGreaterThan(0);
-      for (const line of logged) expect(JSON.parse(line)).toEqual({ event: "home_unclassified_evidence", count: 1, counts: { "claim_without_option:claim": 1 } });
-      for (const secret of [item, order, made.id, made.exception, "비밀 판매 이름"]) expect(logged.join("\n")).not.toContain(secret);
-    } finally { warnings.mockRestore(); }
-    const unknown = { state: "uncollected", value: null };
-    expect(during.summary).toMatchObject({ taskCoverage: "partial", dispatchCoverage: "complete", urgent: unknown, remainingTodos: unknown, remainingByCategory: { claim: unknown },
+    try { during = await home(o); expect(warnings.mock.calls).toEqual([]); } finally { warnings.mockRestore(); }
+    const known = (value: number | null) => ({ state: "known", value }), one = (on: boolean) => on ? 1 : 0;
+    expect(during.summary).toMatchObject({ taskCoverage: "complete", dispatchCoverage: "complete", urgent: known(before.summary.urgent.value! + one(urgent)), remainingTodos: known(before.summary.remainingTodos.value! + one(!urgent)),
       pendingDispatch: { state: "known", pendingBatchCount: 1, pendingOrderCount: 3 } });
-    expect(during.tasks).toMatchObject({ coverage: "partial", total: unknown }); expect(during.rows).toMatchObject({ coverage: "partial", total: unknown, groupCounts: null });
-    expect(comparable(during)).toEqual(comparable(before));
+    // 상품과 연결되지 않은 주문이라 공급처를 말하지 않는다. 옵션이 없는 판매라 옵션은 빈 글이다.
+    const added = during.tasks.items.filter(task => task.relation === "unlinked_claim"), row = during.rows.items.filter(value => value.kind === "unlinked_claim");
+    const listing = { salesSourceId: data.sourceId, productName: "비밀 판매 이름", optionName: "", listingIdentity: { kind: "external_product_id", externalProductId: "claim-unlinked", productNameRaw: null, optionText: "" } };
+    expect(added).toMatchObject([{ processingAction: "claim_confirmation", group: "stock_claim", target: { kind: "claim", id: made.id }, urgent, products: [], listing, claim: { type: "return" }, detail: { claimState: "접수감지", claimId: made.id } }]);
+    expect(added[0]!.detail).not.toHaveProperty("supplier");
+    expect(row).toMatchObject([{ group: "stock_claim", displayName: "비밀 판매 이름", optionName: "", listing, productCount: 0, taskCount: 1, urgent }]);
+    for (const field of ["taskId", "target", "processingAction"]) expect(row[0]).not.toHaveProperty(field);
+    const without = { ...during, tasks: { ...during.tasks, items: during.tasks.items.filter(task => !added.includes(task)) }, rows: { ...during.rows, items: during.rows.items.filter(value => !row.includes(value)) } };
+    expect(comparable(without)).toEqual(comparable(before));
+    // 반품이 들어온 주문은 연결해도 발주되지 않으므로 연결 필요가 기다리는 주문에서 빠진다(R376).
+    const waiting = (value: typeof before) => value.tasks.items.find(task => task.processingAction === "mapping")!.detail!.waitingOrderCount;
+    expect([waiting(before), waiting(during)]).toEqual([1, 0]);
     await write(o, async () => { await move(o, made.exception, "TRN-EXC-01"); await move(o, made.exception, "TRN-EXC-02", ",resolved_at=clock_timestamp()"); });
     const after = await home(o);
-    expect(after.summary).toMatchObject({ taskCoverage: "complete", taskCheckState: "complete", urgent: before.summary.urgent.value === null ? unknown : { state: "known", value: before.summary.urgent.value }, remainingTodos: { state: "known", value: before.summary.remainingTodos.value } });
+    expect(after.summary).toMatchObject({ taskCoverage: "complete", taskCheckState: "complete", urgent: { state: "known", value: before.summary.urgent.value }, remainingTodos: { state: "known", value: before.summary.remainingTodos.value } });
     expect(comparable(after)).toEqual(comparable(before));
   });
 });

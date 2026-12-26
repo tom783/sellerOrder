@@ -5,6 +5,7 @@ import { homeValues, hours, when } from "./fixtures/home-values.ts";
 import { schemaErrors, webErrors } from "./fixtures/openapi-schema.ts";
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
 import type { TaskSources } from "../src/home-catalog-sql.ts";
+import { unknownValues } from "../src/home-task-facts.ts";
 import { HomeReadRepository, type HomeFacts, type TaskFact } from "../src/read-home.ts";
 import { ReadProvider } from "../src/read-provider.ts";
 import { ReadSnapshotRepository } from "../src/read-snapshot.ts";
@@ -49,13 +50,15 @@ const catalog = async (v: ReturnType<typeof homeValues>, remote: string) => {
   await v.exception("fulfillment", (await v.order((await sold("보관한 상품", {}, { retired_at: hours(-1) })).option, "송장오류")).run, "송장", null, false);
   // 할 일이 없어도 주문이 와서 나가지 못하는 상품은 정상으로 세지 않는다.
   await v.listing("준비 안 된 상품", "연결됨", (await v.product("준비 안 된 상품")).option, { sales_source_id: remote });
+  // 판매 중인 옵션을 모두 본다. 하나라도 준비되지 않았으면 상품이 준비되지 않은 것이다.
+  const half = await sold("둘 가운데 하나만 준비"), blank = await v.put("sale_options", { product_id: half.product, name: "상품 코드 없음" }); await v.listing("둘 가운데 하나만 준비", "연결됨", blank, { sales_source_id: remote });
   await sold("안 쓰는 옵션", {}, {}).then(({ option }) => pg.setup.query("UPDATE sale_options SET retired_at=now() WHERE id=$1", [option]));
 };
 
 describe("판매 중과 나머지 N", () => {
   it("조건이 닫힌 지금은 판매 중과 준비됨을 구하지 않고 모름으로 저장한다. 판매 중 아님이나 0이 아니다", async () => {
     const o = await seedProducts("판매 중 구하지 않음", catalog), summary = await get<S["HomeSummary"]>("HomeSummary", "/home/summary", o.token), rows = await stored(summary.snapshot);
-    expect(rows.size).toBe(9); expect([...rows.values()].map(row => [row.on_sale, row.dispatch_ready])).toEqual(Array(9).fill([null, null]));
+    expect(rows.size).toBe(10); expect([...rows.values()].map(row => [row.on_sale, row.dispatch_ready])).toEqual(Array(10).fill([null, null]));
     expect(rows.get("보관한 상품")!.archived).toBe(true);
     expect(summary.taskCoverage).toBe("complete");
     expect(summary.automaticProductCount).toEqual({ state: "uncollected", value: null, asOf: null, stale: true });
@@ -66,14 +69,14 @@ describe("판매 중과 나머지 N", () => {
   it("조건이 열리면 상품마다 판매 중을, 판매 중인 상품에만 준비됨을 고정한다", async () => {
     const o = await seedProducts("판매 중 고정", catalog), open = await serve(gated({ inventory: true, orderPreparation: true }));
     const rows = await stored((await get<S["HomeSummary"]>("HomeSummary", "/home/summary", o.token, open)).snapshot);
-    expect(Object.fromEntries([...rows].map(([name, row]) => [name, row.on_sale]))).toEqual({ "파는 상품": true, "삭제된 판매": false, "모르는 판매 상태": true, "판매처도 주문도 없음": false, "직접 판매": true, "할 일이 있는 상품": true, "보관한 상품": false, "준비 안 된 상품": true, "안 쓰는 옵션": false });
-    expect(Object.fromEntries([...rows].map(([name, row]) => [name, row.dispatch_ready]))).toEqual({ "파는 상품": true, "삭제된 판매": null, "모르는 판매 상태": true, "판매처도 주문도 없음": null, "직접 판매": true, "할 일이 있는 상품": true, "보관한 상품": null, "준비 안 된 상품": false, "안 쓰는 옵션": null });
+    expect(Object.fromEntries([...rows].map(([name, row]) => [name, row.on_sale]))).toEqual({ "파는 상품": true, "삭제된 판매": false, "모르는 판매 상태": true, "판매처도 주문도 없음": false, "직접 판매": true, "할 일이 있는 상품": true, "보관한 상품": false, "준비 안 된 상품": true, "둘 가운데 하나만 준비": true, "안 쓰는 옵션": false });
+    expect(Object.fromEntries([...rows].map(([name, row]) => [name, row.dispatch_ready]))).toEqual({ "파는 상품": true, "삭제된 판매": null, "모르는 판매 상태": true, "판매처도 주문도 없음": null, "직접 판매": true, "할 일이 있는 상품": true, "보관한 상품": null, "준비 안 된 상품": false, "둘 가운데 하나만 준비": false, "안 쓰는 옵션": null });
   });
   it("재고 네 종류와 발주 준비 안 됨이 둘 다 열려야 숫자를 낸다", async () => {
     const o = await seedProducts("관문", catalog);
     const count = async (sources: TaskSources) => (await get<S["HomeSummary"]>("HomeSummary", "/home/summary", o.token, await serve(gated(sources)))).automaticProductCount!;
     for (const sources of [{ inventory: true, orderPreparation: false }, { inventory: false, orderPreparation: true }, { inventory: false, orderPreparation: false }]) expect(await count(sources), JSON.stringify(sources)).toMatchObject({ state: "uncollected", value: null });
-    // 파는 상품, 모르는 판매 상태, 직접 판매. 할 일이 있는 상품, 보관한 상품, 준비 안 된 상품은 빠진다.
+    // 파는 상품, 모르는 판매 상태, 직접 판매. 할 일이 있는 상품, 보관한 상품, 준비 안 된 상품, 둘 가운데 하나만 준비된 상품은 빠진다.
     expect(await count({ inventory: true, orderPreparation: true })).toMatchObject({ state: "known", value: 3 });
   });
   it("확인된 0과 모름을 가른다", async () => {
@@ -208,7 +211,7 @@ describe("재고 품절의 원인", () => {
     override async load(...args: Parameters<HomeReadRepository["load"]>): Promise<HomeFacts> {
       const facts = await super.load(...args), option = args[1].options.find(value => value.name === "품절 옵션")!, evidence = args[1].exceptions.find(value => value.kind === "재고 합성")!;
       return { ...facts, gaps: facts.gaps.filter(gap => gap.exceptionId !== evidence.id), tasks: [...facts.tasks, { action: "inventory_out_of_stock", kind: "sale_option", target: option.id, operation: null, category: "발주·상품", relation: "product",
-        products: [option.product_id], exceptions: [evidence.id], listings: [], jobs: [], ...this.stock, ...(this.stock.stockCauses ? { values: { badgeKind: "out_of_stock", deadlineKind: this.stock.dueAt ? "shipping" : null, dueDateOnly: this.stock.dueAt ? false : null, orderedAt: null, claimType: null, claimShipped: null } } : {}) }] };
+        products: [option.product_id], exceptions: [evidence.id], listings: [], jobs: [], ...this.stock, ...(this.stock.stockCauses ? { values: { ...unknownValues(), badgeKind: "out_of_stock", deadlineKind: this.stock.dueAt ? "shipping" : null, dueDateOnly: this.stock.dueAt ? false : null } } : {}) }] };
     }
   }
   const read = async (label: string, stock: ConstructorParameters<typeof WithStock>[0]) => {

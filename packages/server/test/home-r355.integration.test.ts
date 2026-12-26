@@ -50,7 +50,7 @@ it.each([
   }
 });
 
-it("옵션 없는 매칭 필요 주문의 클레임은 추정하지 않고 부분 확인한다", async () => {
+it("옵션 없는 매칭 필요 주문의 클레임은 상품을 추정하지 않고 판매처의 이름으로 보이며, 상품을 모르는 발주 때문에 부분 확인이다", async () => {
   const o = await pg.owner("옵션 없는 매칭 클레임"), data = await seedReadProvider(pg, o), { batch } = await seedTodayDispatch(pg, o, data);
   const item = (await pg.setup.query("SELECT i.id,l.fulfillment_id FROM order_items i JOIN po_lines l ON l.order_item_id=i.id WHERE l.batch_id=$1", [batch])).rows[0];
   await pg.setup.query("BEGIN");
@@ -66,7 +66,7 @@ it("옵션 없는 매칭 필요 주문의 클레임은 추정하지 않고 부�
   } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
   const summary = await get("/home/summary", o.token), tasks = await get(`/home/tasks?homeSnapshot=${summary.snapshot}`, o.token);
   expect(summary).toMatchObject({ taskCoverage: "partial", taskCheckState: "failed" });
-  expect(tasks.items.filter((task: { processingAction: string }) => task.processingAction === "claim_confirmation")).toHaveLength(0);
+  expect(tasks.items.filter((task: { processingAction: string }) => task.processingAction === "claim_confirmation")).toMatchObject([{ relation: "unlinked_claim", products: [], listing: { salesSourceId: data.sourceId } }]);
 });
 
 it("품목명 누락 2000건을 한 옵션의 한 할 일로 합친다", async () => {
