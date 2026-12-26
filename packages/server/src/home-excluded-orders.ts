@@ -1,0 +1,277 @@
+import { sql, type Selectable } from "kysely";
+import type { Database } from "@sellerorder/db";
+import type { TenantContext } from "./transaction.ts";
+import type { SourceFacts } from "./read-source.ts";
+import type { TaskFact } from "./read-home.ts";
+import type { S } from "./read-model.ts";
+import { compareListed, cut, finiteDate, sendingStates } from "./home-task-facts.ts";
+import { scalarCompare } from "./read-request.ts";
+import { safeInteger } from "./read-model.ts";
+
+type Row<K extends keyof Database> = Selectable<Database[K]>;
+/** 까닭의 순서(API.md §21). 한 주문은 앞선 것 하나로만 세고, 줄도 이 순서로 준다. */
+export const excludedReasons: readonly S["HomeExcludedReason"][] = ["marketplace_canceled", "marketplace_shipped", "cancel_requested", "exchange_check", "ship_check", "recipient_unavailable", "mapping_required",
+  "missing_supplier", "supply_connection_removed", "supply_product_changed", "supply_out_of_stock", "template_required_empty", "recheck_failed"];
+/** 저장이 받는 까닭. ship_check와 recipient_unavailable은 T277-242·T277-310이 저장을 열 때까지 없다. */
+export type ExcludedReason = Exclude<S["HomeExcludedReason"], "ship_check" | "recipient_unavailable">;
+export interface ExcludedOrder {
+  orderItemId: string; reason: ExcludedReason;
+  /** 빠진 발주 가운데 예정일이 오늘이거나 지난 가장 늦은 것. null이면 발주서에 든 적이 없다. */
+  batchId: string | null;
+  endedAt: Date | null; productId: string | null;
+  /** 비어 있는 필수 칸의 이름. 값은 넣지 않는다. */
+  missingColumns: string[] | null;
+  /** 누르면 갈 할 일. 있어야 할 할 일을 찾지 못했으면 uncollected, 갈 할 일이 없는 까닭이면 none이다. */
+  task: TaskFact | "none" | "uncollected";
+}
+/** 까닭을 정하지 못한 까닭. 로그에는 이 이름과 수만 남긴다. */
+export type ExcludedGap = "cancel_date" | "claim_on_unsent" | "resend_shipped" | "hold_reason" | "unjudged_order" | "exclusion_reason" | "template_columns" | "recheck_time" | "schedule_time" | "product";
+
+type Item = Pick<Row<"order_items">, "id" | "listing_id" | "sale_option_id" | "cancel_confirmed_at" | "external_order_type">;
+type Run = Pick<Row<"fulfillment_runs">, "id" | "order_item_id" | "state" | "kind" | "replacement_claim_id">;
+type Claim = Pick<Row<"claims">, "id" | "order_item_id" | "kind" | "closed_at" | "created_at" | "exchange_outcome">;
+type Batch = Pick<Row<"purchase_orders">, "id" | "state">;
+type SheetLine = { order_item_id: string; fulfillment_id: string; ended_at: Date | null; eligible: boolean };
+export interface ExcludedSources {
+  /** as_of가 속한 한국 날짜의 처음과 다음 날의 처음. */
+  dayFrom: Date; dayTo: Date;
+  items: readonly Item[]; activeRunByItem: ReadonlyMap<string, Run>; latestRunByItem: ReadonlyMap<string, Run>;
+  claims: readonly Claim[]; batches: readonly Batch[]; linesByBatch: ReadonlyMap<string, readonly SheetLine[]>;
+  tasks: readonly TaskFact[]; mappingsByListing: ReadonlyMap<string, readonly { sale_option_id: string }[]>;
+  /** 공급처가 없거나 세트의 공급처가 갈린 옵션(DB.md §22.6). */
+  supplierMissing(options: string[]): Promise<ReadonlySet<string>>;
+}
+
+const waiting = new Set(["신규", "매칭필요", "발주대기", "발주보류"]);
+/** 그 일이 끝나면 이행의 상태가 바뀌어 까닭이 사라지는 제외. 이미 풀렸는지는 상태로 안다. */
+const resolvedByState = new Set(["매칭 필요", "클레임 보류", "교환 중복 의심"]);
+const notSent = new Set([...waiting, "이행중단"]);
+const recheck = "재조회 실패", template = "양식 필수 칸 비어 있음", resentOrder = "EXCHANGE_REPLACEMENT";
+/** DB의 빈 이름 검사(so_read_snapshot_excluded_guard)와 같은 글자다. */
+const blank = /^[\s\u0085\u00a0\u2000-\u200b\u3000\ufeff]*$/;
+
+/** 그 주문이 들었던 발주와 예정 시각. */
+type Placed = { batch_id: string; scheduled_at: Date };
+type Member = Placed & { fulfillment_id: string };
+type Exclusion = Placed & { fulfillment_id: string; reason: string; overridden: boolean; confirmed: boolean | null };
+type Column = Placed & { exception_id: string; exclusion_id: string; column_position: number; header: string | null };
+
+/**
+ * 이번 발주에서 빠진 주문(API.md §21, DB.md §30.5). 세어야 하는 주문의 까닭을 모두 정했을 때만 목록을 준다.
+ * 하나라도 정하지 못하면 null이고 전체가 모름이다. 빈 목록은 확인된 0건이다.
+ */
+export async function excludedOrders(context: TenantContext, facts: SourceFacts, from: ExcludedSources): Promise<{ excluded: ExcludedOrder[] | null; excludedGaps: Partial<Record<ExcludedGap, number>> }> {
+  const gaps: Partial<Record<ExcludedGap, number>> = {}, orders: ExcludedOrder[] = [];
+  const unknown = (gap: ExcludedGap) => { gaps[gap] = (gaps[gap] ?? 0) + 1; };
+  const claimsByItem = new Map<string, Claim[]>();
+  for (const claim of from.claims) claimsByItem.set(claim.order_item_id, [...claimsByItem.get(claim.order_item_id) ?? [], claim]);
+  const sending = new Set<string>(), loaded = new Set<string>(), failed = new Map<string, string>();
+  for (const batch of from.batches) for (const line of from.linesByBatch.get(batch.id) ?? []) if (line.ended_at === null) {
+    if (sendingStates.has(batch.state)) sending.add(line.order_item_id);
+    if (batch.state === "전달실패") failed.set(line.order_item_id, batch.id);
+    if (batch.state !== "취소됨" && line.eligible) loaded.add(line.fulfillment_id);
+  }
+  const asked = await handedFiles(context, [...failed].flatMap(([item, batch]) => claimsByItem.get(item)?.some(claim => claim.kind !== "cancel" || claim.closed_at === null) ? [batch] : []));
+
+  // 끝난 주문은 끝난 것을 확인한 날에만 센다. 이미 나간 물건의 취소는 빠진 것이 아니다.
+  const ended: { item: Item; run: Run | undefined }[] = [], held: { item: Item; run: Run }[] = [];
+  for (const item of from.items) {
+    if (sending.has(item.id)) continue;
+    const run = from.activeRunByItem.get(item.id);
+    if (item.cancel_confirmed_at !== null) {
+      const at = finiteDate(item.cancel_confirmed_at), latest = from.latestRunByItem.get(item.id);
+      if (!at || at >= from.dayFrom) ended.push({ item, run: latest });
+    } else if (run && waiting.has(run.state)) held.push({ item, run });
+  }
+  const sent = await sentItems(context, ended.map(({ item }) => item.id));
+
+  const runIds = [...ended.flatMap(({ run }) => run ? [run.id] : []), ...held.map(({ run }) => run.id)];
+  const itemIds = [...ended, ...held].map(({ item }) => item.id);
+  const memberByRun = await lastBatches(context, runIds), exclusionsByRun = new Map<string, Exclusion[]>();
+  for (const row of await exclusions(context, itemIds, runIds)) exclusionsByRun.set(row.fulfillment_id, [...exclusionsByRun.get(row.fulfillment_id) ?? [], row]);
+  const templates = new Map<string, string[]>();
+  for (const e of facts.exceptions) if (e.kind === "template_required_missing" && e.cause_domain === "order_item") templates.set(e.cause_id, [...templates.get(e.cause_id) ?? [], e.id]);
+
+  const columns = new Map<string, Column[]>();
+  for (const column of await emptyColumns(context, held.flatMap(({ item }) => templates.get(item.id) ?? []))) columns.set(column.exception_id, [...columns.get(column.exception_id) ?? [], column]);
+
+  const optionById = new Map(facts.options.map(option => [option.id, option])), listingState = new Map(facts.listings.map(listing => [listing.id, listing.mapping_state]));
+  /** 지금 연결의 옵션. 판매 줄이 없는 직접 주문은 주문의 옵션이 곧 지금 연결이다. */
+  const linkedOption = (item: Item) => item.listing_id === null ? item.sale_option_id : [...from.mappingsByListing.get(item.listing_id) ?? []].map(mapping => mapping.sale_option_id).sort(scalarCompare)[0] ?? null;
+  const productOf = (option: string | null) => option === null ? null : optionById.get(option)?.product_id ?? null;
+  // 실제로 나갈 물건은 주문의 옵션이 정한다. 까닭과 상품은 같은 옵션으로 정해야 한 줄이 서로 맞는다(R424).
+  const judgedOption = (item: Item) => item.sale_option_id ?? linkedOption(item);
+  const supplierMissing = await from.supplierMissing([...new Set(held.flatMap(({ item }) => judgedOption(item) ?? []))]);
+
+  const byTarget = new Map<string, TaskFact[]>(), byListing = new Map<string, TaskFact>(), byException = new Map<string, TaskFact[]>();
+  const put = (map: Map<string, TaskFact[]>, key: string, task: TaskFact) => map.set(key, [...map.get(key) ?? [], task]);
+  for (const task of from.tasks) {
+    if (task.kind === "mapping_group") for (const listing of task.listings) byListing.set(listing, task);
+    else if (task.target) put(byTarget, JSON.stringify([task.kind, task.target]), task);
+    if (task.action === "supplier_item_name_missing") for (const exception of task.exceptions) put(byException, exception, task);
+  }
+  const first = (tasks: readonly TaskFact[]): ExcludedOrder["task"] => [...tasks].sort((a, b) => compareListed(listed(a), listed(b)))[0] ?? "uncollected";
+  const claimTasks = (ids: readonly string[]) => first(ids.flatMap(id => byTarget.get(JSON.stringify(["claim", id])) ?? []));
+
+  /** 세는 발주. undefined면 내일 이후 발주에서만 빠져 세지 않는다. 예정 시각을 모르면 "unknown"이다. */
+  const scope = (rows: readonly Placed[]): string | null | undefined | "unknown" => {
+    if (!rows.length) return null;
+    if (rows.some(row => !finiteDate(row.scheduled_at))) return "unknown";
+    const due = rows.filter(row => row.scheduled_at < from.dayTo).sort((a, b) => b.scheduled_at.getTime() - a.scheduled_at.getTime() || scalarCompare(b.batch_id, a.batch_id));
+    return due[0]?.batch_id;
+  };
+  const add = (item: Item, reason: ExcludedReason, rows: readonly Placed[], more: Partial<ExcludedOrder> = {}) => {
+    const batchId = scope(rows);
+    if (batchId === undefined) return;
+    if (batchId === "unknown") return unknown("schedule_time");
+    const productId = productOf(reason === "mapping_required" ? linkedOption(item) : judgedOption(item));
+    if (productId === null && (reason === "missing_supplier" || reason === "template_required_empty")) return unknown("product");
+    orders.push({ orderItemId: item.id, reason, batchId, endedAt: null, productId, missingColumns: null, task: "uncollected", ...more });
+  };
+  /** 까닭을 정하지 못한 주문. 내일 이후 발주에서만 빠진 주문이면 어차피 세지 않으므로 모름으로 두지 않는다. */
+  const undecided = (gap: ExcludedGap, rows: readonly Placed[]) => { if (scope(rows) !== undefined) unknown(gap); };
+
+  for (const { item, run } of ended) {
+    if (sent.has(item.id) || run && !notSent.has(run.state)) continue;
+    const at = finiteDate(item.cancel_confirmed_at), rows = run && memberByRun.has(run.id) ? [memberByRun.get(run.id)!] : [];
+    if (!at || at >= from.dayTo) undecided("cancel_date", rows);
+    else add(item, "marketplace_canceled", rows, { endedAt: at, task: "none" });
+  }
+  for (const { item, run } of held) {
+    const claims = claimsByItem.get(item.id) ?? [], cancels = claims.filter(claim => claim.kind === "cancel" && claim.closed_at === null);
+    if (failed.has(item.id) && asked.has(failed.get(item.id)!) && claims.some(claim => claim.kind !== "cancel" || claim.closed_at === null)) continue;
+    const last = memberByRun.get(run.id), rows = last ? [last] : [], own = exclusionsByRun.get(run.id) ?? [];
+    // 보내지 않은 원 주문에 반품·교환이 들어왔으면 판매처에서 이미 발송된 주문이다. 확인한 날을 저장하기(T277-242) 전에는 행으로 만들지 않는다.
+    const returned = run.kind === "replacement" ? [] : claims.filter(claim => claim.kind !== "cancel");
+    if (returned.length) {
+      // 판매처가 따로 만든 재발송 주문이면 이미 보냈는지 물어야 한다(ship_check). 풀릴 때까지 센다.
+      if (item.external_order_type === resentOrder) undecided("resend_shipped", rows);
+      else if (returned.every(claim => !(finiteDate(claim.created_at)! < from.dayFrom))) undecided("claim_on_unsent", rows);
+      continue;
+    }
+    const onSheet = loaded.has(run.id), state = run.state;
+    if (state === "신규") { if (!onSheet) undecided("unjudged_order", rows); continue; }
+    const exchange = run.replacement_claim_id === null ? undefined : claims.find(claim => claim.id === run.replacement_claim_id);
+    /** 클레임이 앞서는 까닭이다. 다른 까닭으로 막힌 주문도 클레임이 걸려 있으면 그것으로 센다. */
+    const blocked = (reason: ExcludedReason, placed: readonly Placed[], more: Partial<ExcludedOrder>) => {
+      if (cancels.length) return add(item, "cancel_requested", placed, { task: claimTasks(cancels.map(claim => claim.id)) });
+      // 승인 뒤 다르게 끝난 교환의 재발송은 연결해도 멈춘다(DB.md §32.4).
+      if (exchange?.exchange_outcome) return add(item, "exchange_check", placed, { task: claimTasks([exchange.id]) });
+      add(item, reason, placed, more);
+    };
+    if (state === "발주보류") {
+      if (cancels.length || exchange?.exchange_outcome) blocked("cancel_requested", rows, {}); else undecided("hold_reason", rows);
+      continue;
+    }
+    const option = judgedOption(item), noSupplier = option !== null && supplierMissing.has(option);
+    if (state === "매칭필요") {
+      const connected = item.listing_id === null ? item.sale_option_id !== null : listingState.get(item.listing_id) === "연결됨";
+      blocked(connected && noSupplier ? "missing_supplier" : "mapping_required", rows, { task: (item.listing_id === null ? undefined : byListing.get(item.listing_id)) ?? "uncollected" });
+      continue;
+    }
+    // 여기부터 발주대기다. 발주서에 다시 실린 주문은 재조회 실패만 남을 수 있다.
+    const open = templates.get(item.id) ?? [], failures = own.filter(row => row.reason === recheck && !row.overridden);
+    // 발주 준비 할 일은 아직 만들지 않는다(T277-291). 없는 것이 아니라 이번에 읽지 못한 할 일이다.
+    if (!onSheet && noSupplier) { blocked("missing_supplier", rows, { task: "uncollected" }); continue; }
+    if (!onSheet && open.length) {
+      const found = open.flatMap(id => columns.get(id) ?? []), latest = found.at(-1)?.exclusion_id;
+      const names = [...new Set(found.filter(column => column.exclusion_id === latest).sort((a, b) => a.column_position - b.column_position)
+        .map(column => column.header === null || blank.test(column.header) ? `열 ${column.column_position}` : column.header))];
+      if (!names.length) undecided("template_columns", rows);
+      else blocked("template_required_empty", [...rows, ...found], { missingColumns: names,
+        task: first([...(byTarget.get(JSON.stringify(["order_item", item.id])) ?? []).filter(task => task.action === "template_input"), ...open.flatMap(id => byException.get(id) ?? [])]) });
+      continue;
+    }
+    // 판매처 재조회에 성공한 때를 모르면 풀렸는지도 모른다.
+    if (failures.some(row => row.confirmed === null)) { undecided("recheck_time", failures); continue; }
+    const unresolved = failures.filter(row => !row.confirmed);
+    // 다음 발주로 옮긴 것만으로는 빼지 않는다. 다시 실린 발주는 빠진 발주가 아니다(R391).
+    if (unresolved.length) { blocked("recheck_failed", onSheet ? unresolved : [...rows, ...unresolved], { task: "none" }); continue; }
+    const latest = own.at(-1);
+    // 마지막으로 든 발주에서 모르는 까닭으로 빠졌으면 세어야 하는지 정하지 못한다. 양식 칸은 열린 예외가 없으면 채워진 것이다.
+    if (!onSheet && latest && latest.batch_id === last?.batch_id && !latest.overridden && latest.reason !== recheck && latest.reason !== template && !resolvedByState.has(latest.reason)) undecided("exclusion_reason", rows);
+  }
+  return { excluded: Object.keys(gaps).length ? null : orders, excludedGaps: gaps };
+}
+const listed = (task: TaskFact) => ({ urgent: task.urgent, dueAt: task.dueAt, badgeKind: task.values?.badgeKind ?? null });
+
+/** 발주 파일을 받아 전했는지 묻는 전달실패 발주서. 살아 있는 파일을 받은 기록이 있을 때다. */
+async function handedFiles(context: TenantContext, batches: readonly string[]): Promise<Set<string>> {
+  if (!batches.length) return new Set();
+  return new Set((await sql<{ batch_id: string }>`select f.batch_id from batch_handoff_files f where f.seller_id=${context.sellerId}::uuid and f.superseded_at is null and f.batch_id=any(${[...new Set(batches)]}::uuid[])
+    and exists(select 1 from batch_handoff_downloads d where d.seller_id=f.seller_id and d.file_id=f.id)`.execute(context.tx)).rows.map(row => row.batch_id));
+}
+
+/** 한 번이라도 공급처에 나간 상품주문. 이행이 전송됨을 거쳤거나 전한 발주서에 남아 있었을 때다. */
+async function sentItems(context: TenantContext, items: readonly string[]): Promise<Set<string>> {
+  if (!items.length) return new Set();
+  return new Set((await sql<{ order_item_id: string }>`select distinct f.order_item_id from fulfillment_runs f where f.seller_id=${context.sellerId}::uuid and f.order_item_id=any(${items}::uuid[]) and (
+      f.dispatched_confirmed_at is not null or f.current_shipment_id is not null
+      or exists(select 1 from state_events e where e.seller_id=f.seller_id and e.fulfillment_id=f.id and e.domain='fulfillment' and e.to_state='발주전송됨')
+      or exists(select 1 from po_lines l join purchase_orders b on b.seller_id=l.seller_id and b.id=l.batch_id
+        where l.seller_id=f.seller_id and l.fulfillment_id=f.id and b.delivered_at is not null and (l.ended_at is null or l.ended_at>b.delivered_at)))`.execute(context.tx)).rows.map(row => row.order_item_id));
+}
+
+/** 이행마다 마지막으로 든 발주. 빼거나 옮긴 주문은 새 줄이 있는 뒤의 발주가 된다. */
+async function lastBatches(context: TenantContext, runs: readonly string[]): Promise<Map<string, Member>> {
+  if (!runs.length) return new Map();
+  return new Map((await sql<Member>`select distinct on (l.fulfillment_id) l.fulfillment_id,l.batch_id,b.scheduled_at from po_lines l join purchase_orders b on b.seller_id=l.seller_id and b.id=l.batch_id
+    where l.seller_id=${context.sellerId}::uuid and l.fulfillment_id=any(${runs}::uuid[]) order by l.fulfillment_id,l.created_at desc,b.scheduled_at desc,l.batch_id desc`.execute(context.tx)).rows.map(row => [row.fulfillment_id, row]));
+}
+
+/**
+ * 이행마다 발주에서 빠진 기록을 오래된 것부터. confirmed는 그 뒤에 판매처 재조회에 성공했는지이고 시각을 모르면 null이다.
+ * 줄을 적지 않은 옛 기록은 그때의 이행에 든다.
+ */
+async function exclusions(context: TenantContext, items: readonly string[], runs: readonly string[]): Promise<Exclusion[]> {
+  if (!items.length) return [];
+  return (await sql<Exclusion>`select r.fulfillment_id,e.batch_id,b.scheduled_at,e.reason,e.override_by is not null as overridden,
+      case when isfinite(i.external_observed_at) and isfinite(e.checked_at) then i.external_observed_at>e.checked_at end as confirmed
+    from po_exclusions e join purchase_orders b on b.seller_id=e.seller_id and b.id=e.batch_id join order_items i on i.seller_id=e.seller_id and i.id=e.order_item_id
+    left join po_lines l on l.seller_id=e.seller_id and l.id=e.line_id
+    cross join lateral (select coalesce(l.fulfillment_id,(select f.id from fulfillment_runs f where f.seller_id=e.seller_id and f.order_item_id=e.order_item_id and f.created_at<=e.created_at
+      order by f.created_at desc,f.id limit 1)) as fulfillment_id) r
+    where e.seller_id=${context.sellerId}::uuid and e.order_item_id=any(${items}::uuid[]) and r.fulfillment_id=any(${runs}::uuid[]) order by e.created_at,e.id`.execute(context.tx)).rows;
+}
+
+/** 열린 양식 예외가 가리키는 빈 칸의 이름. 칸의 값은 읽지 않는다. */
+async function emptyColumns(context: TenantContext, exceptions: readonly string[]): Promise<Column[]> {
+  if (!exceptions.length) return [];
+  return (await sql<Column>`select c.exception_id,c.exclusion_id,c.batch_id,b.scheduled_at,c.column_position,
+      (select x->>'header' from jsonb_array_elements(v.column_specs) x where (x->>'position')::int=c.column_position limit 1) as header
+    from po_exclusion_template_columns c join po_exclusions e on e.seller_id=c.seller_id and e.id=c.exclusion_id join purchase_orders b on b.seller_id=c.seller_id and b.id=c.batch_id
+    join supplier_template_versions v on v.seller_id=c.seller_id and v.id=c.template_version_id
+    where c.seller_id=${context.sellerId}::uuid and c.exception_id=any(${exceptions}::uuid[]) order by e.created_at,e.id,c.column_position`.execute(context.tx)).rows;
+}
+
+type Summary = S["HomeExcludedOrders"];
+type StoredTask = Pick<Row<"read_snapshot_tasks">, "id" | "urgent" | "due_at" | "badge_kind">;
+type Line = Pick<Row<"read_snapshot_excluded_orders">, "product_id" | "listing_source_id" | "listing_external_product_id" | "listing_product_name" | "option_name" | "missing_columns">
+  & { reason: S["HomeExcludedReason"]; orders: string; task_ids: string[] | null; uncollected: boolean };
+const uncollected: Summary = { state: "uncollected", orderCount: null, items: null, omittedOrderCount: null };
+
+/** 스냅샷에 고정한 빠진 주문을 까닭과 상품(또는 연결 줄), 빠진 칸이 같은 것끼리 묶는다. 할 일은 같은 스냅샷의 목록에 있는 것만 가리킨다. */
+export async function readExcludedOrders(context: TenantContext, root: { id: string; excluded_order_count: string | null }, tasks: readonly StoredTask[], products: ReadonlyMap<string, { product_name: string }>): Promise<Summary> {
+  if (root.excluded_order_count === null) return uncollected;
+  const orderCount = safeInteger(root.excluded_order_count);
+  if (orderCount === 0) return { state: "known", orderCount, items: [], omittedOrderCount: 0 };
+  const lines = (await sql<Line>`select reason,product_id,listing_source_id,listing_external_product_id,min(listing_product_name) as listing_product_name,option_name,missing_columns,count(*)::text as orders,
+      array_agg(distinct task_id) filter(where task_id is not null) as task_ids,bool_or(task_state='uncollected') as uncollected
+    from read_snapshot_excluded_orders where seller_id=${context.sellerId}::uuid and snapshot_id=${root.id}::uuid
+    group by reason,product_id,listing_source_id,listing_external_product_id,case when listing_external_product_id is null then listing_product_name end,option_name,missing_columns`.execute(context.tx)).rows;
+  const taskById = new Map(tasks.map((task, position) => [task.id, { task, position }]));
+  const rows = lines.map(line => {
+    const name = line.product_id === null ? line.listing_product_name : products.get(line.product_id)?.product_name, ids = line.task_ids ?? [];
+    const found = ids.flatMap(id => taskById.get(id) ?? []).sort((a, b) => compareListed({ urgent: a.task.urgent, dueAt: a.task.due_at, badgeKind: a.task.badge_kind }, { urgent: b.task.urgent, dueAt: b.task.due_at, badgeKind: b.task.badge_kind }) || a.position - b.position);
+    // 저장한 할 일이 목록에서 빠졌으면(종류를 가르지 못한 할 일) 없는 것이 아니라 읽지 못한 것이다.
+    const taskState = found.length ? "available" as const : line.uncollected || ids.length ? "uncollected" as const : "none" as const;
+    return { name: name ?? "", key: JSON.stringify([line.listing_source_id, line.listing_external_product_id, line.option_name, line.missing_columns]), row: { displayName: cut(name ?? "", 200), productId: line.product_id, reason: line.reason, orderCount: safeInteger(line.orders),
+      ...(line.missing_columns ? { missingColumnNames: line.missing_columns } : {}), taskState, taskId: found[0]?.task.id ?? null } };
+  });
+  // 이름이 비었으면 무엇이 빠졌는지 말할 수 없고, 그 줄만 빼면 합이 맞지 않는다.
+  if (rows.some(({ name }) => name.trim() === "")) return uncollected;
+  rows.sort((a, b) => excludedReasons.indexOf(a.row.reason) - excludedReasons.indexOf(b.row.reason) || b.row.orderCount - a.row.orderCount || scalarCompare(a.name.normalize("NFC"), b.name.normalize("NFC"))
+    || scalarCompare(a.row.productId ?? "", b.row.productId ?? "") || scalarCompare(a.key, b.key));
+  const items = rows.slice(0, 100).map(({ row }) => row);
+  return { state: "known", orderCount, items, omittedOrderCount: orderCount - items.reduce((sum, row) => sum + row.orderCount, 0) };
+}

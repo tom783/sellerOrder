@@ -9,6 +9,7 @@ import { documented, preparationSql } from "./home-catalog-sql.ts";
 import { claimBadge, claimDeadline, claimDue, claimShipped, directBadge, dispatchSchedule, finiteDate, isDateOnly, missingBadge, missingFieldsOf, orderDeadline, sameTime, sendingStates, unknownValues, type TaskValues } from "./home-task-facts.ts";
 import { calmWithoutDue, cancelAnswer, claimTask, replacementState, selfShip, soldOutAnswer, urgentFromStart, type RunSupplier } from "./home-claim-facts.ts";
 import { collectionKey, currentShipments, lastClaimEvents, lastCollected, priorReturns, selfSuppliers, soldOutTimes, stopReplyTimes } from "./home-detail-source.ts";
+import { excludedOrders, type ExcludedGap, type ExcludedOrder } from "./home-excluded-orders.ts";
 import type { S } from "./read-model.ts";
 
 export interface TaskFact {
@@ -29,13 +30,17 @@ export interface HomeFacts {
   legacy?: { dispatches: Selectable<Database["purchase_orders"]>[]; items: HomeFacts["items"] };
   items: { batch_id: string; order_item_id: string; product_id: string | null; sale_option_id: string | null }[];
   deadlineItems: { batch_id: string; order_item_id: string }[];
+  /** 이번 발주에서 빠진 주문. 빈 목록은 확인된 0건이고, 없거나 null이면 확인하지 못한 것이다. */
+  excluded?: ExcludedOrder[] | null;
+  /** 까닭을 정하지 못한 주문의 수. 하나라도 있으면 excluded가 null이다. */
+  excludedGaps?: Partial<Record<ExcludedGap, number>>;
 }
 
 /** R144/API17 typed action normalization. Unknown source semantics remain coverage gaps. */
 export class HomeReadRepository {
   async load(context: TenantContext, facts: SourceFacts, legacyDashboard = false): Promise<HomeFacts> {
     const { tx } = context;
-    const items = await tx.selectFrom("order_items").select(["id", "listing_id", "sale_option_id", "cancel_confirmed_at", "dispatch_due_at", "mutation_revision"]).execute();
+    const items = await tx.selectFrom("order_items").select(["id", "listing_id", "sale_option_id", "cancel_confirmed_at", "dispatch_due_at", "mutation_revision", "external_order_type"]).execute();
     const runs = await tx.selectFrom("fulfillment_runs").select(["id", "order_item_id", "state", "ended_at", "kind", "replacement_claim_id", "created_at", "supplier_id", "current_shipment_id"]).execute();
     const batches = await tx.selectFrom("purchase_orders").selectAll().execute();
     const period = kstPeriod(facts.asOf), dayFrom = new Date(Date.parse(period.to) - 86_400_000), dayTo = new Date(period.to);
@@ -525,10 +530,16 @@ export class HomeReadRepository {
     };
     for (const task of tasks.values()) {
       if (task.relation !== "unrelated") task.values = valuesOf(task);
-      // 수집 할 일의 빈 시각은 "한 번도 성공하지 않음"으로 읽힌다(DB.md §30.3). 읽기 기록을 확인했을 때만 값을 넣는다.
-      else if (task.kind === "collection_scope" && collected.has(collectionKey(task.target!, task.operation!))) task.values = { ...unknownValues(), lastCollectedAt: collected.get(collectionKey(task.target!, task.operation!))! };
+      else if (task.kind === "collection_scope") {
+        const key = collectionKey(task.target!, task.operation!);
+        // 수집 할 일의 빈 시각은 "한 번도 성공하지 않음"으로 읽힌다(DB.md §30.3). 읽기 기록을 확인하지 못했으면 값을 넣지 않고 이 응답을 부분 확인으로 낮춘다(API.md §21).
+        if (collected.has(key)) task.values = { ...unknownValues(), lastCollectedAt: collected.get(key)! };
+        else gaps.push({ exceptionId: task.exceptions[0]!, kind: "collection_delayed", causeDomain: "connection", missing: "수집 할 일의 읽기 기록" });
+      }
     }
-    return { legacy, retryDeliverySetsDiffer, incompleteDispatchBatches, tasks: [...tasks.values()].sort((a, b) => Number(b.urgent) - Number(a.urgent) || (a.dueAt?.getTime() ?? Infinity) - (b.dueAt?.getTime() ?? Infinity)
+    const judged = legacyDashboard ? {} : await excludedOrders(context, facts, { dayFrom, dayTo, items, activeRunByItem, latestRunByItem, claims, batches, linesByBatch, tasks: [...tasks.values()], mappingsByListing,
+      supplierMissing: async options => new Set([...await this.missingFields(context, options)].flatMap(([id, rows]) => rows.some(row => row.supplier_missing) ? [id] : [])) });
+    return { ...judged, legacy, retryDeliverySetsDiffer, incompleteDispatchBatches, tasks: [...tasks.values()].sort((a, b) => Number(b.urgent) - Number(a.urgent) || (a.dueAt?.getTime() ?? Infinity) - (b.dueAt?.getTime() ?? Infinity)
       || scalarCompare(digest([a.action, a.kind, a.target, a.operation, a.listings]).toString("hex"), digest([b.action, b.kind, b.target, b.operation, b.listings]).toString("hex"))), gaps, dispatches, items: included, deadlineItems };
   }
 

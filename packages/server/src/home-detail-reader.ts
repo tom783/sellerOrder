@@ -2,20 +2,16 @@ import { sql, type Selectable } from "kysely";
 import type { Database } from "@sellerorder/db";
 import type { TenantContext } from "./transaction.ts";
 import type { SourceFacts } from "./read-source.ts";
-import { deadlineWhen, finiteDate, isDateOnly } from "./home-task-facts.ts";
+import { cut, deadlineWhen, finiteDate, isDateOnly } from "./home-task-facts.ts";
 import { scalarCompare } from "./read-request.ts";
 import { safeInteger, type S } from "./read-model.ts";
 import { ApiError } from "./problem.ts";
+import { orderNextDispatches } from "./home-next-dispatch.ts";
 
 type Task = Selectable<Database["read_snapshot_tasks"]>;
 type Detail = S["HomeTaskDetail"];
 type Extra = { detail?: Detail; salesChannels?: S["HomeSalesChannel"][] | null };
 
-const cut = (value: string, length: number) => {
-  if (value.length <= length) return value;
-  const short = value.slice(0, length - 1);
-  return `${/[\uD800-\uDBFF]$/.test(short) ? short.slice(0, -1) : short}…`;
-};
 /** 상품과 연결되지 않은 할 일의 연결 줄. 스냅샷에 고정한 이름이다. 계약이 담지 못하는 옵션이면 undefined다. */
 export function taskListing(row: Task): S["HomeTaskListing"] | undefined {
   if (row.relation !== "unlinked_sale" && row.relation !== "unlinked_claim" || row.listing_source_id === null || row.option_name === null || row.option_name.length > 500) return undefined;
@@ -57,7 +53,7 @@ const orderNumber = (order: Pick<Order, "kind" | "number">) => order.kind === "m
  * 한 쪽에 보일 할 일의 상세(API.md §21, DB.md §30). 판정은 스냅샷에 고정한 열로 하고, 이름과 송장처럼 읽을 때의 값만 여기서 묶어 읽는다.
  * 이 값들을 모르는 서버가 만든 행(facts_version이 NULL)에는 상세를 주지 않는다.
  */
-export async function homeTaskDetails(context: TenantContext, facts: SourceFacts, rows: readonly Task[]): Promise<Map<string, Extra>> {
+export async function homeTaskDetails(context: TenantContext, facts: SourceFacts, rows: readonly Task[], asOf: Date): Promise<Map<string, Extra>> {
   const seller = context.sellerId, known = rows.filter(row => row.facts_version !== null), ids = (values: readonly (string | null)[]) => [...new Set(values.flatMap(value => value ?? []))];
   const claimTargets = ids(rows.map(row => row.target_kind === "claim" ? row.target_id : null));
   const claimItems = new Map(claimTargets.length ? (await context.tx.selectFrom("claims").select(["id", "order_item_id"]).where(sql<boolean>`id = any(${claimTargets}::uuid[])`).execute()).map(row => [row.id, row.order_item_id]) : []);
@@ -77,7 +73,14 @@ export async function homeTaskDetails(context: TenantContext, facts: SourceFacts
     where seller_id=${seller}::uuid and id=any(${shipmentIds}::uuid[])`.execute(context.tx)).rows.map(row => [row.id, row]) : []);
   const duplicates = await duplicateShipments(context, known.flatMap(row => row.badge_kind === "tracking_check" && row.shipment_id ? shipments.get(row.shipment_id)?.tracking_number_key ?? [] : []));
   const uploads = await uploadTimes(context, ids(known.map(row => row.badge_kind === "tracking_apply_check" ? row.shipment_id : null)));
-  const listings = await readListings(context, ids(known.flatMap(row => row.badge_kind === "connection_check" ? row.listing_ids : [])));
+  const listings = await readListings(context, facts, ids(known.flatMap(row => row.badge_kind === "connection_check" ? row.listing_ids : [])));
+  const exceptionSupplier = new Map(facts.exceptions.map(exception => [exception.id, exception.supplier_id]));
+  // 빈칸을 채울 양식의 공급처는 그 예외에 적혀 있다. 여럿이거나 예외가 이미 닫혔으면 어느 일정인지 모른다.
+  const sheets = await orderNextDispatches(context, known.flatMap(row => {
+    if (row.action_key !== "template_input") return [];
+    const own = new Set(row.exception_ids.map(id => exceptionSupplier.get(id) ?? null));
+    return [{ key: row.id, item: row.target_id!, supplier: own.size === 1 ? [...own][0]! : null }];
+  }), asOf);
   const sourceIds = ids(rows.map(row => row.target_kind === "mapping_group" ? row.listing_source_id : ["collection_scope", "operation_scope", "connection"].includes(row.target_kind) ? connectionSource.get(row.target_id!) ?? null : null));
   const sourceNames = new Map(sourceIds.length ? (await context.tx.selectFrom("sales_sources").select(["id", "label"]).where(sql<boolean>`id = any(${sourceIds}::uuid[])`).execute()).map(row => [row.id, row.label]) : []);
   const selling = new Map([...facts.products, ...(facts.archivedProducts ?? [])].map(product => [product.id, product.sellingSources]));
@@ -163,6 +166,7 @@ export async function homeTaskDetails(context: TenantContext, facts: SourceFacts
     if (row.claim_task === "send_back_to_customer") detail.recipientMasked = row.recipient_masked;
     if (showsSupplier(row) && row.claim_task !== null && outsideTasks.has(row.claim_task)) detail.sentOutsideConnection = row.sent_outside_connection;
     if (row.claim_task === "collection_notice" || row.claim_task === "collection_delayed") { const prior = priorReturn(row); if (prior !== undefined) detail.priorReturn = prior; }
+    if (row.action_key === "template_input") detail.nextDispatch = sheets.get(row.id)!;
     if (row.action_key === "collection_retry") detail.lastCollectedAt = row.last_collected_at?.toISOString() ?? null;
     return detail;
   };
@@ -196,12 +200,9 @@ async function uploadTimes(context: TenantContext, ids: readonly string[]): Prom
   return new Map(rows.flatMap(row => { const at = finiteDate(row.at); return at ? [[row.id, at] as const] : []; }));
 }
 
-/** 판매 줄의 지금 원문을 읽었는지. 그 판매처의 마지막 상품 목록 읽기가 성공했고 그 줄이 목록에 있을 때다. */
-async function readListings(context: TenantContext, ids: readonly string[]): Promise<Map<string, Listed>> {
+/** 판매 줄의 지금 원문을 읽었는지. 그 줄이 목록에 있고, 판매처의 상품 목록을 홈이 최근 값으로 볼 때다(R471). */
+async function readListings(context: TenantContext, facts: SourceFacts, ids: readonly string[]): Promise<Map<string, Listed>> {
   if (!ids.length) return new Map();
-  return new Map((await sql<Listed>`select l.id,l.product_name_raw,l.option_text_raw,l.observed_at is not null and l.missing_since is null and exists (
-      select 1 from channel_connections n join execution_scopes x on x.seller_id=n.seller_id and x.connection_id=n.id
-      join collection_checkpoints c on c.seller_id=x.seller_id and c.scope_id=x.id and c.operation_kind='product.list'
-      where n.seller_id=l.seller_id and n.sales_source_id=l.sales_source_id and c.last_success_at is not null and (c.last_observed_at is null or c.last_observed_at<=c.last_success_at)) as read
-    from sales_listings l where l.seller_id=${context.sellerId}::uuid and l.id=any(${ids}::uuid[])`.execute(context.tx)).rows.map(row => [row.id, row]));
+  const rows = await context.tx.selectFrom("sales_listings").select(["id", "sales_source_id", "product_name_raw", "option_text_raw", "observed_at", "missing_since"]).where(sql<boolean>`id = any(${ids}::uuid[])`).execute();
+  return new Map(rows.map(row => [row.id, { ...row, read: row.observed_at !== null && row.missing_since === null && facts.listedNow.has(row.sales_source_id) }]));
 }

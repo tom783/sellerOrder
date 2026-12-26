@@ -384,6 +384,19 @@ describe("연결 필요와 연결 확인", () => {
     expect(task("읽은 이름")).toMatchObject({ badgeKind: "connection_check", salesChannels: [{ name: "읽은 몰" }], detail: { waitingOrderCount: 0, earliestShippingDeadline: null } });
   });
 
+  it("연결 확인의 지금 이름은 홈이 최근 값으로 보는 읽기에서만 준다 (R471)", async () => {
+    const broken: [string, string][] = [["끊긴 연결", "UPDATE channel_connections SET revoked_at=now() WHERE sales_source_id=$1"], ["재인증이 필요한 연결", "UPDATE channel_connections SET state='재인증필요' WHERE sales_source_id=$1"],
+      ["성공한 적 없음", "UPDATE collection_checkpoints SET last_success_at=NULL WHERE operation_kind='product.list' AND scope_id=(SELECT s.id FROM execution_scopes s JOIN channel_connections c ON c.id=s.connection_id WHERE c.sales_source_id=$1)"],
+      ["마지막 읽기 실패", "UPDATE collection_checkpoints SET last_observed_at=now() WHERE operation_kind='product.list' AND scope_id=(SELECT s.id FROM execution_scopes s JOIN channel_connections c ON c.id=s.connection_id WHERE c.sales_source_id=$1)"],
+      ["끝까지 읽지 못함", "UPDATE collection_checkpoints SET window_to=now() WHERE operation_kind='product.list' AND scope_id=(SELECT s.id FROM execution_scopes s JOIN channel_connections c ON c.id=s.connection_id WHERE c.sales_source_id=$1)"]];
+    const { detail } = await seeded("최근 값", async v => {
+      for (const [name, change] of broken) { const source = await v.remote(name); await pg.setup.query(change, [source]); await listed(v, source, name); }
+      // 만료가 가까운 연결은 아직 살아 있다. 다른 읽기가 실패한 것은 상품 목록과 상관이 없다.
+      const soon = await v.remote("곧 만료", false); await pg.setup.query("UPDATE channel_connections SET state='만료임박' WHERE sales_source_id=$1", [soon]); await listed(v, soon, "곧 만료");
+    });
+    for (const [name] of broken) expect(detail(name).connectionCheck, name).toBeNull();
+    expect(detail("곧 만료").connectionCheck).toEqual({ reason: null, productName: { before: null, now: "곧 만료" }, optionName: { before: null, now: "기본" } });
+  });
   it("연결 확인의 기한은 기다리는 주문이나 켜진 발주 시각에서 알 때만 말한다", async () => {
     const { named: task } = await seeded("연결 확인 기한", async v => {
       const farm = await v.supplier("시각 공급처"), schedule = await v.put("product_schedules", { supplier_id: farm, timezone: "Asia/Seoul", enabled: true, revision: 0 }); await v.put("schedule_slots", { schedule_id: schedule, local_time: "10:00", weekdays: 127 });
@@ -452,8 +465,10 @@ describe("품절, 송장, 발주서, 수집", () => {
     expect(detail("올린 때를 모름").shipment).toMatchObject({ uploadedAt: null }); expect(detail("올린 송장")).not.toHaveProperty("supplier");
     expect(detail("응답 없음")).toEqual({ supplier: farm }); expect(task("응답 없음")).not.toHaveProperty("salesChannels");
     expect(detail("발주서 빈칸").supplier).toEqual(farm);
+    // 다음 발주는 빈칸을 채울 주문에만 있다. 값은 home-v2-excluded가 본다.
+    expect(tasks.filter(value => value.detail?.nextDispatch).map(value => value.badgeKind)).toEqual(["order_sheet_blank"]);
     // 이번에 확인하지 못하는 값은 모름으로도 지어내지 않고 필드를 뺀다.
-    for (const value of tasks) for (const field of ["nextDispatch", "templateMissingColumns", "priorReturn", "recipientMasked", "inspection", "supplyLink"]) expect(value.detail ?? {}).not.toHaveProperty(field);
+    for (const value of tasks) for (const field of ["templateMissingColumns", "priorReturn", "recipientMasked", "inspection", "supplyLink"]) expect(value.detail ?? {}).not.toHaveProperty(field);
   });
 
   it("수집 할 일은 읽기 기록을 확인했을 때만 마지막 시각을 주고, 한 번도 성공하지 않은 것과 가른다", async () => {

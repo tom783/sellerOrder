@@ -14,6 +14,8 @@ import { homeTaskGroup } from "./home-task-group.ts";
 import { countsRemaining, documented, remainingSql } from "./home-catalog-sql.ts";
 import { deadlineWhen, type DeadlineKind } from "./home-task-facts.ts";
 import { homeTaskDetails, taskListing } from "./home-detail-reader.ts";
+import { readExcludedOrders } from "./home-excluded-orders.ts";
+import { earliestNextDispatch } from "./home-next-dispatch.ts";
 import { dispatchAttention, foldHomeDispatchRows, projectHomeTaskRows, type HomeRowFact } from "./home-task-rows.ts";
 
 type Task = Selectable<Database["read_snapshot_tasks"]>;
@@ -219,7 +221,7 @@ export class HomeReader {
     const all = tasks.filter(({ task }) => (filter === "all" || task.urgent === (filter === "urgent")) && (scope !== "unrelated" || task.relation === "unrelated") && (!category || task.category === category));
     const page = all.filter(r => r.position > selection.after).slice(0, query.limit + 1), visible = page.slice(0, query.limit), hasMore = page.length > query.limit;
     const coverage = { ...await this.coverage(context, selection, "tasks"), state: model.input.taskCoverage, stale: model.input.taskStale };
-    const details = await homeTaskDetails(context, facts, visible.map(r => r.row));
+    const details = await homeTaskDetails(context, facts, visible.map(r => r.row), selection.root.as_of);
     const items = visible.map(({ task, row }): S["HomeTask"] => {
       const extra = details.get(row.id)!;
       // 회수 지연은 생길 때부터 급하고 맡거나 미룬 동안만 급하지 않다. 그 뒤에 근거가 바뀌었으면 지금 어느 종류인지 말하지 않는다.
@@ -262,9 +264,12 @@ export class HomeReader {
       nextCursor: hasMore ? await this.snapshots.cursor(context, selection, query, selection.after + visible.length) : null };
   }
   async dispatches(context: TenantContext, facts: SourceFacts, query: ReadQuery, home?: HomeFacts): Promise<S["HomeDispatchPage"]> {
-    const selection = await this.snapshots.select(context, facts, query, home), { model } = await this.model(context, facts, selection);
+    const selection = await this.snapshots.select(context, facts, query, home), { model, tasks, products } = await this.model(context, facts, selection);
+    // 발주 요약 전체의 값이라 어느 쪽에서나 같다. 다음 발주는 스냅샷의 시각으로 계산한다.
+    const excludedOrders = await readExcludedOrders(context, selection.root, tasks.map(({ row }) => row), new Map(products.map(product => [product.product_id, product])));
+    const nextDispatch = await earliestNextDispatch(context, selection.root.as_of);
     const all = model.summary().pendingDispatch.state === "known" ? model.dispatches : [], page = all.slice(selection.after, selection.after + query.limit + 1), visible = page.slice(0, query.limit), hasMore = page.length > query.limit;
-    return { snapshot: selection.token, asOf: model.input.asOf, coverage: model.input.dispatchCoverage, pendingDispatch: model.summary().pendingDispatch,
+    return { snapshot: selection.token, asOf: model.input.asOf, coverage: model.input.dispatchCoverage, pendingDispatch: model.summary().pendingDispatch, excludedOrders, nextDispatch,
       items: model.summary().pendingDispatch.state === "known" ? visible.map(r => r.row) : [], hasMore, nextCursor: hasMore ? await this.snapshots.cursor(context, selection, query, selection.after + visible.length) : null };
   }
   async sales(context: TenantContext, facts: SourceFacts, query: ReadQuery): Promise<S["HomeProductSalesPage"]> {

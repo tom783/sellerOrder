@@ -7,6 +7,7 @@
     "test/home-pending-summary.integration.test.ts",
     "test/home-r355.integration.test.ts",
     "test/home-snapshot-batches.integration.test.ts",
+    "test/home-v2-excluded.integration.test.ts",
     "test/home-v2-values.integration.test.ts",
     "test/local-web.integration.test.ts",
     "test/manual-delivery.integration.test.ts",
