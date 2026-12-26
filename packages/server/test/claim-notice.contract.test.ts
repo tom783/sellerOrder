@@ -16,9 +16,9 @@ describe("공급처에 전할 글의 계약", () => {
   it("다시 보내 달라는 글이 계약의 글과 글자까지 같다", () => {
     expect(resumeNotice(facts)).toBe(fill(template));
   });
-  it("openapi와 API.md가 같은 규칙 다섯을 적는다", () => {
+  it("openapi와 API.md가 같은 규칙 여섯을 적는다", () => {
     const lines = rules.split("\n").filter(line => line.startsWith("  - ")).map(line => line.slice(4));
-    expect(lines).toHaveLength(5);
-    lines.forEach((line, index) => expect(description).toContain(`${"①②③④⑤"[index]} ${line}`));
+    expect(lines).toHaveLength(6);
+    lines.forEach((line, index) => expect(description).toContain(`${"①②③④⑤⑥"[index]} ${line}`));
   });
 });
