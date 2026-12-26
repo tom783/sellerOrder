@@ -31,7 +31,7 @@ export function CancelUndelivered({ task, productId, product, single, now, round
     {/* 지금 계약의 빈 연락처는 "없음"이 아니라 아직 읽지 못하는 것이다. 없음을 알려 주는 계약이 생기면 "적어 둔 연락처 없음"을 쓴다. */}
     <TaskRows rows={[single && taskRow(task), optionRow(task, productId), channelRow(task, product), orderRow(task),
       ["공급처", supplierName(task)], ["연락처", valueText(manual.value, data => data.supplierContact)], cancelDueRow("취소 처리 기한", task, now)]} />
-    <ReadRecheck reads={[manual]} />
+    <ReadRecheck target="contact" reads={[manual]} />
     <TaskMessage text={valueText(manual.value, data => data.message)} />
   </>;
 }
@@ -81,6 +81,6 @@ export function ReturnCheck({ task, productId, product, single, now, round }: Ta
     <TaskReason urgent={task.urgent} icon="sales">{unlinked ? `${name} 요청이 왔어요. 판매처에서 확인하고 처리해 주세요` : `공급처가 ${name} 상품을 확인했어요. 판매처에서 처리해 주세요`}</TaskReason>
     <TaskRows rows={[single && taskRow(task), optionRow(task, productId), channelRow(task, product), orderRow(task),
       [`${name} 까닭`, valueText(claim.value, data => data.reason.trim() || null)], !unlinked && ["확인 결과", inspectionText(task.detail?.inspection, now)], claimDueRow("처리 기한", task, now)]} />
-    <ReadRecheck reads={[claim]} />
+    <ReadRecheck target={name === "교환" ? "exchangeReason" : "returnReason"} reads={[claim]} />
   </>;
 }

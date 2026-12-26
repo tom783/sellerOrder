@@ -1,0 +1,169 @@
+# 고치기 전 코드(1b0427c3)에서 검수 뒤에 더한 시험을 돌린 기록. 실패 19개. 제목 높이는 이때 재기만 했고 titles.json에 앞뒤 값이 있다
+✘ 할 일이 0건인 날
+    Error: expect(received).toEqual(expected) // deep equality
+    - Expected  - 1
+    + Received  + 1
+      Array [
+        "할 일 목록 다시 확인하기",
+    -   "오늘 보낸 발주와 저절로 나갈 발주 다시 확인하기",
+    +   "오늘 보낸 발주 다시 확인하기",
+        "판매처 상태 다시 확인하기",
+        "상품별 판매 현황 다시 확인하기",
+      ]
+      83 |     const { scene } = await quietApi(page, { stale: true, dispatch: "fail", shops: "fail", salesSize: 20, salesPart: "fail" }); await page.goto("/");
+      84 |     await expect(page.locator(".sales-partial")).toBeVisible(); await expect(page.locator(".status-unread")).toHaveCount(1); await expect(page.locator(".all-clear-recheck")).toBeVisible();
+    > 85 |     expect(await names(page)).toEqual(["할 일 목록", "오늘 보낸 발주와 저절로 나갈 발주", "판매처 상태", "상품별 판매 현황"].map(what => `${what} 다시 확인하기`));
+         |                               ^
+      86 |     // 보이는 글은 모두 같다.
+      87 |     await expect(page.getByRole("button", { name: /다시 확인하기$/ })).toHaveText(Array<string>(4).fill("다시 확인하기"));
+      88 |     Object.assign(scene, { sales: "fail" } satisfies Partial<QuietScene>); await page.reload(); await expect(page.locator(".status-unread")).toHaveCount(2);
+        at tests/e2e/home-recheck.spec.ts:85:31
+✘ 상품과 무관한 할 일을 연 날
+    Error: expect(received).toEqual(expected) // deep equality
+    - Expected  - 1
+    + Received  + 1
+      Array [
+        "할 일 목록 다시 확인하기",
+    -   "상품과 무관한 할 일 다시 확인하기",
+    +   "할 일 목록 다시 확인하기",
+      ]
+      108 |   test("상품과 무관한 할 일을 연 날", async ({ page }) => {
+      109 |     await kindApi(page, { tasks: [lowStock], partialList: true, unrelated: [orderDelay], unrelatedCoverage: "partial", unrelatedCheck: "failed" }); await page.goto("/"); await list(page).getByRole("button", { name: /^상품과 무관한 할 일/ }).click();
+    > 110 |     await expect(right(page).locator(".unrelated-detail li")).toHaveCount(1); expect(await names(page)).toEqual(["할 일 목록 다시 확인하기", "상품과 무관한 할 일 다시 확인하기"]);
+          |                                                                                                         ^
+      111 |   });
+      112 |   // 이름에는 이번에 읽지 못한 것만 넣는다(R483).
+      113 |   for (const [name, scene] of [
+        at tests/e2e/home-recheck.spec.ts:110:105
+✘ 발주 기록에서 저절로 나갈 발주만 읽지 못한 날
+    Error: expect(received).toEqual(expected) // deep equality
+    - Expected  - 1
+    + Received  + 1
+      Array [
+    -   "저절로 나갈 발주 다시 확인하기",
+    +   "오늘 보낸 발주 다시 확인하기",
+      ]
+      117 |   ] as [string, Partial<QuietScene>][]) test(`발주 기록에서 ${name}만 읽지 못한 날${scene.count?.unknownRouteBatchCount ? "(보내는 방법을 모르는 발주가 있음)" : ""}`, async ({ page }) => {
+      118 |     await quietApi(page, { dispatch: "fail", ...scene }); await page.goto("/");
+    > 119 |     await expect(list(page).locator(".all-clear-recheck")).toHaveText("발주를 다 확인하지 못했어요다시 확인하기"); expect(await names(page)).toEqual([`${name} 다시 확인하기`]);
+          |                                                                                                                            ^
+      120 |   });
+      121 |   for (const [left, first, rows] of [["저절로 나갈 발주", sentBatches, 6], ["오늘 보낸 발주", [...sentBatches.slice(0, 2), ...automatic], 2]] as const) test(`발주 기록을 다시 확인해 하나만 읽히면 이름이 남은 ${left}로 바뀌고 초점은 버튼에 남는다`, async ({ page }) => {
+      122 |     const spoken = await listen(page), { scene } = await quietApi(page, { dispatch: "fail" }), block = page.locator(".all-clear-recheck"), button = block.getByRole("button"); await page.goto("/");
+        at tests/e2e/home-recheck.spec.ts:119:124
+✘ 발주 기록에서 오늘 보낸 발주와 저절로 나갈 발주만 읽지 못한 날
+    Error: expect(received).toEqual(expected) // deep equality
+    - Expected  - 1
+    + Received  + 1
+      Array [
+    -   "오늘 보낸 발주와 저절로 나갈 발주 다시 확인하기",
+    +   "오늘 보낸 발주 다시 확인하기",
+      ]
+      117 |   ] as [string, Partial<QuietScene>][]) test(`발주 기록에서 ${name}만 읽지 못한 날${scene.count?.unknownRouteBatchCount ? "(보내는 방법을 모르는 발주가 있음)" : ""}`, async ({ page }) => {
+      118 |     await quietApi(page, { dispatch: "fail", ...scene }); await page.goto("/");
+    > 119 |     await expect(list(page).locator(".all-clear-recheck")).toHaveText("발주를 다 확인하지 못했어요다시 확인하기"); expect(await names(page)).toEqual([`${name} 다시 확인하기`]);
+          |                                                                                                                            ^
+      120 |   });
+      121 |   for (const [left, first, rows] of [["저절로 나갈 발주", sentBatches, 6], ["오늘 보낸 발주", [...sentBatches.slice(0, 2), ...automatic], 2]] as const) test(`발주 기록을 다시 확인해 하나만 읽히면 이름이 남은 ${left}로 바뀌고 초점은 버튼에 남는다`, async ({ page }) => {
+      122 |     const spoken = await listen(page), { scene } = await quietApi(page, { dispatch: "fail" }), block = page.locator(".all-clear-recheck"), button = block.getByRole("button"); await page.goto("/");
+        at tests/e2e/home-recheck.spec.ts:119:124
+✘ 발주 기록을 다시 확인해 하나만 읽히면 이름이 남은 저절로 나갈 발주로 바뀌고 초점은 버튼에 남는다
+    Error: expect(locator).toHaveAccessibleName(expected) failed
+    Locator:  locator('.all-clear-recheck').getByRole('button')
+    Expected: "오늘 보낸 발주와 저절로 나갈 발주 다시 확인하기"
+    Received: "오늘 보낸 발주 다시 확인하기"
+    Timeout:  8000ms
+✘ 발주 기록을 다시 확인해 하나만 읽히면 이름이 남은 오늘 보낸 발주로 바뀌고 초점은 버튼에 남는다
+    Error: expect(locator).toHaveAccessibleName(expected) failed
+    Locator:  locator('.all-clear-recheck').getByRole('button')
+    Expected: "오늘 보낸 발주와 저절로 나갈 발주 다시 확인하기"
+    Received: "오늘 보낸 발주 다시 확인하기"
+    Timeout:  8000ms
+✘ 오늘 보낸 발주, 판매처 상태, 상품별 판매 현황
+    Error: expect(locator).toBeVisible() failed
+    Locator: getByRole('button', { name: '오늘 보낸 발주와 저절로 나갈 발주 다시 확인하기', exact: true })
+    Expected: visible
+    Timeout: 8000ms
+    Error: element(s) not found
+✘ 상품과 무관한 할 일: 목록과 같은 글을 보여도 한 번이다
+    Error: expect(locator).toBeVisible() failed
+    Locator: locator('.work-content').getByRole('button', { name: '상품과 무관한 할 일 다시 확인하기', exact: true })
+    Expected: visible
+    Timeout: 8000ms
+    Error: element(s) not found
+✘ 읽는 동안 다른 상품을 고르면 새 상세의 글만 읽는다
+    Error: expect(received).toEqual(expected) // deep equality
+    - Expected  - 0
+    + Received  + 1
+      Array [
+        "할 일을 다 확인하지 못했어요",
+    +   "아직 확인하지 못했어요",
+      ]
+      219 |     const open = await hold(page, tasksUrl); live.snapshot = "next"; const asked = page.waitForRequest(tasksUrl); await press(button); await asked;
+      220 |     await list(page).getByRole("link", { name: /성주 참외/ }).click(); await expect(page).toHaveURL(/product-9/); await expect(button).toHaveCount(0); await spoken.forget();
+    > 221 |     open(); await expect(button).toBeVisible(); await page.waitForLoadState("networkidle"); expect(await spoken.failures()).toEqual(["할 일을 다 확인하지 못했어요"]); await expect(page.getByText(still)).toHaveCount(0);
+          |                                                                                                                             ^
+      222 |   });
+      223 |   test("또 실패했다고 알린 뒤 다른 상품을 고르면 앞의 말을 숨은 글로도 남기지 않는다", async ({ page }) => {
+      224 |     const spoken = await listen(page); await kindApi(page, { tasks: [lowStock], coverage: "partial" }); await page.goto(home); expect(await after(page, spoken, again(detail(page), "열어 둔 할 일"))).toEqual([still]); await expect(page.getByText(still)).toHaveCount(1);
+        at tests/e2e/home-recheck.spec.ts:221:125
+✘ 또 실패했다고 알린 뒤 다른 상품을 고르면 앞의 말을 숨은 글로도 남기지 않는다
+    Error: expect(locator).toHaveCount(expected) failed
+    Locator:  getByText('아직 확인하지 못했어요')
+    Expected: 0
+    Received: 1
+    Timeout:  8000ms
+✘ 서버가 기다리라고 한 동안에도 초점과 이름이 그대로이고, 다시 눌러도 요청이 나가지 않는다
+    Error: expect(locator).toHaveCount(expected) failed
+    Locator:  getByText('아직 확인하지 못했어요')
+    Expected: 0
+    Received: 1
+    Timeout:  8000ms
+✘ 검색한 채 다시 확인해 새 요약이 먼저 와도, 목록이 오기 전에는 찾는 상품이 없다고 단정하지 않는다
+    Error: expect(locator).toHaveText(expected) failed
+    Locator:  getByRole('region', { name: '할 일 표시줄', exact: true }).locator('.search-empty-title')
+    Expected: "확인한 할 일에는 “참외”에 맞는 상품이 없어요"
+    Received: "“참외”에 맞는 상품이 전체 할 일에 없어요"
+    Timeout:  8000ms
+✘ 전체 할 일에서 다시 확인한 새 요약이 "확인 중"이고 목록이 늦으면 가운데를 비우지 않고 확인하고 있다고 한다
+    Error: expect(locator).toBeVisible() failed
+    Locator: getByRole('region', { name: '할 일 표시줄', exact: true }).getByRole('heading', { name: '할 일을 확인하고 있어요', exact: true, level: 2 })
+    Expected: visible
+    Timeout: 8000ms
+    Error: element(s) not found
+✘ 전체 할 일에서 다시 확인한 새 요약이 "확인 못 함"이고 목록이 늦으면 가운데를 비우지 않고 확인하고 있다고 한다
+    Error: expect(locator).toBeVisible() failed
+    Locator: getByRole('region', { name: '할 일 표시줄', exact: true }).getByRole('heading', { name: '할 일을 확인하고 있어요', exact: true, level: 2 })
+    Expected: visible
+    Timeout: 8000ms
+    Error: element(s) not found
+✘ 먼저 확인할 일에서 다시 확인한 새 요약이 "확인 중"이고 목록이 늦으면 가운데를 비우지 않고 확인하고 있다고 한다
+    Error: expect(locator).toBeVisible() failed
+    Locator: getByRole('region', { name: '할 일 표시줄', exact: true }).getByRole('heading', { name: '할 일을 확인하고 있어요', exact: true, level: 2 })
+    Expected: visible
+    Timeout: 8000ms
+    Error: element(s) not found
+✘ 먼저 확인할 일에서 다시 확인한 새 요약이 "확인 못 함"이고 목록이 늦으면 가운데를 비우지 않고 확인하고 있다고 한다
+    Error: expect(locator).toBeVisible() failed
+    Locator: getByRole('region', { name: '할 일 표시줄', exact: true }).getByRole('heading', { name: '할 일을 확인하고 있어요', exact: true, level: 2 })
+    Expected: visible
+    Timeout: 8000ms
+    Error: element(s) not found
+✘ 남은 할 일에서 다시 확인한 새 요약이 "확인 중"이고 목록이 늦으면 가운데를 비우지 않고 확인하고 있다고 한다
+    Error: expect(locator).toBeVisible() failed
+    Locator: getByRole('region', { name: '할 일 표시줄', exact: true }).getByRole('heading', { name: '할 일을 확인하고 있어요', exact: true, level: 2 })
+    Expected: visible
+    Timeout: 8000ms
+    Error: element(s) not found
+✘ 남은 할 일에서 다시 확인한 새 요약이 "확인 못 함"이고 목록이 늦으면 가운데를 비우지 않고 확인하고 있다고 한다
+    Error: expect(locator).toBeVisible() failed
+    Locator: getByRole('region', { name: '할 일 표시줄', exact: true }).getByRole('heading', { name: '할 일을 확인하고 있어요', exact: true, level: 2 })
+    Expected: visible
+    Timeout: 8000ms
+    Error: element(s) not found
+✘ 새 요약이 발주까지 확인 중이면 목록이 늦어도 다 확인하지 못했다고 하지 않는다
+    Error: expect(locator).toBeVisible() failed
+    Locator: getByRole('region', { name: '할 일 표시줄', exact: true }).getByRole('heading', { name: '할 일을 확인하고 있어요', exact: true, level: 2 })
+    Expected: visible
+    Timeout: 8000ms
+    Error: element(s) not found

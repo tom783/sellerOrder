@@ -58,8 +58,8 @@ test.describe("묶음과 배지", () => {
     await expect(list(page).getByRole("heading", { name: "할 일을 다 확인하지 못했어요" })).toBeVisible();
     await expect(list(page)).toContainText("오늘 14:20에 확인");
     scene.unknownRow = false;
-    await list(page).getByRole("button", { name: "다시 확인하기", exact: true }).click();
-    await expect(list(page).getByRole("button", { name: "다시 확인하기", exact: true })).toHaveCount(0);
+    await list(page).getByRole("button", { name: /다시 확인하기$/ }).click();
+    await expect(list(page).getByRole("button", { name: /다시 확인하기$/ })).toHaveCount(0);
   });
 
   test("발주서가 많으면 세 장 뒤를 접고 누르면 그 자리에서 편다", async ({ page }) => {
@@ -233,8 +233,8 @@ test.describe("첫 줄을 저절로 연다", () => {
   test("목록이 새로 바뀌어도 보던 상세를 바꾸지 않는다", async ({ page }) => {
     const scene = await listApi(page, { unknownRow: true }); await page.goto("/"); await expect(opened(page)).toHaveText(/하우스 고당도 감귤/);
     scene.items = [soldOutRow, ...allRows.filter(row => row !== soldOutRow)]; scene.unknownRow = false;
-    await list(page).getByRole("button", { name: "다시 확인하기", exact: true }).click();
-    await expect(list(page).getByRole("button", { name: "다시 확인하기", exact: true })).toHaveCount(0);
+    await list(page).getByRole("button", { name: /다시 확인하기$/ }).click();
+    await expect(list(page).getByRole("button", { name: /다시 확인하기$/ })).toHaveCount(0);
     await expect(detail(page).getByRole("heading", { level: 1 })).toHaveText(/하우스 고당도 감귤/);
   });
 });
@@ -292,7 +292,7 @@ test.describe("고른 칸과 상세", () => {
     test("고른 줄이 다시 확인한 뒤 없어지면 목록과 상세가 함께 옮긴다", async ({ page }) => {
       const live = await listApi(page, { ...scene, unknownRow: true }); await page.goto("/?product=product-3&row=other"); await same(page, /송장 반영 확인/);
       live.items = [low]; live.tasks = [tasks.lowStock(3), tasks.blank(8)]; live.unknownRow = false;
-      await list(page).getByRole("button", { name: "다시 확인하기", exact: true }).click();
+      await list(page).getByRole("button", { name: /다시 확인하기$/ }).click();
       await expect(rows(page)).toHaveCount(1); await expect(opened(page)).toHaveText(/안전재고/); await expect(detail(page)).toContainText("안전재고");
     });
   });
@@ -307,7 +307,7 @@ test.describe("목록 기준의 만료", () => {
     expect([asked.summary, asked.rows.length]).toEqual([2, 2]);
     await expect(list(page)).not.toContainText("처음부터 다시 확인합니다");
     for (const count of [3, 4]) {
-      await list(page).getByRole("button", { name: "다시 확인하기", exact: true }).click();
+      await list(page).getByRole("button", { name: /다시 확인하기$/ }).click();
       await expect.poll(() => asked.summary).toBe(count); await expect(failed).toBeVisible(); await settled(page);
       expect([asked.summary, asked.rows.length]).toEqual([count, count]);
     }
@@ -320,7 +320,7 @@ test.describe("목록 기준의 만료", () => {
     const failed = page.getByRole("region", { name: "상품 목록", exact: true }).getByRole("alert");
     await expect(failed.getByRole("heading")).toHaveText("보낼 발주를 확인하지 못했어요"); await settled(page);
     expect(scene.asked.summary).toBe(2); expect(scene.asked.dispatches).toBeLessThanOrEqual(2);
-    await page.locator(".dispatch-unchecked").getByRole("button", { name: "다시 확인하기", exact: true }).click();
+    await page.locator(".dispatch-unchecked").getByRole("button", { name: /다시 확인하기$/ }).click();
     await expect.poll(() => scene.asked.summary).toBe(3); await settled(page); expect(scene.asked.summary).toBe(3);
   });
 

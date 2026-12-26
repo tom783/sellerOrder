@@ -14,7 +14,7 @@ const rows = (page: Page) => detail(page).locator(".task-rows > div").evaluateAl
 const list = (page: Page) => page.getByRole("region", { name: "할 일 표시줄", exact: true });
 const line = (page: Page, name: string) => list(page).locator(".task-row").filter({ hasText: name });
 const gone = (page: Page) => list(page).getByText("보던 할 일은 처리됐거나 없어졌어요", { exact: true });
-const recheck = (page: Page) => list(page).getByRole("button", { name: "다시 확인하기", exact: true });
+const recheck = (page: Page) => list(page).getByRole("button", { name: /다시 확인하기$/ });
 
 test("재고와 판매처 상태는 따로 읽은 값으로 적고, 읽지 못하면 모른다고 한다", async ({ page }) => {
   const live = await kindApi(page, { tasks: [] });
@@ -61,7 +61,7 @@ test("재고와 판매처 상태는 따로 읽은 값으로 적고, 읽지 못�
 });
 
 test("재고나 클레임만 읽지 못하면 줄 아래에 다시 확인하기 하나를 두고, 누르면 그 값만 다시 읽는다(R448)", async ({ page }) => {
-  const live = await kindApi(page, { tasks: [lowStock], inventory: null }), again = detail(page).getByRole("button", { name: "다시 확인하기", exact: true });
+  const live = await kindApi(page, { tasks: [lowStock], inventory: null }), again = detail(page).getByRole("button", { name: /다시 확인하기$/ });
   await page.goto(home);
   await expect(again).toHaveCount(1);
   expect((await rows(page)).find(([label]) => label === "지금 재고")).toEqual(["지금 재고", "확인 못 함"]);
@@ -91,7 +91,7 @@ test("재고나 클레임만 읽지 못하면 줄 아래에 다시 확인하기 
 });
 
 test("상세 맨 위에 다시 확인하기가 있으면 아래에는 두지 않고, 위의 것이 따로 읽는 값도 다시 읽는다(R448)", async ({ page }) => {
-  const live = await kindApi(page, { tasks: [lowStock], inventory: null, coverage: "partial" }), again = detail(page).getByRole("button", { name: "다시 확인하기", exact: true });
+  const live = await kindApi(page, { tasks: [lowStock], inventory: null, coverage: "partial" }), again = detail(page).getByRole("button", { name: /다시 확인하기$/ });
   const stock = async () => (await rows(page)).find(([label]) => label === "지금 재고")?.[1];
   await page.goto(home);
   await expect.poll(stock).toBe("확인 못 함");
@@ -166,7 +166,7 @@ test("거래처 상품의 할 일은 상세의 값을 주지 않는 지금 서�
 test("재고 품절은 재고를 읽는 길이 없는 지금 서버에서 까닭과 다음 발주, 바로가기를 그대로 보이고, 잠시 읽지 못한 것이면 다시 확인하게 한다", async ({ page }) => {
   // 지금 서버는 종류와 원인, 배지까지만 준다.
   const live = await kindApi(page, { tasks: [stockSoldOut], inventory: null, noInventory: true, partialList: true }), links = detail(page).getByRole("navigation", { name: "이 상품 바로가기" });
-  const again = detail(page).getByRole("button", { name: "다시 확인하기", exact: true });
+  const again = detail(page).getByRole("button", { name: /다시 확인하기$/ });
   await page.goto(home);
   await expect(reason(page)).toHaveText(stockSoldOut.reason);
   await expect.poll(() => rows(page)).toEqual([["처리할 일", "품절 · 1건"], ["다음 발주", "오늘 16:00"]]);

@@ -9,7 +9,7 @@ const rows = (page: Page) => detail(page).locator(".task-rows > div").evaluateAl
 const reason = (page: Page) => detail(page).locator(".task-reason");
 const color = (page: Page, name: string) => page.evaluate(token => { const probe = document.body.appendChild(document.createElement("i")); probe.style.color = `var(${token})`; const value = getComputedStyle(probe).color; probe.remove(); return value; }, name);
 const recheckList = (page: Page) => page.locator(".product-index").getByRole("button", { name: "다시 확인하기" }).click();
-const again = (page: Page) => detail(page).getByRole("button", { name: "다시 확인하기", exact: true });
+const again = (page: Page) => detail(page).getByRole("button", { name: /다시 확인하기$/ });
 
 test("발송 마감은 사진·까닭·정보 줄을 확정 순서로 보이고 서버가 없는 버튼은 두지 않는다", async ({ page }) => {
   await detailApi(page, { tasks: [shipping, others] });
@@ -179,7 +179,7 @@ test("새로 읽지 못하면 내용은 남기고 확인한 시각과 다시 확
   const before = await rows(page);
   live.failed = true;
   await recheckList(page);
-  await expect(detail(page).getByRole("status")).toHaveText("14:20에 확인한 내용이에요");
+  await expect(detail(page).getByRole("status").filter({ hasText: /./ })).toHaveText("14:20에 확인한 내용이에요");
   expect(await rows(page)).toEqual(before);
   await expect(detail(page).getByRole("button")).toHaveText(["다시 확인하기"]);
   // 다시 확인해도 못 읽으면 초점은 버튼에 남는다.
@@ -201,7 +201,7 @@ test("홈 요약까지 읽지 못해도 열어 둔 상세는 남고 다른 상�
   await expect(reason(page)).toBeVisible();
   await page.route("**/v1/home/summary", route => route.fulfill({ status: 503, json: { type: "about:blank", title: "UNAVAILABLE", code: "UNAVAILABLE", status: 503, retryable: true, traceId: "synthetic" } }));
   await recheckList(page);
-  await expect(detail(page).getByRole("status")).toHaveText("14:20에 확인한 내용이에요");
+  await expect(detail(page).getByRole("status").filter({ hasText: /./ })).toHaveText("14:20에 확인한 내용이에요");
   await expect(reason(page)).toHaveText(shipping.reason);
   await page.evaluate(() => { history.pushState(null, "", "/?product=product-2"); });
   await expect(title(page)).toHaveText("청송 부사 사과");
@@ -283,11 +283,11 @@ test("날이 바뀐 뒤에는 확인한 날짜까지 적는다", async ({ page }
   await expect(reason(page)).toHaveText(shipping.reason);
   live.failed = true;
   await recheckList(page);
-  await expect(detail(page).getByRole("status")).toHaveText("14:20에 확인한 내용이에요");
+  await expect(detail(page).getByRole("status").filter({ hasText: /./ })).toHaveText("14:20에 확인한 내용이에요");
   await page.clock.fastForward("02:00:00");
-  await expect(detail(page).getByRole("status")).toHaveText("14:20에 확인한 내용이에요");
+  await expect(detail(page).getByRole("status").filter({ hasText: /./ })).toHaveText("14:20에 확인한 내용이에요");
   await page.clock.fastForward("16:40:00");
-  await expect(detail(page).getByRole("status")).toHaveText("12월 24일(목) 14:20에 확인한 내용이에요");
+  await expect(detail(page).getByRole("status").filter({ hasText: /./ })).toHaveText("12월 24일(목) 14:20에 확인한 내용이에요");
 });
 
 const quantities = (page: Page) => page.locator(".metric-quantity");
