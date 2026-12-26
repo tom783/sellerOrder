@@ -705,7 +705,7 @@ jobs:
       CI_DEADLINE: ${{ needs.setup.outputs.deadline }}
       EXTERNAL_SERVICES_MODE: mock
       PLAYWRIGHT_PROJECT: chromium
-      PLAYWRIGHT_SHARDS: '2'
+      PLAYWRIGHT_SHARDS: '3'
       E2E_REPORT: e2e-smoke-report.json
       PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ github.workspace }}/e2e-smoke-report.json
     steps:
