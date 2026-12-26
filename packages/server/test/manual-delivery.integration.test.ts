@@ -198,6 +198,59 @@ describe("보낼 문구", () => {
       o.claim = await save(async c => b.claim(c, seller.who, o, day(7), { kind: "return", cancel_state: null, return_state: "접수감지" })); await save(walk(o, "RET-17"));
       await name(first, "투쁠감귤 x 2"); await name(second, "대체 감귤"); expect(await said(o)).toBe("투쁠감귤 x 2");
     });
+    describe("둘째 공급처의 차수가 전달됐어도, 그 줄이 전달된 것이어야 그 공급처의 것이다", () => {
+      const later = (days: number, hours = 0) => new Date(day(days).getTime() + hours * 3_600_000);
+      /** 차수만 보낸다. 줄과 이행은 그대로다. */
+      const arrive = async (c: pgDriver.Client, batch: string, at: Date) => {
+        const event = randomUUID();
+        const attempt = (await c.query("INSERT INTO delivery_attempts(seller_id,batch_id,channel,provider_app_ref,provider_event_id,confirmation_kind,confirmed_at) VALUES($1,$2,'portal','합성',$3,'webhook',$4) RETURNING id", [seller.who.seller, batch, randomUUID(), at])).rows[0].id as string;
+        await b.move(c, seller.who, batch, "PO-06", at, { delivered_at: at, delivery_evidence_event_id: event, delivery_attempt_id: attempt }, { id: event });
+      };
+      const end = async (c: pgDriver.Client, o: Order, at: Date) => {
+        await c.query("UPDATE po_lines SET ended_at=$2 WHERE id=$1", [o.line, at]); await c.query("SELECT so_release_ended_assignment($1,$2)", [o.batch, o.item]);
+      };
+      const exclude = (c: pgDriver.Client, o: Order, back = false) => c.query("INSERT INTO po_exclusions(seller_id,batch_id,order_item_id,line_id,reason,checked_at,override_by,override_at) VALUES($1,$2,$3,$4,'재조회 실패',$5,$6,$7)",
+        [seller.who.seller, o.batch, o.item, o.line, day(6), back ? seller.owner.userId : null, back ? day(6) : null]);
+      /** 처음 공급처가 보낸 주문의 교환 재발송을 둘째 공급처의 차수에 넣고, 그 뒤에 들어온 반품의 회수 안내를 읽는다. */
+      it.each<[string, string, boolean, (c: pgDriver.Client, o: Order) => Promise<void>]>([
+        // 전송 중인 줄은 DB가 끝내지 못하게 하므로, 보내기 전에 끝난 줄이다.
+        ["전달 전에 끝남", "투쁠감귤 x 2", false, async (c, o) => { await end(c, o, day(6)); await b.sending(c, seller.who, o.batch, later(6, 1)); await arrive(c, o.batch, later(6, 2)); }],
+        ["전달과 같은 시각에 끝남", "투쁠감귤 x 2", false, async (c, o) => { await end(c, o, day(6)); await b.sending(c, seller.who, o.batch, day(6)); await arrive(c, o.batch, day(6)); }],
+        ["확정할 때 제외됨", "투쁠감귤 x 2", false, async (c, o) => { await exclude(c, o); await b.sending(c, seller.who, o.batch, day(6)); await arrive(c, o.batch, later(6, 1)); }],
+        ["확정할 때 제외되고 전달 뒤에 끝남", "투쁠감귤 x 2", false, async (c, o) => { await exclude(c, o); await b.sending(c, seller.who, o.batch, day(6)); await arrive(c, o.batch, later(6, 1)); await end(c, o, later(6, 2)); }],
+        ["제외를 되살려 전달됨", "대체 감귤", false, async (c, o) => { await exclude(c, o, true); await b.send(c, seller.who, o, "manual", day(6)); }],
+        ["전달 뒤에 제외를 적고 끝남", "대체 감귤", true, async (c, o) => { await exclude(c, o); await end(c, o, later(6, 1)); }],
+        ["앞 공급처의 줄이 제외됐던 적이 있음", "대체 감귤", false, async (c, o) => {
+          await c.query("INSERT INTO po_exclusions(seller_id,batch_id,order_item_id,line_id,reason,checked_at) SELECT seller_id,batch_id,order_item_id,id,'재조회 실패',$3 FROM po_lines WHERE order_item_id=$1 AND id<>$2", [o.item, o.line, day(6)]);
+          await b.send(c, seller.who, o, "manual", day(6));
+        }],
+        ["전달 뒤에 끝남", "대체 감귤", true, (c, o) => end(c, o, later(6, 1))],
+        ["전달 뒤에 끝나고 차수를 다시 전달함", "대체 감귤", true, async (c, o) => { await end(c, o, later(6, 1)); for (const name of ["PO-12", "PO-14"]) await b.move(c, seller.who, o.batch, name, later(6, 2)); await arrive(c, o.batch, later(6, 3)); }],
+      ])("%s: %s", async (_name, want, sent, run) => {
+        const o = await b.make(seller.who, "manual", "발송처리완료");
+        const again = await save(c => b.reship(c, seller.who, o, second, day(6), sent)); await save(c => run(c, again));
+        again.claim = await save(c => b.claim(c, seller.who, o, day(7), { kind: "return", cancel_state: null, return_state: "접수감지" })); await save(walk(again, "RET-17"));
+        await name(first, "투쁠감귤 x 2"); await name(second, "대체 감귤"); expect(await said(again)).toBe(want);
+      });
+      it("양식을 고정한 차수는 제외 기록이 아니라 고정본에 든 줄로 가린다", async () => {
+        const [left, kept] = [await b.make(seller.who, "manual", "발송처리완료"), await b.make(seller.who, "manual", "발송처리완료")];
+        await name(first, "투쁠감귤 x 2"); await name(second, "대체 감귤");
+        for (const [o, printed] of [[left, false], [kept, true]] as const) {
+          const again = await save(c => b.reship(c, seller.who, o, second));
+          // 고정본을 만드는 데 드는 양식과 파일은 이 판단과 상관없어, 두 표의 줄만 심는다.
+          await pg.setup.query("BEGIN; SET LOCAL session_replication_role=replica");
+          const snapshot = randomUUID();
+          await pg.setup.query("UPDATE purchase_orders SET template_snapshot_id=$2 WHERE id=$1", [again.batch, snapshot]);
+          if (printed) {
+            await pg.setup.query("INSERT INTO batch_template_line_snapshots(seller_id,batch_id,snapshot_id,line_id,order_item_id,order_quantity_text) VALUES($1,$2,$3,$4,$5,'1')", [seller.who.seller, again.batch, snapshot, again.line, again.item]);
+            await exclude(pg.setup, again); await pg.setup.query("UPDATE po_exclusions SET created_at=$2 WHERE line_id=$1", [again.line, day(0)]);
+          }
+          await pg.setup.query("COMMIT");
+          again.claim = await save(c => b.claim(c, seller.who, o, day(7), { kind: "return", cancel_state: null, return_state: "접수감지" })); await save(walk(again, "RET-17"));
+          expect(await said(again)).toBe(printed ? "대체 감귤" : "투쁠감귤 x 2");
+        }
+      });
+    });
     it("교환 재발송을 다른 공급처가 보낸 뒤의 반품은 그 공급처의 것이다", async () => {
       const o = await b.make(seller.who, "manual", "발송처리완료");
       const again = await save(c => b.reship(c, seller.who, o, second));
@@ -316,6 +369,25 @@ describe("클레임이 끝난 뒤의 할 일", () => {
   });
 });
 
+describe("다시 보내 달라는 글은 그 취소의 할 일이 열려 있을 때만 준다", () => {
+  it("한 주문에 취소가 둘이면 앞 취소의 요청은 뒤 취소의 할 일을 닫거나 그 문구를 읽지 않는다", async () => {
+    const o = await asking("CAN-24", "ORD-30", "CAN-19"), before = o.claim;
+    const after = { ...o, claim: await save(c => b.claim(c, seller.who, o, day(6))) };
+    await save(walk(after, "ORD-12", "CAN-23", "CAN-24", "ORD-30", "CAN-19")); const id = await task(after, "shipment_resume_notice");
+    expect(await message(before)).toMatchObject({ status: 409, body: { code: "INVALID_TRANSITION", currentState: "고객철회됨" } });
+    expect(await press(before, "resume-delivered", await version(before))).toMatchObject({ status: 409, body: { errors: [{ code: "STATE_NOT_ELIGIBLE" }] } });
+    expect(await events("exception_id", id)).toEqual([]);
+    expect((await message(after.claim)).body.message).toContain("취소가 없어졌습니다. 다시 보내 주세요");
+    expect((await press(after.claim, "resume-delivered", await version(after.claim))).status).toBe(200);
+    expect(await events("exception_id", id)).toEqual(["EXC-01", "EXC-02"]);
+  });
+  it("다시 보내 달라고 전달한 뒤에는 문구가 409다", async () => {
+    const { o } = await resumed(); expect((await message(o.claim)).status).toBe(200);
+    expect((await press(o.claim, "resume-delivered", await version(o.claim))).status).toBe(200);
+    expect(await message(o.claim)).toMatchObject({ status: 409, body: { code: "INVALID_TRANSITION", currentState: "고객철회됨", currentStateDomain: "cancel" } });
+  });
+});
+
 it.each([["판매처가 거부함(RET-09)", ["RET-17", "RET-18", "RET-19", "RET-09"]], ["검수한 뒤 철회(RET-25)", ["RET-17", "RET-18", "RET-02", "RET-03", "RET-25"]]] as const)("돌려보냈어요: %s도 닫는다", async (_name, steps) => {
   const o = await returned("exchange", ...steps), id = await task(o, "send_back_to_customer");
   expect((await press(o.claim, "sent-back", await version(o.claim))).status).toBe(200); expect(await events("exception_id", id)).toEqual(["EXC-01", "EXC-02"]);
@@ -323,6 +395,16 @@ it.each([["판매처가 거부함(RET-09)", ["RET-17", "RET-18", "RET-19", "RET-
 
 describe("권한·판·멱등의 순서", () => {
   const cases: [Action, () => Promise<{ claim: string }>][] = [["manual-delivered", () => asking()], ["resume-delivered", async () => (await resumed()).o], ["sent-back", async () => (await goingBack()).o]];
+  it.each(cases)("%s: 다른 클레임에 쓴 멱등 키는 409이고 그 클레임에 아무것도 남기지 않는다", async (action, make) => {
+    const [mine, next] = [await make(), await make()], at = await version(mine.claim), key = randomUUID();
+    // 판이 같아야 대상만 다른 요청이다.
+    expect(await version(next.claim)).toBe(at);
+    expect((await press(mine.claim, action, at, { key })).status).toBe(200);
+    const count = await receipts();
+    expect(await press(next.claim, action, at, { key })).toMatchObject({ status: 409, body: { code: "IDEMPOTENCY_KEY_REUSED" } });
+    expect(await receipts()).toBe(count); expect(await version(next.claim)).toBe(at);
+    expect((await press(next.claim, action, at)).status).toBe(200);
+  });
   it.each(cases)("%s: 거절한 요청은 아무것도 남기지 않는다", async (action, make) => {
     const { claim } = await make(), at = await version(claim), count = await receipts(), send = (extra: Extra, revision = at) => press(claim, action, revision, extra);
     expect((await send({ headers: { cookie: "" } })).status).toBe(401);

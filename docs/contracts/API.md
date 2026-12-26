@@ -3468,7 +3468,7 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 | `OrderItem.claimEndNotice`, `OrderItem.priorReturn` | 주문 목록이 그대로 보인다. 한 줄은 보이지 않는다 |
 | `Notification.claimEndNotice` | 알림을 읽는 화면이 아직 없다 |
 | 뜻이 바뀐 `trackingIssue.sentBy`, 송장 확인의 `detail.sentOutsideConnection`(T277-289) | **맞는 글이 보인다.** 값은 그대로라 `unregistered_supplier`면 "공급처에 확인하고 고쳐 주세요"다. 까닭 한 줄만 버린다(`home/task-checks.test.ts`) |
-| 두 닫는 요청, 넓어진 `getClaimManualMessage` | 두 닫는 요청을 부르는 화면은 아직 없다. `getClaimManualMessage`는 출고 중지를 전하기 전의 상세만 부른다(전하지 않은 채 기한이 지난 때도 같은 상세다) |
+| 두 닫는 요청, 넓어진 `getClaimManualMessage` | 두 닫는 요청을 부르는 화면은 아직 없다. `getClaimManualMessage`는 출고 중지를 전하기 전의 상세만 부른다(전하지 않은 채 기한이 지난 때도 같은 상세다). 지금 main의 홈 서버는 `detail`을 내지 않아 그 상세가 열리지 않으므로, 실제로 부르는 것은 `detail`을 내는 홈 서버(T277-228)가 들어온 뒤다 |
 
 거부하는 자리가 없어 웹이 서버보다 먼저여야 목록이 깨지지 않는 것은 아니다. 그래도 웹을 먼저 배포한다. 버튼이 없는 할 일이 보이면 판매자가 닫을 수 없기 때문이다. 켜는 순서는 다음과 같다.
 

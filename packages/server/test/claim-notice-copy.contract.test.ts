@@ -5,6 +5,7 @@ import { collectionNotice, resumeNotice, stopNotice, type NoticeFacts } from "..
 
 // 글의 원본인 COPY.md를 그대로 읽어 견준다. 옮겨 적은 사본과 비교하지 않는다.
 const read = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
+const api = parse(read("docs/contracts/openapi.yaml"));
 const rows = read("docs/COPY.md").split("\n").map(line => line.split("|").map(cell => cell.trim()));
 function copy(name: string, contains: string): { template: string; rules: string } {
   const found = rows.filter(row => row[1] === name && row[3]?.startsWith("{상점명}입니다.") && row[3].includes(contains));
@@ -56,7 +57,6 @@ describe("공급처에 전할 글과 COPY.md", () => {
     expect(resumeNotice(facts)).toBe(expected(resume.template, facts, how));
   });
   it("계약의 글이 COPY와 글자까지 같다", () => {
-    const api = parse(read("docs/contracts/openapi.yaml"));
     const task = (api["x-claim-followup-contract"].tasks as { kind: string; message?: { template: string } }[]).find(row => row.kind === "shipment_resume_notice")!;
     expect(task.message!.template).toBe(resume.template);
     expect(read("docs/contracts/API.md")).toContain(`"${resume.template}"`);

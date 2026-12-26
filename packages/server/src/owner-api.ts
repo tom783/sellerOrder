@@ -353,7 +353,6 @@ export class OwnerApi {
     });
   }
 
-  /** Feature routes supply their runtime schema, current authorization and response projection. */
   async getClaimManualMessage(request: Request, claimId: string): Promise<Response> {
     const traceId = requestId();
     try {
@@ -393,6 +392,7 @@ export class OwnerApi {
     });
   }
 
+  /** Feature routes supply their runtime schema, current authorization and response projection. */
   async command<Input extends JsonValue>(request: Request, operation: {
     operationId: string; schema: z.ZodType<Input>; withoutBody?: true; semanticQuery?: JsonValue; verifiedUploadIds?: string[]; fingerprintTarget?: string;
     validationError?: (issues: z.core.$ZodIssue[]) => Error;

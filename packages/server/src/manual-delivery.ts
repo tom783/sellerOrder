@@ -139,9 +139,18 @@ export async function claimManualMessage(context: TenantContext, claimId: string
       i.cancel_confirmed_at is not null "cancelConfirmed", p.name "productName", so.name "optionName",
       -- 상품에 지금 정해진 공급처가 아니라 마지막으로 발주를 받은 공급처. 그 공급처의 이름이 없으면 앞 공급처의 이름을 쓰지 않는다.
       (select n.item_name from po_lines l
-        join purchase_orders b on b.seller_id = l.seller_id and b.id = l.batch_id and b.delivered_at is not null
+        join purchase_orders b on b.seller_id = l.seller_id and b.id = l.batch_id
         left join sale_option_supplier_items n on n.seller_id = l.seller_id and n.supplier_id = l.supplier_id and n.sale_option_id = i.sale_option_id
         where l.seller_id = c.seller_id and l.order_item_id = c.order_item_id
+          -- 차수가 아니라 그 줄이 전달된 것이어야 한다(DB.md §24.12). delivered_at은 다시 보내면 덮어써지므로 전달된 사건마다 견준다.
+          and exists(select 1 from state_events e where e.seller_id = l.seller_id and e.batch_id = l.batch_id and e.to_state = '전달됨'
+            and (l.ended_at is null or l.ended_at > e.occurred_at))
+          -- 확정할 때 빠진 줄은 차수가 전달돼도 받지 않았다. so_line_left_out과 같은 조건이고, 앱 역할은 그 함수를 부를 수 없다.
+          and case when b.template_snapshot_id is not null
+            then exists(select 1 from batch_template_line_snapshots t where t.seller_id = l.seller_id and t.snapshot_id = b.template_snapshot_id and t.line_id = l.id)
+            else not exists(select 1 from po_exclusions x where x.seller_id = l.seller_id and x.line_id = l.id
+              and (x.override_by is null or x.reason = '양식 필수 칸 비어 있음')
+              and x.created_at < (select min(e.recorded_at) from state_events e where e.seller_id = l.seller_id and e.batch_id = l.batch_id and e.to_state = '전송중')) end
         order by l.created_at desc, l.id desc limit 1) "supplierItemName"
     from claims c
     join sellers s on s.id = c.seller_id
