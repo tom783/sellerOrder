@@ -100,7 +100,7 @@ describe("R466: 내 판매 옵션을 말하는 수", () => {
       ["OrderItem.optionQuantity", "sale_option", "reading"], ["OrderItem.listingQuantity", "listing", "none"], ["OrderItem.quantity", "as_stored", "none"],
       ["BatchLine.optionQuantity", "sale_option", "batch_line"], ["BatchLine.quantity", "as_stored", "none"],
       ["HomeProductDispatchRow.quantity", "sale_option", "batch_line"], ["HomeProductDispatches.items[].quantity", "sale_option", "batch_line"],
-      ["NormalizedOrder.quantity", "listing", "none"], ["PublicSubmissionLine.quantity", "listing", "none"],
+      ["ClaimManualMessage.optionQuantity", "sale_option", "notice_line"], ["ClaimManualMessage.listingQuantity", "listing", "none"], ["NormalizedOrder.quantity", "listing", "none"], ["PublicSubmissionLine.quantity", "listing", "none"],
       ["ImportRow.optionQuantity", "sale_option", "line_now"], ["ImportRow.quantityChangedFrom", "sale_option", "line_now"], ["ImportRow.listingQuantity", "listing", "none"], ["IntakeDraftLine.quantity", "by_intake", "none"], ["IntakeLine.quantity", "by_intake", "none"], ["ImportRowValues.quantity", "by_intake", "none"],
       ["AIResult.output.quantity", "sale_option", "applied"], ["OptionInventory.quantity", "sale_option", "applied"], ["InventoryLedgerEntry.quantity", "sale_option", "applied"],
       ["HomeTask.recommendedOrderQuantity", "sale_option", "applied"], ["InventoryReturnInput.goodQuantity", "sale_option", "applied"],
@@ -276,6 +276,32 @@ describe("배수를 읽지 못한 주문 (R478)", () => {
   });
 });
 
+describe("전할 문구의 수량을 모를 때 (R480, T277-341)", () => {
+  const notice = contract.unknown.notice, description = api.paths["/claims/{claimId}/manual-message"].get.description as string, check = part("ClaimManualMessage");
+  const old = { message: "문구", supplierContact: null, supplierContactUnavailableReason: "supplier_contact_storage_pending" };
+  it("아는 때, 모르는 때, 옛 서버의 답을 모두 받고 값으로 가른다", () => {
+    for (const patch of [{}, { optionQuantity: 2, listingQuantity: 1 }, { optionQuantity: 1, listingQuantity: 1 }, { optionQuantity: 2, listingQuantity: null }, { optionQuantity: null, listingQuantity: 1 }]) expect(check({ ...old, ...patch }), JSON.stringify([patch, check.errors])).toBe(true);
+    for (const patch of [{ optionQuantity: 2 }, { listingQuantity: 1 }, { optionQuantity: null }, { optionQuantity: null, listingQuantity: null }, { optionQuantity: 0, listingQuantity: 1 }]) expect(check({ ...old, ...patch }), JSON.stringify(patch)).toBe(false);
+    expect(schemas.ClaimManualMessage.required).toEqual(["message", "supplierContact", "supplierContactUnavailableReason"]);
+    expect(notice.values).toEqual({ number: "앎", null: "모름", absent: "이 값을 내지 않는 옛 서버. 모름이 아니다" });
+    expect(schemas.ClaimManualMessage.properties.optionQuantity.description).toContain("필드가 없으면 모름이 아니라 이 값을 내지 않는 옛 서버");
+  });
+  it("모를 때의 문장 넷과 문구 위의 두 줄이 R480의 답과 글자까지 같다", () => {
+    // R480의 답에서 옮겼다. 계약에서 읽은 값과 비교한다.
+    expect(notice.sentences).toEqual({
+      stop: "주문 {주문번호} {상품} {판매 옵션} 건에 취소 요청이 왔습니다", stopEnded: "주문 {주문번호} {상품} {판매 옵션} 건은 취소됐습니다",
+      collection: "주문 {주문번호} {상품} {판매 옵션} 건에 반품 요청이 왔습니다", resume: "출고 중지를 부탁드린 주문 {주문번호} {상품} {판매 옵션} 건은 취소가 없어졌습니다" });
+    expect(notice.above).toEqual(["수량 확인 못 함(판매처 주문 {listingQuantity}개)", "보낸 수량을 확인하지 못해 문구에서 뺐어요. 필요하면 적어서 보내 주세요"]);
+    for (const text of Object.values(notice.sentences) as string[]) { expect(text).not.toMatch(/\{n\}|수량/); for (const place of [description, guide]) expect(place).toContain(`"${text}"`); }
+    for (const text of notice.above as string[]) { expect(schemas.ClaimManualMessage.properties.optionQuantity.description).toContain(`"${text}"`); expect(section).toContain(`"${text.replace("{listingQuantity}", "{n}")}"`); }
+    expect(notice.neverInMessage).toBe("listingQuantity");
+  });
+  it("연결되지 않은 주문은 판매처 주문 수량이고 모름이 아니다", () => {
+    expect(resolve({ unit: "listing", quantity: 3, line: "none", linked: false, order: "unread" })).toEqual({ optionQuantity: 3, listingQuantity: 3 });
+    expect(description).toContain("연결되지 않은 주문이면 판매처 주문 수량이다(R466)");
+  });
+});
+
 describe("엑셀 줄 확인 (R478)", () => {
   interface Line { unit: Input["unit"]; quantity: number; linked: boolean; multiplier: number | null }
   type Case = Result & { name: string; before: Line | null; now: Line; by: string | null; changedFrom: number | null };
@@ -340,7 +366,7 @@ describe("칸의 모양", () => {
   it("홈의 발주 수량은 새 칸 없이 null을 받는다", () => {
     expect(schemas.HomeProductDispatchRow.properties.quantity).toMatchObject({ type: ["integer", "null"], minimum: 1 });
     expect(schemas.HomeProductDispatchRow.properties.optionQuantity).toBeUndefined();
-    expect(Object.keys(contract.whyNewFields)).toEqual(["OrderItem", "BatchLine", "HomeProductDispatchRow"]);
+    expect(Object.keys(contract.whyNewFields)).toEqual(["ClaimManualMessage", "OrderItem", "BatchLine", "HomeProductDispatchRow"]);
   });
 });
 

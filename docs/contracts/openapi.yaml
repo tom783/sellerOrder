@@ -24107,7 +24107,7 @@ paths:
       x-error-codes:
         '409': [INVALID_TRANSITION]
       summary: 공급처에 직접 전할 취소·반품 안내 조회
-      description: 서버가 판매자전달대기의 출고 중지 문구는 상점명·주문번호·상품·판매 옵션·수량·공급처 품목명, 판매자회수안내대기의 회수 문구는 상점명·주문번호·상품·판매 옵션·수량·공급처 품목명·사유·회수 송장으로 만든다. 세 문구의 이름과 문장은 함께 이 규칙을 따른다(R457~R460, 글의 원본은 COPY). ① 사업자명을 아직 넣지 않았으면 첫 문장 "{상점명}입니다."만 빼고 문구를 준다. ② {상품}과 {판매 옵션}은 판매자가 정한 지금 이름이고, 상품이 연결되지 않은 주문이면 판매처의 상품명만 쓰고 판매 옵션과 품목명은 적지 않는다. {n}개는 내 판매 옵션 수량(판매처 주문 수량 × 상품 연결의 수량 배수), 연결되지 않은 주문이면 판매처 주문 수량이다(R466). 배수는 그 발주를 받은 공급처의 줄에 남긴 것이라 발주 뒤에 바뀐 배수를 쓰지 않는다(§26 읽는 차례). 적어 둔 공급처 품목명이 있고 앞의 이름과 다르면 "주문 {주문번호}"가 든 첫 문장 바로 뒤에 "품목명은 {공급처 품목명}입니다."를 붙이고, 적어 두지 않았거나 같으면 붙이지 않는다. 품목명은 상품에 지금 정해진 공급처가 아니라 그 발주를 받은 공급처의 것이다. ③ 판매처 조회로 취소가 끝난 것이 확인됐을 때만 "{n}개에 취소 요청이 왔습니다" 대신 "{n}개는 취소됐습니다"로 쓴다. ④ 다시 보내 달라는 문구에도 {판매 옵션}을 적는다. ⑤ 판매 옵션이 상품명과 같은 말이면 적지 않는다. 판매자확인필요는 전하지 않은 채 기한이 지나 들어온 때(TRN-CAN-27)에만 판매자전달대기와 같은 출고 중지 문구로 답하고, 전한 뒤 기한이 지난 때(TRN-CAN-06), 기한이 지난 뒤 전달함을 누른 때(TRN-CAN-47), 직접 출고(TRN-CAN-28)는 409 INVALID_TRANSITION이다. 어느 쪽인지는 그 클레임이 판매자확인필요로 들어온 마지막 상태 전이 사건으로 가린다(T277-168). 사유는 허용된 정형 사유만 사용하며 고객이 쓴 자유 글 사유 원문을 넣지 않는다. 고객철회됨이나 취소거부됨으로 끝난 취소는 그 취소로 생긴 다시 보내 달라고 알리기(shipment_resume_notice)가 열려 있을 때만 다시 보내 달라는 문구를 상점명·주문번호·상품·판매 옵션·수량·공급처 품목명으로 만든다(T277-168). 그 할 일이 닫혔으면 409 INVALID_TRANSITION이다. 돌려보내기에는 전할 문구가 없어 409다. 수취인 이름·연락처·주소를 넣지 않는다. 공급처 연락처는 저장할 자리(supplier_contacts)가 있지만 암호화와 읽는 worker(T277-63)가 아직 없어 null과 이유를 반환한다. 위에 적은 때가 모두 아니면 409 INVALID_TRANSITION이다. 읽기만 하며 클레임 상태를 바꾸거나 전달 여부를 기록하거나 공유 시도를 만들지 않는다.
+      description: 서버가 판매자전달대기의 출고 중지 문구는 상점명·주문번호·상품·판매 옵션·수량·공급처 품목명, 판매자회수안내대기의 회수 문구는 상점명·주문번호·상품·판매 옵션·수량·공급처 품목명·사유·회수 송장으로 만든다. 세 문구의 이름과 문장은 함께 이 규칙을 따른다(R457~R460, 글의 원본은 COPY). ① 사업자명을 아직 넣지 않았으면 첫 문장 "{상점명}입니다."만 빼고 문구를 준다. ② {상품}과 {판매 옵션}은 판매자가 정한 지금 이름이고, 상품이 연결되지 않은 주문이면 판매처의 상품명만 쓰고 판매 옵션과 품목명은 적지 않는다. {n}개는 내 판매 옵션 수량(판매처 주문 수량 × 상품 연결의 수량 배수), 연결되지 않은 주문이면 판매처 주문 수량이다(R466). 배수는 그 발주를 받은 공급처의 줄에 남긴 것이라 발주 뒤에 바뀐 배수를 쓰지 않는다(§26 읽는 차례). 적어 둔 공급처 품목명이 있고 앞의 이름과 다르면 "주문 {주문번호}"가 든 첫 문장 바로 뒤에 "품목명은 {공급처 품목명}입니다."를 붙이고, 적어 두지 않았거나 같으면 붙이지 않는다. 품목명은 상품에 지금 정해진 공급처가 아니라 그 발주를 받은 공급처의 것이다. ③ 판매처 조회로 취소가 끝난 것이 확인됐을 때만 "{n}개에 취소 요청이 왔습니다" 대신 "{n}개는 취소됐습니다"로 쓴다. ④ 다시 보내 달라는 문구에도 {판매 옵션}을 적는다. ⑤ 판매 옵션이 상품명과 같은 말이면 적지 않는다. ⑥ 보낸 수량을 모르면(optionQuantity=null) 세 문구 모두 "{n}개" 자리에 "건"을 쓴다(R480). 취소 요청은 "주문 {주문번호} {상품} {판매 옵션} 건에 취소 요청이 왔습니다", 취소가 끝난 것이 확인됐으면 "주문 {주문번호} {상품} {판매 옵션} 건은 취소됐습니다", 회수 안내는 "주문 {주문번호} {상품} {판매 옵션} 건에 반품 요청이 왔습니다"(교환이면 교환), 다시 보내 달라는 글은 "출고 중지를 부탁드린 주문 {주문번호} {상품} {판매 옵션} 건은 취소가 없어졌습니다"다. 판매처 주문 수량은 문구에 넣지 않는다. 나머지 문장과 이름을 쓰는 법은 같다. 판매자확인필요는 전하지 않은 채 기한이 지나 들어온 때(TRN-CAN-27)에만 판매자전달대기와 같은 출고 중지 문구로 답하고, 전한 뒤 기한이 지난 때(TRN-CAN-06), 기한이 지난 뒤 전달함을 누른 때(TRN-CAN-47), 직접 출고(TRN-CAN-28)는 409 INVALID_TRANSITION이다. 어느 쪽인지는 그 클레임이 판매자확인필요로 들어온 마지막 상태 전이 사건으로 가린다(T277-168). 사유는 허용된 정형 사유만 사용하며 고객이 쓴 자유 글 사유 원문을 넣지 않는다. 고객철회됨이나 취소거부됨으로 끝난 취소는 그 취소로 생긴 다시 보내 달라고 알리기(shipment_resume_notice)가 열려 있을 때만 다시 보내 달라는 문구를 상점명·주문번호·상품·판매 옵션·수량·공급처 품목명으로 만든다(T277-168). 그 할 일이 닫혔으면 409 INVALID_TRANSITION이다. 돌려보내기에는 전할 문구가 없어 409다. 수취인 이름·연락처·주소를 넣지 않는다. 공급처 연락처는 저장할 자리(supplier_contacts)가 있지만 암호화와 읽는 worker(T277-63)가 아직 없어 null과 이유를 반환한다. 위에 적은 때가 모두 아니면 409 INVALID_TRANSITION이다. 읽기만 하며 클레임 상태를 바꾸거나 전달 여부를 기록하거나 공유 시도를 만들지 않는다.
       tags: [owner]
       security: [{SellerSession: []}]
       x-fr-ids: [FR-005, FR-012]
@@ -28835,6 +28835,25 @@ components:
         message: {type: string, minLength: 1, description: 수취인 개인정보를 제외한 서버 생성 문구}
         supplierContact: {type: 'null'}
         supplierContactUnavailableReason: {const: supplier_contact_storage_pending}
+        optionQuantity:
+          type: [integer, 'null']
+          minimum: 1
+          x-db-source: x-quantity-unit-contract.reading.whichLine.notice로 읽은 내 판매 옵션 수량
+          x-db-status: 저장은 T277-321, 읽는 서버는 T277-330
+          description: '문구의 "{n}개"에 쓴 수(R466, T277-341). 연결되지 않은 주문이면 판매처 주문 수량과 같고 모름이 아니다. null은 보낸 수량을 모르는 것이고 문구의 그 자리는 "건"이다. 화면은 문구 위에 "수량 확인 못 함(판매처 주문 {listingQuantity}개)"와 "보낸 수량을 확인하지 못해 문구에서 뺐어요. 필요하면 적어서 보내 주세요"를 보인다(R480). 필드가 없으면 모름이 아니라 이 값을 내지 않는 옛 서버이고, 화면은 문구만 보인다.'
+        listingQuantity:
+          type: [integer, 'null']
+          minimum: 1
+          x-db-source: order_items.quantity_unit이 listing인 order_items.quantity
+          x-db-status: 저장은 T277-321, 읽는 서버는 T277-330
+          description: '판매처 주문 수량(T277-341). 문구에 넣지 않고 수량을 모를 때 화면에만 보인다. null은 직접 입력처럼 내 판매 옵션으로 적은 주문이라 판매처 주문 수량이 없는 것이다. 필드가 없으면 옛 서버다.'
+      allOf:
+      - x-quantity-unit-guard: 두 수량은 함께 있거나 함께 없다
+        if: {anyOf: [{required: [optionQuantity]}, {required: [listingQuantity]}]}
+        then: {required: [optionQuantity, listingQuantity]}
+      - x-quantity-unit-guard: 보낸 수량을 모르면 판매처 주문 수량을 준다
+        if: {required: [optionQuantity], properties: {optionQuantity: {type: 'null'}}}
+        then: {required: [listingQuantity], properties: {listingQuantity: {type: integer}}}
     BasicOrderFileId:
       type: string
       minLength: 1
@@ -42878,6 +42897,8 @@ x-quantity-unit-contract:
   - {at: [BatchLine.quantity], unit: as_stored, multiplier: none, operations: [getDashboard, listBatches, getBatch, resolveBatchHandoffCancellation, markBatchDelivered], shown: optionQuantity가 없을 때만 보인다}
   - {at: [BatchLine.optionQuantity], unit: sale_option, multiplier: batch_line, operations: [getDashboard, listBatches, getBatch, resolveBatchHandoffCancellation, markBatchDelivered], shown: 발주 내역의 줄}
   - {at: [HomeProductDispatchRow.quantity, 'HomeProductDispatches.items[].quantity'], unit: sale_option, multiplier: batch_line, operations: [listHomeProductDispatches], shown: 홈의 발주 요약과 보낼 발주}
+  - {at: [ClaimManualMessage.optionQuantity], unit: sale_option, multiplier: notice_line, operations: [getClaimManualMessage], shown: '공급처에 직접 전할 문구의 "{n}개"'}
+  - {at: [ClaimManualMessage.listingQuantity], unit: listing, multiplier: none, operations: [getClaimManualMessage], shown: '보낸 수량을 모를 때 문구 위의 "(판매처 주문 {n}개)"'}
   - {at: [NormalizedOrder.quantity], unit: listing, multiplier: none, operations: [submitJobResult], shown: 없음. 판매처가 준 주문의 값이다}
   - {at: [PublicSubmissionLine.quantity], unit: listing, multiplier: none, operations: [submitPublicOrderForm], shown: 주문서 링크에서 고객이 고른 개수}
   - {at: [IntakeDraftLine.quantity], unit: by_intake, multiplier: none, operations: [listIntakes, createIntake, getIntake, updateIntake, confirmIntake, confirmIntakePayment, discardIntake], shown: '직접 입력이면 "수량 · {판매 옵션}"'}
@@ -43006,6 +43027,22 @@ x-quantity-unit-contract:
     decision: R478
     when: 단위가 listing이고 주문에 내 판매 옵션이 있는데 reading이 고른 곳에서 배수를 읽지 못함. 확정 전 발주서에 들어 있다는 것만으로는 모름이 아니다
     beforeSent: {state: 매칭필요, scope: this_order_only, othersInBatch: sent, excludedReason: quantity_unknown, exclusionReason: QUANTITY_UNKNOWN, label: 수량을 확인하지 못해 보내지 않음, badgeKind: connection_required, taskField: HomeTaskDetail.connectionIssue, guide: 연결한 수량을 확인하지 못했어요. 연결을 해제하고 다시 연결해 주세요}
+    notice:
+      decision: R480
+      task: T277-341
+      planning: [기획 PR 360, 'COPY "공급처에 전할 문구의 수량을 모름"']
+      knownBy: ClaimManualMessage.optionQuantity
+      values: {number: 앎, 'null': 모름, absent: 이 값을 내지 않는 옛 서버. 모름이 아니다}
+      sentences:
+        stop: 주문 {주문번호} {상품} {판매 옵션} 건에 취소 요청이 왔습니다
+        stopEnded: 주문 {주문번호} {상품} {판매 옵션} 건은 취소됐습니다
+        collection: 주문 {주문번호} {상품} {판매 옵션} 건에 반품 요청이 왔습니다
+        resume: 출고 중지를 부탁드린 주문 {주문번호} {상품} {판매 옵션} 건은 취소가 없어졌습니다
+      above: ['수량 확인 못 함(판매처 주문 {listingQuantity}개)', 보낸 수량을 확인하지 못해 문구에서 뺐어요. 필요하면 적어서 보내 주세요]
+      neverInMessage: listingQuantity
+      whenKnown: 문구가 한 글자도 바뀌지 않는다
+      oldWeb: 모르는 칸을 버리고 문구만 보인다. 거부하지 않는다
+      enableOrder: 서버(T277-330)와 화면의 앞뒤를 가리지 않는다. 화면이 늦으면 까닭 두 줄만 보이지 않고, 틀린 수를 전하지는 않는다
     afterSent: {state: unchanged, excludedReason: null, task: null, text: true}
     recheckLineFirst: 줄에 재확인필요가 있으면 까닭은 mapping_required, 할 일은 연결 확인이다. 연결이 맞다고 확인하면 지금 연결의 배수를 따른다
     beforeMissingSku: 상품 코드도 비었으면 수량이 먼저다
@@ -43047,12 +43084,14 @@ x-quantity-unit-contract:
     screen: T277-331
     example: {multiplier: 2, price: 18000, amounts: {2: 18000, 3: null, 4: 36000}}
   whyNewFields:
+    ClaimManualMessage: 문구만으로는 화면이 보낸 수량을 모르는 때와 판매처 주문 수량을 알 수 없다
     OrderItem: 지금 웹은 quantity를 null이 아닌 정수로 읽어 null이 오면 화면 전체가 실패한다. 뜻만 바꾸면 옛 서버의 수와 새 서버의 수를 화면이 가를 수 없다
     BatchLine: OrderItem과 같다
     HomeProductDispatchRow: 이미 null을 받고 null이면 수를 적지 않는다. 그래서 새 칸 없이 뜻을 바로잡는다
   beforeReady:
     OrderItem: 새 두 칸을 보내지 않는다. null이나 1로 채우지 않는다
     BatchLine: optionQuantity를 보내지 않는다
+    ClaimManualMessage: 새 두 칸을 보내지 않는다. 문구는 지금과 같다
     ImportRow: 새 세 칸을 보내지 않는다. 엑셀을 가져오는 서버와 화면은 아직 없다
     HomeProductDispatchRow: 지금처럼 po_lines.quantity의 합이다. 배수가 2 이상인 주문을 만드는 요청이 모두 닫혀 있어 내 판매 옵션 수량과 같다
     keepClosed: [connectMappingLine, confirmMappingLine, 주문을 등록하는 서버]

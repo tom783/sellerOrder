@@ -3,7 +3,7 @@ import type { parse } from "yaml";
 
 type Clause = Record<string, unknown>;
 const guard = "x-quantity-unit-guard";
-export const quantityUnitFields: Record<string, readonly string[]> = { OrderItem: ["optionQuantity", "listingQuantity"], BatchLine: ["optionQuantity"], ImportRow: ["optionQuantity", "listingQuantity", "quantityChangedFrom"], HomeTaskDetail: ["connectionIssue"] };
+export const quantityUnitFields: Record<string, readonly string[]> = { OrderItem: ["optionQuantity", "listingQuantity"], BatchLine: ["optionQuantity"], ImportRow: ["optionQuantity", "listingQuantity", "quantityChangedFrom"], HomeTaskDetail: ["connectionIssue"], ClaimManualMessage: ["optionQuantity", "listingQuantity"] };
 
 /** T277-322의 추가분만 확인하고 뗀 계약. 현재 모양은 quantity-unit.contract.test.ts가 검증한다. */
 export function withoutQuantityUnit(api: ReturnType<typeof parse>) {
@@ -21,13 +21,15 @@ export function withoutQuantityUnit(api: ReturnType<typeof parse>) {
     deepStrictEqual(typeof all[name].properties.quantity.description, "string", `${name}.quantity의 설명`);
     delete all[name].properties.quantity.description;
   }
-  for (const [name, count] of [["OrderItem", 2], ["ImportRow", 3], ["HomeTask", 1]] as const) {
+  for (const [name, count] of [["OrderItem", 2], ["ImportRow", 3], ["HomeTask", 1], ["ClaimManualMessage", 2]] as const) {
     const clauses = all[name].allOf as Clause[];
     deepStrictEqual(clauses.filter(row => row[guard]).length, count, `${name}의 조건 수`);
     all[name].allOf = clauses.filter(row => !row[guard]);
   }
   deepStrictEqual(all.ImportRow.allOf, []);
   delete all.ImportRow.allOf;
+  deepStrictEqual(all.ClaimManualMessage.allOf, []);
+  delete all.ClaimManualMessage.allOf;
   // 발주서 줄의 까닭에 하나를 더했다(R478).
   const excluded = all.BatchLine.properties.exclusionReason;
   deepStrictEqual(excluded.anyOf[0].enum.pop(), "QUANTITY_UNKNOWN");

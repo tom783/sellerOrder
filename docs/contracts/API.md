@@ -3350,6 +3350,7 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
   - 판매처 조회로 취소가 끝난 것이 확인됐을 때만 "{n}개에 취소 요청이 왔습니다" 대신 "{n}개는 취소됐습니다"로 쓴다.
   - 다시 보내 달라는 문구에도 {판매 옵션}을 적는다.
   - 판매 옵션이 상품명과 같은 말이면 적지 않는다.
+  - 보낸 수량을 모르면(optionQuantity=null) 세 문구 모두 "{n}개" 자리에 "건"을 쓴다(R480). 취소 요청은 "주문 {주문번호} {상품} {판매 옵션} 건에 취소 요청이 왔습니다", 취소가 끝난 것이 확인됐으면 "주문 {주문번호} {상품} {판매 옵션} 건은 취소됐습니다", 회수 안내는 "주문 {주문번호} {상품} {판매 옵션} 건에 반품 요청이 왔습니다"(교환이면 교환), 다시 보내 달라는 글은 "출고 중지를 부탁드린 주문 {주문번호} {상품} {판매 옵션} 건은 취소가 없어졌습니다"다. 판매처 주문 수량은 문구에 넣지 않는다. 나머지 문장과 이름을 쓰는 법은 같다.
 - **문구를 주는 때와 `markClaimManualDelivered`가 받는 때가 같다.** 다시 보내 달라는 글의 "전달함"만 `markClaimResumeDelivered`다.
 - 이 표대로 답하는 서버는 T277-287이 만들었다(`packages/server/src/manual-delivery.ts`). 두 할 일을 여는 서버와 읽는 홈 서버(T277-228)는 아직 없다. 여는 서버가 없는 동안에는 다시 보내 달라는 글이 나가지 않는다.
 
@@ -4094,7 +4095,7 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 
 ## 26. 수량의 단위 (T277-322)
 
-근거: 기획 [SERVICE_SPEC](../SERVICE_SPEC.md) BR-007, BR-013, BR-019, BR-020, BR-021, BR-023, SCR-10, SCN-MAP-11, SCN-INT-09와 [COPY](../COPY.md) "상품 연결의 수량 배수", "직접 입력의 수량", "수량을 확인하지 못함", "엑셀 줄의 보낼 개수가 달라짐", 기획 PR #348, #350, #357, 답 R466, R468, R474, R475, R478이다. 기계가 읽는 원본은 openapi의 `x-quantity-unit-contract`다. 서버·DB·화면은 이 계약에서 만들지 않는다.
+근거: 기획 [SERVICE_SPEC](../SERVICE_SPEC.md) BR-007, BR-013, BR-019, BR-020, BR-021, BR-023, SCR-10, SCN-MAP-11, SCN-INT-09와 [COPY](../COPY.md) "상품 연결의 수량 배수", "직접 입력의 수량", "수량을 확인하지 못함", "엑셀 줄의 보낼 개수가 달라짐", "공급처에 전할 문구의 수량을 모름", 기획 PR #348, #350, #357, #360, 답 R466, R468, R474, R475, R478, R480이다. 기계가 읽는 원본은 openapi의 `x-quantity-unit-contract`다. 서버·DB·화면은 이 계약에서 만들지 않는다.
 
 **내 판매 옵션 수량 = 판매처 주문 수량 × 연결의 수량 배수**다. 내 판매 옵션을 말하는 수는 모두 이것을 쓴다. 판매 금액과 주문 건수는 판매처의 값 그대로다. 거래처 배수(BR-021)는 다른 값이고 거래처에 올릴 때만 한 번 더 곱한다.
 
@@ -4225,6 +4226,20 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 - **켜는 순서:** 저장, 화면, 서버의 순서다. 새 까닭을 저장할 자리와 매칭 필요로 옮기는 전이가 생기고, 웹이 세 값을 읽은 뒤에 서버가 보낸다. 그 전에는 세 값을 보내지 않는다.
 - 그 주문만 발주에서 빼 매칭 필요로 두는 저장은 T277-336이 맡는다. 여기에는 결과만 적는다.
 
+### 전할 문구의 수량을 모를 때 (R480, T277-341)
+
+`ClaimManualMessage`에 선택 칸 `optionQuantity`와 `listingQuantity`를 더했다. 뜻은 주문의 두 수와 같고, 보는 줄은 공급처가 받은 줄이다(표 1).
+
+| 답 | 뜻 | 문구 | 문구 위 |
+| --- | --- | --- | --- |
+| `optionQuantity`가 수 | 앎. 연결되지 않은 주문도 여기다 | "{n}개". 지금과 한 글자도 다르지 않다 | 없음 |
+| `optionQuantity`가 null | 보낸 수량을 모름 | "{n}개" 자리에 "건"(§23) | "수량 확인 못 함(판매처 주문 {n}개)"와 "보낸 수량을 확인하지 못해 문구에서 뺐어요. 필요하면 적어서 보내 주세요" |
+| 두 칸이 없음 | 모름이 아니라 이 값을 내지 않는 옛 서버 | 지금과 같다 | 없음 |
+
+- 문구 위의 {n}은 `listingQuantity`다. 공급처가 보낼 개수로 읽을 수 있어 문구에는 넣지 않는다.
+- **옛 웹:** 지금 웹은 모르는 칸을 버리고 문구만 보이므로 거부하지 않는다.
+- **켜는 순서:** 저장(T277-321) 뒤에 서버(T277-330)가 낸다. 화면과는 앞뒤를 가리지 않는다. 화면이 늦으면 까닭 두 줄만 보이지 않고, 틀린 수를 전하지는 않는다.
+
 ### 엑셀 줄 확인 (R478)
 
 주문 엑셀의 줄(`ImportRow`)에 선택 칸 셋을 더했다. 주문 엑셀이고 수량이 1 이상의 정수인 줄에만 준다. `values.quantity`는 파일이나 판매자가 적은 수라 보낼 개수로 보이지 않는다.
@@ -4258,6 +4273,8 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 | `BatchLine.quantity` | 저장한 수 그대로 | 곱하지 않음 | `getDashboard`, `listBatches`, `getBatch`, `resolveBatchHandoffCancellation`, `markBatchDelivered` | optionQuantity가 없을 때만 보인다 |
 | `BatchLine.optionQuantity` | 내 판매 옵션 수량 | 읽는 차례(그 발주서의 줄) | `getDashboard`, `listBatches`, `getBatch`, `resolveBatchHandoffCancellation`, `markBatchDelivered` | 발주 내역의 줄 |
 | `HomeProductDispatchRow.quantity`, `HomeProductDispatches.items[].quantity` | 내 판매 옵션 수량 | 읽는 차례(그 발주서의 줄) | `listHomeProductDispatches` | 홈의 발주 요약과 보낼 발주 |
+| `ClaimManualMessage.optionQuantity` | 내 판매 옵션 수량 | 읽는 차례(공급처가 받은 줄) | `getClaimManualMessage` | 공급처에 직접 전할 문구의 "{n}개" |
+| `ClaimManualMessage.listingQuantity` | 판매처 주문 수량 | 곱하지 않음 | `getClaimManualMessage` | 보낸 수량을 모를 때 문구 위의 "(판매처 주문 {n}개)" |
 | `NormalizedOrder.quantity` | 판매처 주문 수량 | 곱하지 않음 | `submitJobResult` | 없음. 판매처가 준 주문의 값이다 |
 | `PublicSubmissionLine.quantity` | 판매처 주문 수량 | 곱하지 않음 | `submitPublicOrderForm` | 주문서 링크에서 고객이 고른 개수 |
 | `IntakeDraftLine.quantity` | 들어온 길이 정함 | 곱하지 않음 | `listIntakes`, `createIntake`, `getIntake`, `updateIntake`, `confirmIntake`, `confirmIntakePayment`, `discardIntake` | 직접 입력이면 "수량 · {판매 옵션}" |
@@ -4305,6 +4322,7 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 ### 새 칸을 더한 까닭
 
 - `OrderItem`과 `BatchLine`: 지금 웹은 `quantity`를 null이 아닌 정수로 읽는다. null이 오면 화면 전체가 실패하고, 뜻만 바꾸면 옛 서버의 수와 새 서버의 수를 가를 수 없다. 모르는 칸은 버리므로 선택 칸을 더하는 것은 안전하다.
+- `ClaimManualMessage`: 문구만으로는 화면이 보낸 수량을 모르는 때와 판매처 주문 수량을 알 수 없다.
 - `HomeProductDispatchRow.quantity`: 이미 null을 받는다. 지금 웹은 null이면 수를 적지 않으므로 깨지지 않고, 새 웹은 "수량 확인 못 함"을 보인다. 그래서 새 칸 없이 뜻을 바로잡았다.
 
 ### 켜는 순서
@@ -4317,7 +4335,7 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 6. 연결 줄의 쓰기(T277-319)와 주문을 등록하는 서버(T277-323)를 켠다. **5번이 끝나기 전에 열지 않는다.** 먼저 열면 배수를 읽지 못하는 주문 하나 때문에 DB가 그 발주 전체를 거부한다.
 7. "주문 추가"와 직접 입력 화면(T277-331)을 켠다.
 
-**저장이 준비되기 전에는** `OrderItem`의 두 칸과 `BatchLine.optionQuantity`를 보내지 않는다. null이나 1로 채우지 않는다. `HomeProductDispatchRow.quantity`는 지금처럼 `po_lines.quantity`의 합이다. 배수가 2 이상인 주문을 만드는 요청이 모두 닫혀 있어 내 판매 옵션 수량과 같은 수다. 그래서 6번을 앞당기지 않는다.
+**저장이 준비되기 전에는** `OrderItem`과 `ClaimManualMessage`의 두 칸, `BatchLine.optionQuantity`를 보내지 않는다. null이나 1로 채우지 않는다. `HomeProductDispatchRow.quantity`는 지금처럼 `po_lines.quantity`의 합이다. 배수가 2 이상인 주문을 만드는 요청이 모두 닫혀 있어 내 판매 옵션 수량과 같은 수다. 그래서 6번을 앞당기지 않는다.
 
 ## 파일 검사 결과 부록 — T277-164·201 / file-inspection-v1·v2
 
