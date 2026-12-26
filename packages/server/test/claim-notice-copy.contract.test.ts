@@ -18,6 +18,7 @@ const swap = (text: string, from: string, to: string) => { expect(text.split(fro
 const stop = copy("위의 보낼 문구", "취소 요청이 왔습니다"), collect = copy("위의 보낼 문구", "반품 요청이 왔습니다"), resume = copy("위의 복사할 문구", "취소가 없어졌습니다");
 const [asked, ended] = pick(stop.rules, /“([^”]+)” 대신: (.+?)\(/) as [string, string];
 const [itemSentence] = pick(stop.rules, /공급처 품목명이 있고 위의 이름과 다르면 첫 “주문 \{주문번호\}” 문장 뒤에: (.+?입니다\.)/) as [string];
+const [quantity] = pick(stop.rules, /(?:^| · )\{n\}개는 (.+?) · /) as [string];
 const [greeting] = pick(stop.rules, /사업자명을 아직 넣지 않았으면 첫 문장 “([^”]+)”를 뺌/) as [string];
 // 옵션을 적지 않는 두 경우와, 이 규칙이 세 문구에 모두 걸린다는 글.
 for (const rule of ["세 문구(취소 요청, 회수 안내, 다시 보내 달라고 알리기)에 모두: {상품}과 {판매 옵션}은 판매자가 정한 지금 이름, 상품이 연결되지 않은 주문이면 판매처의 상품명만", "판매 옵션이 상품명과 같은 말이면 적지 않음"]) expect(stop.rules).toContain(rule);
@@ -32,12 +33,14 @@ function expected(template: string, facts: NoticeFacts, { option = true, item = 
   if (item) text = text.replace(/(주문 \{주문번호\}.+?\. )/, `$1${itemSentence} `);
   if (facts.businessName === null) text = swap(text, `${greeting} `, "");
   if (!option) text = swap(text, "{판매 옵션} ", "");
-  return text.replace("{상점명}", facts.businessName ?? "").replace("{주문번호}", facts.orderNumber).replace("{상품}", facts.productName ?? facts.marketplaceProductName).replace("{판매 옵션}", facts.optionName ?? "").replace("{n}", String(facts.quantity)).replace("{공급처 품목명}", facts.supplierItemName ?? "");
+  return text.replace("{상점명}", facts.businessName ?? "").replace("{주문번호}", facts.orderNumber).replace("{상품}", facts.productName ?? facts.marketplaceProductName).replace("{판매 옵션}", facts.optionName ?? "").replace("{n}", String(facts.quantity * (facts.quantityMultiplier ?? 1))).replace("{공급처 품목명}", facts.supplierItemName ?? "");
 }
 
 describe("공급처에 전할 글과 COPY.md", () => {
   it.each<[string, Partial<NoticeFacts>, { option?: boolean; item?: boolean }]>([
     ["그대로", {}, {}],
+    ["배수 2", { quantityMultiplier: 2 }, {}],
+    ["상품 연결 없이 배수 없음", { productName: null, optionName: null, quantity: 3 }, { option: false }],
     ["상점명 없음", { businessName: null }, {}],
     ["옵션이 상품명과 같은 말", { optionName: "감귤" }, { option: false }],
     ["상품 연결 없음", { productName: null, optionName: null }, { option: false }],
@@ -58,5 +61,7 @@ describe("공급처에 전할 글과 COPY.md", () => {
     expect(task.message!.template).toBe(resume.template);
     expect(read("docs/contracts/API.md")).toContain(`"${resume.template}"`);
     for (const text of [api.paths["/claims/{claimId}/manual-message"].get.description as string, read("docs/contracts/API.md")]) for (const part of [asked, ended, itemSentence, greeting]) expect(text).toContain(`"${part}"`);
+    expect(quantity).toBe("내 판매 옵션 수량(판매처 주문 수량 × 상품 연결의 수량 배수), 연결되지 않은 주문이면 판매처 주문 수량");
+    for (const text of [api.paths["/claims/{claimId}/manual-message"].get.description as string, read("docs/contracts/API.md")]) expect(text).toContain(`{n}개는 ${quantity}이다`);
   });
 });
