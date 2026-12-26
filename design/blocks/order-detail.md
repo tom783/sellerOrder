@@ -3,7 +3,7 @@ id: order-detail
 name: 주문 상세
 kind: 블록
 status: 후보
-figma: 없음
+figma: https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1630-243
 tokens: [typography.title, typography.label, typography.item]
 states: [배송 먼저, 출고 중지 전달 전, 출고 중지 전달 후]
 code: 없음
@@ -58,7 +58,9 @@ PC와 휴대폰 모두 상품명(`typography.title`), 판매 옵션과 수량, �
 
 ## 구현에서 확인할 것
 
-아래는 실제 데이터와 동작을 연결한 뒤 검증할 항목이다. 오너가 고른 배치와 Figma의 화면 전환으로 확인한 범위는 아래 시안 근거에 기록한다.
+확정 시안은 송장 수정 확인 중에 기존 번호를 유지하고, 판매처에서 새 번호가 확인된 뒤 새 번호를 보여 주는 화면 전환을 보여 준다. 가림, 처음부터 미수집, 읽기 실패도 구별한다. [송장 수정 확인 중](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1630-1916) · [수취인 정보 상태](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1630-1536)
+
+아래는 실제 데이터와 동작을 연결한 뒤 검증할 항목이다. [Figma 개발 메모](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1632-13385)
 
 1. **목록 복원**. 홈·상품·주문 목록·검색에서 열었다가 돌아갈 때 검색어, 필터, 선택 행과 스크롤 위치를 복원한다. 같은 주문의 다른 상품을 거쳐도 처음 목록으로 돌아가고, 재발송에서 돌아가면 바로 앞의 원래 주문으로 간다. 화면 버튼과 브라우저·휴대폰의 뒤로 가기를 각각 확인한다.
 2. **네트워크 저장과 재조회**. 송장 입력 때 택배사 불일치, 잘못된 번호, 중복을 막고 재시도로 두 번 저장되지 않는지 확인한다. 판매처 송장 수정에서는 재조회로 새 번호가 확인되기까지 기존 번호를 유지한다. 수정 실패와 재조회 미확인에서도 기존 번호, 해당 안내와 다시 확인할 수 있는 동작을 검증한다. ‘전달함’은 실제 저장 결과에 맞춰 처리하며, 복사 여부에 따라 막지 않는다.
@@ -66,6 +68,7 @@ PC와 휴대폰 모두 상품명(`typography.title`), 판매 옵션과 수량, �
 
 ## 올바른 예
 
+- 확정 섹션에 PC 23장과 휴대폰 25장이 있다. 공급처 출고와 급한 취소의 대표 화면에 두 배치가 드러난다. [확정 섹션](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1630-2) · [공급처 출고 PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1630-243) · [공급처 출고 휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1630-348) · [급한 취소 PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1630-985) · [급한 취소 휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1630-1200)
 - 일반 주문의 배송 우선 순서는 [F-056 비교판](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1348-50348)과 [기획 PR #366](https://github.com/tom783/sellerOrder/pull/366)에 있다.
 - 오너가 본 [급한 취소 비교판](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1608-51235)은 같은 주문을 배송 먼저와 취소 먼저로 비교했다. 취소를 앞에 두면 PC·휴대폰 390·320 모두에서 공급처 연락처와 전할 문구가 첫 화면에 들어온다. [전체 r2](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1608-50346) · [디자인 총괄 재검수](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1614-50346)
 

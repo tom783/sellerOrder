@@ -23,7 +23,7 @@
       "code": { "path": "apps/web/app/_shell/home/task-detail.tsx" }
     },
     "order-detail": {
-      "figma": { "component": null, "node": null },
+      "figma": { "component": null, "node": "1630:243" },
       "variants": { "상태": ["배송 먼저", "출고 중지 전달 전", "출고 중지 전달 후"] },
       "code": null
     },
