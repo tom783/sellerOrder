@@ -1,15 +1,17 @@
 "use client";
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { productSchema } from "../api.ts";
 import { ProductOverview } from "../product-detail.tsx";
 import { ReadStatus } from "../read-status.tsx";
+import { ClaimDetailResult } from "./claim-delivery-controls.tsx";
+import { useClaimDelivery, useClaimDeliveryResult } from "./claim-delivery-state.tsx";
 import { useHomeFilter } from "./filter-state.ts";
 import { tasksOf, useShownTasks } from "./product-tasks.ts";
 import { inFilter, taskIdentity, taskInRow } from "./task-rows.ts";
 import { productHead, SelectionHead } from "./selection-head.tsx";
 import { useHomeSelection } from "./selection-state.tsx";
-import { TaskActions, TaskFolds, TaskHead } from "./task-detail.tsx";
+import { TaskActions, TaskFolds, TaskHead, TaskNotices } from "./task-detail.tsx";
 import { taskDue, taskName } from "./task-format.ts";
 import { taskKindView, type TaskBodyProps } from "./task-kinds.tsx";
 import { latest, useCheckedRead } from "./use-checked-read.ts";
@@ -22,13 +24,16 @@ export function ProductTasksPanel({ productId }: { productId: string }) {
   const { homeFilter } = useHomeFilter(), { row, rowSettled, dropProduct } = useHomeSelection();
   const search = useSearchParams(), now = useNow();
   const shown = useShownTasks(productId), { check, failed, round, fresh } = shown;
+  const { clear } = useClaimDelivery(), result = useClaimDeliveryResult(productId, shown);
   const path = `/v1/products/${encodeURIComponent(productId)}`;
   const period = new URLSearchParams();
   for (const name of ["from", "to"]) if (search.get(name)) period.set(name, search.get(name)!);
   const read = useCheckedRead(period.size ? `${path}?${period}` : path, productSchema, round);
   // 기간 없이 읽으면 최근 30일이다. 주소에 고른 기간이 있을 때만 따로 읽는다.
   const recent = useCheckedRead(period.size ? path : null, productSchema, round);
-  const tasks = check ? tasksOf(check, productId, homeFilter, row) : [];
+  const found = check ? tasksOf(check, productId, homeFilter, row) : [];
+  const success = result?.phase.kind === "detail" ? result : null;
+  const tasks = success ? found.filter(task => taskIdentity(task) !== success.taskKey) : found;
   // 어느 줄의 일을 펼지는 목록이 정한다. 주소만으로 정해지지 않으면 목록이 정할 때까지 기다린다. 먼저 펴 두면 보던 일이 바뀐다.
   const waiting = tasks.length > 1 && !rowSettled && (row === null || !tasks.some(task => inFilter(task, homeFilter) && taskInRow(task, row)));
   const product = latest(read.value) ?? null;
@@ -36,18 +41,20 @@ export function ProductTasksPanel({ productId }: { productId: string }) {
 
   const { panel, notice } = useRecheck(shown, now);
   // 보던 할 일이 모두 끝났으면 상품만 남겨 두지 않는다. 보던 자리에 있던 초점은 목록에 둔다.
-  const onOpen = useViewed(productId, tasks, shown, !waiting && check !== null && check.complete && !check.items.some(task => task.newer), useCallback(() => {
+  const onOpen = useViewed(productId, found, shown, !waiting && check !== null && check.complete && !check.items.some(task => task.newer), useCallback(() => {
     if (document.activeElement === document.body || panel.current?.contains(document.activeElement)) focusList();
     dropProduct();
   }, [dropProduct, panel]));
+  useEffect(() => { if (result?.phase.kind === "list" && !tasks.length) dropProduct(); }, [result, tasks.length, dropProduct]);
   // 보이는 내용이 이번 확인의 것이 아니면 새 확인 시각을 그 위에 적지 않는다.
   const behind = check !== null && (!fresh || !tasks.length && read.value.status === "loading") ? "" : undefined;
 
   // 목록도 같은 말을 알리고 있으면 여기서는 보이기만 한다.
   const checking = <p className="task-checking" role={rowSettled ? "status" : undefined}>할 일을 확인하고 있어요</p>;
   if (waiting) return <div ref={panel} data-behind={behind}><SelectionHead label={productHead} /><TaskHead name={name!} />{checking}</div>;
-  if (!tasks.length) return <div ref={panel} data-behind={behind}>
+  if (!tasks.length && !success) return <div ref={panel} data-behind={behind}>
     <SelectionHead label={productHead} />
+    {result?.phase.kind === "inline" && <div role="status"><TaskNotices texts={[result.phase.text]} /></div>}
     {notice}
     {!check && !failed ? <>{name && <TaskHead name={name} />}{read.error || !name ? <ReadStatus label="상품 상세" error={read.error} onRetry={read.retry} /> : checking}</>
       : product ? <ProductOverview product={product} /> : <ReadStatus label="상품 상세" error={read.error} onRetry={read.retry} />}
@@ -55,14 +62,15 @@ export function ProductTasksPanel({ productId }: { productId: string }) {
   const single = tasks.length === 1, view = single ? taskKindView(tasks[0]!) : null;
   const body = (task: typeof tasks[number]) => {
     const { Body, Actions } = taskKindView(task);
-    const props: TaskBodyProps = { task, productId, product: read.value, recent: period.size ? recent.value : read.value, single, now, round };
-    return <><Body {...props} />{fresh && Actions && <TaskActions><Actions {...props} /></TaskActions>}</>;
+    const props: TaskBodyProps = { task, productId, product: read.value, recent: period.size ? recent.value : read.value, single, now, round, fresh };
+    return <><Body key={taskIdentity(task)} {...props} />{fresh && Actions && <TaskActions><Actions {...props} /></TaskActions>}</>;
   };
   return <div ref={panel} data-behind={behind}>
     <SelectionHead label={view?.head ?? productHead} />
-    <TaskHead name={view?.title?.(tasks[0]!) ?? name!} photo={view?.photo ? product?.thumbnailUrl : null} />
+    <TaskHead name={success?.name ?? view?.title?.(tasks[0]!) ?? name!} photo={view?.photo ? product?.thumbnailUrl : null} />
+    {success && <ClaimDetailResult entry={success} />}
     {notice}
     {single ? <div key={productId} className="task-single" tabIndex={-1}>{body(tasks[0]!)}</div>
-      : <TaskFolds key={`${productId} ${homeFilter} ${row}`} onOpen={onOpen} items={tasks.map(task => ({ id: taskIdentity(task), name: `${taskName(task)} · 1건`, due: taskDue(task, now), urgent: task.urgent, body: body(task) }))} />}
+      : tasks.length > 0 && <TaskFolds key={`${productId} ${homeFilter} ${row}`} onOpen={onOpen} onChoose={clear} items={tasks.map(task => ({ id: taskIdentity(task), name: `${taskName(task)} · 1건`, due: taskDue(task, now), urgent: task.urgent, body: body(task) }))} />}
   </div>;
 }

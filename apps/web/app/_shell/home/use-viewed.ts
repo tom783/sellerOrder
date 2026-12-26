@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { DetailTask, ShownTasks } from "./product-tasks.ts";
+import { useClaimDelivery } from "./claim-delivery-state.tsx";
 import { useHomeSelection } from "./selection-state.tsx";
 import { taskIdentity } from "./task-rows.ts";
 
@@ -19,6 +20,7 @@ export function useReturned({ check, fresh }: Checked) {
  */
 export function useViewed(picked: string, tasks: DetailTask[], { check, fresh }: Checked, sure: boolean, onEmpty?: () => void) {
   const { miss } = useHomeSelection();
+  const { entry } = useClaimDelivery();
   const viewed = useRef<{ picked: string; key: string } | null>(null), [open, setOpen] = useState<{ key: string | null; chosen: boolean } | null>(null);
   const count = tasks.length, openKey = open && (open.key ?? folded);
   const shown = count === 1 ? taskIdentity(tasks[0]!) : openKey === folded || tasks.some(task => taskIdentity(task) === openKey) ? openKey : null;
@@ -30,11 +32,13 @@ export function useViewed(picked: string, tasks: DetailTask[], { check, fresh }:
     const before = viewed.current?.key, gone = before !== undefined && (before === folded ? !count : !has(check, before));
     if (gone && fresh && sure) {
       viewed.current = null;
-      miss(before);
-      if (!count) onEmpty?.();
+      if (entry?.taskKey !== before || entry.picked !== picked) {
+        miss(before);
+        if (!count) onEmpty?.();
+      }
     }
     // 확정 전 답에서 보던 것이 안 보여 저절로 펼쳐진 것은 보던 것이 아니다. 판매자가 직접 펼쳤으면 그것이 보던 것이다.
     if (count && shown !== null && (!gone || fresh && sure || chosen)) viewed.current = { picked, key: shown };
-  }, [picked, check, fresh, sure, count, shown, chosen, miss, onEmpty]);
+  }, [picked, check, fresh, sure, count, shown, chosen, miss, onEmpty, entry]);
   return useCallback((key: string | null, chosen: boolean) => setOpen({ key, chosen }), []);
 }

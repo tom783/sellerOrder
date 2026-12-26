@@ -27,10 +27,10 @@ async function hold(page: Page, url: string | RegExp) { let open!: () => void; c
 /** 상세가 따로 읽는 값과 그것을 읽지 못했을 때의 자리. label은 값이 돌아오면 바뀌는 줄이다. */
 const places: { place: string; task: object; what: string; url: string; label: string; scene: Partial<KindScene>; value: string; folded?: true }[] = [
   { place: "클레임 확인", task: claimCheckExchange, what: "주문의 판매처 상태", url: orderUrl, label: "판매처 상태", scene: { claim: claimRead, order: orderRead("COMPLETED_EXCHANGE") }, value: "교환 완료 · 오늘 13:50에 확인" },
-  { place: "접힌 상자 안의 회수 안내", task: collectionNotice, what: "회수 송장", url: claimUrl, label: "회수 송장", scene: { claim: collecting }, value: "예시택배 123456789057", folded: true },
+  { place: "접힌 상자 안의 회수 안내", task: collectionNotice, what: "열어 둔 할 일", url: claimUrl, label: "회수 송장", scene: { claim: collecting }, value: "예시택배 123456789057", folded: true },
   { place: "반품", task: returnChecked, what: "반품 까닭", url: claimUrl, label: "반품 까닭", scene: { claim: { reason: "크기가 달라요" } }, value: "크기가 달라요" },
   { place: "교환", task: exchangeChecked, what: "교환 까닭", url: claimUrl, label: "교환 까닭", scene: { claim: { reason: "색이 달라요" } }, value: "색이 달라요" },
-  { place: "전하기", task: cancelUndelivered, what: "연락처와 보낼 문구", url: messageUrl, label: "연락처", scene: { message: { ...claimMessage, supplierContact: "010-0000-0000" } }, value: "010-0000-0000" },
+  { place: "전하기", task: cancelUndelivered, what: "연락처와 보낼 문구", url: messageUrl, label: "연락처", scene: { claim: { ...claimRead, revision: 19 }, message: { ...claimMessage, supplierContact: "010-0000-0000" } }, value: "010-0000-0000" },
   { place: "재고 확인", task: stockCheck, what: "재고", url: stockUrl, label: "끄기 전 재고", scene: { inventory: pausedInventory(38) }, value: "38개" },
   { place: "재고 불일치", task: stockDiscrepancy, what: "재고", url: stockUrl, label: "지금 재고", scene: { inventory: minusInventory }, value: "-3개" },
   { place: "재고 품절", task: stockSoldOut, what: "재고", url: stockUrl, label: "지금 재고", scene: { inventory: emptyInventory }, value: "0개" },

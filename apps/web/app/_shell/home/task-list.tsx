@@ -1,7 +1,7 @@
 "use client";
 import "./task-list.css";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { z } from "zod";
 import { Button, controlClass } from "../controls/button.tsx";
@@ -14,6 +14,7 @@ import { useWorkData } from "../work-data.tsx";
 import { workHref } from "../navigation.ts";
 import { MenuIcon } from "../menu-icon.tsx";
 import { AllClear, NoneHere } from "./all-clear.tsx";
+import { restoreClaimFocus, useClaimDelivery } from "./claim-delivery-state.tsx";
 import { useDispatchState } from "./dispatch-state.tsx";
 import { useHomeFilter } from "./filter-state.ts";
 import { SearchEmpty } from "./search-empty.tsx";
@@ -39,6 +40,7 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
   const { homeFilter } = useHomeFilter();
   const { productId, batchId, taskKey, row: opened, settleRow, unrelated: unrelatedOpen, selectUnrelated, clearUnrelated, undecided, suggest, expanded, setExpanded, missed } = useHomeSelection();
   const { reportTasks } = useHomeTaskCheck();
+  const { entry } = useClaimDelivery();
   const now = useNow();
   const summary = home.state.status === "ready" ? home.state.data : null;
   const filter = homeFilter === "urgent" || homeFilter === "remaining_todos" ? homeFilter : "all";
@@ -117,7 +119,6 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
   const scroll = useRef<HTMLDivElement>(null);
   useEffect(() => { if (scroll.current) scroll.current.scrollTop = 0; }, [place]);
 
-  if (old) return <IndexFrame {...productFrame(products)}><ProductIndexContent {...products} /></IndexFrame>;
 
   // 새 요약이 온 뒤로는 앞의 목록에서 찾은 결과가 지금 것이 아니다. 새 요약에도 할 일이 하나도 없을 때만 없다고 한다. 요약까지 읽는 중이면 보던 말을 바꾸지 않는다.
   const incomplete = checking || partial || stale || !live && summary !== null && !zero;
@@ -127,8 +128,21 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
     ?? (group === "pending_dispatch" && filter === "all" && !query ? summary?.pendingDispatch.pendingBatchCount ?? null : null);
   const automatic = !homeFilter && !query && !stale && data?.coverage === "complete" && !data.unsupported ? basis?.automaticProductCount?.value : null;
   const unchecked = (error?: ReadFailure) => <TaskUnchecked error={error} dispatchKnown={summary?.pendingDispatch.state === "known"} onRetry={home.retry} />;
+  const outcome = entry?.phase.kind === "list" ? entry : null;
+  const focused = useRef<typeof outcome>(null);
+  useLayoutEffect(() => {
+    if (!outcome || !live || focused.current === outcome) return;
+    focused.current = outcome;
+    const list = scroll.current, rows = [...(list?.querySelectorAll<HTMLElement>("[data-claim-list-key]") ?? [])];
+    const next = outcome.focus?.nextRows.map(key => rows.find(row => row.dataset.claimListKey === key)).find(Boolean);
+    const target = next ?? rows[0] ?? list?.querySelector<HTMLElement>(".all-clear h2") ?? list;
+    if (target && target.tagName === "H2") target.tabIndex = -1;
+    restoreClaimFocus(outcome, target);
+  }, [outcome, live]);
+  if (old) return <IndexFrame {...productFrame(products)}><ProductIndexContent {...products} /></IndexFrame>;
   return <IndexFrame label="할 일 표시줄" search={products.search} top={<div className="task-list-top">
-    {missed !== null && <p className="task-list-checking" role="status">보던 할 일은 처리됐거나 없어졌어요</p>}
+    {outcome?.phase.kind === "list" && <p className="task-list-checking" role="status">{outcome.phase.text}</p>}
+    {!outcome && missed !== null && <p className="task-list-checking" role="status">보던 할 일은 처리됐거나 없어졌어요</p>}
     {missed !== null && (homeFilter === "today_dispatch" || productId === null && taskKey === null) && <ReturnCheck />}
     {checking && (any || query) && <p className="task-list-checking" role="status">확인한 할 일부터 보여 드려요. 나머지는 확인하고 있어요</p>}
     {data && summary && unrelated !== 0 && !blankPage && <Button kind="row" className="task-unrelated" aria-current={unrelatedSelected || undefined} onClick={selectUnrelated}>
@@ -171,7 +185,7 @@ function Row({ row, now, selected, onOpen }: { row: TaskRow; now: number; select
   const href = opens.in === "away" ? workHref(opens.path, params, null) : opens.in === "task" ? workHref("/", params, null, { taskKey: opens.key })
     : workHref("/", params, opens.in === "product" ? opens.productId : null, { row: rowKey(row), batchId: opens.in === "batch" ? opens.batchId : undefined });
   const open = () => { onOpen(); if (opens.in === "batch") unfold(); };
-  return <Link className={controlClass("row", "task-row")} data-kind={row.kind} href={href} scroll={false} aria-current={selected || undefined} onClick={opens.in === "away" ? undefined : open}>
+  return <Link className={controlClass("row", "task-row")} data-kind={row.kind} data-claim-list-key={rowKey(row)} href={href} scroll={false} aria-current={selected || undefined} onClick={opens.in === "away" ? undefined : open}>
     <span className="task-row-text"><strong>{name}{extra && <span> {extra}</span>}</strong>
       {note && <span className="task-note" data-shape={note.shape} data-urgent={row.urgent || undefined}>{note.text}</span>}</span>
     {selected && <MenuIcon name="check" />}

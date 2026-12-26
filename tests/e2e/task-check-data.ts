@@ -72,4 +72,4 @@ export const claimCheckExchange = task("claim-check-exchange", { ...cancel, urge
 /** 계약의 Claim 가운데 상세가 읽는 값. rawState는 클레임 줄의 상태라 주문의 상태와 이름표가 다르다. */
 export const claimRead = { rawState: "DELIVERING", observedAt: kst(24, "12:10"), orderItemId: "order-7", reason: "", collectionTracking: null };
 /** 계약의 OrderItem 가운데 상세가 읽는 값과, 읽으면 안 되는 받는 사람. */
-export const orderRead = (rawState: string, patch: object = {}) => ({ id: "order-7", rawState, stateRecognized: true, lastCheckedAt: kst(24, "13:50"), recipient: { name: "합성 받는이", phone: "010-0000-0000", address1: "합성 주소", notCollected: false }, ...patch });
+export const orderRead = (rawState: string, patch: object = {}) => ({ id: "order-7", rawState, stateRecognized: true, lastCheckedAt: kst(24, "13:50"), recipient: { name: "합성 받는이", phone: "010-0000-0000", address1: "합성 주소", notCollected: false, masked: false }, ...patch });
