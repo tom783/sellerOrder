@@ -3855,7 +3855,7 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 | --- | --- |
 | 이름을 남기기 전에 만든 연결이라 확인했는지 모름 | `names[].confirmed` |
 | 연결이 없거나, 연결은 있는데 이름 기록이 없음 | `confirmedNames` |
-| 까닭을 모름 | `connectionCheck` |
+| 까닭을 모르거나 지금 값을 읽지 못함. 빈 글로 채우지 않는다 | `connectionCheck` |
 | 이름을 모름. 화면은 줄을 숨김 | `connections[]`의 `productName`, `optionName` |
 | 확인받을 것이 없음 | `impactToken` |
 

@@ -181,6 +181,7 @@ describe("연결 확인과 거래처 상품", () => {
     reject("HomeTask", [["바뀌었는데 바뀐 것이 없음", reason({ reason: "renamed" })], ...(["renamed", "first_seen", null]).map<Example>(value => [`앞 이름을 모르는데 옵션이 없음 ${value}`, reason({ reason: value, productName: { before: null, now: "나" } })]), ["멈췄는데 바뀐 것", reason({ reason: "sales_stopped", productName: { before: "가", now: "나" } })], ["앞 값 자리가 없음", reason({ reason: "renamed", productName: { now: "나" } })],
       ["지금 값을 모름", reason({ reason: "renamed", productName: { before: "가", now: null } })], ["다른 할 일", set(changed, { connectionCheck: null })]]);
     expect(schemas.HomeTaskTextChange.properties.before.description).toContain("마지막으로 연결을 맞다고 확인한 때의 값");
+    expect(schemas.HomeTaskTextChange.properties.now.description, "읽지 못한 값을 빈 글로 주지 않는다").toContain("빈 글이 아니라 connectionCheck나 changes를 null로 준다");
   });
   it("연결된 내 상품이 삭제되면 상품 없는 줄로 준다", () => {
     accept("HomeTask", [["삭제됨", removed], ["이름을 모름", set(removed, { connectionCheck: { reason: "product_removed", previousProduct: null } })], ["까닭을 모름", set(removed, { connectionCheck: { reason: null } })]]);

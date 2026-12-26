@@ -1341,7 +1341,7 @@ export interface components {
             confirmedNames: components["schemas"]["MappingLineConfirmedNames"] | null;
             /** @description 줄의 지금 연결. 빈 배열은 연결이 없는 것이고 보통은 하나다. 옵션 이름이 바뀌어 서로 다른 연결이던 판매가 한 줄에 모이면 둘 이상일 수 있다. 그때는 다른 상품에 연결로 하나로 맞춘다. */
             connections: components["schemas"]["MappingLineConnection"][];
-            /** @description 다시 확인할 까닭과 바뀐 것. 홈의 HomeTaskDetail.connectionCheck와 같은 값이고 같은 규칙이다. 재확인필요가 있을 때만 주고, null은 까닭을 모르는 것이다. */
+            /** @description 다시 확인할 까닭과 바뀐 것. 홈의 HomeTaskDetail.connectionCheck와 같은 값이고 같은 규칙이다. 재확인필요가 있을 때만 주고, null은 까닭을 모르거나 지금 값을 읽지 못한 것이다. */
             connectionCheck?: components["schemas"]["HomeTaskConnectionCheck"] | null;
             /** @description 연결을 확인하거나 연결하면 다음 발주에 들어갈 기다리는 주문 수. 홈의 HomeTaskDetail.waitingOrderCount와 같은 집합이다. 취소가 열린 주문, 반품·교환이 들어온 원 주문, 이미 보냈는지 묻는 주문은 뺀다. ListingConnectionRow.waitingOrderCount와는 세는 범위가 다르다. */
             joiningOrderCount: number;
@@ -1416,7 +1416,7 @@ export interface components {
         HomeTaskTextChange: {
             /** @description 앞 값. 판매자가 마지막으로 연결을 맞다고 확인한 때의 값이다(R395). 처음 연결한 것도 확인이다. 확인하지 않은 사이에 A에서 B, 다시 C로 바뀌었으면 A이고 바로 앞의 값 B를 주지 않는다. null은 앞 값을 모르는 것이고 화면은 화살표 없이 지금 값만 보인다. 전에 값이 없었던 것은 빈 문자열이다. */
             before: string | null;
-            /** @description 지금 값. 지금 값이 없으면 빈 문자열이다. */
+            /** @description 지금 값. 읽었는데 지금 값이 없으면 빈 문자열이다. 읽지 못했으면 빈 글이 아니라 connectionCheck나 changes를 null로 준다. 빈 글로 주면 화면이 옵션 없음으로 틀리게 보인다. */
             now: string;
         };
         /** @description "연결이 맞아요"를 누른 줄과 그때 보인 연결과 이름. */
