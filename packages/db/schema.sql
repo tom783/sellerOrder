@@ -8295,8 +8295,10 @@ CREATE TABLE public.read_snapshot_products (
     display_revenue jsonb,
     on_sale boolean,
     archived boolean,
+    dispatch_ready boolean,
     CONSTRAINT read_snapshot_products_archived_not_on_sale CHECK ((NOT (archived AND on_sale))),
     CONSTRAINT read_snapshot_products_display_revenue_check CHECK (public.so_read_revenue_valid(display_revenue)),
+    CONSTRAINT read_snapshot_products_ready_on_sale CHECK ((((dispatch_ready IS NULL) OR on_sale) IS TRUE)),
     CONSTRAINT read_snapshot_products_registered_position_check CHECK ((registered_position > 0)),
     CONSTRAINT read_snapshot_products_urgent_position_check CHECK ((urgent_position > 0)),
     CONSTRAINT read_snapshot_products_work_position_check CHECK ((work_position > 0)),
@@ -22703,4 +22705,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261227020100'),
     ('20261228010000'),
     ('20261228020000'),
-    ('20261228020100');
+    ('20261228020100'),
+    ('20261228040000');

@@ -37,7 +37,7 @@ export class HomeReader {
   readonly dashboard: DashboardReader;
   constructor(snapshots: ReadSnapshotRepository, dashboard: DashboardReader) { this.snapshots = snapshots; this.dashboard = dashboard; }
 
-  /** 할 일이 없는 판매 중 상품 수(DB.md §22.7). 하나라도 확인하지 못했으면 null이다. */
+  /** 판매 중이고 발주 준비가 된 상품 가운데 할 일이 없는 상품 수(DB.md §22.7). 하나라도 확인하지 못했으면 null이다. */
   private async automaticProductCount(context: TenantContext, selection: SnapshotSelection): Promise<number | null> {
     if (!countsRemaining(this.snapshots.sources)) return null;
     const { remaining } = (await documented<{ remaining: string | null }>(remainingSql, { seller: context.sellerId, snapshot: selection.root.id }).execute(context.tx)).rows[0]!;

@@ -191,6 +191,10 @@
     {
       "file": "20261228020100_home_followup_validate.sql",
       "sha256": "167ab25fc49dfdc554befd87962fbfb3a9895e0b4fc1a87c421dd6f7c716352a"
+    },
+    {
+      "file": "20261228040000_home_dispatch_ready.sql",
+      "sha256": "9f383bd3924956b6dfcb04eba5f4122ff60892c79d53f673b6260619b24b814f"
     }
   ],
   "schema": [

@@ -1,38 +1,20 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import type pg from "pg";
 import { id } from "./g11-fixture.ts";
-import { ALL, one, stage, type Placed, type Who } from "./dispatch-calendar-fixture.ts";
+import { ALL, one, stage, type Placed } from "./dispatch-calendar-fixture.ts";
+import { bound, shelf, written as document, type Goods } from "./schedule-count-fixture.ts";
 
 // T277-255 "발주 준비 안 됨"과 "발주 시각이 없어 기다리는 주문"을 상품마다 한 번만 세는지(DB.md §22.6·§27.14, R373·R429). 격리 PG17 전용.
 // 식은 문서에서 읽어 그대로 돌린다. 기대값은 모두 여기에 적고 식이나 대역에서 가져오지 않는다.
 const t = await stage("schedulecount"), { db, app, a, b, same, insert, flush } = t;
-const contract = await readFile(new URL("../../../docs/contracts/DB.md", import.meta.url), "utf8");
-const parts = contract.split("<!-- sql:preparation -->\n```sql\n"); assert.equal(parts.length, 2);
-const written = parts[1]!.split("\n```")[0]!;
+const written = document("preparation");
 type Verdict = { missing: boolean; elsewhere: boolean; counted: boolean };
 async function judge(options: string[], waiting: string[], source = written, c: pg.Client = db, seller = a.seller) {
-  const values: Record<string, unknown> = { seller, on_sale_options: options, waiting_items: waiting }, used: string[] = [];
-  const { rows } = await c.query(source.replace(/(?<!:):([a-z_]+)/g, (_, key: string) => { assert(key in values, key); if (!used.includes(key)) used.push(key); return `$${used.indexOf(key) + 1}`; }), used.map(k => values[k]));
+  const { rows } = await c.query(bound(source, { seller, on_sale_options: options, waiting_items: waiting }));
   // 시험의 상품은 구성 SKU가 없다. 여기서는 발주 시각 칸만으로 한 건이 되는지 본다.
   return new Map(rows.map(r => [r.option_id as string, { missing: r.schedule_missing, elsewhere: r.schedule_counted_elsewhere, counted: !r.excluded && r.schedule_missing && !r.schedule_counted_elsewhere } as Verdict]));
 }
-/** 서버의 대역: 열린 할 일마다 지금의 대상 주문을 구해 합친다. 조건은 dispatch-calendar-ref.sql의 so_missing_dispatch_items 하나로 정한다. */
-const waitingItems = async (c: pg.Client = db) => (await c.query("SELECT DISTINCT i.order_item_id FROM exceptions e CROSS JOIN LATERAL so_missing_dispatch_items(e.cause_id,clock_timestamp()) i WHERE e.seller_id=so_seller_id() AND e.kind='dispatch_time_missing' AND e.state NOT IN ('해결됨','자동해소됨')")).rows.map(r => r.order_item_id as string);
-const seller = { seller_id: a.seller! }, OFF: [string, number, boolean] = ["17:00", ALL, false], ON: [string, number] = ["16:00", ALL];
-type Goods = { product: string; option: string };
-/** 공급처. on은 켜진 16:00, off는 정했다가 모두 끔, never는 정한 적 없음. */
-async function vendor(state: "on" | "off" | "never", who: Who = a) { const s = await t.supplier(db, "supplier", who); if (state !== "never") await t.hours(db, { supplier_id: s }, [state === "on" ? ON : ["16:00", ALL, false]], who); return s; }
-/** 상품. off는 따로 정한 시각을 모두 끔, on은 따로 정한 시각이 켜짐, same은 공급처와 같게. */
-async function goods(s: string, own: "off" | "on" | "same", who: Who = a): Promise<Goods> {
-  const g = await t.option(db, s, who); if (own !== "same") { const h = await t.hours(db, { product_id: g.product }, [own === "off" ? OFF : ["15:00", ALL]], who); await db.query("UPDATE products SET default_schedule_id=$1 WHERE id=$2", [h, g.product]); } return g;
-}
-const task = async (s: string, items: Placed[], who: Who = a) => { const e = await insert(db, "exceptions", { seller_id: who.seller, kind: "dispatch_time_missing", cause_domain: "supplier", cause_id: s, category: "발주", immediate_action: false, state: "열림" }); for (const i of items) await target(e, i, who); return e; };
-const target = (e: string, i: Placed, who: Who = a) => insert(db, "exception_targets", { seller_id: who.seller, exception_id: e, order_item_id: i.item });
-const order = (s: string, g: Goods, who: Who = a) => t.order(db, s, null, g.option, null, who);
-/** 정상 문장으로 만들기 긴 모습은 trigger를 끄고 결과만 넣는다. */
-async function forced(run: () => Promise<unknown>) { await flush(db); await db.query("RESET ROLE; SET LOCAL session_replication_role=replica"); await run(); await db.query("SET LOCAL session_replication_role=origin"); await t.as("app"); }
-const close = async (e: string) => { const at = await one(db, "SELECT clock_timestamp()::text"); await t.move(db, e, "EXC-04", `,resolved_at='${at}'`, { occurred_at: at }); };
+const { waitingItems, seller, OFF, ON, vendor, goods, task, target, order, forced, close } = shelf(t);
 
 try {
   await t.begin(db, a, "REPEATABLE READ");

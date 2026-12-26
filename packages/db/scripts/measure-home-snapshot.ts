@@ -11,7 +11,7 @@ import { fixture } from "./supplier-template-test.ts";
 // T277-140 홈 snapshot 저장 시간(DB.md §24.7). 격리 PG17 전용이며 db:verify에는 넣지 않는다.
 // 실행: node scripts/measure-home-snapshot.ts [마지막 migration 파일 이름의 앞부분]
 // MEASURE_ONLY=batch이면 발주 할 일(차수 MEASURE_BATCHES개, 기본 1000)의 저장 시간과 그 자료에서의 나머지 N만 잰다.
-// MEASURE_ONLY=remaining이면 저장 시간은 재지 않고 나머지 N개의 식(DB.md §22.7)만 잰다. 전달 경로 열이 있는 판에서만 된다.
+// MEASURE_ONLY=remaining이면 저장 시간은 재지 않고 나머지 N개의 식(DB.md §22.7)만 잰다. 준비됨을 고정하는 열(20261228040000)이 있는 판에서만 된다.
 // MEASURE_ONLY=facts이면 새 홈 조회 값(DB.md §30)을 채운 할 일과 빠진 주문의 저장 시간을 재고, 규칙을 하나씩 뺀 시간과 견준다.
 // MEASURE_RUNS는 종류마다 재는 횟수다(기본 3). 앞뒤를 번갈아 여러 번 부를 때 줄인다.
 // 앞뒤 비교는 같은 자료에서 마지막 migration만 바꿔 두 번 실행한다.
@@ -25,6 +25,8 @@ try {
   const files = (await readdir("migrations")).filter(x => x.endsWith(".sql") && x.slice(0, through.length) <= through).sort();
   for (const file of files) await copyFile(`migrations/${file}`, join(directory, file));
   await e.migrate(directory);
+  // 준비됨을 고정하는 열(T277-301)이 있는 판에서만 넣는다. 비우면 나머지 N이 모름이 되어 세는 시간을 재지 못한다.
+  const readiness = files.some(x => x.startsWith("20261228040000"));
   const db = await e.client(), app = await e.client("sellerorder_app");
   await db.query("BEGIN"); const a = await fixture(db); await db.query("COMMIT");
   // 자료는 trigger 없이 한 번에 넣는다. 재는 것은 snapshot 저장뿐이다.
@@ -79,7 +81,7 @@ try {
     const token = await insert(client, "read_snapshot_tokens", { ...s, snapshot_id: source, kind: "listing_connection_rows" });
     const snapshot = await insert(client, "read_snapshots", { ...root, kind: "home", request_fingerprint_salt: randomBytes(32), connection_token_id: token, ...(blocked ? { excluded_order_count: blocked.length } : {}) });
     const chosen = facts.slice(0, count), owned = products.slice(0, Math.ceil(count / 2));
-    await step("상품", () => many(client, "read_snapshot_products", owned.map((p, n) => ({ ...s, snapshot_id: snapshot, product_id: p, product_name: "상품", normalized_name: "상품", registered_position: n + 1, urgent_position: n + 1, work_position: n + 1, on_sale: true }))));
+    await step("상품", () => many(client, "read_snapshot_products", owned.map((p, n) => ({ ...s, snapshot_id: snapshot, product_id: p, product_name: "상품", normalized_name: "상품", registered_position: n + 1, urgent_position: n + 1, work_position: n + 1, on_sale: true, ...(readiness ? { dispatch_ready: true } : {}) }))));
     await step("할 일", () => many(client, "read_snapshot_tasks", make ? chosen.map((x, n) => ({ ...s, snapshot_id: snapshot, position: n + 1, ...make(x, n) })) : []));
     if (sending.length > 0) await step("발주 할 일", () => many(client, "read_snapshot_tasks", sending.map((row, n) => ({ ...s, snapshot_id: snapshot, position: count + n + 1, ...row }))));
     await step("차수", () => client.query("INSERT INTO read_snapshot_dispatches(seller_id,snapshot_id,batch_id,scheduled_at,batch_state,sent) SELECT seller_id,$1,id,scheduled_at,state,false FROM purchase_orders WHERE id=ANY($2)", [snapshot, [...new Set(chosen.map(x => x.batch))]]));

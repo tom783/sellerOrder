@@ -5085,6 +5085,7 @@ CHECK (channel <> 'web_push' OR (client_event_id = notification_id
 | 판매 중 판정식의 자리 | 이 문서의 SQL을 서버가 쓴다 | DB 함수로 두는 안: 판매처 상태값을 하나 확인할 때마다 migration이 필요하다 |
 | 연결 안 된 판매의 이름 | 할 일 행에 원문을 고정한다. 값은 DB가 채운다 | SCR-05 snapshot에서 읽는 안: 재확인만 남은 줄이 그 목록에 없고, 두 snapshot의 수명이 따로다 |
 | 보관 여부 | 상품 행에 `archived`를 고정한다. 값은 DB가 `products.retired_at`에서 채운다 | `on_sale=false`로 대신하는 안: 판매중지와 구분되지 않는다. 서버가 넣는 안: 옛 서버가 만든 행이 비고, 틀린 값을 막는 검사가 따로 필요하다 |
+| 발주 준비가 됐는지(T277-301) | 상품 행에 `dispatch_ready`를 고정한다 | 읽을 때 다시 계산하는 안: 판매 중과 같은 까닭으로 버렸다. 쪽을 넘기는 사이 시각이나 SKU를 고치면 N이 바뀐다. 할 일로 가르는 안: 주문이 기다리지 않는 상품은 어느 할 일에도 없을 수 있어(§27.14의 S) 고정된 할 일만으로는 가를 수 없다. `on_sale=false`로 대신하는 안: 준비 M/N의 N과 달라지고 판매 중이 아닌 것과 구분되지 않는다 |
 | 나머지 N개 | 저장하지 않고 고정된 행으로 센다 | 저장하는 안: 같은 snapshot에서 항상 같은 값이 나와 저장할 이유가 없다 |
 
 ### 22.2 새 열
@@ -5092,6 +5093,7 @@ CHECK (channel <> 'web_push' OR (client_event_id = notification_id
 | 표.열 | 뜻 | 채우는 쪽 |
 | --- | --- | --- |
 | `read_snapshot_products.on_sale boolean NULL` | 판매 중 여부. **NULL은 모름**이다(옛 서버가 만든 행, 매출용 `sales` snapshot) | 서버. 홈 snapshot은 넣은 모든 상품에 true나 false를 넣는다. 보관한 상품은 false다. true면 23514로 거부한다 |
+| `read_snapshot_products.dispatch_ready boolean NULL`(T277-301) | 발주 준비가 됐는지. §22.6의 M에 드는 상품이면 true, 판매 중인데 빠진 칸이 있으면 false다. **NULL은 모름**이고 거짓과 섞지 않는다: 이 열을 모르는 서버가 만든 행, 구하지 않은 snapshot | 서버. `on_sale`이 true인 상품에만 넣고 나머지(판매 중 아님, 판매 중 모름, 매출용 `sales` snapshot)는 비운다. 판매 중이 아닌 행에 넣으면 23514다(`read_snapshot_products_ready_on_sale`). 값이 맞는지는 DB가 검사하지 않는다 |
 | `read_snapshot_products.archived boolean NULL` | 보관한 상품인지. 화면이 줄에 "보관한 상품"을 표시할 때 쓴다. **NULL은 모름**이고 이 판 전에 만든 행뿐이다 | DB. 서버가 넣지 않으며 넣어도 DB 값으로 바뀐다 |
 | `read_snapshot_tasks.derived_on_read boolean NOT NULL DEFAULT false` | 예외·판매 줄 없이 읽기에서 판정한 할 일 | 서버. 근거 배열이 모두 비었을 때만 true, 하나라도 있으면 false |
 | `read_snapshot_tasks.listing_source_id`, `listing_external_product_id`, `listing_product_name` | `mapping_group`의 판매처, 판매처 상품 ID, 상품명 원문 | DB. 서버가 넣지 않는다 |
@@ -5338,14 +5340,34 @@ LEFT JOIN supplier_dispatch_sources d ON d.seller_id = :seller AND d.supplier_id
 - **발주 시각 칸:** `schedule_missing`은 §27.3의 식과 같다. 켜진 줄만 보고 쉬는 날은 보지 않는다. 시험이 이 SQL을 문서에서 읽어 그대로 돌리고, 두 식이 같은지도 견준다.
 - **발주 준비 안 됨 한 건:** 판매 중 상품에 `excluded=false`이고 빠진 칸이 하나라도 있는 옵션이 있을 때다. 발주 시각 칸은 `schedule_missing`이면서 `schedule_counted_elsewhere`가 아닐 때만 빠진 것으로 센다(R315·R373 답). "발주 시각이 없어 기다리는 주문"(§27.14)과 한 까닭을 두 번 세지 않기 위해서다. 규칙과 경우마다의 결과는 §27.14의 표다. 시각이 빠지지 않은 옵션에서는 이 열을 읽지 않는다. 다른 칸도 빠졌으면 그대로 한 건이고, 그 할 일이 닫혔는데 시각이 여전히 없으면 다시 센다. 옵션이 여럿이어도 상품 하나가 한 건이다.
 - **매칭 필요가 가리키는 옵션:** 판매 줄이 있는 주문은 그 줄의 활성 규칙이 가리키는 옵션이다. 재확인할 줄도 활성 규칙이 남아 있으면 그 옵션을 뺀다. 연결을 해제한 주문은 어느 옵션인지 모르므로 아무 옵션도 빼지 않는다(TRN-MAP-07). 주문에 남은 옛 `sale_option_id`는 보지 않는다. 판매 줄이 없는 직접 주문만 주문의 `sale_option_id`를 쓴다.
-- **준비된 상품 수 M(DB-INVARIANT-10):** 판매 중 상품 가운데 네 칸이 빠진 판매 중 옵션이 하나도 없는 상품이다. 여기서는 `excluded`와 `schedule_counted_elsewhere`를 보지 않는다. 네 칸의 `missing`만 본다. 다른 할 일로 센 옵션도 준비된 것은 아니다.
+- **준비된 상품 수 M(DB-INVARIANT-10):** 판매 중 상품 가운데 네 칸이 빠진 판매 중 옵션이 하나도 없는 상품이다. 여기서는 `excluded`와 `schedule_counted_elsewhere`를 보지 않는다. 네 칸의 `missing`만 본다. 다른 할 일로 센 옵션도 준비된 것은 아니다. 상품으로 모으는 식은 아래에 있다.
 - 공급처 품목명은 그 공급처의 현재 양식에서 필수 칸일 때만 본다. 양식이 없거나 필수가 아니면 빠진 것이 아니다.
 - 세트의 구성 SKU 공급처가 서로 다르면 공급처가 빠진 것으로 본다. 서로 같으면 옵션의 공급처와 달라도 빠진 것이 아니다. SKU의 공급처가 NULL이면 견주지 않는다. 양식을 저장하는 함수와 같은 기준이다(§16.2).
 - 대체 공급처나 옛 공급처의 품목명 할 일이 열려 있어도 옵션을 "발주 준비 안 됨"에서 빼지 않는다. 그 이름을 적어도 지금 공급처의 이름은 여전히 비어 있기 때문이다.
 - 사업자명은 세지 않는다(§20.5).
 - SCR-01은 공급 상품 연결 해제가 열린 옵션도 뺀다. 그 원인을 담을 표가 아직 없어 위 SQL에는 없다. §19.7 저장 migration(작업 미배정)이 `counted_elsewhere`에 한 갈래를 더한다.
 
+**상품으로 모으기(M과 `dispatch_ready`).** 판매 중인 상품마다 한 줄이다. `dispatch_ready`가 true인 줄의 수가 M이고, 같은 값을 상품 행에 고정한다(§22.2). `:preparation` 자리에는 위의 식을 글자 그대로 넣는다. 네 칸의 뜻을 두 곳에 적지 않기 위해서다.
+
+<!-- sql:ready-products -->
+```sql
+SELECT n.product_id,
+       bool_and(NOT (n.sku_missing OR n.supplier_missing OR n.schedule_missing OR n.supplier_item_name_missing)) AS dispatch_ready
+FROM (
+:preparation
+) n
+GROUP BY n.product_id
+```
+
+- 옵션 **모두**가 네 칸을 갖춰야 true다. 하나라도 빠지면 false다. 판매 중이 아닌 옵션은 `:on_sale_options`에 없으므로 빠진 칸이 있어도 상관없다.
+- 네 칸의 `missing`은 NULL이 되지 않으므로 이 식의 값도 true나 false다.
+- `:waiting_items`는 `schedule_counted_elsewhere`에만 쓰이므로 무엇을 넣어도 값이 같다. 기다리는 주문을 구하지 않은 서버는 빈 배열을 넣는다. "발주 준비 안 됨"도 만드는 서버(T277-291)는 위의 식을 이미 돌리므로, 한 번 더 돌리지 않고 그 줄을 같은 규칙으로 모아도 된다.
+- `:on_sale_options`는 같은 transaction에서 §22.5가 판매 중이라고 낸 옵션이다. 판매 중인 상품에는 판매 중인 옵션이 하나 이상 있으므로 줄이 빠지지 않는다. 줄이 없는 상품이 있으면 false로 채우지 않고 NULL로 둔다.
+
 ### 22.7 나머지 N개
+
+**판매 중이고 발주 준비가 된 상품 가운데 할 일이 하나도 없는 상품의 수다**(R437 답, T277-301). 준비됨은 §22.6의 M과 같다. 준비되지 않은 상품은 "발주 준비 안 됨"으로 세지 않을 때도 뺀다. 주문이 와도 나가지 않는 상품을 정상이라고 말하지 않기 위해서다. 할 일이 0건일 때 보이는 정상 상품 수도 이 값이고, 그때는 M과 같다.
+
 
 <!-- sql:remaining -->
 ```sql
@@ -5354,7 +5376,8 @@ SELECT CASE WHEN
      FROM read_snapshot_coverage c
      WHERE c.seller_id = :seller AND c.snapshot_id = :snapshot AND c.dataset IN ('products', 'tasks', 'dispatches'))
     AND NOT EXISTS (SELECT 1 FROM read_snapshot_products p
-                    WHERE p.seller_id = :seller AND p.snapshot_id = :snapshot AND p.on_sale IS NULL)
+                    WHERE p.seller_id = :seller AND p.snapshot_id = :snapshot
+                      AND (p.on_sale IS NULL OR p.on_sale AND p.dispatch_ready IS NULL))
     AND NOT EXISTS (SELECT 1 FROM read_snapshot_dispatches d
                     WHERE d.seller_id = :seller AND d.snapshot_id = :snapshot AND (NOT d.sent OR d.batch_state = '전달실패') AND d.batch_state <> '취소됨'
                       AND d.scheduled_at < (SELECT s.work_to FROM read_snapshots s WHERE s.seller_id = :seller AND s.id = :snapshot)
@@ -5363,7 +5386,7 @@ SELECT CASE WHEN
                                   WHERE i.seller_id = :seller AND i.snapshot_id = :snapshot AND i.batch_id = d.batch_id))
   THEN (SELECT count(*) FROM (
           SELECT p.product_id FROM read_snapshot_products p
-          WHERE p.seller_id = :seller AND p.snapshot_id = :snapshot AND p.on_sale
+          WHERE p.seller_id = :seller AND p.snapshot_id = :snapshot AND p.on_sale AND p.dispatch_ready
           EXCEPT
           SELECT b.product_id FROM read_snapshot_tasks t
           CROSS JOIN LATERAL unnest(t.product_ids) AS b(product_id)
@@ -5373,6 +5396,8 @@ SELECT CASE WHEN
 
 - 보관한 상품은 `on_sale=false`라 세지 않고 N을 NULL로 만들지도 않는다. 그 상품에 할 일이 있어도 N은 그대로다.
 - 상품은 snapshot마다 한 줄이라 `EXCEPT`가 상품 수를 바꾸지 않는다. 방금 만든 snapshot은 통계가 없어 anti join은 계획에 따라 느려질 수 있다(§22.10).
+- **준비되지 않은 상품은 할 일이 없어도 뺀다.** 할 일만으로는 가를 수 없는 상품이 있다. 공급처에 시각을 정한 적이 없고 "공급처와 같게"인 다른 상품 R의 주문만 기다릴 때의 S(§27.14), 공급처의 시각을 모두 껐고 자기 주문은 기다리지 않는 Q다. 둘 다 한 번만 세느라 "발주 준비 안 됨"에서 빠졌고 기다리는 주문의 할 일에도 없다.
+- **`dispatch_ready`가 NULL이면 모름이다.** 판매 중인 상품에 NULL이 한 줄이라도 있으면 N은 NULL이다. 그 상품에 할 일이 있어도 같다. 준비된 것이나 준비되지 않은 것으로 보지 않는다. 판매 중이 아닌 상품의 NULL은 N을 막지 않는다. 열이 생기기 전에 만든 snapshot은 판매 중 상품이 있으면 NULL이 된다. 새로 만든 snapshot부터 숫자가 나온다.
 - 할 일 하나가 여러 상품에 걸치면 그 상품을 모두 뺀다. 상품과 무관한 할 일은 빼지 않는다.
 - **보낼 발주에 든 상품도 뺀다(DEC-046).** 발주서 할 일의 `product_ids`로만 뺀다. 차수에 저장된 상품주문(`read_snapshot_dispatch_items`)의 상품으로는 빼지 않는다. 거기에는 오늘 전달된 뒤 끝난 줄도 들어 있어, 다시 보낼 것이 없는 상품까지 N에서 빠지기 때문이다. 읽기에서 판정한 발주는 DB가 남은 발주 줄의 상품을 `product_ids`에 모두 넣게 한다(§24.6). **예외가 근거인 발주 할 일은 DB가 이것을 검사하지 않으므로** 걸린 상품을 모두 넣는 것은 서버가 지킨다. 두 경우 모두 다시 보내지 않을 줄의 상품을 더 넣어도 DB는 막지 않는다. 할 일이 아닌 저절로 나갈 발주(자동 공급처)와 자체 출고 차수는 빼지 않는다. 자체 출고 상품은 "직접 출고 · 송장 입력 필요" 할 일로 빠진다.
 - **안 보낸 차수**는 `sent=false`이거나 `전달실패`인 차수다. 전달됨 → 무응답 → 다시 보내기 → 전달실패인 차수는 앞선 `delivered_at`이 남아 `sent=true`로 저장되지만 다시 보낼 것이므로 안 보낸 차수로 본다. 취소한 차수는 뺀다.
@@ -5381,7 +5406,7 @@ SELECT CASE WHEN
 - 경로를 모르는 `전달실패` 차수의 줄이 전달된 뒤 모두 끝났으면 다시 보낼 것이 없는데도 NULL이다. 오늘 전달된 차수의 끝난 줄만 저장돼 있어도 주문이 든 것으로 보기 때문이다. 모르는 쪽으로 두는 것이라 정상으로 보이지는 않는다. `remaining`이 생겼으므로 위 식의 마지막 `EXISTS`에 `i.remaining IS DISTINCT FROM false`를 더하면 정확해진다. 이 판은 식을 바꾸지 않았다.
 - **서버가 §23.1의 조건으로 남은 발주 줄을 읽기 전에는 N을 내보내지 않는다.** 지금 서버의 `dispatches` 상태는 주문 수집 여부로만 정해진다. 되살린 주문이나 확정 전 배정 없는 줄이 빠져도 `complete`이고, 그렇게 상품주문이 0건 저장된 경로 모름 차수가 있으면 N이 NULL이 아니라 숫자로 나온다(T277-132).
 - 전달 경로 열이 생기기 전의 snapshot도 안 보낸 차수에 주문이 있으면 이 규칙으로 NULL이 된다.
-- 상품, 할 일, 차수 가운데 하나라도 다 확인하지 못했거나 판매 중을 모르는 행이 하나라도 있으면 NULL이다. 확인된 0은 0이다.
+- 상품, 할 일, 차수 가운데 하나라도 다 확인하지 못했거나, 판매 중을 모르는 행이나 판매 중인데 준비됐는지 모르는 행이 하나라도 있으면 NULL이다. 확인된 0은 0이다.
 - 재고 네 종류를 열기 전(T277-126, §22.4)에는 할 일을 다 센 것이 아니다. 그때까지 서버가 이 값을 쓰지 않고 null로 돌려준다.
 
 ### 22.8 만료·정리와 권한

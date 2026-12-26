@@ -216,6 +216,10 @@
     [
       "node",
       "scripts/verify-schedule-count.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-ready-count.ts"
     ]
   ],
   "d": [
