@@ -17,15 +17,13 @@ const web = await startSmokeWeb();
 try {
   const shards = Number(process.env.PLAYWRIGHT_SHARDS ?? "2");
   if (!Number.isInteger(shards) || shards < 1 || shards > 3) throw new Error("브라우저 샤드는 1~3개만 허용합니다.");
-  const shard = Number(process.env.PLAYWRIGHT_BENCHMARK_SHARD ?? "0");
-  const indices = Array.from({ length: shards }, (_, index) => index + 1).filter(index => shard === 0 || shard === index);
-  const reports = indices.map(index => resolve(`.e2e-output/shard-${index}.json`));
-  const outcomes = await Promise.all(reports.map((report, index) => command(["exec", "playwright", "test", "--project", "chromium", `--shard=${indices[index]}/${shards}`], {
-    ...process.env, SELLERORDER_SMOKE_URL: web.url, SELLERORDER_SMOKE_SHARD: String(indices[index]), PLAYWRIGHT_JSON_OUTPUT_FILE: report,
+  const reports = Array.from({ length: shards }, (_, index) => resolve(`.e2e-output/shard-${index + 1}.json`));
+  const outcomes = await Promise.all(reports.map((report, index) => command(["exec", "playwright", "test", "--project", "chromium", `--shard=${index + 1}/${shards}`], {
+    ...process.env, SELLERORDER_SMOKE_URL: web.url, SELLERORDER_SMOKE_SHARD: String(index + 1), PLAYWRIGHT_JSON_OUTPUT_FILE: report,
   })));
   const documents = await Promise.all(reports.map(async report => JSON.parse(await readFile(report, "utf8"))));
   for (const [index, document] of documents.entries()) {
-    console.log(`묶음 ${indices[index]}/${shards}: ${(document.stats.duration / 1000).toFixed(1)}초`);
+    process.stdout.write(`Chromium 묶음 ${index + 1}/${shards}: ${(document.stats.duration / 1000).toFixed(1)}초\n`);
   }
   const stats = { startTime: documents[0].stats.startTime, duration: Math.max(...documents.map(document => document.stats.duration)), expected: 0, unexpected: 0, flaky: 0, skipped: 0 };
   for (const document of documents) for (const key of ["expected", "unexpected", "flaky", "skipped"] as const) stats[key] += document.stats[key] ?? 0;

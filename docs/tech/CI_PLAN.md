@@ -1,6 +1,6 @@
 # sellerOrder CI·배포 계획 (P2 초안)
 
-> 판: **CI-PLAN-draft-10** · 작성: DevOps · **T277-69**(5절 preflight 실행 신원 상태 구분; draft-9는 T277-66, draft-8은 T277-62, draft-7은 T277-50, draft-6까지는 T277-30) · 보완: **T277-80**(웹 API 생성 타입 재현 검사)·**T277-240**(DB 시험 세 잡)·**T277-294**(통합 시험 여섯 잡, 3-0절, 2026-12-25 KST)·**T277-258**(e2e-smoke의 apt 설치 제거, 3-1-1절)·**T277-280**(재시도 마감, 3절)·**T277-282**(저장소 받기 멈춤, 3절)·**T277-288**(e2e 묶음의 전체 제한, 3-1-2절) · 확인일: **2026-12-17 KST**
+> 판: **CI-PLAN-draft-10** · 작성: DevOps · **T277-69**(5절 preflight 실행 신원 상태 구분; draft-9는 T277-66, draft-8은 T277-62, draft-7은 T277-50, draft-6까지는 T277-30) · 보완: **T277-80**(웹 API 생성 타입 재현 검사)·**T277-240**(DB 시험 세 잡)·**T277-294**(통합 시험 여섯 잡, 3-0절, 2026-12-25 KST)·**T277-258**(e2e-smoke의 apt 설치 제거, 3-1-1절)·**T277-280**(재시도 마감, 3절)·**T277-282**(저장소 받기 멈춤, 3절)·**T277-288**(e2e 묶음의 전체 제한, 3-1-2절) · **T277-290**(e2e 세 묶음, 3-1-3절) · 확인일: **2026-12-17 KST**
 > 기준: [INFRA](../contracts/INFRA.md) **INFRA-draft-6**([PR #60](https://github.com/tom783/sellerOrder/pull/60), 파일 `9150815`, 병합 `c18a1d7`; main `890caca`까지 INFRA 변경 없음) · 개발 총괄 **R34**·DevOps **R36** 및 최종 보완판의 배포 전 조건 · [TECH_SPEC](TECH_SPEC.md) **0.2.1-p2**·[TECH_REVIEW](TECH_REVIEW.md) **1.1-p2**([PR #15](https://github.com/tom783/sellerOrder/pull/15), 병합 `f0efd94`)의 GCP 수렴과 이미지 하나/명령 둘·라우팅·확인 유예 계약. 배포 서비스·아키텍처는 현재 INFRA(draft-6)를 따른다.
 > DB 인계 근거: [T277-17 1차 DB 실행·중단·복구](https://github.com/tom783/sellerOrder/blob/796d163e719cd0e02a934992ab927fb2b08e787c/docs/db/T277-17-core-runbook.md)([PR #32](https://github.com/tom783/sellerOrder/pull/32), head `796d163e719cd0e02a934992ab927fb2b08e787c`·병합 `96e8b34a9a615547145bb57dd6f4653a192c5472`의 런북 내용 동일 확인). 후속판의 런북이 바뀌면 다시 대조한다. 운영 실행 승인은 아니다.
 > draft-7 DB·신뢰 입력 근거: main `7088796`(migration 9개)의 [T277-17 런북](../db/T277-17-core-runbook.md)·[T277-34 G11 런북](../db/T277-34-auth-runbook.md)·[T277-34 R59 런북](../db/T277-34-r59-runbook.md)·[T277-35 인계](../db/T277-35-public-selection-handoff.md)·[T277-36 인계](../db/T277-36-supply-cost-handoff.md), 그리고 [PR #45](https://github.com/tom783/sellerOrder/pull/45)(T277-37, 확인 head `388259c`, **미병합**)의 `PUBLIC_ORIGIN`·`CONSENT_MANIFEST_DIGEST` 읽기·거부 방식. 4-2·4-3절에 합쳤다.
@@ -93,7 +93,7 @@ TECH_SPEC 5-3 결정 3·TECH_REVIEW X-5(개발 총괄 결정): **`apps/worker`�
 | `integration-server` / `integration-server-b` | 각각 독립된 PG 17.12 서비스 DB에 migration을 적용하고 모의 서버 통합 시험을 두 묶음(A / B)으로 실행. schema·types 검사는 앞 잡에서만 | 각각 10분 | 합성 데이터·모의 서버만 사용, 외부 서비스 실호출 없음(INFRA 8·11절) |
 | `contract` | Job 계약 스키마 호환(구버전 실행기 페이로드 수용), OpenAPI(`docs/contracts/openapi.yaml`) 검사, 웹 API 생성 타입 재현(`pnpm api:web-types:check`), `docs/planning` 원장 일관성 검사 | 4분 | `sync_spec.py`에 검사 전용 모드(쓰지 않고 차이만 실패)가 없으면 개발 총괄에 추가 요청 |
 | `build` | **linux/amd64** 서버 이미지 한 개 빌드(push 없음) → 같은 이미지로 `web`·`worker` 두 명령을 각각 기동해 health 확인 → Caddy 설정 `caddy validate`와 라우팅 시험(`/v1/runner/*`·`/v1/webhooks/*`는 worker, 나머지는 web, WSS 업그레이드 전달) · `apps/local` TypeScript 빌드(패키징 없음) | 10분 | x64 네이티브, 아래 아키텍처 결정 |
-| `e2e-smoke` | 웹 핵심 흐름 Playwright 스모크(Chromium만), 2샤드 | 10분 | 전체 E2E·브라우저 행렬은 main 야간/수동 |
+| `e2e-smoke` | 웹 핵심 흐름 Playwright 스모크(Chromium만), 세 묶음 | 10분 | 전체 E2E·브라우저 행렬은 main 야간/수동 |
 
 새 DB 제약 시험은 `packages/db/package.json`의 `db:verify`에 추가하고 `scripts/ci/db-verify-groups.json`의 A~D 가운데 한 곳에도 등록한다. migration 시험이 늘 자리는 B뿐이므로 제약 시험은 A·C·D에 먼저 넣고, B가 길어지면 B의 제약 시험을 다른 묶음으로 옮긴다. 새 서버 통합 시험 파일(`packages/server/test/**/*.integration.test.ts`)은 `scripts/ci/server-test-groups.json`의 A나 B에 등록한다. setup이 문서 전용 변경에서도 두 목록의 미등록·중복·없는 파일·잘못된 묶음 이름·빈 묶음을 막는다. 어느 잡이 어느 묶음을 어떤 조건에서 돌리는지는 `scripts/ci/test_integration_workflow.py`가 `ci.yml`과 대조한다.
 
@@ -199,7 +199,7 @@ DB 세 잡(T277-240)과 서버 한 잡을 DB 네 잡과 서버 두 잡으로 나
 
 - 보관 suite를 D로 옮긴 까닭: migration 검증과 함께 두면 둘만으로 준비 포함 약 255초(최대 266초)라 migration 시험이 늘 자리가 없다.
 - 묶음 안의 순서는 `db:verify`의 순서를 지킨다.
-- 이제 전체 시간은 `e2e-smoke`(나누기 전 195~315초)가 정할 때가 많을 것으로 보인다. 그 잡은 T277-290에서 따로 다룬다.
+- 당시 전체 시간은 `e2e-smoke`(195~315초)가 정할 때가 많았다. 이후 Chromium 세 묶음으로 바꾼 근거는 3-1-3절에 있다.
 - **다시 볼 신호:** 느린 러너에서 잡 하나가 270초를 넘으면 묶음을 옮기고, DB 네 잡이 모두 250초를 넘으면 잡을 더 나눈다.
 
 ### 3-1. e2e-smoke 보류와 실패 전환
@@ -220,7 +220,7 @@ DB 세 잡(T277-240)과 서버 한 잡을 DB 네 잡과 서버 두 잡으로 나
   2. `pnpm run ci:e2e-smoke`가 0이 아닌 코드로 끝난다.
   3. Playwright JSON 결과 `e2e-smoke-report.json`(저장소 루트, 워크플로가 `PLAYWRIGHT_JSON_OUTPUT_FILE`로 넘긴다)이 없거나 비었다.
   4. 결과의 `stats.expected + stats.unexpected + stats.flaky`(실행된 검사 수, skipped 제외)가 0이다.
-- **앱 쪽 계약:** `ci:e2e-smoke`는 Chromium 설치·앱 기동·2샤드 실행을 맡고(`PLAYWRIGHT_PROJECT`·`PLAYWRIGHT_SHARDS` 소비, [구축 기록](CI_T277_11.md)), 샤드 결과를 합친 JSON 하나를 위 경로에 쓴다(`json` 리포터 또는 `merge-reports --reporter json`).
+- **실행 명령 계약:** `ci:e2e-smoke`는 Chromium 설치와 모의 웹 서버 기동을 한 번씩 하고, `PLAYWRIGHT_SHARDS`(1~3, CI는 3, 기본값은 2)만큼 묶음을 병렬 실행한다. 명령은 샤드 결과를 합친 JSON 하나를 위 경로에 쓴다(`json` 리포터 또는 `merge-reports --reporter json`).
 - 문서·local 전용 PR(server=false)은 지금처럼 "실행 범위 밖"으로 끝난다. 보류/강제 표시는 그대로 남는다. 10분 잡 상한·870초 공유 마감은 바꾸지 않는다.
 - **누가 언제 확인하나:** 웹 첫 화면 PR(첫 Playwright 설정·`ci:e2e-smoke`가 들어오는 PR)의 검수 항목으로, 개발 총괄이 병합 전 그 head의 `e2e-smoke` 요약이 "강제 모드"이고 "실행된 브라우저 검사: N건"(N≥1)인지 확인하고 run 링크를 병합 기록에 남긴다.
 
@@ -235,12 +235,19 @@ DB 세 잡(T277-240)과 서버 한 잡을 DB 네 잡과 서버 두 잡으로 나
 
 #### 3-1-2. 묶음 하나의 전체 제한 — 380초 (T277-288, 2026-12-25)
 
-- **지금 값:** `playwright.config.ts`의 `globalTimeout`은 380초다. 두 묶음이 동시에 돌고 각각 이 제한을 갖는다. 시험 하나의 제한 30초, expect 8초, 재시도 0, worker 1은 그대로다.
+- **지금 값:** `playwright.config.ts`의 `globalTimeout`은 380초다. 각 묶음이 이 제한을 따로 갖는다. CI는 T277-290부터 세 묶음을 동시에 돌린다. 시험 하나의 제한 30초, expect 8초, 재시도 0, worker 1은 그대로다.
 - **왜:** 240초였을 때 실패한 시험 없이 제한에만 걸려 끊긴 실행이 두 건 나왔다([#316](https://github.com/tom783/sellerOrder/actions/runs/51768259143), [#298](https://github.com/tom783/sellerOrder/actions/runs/51769886469)). 못 돈 시험까지 돌았다면 가장 긴 묶음이 약 288초였다(어림).
-- **잰 값:** 2026-12-25에 끝까지 돈 47회에서 묶음 1은 118~230초, 묶음 2는 124~235초다. 같은 시험이라도 러너에 따라 main의 최근 실행(51770060065)의 0.79~1.31배가 걸렸다.
+- **두 묶음의 실측:** 2026-12-25에 끝까지 돈 47회에서 묶음 1은 118~230초, 묶음 2는 124~235초다. 같은 시험이라도 러너에 따라 main의 최근 실행(51770060065)의 0.79~1.31배가 걸렸다.
 - **아래쪽 근거:** #298과 #316이 모두 들어오면 긴 묶음이 보통 약 237초, 가장 느린 러너에서 약 310초다(어림). 380초는 여기에 70초가 남는다.
 - **위쪽 근거:** 저장소 받기가 한 번 멈추고(60초) Chromium 내려받기도 한 번 멈추면(90초) 시험 시작까지 약 197초다(보통 준비 최대 47초 포함). 197 + 380 + 마무리 7초 = 584초로 잡 한도 600초 안이다. 공유 870초에서도 `setup`이 한도 4분을 다 쓴 경우 433초가 남는다(러너 대기 제외). 두 받기가 모두 끝까지 멈춘 날은 잡 한도가 먼저 온다.
-- **다시 볼 신호:** 묶음 하나가 320초(제한의 약 85%)를 넘으면 제한을 더 올리지 말고 묶음을 나눈다.
+- **다시 볼 신호:** 묶음 하나가 320초(제한의 약 85%)를 넘으면 실행 로그의 묶음별 시간을 보고 잡 분리를 다시 검토한다. 380초 제한을 올리지 않는다.
+
+#### 3-1-3. 한 잡에서 Chromium 세 묶음 실행 (T277-290, 2026-12-26 KST)
+
+- [#367의 시도 1](https://github.com/tom783/sellerOrder/actions/runs/51933967938/attempts/1)과 [시도 2](https://github.com/tom783/sellerOrder/actions/runs/51933967938/attempts/2)는 같은 커밋에서 380초 제한에 닿았다. 각각 524건과 521건이 통과했고 16건과 19건은 실행되지 않았다. [#368의 이전 판](https://github.com/tom783/sellerOrder/actions/runs/51933922520/job/160569172718)도 522건이 통과하고 18건이 실행되지 않았다.
+- [같은 커밋으로 비교한 실행](https://github.com/tom783/sellerOrder/actions/runs/51936337063/attempts/1)에서 최대 묶음 시간은 기존 두 묶음 321.1초, 한 잡의 세 묶음 291.6초, 세 잡 분리 156.6초였다. 마지막 Chromium 잡까지 든 시간은 각 안에서 363초, 340초, 198초였다. 세 잡 분리는 잡 시간 합계 542초에 별도 결과 확인 잡이 필요하다.
+- 세 안의 전체 시험 ID 540개가 일치했다. 한 잡 세 묶음에서 #367의 두 타임아웃 시도와 공통인 521건은 시험별 시간 비율의 중앙값이 1.11배였다. 이처럼 시험이 느리게 돈 표본에서도 최대 묶음은 320초 아래였다. 러너의 CPU 모델과 부하는 배정마다 달라 표본의 비율로 모든 실행 시간을 보장할 수는 없다.
+- CI는 기존 `e2e-smoke` 잡에서 세 묶음을 돌려 웹 빌드와 서버 기동을 한 번씩만 한다. 각 묶음 시간을 로그에 쓰므로 320초 신호를 같은 기준으로 다시 확인할 수 있다. `ubuntu-24.04` 표준 러너, 필수 체크 이름, 10분 잡 한도와 공유 870초 마감은 유지한다. [PR #370의 비교와 검증 기록](https://github.com/tom783/sellerOrder/pull/370)을 참고한다.
 
 ### 3-2. 웹 API 생성 타입 재현 검사 (T277-80)
 
