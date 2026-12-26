@@ -18,13 +18,13 @@ try {
   async function walk(c: C, o: Order, k: string, n: string) { if (n === "확인") await b.collect(c, o.item, at, true); else if (n === "당김") await flush(c); else if (n === "ORD-18") await switchTo(c, o, "다음"); else if (n.startsWith("ORD")) await b.move(c, a, o.run, n, at); else await b.move(c, a, k, n, at); }
 
   /** TRN-ORD-18. 끝나지 않은 줄의 공급처는 이행과 같아야 하므로 답한 줄을 먼저 끝낸다(DB.md §27.6.1). */
-  async function switchTo(c: C, o: { run: string; kind: Kind }, name: string | null) { await b.free(c, o); await b.move(c, a, o.run, "ORD-18", at, { supplier_id: name && suppliers[o.kind][name] }); }
+  async function switchTo(c: C, o: { run: string; kind: Kind; swap?: string }, name: string | null) { await b.free(c, o); if (o.swap) await b.move(c, a, o.swap, "RET-21", at); await b.move(c, a, o.run, "ORD-18", at, { supplier_id: name && suppliers[o.kind][name] }); }
 
   // CC01: 이번에 더하거나 넓힌 전이. 표를 읽어 만들지 않고 직접 적는다.
   const planned: [string, string, string][] = [["TRN-CAN-38", "출고됨", "고객철회됨"], ["TRN-CAN-39", "감지됨", "판매처처리가능"], ["TRN-CAN-40", "감지됨", "취소완료"], ["TRN-CAN-42", "감지됨", "출고됨"], ["TRN-CAN-43", "감지됨", "취소완료"], ["TRN-CAN-44", "감지됨", "감지됨"], ["TRN-ORD-19", "공급사불가", "이행중단"], ["TRN-ORD-43", "반영확인필요", "이행중단"], ["TRN-ORD-44", "송장오류", "이행중단"]];
   for (const [t, from, to] of planned) { const r = b.rules.get(t)!; assert.deepEqual([r?.from_state, r?.to_state, r?.domain], [from, to, t.startsWith("TRN-CAN") ? "cancel" : "fulfillment"], t); }
-  for (const t of ["TRN-CAN-31", "TRN-CAN-41", "TRN-CAN-45", "TRN-ORD-40", "TRN-ORD-41", "TRN-ORD-42", "TRN-ORD-45", "TRN-ORD-48", "TRN-RET-20", "TRN-RET-21", "TRN-RET-23", "TRN-RET-27"]) assert.equal(b.rules.get(t), undefined, `${t}: 다른 작업의 전이`);
-  process.stdout.write(`통과 CC01 새 취소 전이 6개와 이행중단 전이 3개, 범위 밖 전이 12개는 아직 없음\n`);
+  for (const t of ["TRN-CAN-31", "TRN-CAN-41", "TRN-CAN-45", "TRN-ORD-40", "TRN-ORD-41", "TRN-ORD-48", "TRN-RET-20", "TRN-RET-27"]) assert.equal(b.rules.get(t), undefined, `${t}: 다른 작업의 전이`);
+  process.stdout.write(`통과 CC01 새 취소 전이 6개와 이행중단 전이 3개, 범위 밖 전이 8개는 아직 없음\n`);
 
   // CC02: 공급처 종류 × 이행 상태 × 취소가 갈 길. 저장되는 칸을 직접 적고 나머지는 이유까지 본다.
   const orders = new Map<string, Order>(); for (const k of kinds) for (const s of states) orders.set(k + s, await b.make(a, k, s));
@@ -57,7 +57,7 @@ try {
   const needStop = "품절 주문의 취소 완료는 같은 시각의 TRN-ORD-19와 함께 저장", needOut = "송장을 받은 주문의 이행중단에는 출고됨인 취소가 필요", left = "이행중단과 함께 처리하지 않은 취소가 남음", ended = "취소 완료로 이행이 끝난 주문의 취소는 거부나 철회로 닫을 수 없음", early = "반송 처리 표시는 출고됨보다 이를 수 없음";
   const drop = (from: string, to: string): Change => [guard, from, to], O = (s: State, k: Kind = "manual") => of(k, s);
   const only = (o: Order, name: string, when = at): Run => c => b.move(c, a, o.run, name, when);
-  const checkConfirmed = drop("confirmed IS NOT NULL AND EXISTS", "false AND EXISTS"), checkLeft = drop("IF stop.id IS NOT NULL AND EXISTS", "IF false AND EXISTS");
+  const checkConfirmed = drop("confirmed IS NOT NULL AND EXISTS", "false AND EXISTS"), checkLeft = drop("IF (stop.id IS NOT NULL OR EXISTS", "IF (false OR EXISTS");
   for (const [t, s] of [["ORD-31", "송장수령"], ["ORD-43", "반영확인필요"], ["ORD-44", "송장오류"]] as const) await no(`${t}만`, only(O(s), t), needOut, [drop(`'TRN-${t}'${t === "ORD-44" ? ") THEN\n  -- 반송" : ",'TRN-ORD-4" + (t === "ORD-31" ? "3','TRN-ORD-44') THEN\n  -- 반송" : "4') THEN\n  -- 반송")}`, `'없음'${t === "ORD-44" ? ") THEN\n  -- 반송" : ",'TRN-ORD-4" + (t === "ORD-31" ? "3','TRN-ORD-44') THEN\n  -- 반송" : "4') THEN\n  -- 반송")}`)]);
   for (const [t, s] of [["ORD-31", "송장수령"], ["ORD-43", "반영확인필요"], ["ORD-44", "송장오류"]] as const) { await no(`취소 완료를 확인했는데 ${t} 없이 CAN-42만`, play(O(s), "확인", "CAN-42"), withStop, [checkConfirmed]); await no(`새 취소를 감지됨으로 둔 채 ${t}`, play(O(s), "확인", t), left, [drop("c.order_item_id=item AND c.cancel_state='출고됨') THEN\n   RAISE EXCEPTION '송장을", "c.order_item_id=item) THEN\n   RAISE EXCEPTION '송장을"), checkLeft]); }
   await no("CAN-40만", play(O("공급사불가"), "확인", "CAN-40"), r51); await no("CAN-40만: R51이 없어도", async c => { const k = await cancel(c, O("공급사불가")); await b.collect(c, O("공급사불가").item, at, true); await b.move(c, a, k, "CAN-40", at); await c.query("SET CONSTRAINTS cancel_fulfillment_event IMMEDIATE"); }, needStop, [drop("ELSIF t='TRN-CAN-40' THEN", "ELSIF t='없음' THEN")], r51);
@@ -160,11 +160,13 @@ try {
   // 교환 재발송은 그 재발송에서 답한 품절만 센다(R387). 교환만 열려 있으면 대체 공급처를 정할 수 있다.
   const sent = await b.save(a, c => b.make2(c, a, "manual")); await b.save(a, async c => { await switchTo(c, sent, "다음"); Object.assign(sent, await b.place(c, a, sent, "manual", suppliers.manual.다음!)); });
   await b.save(a, async c => { await b.send(c, a, sent, "manual", at); await b.finish(c, a, sent, at); });
-  const first = await b.save(a, c => b.reship(c, a, sent, suppliers.manual.다음!)); await b.save(a, c => b.move(c, a, first.run, "ORD-16", at));
+  // 재발송의 품절은 교환 불가(TRN-RET-08)와, 대체 공급처는 TRN-RET-21과 함께 저장한다(DB.md §32.2).
+  const outOfStock = async (c: C, o: { run: string; swap: string }) => { await b.move(c, a, o.run, "ORD-16", at); await b.move(c, a, o.swap, "RET-08", at); };
+  const first = await b.save(a, c => b.reship(c, a, sent, suppliers.manual.다음!)); await b.save(a, c => outOfStock(c, first));
   await yes("원 주문에서 품절로 답한 공급처를 재발송에 고름", c => switchTo(c, first, "처음")); await no("재발송에서 품절로 답한 공급처", c => switchTo(c, first, "다음"), again, [sameSupplier]);
   await no("재발송 건에 열린 취소가 있으면", async c => { await cancel(c, first); await switchTo(c, first, "처음"); }, openCancel, [drop("IF EXISTS(SELECT 1 FROM public.fulfillment_runs r JOIN public.state_events e", "IF false AND EXISTS(SELECT 1 FROM public.fulfillment_runs r JOIN public.state_events e")]);
   await b.save(a, async c => { await switchTo(c, first, "셋째"); Object.assign(first, await b.place(c, a, first, "manual", suppliers.manual.셋째!)); }); await b.save(a, async c => { await b.send(c, a, first, "manual", at); await b.finish(c, a, first, at); });
-  const second = await b.save(a, c => b.reship(c, a, first, suppliers.manual.셋째!)); await b.save(a, c => b.move(c, a, second.run, "ORD-16", at));
+  const second = await b.save(a, c => b.reship(c, a, first, suppliers.manual.셋째!)); await b.save(a, c => outOfStock(c, second));
   await yes("두 번째 재발송은 첫 재발송의 품절을 세지 않음", c => switchTo(c, second, "다음")); await no("두 번째 재발송의 품절", c => switchTo(c, second, "셋째"), again, [sameSupplier]);
   process.stdout.write("통과 CC05 품절 이력: 공급처 3종, 대체 공급처도 품절, 대신 적은 품절, 먼저 만든 줄·나중 줄·같은 때의 줄·줄 없음, 재발송은 그 재발송의 품절만\n");
 
