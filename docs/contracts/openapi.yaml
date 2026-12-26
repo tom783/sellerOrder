@@ -42683,7 +42683,7 @@ x-mapping-line-contract:
 
 x-ship-check-contract:
   task: T277-276
-  planning: [TRN-ORD-66~70, SCN-ORD-38~41, TRN-RET-26, BR-005, BR-008, BR-009, BR-014, BR-020, 기획 PR 304, 기획 PR 320, 기획 PR 322, 기획 PR 328, 기획 PR 330, 기획 PR 338, 기획 PR 340, R438, R444, R449, R450, R452]
+  planning: [TRN-ORD-66~70, SCN-ORD-38~41, TRN-RET-26, BR-005, BR-008, BR-009, BR-014, BR-020, 기획 PR 304, 기획 PR 320, 기획 PR 322, 기획 PR 328, 기획 PR 330, 기획 PR 338, 기획 PR 340, 기획 PR 341, R438, R444, R449, R450, R452, R456]
   scope: 공개 계약·생성 타입·계약 시험만. 서버·DB·화면 구현을 뜻하지 않는다.
   taskKind: ship_check
   processingAction: ship_check
