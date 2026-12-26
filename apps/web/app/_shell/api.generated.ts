@@ -745,7 +745,10 @@ export interface components {
             salesOptionId: string | null;
             productName: string;
             optionName: string;
+            /** @description 저장한 수 그대로다. 판매처 주문 수량인지 내 판매 옵션 수량인지 이 칸만으로는 모른다(T277-322). 화면은 optionQuantity를 쓰고, 그 칸이 없을 때만 이 값을 보인다. */
             quantity: number;
+            /** @description 이 발주 줄의 내 판매 옵션 수량(R466, T277-322). 발주한 뒤 배수나 연결을 바꿔도 그대로다. null은 줄에 남긴 배수를 읽지 못한 것이며 1을 곱한 수로 채우지 않는다. 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이다. */
+            optionQuantity?: number | null;
             included: boolean;
             /** @description 공개 제외 사유의 닫힌 enum. DB reason 원문·화면 문구와 구별한다. 양식 필수 누락은 TEMPLATE_REQUIRED_EMPTY와 templateMissingColumns로 투영하며 표시 문장은 목록의 header/binding에서 조립한다. SHIP_CHECK_REQUIRED는 이미 보냈는지 확인해야 하는 주문, RECIPIENT_UNAVAILABLE은 받는 사람 정보를 가져오지 못했거나 가져오는 중인 주문이다(T277-276). 홈의 빠진 까닭 ship_check, recipient_unavailable과 같은 사실이다. 새 값/알 수 없는 사유를 안전하게 처리하는 소비자 전환 검증 전 새 값 실제 발행 금지. */
             exclusionReason: ("CLAIM_OPEN" | "ORDER_CANCELED" | "MAPPING_INCOMPLETE" | "PREFLIGHT_FAILED" | "EXCHANGE_DUPLICATE_SUSPECTED" | "TEMPLATE_REQUIRED_EMPTY" | "SHIP_CHECK_REQUIRED" | "RECIPIENT_UNAVAILABLE") | null;
@@ -849,7 +852,12 @@ export interface components {
             stateRecognized: boolean;
             fulfillmentState: components["schemas"]["OrderState"];
             claimIds: string[];
+            /** @description 저장한 수 그대로다. 판매처 주문 수량인지 내 판매 옵션 수량인지 이 칸만으로는 모른다(T277-322). 화면은 optionQuantity와 listingQuantity를 쓰고, 두 칸이 모두 없을 때만 이 값을 보인다. */
             quantity: number;
+            /** @description 내 판매 옵션 수량(R466, T277-322). 연결되지 않은 주문이면 판매처 주문 수량과 같다. null은 연결됐는데 배수를 읽지 못한 것이며 1을 곱한 수로 채우지 않는다. 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이다. 읽는 차례는 x-quantity-unit-contract.reading이다. */
+            optionQuantity?: number | null;
+            /** @description 판매처 주문 수량(T277-322). null은 직접 입력처럼 내 판매 옵션으로 적은 주문이라 판매처 주문 수량이 없는 것이고 모름이 아니다. optionQuantity와 다르면 화면은 "{optionQuantity}개(판매처 주문 {listingQuantity}개)"를, 같거나 null이면 "{optionQuantity}개"를 보인다. 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이다. */
+            listingQuantity?: number | null;
             paidAt: string | null;
             /**
              * Format: date-time
@@ -878,7 +886,7 @@ export interface components {
             claimEndNotice?: components["schemas"]["ClaimEndNotice"] | null;
             /** @description 반품이나 교환이 다시 들어온 주문에 앞 물건이 아직 있을 수 있는지(T277-285, R421). 새 클레임이 열려 있고 그 클레임에 도착이나 검수 기록이 없는 동안만 준다. null은 보일 줄이 없는 것이고 모름이 아니다. 필드가 없으면 옛 서버이거나 이력이나 공급처를 확인하지 못한 것이며 줄을 보이지 않는다. */
             priorReturn?: components["schemas"]["PriorReturn"] | null;
-        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
         /** @enum {string} */
         OrderState: "신규" | "매칭필요" | "발주대기" | "발주보류" | "발주전송됨" | "공급사확인" | "공급사불가" | "출고중지요청" | "출고중지됨" | "송장수령" | "송장오류" | "송장반영중" | "반영확인필요" | "발송처리완료" | "이행중단" | "수취인가림";
         /** @description masked=true면 모든 수취인 원 필드는 null. 마스킹 문자열로 원문 일부를 새지 않는다. 안심번호 우선. masked=false이고 notCollected=true가 아닌데 나머지 칸이 모두 null이면 받는 사람 정보를 모르는 것이다. notCollected 필드가 있는지로 판단하지 않는다. recipient=null로 온 멈춘 주문과, 이미 발송됐지만 취소가 열려 있어 끝내지 못한 주문이 이 모양이다. 모르는 동안에는 발주하지 않는다(T277-241). */
@@ -2012,7 +2020,7 @@ export interface components {
             /** @enum {string} */
             group: "overdue" | "today" | "automatic" | "sent_today" | "unknown_route";
             orderCount: number;
-            /** @description 현재 po_lines.quantity 합. 원본 줄이 하나라도 없으면 null이며 전체 coverage는 partial이다. */
+            /** @description 내 판매 옵션 수량의 합(R466). 원본 줄이 하나라도 없거나 줄에 남긴 배수를 읽지 못하면 null이며 전체 coverage는 partial이다. 배수를 저장하기 전(T277-321)에는 현재 po_lines.quantity 합이고 그때는 배수가 모두 1이라 같은 수다. */
             quantity: number | null;
         };
         /** @description 페이지 절단 전 동일 상품 집합에서 상품별 Revenue를 계산하고 totals를 집계한다. totals는 현재 페이지 합이 아니며 모든 페이지에서 같다. 처음 표시한 기간의 행·합계와 asOf를 salesSnapshot에 고정하며 후속 페이지도 유지한다. 행/합계 period=페이지 period, Revenue.asOf는 최초 집계 경계이며 homeSnapshot의 현재 표시 매출·수집 시각과 구별한다. 최초 asOf+900초 비연장과 만료 기록 expires_at+24시간의410/그 뒤400 및 같은 필터 첫 페이지 재조회는 ProductSalesSnapshot 설명을 따른다. 금액은 확인된 부분 합·null·0을 보존하며 unknownAmountCount/missingCostSaleCount·coverage/stale를 함께 읽는다. 공급가 차감은 전체 salesAmount에서 일부 비용을 빼지 않고 유효 수치 공급가와 판매 금액이 확인된 같은 판매 부분집합의 차액이다. 미연결 판매/목록 밖 상품을 임의 귀속하지 않아 Dashboard.revenue 전체 총계와 다를 수 있다. q/선택 상품/homeFilter/가운데 페이지는 이 전체 범위를 바꾸지 않는다. */

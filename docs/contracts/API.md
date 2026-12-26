@@ -741,10 +741,10 @@ Job.decisionCode/decisionPolicyRevision/decisionReason은 같은 수용 판정 �
 | SupplyCost.effectiveFrom | 행 없음/최초 수치만null. 이후 수치·비움은 recordedAt와 같은 경계 | R39 조건부 동의·T277-36 저장 대기 |
 | Revenue.period | API from/to 또는 KST [오늘-29일 00:00, 내일 00:00), UTC 변환; DB-INVARIANT-09 | 대응/파생 |
 | Revenue.salesAmount | SUM(order_items.gross_line_krw-discount_line_krw), orders.paid_at 기간, 취소/반품 확인/EXCHANGE_REPLACEMENT 제외; price_basis 미확인 금액 제외 | 대응/파생 |
-| Revenue.supplyCostAmount | 위 집합에서 유효 option_cost_versions.amount_krw × order_items.quantity(구성/배수는 해당 옵션 스냅샷), 공급가 미상 제외 | 대응/파생 |
+| Revenue.supplyCostAmount | 위 집합에서 유효 option_cost_versions.amount_krw × 내 판매 옵션 수량(§26), 공급가를 모르거나 배수를 읽지 못한 판매 제외 | 대응/파생 |
 | Revenue.salesLessSupplyCost | 공급가가 있는 동일 판매 부분집합의 salesAmount - supplyCostAmount. 전체 판매 합계와 부분집합 차액을 혼동하지 않음 | 대응/파생 |
 | Revenue.unknownAmountCount | gross_line_krw/discount_line_krw/price_basis 미확인 건수 | 대응/파생 |
-| Revenue.missingCostSaleCount | 행 없음 또는 해당 결제시각 유효 공급가판이cleared인 판매 건수. 0원 제외 | T277-36 reader 전환 선행 |
+| Revenue.missingCostSaleCount | 행 없음 또는 해당 결제시각 유효 공급가판이cleared인 판매 건수. 0원 제외. 배수를 읽지 못한 판매도 셈(§26) | T277-36 reader 전환 선행 |
 | Revenue.cancelCount | 원 결제 기간 order_items.cancel_confirmed_at IS NOT NULL 건수 | 대응/파생 |
 | Revenue.returnCount | 원 결제 기간 order_items.return_confirmed_at IS NOT NULL 건수 | 대응/파생 |
 | Revenue.asOf | DB 조회 스냅샷 시각 | 대응/파생 |
@@ -814,7 +814,9 @@ Job.decisionCode/decisionPolicyRevision/decisionReason은 같은 수용 판정 �
 | OrderItem.stateRecognized | 어댑터 상태 허용 집합 포함 여부, 미인식은 자동 중지 | 대응/파생 |
 | OrderItem.fulfillmentState | 활성 fulfillment_runs.state | 대응/파생 |
 | OrderItem.claimIds | claims.order_item_id 일치 ID 집계 | 대응/파생 |
-| OrderItem.quantity | order_items.quantity | 대응/파생 |
+| OrderItem.quantity | order_items.quantity(저장한 수 그대로, §26) | 대응/파생 |
+| OrderItem.optionQuantity | order_items.quantity_unit이 listing이면 order_items.quantity × 배수, sale_option이면 order_items.quantity(§26) | 저장은 T277-321 |
+| OrderItem.listingQuantity | order_items.quantity_unit이 listing인 order_items.quantity(§26) | 저장은 T277-321 |
 | OrderItem.paidAt | orders.paid_at | 대응/파생 |
 | OrderItem.orderedAt | orders.ordered_at | 대응/파생 |
 | OrderItem.shipmentDueAt | order_items.dispatch_due_at | 대응/파생 |
@@ -859,7 +861,8 @@ Job.decisionCode/decisionPolicyRevision/decisionReason은 같은 수용 판정 �
 | BatchLine.salesOptionId | po_lines.option_snapshot 참조 | 대응/파생 |
 | BatchLine.productName | po_lines.product_snapshot 표시명 | 대응/파생 |
 | BatchLine.optionName | po_lines.option_snapshot 표시명 | 대응/파생 |
-| BatchLine.quantity | po_lines.quantity | 대응/파생 |
+| BatchLine.quantity | po_lines.quantity(저장한 수 그대로, §26) | 대응/파생 |
+| BatchLine.optionQuantity | order_items.quantity_unit이 listing이면 po_lines.quantity × 그 줄에 남긴 배수, sale_option이면 po_lines.quantity(§26) | 저장은 T277-321 |
 | BatchLine.included | po_lines 존재 여부 vs po_exclusions | 대응/파생 |
 | BatchLine.exclusionReason | po_exclusions.reason을 공개 enum 코드로 변환. 양식 필수 누락은 TEMPLATE_REQUIRED_EMPTY, 표시 문장은 templateMissingColumns로 조립 | 기존5개 유지·신규 enum/소비자 전환 gate(§15) |
 | BatchLine.revision | purchase_orders.mutation_revision 독립 쓰기 root 후보·전파 DAG, HTTP validator 아님 | R42/R43 수용·T277-17 저장 선행 |
@@ -1614,13 +1617,13 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | ScheduleSettings | **revision**: Revision, **defaultTimes**: string[], **timezone**: string, **collectLeadMinutes**: 45, **browserWindow**: object, **connections**: ConnectionScheduleSettings[] |
 | Supplier | **id**: string, **revision**: Revision, **name**: string, **type**: string, **channel**: string, **contactName**: string, **phone**: string, **email**: string/null, **mode**: string, **templateFileId**: string/null, **confirmationDueMinutes**: integer/null, **platformName**: string/null, **platformMethod**: string/null, **rememberedRoomReference**: string/null, currentTemplateVersionId: string/null (호환 optional, §14) |
 | Tracking | **carrierCode**: string, **trackingNumber**: string, **validationState**: string, **validationErrors**: FieldError[], **source**: string, **receivedAt**: string, **confirmedAt**: string/null |
-| OrderItem | **id**: string, **revision**: Revision, **productId**: string/null, **salesOptionId**: string/null, **listingId**: string/null, **productName**: string, **optionName**: string, **connectionId**: string/null, **salesChannel**: string, **externalOrderId**: string/null, **externalOrderProductId**: string/null, **rawState**: string, **stateRecognized**: boolean, **fulfillmentState**: OrderState, **claimIds**: string[], **quantity**: integer, **paidAt**: string/null, **orderedAt**: string, **shipmentDueAt**: string/null, **recipient**: RecipientView, **deliveryMemo**: string/null, **supplierId**: string/null, **batchId**: string/null, **tracking**: Tracking/null, **automationBlockReasons**: string[], **isExchangeReplacement**: boolean, **replacementOfOrderItemId**: string/null, **exchangeClaimId**: string/null, **lastCheckedAt**: string/null, **externalUrl**: string/null, closedByMarketplace: MarketplaceClosure/null, claimEndNotice: ClaimEndNotice/null, priorReturn: PriorReturn/null |
+| OrderItem | **id**: string, **revision**: Revision, **productId**: string/null, **salesOptionId**: string/null, **listingId**: string/null, **productName**: string, **optionName**: string, **connectionId**: string/null, **salesChannel**: string, **externalOrderId**: string/null, **externalOrderProductId**: string/null, **rawState**: string, **stateRecognized**: boolean, **fulfillmentState**: OrderState, **claimIds**: string[], **quantity**: integer, **paidAt**: string/null, **orderedAt**: string, **shipmentDueAt**: string/null, **recipient**: RecipientView, **deliveryMemo**: string/null, **supplierId**: string/null, **batchId**: string/null, **tracking**: Tracking/null, **automationBlockReasons**: string[], **isExchangeReplacement**: boolean, **replacementOfOrderItemId**: string/null, **exchangeClaimId**: string/null, **lastCheckedAt**: string/null, **externalUrl**: string/null, closedByMarketplace: MarketplaceClosure/null, claimEndNotice: ClaimEndNotice/null, priorReturn: PriorReturn/null, optionQuantity: integer/null, listingQuantity: integer/null |
 | PriorReturn | **claimType**: string, supplier: HomeTaskSupplier(직접 출고면 필드 없음) |
 | MarketplaceClosure | **phase**: string, **confirmedAt**: string, **dispatchedAt**: string/null, **supplierDidNotShip**: SupplierDidNotShip/null |
 | SupplierDidNotShip | **markedAt**: string/null |
 | SupplierDidNotShipResult | **orderItemId**: string, **revision**: Revision, **markedAt**: string |
 | ClaimFollowupResult | **claimId**: string, **orderItemId**: string, **revision**: Revision, **taskKind**: string, **completedAt**: string |
-| BatchLine | **orderItemId**: string, **productId**: string/null, **salesOptionId**: string/null, **productName**: string, **optionName**: string, **quantity**: integer, **included**: boolean, **exclusionReason**: 닫힌 enum/null, **revision**: Revision, templateMissingColumns: array (호환 optional, §14) |
+| BatchLine | **orderItemId**: string, **productId**: string/null, **salesOptionId**: string/null, **productName**: string, **optionName**: string, **quantity**: integer, **included**: boolean, **exclusionReason**: 닫힌 enum/null, **revision**: Revision, templateMissingColumns: array (호환 optional, §14), optionQuantity: integer/null (호환 optional, §26) |
 | Batch | **id**: string, **revision**: Revision, **supplierId**: string, **supplierName**: string, **scheduledAt**: string, **state**: PoState, **channel**: string, **includedCount**: integer, **excludedCount**: integer, **lines**: BatchLine[], **confirmationDueAt**: string/null, **deliveredAt**: string/null, **confirmedAt**: string/null, **lockedAt**: string/null, **expiresAt**: string/null, **previewFileId**: string/null, **deliveryEvidence**: string/null, **previewBatchRevision**: Revision/null, previewTemplateSelection: BatchTemplateSelection/null, frozenTemplateSelection: BatchTemplateSelection/null (호환 optional, §14) |
 | Claim | **id**: string, **revision**: Revision, **orderItemId**: string, **productName**: string, **optionName**: string, **kind**: string, **rawState**: string, **cancelState**: CancelState/null, **returnState**: ReturnState/null, **reason**: string, **occurredAt**: string, **observedAt**: string, **dueAt**: string/null, **supplierResponse**: string/null, **supplierRespondedAt**: string/null, **collectionTracking**: Tracking/null, **inspection**: string/null, **photoFileIds**: string[], **replacementOrderItemId**: string/null, **refundRawState**: string/null, **refundAmount**: Money/null, **externalUrl**: string/null |
 | Exception | **id**: string, **revision**: Revision, **category**: string, **kind**: string, **state**: ExcState, **productId**: string/null, **salesOptionId**: string/null, **productName**: string/null, **optionName**: string, **causeType**: string, **causeId**: string, **affectedCount**: integer, **dueAt**: string/null, **urgentAt**: string/null, **immediate**: boolean, **deferredUntil**: string/null, **reason**: string, **actions**: string[], **collectionScope**: CollectionDelayScope/null, **resolvedAt**: string/null, **resolutionReason**: string/null |
@@ -1876,7 +1879,7 @@ R229: 저장·미리보기 JSON은 기존 실제 바이트 1,048,576과 10초 �
 
 머리글 기반 연결·날짜 형식은 제안이다. `candidates[].needsConfirmation`은 항상true이며 판매자 저장 없이 적용하지 않는다. 새 파일은 머리글 이름이 정확히 같고 중복 때문에 모호하지 않은 칸만 기존 연결을 **후보로** 이어받는다. 나머지는 origin=unresolved로 “확인 필요”다. 중복 머리글을 금지하거나 같은 값을 여러 칸에 연결하지 못하게 하지 않는다. 필수 표시는 판매자 확정값이며 노란색을 자동 필수 정책으로 만들지 않는다.
 
-허용 binding은 `recipient_name`, `recipient_phone`, `recipient_postal_code`, `recipient_address`, `delivery_memo`, `supplier_item_name`, `order_quantity`, `unit_quantity`, `order_item_number`, `purchase_order_date`, `constant`, `blank` 열둘뿐이다. 연락처는 안심번호 먼저, 주소는 기본+상세 전체(BR-009). 주문 수량은 옵션 주문 개수, 낱개 수량은 구성이 정확히1개일 때 그 주문 개수×구성 수량이다. 구성0개는 필수/선택/미사용 모두 MAPPING_INCOMPLETE로 해당 주문만 제외한다. 구성2개 이상은 선택 낱개 수량 셀만 비우고 필수이면 그 주문만 TEMPLATE_REQUIRED_EMPTY/빠진 칸/예외로 제외한다. 나머지 유효 주문은 보낸다. 임의 합산/자유 수식은 없다. 연결하지 않은 칸은 보유 값이 있어도 빈 문자열이다.
+허용 binding은 `recipient_name`, `recipient_phone`, `recipient_postal_code`, `recipient_address`, `delivery_memo`, `supplier_item_name`, `order_quantity`, `unit_quantity`, `order_item_number`, `purchase_order_date`, `constant`, `blank` 열둘뿐이다. 연락처는 안심번호 먼저, 주소는 기본+상세 전체(BR-009). 주문 수량은 내 판매 옵션 수량(§26), 낱개 수량은 구성이 정확히1개일 때 그 수량×구성 수량이다. 구성0개는 필수/선택/미사용 모두 MAPPING_INCOMPLETE로 해당 주문만 제외한다. 구성2개 이상은 선택 낱개 수량 셀만 비우고 필수이면 그 주문만 TEMPLATE_REQUIRED_EMPTY/빠진 칸/예외로 제외한다. 나머지 유효 주문은 보낸다. 임의 합산/자유 수식은 없다. 연결하지 않은 칸은 보유 값이 있어도 빈 문자열이다.
 
 공급처 품목명은 판매 옵션+공급처의 별도 확인값이다. SKU code/name과 동기화하지 않고 공급처 변경 시 옛 공급처 명칭을 가져오지 않는다. GET은 미입력에 null/확인 시각null, PUT은 공백 아닌 itemName과 **옵션 root** CAS로 현재 실효 공급처를 검사한다. 옵션에 공급처 재정의가 있으면 재정의, 없으면 상품 기본을 사용하며 요청 공급처와 다를 때만409다. 실제 변경은 option→product/listing root에 전파한다. 같은 이름 재저장은 무변경이다. SKU 이름/“x n” 추천은 기획의 제안 범위라 자동 저장·생성 시 대체하지 않는다. 삭제/비우기 정책은 추가하지 않는다.
 
@@ -2236,7 +2239,7 @@ R149의 무관 작업 제약은 `relation=unrelated`일 때만 `category=연결�
 
 `GET /home/products/{productId}/dispatches`는 R319·R322·R324의 상품별 발주 읽기다. `homeSnapshot`은 필수이며 cursor·limit 없이 한 번에 읽는다. 현재 인증·판매자와 상품을 매 요청 확인하고 보관 상품을 허용하며 다른 판매자 상품과 없는 상품은 같은 404, 해당 줄이 없는 자기 상품은 빈 200이다. snapshot의 차수×판매 옵션별 고유 상품주문 집합으로 오늘 이하 미전송(밀림·오늘·자동), 오늘 보냄, 경로 미확인을 표시하고 내일 이후와 자체 출고는 뺀다. 묶음→예정 시각→차수 ID→판매 옵션 ID로 정렬하고 500줄을 초과하면 앞 500줄과 partial을 반환한다. 완전 확인 시 미전송 줄 주문 수는 상품 목록의 보낼 주문 수와 자동 주문 수에 각각 맞는다. 옵션 미확인(R203) 또는 오늘 전달한 줄과 실패 후 남은 줄을 구별할 수 없는 경우(R297) 근거 없는 줄과 수를 만들지 않고 partial이다. 구매자 정보와 상품 전체 합계는 반환하지 않는다.
 
-`snapshotAsOf`는 구성·순서·주문 수의 홈 snapshot 시각이다. `valueAsOf`는 현재 공급처 ID·이름, 판매 옵션 이름과 수량을 읽은 요청의 DB 시각이며 현재 표시값은 정렬에 쓰지 않는다. 수량은 snapshot의 차수·상품주문별 현재 `po_lines.quantity`를 더한다. 줄이 여러 개면 종료되지 않은 줄을 우선하고 없으면 가장 뒤에 만든 줄을 고르며 동률은 ID로 안정적으로 고른다. 원본 줄이 하나라도 없으면 해당 집계 줄의 수량은 null이고 coverage는 partial이다. 주문 수량이나 배수로 재계산하지 않는다. 같은 snapshot의 재조회에서 구성·순서·주문 수는 유지되지만 공급처와 수량은 현재 값으로 바뀔 수 있다.
+`snapshotAsOf`는 구성·순서·주문 수의 홈 snapshot 시각이다. `valueAsOf`는 현재 공급처 ID·이름, 판매 옵션 이름과 수량을 읽은 요청의 DB 시각이며 현재 표시값은 정렬에 쓰지 않는다. 수량은 snapshot의 차수·상품주문별 현재 `po_lines.quantity`를 내 판매 옵션 수량으로 바꾸어 더한다(§26. 배수를 저장하기 전에는 `po_lines.quantity`의 합이다). 줄이 여러 개면 종료되지 않은 줄을 우선하고 없으면 가장 뒤에 만든 줄을 고르며 동률은 ID로 안정적으로 고른다. 원본 줄이 하나라도 없거나 줄에 남긴 배수를 읽지 못하면 해당 집계 줄의 수량은 null이고 coverage는 partial이다. 주문 수량이나 배수로 재계산하지 않는다. 같은 snapshot의 재조회에서 구성·순서·주문 수는 유지되지만 공급처와 수량은 현재 값으로 바뀔 수 있다.
 
 `listHomeTasks?view=rows` 계약은 보낼 발주를 별도 줄과 `pending_dispatch` 그룹으로 제공한다. 실제 조회와 접기 구현은 T277-132다. 선택된 전체·먼저·남은 조건에 맞는 발주서만 예정 시각순으로 정렬하고 세 줄 뒤를 접되 한 장만 남으면 접지 않는다. 검색에 맞은 줄과 선택 발주서는 접지 않는다. `dispatchFold`는 페이지를 모두 읽지 않아도 접힌 장 수·밀린 장 수·가장 이른 시각·시각 동일 여부·긴급 포함 여부를 제공한다. 기본 `expandDispatch=false`에서는 접힌 줄을 items에서 빼고 true에서는 다시 포함한다. 검색·선택 조건과 `selectedBatchId`·`expandDispatch`는 cursor 범위에 결합한다. 확인하지 못하면 null이고 확인된 접힘 없음은 장 수 0이다. R289에 따라 수령 여부가 null인 동안은 빼기를 제공하지 않는다.
 
@@ -3954,7 +3957,7 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 
 ### 수량 배수
 
-`quantityMultiplier`는 판매처 상품 1개가 내 판매 옵션 몇 개인지다. **내 판매 옵션 수량 = 판매처 주문 수량 × 이 배수**다. 1 이상이고 화면의 처음 값은 1이다. 발주, 송금, 재고의 수량에 곱하는 것은 다른 작업이고, 이 계약은 다른 operation의 수량을 고치지 않는다.
+`quantityMultiplier`는 판매처 상품 1개가 내 판매 옵션 몇 개인지다. **내 판매 옵션 수량 = 판매처 주문 수량 × 이 배수**다. 1 이상이고 화면의 처음 값은 1이다. 발주, 송금, 재고 등 다른 operation의 수량은 §26이 정한다.
 
 같은 상품과 옵션인 채 배수만 바꾸는 길은 줄의 모습에 따라 다르다.
 
@@ -4028,7 +4031,7 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 
 1. T277-174가 아래 표의 DB.md §27.6.1의 차이를 푼다.
 2. 저장(T277-318, T277-174, T277-272)을 준비한다.
-3. 배수를 곱하는 수량을 준비한다. 발주 양식의 수량(T277-321)과 다른 operation의 수량(T277-322)이다. 그 전에 배수 2로 연결하면 화면은 2개인데 공급처에는 1개로 나간다.
+3. 배수를 곱하는 수량을 준비한다. 발주 양식의 수량(T277-321)과 다른 operation의 수량(계약은 T277-322 §26, 서버는 T277-330)이다. 그 전에 배수 2로 연결하면 화면은 2개인데 공급처에는 1개로 나간다.
 4. `getMappingLine`과 `previewMappingLineChange`를 읽는 서버(T277-319)를 배포한다.
 5. "연결이 맞아요"를 그리는 홈과 상품 연결 화면(T277-292)을 배포한다.
 6. 쓰기 셋을 켠다.
@@ -4069,6 +4072,134 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 | 저장 행의 바로 앞 연결과 배수(R475) | 스키마에 있음(`mapping_rules`의 물러난 행). 줄 단위로 읽는 자리는 없음 | T277-318 |
 | TRN-MAP-02·03·06·07, TRN-ORD-03·35·36 | 스키마에 있음 | 없음 |
 | 마지막으로 확인한 때의 이름과 옵션, 다시 확인할 까닭 | 스키마에 없음 | T277-272 |
+
+## 26. 수량의 단위 (T277-322)
+
+근거: 기획 [SERVICE_SPEC](../SERVICE_SPEC.md) BR-007, BR-013, BR-019, BR-020, BR-021, BR-023, SCR-10, SCN-MAP-11, SCN-INT-09와 [COPY](../COPY.md) "상품 연결의 수량 배수", "직접 입력의 수량", 기획 PR #348, #350, 답 R466, R468, R474, R475다. 기계가 읽는 원본은 openapi의 `x-quantity-unit-contract`다. 서버·DB·화면은 이 계약에서 만들지 않는다.
+
+**내 판매 옵션 수량 = 판매처 주문 수량 × 연결의 수량 배수**다. 내 판매 옵션을 말하는 수는 모두 이것을 쓴다. 판매 금액과 주문 건수는 판매처의 값 그대로다. 거래처 배수(BR-021)는 다른 값이고 거래처에 올릴 때만 한 번 더 곱한다.
+
+### 주문 한 줄의 두 수
+
+`OrderItem`에 `optionQuantity`(내 판매 옵션 수량)와 `listingQuantity`(판매처 주문 수량)를 더했다. 화면은 `optionQuantity`를 "{n}개"로 보이고, `listingQuantity`가 있고 서로 다르면 뒤에 "(판매처 주문 {n}개)"를 붙인다. 화면은 배수를 읽지 않는다.
+
+| 사례 | `quantity` | `optionQuantity` | `listingQuantity` | 화면 |
+| --- | --- | --- | --- | --- |
+| 배수 2인 연결의 판매처 주문 1개 | 1 | 2 | 1 | 2개(판매처 주문 1개) |
+| 배수 1 | 3 | 3 | 3 | 3개 |
+| 연결되지 않은 주문 | 1 | 1 | 1 | 1개 |
+| 배수 2인 줄에서 직접 입력한 2개 | 2 | 2 | null | 2개 |
+| 직접 입력한 2개를 발주한 뒤 | 2 | 2 | null | 2개 |
+| 배수 2로 발주한 뒤 연결을 배수 3으로 바꿈 | 1 | 2 | 1 | 2개(판매처 주문 1개) |
+| 연결됐는데 배수를 읽지 못함 | 1 | null | 1 | 수를 지어내지 않음 |
+| 발주했는데 줄에 남긴 배수를 읽지 못함 | 1 | null | 1 | 수를 지어내지 않음 |
+
+- 두 칸은 함께 있거나 함께 없다. 모두 없으면 옛 서버이거나 저장이 준비되지 않은 것이고, 화면은 `quantity`를 지금처럼 보인다.
+- `optionQuantity`가 null이면 모름이다. 1을 곱한 수로 채우지 않는다.
+- `listingQuantity`가 null이면 모름이 아니라 판매처 주문 수량이 없는 주문이다.
+- 발주 내역의 줄(`BatchLine`)에는 `optionQuantity`만 더했다. 뜻은 같다.
+
+### 단위를 정하는 때
+
+주문을 등록할 때 `order_items.quantity_unit`에 한 번 적고 바꾸지 않는다(저장 T277-321, 등록 T277-323). 상품 연결이 있는지, 판매처 이름이 무엇인지로 짐작하지 않는다.
+
+| 들어온 길 | 단위 | 곱하나 |
+| --- | --- | --- |
+| 판매처 수집 | 판매처 주문 수량 | 예 |
+| 주문서 링크 | 판매처 주문 수량 | 예 |
+| 직접 입력 | 내 판매 옵션 수량 | 아니오 |
+| 대화 붙여넣기 | 내 판매 옵션 수량 | 아니오 |
+| 엑셀: 판매처 상품 이름으로 들어와 상품 연결을 거친 줄 | 판매처 주문 수량 | 예 |
+| 엑셀: 내 상품을 바로 고른 줄 | 내 판매 옵션 수량 | 아니오 |
+
+엑셀 등록에서 `correctImportRow`에 `salesOptionId`를 보내면 내 상품을 바로 고른 줄이 된다. 보내지 않으면 단위는 그대로다.
+
+### 읽는 차례
+
+위에서부터 처음 맞는 줄을 따른다.
+
+| 언제 | `optionQuantity` | `listingQuantity` |
+| --- | --- | --- |
+| 단위가 내 판매 옵션 수량 | 저장한 수 | null |
+| 발주 줄에 남긴 배수가 있음 | 저장한 수 × 그 배수 | 저장한 수 |
+| 발주 줄은 있는데 남긴 배수를 읽지 못함 | null | 저장한 수 |
+| 연결되지 않음 | 저장한 수 | 저장한 수 |
+| 주문의 `mapping_rule_id`로 배수를 읽음 | 저장한 수 × 그 배수 | 저장한 수 |
+| 그 밖(연결됐는데 배수를 읽지 못함) | null | 저장한 수 |
+
+- 발주한 주문은 지금 연결로 읽지 않는다. 발주한 뒤 배수나 연결을 바꿔도 수가 그대로다.
+- `BatchLine`과 `HomeProductDispatchRow`는 그 발주서의 줄에 남긴 배수를 쓴다. 줄이 없는 제외된 주문은 발주하지 않은 주문처럼 읽는다.
+- 주문서 링크로 산 주문은 살 때의 연결을 따르고, 해제한 뒤 다시 연결하면 새 배수를 따른다(R475).
+
+### openapi의 수량 칸 전부
+
+여기에 없는 수량 칸을 openapi에 더하면 계약 시험이 실패한다. "다시 곱하지 않음"은 이미 곱한 수이거나 처음부터 내 판매 옵션으로 센 수다.
+
+| 칸 | 단위 | 배수를 읽는 곳 | operation | 쓰는 곳 |
+| --- | --- | --- | --- | --- |
+| `OrderItem.quantity` | 저장한 수 그대로 | 곱하지 않음 | `listOrders`, `getOrder`, `recordTracking`, `recordSupplierFact`, `replaceSupplier` | 새 두 칸이 모두 없을 때만 보인다 |
+| `OrderItem.optionQuantity` | 내 판매 옵션 수량 | 읽는 차례 | `listOrders`, `getOrder`, `recordTracking`, `recordSupplierFact`, `replaceSupplier` | 주문 목록과 주문 상세의 "{내 판매 옵션 수량}개" |
+| `OrderItem.listingQuantity` | 판매처 주문 수량 | 곱하지 않음 | `listOrders`, `getOrder`, `recordTracking`, `recordSupplierFact`, `replaceSupplier` | 주문 목록과 주문 상세의 "(판매처 주문 {n}개)" |
+| `BatchLine.quantity` | 저장한 수 그대로 | 곱하지 않음 | `getDashboard`, `listBatches`, `getBatch`, `resolveBatchHandoffCancellation`, `markBatchDelivered` | optionQuantity가 없을 때만 보인다 |
+| `BatchLine.optionQuantity` | 내 판매 옵션 수량 | 발주 줄에 남긴 배수 | `getDashboard`, `listBatches`, `getBatch`, `resolveBatchHandoffCancellation`, `markBatchDelivered` | 발주 내역의 줄 |
+| `HomeProductDispatchRow.quantity`, `HomeProductDispatches.items[].quantity` | 내 판매 옵션 수량 | 발주 줄에 남긴 배수 | `listHomeProductDispatches` | 홈의 발주 요약과 보낼 발주 |
+| `NormalizedOrder.quantity` | 판매처 주문 수량 | 곱하지 않음 | `submitJobResult` | 없음. 판매처가 준 주문의 값이다 |
+| `PublicSubmissionLine.quantity` | 판매처 주문 수량 | 곱하지 않음 | `submitPublicOrderForm` | 주문서 링크에서 고객이 고른 개수 |
+| `IntakeDraftLine.quantity` | 들어온 길이 정함 | 곱하지 않음 | `listIntakes`, `createIntake`, `getIntake`, `updateIntake`, `confirmIntake`, `confirmIntakePayment`, `discardIntake` | 직접 입력이면 "수량 · {판매 옵션}" |
+| `IntakeLine.quantity` | 들어온 길이 정함 | 곱하지 않음 | `confirmIntake` | 직접 입력이면 "수량 · {판매 옵션}" |
+| `ImportRowValues.quantity` | 들어온 길이 정함 | 곱하지 않음 | `createImport`, `getImport`, `correctImportRow` | 엑셀 등록의 줄 확인 |
+| `AIResult.output.quantity`, `AITask.proposal.quantity` | 내 판매 옵션 수량 | 다시 곱하지 않음 | `submitAIResult`, `listAIProposals` | 대화를 붙여넣은 직접 입력의 제안. 배수가 2 이상인 줄에서는 채우지 않는다 |
+| `TradeOrderLine.quantity`, `TradeOrderDetailLine.quantity` | 거래처 상품의 수량 | 게시할 때 고정 | `listTradeOrders`, `getTradeOrder` | 거래처가 받은 주문의 수량 |
+| `PortalLine.quantity`, `PortalReturn.quantity` | 내 판매 옵션 수량 | 발주 줄에 남긴 배수 | 없음 | 없음. 버린 포털의 스키마이고 닿는 operation이 없다 |
+| `InventoryActivation.quantity`, `InventoryAdjustmentInput.delta`, `InventoryAdjustmentInput.target`, `InventoryReceiptInput.quantity` | 내 판매 옵션 수량 | 다시 곱하지 않음 | `activateOptionInventory`, `adjustOptionInventory`, `recordInventoryReceipt` | 재고의 입력 |
+| `InventoryLedgerEntry.quantity`, `InventoryLedgerEntry.balanceAfter` | 내 판매 옵션 수량 | 다시 곱하지 않음 | `listOptionInventoryLedger` | 재고 기록. 주문 때문에 빼고 되돌린 수는 곱한 수다 |
+| `InventoryReturnInput.goodQuantity` | 내 판매 옵션 수량 | 다시 곱하지 않음 | `confirmInventoryReturnRestoration` | 반품에서 되돌릴 양품. 재고를 가진 쪽의 판매 옵션으로 센다 |
+| `OptionInventory.quantity`, `OptionInventory.previousQuantity`, `OptionInventory.safetyStock`, `OptionInventory.targetStock`, `InventorySettings.safetyStock`, `InventorySettings.targetStock`, `InventoryValidationProblem.maxReducibleQuantity`, `InventoryValidationProblem.receivedQuantity`, `InventoryValidationProblem.requestedSafetyStock` | 내 판매 옵션 수량 | 다시 곱하지 않음 | `updateInventorySettings` | 재고와 안전재고와 목표 재고 |
+| `InventoryRecommendation.currentStock`, `InventoryRecommendation.effectiveTarget`, `InventoryRecommendation.pendingInbound`, `InventoryRecommendation.quantity`, `InventoryRecommendation.safetyStock`, `InventoryRecommendation.targetStock`, `HomeTask.recommendedOrderQuantity`, `HomeTaskBadge.recommendedOrderQuantity` | 내 판매 옵션 수량 | 다시 곱하지 않음 | `getOptionInventory`, `listHomeTasks` | 추천 발주 수량과 그 근거 |
+| `InventoryReplenishment.quantity`, `InventoryReplenishment.receivedQuantity`, `InventoryReplenishmentCreate.quantity`, `InventoryReplenishmentPage.pendingInbound`, `InventoryReplenishmentUpdate.quantity` | 내 판매 옵션 수량 | 다시 곱하지 않음 | `listInventoryReplenishments`, `createInventoryReplenishment`, `updateInventoryReplenishment` | 재고 발주와 들어올 수량 |
+| `SalesOption.components[].quantity`, `createSalesOption 요청.components[].quantity` | SKU의 수 | 곱하지 않음 | `listProductOptions`, `getSalesOption`, `createSalesOption` | 판매 옵션의 구성 |
+| `Listing.quantityMultiplier`, `MappingLineConnection.quantityMultiplier`, `MappingLineTarget.quantityMultiplier`, `MappingLineConfirm.quantityMultiplier`, `MappingLineConfirm.shownConnection.quantityMultiplier`, `updateMapping 요청.quantityMultiplier`, `savePreparationRows 요청.rows[].quantityMultiplier` | 연결의 수량 배수 | 곱하지 않음 | `listListings`, `getMappingLine`, `connectMappingLine`, `confirmMappingLine`, `updateMapping`, `savePreparationRows` | 상품 연결의 수량 배수 |
+| `SupplyProductLink.quantityMultiplier`, `SupplyProductLink.buyerQuantityMultiplier`, `SupplyProductProposal.quantityMultiplier`, `SupplyProductApproval.quantityMultiplier`, `TradeSupplyMultiplierUpdate.quantityMultiplier`, `TradeSupplyReconfirmation.quantityMultiplier`, `HomeTaskSupplyLink.quantityMultiplier` | 거래처 배수 | 곱하지 않음 | `listTradeSupplyProducts`, `proposeTradeSupplyProduct`, `approveTradeSupplyProduct`, `updateTradeSupplyMultiplier`, `reconfirmTradeSupplyProduct`, `listHomeTasks` | 거래처 상품의 수량 배수 |
+
+### 칸이 따로 없거나 곱해서 나오는 수
+
+직접 전할 문구의 글은 §19와 §23이 원본이고, 여기서는 그 개수의 단위만 적는다.
+
+| 무엇 | 보이거나 쓰는 곳 | 값 | 배수를 읽는 곳 | 만드는 카드 |
+| --- | --- | --- | --- | --- |
+| 발주 양식의 주문 수량 | `order_quantity` | 내 판매 옵션 수량 | 발주 줄에 남긴 배수 | T277-321 |
+| 발주 양식의 낱개 수량 | `unit_quantity` | 내 판매 옵션 수량 × 구성 수량 | 발주 줄에 남긴 배수 | T277-321 |
+| 직접 전할 문구의 개수 | `ClaimManualMessage.message` | 내 판매 옵션 수량 | 읽는 차례 | T277-330 |
+| 송금할 금액 | `PayoutSummary` | 공급가 × 내 판매 옵션 수량. 거래 연결로 보낸 주문은 합의한 공급가 × 거래처 상품의 수량 | 발주 줄에 남긴 배수 | T277-115 |
+| 판매 현황의 공급가 | `Revenue.supplyCostAmount` | 공급가 × 내 판매 옵션 수량 | 읽는 차례 | T277-330 |
+| 주문 때문에 빼고 되돌리는 재고 | `InventoryLedgerEntry.quantity` | 내 판매 옵션 수량 | 발주 줄에 남긴 배수 | T277-126 |
+| 취소와 반품의 수량 | `InventoryLedgerEntry.quantity` | 발주할 때와 같은 배수를 곱한 내 판매 옵션 수량 | 발주 줄에 남긴 배수 | T277-126 |
+| 거래 연결로 올리는 수량 | `TradeOrderLine.quantity` | 내 판매 옵션 수량 × 거래처 배수 | 게시할 때 고정 | T277-155 |
+| 판매 금액과 주문 건수 | `Revenue.salesAmount` | 판매처의 값 그대로 | 곱하지 않음 | 없음 |
+
+판매 현황에서 배수를 읽지 못한 판매는 공급가에 넣지 않고 `Revenue.missingCostSaleCount`에 센다.
+
+### "주문 추가"를 열 때 배수를 읽는 곳 (T277-331)
+
+새 operation은 없다. `listListings?salesOptionId=`의 `Listing.quantityMultiplier`가 배수 k, `Listing.price`가 그 줄의 판매처 가격이다. `Listing.salesOptionId`가 null이면 `quantityMultiplier`가 1로 와도 배수가 아니므로 읽지 않는다.
+
+수량은 k로 채운다. 수량을 바꾸면 k로 나누어질 때만 금액이 가격 × (수량 ÷ k)이고, 나누어지지 않으면 비운다. k=2, 18,000원인 줄이면 2개 18,000원, 3개 빈칸, 4개 36,000원이다. k가 2 이상이면 붙여넣은 대화의 수량을 채우지 않는다. 저장한 수량은 내 판매 옵션 수량이라 다시 곱하지 않는다(R468).
+
+### 새 칸을 더한 까닭
+
+- `OrderItem`과 `BatchLine`: 지금 웹은 `quantity`를 null이 아닌 정수로 읽는다. null이 오면 화면 전체가 실패하고, 뜻만 바꾸면 옛 서버의 수와 새 서버의 수를 가를 수 없다. 모르는 칸은 버리므로 선택 칸을 더하는 것은 안전하다.
+- `HomeProductDispatchRow.quantity`: 이미 null을 받고, null이면 화면이 수를 적지 않는다. 그래서 새 칸 없이 뜻을 바로잡았다.
+
+### 켜는 순서
+
+1. 이 계약(T277-322)을 병합한다.
+2. `order_items.quantity_unit`과 발주 줄의 배수를 저장한다(T277-321).
+3. 이미 있는 서버(T277-330)와 주문을 읽는 서버(T277-297)가 새 값을 낸다.
+4. 발주 내역(T277-329), 주문 상세(T277-299), 주문 목록(T277-300)이 새 값을 보인다.
+5. 연결 줄의 쓰기(T277-319)와 주문을 등록하는 서버(T277-323)를 켠다.
+6. "주문 추가"와 직접 입력 화면(T277-331)을 켠다.
+
+**저장이 준비되기 전에는** `OrderItem`의 두 칸과 `BatchLine.optionQuantity`를 보내지 않는다. null이나 1로 채우지 않는다. `HomeProductDispatchRow.quantity`는 지금처럼 `po_lines.quantity`의 합이다. 배수가 2 이상인 주문을 만드는 요청이 모두 닫혀 있어 내 판매 옵션 수량과 같은 수다. 그래서 5번을 앞당기지 않는다.
 
 ## 파일 검사 결과 부록 — T277-164·201 / file-inspection-v1·v2
 

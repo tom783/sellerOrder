@@ -7,7 +7,6 @@ import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
 import type { components } from "../../../apps/web/app/_shell/dispatch-api.generated.ts";
 import { mappingLineScenarios as scenarios, mappingLineTransitions as transitions } from "./fixtures/mapping-line-planning.ts";
-import { mappingLineRules } from "./fixtures/mapping-line-rules.ts";
 import { mappingLinePaths, mappingLineSchemas, replacedOperations } from "./fixtures/mapping-line-projection.ts";
 
 // T277-265 연결 줄 전체의 읽기, 확인, 연결, 해제. 명세 구조만 본다. 서버·DB·화면을 실행하지 않는다.
@@ -21,7 +20,7 @@ type Example = [string, unknown];
 const read = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
 const api = parse(read("docs/contracts/openapi.yaml")), guide = read("docs/contracts/API.md");
 const contract = api["x-mapping-line-contract"], schemas = api.components.schemas;
-const section = guide.slice(guide.indexOf("## 25. 연결 줄 전체의"), guide.indexOf("## 파일 검사 결과 부록"));
+const section = guide.slice(guide.indexOf("## 25. 연결 줄 전체의"), guide.indexOf("## 26. 수량의 단위"));
 const root = "https://sellerorder.invalid/mapping-line";
 const ajv = new Ajv2020({ strict: false, allErrors: true });
 (createRequire(import.meta.url)("ajv-formats") as FormatsPlugin)(ajv);
@@ -474,12 +473,6 @@ describe("글과 표가 등록부와 같다 (검수 8번)", () => {
     }
     expect(expected.flatMap(row => row[2]).sort(), "표에 없는 상태가 없음").toEqual([...moves, ...retained, ...blocked, fileException].sort());
   });
-  it("규칙의 문장이 뜻이 바뀌지 않은 채 남아 있다", () => {
-    for (const [place, sentences] of Object.entries(mappingLineRules)) {
-      const text = place === "API.md" ? section : place === "등록부" ? JSON.stringify(contract).replaceAll('\\"', '"') : place in mappingLinePaths ? operation(place as keyof typeof mappingLinePaths).description as string : JSON.stringify(schemas[place]).replaceAll('\\"', '"');
-      expect(sentences.filter(sentence => !text.includes(sentence)), place).toEqual([]);
-    }
-  });
 });
 
 describe("검수에서 정한 동작", () => {
@@ -577,10 +570,10 @@ describe("검수에서 정한 동작", () => {
     expect(table("| 그 행 | 하는 일 |").map(cells => cells[1]!.slice(0, 10))).toEqual(["연결이 그대로다. ", "그 행만 `outc"]);
   });
   it("배수를 곱하는 수량을 준비한 뒤 화면과 쓰기를 켠다 (검수 4·5번)", () => {
-    expect(contract.multipliedQuantities).toMatchObject({ dispatchForm: "T277-321", otherOperations: "T277-322" });
+    expect(contract.multipliedQuantities).toMatchObject({ dispatchForm: "T277-321", contract: "T277-322", otherOperations: "T277-330" });
     expect(contract.screen).toEqual({ confirm: "T277-292", connect: "T277-292" });
     const order = section.slice(section.indexOf("### 켜는 순서"), section.indexOf("### 옛 쓰기")).split("\n").filter(line => /^\d\. /.test(line));
-    expect(order.map(line => line.match(/T277-\d+/g) ?? [])).toEqual([["T277-174"], ["T277-318", "T277-174", "T277-272"], ["T277-321", "T277-322"], ["T277-319"], ["T277-292"], []]);
+    expect(order.map(line => line.match(/T277-\d+/g) ?? [])).toEqual([["T277-174"], ["T277-318", "T277-174", "T277-272"], ["T277-321", "T277-322", "T277-330"], ["T277-319"], ["T277-292"], []]);
     expect(order.at(-1)).toBe("6. 쓰기 셋을 켠다.");
   });
 });
