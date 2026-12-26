@@ -40,6 +40,9 @@ export const listedName = ({ listing, target }: Pick<DetailTask, "listing" | "ta
 export const taskIdentity = ({ id, processingAction, target }: Pick<DetailTask, "id" | "processingAction" | "target">) => !processingAction || !target ? id
   : JSON.stringify([processingAction, target.kind, target.id ?? null, target.salesSourceId && target.listingIdentity ? listingKey({ salesSourceId: target.salesSourceId, listingIdentity: target.listingIdentity }) : null]);
 
+/** 발주 요약에서 연결되지 않은 판매의 할 일 하나를 상세로 연다. */
+export const unlinkedTaskDetailKey = (task: DetailTask) => `unlinked-task:${taskIdentity(task)}`;
+
 /**
  * 줄을 누르면 갈 곳(R393). 홈 안에서 열 수 있는 줄인지를 정하는 한 곳이다.
  * "product"는 상품의 할 일을, "batch"는 발주 요약의 그 발주서를, "task"는 그 할 일을 홈에서 열고 "away"는 다른 화면으로 간다. PC에서 저절로 여는 첫 줄은 "away"인 줄을 건너뛴다.

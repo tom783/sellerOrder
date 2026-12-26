@@ -57,7 +57,7 @@ it("옵션 없는 매칭 필요 주문의 클레임은 상품을 추정하지 �
   try {
     await pg.setup.query("SET LOCAL ROLE sellerorder_owner");
     await pg.setup.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [o.sellerId, o.userId]);
-    await pg.setup.query("UPDATE order_items SET sale_option_id=NULL WHERE id=$1", [item.id]);
+    await pg.setup.query("UPDATE order_items SET sale_option_id=NULL,mapping_rule_id=NULL WHERE id=$1", [item.id]);
     const run = (await pg.setup.query("UPDATE fulfillment_runs SET state='매칭필요',version=version+1 WHERE id=$1 RETURNING version", [item.fulfillment_id])).rows[0];
     await pg.setup.query("INSERT INTO state_events(seller_id,domain,fulfillment_id,transition_id,from_state,to_state,aggregate_version,actor_type,occurred_at,policy_revision,correlation_id) VALUES($1,'fulfillment',$2,'TRN-ORD-02','신규','매칭필요',$3,'system',clock_timestamp(),'합성',gen_random_uuid())", [o.sellerId, item.fulfillment_id, run.version]);
     const claim = (await pg.setup.query("INSERT INTO claims(seller_id,order_item_id,sales_source_id,external_claim_key,origin,kind,external_status_raw,observed_at,return_state) VALUES($1,$2,$3,gen_random_uuid()::text,'manual','return','합성',clock_timestamp(),'접수감지') RETURNING id", [o.sellerId, item.id, data.sourceId])).rows[0].id;
@@ -80,7 +80,7 @@ it("품목명 누락 2000건을 한 옵션의 한 할 일로 합친다", async (
     await pg.setup.query("CREATE TEMP TABLE stress (oid uuid, item uuid, run uuid, line uuid, exclusion uuid, exception uuid) ON COMMIT DROP");
     await pg.setup.query("INSERT INTO stress SELECT gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid() FROM generate_series(1,2000)");
     await pg.setup.query("INSERT INTO orders(id,seller_id,sales_source_id,external_order_id,origin,ordered_at) SELECT oid,$1,$2,oid::text,'manual',clock_timestamp() FROM stress", [o.sellerId, data.sourceId]);
-    await pg.setup.query("INSERT INTO order_items(id,seller_id,order_id,sales_source_id,external_order_item_id,sale_option_id,quantity,name_snapshot,option_snapshot,external_status_raw,external_order_type,external_observed_at) SELECT item,$1,oid,$2,item::text,$3,1,'합성','옵션','합성','SALE',clock_timestamp() FROM stress", [o.sellerId, data.sourceId, data.optionIds[0]]);
+    await pg.setup.query("INSERT INTO order_items(id,seller_id,order_id,sales_source_id,external_order_item_id,sale_option_id,quantity,quantity_unit,name_snapshot,option_snapshot,external_status_raw,external_order_type,external_observed_at) SELECT item,$1,oid,$2,item::text,$3,1,'listing','합성','옵션','합성','SALE',clock_timestamp() FROM stress", [o.sellerId, data.sourceId, data.optionIds[0]]);
     await pg.setup.query("INSERT INTO fulfillment_runs(id,seller_id,order_item_id,kind,supplier_id,option_snapshot,components_snapshot,state) SELECT run,$1,item,'primary',$2,'{}','[]','신규' FROM stress", [o.sellerId, supplier]);
     await pg.setup.query("INSERT INTO po_lines(id,seller_id,batch_id,fulfillment_id,order_item_id,product_snapshot,option_snapshot,sku_snapshot,quantity,supplier_id) SELECT line,$1,$2,run,item,'합성','옵션','[]',1,$3 FROM stress", [o.sellerId, batch, supplier]);
     await pg.setup.query("INSERT INTO po_assignments(seller_id,order_item_id,fulfillment_id,batch_id,line_id) SELECT $1,item,run,$2,line FROM stress", [o.sellerId, batch]);

@@ -1,6 +1,7 @@
 import type pg from "pg";
 import { id, insert } from "./g11-fixture.ts";
 import { workbench, type Row, type Who } from "./cancel-stop-fixture.ts";
+import { linked } from "./order-link-fixture.ts";
 
 // T277-186 홈 안내가 세는 사실의 시험 자료. 실제 전이와 지연 검사를 거쳐 저장한다. 격리 PG17 전용.
 export const kst = (text: string) => new Date(`${text.replace(" ", "T")}${text.length === 16 ? ":00" : ""}+09:00`);
@@ -24,7 +25,7 @@ export async function awayBench(db: pg.Client, app: pg.Client) {
   async function order(client: pg.Client, who: Seller, at: Date, source = who.toss): Promise<Order> {
     const s = { seller_id: who.seller };
     const parent = await insert(client, "orders", { ...s, sales_source_id: source, external_order_id: id(), origin: source === who.toss ? "channel" : "manual", ordered_at: at });
-    const item = await insert(client, "order_items", { ...s, order_id: parent, sales_source_id: source, external_order_item_id: id(), sale_option_id: who.option, quantity: 3, name_snapshot: "합성", option_snapshot: "합성", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: at });
+    const item = await insert(client, "order_items", { ...s, order_id: parent, sales_source_id: source, external_order_item_id: id(), sale_option_id: who.option, ...await linked(client, s.seller_id, source, who.option), quantity: 3, name_snapshot: "합성", option_snapshot: "합성", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: at });
     const run = await insert(client, "fulfillment_runs", { ...s, order_item_id: item, supplier_id: who.supplier, kind: "primary", option_snapshot: {}, components_snapshot: [], state: "신규" });
     await w.move(client, who, run, "TRN-ORD-01", at); return { item, run };
   }

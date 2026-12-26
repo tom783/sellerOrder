@@ -1,11 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
+import { taskIdentity } from "../../apps/web/app/_shell/home/task-rows.ts";
 import type { components } from "../../apps/web/app/_shell/trade-api.generated.ts";
 import { schemaErrors } from "../../packages/server/test/fixtures/openapi-schema.ts";
 import { problem } from "./fixtures.ts";
 import { listen } from "./spoken.ts";
 import { detailProduct, now } from "./task-detail-data.ts";
 import { collectionNotice, resumeNotice, sendBackOwn } from "./task-followup-data.ts";
-import { cancelUndelivered, cancelUndeliveredLate, cancelUnanswered, kindApi } from "./task-kind-data.ts";
+import { cancelUndelivered, cancelUndeliveredLate, cancelUnanswered, connectionRequired, kindApi } from "./task-kind-data.ts";
 
 type S = components["schemas"];
 const home = "/?product=product-1";
@@ -468,4 +469,64 @@ for (const outcome of ["성공", "실패"] as const) test(`저장 ${outcome} 전
     await expect(close).toBeFocused();
     await expect.poll(async () => (await spoken.all()).filter(text => text === delivered)).toEqual([delivered]);
   }
+});
+
+for (const width of [1440, 390]) test(`유효한 주소의 첫 상세는 유지하고 다른 일을 직접 고르면 저장 안내를 정리한다(${width})`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  const live = await scene(page);
+  const quantity = { ...connectionRequired, relation: "product", products: cancelUndelivered.products,
+    detail: { ...connectionRequired.detail, connectionIssue: "quantity_unknown" } } satisfies S["HomeTask"];
+  live.tasks = [cancelUndelivered, quantity];
+  let requests = 0;
+  await page.route("**/v1/claims/claim-1/manual-delivered", route => {
+    requests++;
+    return route.fulfill({ status: 403, json: problem("SCOPE_FORBIDDEN", 403) });
+  });
+  await page.goto(`${home}&taskDetail=${encodeURIComponent(taskIdentity(quantity))}`);
+  const detail = details(page);
+  const quantityFold = detail.getByRole("button", { name: /^연결 필요 · 1건/ });
+  const claimFold = detail.getByRole("button", { name: /^취소 차단 · 1건/ });
+  await expect(quantityFold).toHaveAttribute("aria-expanded", "true");
+  await expect(claimFold).toHaveAttribute("aria-expanded", "false");
+  await expect(detail).toContainText("연결한 수량을 확인하지 못했어요");
+  await claimFold.click();
+  await save(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(detail.getByText(forbidden, { exact: true })).toHaveCount(1);
+  await expect(save(page)).toBeFocused();
+  await quantityFold.focus();
+  await page.keyboard.press("Enter");
+  await expect(quantityFold).toHaveAttribute("aria-expanded", "true");
+  await expect(quantityFold).toBeFocused();
+  await expect(detail.getByText(forbidden, { exact: true })).toHaveCount(0);
+  expect(requests).toBe(1);
+});
+
+for (const width of [1440, 390]) test(`사라진 주소에서 판매자가 고른 클레임에 저장과 목록 초점이 이어진다(${width})`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  const spoken = await listen(page);
+  const live = await scene(page, resumeNotice, claim({ cancelState: "고객철회됨" }));
+  const missing = "보던 할 일은 처리됐거나 없어졌어요";
+  const closed = "그사이 주문이 바뀌어 이 할 일은 닫혔어요. 지금 할 일을 확인해 주세요";
+  const list = page.getByRole("region", { name: "할 일 표시줄", exact: true });
+  await page.route("**/v1/claims/claim-1/resume-delivered", route => {
+    live.tasks = [];
+    live.snapshot += "-closed";
+    return route.fulfill({ status: 409, json: { ...problem("INVALID_TRANSITION", 409), errors: [{ path: "/claimId", code: "FOLLOWUP_AUTO_CLOSED", message: "합성 오류" }] } });
+  });
+  await page.goto(`${home}&taskDetail=missing-quantity-task`);
+  await expect(page).toHaveURL(url => url.search === "?product=product-1");
+  await expect(list.getByText(missing, { exact: true })).toHaveCount(1);
+  await expect(list.locator("[aria-current=true]")).toHaveCount(0);
+  const fold = details(page).locator(".task-fold h2").getByRole("button");
+  await expect(fold).toHaveAttribute("aria-expanded", "false");
+  await expect(save(page)).toHaveCount(0);
+  await fold.click();
+  await expect(fold).toHaveAttribute("aria-expanded", "true");
+  await expect(list.getByText(missing, { exact: true })).toHaveCount(0);
+  await save(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(list.getByText(closed, { exact: true })).toHaveCount(1);
+  await expect(list.getByRole("link", { name: /성주 참외/ })).toBeFocused();
+  expect((await spoken.all()).filter(text => text === missing || text === closed)).toEqual([missing, closed]);
 });

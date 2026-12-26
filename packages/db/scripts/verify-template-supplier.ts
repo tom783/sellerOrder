@@ -7,6 +7,7 @@ import * as h from "./manual-handoff-fixture.ts";
 import { templateContext } from "./supplier-template-test.ts";
 import * as t from "./template-supplier-fixture.ts";
 import { usableFile } from "./file-asset-test.ts";
+import { linked } from "./order-link-fixture.ts";
 
 // T277-205 양식 저장의 공급처, 끝난 줄과 제외, 구성 SKU, 품목명과 할 일의 짝(DB.md §16.2·§22.4·§22.6). 격리 PG17 전용.
 const b = await h.bench("templatesupplier"), { root, app, make, run, deny, mutant, ok, e } = b;
@@ -79,8 +80,8 @@ try {
     const guard = await def("so_read_snapshot_guard"); assert.equal(guard.split(" AND e.line_id=x.id").length, 2); await root.query(guard.replace(" AND e.line_id=x.id", "")); const loose = await outcome(due(app, [elsewhere])); await app.query("ROLLBACK"); await root.query(guard); assert.ifError(loose.error); }
   for (const name of ["so_batch_facts", "so_template_binding_guard", "so_freeze_guard"]) assert(!(await def(name)).includes("po_exclusions"), `${name}은 제외 기록을 읽지 않음`);
   { const readers = (await root.query("SELECT proname FROM pg_proc WHERE pronamespace='public'::regnamespace AND prosrc ~ 'NOT EXISTS\\(SELECT 1 FROM public\\.po_exclusions' ORDER BY 1")).rows.map(r => r.proname as string);
-    assert.deepEqual(readers, ["so_batch_answer_counts", create, "so_handoff_open_items", "so_read_snapshot_guard", "so_self_line_kept", "so_template_snapshot_complete"]); for (const name of readers) assert(/order_item_id=(\w)\.order_item_id AND [ex]\.line_id=\1\.id AND /.test(await def(name)), name); }
-  ok("TS03 파일 판·확인완료의 셈·자체 출고 목록·홈의 보낼 발주도 줄로 읽음. 제외를 읽는 함수는 여섯뿐이고 모두 바뀜");
+    assert.deepEqual(readers, ["so_batch_answer_counts", create, "so_exclusion_revive_guard", "so_freeze_multiplier", "so_handoff_open_items", "so_read_snapshot_guard", "so_self_line_kept", "so_template_snapshot_complete"]); for (const name of readers) assert(/order_item_id=(\w)\.order_item_id AND [ex]\.line_id=\1\.id AND /.test(await def(name)), name); }
+  ok("TS03 파일 판·확인완료의 셈·자체 출고 목록·홈의 보낼 발주도 줄로 읽음. 제외를 읽는 함수는 여덟뿐이고 모두 바뀜");
 
   // TS04 구성 SKU의 공급처. 두 경로(대체 공급처, 상품 공급처 변경) 모두에서 본다.
   const split: h.Rule = { by: create, message: "구성 SKU의 다른 공급처로 분할 발주 불가" };
@@ -138,7 +139,7 @@ try {
     await deny("근거와 예외의 공급처가 다름", y, { by: "so_template_exclusion_guard", message: "양식 누락 예외의 공급처 불일치" }, wrong); assert.equal(await mutant(y, "so_template_exclusion_guard", "x.supplier_id IS DISTINCT FROM NEW.supplier_id", "false", wrong), undefined);
     await deny("다른 판매자의 공급처", y, { code: "23503", constraint: "exceptions_supplier" }, async db => { await t.exception(db, y, y.items[0]!.item, { supplier_id: x.supplier }); await flush(db); }); }
   { // 공급처를 알 수 없는 예외도 같은 원인에 하나다. 이행이 없는 주문이라 채울 공급처가 없다.
-    const [bare, spare] = await t.owner(root, x, async () => { const add = () => insert(root, "order_items", { seller_id: x.seller, order_id: x.order, sales_source_id: x.source, external_order_item_id: id(), sale_option_id: x.option, quantity: 1, name_snapshot: "상품", option_snapshot: "옵션", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: new Date() }); return [await add(), await add()] as const; });
+    const [bare, spare] = await t.owner(root, x, async () => { const add = async () => insert(root, "order_items", { seller_id: x.seller, order_id: x.order, sales_source_id: x.source, external_order_item_id: id(), sale_option_id: x.option, ...await linked(root, x.seller, x.source, x.option), quantity: 1, name_snapshot: "상품", option_snapshot: "옵션", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: new Date() }); return [await add(), await add()] as const; });
     const blank = await run(x, db => t.exception(db, x, bare)); assert.equal(await supplierOf(blank), null);
     await deny("공급처가 빈 같은 원인의 열린 예외 둘", x, { code: "23505", constraint: "exception_open_template" }, db => t.exception(db, x, bare));
     // 종류를 바꿔 양식 누락이 되거나 벗어나면 공급처를 알 근거가 없다.

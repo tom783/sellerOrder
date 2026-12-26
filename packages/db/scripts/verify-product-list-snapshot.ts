@@ -69,7 +69,7 @@ try {
   }
   async function scr(client = app, complete = true) {
     const root = await insert(client, "read_snapshots", { seller_id: a.seller, actor_user_id: a.user, kind: "connection_rows", visibility_digest: visibility, request_fingerprint_salt: randomBytes(32) });
-    const rows = (await client.query("SELECT id,product_name_raw,option_text_raw,mapping_state FROM sales_listings WHERE seller_id=$1 ORDER BY id", [a.seller])).rows;
+    const rows = (await client.query("SELECT id,product_name_raw,option_text_raw,mapping_state FROM sales_listings WHERE seller_id=$1 AND NOT EXISTS(SELECT 1 FROM mapping_rules r WHERE r.listing_id=sales_listings.id AND r.retired_at IS NULL) ORDER BY id", [a.seller])).rows;
     for (const [n, row] of rows.entries()) await insert(client, "read_snapshot_connection_rows", { seller_id: a.seller, snapshot_id: root, sales_source_id: a.source, key_domain: "raw_name", key_digest: hash("DB 발급 전"), representative_listing_id: row.id, display_product_name: row.product_name_raw, option_text: row.option_text_raw, position: n + 1, waiting_order_count: 0, external_product_id: null, members: JSON.stringify([{ listing_id: row.id, mapping_state: row.mapping_state }]) });
     await insert(client, "read_snapshot_coverage", { seller_id: a.seller, snapshot_id: root, dataset: "connection_rows", state: complete ? "complete" : "partial", observed_as_of: new Date(), stale: !complete });
     const token = await insert(client, "read_snapshot_tokens", { seller_id: a.seller, snapshot_id: root, kind: "listing_connection_rows" });
@@ -78,7 +78,7 @@ try {
   // 040000판의 실제 자료와 namespace를 보존한 채 신규 증분을 적용한다.
   await begin(); const legacy = await scr(); await app.query("COMMIT");
   const preserved = (await db.query("SELECT * FROM read_snapshots WHERE id=$1", [legacy.root])).rows[0];
-  const oldFunctions = (await db.query("SELECT oid,proname,prosrc,proacl,proconfig,prosecdef FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname NOT IN ('so_read_snapshot_guard','so_mutation_targets','so_relational_guard','so_read_snapshot_complete','so_cleanup_read_snapshots','so_snapshot_immutable','so_transition_rules','so_unmatched_cancel_event','so_finish_asset_purge','so_refresh_order_retention','so_retention_source_evidence','so_purge_pii','so_terminal_integrity_trigger','so_batch_facts','so_read_deadline_event','so_template_binding_guard','so_create_batch_template_snapshot','so_set_supplier_item_name','so_template_exclusion_identity','so_template_exclusion_guard','so_template_snapshot_complete','so_state_event_required','so_recipient_retention_guard','so_purge_record_primitive') ORDER BY oid")).rows;
+  const oldFunctions = (await db.query("SELECT oid,proname,prosrc,proacl,proconfig,prosecdef FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname NOT IN ('so_read_snapshot_guard','so_mutation_targets','so_relational_guard','so_read_snapshot_complete','so_cleanup_read_snapshots','so_snapshot_immutable','so_transition_rules','so_unmatched_cancel_event','so_finish_asset_purge','so_refresh_order_retention','so_retention_source_evidence','so_purge_pii','so_terminal_integrity_trigger','so_batch_facts','so_read_deadline_event','so_template_binding_guard','so_create_batch_template_snapshot','so_template_snapshot_guard','so_set_supplier_item_name','so_template_exclusion_identity','so_template_exclusion_guard','so_template_snapshot_complete','so_state_event_required','so_recipient_retention_guard','so_purge_record_primitive') ORDER BY oid")).rows;
   await e.migrate(); await e.migrate();
   const catalog15 = await catalog("050000"); assert.equal(catalog15.tables.length, 116);
   // T277-142(DB.md §25)가 오류 표를 더하고 file_assets의 앱 쓰기 권한만 거뒀다. T277-186(DB.md §28)은 홈 방문 표만, T277-157(§23)은 파일 판 표 둘을, T277-184(§27)는 쉬는 날 표 둘을, T277-259(§30)는 빠진 주문 표와 root의 수 하나를, T277-253(§32)은 교환 결과의 이력 표를 더했다.
@@ -88,9 +88,14 @@ try {
     const current = catalog15.functions.find(x => x.proname === fn.proname)!;
     assert.deepEqual(changed.has(fn.proname) ? { ...current, body_sha256: fn.body_sha256 } : current, fn);
   }
-  assert.deepEqual((await db.query("SELECT * FROM read_snapshots WHERE id=$1", [legacy.root])).rows[0], { ...preserved, excluded_order_count: null });
+  assert.deepEqual((await db.query("SELECT * FROM read_snapshots WHERE id=$1", [legacy.root])).rows[0], { ...preserved, excluded_order_count: null, next_dispatch_state: null, next_dispatch_at: null, next_dispatch_reason: null });
   const functions = (await db.query("SELECT oid,proname,prosrc,proacl,proconfig,prosecdef FROM pg_proc WHERE pronamespace='public'::regnamespace")).rows;
-  for (const fn of oldFunctions) assert.deepEqual(functions.find(x => x.oid === fn.oid), fn, fn.proname);
+  for (const fn of oldFunctions) {
+    const current = functions.find(x => x.oid === fn.oid);
+    assert(current, fn.proname);
+    // T277-332(§30.9)에서 조회 본문을 바꾼 함수도 OID와 보안 메타데이터를 비교한다.
+    assert.deepEqual(fn.proname === "so_read_ids_valid" ? { ...current, prosrc: fn.prosrc } : current, fn, fn.proname);
+  }
   assert.equal((await db.query("SELECT count(*)::int n FROM schema_migrations")).rows[0].n, migrations.length);
   process.stdout.write("통과 PL01 직전040000판 자료·솔트·기존 함수/ACL 보존·050000 이관/재실행\n");
 

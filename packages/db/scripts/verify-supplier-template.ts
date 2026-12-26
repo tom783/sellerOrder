@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { environment } from "./g11-test-env.ts";
 import { flush, id, insert } from "./g11-fixture.ts";
 import { columns, components, fixture, layout, name, preview, publish, reject, revision, snapshot, templateContext, upload } from "./supplier-template-test.ts";
+import { linked } from "./order-link-fixture.ts";
 
 const e = await environment("templates");
 try {
@@ -93,7 +94,7 @@ try {
   const normalOption = await insert(root, "sale_options", { seller_id: c.seller, product_id: c.product, name: "보낼 정상 옵션" });
   await insert(root, "option_components", { seller_id: c.seller, sale_option_id: normalOption, sku_id: c.sku, units: 1 });
   await root.query("SELECT so_set_supplier_item_name($1,$2,$3,'정상 품목')", [normalOption, c.supplier, await revision(root, "sale_options", normalOption)]);
-  const normalItem = await insert(root, "order_items", { seller_id: c.seller, order_id: c.order, sales_source_id: c.source, external_order_item_id: id(), sale_option_id: normalOption, quantity: 1, name_snapshot: "정상", option_snapshot: "옵션", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: new Date() });
+  const normalItem = await insert(root, "order_items", { seller_id: c.seller, order_id: c.order, sales_source_id: c.source, external_order_item_id: id(), sale_option_id: normalOption, ...await linked(root, c.seller, c.source, normalOption), quantity: 1, name_snapshot: "정상", option_snapshot: "옵션", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: new Date() });
   const normalFulfillment = await insert(root, "fulfillment_runs", { seller_id: c.seller, order_item_id: normalItem, supplier_id: c.supplier, kind: "primary", option_snapshot: {}, components_snapshot: [], state: "신규" });
   const normalLine = await insert(root, "po_lines", { seller_id: c.seller, batch_id: c.batch, fulfillment_id: normalFulfillment, order_item_id: normalItem, product_snapshot: "정상", option_snapshot: "옵션", sku_snapshot: [], quantity: 1, supplier_id: c.supplier });
   await root.query("COMMIT"); await root.query("BEGIN"); await templateContext(root, c, "sellerorder_owner");
