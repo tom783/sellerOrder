@@ -2,6 +2,7 @@
 import { TaskReason, TaskRows, type TaskRow } from "./task-detail.tsx";
 import { whenLabel } from "./task-format.ts";
 import type { TaskBodyProps } from "./task-kinds.tsx";
+import { OutsideConnection } from "./task-notices.tsx";
 import { Sentences } from "./task-text.tsx";
 import { channelRow, optionRow, orderRow, shipmentRow, shipmentText, shippingDueRow, supplierRows, taskRow, unknown } from "./task-values.ts";
 
@@ -17,6 +18,7 @@ export function TrackingCheck({ task, productId, product, single, now }: TaskBod
     : numbered.length > 0 && ["겹친 주문", numbered.map(order => <span key={order.orderItemId} className="task-value-line">{order.orderNumber}{order.uploaded && <>{" "}<span className="task-value-note">이 주문의 송장이 틀렸을 수도 있어요</span></>}</span>)]);
   return <>
     <TaskReason urgent={task.urgent} icon="sales">{reason && sentBy ? <Sentences parts={[wrong[reason], <Sentences key="next" parts={next[sentBy]} />]} /> : task.reason}</TaskReason>
+    <OutsideConnection task={task} />
     <TaskRows rows={[single && taskRow(task), optionRow(task, productId), channelRow(task, product), orderRow(task), ...(sentBy === "seller" ? [] : supplierRows(task)),
       ["받은 송장", `${shipmentText(task)}${at ? ` · ${whenLabel(at, now)}` : ""}`], duplicates, shippingDueRow(task, now)]} />
   </>;

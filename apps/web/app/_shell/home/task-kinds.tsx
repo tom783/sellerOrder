@@ -3,10 +3,12 @@ import type { ComponentType } from "react";
 import type { IndexProduct } from "../api.ts";
 import type { ClaimTask } from "../home-api.ts";
 import { LowStock } from "./low-stock.tsx";
+import { CollectionDelayed, CollectionNotice, ResumeNotice, SendBack } from "./claim-followup-tasks.tsx";
 import { AlreadyShipped, CanceledShipment, CancelWhileSending, ClaimCheck } from "./claim-check-tasks.tsx";
 import { CancelBlock, CancelUndelivered, isReturnReady, ReturnCheck } from "./claim-tasks.tsx";
 import { ConnectionCheck, isProductRemoved } from "./connection-check.tsx";
 import { ConnectionRequired, ConnectProduct, isMissingKind, MissingSetup, SheetBlank, SoldOut, TrackingInput } from "./order-tasks.tsx";
+import { BothSoldOut, isPartnerSoldOut, PartnerSoldOut, StockSoldOut } from "./out-of-stock.tsx";
 import type { DetailTask } from "./product-tasks.ts";
 import { ShippingDeadline } from "./shipping-deadline.tsx";
 import { StockCheck, StockDiscrepancy } from "./stock-tasks.tsx";
@@ -60,21 +62,29 @@ const claimCheck: TaskKindView = { Body: ClaimCheck };
 const stockViews: Record<string, TaskKindView> = { inventory_low_stock: lowStock, inventory_reconfirmation: { Body: StockCheck }, inventory_discrepancy: { Body: StockDiscrepancy } };
 /** 거래처 상품의 할 일. 지금 서버는 종류만 주고 상세의 값(detail)은 주지 않는다. 그때는 모두 모른다고 적는 대신 바로가기가 있는 모습을 보인다. */
 const supplyViews: Record<string, TaskKindView> = { supply_product_reconfirmation: { Body: SupplyChanged }, supply_connection_removed: { Body: SupplyRemoved } };
-/** 취소 확인. 다시 보내 달라고 알리기와 모르는 종류는 아직 만들지 않은 종류다. */
+const stockSoldOut: TaskKindView = { Body: StockSoldOut }, partnerSoldOut: TaskKindView = { Body: PartnerSoldOut }, bothSoldOut: TaskKindView = { Body: BothSoldOut };
+/** 재고 품절과 거래처 재고 품절. 거래처의 것은 위와 같이 상세의 값이 있을 때만 연다. */
+function soldOutView(task: DetailTask) {
+  if (!isPartnerSoldOut(task)) return stockSoldOut;
+  return !task.detail ? unbuilt : task.stockCauses!.includes("own") ? bothSoldOut : partnerSoldOut;
+}
+/** 취소 확인. 모르는 종류는 서버의 까닭만 보인다. */
 const cancelChecks: Partial<Record<ClaimTask, TaskKindView>> = {
-  cancel_while_sending: { Body: CancelWhileSending }, already_shipped: { Body: AlreadyShipped }, canceled_shipment: { Body: CanceledShipment }, claim_check: claimCheck,
+  cancel_while_sending: { Body: CancelWhileSending }, already_shipped: { Body: AlreadyShipped }, canceled_shipment: { Body: CanceledShipment }, claim_check: claimCheck, shipment_resume_notice: { Body: ResumeNotice },
 };
-/** 반품 확인과 교환 확인. 재발송을 보내기 전의 교환 확인은 아직 만들지 않은 종류다. */
+/** 반품 확인과 교환 확인 가운데 확인 결과를 보고 판매처에서 처리하는 일이 아닌 것. */
+const returnChecks: Partial<Record<ClaimTask, TaskKindView>> = { collection_notice: { Body: CollectionNotice }, collection_delayed: { Body: CollectionDelayed }, send_back_to_customer: { Body: SendBack } };
 function returnView(task: DetailTask) {
-  if (claimTaskOf(task) === "claim_check" && task.badgeKind === "exchange_check") return ["none", "stopped"].includes(task.detail?.replacement ?? "") ? null : claimCheck;
-  return isReturnReady(task) ? returnCheck : null;
+  const kind = claimTaskOf(task);
+  // 반품의 클레임 확인 필요는 정한 글이 없다.
+  if (kind === "claim_check" && task.badgeKind === "exchange_check") return claimCheck;
+  return returnChecks[kind!] ?? (isReturnReady(task) ? returnCheck : null);
 }
 
-/** 배지 종류로 가려지는 상세. 어느 묶음에 있든 제 까닭과 처리할 일을 보인다. 여기에 없는 종류는 T277-257의 다음 PR이 만든다. */
+/** 배지 종류로 가려지는 상세. 어느 묶음에 있든 제 까닭과 처리할 일을 보인다. */
 function badgeView(task: DetailTask): TaskKindView | null {
   if (isMissingKind(task.badgeKind)) return missingSetup;
   switch (task.badgeKind) {
-    // 재고 품절과 거래처 재고 품절도 배지는 품절이지만 taskKind가 있다.
     case "out_of_stock": return task.taskKind ? null : soldOut;
     case "cancel_block": return task.detail?.supplierAnswer?.state === "needs_delivery" ? cancelUndelivered : cancelBlock;
     case "return_check": case "exchange_check": return returnView(task);
@@ -94,7 +104,7 @@ const hasOwnDetail = (task: DetailTask) => Boolean(task.taskKind) || task.catego
 /** 할 일의 종류를 고르는 한 곳. 새 종류는 여기에 더한다. */
 export function taskKindView(task: DetailTask): TaskKindView {
   if (task.newer) return unbuilt;
-  const kind = task.taskKind ?? "", own = stockViews[kind] ?? (task.detail && supplyViews[kind]) ?? badgeView(task);
+  const kind = task.taskKind ?? "", own = (kind === "inventory_out_of_stock" ? soldOutView(task) : stockViews[kind]) ?? (task.detail && supplyViews[kind]) ?? badgeView(task);
   if (own) return own;
   // 발송 기한을 넘기는 발주(send_batch)는 같은 묶음에 있어도 발주서의 할 일이다.
   if (task.group === "shipping_deadline" && !hasOwnDetail(task) && !task.dispatchAttention && task.processingAction !== "send_batch") return shippingDeadline;

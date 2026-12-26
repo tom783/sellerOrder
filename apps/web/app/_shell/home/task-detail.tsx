@@ -18,6 +18,11 @@ export type TaskRow = [label: string, value: ReactNode] | false;
 export function TaskRows({ rows }: { rows: TaskRow[] }) {
   return <dl className="task-rows">{rows.map(row => row && <div key={row[0]}><dt>{row[0]}</dt><dd>{row[1]}</dd></div>)}</dl>;
 }
+/** 버튼 위의 알리는 글. 여럿이면 한 자리에 차례로 둔다. */
+export function TaskNotices({ texts }: { texts: (string | false | null | undefined)[] }) {
+  const shown = texts.filter(Boolean);
+  return shown.length > 0 && <div className="task-notices">{shown.map((text, index) => <p key={index}><MenuIcon name="circle-alert" /><span>{text}</span></p>)}</div>;
+}
 /** 공급처에 전할 글. 판매자가 제 이름으로 보내는 글이라 복사하기 전에 그대로 보인다. */
 export function TaskMessage({ text }: { text: string }) {
   const id = useId();
@@ -53,7 +58,7 @@ export function TaskFolds({ items, onOpen }: { items: FoldItem[]; /** 펼친 할
       <h2><button type="button" aria-expanded={expanded} aria-controls={expanded ? body : undefined} onClick={() => setPicked(expanded ? null : item.id)}>
         <span className="task-fold-name">{item.name.slice(0, tail)}<span>{item.name.slice(tail)}<MenuIcon name="chevron" /></span></span>{item.due && (item.due.at === null ? <span className="task-fold-due">{item.due.label}</span> : <time className="task-fold-due" dateTime={item.due.at}>{item.due.label}</time>)}
       </button></h2>
-      {expanded && <div id={body} className="task-fold-body">{item.body}</div>}
+      {expanded && <div id={body} className="task-fold-body" tabIndex={-1}>{item.body}</div>}
     </section>;
   })}</div>;
 }

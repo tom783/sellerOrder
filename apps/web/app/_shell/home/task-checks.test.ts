@@ -48,6 +48,22 @@ describe("확인할 일의 상세(T277-257)", () => {
       expect(value.html, name).not.toMatch(/<(button|a|input|select)\b/);
     }
   });
+  it("거래처 상품의 지금 값이 없어졌으면 화살표로 끝내지 않고 그 변경을 뺀다. 계약이 어느 칸인지 주지 않는다", () => {
+    const changed = (...changes: { before: string | null; now: string }[]) => shown(read(checks.supplyChanged, {}, { supplyLink: { changes } })).rows["바뀐 내용"];
+    expect(changed({ before: "1팩 10개", now: "1팩 5개" }, { before: "냉장", now: "" })).toBe("1팩 10개 → 1팩 5개");
+    for (const now of ["", " "]) expect(changed({ before: "냉장", now }), JSON.stringify(now)).toBeUndefined();
+    // 없던 것이 생겼으면 지금 값만 적는다.
+    expect(changed({ before: "", now: "냉장" })).toBe("냉장");
+  });
+  it("판매처 옵션이 없어졌거나 없던 것이 생겼으면 옵션 없음이라 적고, 전을 모르거나 그대로면 화살표가 없다(R447)", () => {
+    const option = (before: string | null, now: string) => shown(read(checks.connectionRenamed, {}, { connectionCheck: { reason: "renamed", productName: { before: "상주 곶감", now: "상주 반건시" }, optionName: { before, now } } })).rows["판매처 옵션"];
+    expect([option("빨강 / L", ""), option("빨강 / L", " "), option("", "빨강 / L"), option(null, ""), option("", ""), option("빨강 / L", "빨강 / L")])
+      .toEqual(["빨강 / L → 옵션 없음", "빨강 / L → 옵션 없음", "옵션 없음 → 빨강 / L", "옵션 없음", "옵션 없음", "빨강 / L"]);
+    // 상품명이 비어 있는 때의 글은 정하지 않아 줄을 뺀다.
+    expect(shown(read(checks.connectionRenamed, {}, { connectionCheck: { reason: "renamed", productName: { before: "상주 곶감", now: "" } } })).rows["판매처 상품명"]).toBeUndefined();
+    // 옵션이 바뀌지 않아 받지 않았으면 없다고 적지 않는다.
+    expect(shown(read(checks.connectionRenamed, {}, { connectionCheck: { reason: "renamed", productName: { before: "상주 곶감", now: "상주 반건시" } } })).rows["판매처 옵션"]).toBeUndefined();
+  });
   it("이미 출고됨은 판매처에서 발송 처리되지 않은 것이 확인됐을 때만 송장을 이어서 올린다고 하고, 발송 처리됐으면 발송 기한으로 채우지 않는다", () => {
     const after = (marketplaceDispatched: boolean | null, patch = {}) => { const value = shown(read(checks.alreadyShipped, patch, { marketplaceDispatched })); return [value.reason, Object.entries(value.rows).at(-1)]; };
     const refuse = "이미 보낸 주문이에요. 판매처에서 취소를 거부하는 것을 권해요", upload = `${refuse}. 거부가 확인되면 송장을 이어서 올려요`;
@@ -64,6 +80,8 @@ describe("확인할 일의 상세(T277-257)", () => {
     expect(reply({ supplierAnswer: { ...answer, state: "not_asked" }, shipment: { ...shipment!, source: "marketplace" } })).toBeUndefined();
     expect(reply({ supplierAnswer: { ...answer, state: "self_ship" } })).toBeUndefined();
     expect(reply({ supplierAnswer: null })).toBe(unknown);
+    // 송장을 읽지 못했으면 받았다고도 하지 않는다.
+    for (const shipment of [null, undefined]) expect(reply({ supplierAnswer: { ...answer, state: "not_asked" }, shipment }), String(shipment)).toBe(unknown);
   });
   it("취소의 처리 기한을 모르면 발송 기한을 두고, 둘 다 모르면 줄이 없다. 교환은 처리 기한만 쓴다", () => {
     const last = (task: object, patch: object) => Object.entries(shown(read(task, patch)).rows).at(-1);
@@ -124,19 +142,26 @@ describe("확인할 일의 상세(T277-257)", () => {
     expect(after({ reason: "sales_stopped" }).reason).toBe("판매처에서 판매를 멈춘 상품이에요. 연결이 맞는지 확인해 주세요");
     const value = after({ reason: null, productName: { before: null, now: "상주 반건시" }, optionName: { before: null, now: "반건시 / 1kg" } });
     expect(value).toMatchObject({ reason: "판매와 상품의 연결을 확인해 주세요.", rows: { "판매처 상품명": "상주 반건시", "판매처 옵션": "반건시 / 1kg" } });
-    expect(after(null).reason).toBe("판매와 상품의 연결을 확인해 주세요.");
+    // 지금 이름이나 옵션을 읽지 못하면 서버는 connectionCheck를 null로 준다. 서버의 까닭만 보이고 옵션이 없다고 하지 않는다(API.md "지금 값").
+    const unread = after(null);
+    expect(unread.reason).toBe("판매와 상품의 연결을 확인해 주세요.");
+    expect(Object.keys(unread.rows)).toEqual(["처리할 일", "판매 옵션", "판매채널", "기다리는 주문", "가장 이른 발송 기한"]);
+    expect(unread.html).not.toContain("옵션 없음");
     // 머리는 내 상품이 삭제됐을 때만 연결할 상품이다.
     expect([checks.connectionRenamed, checks.productRemoved].map(task => taskKindView(read(task)).head)).toEqual([undefined, "선택한 상품 / 연결할 상품"]);
     expect(shown(read(checks.productRemoved, {}, { connectionCheck: { reason: "product_removed", previousProduct: null } })).rows["연결됐던 상품"]).toBeUndefined();
   });
   it("판매처 상태는 정한 이름으로 적고, 이름을 정하지 않은 값은 원래 값 대신 처음 보는 상태라 하며, 읽은 적이 없으면 줄이 없다(R436)", () => {
-    const row = (rawState: string | null) => marketplaceStateRow({ status: "ready", data: { rawState, observedAt: "2026-12-24T04:50:00Z" } }, now);
+    const row = (rawState: string, patch = {}) => marketplaceStateRow({ status: "ready", data: { rawState, lastCheckedAt: "2026-12-24T04:50:00Z", ...patch } }, now);
     const names = { CLAIM_REQUESTED_CANCEL: "취소 요청", CLAIM_REJECTED_CANCEL: "취소 거절", CANCELED_PAYMENT: "결제 취소", REQUESTED_EXCHANGE: "교환 접수", ONGOING_EXCHANGE: "교환 처리 중", COMPLETED_EXCHANGE: "교환 완료", CLAIM_REJECTED_EXCHANGE: "교환 거절",
       REQUESTED_RETURN: "반품 접수", ONGOING_RETURN: "반품 처리 중", COMPLETED_RETURN: "반품 완료", CLAIM_REJECTED_RETURN: "반품 거절", CLAIM_COLLECTING: "수거 중", CLAIM_COLLECTED: "수거 완료", CLAIM_DELIVERING: "재배송 중",
       BEFORE_PAYMENT: "결제 대기", PAID: "결제 완료", PREPARING_PRODUCT: "상품 준비 중", DELIVERING: "배송 중", DELIVERED: "배송 완료", CONFIRMED_ORDER: "구매 확정" };
     for (const [state, name] of Object.entries(names)) expect(row(state), state).toEqual(["판매처 상태", `${name} · 오늘 13:50에 확인`]);
     for (const state of ["BRAND_NEW_STATE", "completed_exchange", "constructor"]) expect(row(state), state).toEqual(["판매처 상태", "처음 보는 상태 · 오늘 13:50에 확인"]);
-    expect(row(null)).toBe(false);
+    // 이름표에 있어도 서버가 모르는 상태라고 하면 이름을 붙이지 않는다.
+    expect(row("PAID", { stateRecognized: false })).toEqual(["판매처 상태", "처음 보는 상태 · 오늘 13:50에 확인"]);
+    expect(row("PAID", { stateRecognized: true })).toEqual(["판매처 상태", "결제 완료 · 오늘 13:50에 확인"]);
+    expect(row("PAID", { lastCheckedAt: null })).toBe(false);
     expect([marketplaceStateRow({ status: "loading" }, now), marketplaceStateRow(unread, now)]).toEqual([["판매처 상태", "확인 중"], ["판매처 상태", unknown]]);
   });
   it("기다리는 주문이 0건이면 모르는 것이 아니라 0건이다", () => {
