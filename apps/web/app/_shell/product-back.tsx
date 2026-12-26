@@ -2,6 +2,7 @@
 import "./product-back.css";
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef } from "react";
+import { controlClass } from "./controls/button.tsx";
 import { MenuIcon } from "./menu-icon.tsx";
 import type { WorkSection } from "./navigation.ts";
 
@@ -9,7 +10,7 @@ import type { WorkSection } from "./navigation.ts";
 export const narrowPart = (section: WorkSection, pathname: string) => section !== "products" ? undefined : pathname === "/products" ? "list" : "detail";
 /** 좁은 폭의 상품 상세 맨 위에서 상품 목록으로 돌아가는 줄. 뒤로 갈 곳이 없어도 늘 목록으로 간다. */
 export function ProductBack({ href }: { href: string }) {
-  return <Link className="product-back" href={href} scroll={false}><MenuIcon name="back" /><span>상품</span></Link>;
+  return <Link className={controlClass("text", "product-back")} href={href} scroll={false}><MenuIcon name="back" /><span>상품</span></Link>;
 }
 /** 좁은 폭에서 목록을 떠나면 새 화면의 맨 위를 보이고, 돌아오면 보던 자리로 되돌린다. 넓은 폭에서는 창이 넘어가지 않아 아무 일도 하지 않는다. */
 export function useNarrowListScroll(pathname: string) {

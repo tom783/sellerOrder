@@ -4,6 +4,7 @@ import { Fragment } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { z } from "zod";
+import { Button, controlClass } from "../controls/button.tsx";
 import { ReadFailure, count, productSchema } from "../api.ts";
 import { workHref } from "../navigation.ts";
 import { ReadStatus } from "../read-status.tsx";
@@ -49,8 +50,8 @@ function SummaryLink() {
   const search = useSearchParams();
   const { returning } = useDispatchState();
   const toCard = () => { const card = document.getElementById("dispatch-summary-name"); card?.closest("section")?.scrollIntoView({ block: "start" }); card?.focus({ preventScroll: true }); };
-  return useStacked() ? <button type="button" className="to-dispatch-summary" onClick={toCard}>발주 요약 보기</button>
-    : <Link className="to-dispatch-summary" href={workHref("/", new URLSearchParams(search), null)} scroll={false} onNavigate={() => { returning.current = true; }}>발주 요약 보기</Link>;
+  return useStacked() ? <Button kind="text" className="to-dispatch-summary" onClick={toCard}>발주 요약 보기</Button>
+    : <Link className={controlClass("text", "to-dispatch-summary")} href={workHref("/", new URLSearchParams(search), null)} scroll={false} onNavigate={() => { returning.current = true; }}>발주 요약 보기</Link>;
 }
 
 function Dispatches({ productId, name, items, complete }: { productId: string; name: string; items: Row[]; complete: boolean }) {

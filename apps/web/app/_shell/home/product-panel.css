@@ -1,4 +1,6 @@
 .home-selection { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-related); color: var(--color-text-tertiary); font-size: var(--typography-label-medium-font-size); font-weight: var(--typography-label-medium-font-weight); line-height: var(--typography-label-medium-line-height); }
+/* 누르는 높이는 줄보다 크지만 자리는 글자 줄만큼만 차지한다. */
+.home-selection .control-text { flex: none; margin-block: calc((var(--typography-label-medium-line-height) - var(--control-height)) / 2); }
 .home-product-detail .product-heading { min-height: 0; gap: var(--space-box-inner); }
 
 @media (width < 960px) {
