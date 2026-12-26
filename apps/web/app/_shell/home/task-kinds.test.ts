@@ -35,6 +35,10 @@ describe("종류별 상세(T277-252, T277-257)", () => {
       const { detail } = read(task);
       if (task.detail && "orderNumber" in task.detail) expect(detail?.orderNumber, name).toBe(task.detail.orderNumber);
     }
+    for (const [name, task] of checks.trackingPaths) expect(valid(task) ? null : valid.errors, name).toBeNull();
+    // 직접 보낸 주문의 송장 확인에는 앱으로 알릴 수 없는 까닭이 없다.
+    const [, seller] = checks.trackingPaths.find(([name]) => name.startsWith("seller"))!;
+    for (const sentOutsideConnection of [true, false, null]) expect(valid({ ...seller, detail: { ...seller.detail, sentOutsideConnection } }), String(sentOutsideConnection)).toBe(false);
     for (const [schema, values] of [["OptionInventory", [followups.emptyInventory, followups.emptyOrdered, followups.emptyUnset]], ["Tracking", [followups.collecting.collectionTracking]]] as const) {
       const check = ajv.compile({ $ref: `https://sellerorder.invalid/api#/components/schemas/${schema}` });
       for (const value of values) expect(check(value) ? null : check.errors, schema).toBeNull();
@@ -46,7 +50,7 @@ describe("종류별 상세(T277-252, T277-257)", () => {
       returnChecked: "ReturnCheck", exchangeChecked: "ReturnCheck", missingSupplier: "MissingSetup", connectionRequired: "ConnectionRequired", trackingInput: "TrackingInput", sheetBlank: "SheetBlank",
       noResponse: "SupplierNoResponse", noResponseSeven: "SupplierNoResponse",
       supplyChanged: "SupplyChanged", supplyRemoved: "SupplyRemoved", supplyRequested: "SupplyRemoved", connectionRenamed: "ConnectionCheck", connectionLong: "ConnectionCheck", productRemoved: "ConnectionCheck", stockCheck: "StockCheck", stockDiscrepancy: "StockDiscrepancy",
-      trackingFormat: "TrackingCheck", trackingDuplicate: "TrackingCheck", trackingApply: "TrackingApplyCheck", cancelWhileSending: "CancelWhileSending", alreadyShipped: "AlreadyShipped", canceledShipment: "CanceledShipment", claimCheckCancel: "ClaimCheck", claimCheckExchange: "ClaimCheck",
+      trackingFormat: "TrackingCheck", trackingDuplicate: "TrackingCheck", trackingOutside: "TrackingCheck", trackingApply: "TrackingApplyCheck", cancelWhileSending: "CancelWhileSending", alreadyShipped: "AlreadyShipped", canceledShipment: "CanceledShipment", claimCheckCancel: "ClaimCheck", claimCheckExchange: "ClaimCheck",
       stockSoldOut: "StockSoldOut", partnerSoldOut: "PartnerSoldOut", partnerSoldOutIdle: "PartnerSoldOut", bothSoldOut: "BothSoldOut", resumeNotice: "ResumeNotice", collectionNotice: "CollectionNotice", collectionNoticeAgain: "CollectionNotice", collectionDelayed: "CollectionDelayed", sendBack: "SendBack", sendBackOwn: "SendBack",
       exchangeStopped: "ClaimCheck", exchangeNone: "ClaimCheck",
       // 제목과 주문 수가 목록 줄에만 있어 할 일만으로는 열지 않는다(DispatchTimeMissing).

@@ -15,10 +15,11 @@
 | send-back · send-back-own | 돌려보내기: 받는 사람 정보를 가림 · 판매자가 직접 받았고 받는 사람 정보를 가져오지 않음 | 1097:51450 |
 | exchange-stopped · exchange-none | 재발송을 보내기 전의 교환: 멈춤 · 만든 적 없음 | 1101:50967 |
 | option-gone | 연결 확인에서 판매처의 옵션이 없어짐(R447) | 1097:50594 |
+| tracking-outside | 송장 확인에서 연결로 보낸 발주가 아님(T277-289). 까닭 아래 설명 한 줄 | 1097:50983 |
 | several | 할 일 셋 | 1097:51614 |
 | low-stock-unread | 안전재고 부족에서 재고를 읽지 못함(R448의 "다시 확인하기") | 없음 |
 | claim-check-unread | 주문을 읽는 서버가 없음(404). 다시 해도 소용없어 버튼이 없다 | 없음 |
-| stock-sold-out-server · partner-sold-out-server · collection-notice-server | 지금 서버(#326)의 모양으로 연 것. 상세의 값과 재고를 읽는 길이 없어 main과 같은 모습이다 | 없음 |
+| stock-sold-out-server · partner-sold-out-server · both-sold-out-server · collection-notice-server | 지금 서버(#326)의 모양으로 연 것. 상세의 값과 재고를 읽는 길이 없어 main과 같은 모습이다 | 없음 |
 
 - `lint.json`: 장면별 화면 검사 결과(1440). 캡처와 같은 빌드에서 잰 것이다.
 

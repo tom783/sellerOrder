@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { cancelUndelivered, cancelStopped } from "../../../../../tests/e2e/task-kind-data.ts";
 import * as data from "../../../../../tests/e2e/task-followup-data.ts";
-import { orderRead } from "../../../../../tests/e2e/task-check-data.ts";
+import { orderRead, trackingOutside, trackingPaths } from "../../../../../tests/e2e/task-check-data.ts";
 import { homeTaskSchema } from "../home-api.ts";
 import { orderSchema } from "./claim-check-tasks.tsx";
 import { collectionRow } from "./claim-followup-tasks.tsx";
@@ -86,12 +86,14 @@ describe("확정 그림이 없는 종류의 상세(T277-257)", () => {
     expect([collectionRow({ status: "ready", data: { collectionTracking: null } }), collectionRow({ status: "loading" }), collectionRow(unread)]).toEqual([false, ["회수 송장", checking], ["회수 송장", unknown]]);
   });
   it("앱으로 알릴 수 없다는 설명은 서버가 그렇다고 한 때만 까닭 바로 아래에 있고, 조심하라는 글이 아니다(R448)", () => {
-    for (const task of [data.resumeNotice, data.collectionNotice, cancelUndelivered, cancelStopped]) {
+    for (const task of [data.resumeNotice, data.collectionNotice, cancelUndelivered, cancelStopped, trackingOutside]) {
       const value = shown(read(task, { sentOutsideConnection: true }));
       expect([value.note, value.notices], task.id).toEqual([[outside], []]);
       expect(value.html, task.id).toMatch(/<\/p><p class="task-reason-note">[^<]*<\/p><dl/);
       for (const sentOutsideConnection of [false, null, undefined]) expect(shown(read(task, { sentOutsideConnection })).html, `${task.id} ${sentOutsideConnection}`).not.toContain(outside);
     }
+    // 송장 확인은 무엇이 틀렸는지 몰라 서버의 까닭만 보일 때도 같고, 앱이 요청했거나 모르거나 직접 보낸 주문이면 없다(T277-289).
+    for (const [name, task, noted] of trackingPaths) expect(shown(read(task)).note, name).toEqual(noted ? [outside] : []);
     // 회수 지연에는 계약이 이 값을 주지 않는다.
     expect(shown(read(data.collectionDelayed, { sentOutsideConnection: true })).html).not.toContain(outside);
   });

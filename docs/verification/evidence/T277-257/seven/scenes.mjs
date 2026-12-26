@@ -1,5 +1,5 @@
 // 확정 그림이 없는 일곱 종류의 장면. 자료는 모두 합성이다(tests/e2e/task-followup-data.ts). 이름과 값은 모양이 같은 종류의 그림을 따랐다.
-import { claimCheckExchange, claimRead, connectionRenamed, orderRead } from "../../../../../tests/e2e/task-check-data.ts";
+import { claimCheckExchange, claimRead, connectionRenamed, orderRead, trackingOutside } from "../../../../../tests/e2e/task-check-data.ts";
 import { detailProduct, lowStock, others } from "../../../../../tests/e2e/task-detail-data.ts";
 import * as data from "../../../../../tests/e2e/task-followup-data.ts";
 import { kindApi } from "../../../../../tests/e2e/task-kind-data.ts";
@@ -21,6 +21,8 @@ export const scenes = {
   "send-back-own": one(data.sendBackOwn, { order: orderRead("COMPLETED_EXCHANGE", { recipient: { name: null, notCollected: true } }) }),
   "exchange-stopped": one(data.exchangeStopped, { claim: claimRead, order: orderRead("COMPLETED_EXCHANGE") }),
   "exchange-none": one(data.exchangeNone, { claim: claimRead, order: orderRead("COMPLETED_EXCHANGE") }),
+  // 연결로 보낸 발주가 아닌 송장 확인(T277-289).
+  "tracking-outside": one(trackingOutside),
   "several": { tasks: [data.partnerSoldOut, data.collectionDelayed, data.sendBack].map(persimmon), ...named(data.collectionNotice), claim: data.collecting },
   // R447. 판매처의 옵션이 없어졌다.
   "option-gone": one({ ...connectionRenamed, detail: { ...connectionRenamed.detail, connectionCheck: { reason: "renamed", optionName: { before: "곶감 / 1kg", now: "" } } } }),
@@ -30,6 +32,7 @@ export const scenes = {
   // 지금 서버의 모양(T277-228). 배지 종류와 기한은 있고 상세의 값과 재고를 읽는 길이 없다. 까닭은 그 서버의 글이다.
   "stock-sold-out-server": one({ ...data.stockSoldOut, reason: "재고 품절을 확인해 주세요." }, { inventory: null, noInventory: true }),
   "partner-sold-out-server": one({ ...data.partnerSoldOut, detail: undefined, reason: "재고 품절을 확인해 주세요." }),
+  "both-sold-out-server": one({ ...data.bothSoldOut, detail: undefined, reason: "재고 품절을 확인해 주세요." }, { inventory: null, noInventory: true }),
   "collection-notice-server": one({ ...data.collectionNotice, detail: undefined, reason: "클레임 처리를 확인해 주세요." }),
 };
 /** 장면의 자료를 붙인다. */
