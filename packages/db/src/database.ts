@@ -1321,6 +1321,7 @@ export interface ReadSnapshotProductsTable {
   display_revenue: ColumnType<JsonValue | null, JsonValue | null | undefined, never>;
   on_sale: ColumnType<boolean | null, boolean | null | undefined, never>;
   archived: ColumnType<boolean | null, undefined, never>;
+  dispatch_ready: ColumnType<boolean | null, boolean | null | undefined, never>;
 }
 
 export interface ReadSnapshotTasksTable {

@@ -22,7 +22,7 @@ async function get<T>(schema: string, path: string, token: string, server = http
   expect(response.status, JSON.stringify(body)).toBe(200); expect([...schemaErrors(schema, body), ...webErrors(schema, body)], path).toEqual([]);
   return body as T;
 }
-const stored = async (snapshot: string) => new Map((await pg.setup.query("SELECT p.product_name,p.on_sale,p.archived FROM read_snapshot_products p JOIN read_snapshot_tokens k ON k.snapshot_id=p.snapshot_id WHERE k.id=$1", [snapshot])).rows.map(row => [row.product_name, row]));
+const stored = async (snapshot: string) => new Map((await pg.setup.query("SELECT p.product_name,p.on_sale,p.dispatch_ready,p.archived FROM read_snapshot_products p JOIN read_snapshot_tokens k ON k.snapshot_id=p.snapshot_id WHERE k.id=$1", [snapshot])).rows.map(row => [row.product_name, row]));
 
 /** 관문을 시험에서만 연 읽기. 지금 서버의 응답이 아니다. */
 const gated = (sources: TaskSources) => new ReadProvider(undefined, undefined, new ReadSnapshotRepository(undefined, undefined, sources));
@@ -31,22 +31,31 @@ async function seedProducts(label: string, work: (v: ReturnType<typeof homeValue
   await v.build(async () => { await v.source(); await work(v, await v.remote("토스쇼핑", complete)); });
   return o;
 }
+/** 발주 준비 네 칸을 갖춘 상품을 만든다: 켜진 시각이 있고 양식이 없는 공급처, 구성 SKU. */
+const prepared = async (v: ReturnType<typeof homeValues>) => {
+  const supplier = await v.supplier("준비된 공급처"), schedule = await v.put("product_schedules", { supplier_id: supplier, timezone: "Asia/Seoul", enabled: true, revision: 0 }), sku = await v.put("skus", { code: "합성", name: "합성" });
+  await v.put("schedule_slots", { schedule_id: schedule, local_time: "10:00", weekdays: 127 });
+  return async (name: string, more: object = {}) => { const made = await v.product(name, { default_supplier_id: supplier, ...more }); await v.put("option_components", { sale_option_id: made.option, sku_id: sku, units: 1 }); return made; };
+};
 const catalog = async (v: ReturnType<typeof homeValues>, remote: string) => {
-  const sold = async (name: string, more: object = {}, productMore: object = {}) => { const made = await v.product(name, productMore as Record<string, unknown>); await v.listing(name, "연결됨", made.option, { sales_source_id: remote, ...more }); return made; };
+  const ready = await prepared(v);
+  const sold = async (name: string, more: object = {}, productMore: object = {}) => { const made = await ready(name, productMore); await v.listing(name, "연결됨", made.option, { sales_source_id: remote, ...more }); return made; };
   await sold("파는 상품"); await sold("삭제된 판매", { missing_since: hours(-2) });
   // 원문 상태의 뜻을 확인하지 못했으면 판매 중이다.
   await sold("모르는 판매 상태", { sale_status_raw: "STOP" });
   await v.product("판매처도 주문도 없음");
-  await v.order((await v.product("직접 판매")).option, "발송처리완료");
+  await v.order((await ready("직접 판매")).option, "발송처리완료");
   await v.exception("fulfillment", (await v.order((await sold("할 일이 있는 상품")).option, "송장오류")).run, "송장", null, false);
   await v.exception("fulfillment", (await v.order((await sold("보관한 상품", {}, { retired_at: hours(-1) })).option, "송장오류")).run, "송장", null, false);
+  // 할 일이 없어도 주문이 와서 나가지 못하는 상품은 정상으로 세지 않는다.
+  await v.listing("준비 안 된 상품", "연결됨", (await v.product("준비 안 된 상품")).option, { sales_source_id: remote });
   await sold("안 쓰는 옵션", {}, {}).then(({ option }) => pg.setup.query("UPDATE sale_options SET retired_at=now() WHERE id=$1", [option]));
 };
 
 describe("판매 중과 나머지 N", () => {
-  it("조건이 닫힌 지금은 판매 중을 구하지 않고 모름으로 저장한다. 판매 중 아님이나 0이 아니다", async () => {
+  it("조건이 닫힌 지금은 판매 중과 준비됨을 구하지 않고 모름으로 저장한다. 판매 중 아님이나 0이 아니다", async () => {
     const o = await seedProducts("판매 중 구하지 않음", catalog), summary = await get<S["HomeSummary"]>("HomeSummary", "/home/summary", o.token), rows = await stored(summary.snapshot);
-    expect(rows.size).toBe(8); expect([...rows.values()].map(row => row.on_sale)).toEqual(Array(8).fill(null));
+    expect(rows.size).toBe(9); expect([...rows.values()].map(row => [row.on_sale, row.dispatch_ready])).toEqual(Array(9).fill([null, null]));
     expect(rows.get("보관한 상품")!.archived).toBe(true);
     expect(summary.taskCoverage).toBe("complete");
     expect(summary.automaticProductCount).toEqual({ state: "uncollected", value: null, asOf: null, stale: true });
@@ -54,22 +63,25 @@ describe("판매 중과 나머지 N", () => {
     const open = await serve(gated({ inventory: true, orderPreparation: true }));
     expect((await get<S["HomeSummary"]>("HomeSummary", `/home/summary?homeSnapshot=${summary.snapshot}`, o.token, open)).automaticProductCount).toMatchObject({ state: "uncollected", value: null });
   });
-  it("조건이 열리면 상품마다 판매 중을 고정한다", async () => {
+  it("조건이 열리면 상품마다 판매 중을, 판매 중인 상품에만 준비됨을 고정한다", async () => {
     const o = await seedProducts("판매 중 고정", catalog), open = await serve(gated({ inventory: true, orderPreparation: true }));
     const rows = await stored((await get<S["HomeSummary"]>("HomeSummary", "/home/summary", o.token, open)).snapshot);
-    expect(Object.fromEntries([...rows].map(([name, row]) => [name, row.on_sale]))).toEqual({ "파는 상품": true, "삭제된 판매": false, "모르는 판매 상태": true, "판매처도 주문도 없음": false, "직접 판매": true, "할 일이 있는 상품": true, "보관한 상품": false, "안 쓰는 옵션": false });
+    expect(Object.fromEntries([...rows].map(([name, row]) => [name, row.on_sale]))).toEqual({ "파는 상품": true, "삭제된 판매": false, "모르는 판매 상태": true, "판매처도 주문도 없음": false, "직접 판매": true, "할 일이 있는 상품": true, "보관한 상품": false, "준비 안 된 상품": true, "안 쓰는 옵션": false });
+    expect(Object.fromEntries([...rows].map(([name, row]) => [name, row.dispatch_ready]))).toEqual({ "파는 상품": true, "삭제된 판매": null, "모르는 판매 상태": true, "판매처도 주문도 없음": null, "직접 판매": true, "할 일이 있는 상품": true, "보관한 상품": null, "준비 안 된 상품": false, "안 쓰는 옵션": null });
   });
   it("재고 네 종류와 발주 준비 안 됨이 둘 다 열려야 숫자를 낸다", async () => {
     const o = await seedProducts("관문", catalog);
     const count = async (sources: TaskSources) => (await get<S["HomeSummary"]>("HomeSummary", "/home/summary", o.token, await serve(gated(sources)))).automaticProductCount!;
     for (const sources of [{ inventory: true, orderPreparation: false }, { inventory: false, orderPreparation: true }, { inventory: false, orderPreparation: false }]) expect(await count(sources), JSON.stringify(sources)).toMatchObject({ state: "uncollected", value: null });
-    // 파는 상품, 모르는 판매 상태, 직접 판매. 할 일이 있는 상품과 보관한 상품은 빠진다.
+    // 파는 상품, 모르는 판매 상태, 직접 판매. 할 일이 있는 상품, 보관한 상품, 준비 안 된 상품은 빠진다.
     expect(await count({ inventory: true, orderPreparation: true })).toMatchObject({ state: "known", value: 3 });
   });
   it("확인된 0과 모름을 가른다", async () => {
     const server = await serve(gated({ inventory: true, orderPreparation: true }));
-    const zero = await seedProducts("확인된 0", async (v, remote) => { const made = await v.product("상품"); await v.listing("상품", "연결됨", made.option, { sales_source_id: remote }); await v.exception("fulfillment", (await v.order(made.option, "송장오류")).run, "송장", null, false); });
+    const zero = await seedProducts("확인된 0", async (v, remote) => { const made = await (await prepared(v))("상품"); await v.listing("상품", "연결됨", made.option, { sales_source_id: remote }); await v.exception("fulfillment", (await v.order(made.option, "송장오류")).run, "송장", null, false); });
     expect((await get<S["HomeSummary"]>("HomeSummary", "/home/summary", zero.token, server)).automaticProductCount).toMatchObject({ state: "known", value: 0 });
+    const unready = await seedProducts("준비 안 된 상품만", async (v, remote) => { await v.listing("상품", "연결됨", (await v.product("상품")).option, { sales_source_id: remote }); });
+    expect((await get<S["HomeSummary"]>("HomeSummary", "/home/summary", unready.token, server)).automaticProductCount).toMatchObject({ state: "known", value: 0 });
     const partial = await seedProducts("수집 중", async (v, remote) => { const made = await v.product("상품"); await v.listing("상품", "연결됨", made.option, { sales_source_id: remote }); }, false);
     expect(await get<S["HomeSummary"]>("HomeSummary", "/home/summary", partial.token, server)).toMatchObject({ taskCoverage: "partial", automaticProductCount: { state: "uncollected", value: null } });
     // 전달 경로를 모르는 오늘 발주가 있으면 판매자가 눌러야 하는 일일 수 있다.
@@ -79,11 +91,13 @@ describe("판매 중과 나머지 N", () => {
     });
     expect((await get<S["HomeSummary"]>("HomeSummary", "/home/summary", route.token, server)).automaticProductCount).toMatchObject({ state: "uncollected", value: null });
   });
-  it("판매 중을 모르는 옛 스냅샷은 세지 않는다", async () => {
+  it("판매 중이나 준비됨을 모르는 옛 스냅샷은 세지 않는다", async () => {
     const o = await seedProducts("옛 스냅샷", catalog), server = await serve(gated({ inventory: true, orderPreparation: true }));
     const { snapshot } = await get<S["HomeSummary"]>("HomeSummary", "/home/summary", o.token, server), again = () => get<S["HomeSummary"]>("HomeSummary", `/home/summary?homeSnapshot=${snapshot}`, o.token, server);
     expect((await again()).automaticProductCount).toMatchObject({ value: 3 });
     // 이 판을 모르는 서버가 만든 행을 흉내 낸다. 스냅샷 행은 고칠 수 없어 시험에서만 trigger를 끈다.
+    await homeValues(pg, o).build(() => pg.setup.query("UPDATE read_snapshot_products p SET dispatch_ready=NULL FROM read_snapshot_tokens k WHERE k.snapshot_id=p.snapshot_id AND k.id=$1", [snapshot]));
+    expect((await again()).automaticProductCount).toMatchObject({ state: "uncollected", value: null });
     await homeValues(pg, o).build(async () => { await pg.setup.query("UPDATE read_snapshot_products p SET on_sale=NULL FROM read_snapshot_tokens k WHERE k.snapshot_id=p.snapshot_id AND k.id=$1", [snapshot]);
       await pg.setup.query("UPDATE read_snapshot_tasks t SET facts_version=NULL,badge_kind=NULL,deadline_kind=NULL,due_date_only=NULL,ordered_at=NULL,claim_type=NULL,claim_shipped=NULL FROM read_snapshot_tokens k WHERE k.snapshot_id=t.snapshot_id AND k.id=$1", [snapshot]); });
     expect((await again()).automaticProductCount).toMatchObject({ state: "uncollected", value: null });
