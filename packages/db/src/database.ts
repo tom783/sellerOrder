@@ -1025,6 +1025,7 @@ export interface OrderItemsTable {
   retention_policy_revision: Generated<string>;
   mutation_revision: ColumnType<string, undefined, never>;
   dispatch_wait_chosen_at: Date | null;
+  quantity_unit: "listing" | "sale_option";
 }
 
 export interface OrderRecipientsTable {
@@ -1135,6 +1136,7 @@ export interface PoLinesTable {
   ended_at: Date | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  mapping_multiplier: number | null;
 }
 
 export interface PortalGrantsTable {

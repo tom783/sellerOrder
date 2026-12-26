@@ -1356,7 +1356,7 @@ CREATE FUNCTION public.so_create_batch_template_snapshot(p_batch uuid, p_expecte
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
 DECLARE b public.purchase_orders; t public.supplier_template_versions; sid uuid:=public.so_seller_id(); result uuid;
- root_tables text[]; root_ids uuid[]; check_tables text[]; check_ids uuid[]; line_fact record; need_units boolean:=false; need_units_required boolean:=false; need_name boolean:=false; units numeric; component_count integer; sku_suppliers integer;
+ root_tables text[]; root_ids uuid[]; check_tables text[]; check_ids uuid[]; line_fact record; need_units boolean:=false; need_units_required boolean:=false; need_name boolean:=false; units numeric; ordered bigint; component_count integer; sku_suppliers integer;
 BEGIN
  SELECT * INTO b FROM public.purchase_orders WHERE seller_id=sid AND id=p_batch;
  IF b.id IS NULL THEN RAISE EXCEPTION '차수 범위 밖' USING ERRCODE='42501'; END IF;
@@ -1397,15 +1397,17 @@ BEGIN
   IF sku_suppliers>1 THEN
    RAISE EXCEPTION '구성 SKU의 다른 공급처로 분할 발주 불가' USING ERRCODE='23514'; END IF;
   IF need_name AND line_fact.item_name IS NULL THEN RAISE EXCEPTION '양식 필수 공급처 품목명 누락: 먼저 제외/예외 원자 저장 필요' USING ERRCODE='23514'; END IF;
+  -- 내 판매 옵션 수량 = 주문 수량 × 연결 배수. 배수는 주문이 따르는 연결에서 읽고, 확정할 때 줄에 남기는 값과 같은 함수를 쓴다(DB.md §16.5).
+  ordered:=line_fact.quantity::bigint*public.so_order_item_multiplier(sid,line_fact.order_item_id);
   units:=NULL;
   IF need_units THEN
    IF component_count=1 THEN
-    SELECT c.units::numeric*line_fact.quantity INTO units FROM public.option_components c WHERE c.seller_id=sid AND c.sale_option_id=line_fact.sale_option_id;
+    SELECT c.units::numeric*ordered INTO units FROM public.option_components c WHERE c.seller_id=sid AND c.sale_option_id=line_fact.sale_option_id;
    ELSE units:=NULL; END IF;
    IF need_units_required AND units IS NULL THEN RAISE EXCEPTION '필수 낱개 수량 미정: 해당 주문 제외/예외 원자 저장 필요' USING ERRCODE='23514'; END IF;
   END IF;
   INSERT INTO public.batch_template_line_snapshots(seller_id,batch_id,snapshot_id,line_id,order_item_id,sale_option_id,option_revision,supplier_item_name_text,order_quantity_text,unit_quantity_text)
-  VALUES(sid,b.id,result,line_fact.line_id,line_fact.order_item_id,line_fact.sale_option_id,line_fact.mutation_revision,line_fact.item_name,line_fact.quantity::text,units::text);
+  VALUES(sid,b.id,result,line_fact.line_id,line_fact.order_item_id,line_fact.sale_option_id,line_fact.mutation_revision,line_fact.item_name,ordered::text,units::text);
  END LOOP;
  RETURN result;
 END $$;
@@ -2090,6 +2092,27 @@ END $$;
 
 
 --
+-- Name: so_freeze_multiplier(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_freeze_multiplier() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+BEGIN
+ UPDATE public.po_lines l SET mapping_multiplier=public.so_order_item_multiplier(l.seller_id,l.order_item_id)
+ WHERE l.seller_id=NEW.seller_id AND l.batch_id=NEW.id AND l.ended_at IS NULL AND NOT EXISTS(SELECT 1 FROM public.po_exclusions e
+  WHERE e.seller_id=l.seller_id AND e.batch_id=l.batch_id AND e.order_item_id=l.order_item_id AND e.line_id=l.id AND (e.override_by IS NULL OR e.reason='양식 필수 칸 비어 있음'));
+ -- 양식에 적힌 수와 줄에 남기는 배수가 어긋나면 확정하지 않는다. 앞 판이 배수를 곱하지 않고 만들어 둔 양식이 그렇다. 다시 만들면 된다.
+ IF NEW.template_snapshot_id IS NOT NULL AND EXISTS(SELECT 1 FROM public.batch_template_line_snapshots s JOIN public.po_lines l ON l.seller_id=s.seller_id AND l.id=s.line_id
+   JOIN public.order_items i ON i.seller_id=l.seller_id AND i.id=l.order_item_id
+   WHERE s.seller_id=NEW.seller_id AND s.snapshot_id=NEW.template_snapshot_id AND s.order_quantity_text IS DISTINCT FROM (i.quantity::bigint*l.mapping_multiplier)::text) THEN
+  RAISE EXCEPTION '양식의 수량이 연결 배수와 다름: 양식을 다시 만들어야 함' USING ERRCODE='40001',CONSTRAINT='order_item_multiplier_form'; END IF;
+ RETURN NEW;
+END $$;
+
+
+--
 -- Name: so_g09_immutable(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -2722,6 +2745,19 @@ END $$;
 
 
 --
+-- Name: so_line_multiplier_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_line_multiplier_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ IF TG_OP='UPDATE' AND current_user='sellerorder_owner' AND pg_trigger_depth()>1 THEN RETURN NEW; END IF;
+ RAISE EXCEPTION '발주 줄의 연결 배수는 확정할 때 DB가 적음' USING ERRCODE='23514',CONSTRAINT='po_lines_mapping_multiplier_owner';
+END $$;
+
+
+--
 -- Name: so_line_supplier_guard(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -3272,6 +3308,23 @@ DECLARE c record; BEGIN
  END IF;
  NEW.cost_contract_revision:='SUPPLY-COST-1';
  RETURN NEW;
+END $$;
+
+
+--
+-- Name: so_order_item_multiplier(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_order_item_multiplier(p_seller uuid, p_item uuid) RETURNS integer
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE i record; BEGIN
+ SELECT x.quantity,CASE x.quantity_unit WHEN 'sale_option' THEN 1 WHEN 'listing' THEN m.quantity_multiplier END multiplier INTO i
+ FROM public.order_items x LEFT JOIN public.mapping_rules m ON m.seller_id=x.seller_id AND m.id=x.mapping_rule_id WHERE x.seller_id=p_seller AND x.id=p_item;
+ IF i.multiplier IS NULL THEN RAISE EXCEPTION '연결이 없어 발주 수량을 정할 수 없는 주문' USING ERRCODE='23514',CONSTRAINT='order_item_multiplier_known',DETAIL='order_item_id='||p_item; END IF;
+ IF i.quantity::bigint*i.multiplier>2147483647 THEN RAISE EXCEPTION '연결 배수를 곱한 수량이 범위를 넘음' USING ERRCODE='22003',CONSTRAINT='order_item_multiplier_range',DETAIL='order_item_id='||p_item; END IF;
+ RETURN i.multiplier;
 END $$;
 
 
@@ -3872,6 +3925,44 @@ END $_$;
 --
 
 COMMENT ON FUNCTION public.so_purge_record_primitive(p_kind text, p_id uuid) IS 'T277-17 R49: 기존 보관 migration의 명시107개 FK는 지연 NO ACTION이며 RESTRICT가 아니다. 같은 transaction의 부모 삭제/동일 키 재삽입은 최종 참조가 유효하면 허용된다. 비대상 RESTRICT는 유지. 계정 종료 receipt는 집합 포함 여부와 무관하게55000. 공개 전체 기록 파기는 T277-27 gate 유지.';
+
+
+--
+-- Name: so_quantity_unit_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_quantity_unit_guard() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE method text; intake uuid; BEGIN
+ IF TG_TABLE_NAME='intakes' THEN
+  IF EXISTS(SELECT 1 FROM public.orders o WHERE o.seller_id=NEW.seller_id AND o.intake_id=NEW.id) THEN
+   RAISE EXCEPTION '주문을 등록한 접수의 방법 변경 금지' USING ERRCODE='23514',CONSTRAINT='order_items_quantity_unit_intake'; END IF;
+  RETURN NEW;
+ ELSIF TG_TABLE_NAME='orders' THEN
+  IF EXISTS(SELECT 1 FROM public.order_items x WHERE x.seller_id=NEW.seller_id AND x.order_id=NEW.id) THEN
+   RAISE EXCEPTION '상품주문이 있는 주문의 접수 변경 금지' USING ERRCODE='23514',CONSTRAINT='order_items_quantity_unit_intake'; END IF;
+  RETURN NEW;
+ END IF;
+ IF TG_OP='UPDATE' THEN
+  IF (NEW.quantity_unit,NEW.order_id) IS DISTINCT FROM (OLD.quantity_unit,OLD.order_id) THEN
+   RAISE EXCEPTION '등록한 주문의 수량 단위 변경 금지' USING ERRCODE='23514',CONSTRAINT='order_items_quantity_unit_fixed'; END IF;
+  RETURN NEW;
+ END IF;
+ IF NEW.quantity_unit IS NULL THEN RETURN NEW; END IF; -- NOT NULL이 거부한다.
+ SELECT i.intake_method,o.intake_id INTO method,intake FROM public.orders o LEFT JOIN public.intakes i ON i.seller_id=o.seller_id AND i.id=o.intake_id
+  WHERE o.seller_id=NEW.seller_id AND o.id=NEW.order_id FOR KEY SHARE OF o;
+ IF NOT FOUND THEN RAISE EXCEPTION '주문이 먼저 있어야 수량 단위를 정할 수 있음' USING ERRCODE='23503',CONSTRAINT='order_items_quantity_unit_intake'; END IF;
+ IF NOT coalesce(CASE WHEN intake IS NULL THEN NEW.quantity_unit='listing' WHEN method='form' THEN NEW.quantity_unit='listing'
+   WHEN method IN ('direct','paste') THEN NEW.quantity_unit='sale_option' WHEN method='excel' THEN true END,false) THEN
+  RAISE EXCEPTION '접수 방법과 맞지 않는 수량 단위' USING ERRCODE='23514',CONSTRAINT='order_items_quantity_unit_intake'; END IF;
+ -- 견주는 것은 살 때 고른 연결이다. 그 뒤에 퇴역했거나 다른 상품으로 연결했어도 등록을 막지 않는다.
+ IF method='form' AND NOT EXISTS(SELECT 1 FROM public.intake_lines l JOIN public.order_form_lines f ON f.seller_id=l.seller_id AND f.id=l.source_form_line_id
+   WHERE l.seller_id=NEW.seller_id AND l.intake_id=intake AND f.selected_mapping_rule_id=NEW.mapping_rule_id) THEN
+  RAISE EXCEPTION '주문서에서 산 연결이 아님' USING ERRCODE='23514',CONSTRAINT='order_items_form_mapping'; END IF;
+ RETURN NEW;
+END $$;
 
 
 --
@@ -5933,7 +6024,7 @@ DECLARE b public.purchase_orders; t public.supplier_template_versions; s public.
    LEFT JOIN public.sale_option_supplier_items n ON n.seller_id=i.seller_id AND n.sale_option_id=i.sale_option_id AND n.supplier_id=s.supplier_id
    WHERE l.seller_id=NEW.seller_id AND l.batch_id=NEW.batch_id AND l.id=NEW.line_id AND l.order_item_id=NEW.order_item_id
    AND (NEW.sale_option_id,NEW.option_revision,NEW.supplier_item_name_text,NEW.order_quantity_text)
-   IS NOT DISTINCT FROM (i.sale_option_id,o.mutation_revision,n.item_name,i.quantity::text)) THEN
+   IS NOT DISTINCT FROM (i.sale_option_id,o.mutation_revision,n.item_name,(i.quantity::bigint*public.so_order_item_multiplier(i.seller_id,i.id))::text)) THEN
    RAISE EXCEPTION '같은 생성 transaction의 원 행/옵션/품목명/수량 snapshot 필요' USING ERRCODE='23514'; END IF;
  END IF;
  RETURN NEW;
@@ -8089,12 +8180,14 @@ CREATE TABLE public.order_items (
     retention_policy_revision text DEFAULT public.so_retention_policy() NOT NULL,
     mutation_revision bigint DEFAULT 0 NOT NULL,
     dispatch_wait_chosen_at timestamp with time zone,
+    quantity_unit text NOT NULL,
     CONSTRAINT order_item_dispatch_due CHECK (((dispatch_due_at IS NULL) OR (isfinite(dispatch_due_at) AND ((date_trunc('second'::text, (dispatch_due_at AT TIME ZONE 'Asia/Seoul'::text)) = (dispatch_due_at AT TIME ZONE 'Asia/Seoul'::text)) OR (((dispatch_due_at AT TIME ZONE 'Asia/Seoul'::text))::time without time zone = '23:59:59.999'::time without time zone))))),
     CONSTRAINT order_items_discount_line_krw_check CHECK ((discount_line_krw >= 0)),
     CONSTRAINT order_items_dispatch_wait CHECK (isfinite(dispatch_wait_chosen_at)),
     CONSTRAINT order_items_gross_line_krw_check CHECK ((gross_line_krw >= 0)),
     CONSTRAINT order_items_mutation_revision_check CHECK (((mutation_revision >= 0) AND (mutation_revision <= '9007199254740991'::bigint))),
     CONSTRAINT order_items_quantity_check CHECK ((quantity > 0)),
+    CONSTRAINT order_items_quantity_unit CHECK ((quantity_unit = ANY (ARRAY['listing'::text, 'sale_option'::text]))),
     CONSTRAINT retention_order_clock CHECK (((retention_policy_revision = public.so_retention_policy()) AND ((num_nonnulls(retention_base_at, record_purge_due_at, retention_basis) = 0) OR ((num_nonnulls(retention_base_at, record_purge_due_at, retention_basis) = 3) AND (record_purge_due_at = public.so_retention_five_years(retention_base_at))) OR ((retention_fixed_at IS NOT NULL) AND (num_nonnulls(retention_base_at, retention_basis) = 2) AND (retention_basis @> '[{"kind": "exchange_outcome"}]'::jsonb) AND ((record_purge_due_at IS NULL) OR isfinite(record_purge_due_at)))) AND ((retention_fixed_at IS NULL) OR ((retention_base_at IS NOT NULL) AND (retention_fixed_at >= retention_base_at)))))
 );
 
@@ -8106,6 +8199,13 @@ ALTER TABLE ONLY public.order_items FORCE ROW LEVEL SECURITY;
 --
 
 COMMENT ON COLUMN public.order_items.cancel_confirmed_at IS '상품주문 전체의 취소 완료를 처음 확인한 수집의 시각. 판매처가 준 완료 시각이 아니다. DB.md §26';
+
+
+--
+-- Name: COLUMN order_items.quantity_unit; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.order_items.quantity_unit IS '주문 수량이 센 것. listing은 판매처가 센 수라 연결 배수를 곱하고, sale_option은 내 판매 옵션을 센 수라 곱하지 않는다. DB.md §16.5';
 
 
 --
@@ -8275,10 +8375,19 @@ CREATE TABLE public.po_lines (
     ended_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    mapping_multiplier integer,
+    CONSTRAINT po_lines_mapping_multiplier CHECK ((mapping_multiplier > 0)),
     CONSTRAINT po_lines_quantity_check CHECK ((quantity > 0))
 );
 
 ALTER TABLE ONLY public.po_lines FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: COLUMN po_lines.mapping_multiplier; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.po_lines.mapping_multiplier IS '발주를 확정할 때 주문 수량에 곱한 연결 배수. 단위가 sale_option이면 1. NULL은 확정 전, 제외됨, 이 열이 생기기 전에 확정함. DB.md §16.5';
 
 
 --
@@ -16083,6 +16192,20 @@ CREATE TRIGGER po_line_freeze BEFORE INSERT OR DELETE OR UPDATE ON public.po_lin
 
 
 --
+-- Name: po_lines po_line_multiplier_insert; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER po_line_multiplier_insert BEFORE INSERT ON public.po_lines FOR EACH ROW WHEN ((new.mapping_multiplier IS NOT NULL)) EXECUTE FUNCTION public.so_line_multiplier_guard();
+
+
+--
+-- Name: po_lines po_line_multiplier_update; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER po_line_multiplier_update BEFORE UPDATE ON public.po_lines FOR EACH ROW WHEN ((old.mapping_multiplier IS DISTINCT FROM new.mapping_multiplier)) EXECUTE FUNCTION public.so_line_multiplier_guard();
+
+
+--
 -- Name: batch_preview_assets preview_valid; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -16136,6 +16259,34 @@ CREATE TRIGGER public_receipt_source BEFORE INSERT OR DELETE OR UPDATE ON public
 --
 
 CREATE TRIGGER purchase_orders_immutable_snapshot BEFORE UPDATE ON public.purchase_orders FOR EACH ROW EXECUTE FUNCTION public.so_snapshot_immutable();
+
+
+--
+-- Name: order_items quantity_unit_insert; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER quantity_unit_insert BEFORE INSERT ON public.order_items FOR EACH ROW EXECUTE FUNCTION public.so_quantity_unit_guard();
+
+
+--
+-- Name: orders quantity_unit_intake; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER quantity_unit_intake BEFORE UPDATE ON public.orders FOR EACH ROW WHEN ((old.intake_id IS DISTINCT FROM new.intake_id)) EXECUTE FUNCTION public.so_quantity_unit_guard();
+
+
+--
+-- Name: intakes quantity_unit_method; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER quantity_unit_method BEFORE UPDATE ON public.intakes FOR EACH ROW WHEN ((old.intake_method IS DISTINCT FROM new.intake_method)) EXECUTE FUNCTION public.so_quantity_unit_guard();
+
+
+--
+-- Name: order_items quantity_unit_update; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER quantity_unit_update BEFORE UPDATE ON public.order_items FOR EACH ROW WHEN (((old.quantity_unit IS DISTINCT FROM new.quantity_unit) OR (old.order_id IS DISTINCT FROM new.order_id))) EXECUTE FUNCTION public.so_quantity_unit_guard();
 
 
 --
@@ -16486,6 +16637,13 @@ CREATE CONSTRAINT TRIGGER switch_leave AFTER INSERT ON public.state_events DEFER
 --
 
 CREATE TRIGGER template_batch_binding BEFORE INSERT OR UPDATE ON public.purchase_orders FOR EACH ROW EXECUTE FUNCTION public.so_template_binding_guard();
+
+
+--
+-- Name: purchase_orders template_batch_multiplier; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER template_batch_multiplier BEFORE UPDATE ON public.purchase_orders FOR EACH ROW WHEN (((old.frozen_at IS NULL) AND (new.frozen_at IS NOT NULL))) EXECUTE FUNCTION public.so_freeze_multiplier();
 
 
 --
@@ -23104,4 +23262,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261228020000'),
     ('20261228020100'),
     ('20261228030000'),
-    ('20261228040000');
+    ('20261228040000'),
+    ('20261228050000');

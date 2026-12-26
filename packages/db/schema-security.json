@@ -199,6 +199,10 @@
     {
       "file": "20261228040000_home_dispatch_ready.sql",
       "sha256": "9f383bd3924956b6dfcb04eba5f4122ff60892c79d53f673b6260619b24b814f"
+    },
+    {
+      "file": "20261228050000_quantity_multiplier.sql",
+      "sha256": "2a26424340a1d95edc20f2c2a7d92a0b338028bf83f72fceaf4fbeef95f34f16"
     }
   ],
   "schema": [
@@ -2617,6 +2621,14 @@
       ]
     },
     {
+      "proname": "so_freeze_multiplier",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_g09_immutable",
       "prosecdef": false,
       "owner": "sellerorder_owner",
@@ -2867,6 +2879,14 @@
       ]
     },
     {
+      "proname": "so_line_multiplier_guard",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_line_supplier_guard",
       "prosecdef": true,
       "owner": "sellerorder_owner",
@@ -3071,6 +3091,14 @@
       ]
     },
     {
+      "proname": "so_order_item_multiplier",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_order_left_sent",
       "prosecdef": true,
       "owner": "sellerorder_owner",
@@ -3198,6 +3226,14 @@
     },
     {
       "proname": "so_purge_record_primitive",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_quantity_unit_guard",
       "prosecdef": true,
       "owner": "sellerorder_owner",
       "acl": [

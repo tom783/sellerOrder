@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { usableFile } from "./file-asset-test.ts";
+import { linked, withUnit } from "./order-link-fixture.ts";
 
 // 합성 자료 전용 DB 제약 시험. 서비스/암호화/외부 API 실행 검증은 아니다.
 const url = process.env.DB_VERIFY_DATABASE_URL;
@@ -15,8 +16,9 @@ const now = new Date(Date.now() - 1000);
 const past = new Date(now.getTime() - 86_400_000);
 let passed = 0;
 type Row = Record<string, unknown>;
-async function insert(table: string, values: Row) {
+async function insert(table: string, given: Row) {
   assert.match(table, /^[a-z_]+$/);
+  const values = await withUnit(db, table, given);
   const keys = Object.keys(values);
   return (await db.query(`INSERT INTO ${table}(${keys.join(",")}) VALUES(${keys.map((_, n) => `$${n + 1}`).join(",")}) RETURNING id`, Object.values(values))).rows[0].id as string;
 }
@@ -137,7 +139,7 @@ try {
   const channelSource = await insert("sales_sources", { seller_id: a.seller, kind: "toss", label: "합성 토스" });
   const connection = await insert("channel_connections", { seller_id: a.seller, sales_source_id: channelSource, provider: "toss", external_account_id: id(), credential_generation: 1, state: "미연결" });
   const order = await insert("orders", { seller_id: a.seller, sales_source_id: channelSource, connection_id: connection, external_order_id: id(), origin: "manual", ordered_at: now });
-  const item = await insert("order_items", { seller_id: a.seller, order_id: order, sales_source_id: channelSource, external_order_item_id: id(), quantity: 1, name_snapshot: "합성", option_snapshot: "합성", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: now });
+  const item = await insert("order_items", { seller_id: a.seller, order_id: order, sales_source_id: channelSource, external_order_item_id: id(), sale_option_id: option, ...await linked(db, a.seller, channelSource, option), quantity: 1, name_snapshot: "합성", option_snapshot: "합성", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: now });
   const run = await insert("fulfillment_runs", { seller_id: a.seller, order_item_id: item, kind: "primary", state: "신규", option_snapshot: {}, components_snapshot: [] });
   await check("B 연결별 설정만 연결 root 증분·공통 판 no-op·꺼짐 NULL/켬 필수 주기", async () => {
     const common = await rev("schedule_settings", settings), r = await rev("channel_connections", connection);

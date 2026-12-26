@@ -4,6 +4,7 @@ import type pg from "pg";
 import { id, insert } from "./g11-fixture.ts";
 import * as h from "./manual-handoff-fixture.ts";
 import { columns, publish, revision, templateContext } from "./supplier-template-test.ts";
+import { linked } from "./order-link-fixture.ts";
 
 // T277-205 양식 저장의 공급처, 끝난 줄, 품목명의 짝(DB.md §16.2)의 시험 동작. 서버가 지킬 순서를 흉내 내며 제품 코드가 아니다. 격리 PG17 전용.
 type Row = Record<string, unknown>;
@@ -22,7 +23,7 @@ export const saved = async (db: pg.Client, snapshot: string) => (await db.query(
 
 /** 같은 옵션의 상품주문 하나를 더해 차수에 넣는다. */
 export async function order(db: pg.Client, a: h.Batch, batch: string, supplier: string, option: string = a.option): Promise<h.Item> {
-  const item = await insert(db, "order_items", { seller_id: a.seller, order_id: a.order, sales_source_id: a.source, external_order_item_id: id(), sale_option_id: option, quantity: 1, name_snapshot: "상품", option_snapshot: "옵션", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: new Date() });
+  const item = await insert(db, "order_items", { seller_id: a.seller, order_id: a.order, sales_source_id: a.source, external_order_item_id: id(), sale_option_id: option, ...await linked(db, a.seller, a.source, option), quantity: 1, name_snapshot: "상품", option_snapshot: "옵션", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: new Date() });
   const run = await insert(db, "fulfillment_runs", { seller_id: a.seller, order_item_id: item, supplier_id: supplier, kind: "primary", option_snapshot: {}, components_snapshot: [], state: "신규" });
   await h.move(db, a.seller, "ORD-01", run);
   const i = { item, run, line: "" }; i.line = await h.assign(db, a, i, batch, supplier); return i;
