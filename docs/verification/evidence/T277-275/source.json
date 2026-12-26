@@ -1,0 +1,478 @@
+{
+ "head": "07811b3a7e0171d02f6c2d3622f6ee28c9dfd350",
+ "dirty": false,
+ "buildId": "YJXy8dWOv6x8YQLkJGHbr",
+ "browser": "160.0.8195.19",
+ "observedAt": "2026-12-26T04:45:03.237Z",
+ "errors": [],
+ "observations": [
+  {
+   "name": "detail",
+   "width": 1440,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "detail",
+   "width": 1024,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "detail",
+   "width": 768,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "detail",
+   "width": 390,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "detail",
+   "width": 360,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "detail",
+   "width": 320,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "detail-partial",
+   "width": 1440,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "detail-partial",
+   "width": 1024,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "detail-partial",
+   "width": 768,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "detail-partial",
+   "width": 390,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "detail-partial",
+   "width": 360,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "detail-partial",
+   "width": 320,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "detail-products",
+   "width": 1440,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "detail-products",
+   "width": 1024,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "detail-products",
+   "width": 768,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "detail-products",
+   "width": 390,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "detail-products",
+   "width": 360,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "detail-products",
+   "width": 320,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "detail-unread",
+   "width": 1440,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "detail-unread",
+   "width": 1024,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "detail-unread",
+   "width": 768,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "detail-unread",
+   "width": 390,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "detail-unread",
+   "width": 360,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "detail-unread",
+   "width": 320,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "dispatch",
+   "width": 1440,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "dispatch",
+   "width": 1024,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "dispatch",
+   "width": 768,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "dispatch",
+   "width": 390,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "dispatch",
+   "width": 360,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "dispatch",
+   "width": 320,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "dispatch-open",
+   "width": 1440,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "dispatch-open",
+   "width": 1024,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "dispatch-open",
+   "width": 768,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "dispatch-open",
+   "width": 390,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "dispatch-open",
+   "width": 360,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "dispatch-open",
+   "width": 320,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "dispatch-product",
+   "width": 1440,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "dispatch-product",
+   "width": 1024,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "dispatch-product",
+   "width": 768,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "dispatch-product",
+   "width": 390,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "dispatch-product",
+   "width": 360,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "dispatch-product",
+   "width": 320,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "dispatch-sent",
+   "width": 1440,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "dispatch-sent",
+   "width": 1024,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "dispatch-sent",
+   "width": 768,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "dispatch-sent",
+   "width": 390,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "dispatch-sent",
+   "width": 360,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "dispatch-sent",
+   "width": 320,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "list",
+   "width": 1440,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "list",
+   "width": 1024,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "list",
+   "width": 768,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "list",
+   "width": 390,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "list",
+   "width": 360,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "list",
+   "width": 320,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "orders",
+   "width": 1440,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "orders",
+   "width": 1024,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "orders",
+   "width": 768,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "orders",
+   "width": 390,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "orders",
+   "width": 360,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "orders",
+   "width": 320,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "product",
+   "width": 1440,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "product",
+   "width": 1024,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "product",
+   "width": 768,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "product",
+   "width": 390,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "product",
+   "width": 360,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "product",
+   "width": 320,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "products",
+   "width": 1440,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "products",
+   "width": 1024,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "products",
+   "width": 768,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "products",
+   "width": 390,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "products",
+   "width": 360,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "products",
+   "width": 320,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "quiet",
+   "width": 1440,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "quiet",
+   "width": 1024,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "quiet",
+   "width": 768,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "quiet",
+   "width": 390,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "quiet",
+   "width": 360,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "quiet",
+   "width": 320,
+   "overflow": 0,
+   "inside": []
+  }
+ ]
+}
