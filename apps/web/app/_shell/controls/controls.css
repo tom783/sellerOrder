@@ -1,0 +1,57 @@
+/* 누르는 것의 가리킴·누름·초점·못 누름(상태 판 1229:50384, F-051). 홈, 할 일 상세, 그 뒤의 화면이 함께 쓴다.
+   상태의 색은 여기에만 두고, 높이와 자리는 쓰는 쪽 CSS에 둔다. 쓰는 쪽이 모양을 바꿀 수 있게 조건은 :where로 적어 우선순위를 올리지 않는다.
+   요약 칸(summary-band.css)과 메뉴는 여기에 들지 않는다. */
+button, input, select { font: inherit; }
+button, a, input, select { -webkit-tap-highlight-color: transparent; }
+
+/* 테두리 버튼과 주 버튼 */
+button { cursor: pointer; min-height: var(--size-control-button); padding: var(--space-related) var(--space-button-inner); border: var(--border-width-default) solid var(--color-action-outline-border); border-radius: var(--radius-control); background: var(--color-action-outline-bg); color: var(--color-action-outline-fg); font-weight: var(--typography-item-strong-font-weight); }
+.primary-action { display: inline-flex; align-items: center; min-height: var(--size-control-button); margin-top: var(--space-group-detail); padding: var(--space-related) var(--space-button-inner); border-color: transparent; border-radius: var(--radius-control); background: var(--color-action-primary-bg); color: var(--color-action-primary-fg); font-weight: var(--typography-item-strong-font-weight); }
+/* 글자 버튼. 면은 글 양옆으로 space.related 넓고 글의 자리는 움직이지 않는다. */
+.control-text { --control-height: var(--size-control-text-button); display: inline-flex; align-items: center; min-height: var(--control-height); margin-inline: calc(-1 * var(--space-related)); padding: 0 var(--space-related); border: 0; border-radius: var(--radius-control); background: transparent; color: var(--color-text-link); font-size: var(--typography-label-strong-font-size); font-weight: var(--typography-label-strong-font-weight); line-height: var(--typography-label-strong-line-height); }
+/* 줄 */
+.control-row, .control-line { border: 0; border-radius: var(--radius-control); background: transparent; text-align: left; }
+.control-line { --control-bleed: var(--space-row-inner); width: calc(100% + 2 * var(--control-bleed)); margin-inline: calc(-1 * var(--control-bleed)); padding: 0 var(--control-bleed); }
+
+/* 누름. 고른 줄과 못 누르는 것은 그대로다. */
+button:where(:not(:disabled, [aria-disabled=true], [aria-current])):active { background: var(--color-action-outline-bg-pressed); }
+.primary-action:where(:not(:disabled, [aria-disabled=true])):active { background: var(--color-action-primary-bg-pressed); }
+.control-text:where(:not(:disabled, [aria-disabled=true])):active { background: var(--color-action-quiet-bg-pressed); }
+:is(.control-row, .control-line):where(:not([aria-current])):active { background: var(--color-bg-row-pressed); }
+
+/* 못 누름. 글자 버튼은 상태 판에 못 누름이 없어, 기다리는 초를 읽을 수 있는 글자색만 쓴다. */
+:is(button, .primary-action):where(:not(.control-text, .control-switch)):is(:disabled, [aria-disabled=true]) { border-color: transparent; background: var(--color-action-disabled-bg); color: var(--color-action-disabled-fg); cursor: wait; }
+.control-text:is(:disabled, [aria-disabled=true]) { color: var(--color-text-tertiary); cursor: default; }
+
+/* 초점. 가장자리가 잘리는 목록의 줄은 안쪽에 둔다. */
+:is(a, button, input, select, :where([tabindex])):focus-visible { outline: var(--border-width-focus) solid var(--color-border-focus); outline-offset: var(--border-offset-focus); }
+.control-row:focus-visible { outline-offset: calc(-1 * var(--border-offset-focus)); }
+
+/* 입력 칸과 눌러서 여는 칸. 면은 그대로이고 테두리만 바뀐다. 잘못 적었다는 테두리는 가리켜도 남는다. */
+input, select { border: var(--border-width-default) solid var(--border-color-field); border-radius: var(--radius-control); background: var(--color-bg-surface); color: var(--color-text-primary); }
+:is(input, select):not([aria-invalid=true]):active { border-color: var(--border-color-field-hover); }
+
+/* 스위치. 폭 44, 높이 28, 손잡이 20과 가장자리의 4는 토큰이 없는 값이다. 누르는 자리는 보이는 것보다 위아래로 넓다. */
+.control-switch { position: relative; flex: none; width: 44px; height: 28px; min-height: 0; padding: 0; border: 0; border-radius: var(--radius-surface); background: var(--color-action-switch-off-bg); }
+.control-switch::before { content: ""; position: absolute; inset: calc((28px - var(--size-control-touch-min)) / 2) 0; }
+.control-switch::after { content: ""; position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; border-radius: 50%; background: var(--color-bg-surface); }
+.control-switch[aria-checked=true] { background: var(--color-action-primary-bg); }
+.control-switch[aria-checked=true]::after { left: 20px; }
+.control-switch[aria-checked=false]:where(:not([aria-disabled=true])):active { background: var(--color-action-switch-off-bg-pressed); }
+.control-switch[aria-checked=true]:where(:not([aria-disabled=true])):active { background: var(--color-action-primary-bg-pressed); }
+
+@media (width < 960px) {
+  .control-text { --control-height: var(--size-control-touch-min); }
+}
+/* 가리킴은 마우스가 있는 기기에만 있다. 터치에서는 뗀 뒤에 남지 않는다. */
+@media (hover: hover) and (pointer: fine) {
+  button:where(:not(:disabled, [aria-disabled=true], [aria-current], :active)):hover { background: var(--color-action-outline-bg-hover); }
+  :is(.primary-action, .control-text, .control-row, .control-line):hover { text-decoration: none; }
+  .primary-action:where(:not(:disabled, [aria-disabled=true], :active)):hover { background: var(--color-action-primary-bg-hover); }
+  .control-text:where(:not(:disabled, [aria-disabled=true], :active)):hover { background: var(--color-action-quiet-bg-hover); }
+  :is(.control-row, .control-line):where(:not([aria-current], :active)):hover { background: var(--color-bg-row-hover); }
+  /* 글을 넣는 동안은 초점의 모양이다. */
+  :is(input, select):not([aria-invalid=true], :focus-visible):hover { border-color: var(--border-color-field-hover); }
+  .control-switch[aria-checked=false]:where(:not([aria-disabled=true], :active)):hover { background: var(--color-action-switch-off-bg-hover); }
+  .control-switch[aria-checked=true]:where(:not([aria-disabled=true], :active)):hover { background: var(--color-action-primary-bg-hover); }
+}

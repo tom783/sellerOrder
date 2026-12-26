@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Button } from "../controls/button.tsx";
 import type { ReadFailure } from "../api.ts";
 
 const left = (error?: ReadFailure) => error ? Math.max(0, Math.ceil((error.at - performance.now()) / 1000 + error.retryAfterSeconds)) : 0;
@@ -21,5 +22,5 @@ export function DispatchRecheck({ error, inline = false, busy = false, onRetry }
     const element = button.current!;
     return () => { if (document.activeElement === element) element.parentElement!.closest<HTMLElement>("[tabindex]")?.focus({ preventScroll: true }); };
   }, []);
-  return <button ref={button} type="button" className={inline ? "recheck-inline" : "primary-action dispatch-recheck"} disabled={remaining > 0} aria-disabled={busy || undefined} onClick={busy ? undefined : onRetry}>{remaining > 0 ? `${remaining}초 뒤 다시 확인` : "다시 확인하기"}</button>;
+  return <Button ref={button} kind={inline ? "text" : "primary"} className={inline ? undefined : "dispatch-recheck"} disabled={remaining > 0} blocked={busy} onClick={onRetry}>{remaining > 0 ? `${remaining}초 뒤 다시 확인` : "다시 확인하기"}</Button>;
 }

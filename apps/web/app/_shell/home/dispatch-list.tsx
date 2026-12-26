@@ -2,6 +2,7 @@
 import "./dispatch-list.css";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
+import { Button, controlClass } from "../controls/button.tsx";
 import type { IndexProduct } from "../api.ts";
 import check from "../icons/check.svg";
 import type { ProductIndexProps } from "../product-index.tsx";
@@ -63,7 +64,7 @@ export function DispatchList(props: ProductIndexProps) {
           {groups.map(([group, name]) => { const items = rows(group); return items.length > 0 && <section key={group} className="dispatch-index-group" aria-label={name}><h3>{name}</h3>{list(items)}</section>; })}
           {rows().length > 0 && <div className="dispatch-index-group">{list(rows())}</div>}
           {live && check === "checking" && <Skeleton rows={3} />}
-          {live?.hasMore && <button className="load-more" type="button" disabled={pageStatus.loading} onClick={props.onLoadMore}>{pageStatus.loading ? "상품 더 불러오는 중" : "상품 더 보기"}</button>}
+          {live?.hasMore && <Button className="load-more" disabled={pageStatus.loading} onClick={props.onLoadMore}>{pageStatus.loading ? "상품 더 불러오는 중" : "상품 더 보기"}</Button>}
           {live && pageStatus.error && <ReadStatus label="다음 상품" error={pageStatus.error} onRetry={pageStatus.error.restartList ? props.onRetry : props.onLoadMore} />}
         </>}
       </div>
@@ -77,7 +78,7 @@ function Skeleton({ rows }: { rows: number }) {
 function Row({ product, selected, href }: { product: IndexProduct; selected: boolean; href: string }) {
   const dispatch = product.pendingDispatch;
   const orders = dispatch ? [dispatch.pendingOrderCount > 0 && `보낼 주문 ${dispatch.pendingOrderCount}건`, dispatch.automaticOrderCount > 0 && `저절로 ${dispatch.automaticOrderCount}건`].filter(Boolean).join(" · ") : "";
-  return <Link className="dispatch-row" href={href} scroll={false} aria-current={selected ? "true" : undefined}>
+  return <Link className={controlClass("row", "dispatch-row")} href={href} scroll={false} aria-current={selected ? "true" : undefined}>
     <span className="product-text"><strong>{product.name}{dispatch?.archived && <span>보관한 상품</span>}</strong>{orders && <span>{orders}</span>}</span>
     {selected && <span className="dispatch-check" aria-hidden="true" style={{ maskImage: `url("${check.src}")` }} />}
   </Link>;

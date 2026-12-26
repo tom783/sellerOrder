@@ -1,19 +1,13 @@
+@import "./_shell/controls/controls.css";
 /* 색·글자·간격·모서리·선·그림자는 tokens.css의 역할 토큰만 쓴다(primitive는 직접 쓰지 않는다).
-   화면 틀은 _shell/work-shell.css에, 부품의 모양은 부품과 같은 이름의 CSS 파일에 둔다. */
+   화면 틀은 _shell/work-shell.css에, 누르는 것의 모양과 상태는 _shell/controls/controls.css에, 부품의 모양은 부품과 같은 이름의 CSS 파일에 둔다. */
 * { box-sizing: border-box; }
 html { color-scheme: light; }
 body { margin: 0; background: var(--color-bg-canvas); color: var(--color-text-primary); font-family: var(--font-pretendard), var(--typography-item-font-family); font-size: var(--typography-item-font-size); font-weight: var(--typography-item-font-weight); line-height: var(--typography-item-line-height); letter-spacing: var(--typography-item-letter-spacing); word-break: keep-all; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 [hidden] { display: none !important; }
-button, input { font: inherit; }
-button, a, input { -webkit-tap-highlight-color: transparent; }
-button { cursor: pointer; min-height: var(--size-control-button); padding: var(--space-related) var(--space-button-inner); border: var(--border-width-default) solid var(--color-action-outline-border); border-radius: var(--radius-control); background: var(--color-action-outline-bg); color: var(--color-action-outline-fg); font-weight: var(--typography-item-strong-font-weight); }
-button:active { background: var(--color-action-outline-bg-pressed); }
-button:disabled { border-color: transparent; background: var(--color-action-disabled-bg); color: var(--color-action-disabled-fg); cursor: wait; }
-input { border: var(--border-width-default) solid var(--border-color-field); border-radius: var(--radius-control); background: var(--color-bg-surface); color: var(--color-text-primary); }
 a { color: var(--color-text-link); text-decoration: none; text-underline-offset: 4px; }
-a:focus-visible, button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: var(--border-width-focus) solid var(--color-border-focus); outline-offset: var(--border-offset-focus); }
-/* 가장자리가 잘리는 줄과 요약 칸은 초점 선을 안쪽에 둔다. */
-.product-index-row:focus-visible, .product-results:focus-visible, .unrelated-tasks:focus-visible, .work-area:focus-visible { outline-offset: calc(-1 * var(--border-offset-focus)); }
+/* 넘기는 자리는 가장자리가 잘려 초점 선을 안쪽에 둔다. */
+.product-results:focus-visible, .work-area:focus-visible { outline-offset: calc(-1 * var(--border-offset-focus)); }
 h1, h2, p { margin: 0; }
 h1 { min-width: 0; color: var(--color-text-primary); font-size: var(--typography-title-font-size); font-weight: var(--typography-title-font-weight); line-height: var(--typography-title-line-height); letter-spacing: var(--typography-title-letter-spacing); margin-bottom: var(--space-group-detail); }
 h2 { font-size: var(--typography-title-font-size); font-weight: var(--typography-title-font-weight); line-height: var(--typography-title-line-height); letter-spacing: var(--typography-title-letter-spacing); }
@@ -24,11 +18,14 @@ h2 { font-size: var(--typography-title-font-size); font-weight: var(--typography
 .product-search input { flex: 1; min-width: 0; width: 100%; height: var(--size-control-button); padding: var(--space-related) var(--space-row-inner); border-radius: var(--radius-control) 0 0 var(--radius-control); border-right: 0; }
 .product-search input::placeholder { color: var(--color-text-tertiary); opacity: 1; }
 .product-search button { flex: 0 0 auto; white-space: nowrap; border-color: var(--border-color-field); border-left: 0; border-radius: 0 var(--radius-control) var(--radius-control) 0; }
+/* 붙어 있는 버튼이 초점 선을 가리지 않게 한다. */
+.product-search input:focus-visible { position: relative; z-index: 1; }
+/* 검색 칸과 버튼은 한 테두리다. 칸을 가리키거나 누르면 버튼 쪽도 함께 짙어진다. */
+.product-search:has(input:not([aria-invalid=true], :focus-visible):active) button { border-color: var(--border-color-field-hover); }
 .product-results { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; }
 .product-results ul { margin: 0; padding: 0; list-style: none; }
 .index-empty, .product-index .read-status { padding: var(--space-group); }
-.product-index-row { display: flex; align-items: center; gap: var(--space-row-inner); min-height: 104px; padding: var(--space-row-inner) var(--space-group); border-bottom: var(--border-width-default) solid var(--border-color-subtle); color: var(--color-text-primary); }
-.product-index-row:not([aria-current]):active { background: var(--color-bg-row-pressed); }
+.product-index-row { display: flex; align-items: center; gap: var(--space-row-inner); min-height: 104px; padding: var(--space-row-inner) var(--space-group); border-bottom: var(--border-width-default) solid var(--border-color-subtle); border-radius: 0; color: var(--color-text-primary); }
 .product-index-row[aria-current] { background: var(--color-bg-selected); color: var(--color-text-link); }
 .product-index-row[aria-current] .product-text strong { font-weight: var(--typography-item-strong-font-weight); }
 .product-index-row[aria-current] .product-flags { color: var(--color-text-link); }
@@ -49,8 +46,6 @@ h2 { font-size: var(--typography-title-font-size); font-weight: var(--typography
 .product-shortcuts a { display: flex; flex-direction: column; justify-content: center; gap: var(--space-related); padding: var(--space-box-inner) var(--space-row-inner); }
 .product-shortcuts strong { color: var(--color-text-primary); font-weight: var(--typography-item-strong-font-weight); }
 .product-sections { display: flex; flex-wrap: wrap; gap: var(--space-group-detail); margin: var(--space-group-detail) 0; }
-.primary-action { display: inline-flex; align-items: center; min-height: var(--size-control-button); margin-top: var(--space-group-detail); padding: var(--space-related) var(--space-button-inner); border-radius: var(--radius-control); background: var(--color-action-primary-bg); color: var(--color-action-primary-fg); font-weight: var(--typography-item-strong-font-weight); }
-.primary-action:active { background: var(--color-action-primary-bg-pressed); }
 .revenue-detail { padding-top: var(--space-group-detail); }
 .revenue-detail dl { margin: var(--space-group-detail) 0; }
 .revenue-detail dl > div { display: flex; justify-content: space-between; gap: var(--space-box-inner); padding: var(--space-box-inner) 0; border-bottom: var(--border-width-default) solid var(--border-color-subtle); }
@@ -77,14 +72,9 @@ h2 { font-size: var(--typography-title-font-size); font-weight: var(--typography
 .read-list ul { list-style: none; padding: 0; }
 .read-list li { padding: var(--space-box-inner) 0; border-bottom: var(--border-width-default) solid var(--border-color-subtle); }
 
-.unrelated-tasks { width: 100%; text-align: left; padding: var(--space-box-inner) var(--space-group); border-width: 0 0 var(--border-width-default); border-color: var(--border-color-subtle); border-radius: 0; color: var(--color-text-secondary); font-size: var(--typography-label-strong-font-size); line-height: var(--typography-label-strong-line-height); }
-.unrelated-tasks:active { background: var(--color-bg-row-pressed); }
+.unrelated-tasks { width: 100%; padding: var(--space-box-inner) var(--space-group); border-bottom: var(--border-width-default) solid var(--border-color-subtle); border-radius: 0; color: var(--color-text-secondary); font-size: var(--typography-label-strong-font-size); line-height: var(--typography-label-strong-line-height); }
 
-/* 가리킴 색은 마우스가 있는 기기에만. 고른 줄·지금 메뉴·고른 칸·못 누르는 칸은 바뀌지 않는다. */
 @media (hover: hover) and (pointer: fine) {
   :where(a):hover { text-decoration: underline; }
-  button:where(:not(:disabled, :active)):hover { background: var(--color-action-outline-bg-hover); }
-  .primary-action:hover, .product-index-row:hover { text-decoration: none; }
-  .primary-action:not(:active):hover { background: var(--color-action-primary-bg-hover); }
-  .product-index-row:not([aria-current], :active):hover, .unrelated-tasks:not(:active):hover { background: var(--color-bg-row-hover); }
+  .product-search:has(input:not([aria-invalid=true], :focus-visible):hover) button { border-color: var(--border-color-field-hover); }
 }

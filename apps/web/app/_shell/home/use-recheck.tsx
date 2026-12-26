@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef } from "react";
+import { Button } from "../controls/button.tsx";
 import type { ShownTasks } from "./product-tasks.ts";
 import { checkedLabel } from "./task-format.ts";
 
@@ -16,6 +17,6 @@ export function useRecheck({ check, failed, fresh, busy, retry }: ShownTasks, no
   const message = failed ? check ? checkedLabel(check.asOf, now) : busy ? "할 일을 확인하고 있어요" : "할 일을 확인하지 못했어요"
     : check && !complete ? "할 일을 다 확인하지 못했어요" : null;
   return { panel, notice: message && <div className="task-recheck"><p role="status">{message}</p>
-    <button type="button" className="primary-action" aria-disabled={busy || undefined} onClick={recheck}>다시 확인하기</button></div> };
+    <Button kind="primary" blocked={busy} onClick={recheck}>다시 확인하기</Button></div> };
 }
 export const focusList = () => document.querySelector<HTMLElement>(".task-results")?.focus({ preventScroll: true });

@@ -5,7 +5,7 @@
     "summary-band": {
       "figma": { "component": null, "node": "652:1596" },
       "variants": { "상태": ["기본", "고름", "빈 값", "로딩", "오류", "가리킴", "초점", "누름"] },
-      "code": null
+      "code": { "path": "apps/web/app/_shell/home/summary-band.tsx" }
     },
     "business-name": {
       "figma": { "component": null, "node": "571:692" },
@@ -15,7 +15,7 @@
     "order-summary": {
       "figma": { "component": null, "node": "782:5264" },
       "variants": { "상태": ["기본", "펼침", "모두 보냄", "보낸 결과", "주문 늘어남", "보내는 중", "일부만 보냄", "확인 못 함", "확인 중", "가리킴", "초점", "누름", "비활성"] },
-      "code": null
+      "code": { "path": "apps/web/app/_shell/home/dispatch-summary.tsx" }
     },
     "task-detail": {
       "figma": { "component": null, "node": "1051:50157" },

@@ -4,7 +4,7 @@
 .task-list-checking, .task-list-note { padding: 0 var(--space-row-inner); color: var(--color-text-secondary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
 .task-list-checking { margin-bottom: var(--space-stack); }
 .task-list-note { margin-bottom: var(--space-stack); }
-.task-unrelated { display: flex; align-items: center; gap: var(--space-related); width: 100%; min-height: 40px; padding: var(--space-related) var(--space-row-inner); border: 0; background: var(--color-bg-canvas); color: var(--color-text-secondary); font-size: var(--typography-label-strong-font-size); font-weight: var(--typography-label-strong-font-weight); line-height: var(--typography-label-strong-line-height); text-align: left; }
+.task-unrelated { display: flex; align-items: center; gap: var(--space-related); width: 100%; min-height: 40px; padding: var(--space-related) var(--space-row-inner); background: var(--color-bg-canvas); color: var(--color-text-secondary); font-size: var(--typography-label-strong-font-size); font-weight: var(--typography-label-strong-font-weight); line-height: var(--typography-label-strong-line-height); }
 .task-unrelated .menu-icon-check { flex-basis: var(--size-icon-sm); width: var(--size-icon-sm); height: var(--size-icon-sm); }
 .task-unrelated .menu-icon-plug { background: var(--color-text-tertiary); }
 .task-unrelated-tag { margin-left: auto; color: var(--color-text-tertiary); font-weight: var(--typography-label-font-weight); }
@@ -13,16 +13,13 @@
 .task-unrelated[aria-current], .task-unrelated[aria-current] .task-unrelated-tag { color: var(--color-text-link); }
 .task-unrelated[aria-current] { background: var(--color-bg-selected); }
 .task-unrelated[aria-current] .menu-icon { background: currentColor; }
-.task-unrelated:not([aria-current]):active { background: var(--color-bg-row-pressed); }
 
 .task-results { padding: var(--space-group) var(--space-group) var(--space-group); }
 .task-group + .task-group, .task-list-recheck + .task-group, .task-group + .task-skeleton { margin-top: var(--space-group); }
 .task-group:has(> .task-fold-row) + * { margin-top: var(--space-related); }
 .task-group h2 { display: flex; align-items: center; min-height: 28px; padding: 0 var(--space-row-inner); color: var(--color-text-tertiary); font-size: var(--typography-label-strong-font-size); font-weight: var(--typography-label-strong-font-weight); line-height: var(--typography-label-strong-line-height); letter-spacing: normal; }
-.task-row { display: flex; align-items: center; gap: var(--space-row-inner); min-height: var(--size-row-list); padding: var(--space-related) var(--space-row-inner); border-radius: var(--radius-control); color: var(--color-text-primary); }
-.task-row:focus-visible, .task-unrelated:focus-visible, .task-fold-row:focus-visible { outline-offset: calc(-1 * var(--border-offset-focus)); }
-.task-group li:nth-child(odd) > .task-row { background: var(--color-bg-canvas); }
-.task-group li > .task-row:not([aria-current]):active { background: var(--color-bg-row-pressed); }
+.task-row { display: flex; align-items: center; gap: var(--space-row-inner); min-height: var(--size-row-list); padding: var(--space-related) var(--space-row-inner); color: var(--color-text-primary); }
+:where(.task-group li:nth-child(odd)) > .task-row { background: var(--color-bg-canvas); }
 .task-group li > .task-row[aria-current] { background: var(--color-bg-selected); color: var(--color-text-link); }
 .task-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
 .task-row strong { max-width: 100%; overflow: hidden; font-size: var(--typography-item-font-size); font-weight: var(--typography-item-font-weight); line-height: var(--typography-item-line-height); text-overflow: ellipsis; white-space: nowrap; }
@@ -39,8 +36,7 @@
 .task-note[data-shape=badge] { min-height: var(--size-badge); padding: calc((var(--size-badge) - var(--typography-label-medium-line-height)) / 2) var(--space-tight); border-radius: var(--radius-badge); background: var(--color-status-caution-bg); color: var(--color-status-caution-fg); font-size: var(--typography-label-medium-font-size); font-weight: var(--typography-label-medium-font-weight); line-height: var(--typography-label-medium-line-height); }
 .task-note[data-urgent] { color: var(--color-status-urgent-fg); }
 .task-note[data-shape=badge][data-urgent] { background: var(--color-status-urgent-bg); }
-.task-fold-row { display: flex; align-items: center; gap: var(--space-related); width: 100%; min-height: 52px; padding: var(--space-related) var(--space-row-inner); border: 0; background: transparent; color: var(--color-text-link); font-size: var(--typography-label-strong-font-size); font-weight: var(--typography-label-strong-font-weight); line-height: var(--typography-label-strong-line-height); text-align: left; }
-.task-fold-row:active { background: var(--color-bg-row-pressed); }
+.task-fold-row { display: flex; align-items: center; gap: var(--space-related); width: 100%; min-height: 52px; padding: var(--space-related) var(--space-row-inner); color: var(--color-text-link); font-size: var(--typography-label-strong-font-size); font-weight: var(--typography-label-strong-font-weight); line-height: var(--typography-label-strong-line-height); }
 .task-fold-row .menu-icon { flex-basis: var(--size-icon-sm); width: var(--size-icon-sm); height: var(--size-icon-sm); }
 .task-fold-row[aria-expanded=true] .menu-icon { transform: rotate(180deg); }
 .task-fold-note { color: var(--color-text-tertiary); font-weight: var(--typography-label-font-weight); }
@@ -95,8 +91,4 @@
   .task-normal-text > span:first-child { display: block; }
   /* 누르는 자리는 넓게 두고 두 줄은 붙여 보인다. */
   .task-normal a { display: inline-flex; align-items: center; min-height: var(--size-control-touch-min); margin: calc((var(--typography-label-line-height) - var(--size-control-touch-min)) / 2) 0; }
-}
-@media (hover: hover) and (pointer: fine) {
-  .task-row:hover { text-decoration: none; }
-  .task-group li > .task-row:not([aria-current], :active):hover, .task-unrelated:not([aria-current], :active):hover, .task-fold-row:not(:active):hover { background: var(--color-bg-row-hover); }
 }

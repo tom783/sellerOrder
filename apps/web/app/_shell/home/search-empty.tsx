@@ -1,5 +1,6 @@
 "use client";
 import "./search-empty.css";
+import { Button } from "../controls/button.tsx";
 import { homeFilters } from "../home-api.ts";
 import { useWorkData } from "../work-data.tsx";
 import { useHomeFilter } from "./filter-state.ts";
@@ -19,6 +20,6 @@ export function SearchEmpty({ incomplete }: { incomplete: boolean }) {
         : <><span>“{productQuery}”에 맞는 상품이</span> <span>{homeFilters.find(filter => filter.value === homeFilter)?.label ?? "전체 할 일"}에 없어요</span></>}</p>
       <p className="search-empty-note">할 일이 없는 상품은 상품 메뉴에 있어요</p>
     </div>
-    <button type="button" onClick={clear}>검색어 지우기</button>
+    <Button onClick={clear}>검색어 지우기</Button>
   </div>;
 }
