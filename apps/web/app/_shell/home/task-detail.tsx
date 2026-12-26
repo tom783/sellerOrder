@@ -1,5 +1,6 @@
 "use client";
 import "./task-detail.css";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "../controls/button.tsx";
 import { MenuIcon } from "../menu-icon.tsx";
@@ -46,9 +47,10 @@ export type FoldItem = { id: string; name: string; due: { /** null이면 때가 
 /** 한 상품에 할 일이 여럿일 때. 첫 건을 펼치고, 접힌 줄을 누르면 그 줄이 펼쳐지고 펼쳐 있던 줄이 접힌다. */
 export function TaskFolds({ items, onOpen }: { items: FoldItem[]; /** 펼친 할 일이 바뀔 때 부른다. 모두 접으면 null이고, chosen은 저절로 펼쳐진 것이 아니라 직접 눌렀다는 뜻이다. */ onOpen?: (id: string | null, chosen: boolean) => void }) {
   const id = useId();
+  const initialTask = useSearchParams().get("taskDetail");
   const [picked, setPicked] = useState<string | null>();
   // 펼친 할 일이 없어지면 다시 가장 급한 하나를 펼친다.
-  const open = picked === null ? null : items.find(item => item.id === picked)?.id ?? items[0]!.id;
+  const open = picked === null ? null : items.find(item => item.id === (picked ?? initialTask))?.id ?? items[0]!.id;
   const chosen = picked === open;
   useEffect(() => onOpen?.(open, chosen), [open, chosen, onOpen]);
   return <div className="task-folds">{items.map((item, index) => {

@@ -11,7 +11,7 @@ export function useHomeFilter() {
   const setHomeFilter = (value: HomeFilter | null) => {
     if (value === homeFilter) return;
     const next = new URLSearchParams(search);
-    for (const key of ["product", "batch", "task", "row", "cursor", "snapshot", "homeSnapshot", "salesSnapshot"]) next.delete(key);
+    for (const key of ["product", "batch", "task", "taskDetail", "row", "cursor", "snapshot", "homeSnapshot", "salesSnapshot"]) next.delete(key);
     if (value) next.set("homeFilter", value); else next.delete("homeFilter");
     router.replace(`${pathname}${next.size ? `?${next}` : ""}`, { scroll: false });
   };

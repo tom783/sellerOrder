@@ -1,20 +1,28 @@
 "use client";
 import "./dispatch-summary.css";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Button } from "../controls/button.tsx";
+import { Button, controlClass } from "../controls/button.tsx";
 import { ReadFailure } from "../api.ts";
 import chevronDown from "../icons/chevron-down.svg";
 import { homeDispatchPageSchema, sameHomeSnapshot, samePendingDispatch } from "../home-api.ts";
+import { MenuIcon } from "../menu-icon.tsx";
+import { workHref } from "../navigation.ts";
 import { ReadStatus } from "../read-status.tsx";
 import { usePagedRead } from "../use-paged-read.ts";
 import { useWorkData } from "../work-data.tsx";
+import { byExcludedReason, excludedReason, type ExcludedOrder } from "./dispatch-excluded.ts";
 import { DispatchPartial } from "./dispatch-partial.tsx";
 import { DispatchRecheck } from "./dispatch-recheck.tsx";
 import { pendingCheck, useDispatchState, useStacked, type DispatchPage } from "./dispatch-state.tsx";
 import { dayOf, dayTime, kstDate, plainTime } from "./dispatch-time.ts";
 import { useHomeFilter } from "./filter-state.ts";
-import { useProductDispatches } from "./product-dispatch.tsx";
+import { quantityText, useProductDispatches } from "./product-dispatch.tsx";
+import { useShownTasks, type DetailTask } from "./product-tasks.ts";
 import { useHomeSelection } from "./selection-state.tsx";
+import { taskIdentity, taskKey, unlinkedTaskDetailKey } from "./task-rows.ts";
+import { unknown as unknownValue } from "./task-values.ts";
 
 type Row = DispatchPage["items"][number];
 /** 오늘 보낸 발주의 순서: 최근에 보낸 순, 같으면 주문이 많은 순, 그것도 같으면 공급처 이름순. 할 일 0건의 기록도 같은 순서다. */
@@ -44,7 +52,9 @@ export function DispatchSummary({ unread = null }: { /** 발주를 하나도 확
     : loaded && !matches ? new ReadFailure("관련 목록의 조회 기준을 확인하지 못했습니다.", true)
       : blank ? pageStatus.error ?? (repeated ? new ReadFailure("다음 목록을 불러오지 못했습니다.", true) : undefined) : undefined;
   // 다 확인하지 못했어도 이번에 읽은 발주가 있으면 보인다(R389). 하나도 없으면 없다고 말하지 않게 읽은 것으로 치지 않는다.
-  const nothing = !!loaded && !!matches && check !== null && !loaded.hasMore && loaded.items.length === 0;
+  const exclusions = loaded?.excludedOrders;
+  const hasExclusions = exclusions?.state === "uncollected" || Boolean(exclusions?.orderCount);
+  const nothing = !!loaded && !!matches && check !== null && !loaded.hasMore && loaded.items.length === 0 && !hasExclusions;
   const live = matches && !nothing && !blank ? loaded : null;
   useEffect(() => { if (live) confirm(live); }, [live, confirm]);
   const empty = snapshot !== null && (nothing || error !== undefined);
@@ -73,7 +83,7 @@ export function DispatchSummary({ unread = null }: { /** 발주를 하나도 확
     <h2 className="dispatch-title">{title(data, stale || check === "failed")}</h2>
     {stale && <div className="dispatch-stale"><p role="alert">{plainTime(data.asOf)}에 확인한 내용이에요</p><DispatchRecheck target="dispatch" error={error} onRetry={home.retry} /></div>}
     {live && check && <DispatchPartial />}
-    <Groups data={data} />
+    <Groups data={data} hasRecheck={stale || !!live && (check === "failed" || check === "old")} />
     {live?.hasMore && <Button className="dispatch-more" onClick={loadMore} disabled={pageStatus.loading}>발주 더 보기</Button>}
     {live && pageStatus.error && <ReadStatus label="다음 발주" error={pageStatus.error} onRetry={pageStatus.error.restartList ? home.retry : loadMore} />}
   </Frame>;
@@ -99,7 +109,7 @@ function title({ pendingDispatch: count }: DispatchPage, failed: boolean) {
   return count.sentTodayOrderCount && !count.unknownRouteBatchCount ? "보낼 발주를 모두 보냈어요" : "보낼 발주가 없어요";
 }
 
-function Groups({ data }: { data: DispatchPage }) {
+function Groups({ data, hasRecheck }: { data: DispatchPage; hasRecheck: boolean }) {
   const { batchId } = useHomeSelection();
   const { open } = useDispatchState();
   const stacked = useStacked();
@@ -126,6 +136,7 @@ function Groups({ data }: { data: DispatchPage }) {
     {automatic.length > 0 && (foldAutomatic
       ? <Fold id="automatic" name={`저절로 나갈 발주 ${automatic.length}장`} note={wait(automatic, count.automaticOrderCount!)} open={open.automatic ?? (count.pendingBatchCount === 0 || holds(automatic))}>{automatic.map(sheet)}</Fold>
       : <Group name="저절로 나갈 발주">{automatic.map(sheet)}</Group>)}
+    <ExcludedGroup data={data} hasRecheck={hasRecheck} />
     {future.length > 0 && (foldFuture
       ? <Fold id="future" name={`내일 이후 발주 ${future.length}장`} note={wait(future, future.reduce((sum, row) => sum + row.includedOrderCount, 0))} open={open.future ?? holds(future)}>{future.map(sheet)}</Fold>
       : <Group name="내일 이후">{future.map(sheet)}</Group>)}
@@ -133,6 +144,64 @@ function Groups({ data }: { data: DispatchPage }) {
       ? <Group name="오늘 보낸 발주">{sentRows}</Group>
       : <Fold id="sent" name={`오늘 보낸 발주${count.sentTodayOrderCount === null ? "" : ` · 주문 ${count.sentTodayOrderCount}건`}`} open={open.sent ?? holds(sent)}>{sentRows}</Fold>)}
   </>;
+}
+
+/** 발주서가 없어도 빠진 주문은 요약 전체에서 확인한다(R381, R489). */
+function ExcludedGroup({ data, hasRecheck }: { data: DispatchPage; hasRecheck: boolean }) {
+  const { home } = useWorkData(), { open } = useDispatchState(), stacked = useStacked();
+  const excluded = data.excludedOrders, title = "이번 발주에서 빠진 주문";
+  if (!excluded || excluded.orderCount === 0) return null;
+  if (excluded.state === "uncollected") return <section className="dispatch-group">
+    <h3>{title}</h3>
+    <div className="dispatch-excluded-unread dispatch-partial">
+      <p role="status">이번 발주에서 빠진 주문을 확인하지 못했어요</p>
+      {!hasRecheck && <DispatchRecheck target="dispatch" onRetry={home.retry} />}
+    </div>
+  </section>;
+  const name = `${title} ${excluded.orderCount}건`;
+  const children = <>
+    {excluded.items.some(row => row.taskState === "available" && row.taskId !== null)
+      ? <LinkedExcludedRows rows={excluded.items} basis={data} />
+      : <ExcludedRows rows={excluded.items} />}
+    {excluded.omittedOrderCount > 0 && <li className="dispatch-excluded-more">외 주문 {excluded.omittedOrderCount}건</li>}
+  </>;
+  return stacked ? <Fold id="excluded" name={name} open={open.excluded ?? false}>{children}</Fold> : <Group name={name}>{children}</Group>;
+}
+
+function LinkedExcludedRows({ rows, basis }: { rows: ExcludedOrder[]; basis: Pick<DispatchPage, "snapshot" | "asOf"> }) {
+  const { home } = useWorkData(), search = useSearchParams();
+  const { check, fresh } = useShownTasks(`excluded:${basis.snapshot}`);
+  const current = home.state.status === "ready" && sameHomeSnapshot(home.state.data, basis);
+  const tasks = new Map(current && fresh ? check?.items.filter(task => !task.newer).map(task => [task.id, task]) : []);
+  const params = new URLSearchParams(search);
+  params.delete("homeFilter");
+  const link = (row: ExcludedOrder) => {
+    const task = row.taskState === "available" && row.taskId ? tasks.get(row.taskId) : undefined;
+    return task ? excludedTaskHref(task, row.productId, params) : null;
+  };
+  return <ExcludedRows rows={rows} link={link} />;
+}
+
+/** 응답의 할 일 ID는 조회 기준 안에서만 쓰고, 주소에는 기존 처리 대상 키를 담는다. */
+function excludedTaskHref(task: DetailTask, productId: string | null, params: URLSearchParams) {
+  const key = taskKey(task), taskDetail = taskIdentity(task);
+  if (key !== null) return workHref("/", params, null, { taskKey: key, taskDetail });
+  if (task.relation === "unlinked_sale") return workHref("/", params, null, { taskKey: unlinkedTaskDetailKey(task) });
+  if (productId !== null && task.products.some(product => product.productId === productId)) return workHref("/", params, productId, { taskDetail });
+  return null;
+}
+
+function ExcludedRows({ rows, link }: { rows: ExcludedOrder[]; link?: (row: ExcludedOrder) => string | null }) {
+  return rows.toSorted(byExcludedReason).map((row, index) => {
+    const href = link?.(row);
+    const count = <span className="dispatch-count">주문 {row.orderCount}건</span>;
+    return <li key={index} className="dispatch-excluded">
+      {href ? <Link className={controlClass("line", "dispatch-excluded-name")} href={href} scroll={false}>
+        <span>{row.displayName}<MenuIcon name="chevron" /></span>{count}
+      </Link> : <div className="dispatch-excluded-name"><span>{row.displayName}</span>{count}</div>}
+      <p>{excludedReason(row) ?? unknownValue}</p>
+    </li>;
+  });
 }
 function Group({ name, children }: { name: string; children: ReactNode }) {
   return <section className="dispatch-group"><h3>{name}</h3><ul>{children}</ul></section>;
@@ -180,11 +249,11 @@ function Schedule({ row, day, asOf }: { row: Row; day: Date; asOf: string }) {
   if (row.group === "overdue") return <>{when} 발주 · {row.daysOverdue}일 지남{file}</>;
   return Date.parse(row.scheduledAt) <= Date.parse(asOf) ? <>{when} 발주 · 시각 지남{file}</> : <>{when}{file}</>;
 }
-/** 발주 요약의 응답에는 수량이 없다. 같은 홈 기준의 상품별 발주에서 이 발주서의 줄만 더하고, 주문 수가 맞지 않거나 모르는 수량이 있으면 적지 않는다. */
+/** 발주 요약의 응답에는 수량이 없다. 같은 홈 기준의 상품별 발주에서 이 발주서의 줄만 더하고, 주문 수가 맞지 않으면 적지 않고, 하나라도 수량을 모르면 합도 모른다(R478). */
 function Quantity({ row, product, snapshot }: { row: Row; product: { productId: string; orderCount: number }; snapshot: string }) {
   const { state } = useProductDispatches(product.productId, snapshot);
   if (state.status !== "ready" || state.data.snapshot !== snapshot) return null;
   const lines = state.data.items.filter(item => item.batchId === row.id && item.group === row.group);
-  if (lines.reduce((sum, line) => sum + line.orderCount, 0) !== product.orderCount || lines.some(line => line.quantity === null)) return null;
-  return <> · {lines.reduce((sum, line) => sum + line.quantity!, 0)}개</>;
+  if (lines.reduce((sum, line) => sum + line.orderCount, 0) !== product.orderCount) return null;
+  return <> · {quantityText(lines.reduce<number | null>((sum, { quantity }) => sum === null || quantity === null ? null : sum + quantity, 0))}</>;
 }

@@ -42,6 +42,14 @@
 .dispatch-sent { display: grid; grid-template-columns: 220fr 171fr 120fr; align-items: center; height: var(--size-row-fold-mobile); border-bottom: var(--border-width-default) solid var(--border-color-subtle); white-space: nowrap; }
 .dispatch-sent > :first-child { padding-right: var(--space-related); overflow: hidden; text-overflow: ellipsis; }
 .dispatch-sent > :last-child { color: var(--color-text-secondary); font-size: var(--typography-item-font-size); font-weight: var(--typography-item-font-weight); line-height: var(--typography-item-line-height); text-align: right; }
+.dispatch-excluded { display: flex; flex-direction: column; gap: var(--space-tight); padding: var(--space-related) 0 var(--space-box-inner); border-bottom: var(--border-width-default) solid var(--border-color-subtle); }
+.dispatch-excluded-name { display: flex; align-items: center; justify-content: space-between; gap: var(--space-related); color: var(--color-text-primary); font-size: var(--typography-item-font-size); font-weight: var(--typography-item-font-weight); line-height: var(--typography-item-line-height); }
+a.dispatch-excluded-name { color: var(--color-text-link); }
+.dispatch-excluded-name > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.dispatch-excluded-name .menu-icon { margin-inline-start: var(--space-tight); }
+.dispatch-excluded-name .dispatch-count { color: var(--color-text-primary); }
+.dispatch-excluded p { overflow-wrap: anywhere; }
+.dispatch-excluded-more, .dispatch-excluded-unread { margin-top: var(--space-related); }
 .dispatch-more, .dispatch-summary > .read-status { margin-top: var(--space-group-detail); }
 
 .dispatch-skeleton { margin-top: var(--space-group); }
@@ -58,7 +66,7 @@
   .dispatch-summary { margin-inline: 0; padding-inline: 0; }
   .dispatch-title, .dispatch-group, .dispatch-title + .dispatch-group, .dispatch-skeleton { margin-top: var(--space-group-detail); }
   .dispatch-stale, .dispatch-summary > .dispatch-partial { margin-top: var(--space-stack); }
-  :is(.dispatch-stale, .dispatch-summary > .dispatch-partial, .product-dispatch > .dispatch-partial) > button { justify-content: center; width: 100%; margin-top: var(--space-group-mobile); }
+  :is(.dispatch-stale, .dispatch-summary > .dispatch-partial, .product-dispatch > .dispatch-partial, .dispatch-excluded-unread) > button { justify-content: center; width: 100%; margin-top: var(--space-group-mobile); }
   /* 할 일에서 연 요약도 카드와 같은 안쪽 여백을 쓴다. */
   .work-content > .dispatch-summary { margin-inline: calc(-1 * var(--space-box-inner)); padding-inline: var(--space-group-detail); }
   .dispatch-sheet { margin-top: var(--space-tight); padding-block: 0 var(--space-stack); }
@@ -76,6 +84,8 @@
   .dispatch-fold-row > div:has(p) { align-self: flex-start; }
   .dispatch-fold:not([data-fold=sent]) > .dispatch-fold-row { border-bottom: var(--border-width-default) solid var(--border-color-subtle); }
   .dispatch-sent { grid-template-columns: 158fr 96fr 64fr; }
+  .dispatch-excluded { padding: 0 0 var(--space-stack); }
+  .dispatch-excluded-name { min-height: var(--size-control-touch-min); }
 }
 /* 결정표 H: 바뀐 내용만 짧게 선명해지고 접힌 줄은 펼쳐진다. */
 @media (prefers-reduced-motion: no-preference) {

@@ -29,8 +29,9 @@ export function ProductTasksPanel({ productId }: { productId: string }) {
   // 기간 없이 읽으면 최근 30일이다. 주소에 고른 기간이 있을 때만 따로 읽는다.
   const recent = useCheckedRead(period.size ? path : null, productSchema, round);
   const tasks = check ? tasksOf(check, productId, homeFilter, row) : [];
+  const initialTask = search.get("taskDetail");
   // 어느 줄의 일을 펼지는 목록이 정한다. 주소만으로 정해지지 않으면 목록이 정할 때까지 기다린다. 먼저 펴 두면 보던 일이 바뀐다.
-  const waiting = tasks.length > 1 && !rowSettled && (row === null || !tasks.some(task => inFilter(task, homeFilter) && taskInRow(task, row)));
+  const waiting = tasks.length > 1 && !rowSettled && !tasks.some(task => taskIdentity(task) === initialTask || row !== null && inFilter(task, homeFilter) && taskInRow(task, row));
   const product = latest(read.value) ?? null;
   const name = product?.name ?? tasks[0]?.products.find(value => value.productId === productId)?.productName;
 
