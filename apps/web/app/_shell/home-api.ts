@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { components } from "./api.generated.ts";
 import { connectionSummarySchema, count, homeCoverage, observation, period, revenueSchema, type HomeFilter } from "./api.ts";
+import { excludedOrdersSchema } from "./home/dispatch-excluded.ts";
 
 const category = z.enum(["발주·상품", "송장", "연결·실행기", "클레임"]);
 const snapshot = { snapshot: z.string().min(1), asOf: z.iso.datetime() };
@@ -96,6 +97,8 @@ const taskDetail = z.object({
     duplicates: z.array(z.object({ orderItemId: z.string().min(1), orderNumber: z.string().min(1).nullable(), uploaded: z.boolean().nullable() })).nullable() }).nullable().optional().catch(null),
   connectionCheck: z.object({ reason: z.enum(["renamed", "first_seen", "sales_stopped", "product_removed"]).nullable().catch(null), productName: textChange.optional(), optionName: textChange.optional(),
     previousProduct: z.object({ productName: z.string().min(1), optionName: z.string() }).nullable().optional() }).nullable().optional().catch(null),
+  /** 연결 필요인데 상품은 연결된 까닭(R478). 필드가 없으면 보통의 연결 필요이거나 옛 서버이고, 이 웹이 모르는 까닭은 null로 읽는다. */
+  connectionIssue: z.enum(["quantity_unknown"]).nullable().optional().catch(null),
   supplyLink: z.object({ changes: z.array(textChange).min(1).nullable().optional(), unlinkedAt: at.optional(), unlinkedBy: z.enum(["seller", "trading_partner"]).nullable().optional().catch(null), requestedAt: at.optional() }).nullable().optional().catch(null),
 });
 const detailFields = { orderedAt: at.optional().catch(null), salesChannels: z.array(z.object({ name: z.string().min(1) })).nullable().optional().catch(null),
@@ -205,7 +208,7 @@ export const homeTaskRowPageSchema = z.object({ ...page, view: z.literal("rows")
   .refine(value => value.filter !== "urgent" || value.items.every(row => row.unsupported || row.urgent))
   .refine(value => value.filter !== "remaining_todos" || value.items.every(row => row.unsupported || !row.urgent))
   .transform(value => ({ ...value, unsupported: value.items.some(row => row.unsupported) || Object.keys(value.groupCounts ?? {}).some(group => !taskGroup.safeParse(group).success) }));
-export const homeDispatchPageSchema = z.object({ ...page, pendingDispatch, items: z.array(dispatchRow).max(100) }).refine(validPage)
+export const homeDispatchPageSchema = z.object({ ...page, pendingDispatch, items: z.array(dispatchRow).max(100), excludedOrders: excludedOrdersSchema }).refine(validPage)
   .refine(value => (value.pendingDispatch.state === "known") === (value.coverage === "complete"));
 export const homeProductSalesPageSchema = z.object({ ...page, scope: z.literal("visible_products"), sort: z.enum(["urgent_first", "registered", "work_priority"]), period, productCount: observation, totals: revenueSchema.nullable(),
   workSort: z.object({ sort: z.literal("work_priority"), period }).optional(),

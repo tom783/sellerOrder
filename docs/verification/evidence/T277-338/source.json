@@ -1,0 +1,190 @@
+{
+ "head": "013c1f9ad2dfc0ccd2532e7e2778c610a0796728",
+ "dirty": false,
+ "buildId": "NHc9AgE9xg_FSGsRIXnRv",
+ "browser": "160.0.8195.19",
+ "observedAt": "2026-12-26T11:36:56.066Z",
+ "errors": [],
+ "observations": [
+  {
+   "name": "addressed-task-gone",
+   "width": 1440,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "addressed-task-gone",
+   "width": 1024,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "addressed-task-gone",
+   "width": 768,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "addressed-task-gone",
+   "width": 390,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "addressed-task-gone",
+   "width": 360,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "addressed-task-gone",
+   "width": 320,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "connection-help",
+   "width": 1440,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "connection-help",
+   "width": 1024,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "connection-help",
+   "width": 768,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "connection-help",
+   "width": 390,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "connection-help",
+   "width": 360,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "connection-help",
+   "width": 320,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "excluded-known",
+   "width": 1440,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "excluded-known",
+   "width": 1024,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "excluded-known",
+   "width": 768,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "excluded-known",
+   "width": 390,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "excluded-known",
+   "width": 360,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "excluded-known",
+   "width": 320,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "excluded-uncollected",
+   "width": 1440,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "excluded-uncollected",
+   "width": 1024,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "excluded-uncollected",
+   "width": 768,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "excluded-uncollected",
+   "width": 390,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "excluded-uncollected",
+   "width": 360,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "excluded-uncollected",
+   "width": 320,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "product-quantity",
+   "width": 1440,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "product-quantity",
+   "width": 1024,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "product-quantity",
+   "width": 768,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "product-quantity",
+   "width": 390,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "product-quantity",
+   "width": 360,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "product-quantity",
+   "width": 320,
+   "overflow": 0,
+   "inside": []
+  }
+ ]
+}
