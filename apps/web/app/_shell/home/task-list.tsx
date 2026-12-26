@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { z } from "zod";
+import { Button, controlClass } from "../controls/button.tsx";
 import type { ReadFailure } from "../api.ts";
 import { homeTaskRowPageSchema, sameHomeSnapshot, staleZero, taskCheck, type HomeSummary, type TaskRow } from "../home-api.ts";
 import { IndexFrame, ProductIndexContent, productFrame, type ProductIndexProps } from "../product-index.tsx";
@@ -121,8 +122,8 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
     {missed !== null && <p className="task-list-checking" role="status">보던 할 일은 처리됐거나 없어졌어요</p>}
     {missed !== null && (homeFilter === "today_dispatch" || productId === null && taskKey === null) && <ReturnCheck />}
     {checking && (any || query) && <p className="task-list-checking" role="status">확인한 할 일부터 보여 드려요. 나머지는 확인하고 있어요</p>}
-    {data && summary && unrelated !== 0 && !blankPage && <button type="button" className="task-unrelated" aria-current={unrelatedSelected || undefined} onClick={selectUnrelated}>
-      <MenuIcon name="plug" /><span>상품과 무관한 할 일{unrelated === null ? "" : ` ${unrelated.toLocaleString("ko-KR")}건`}</span>{unrelatedSelected && <MenuIcon name="check" />}<span className="task-unrelated-tag">연결</span></button>}
+    {data && summary && unrelated !== 0 && !blankPage && <Button kind="row" className="task-unrelated" aria-current={unrelatedSelected || undefined} onClick={selectUnrelated}>
+      <MenuIcon name="plug" /><span>상품과 무관한 할 일{unrelated === null ? "" : ` ${unrelated.toLocaleString("ko-KR")}건`}</span>{unrelatedSelected && <MenuIcon name="check" />}<span className="task-unrelated-tag">연결</span></Button>}
   </div>}>
     <div className="product-results task-results" ref={scroll} tabIndex={0} role="group" aria-label="할 일 목록 스크롤" aria-busy={!live && !failed}>
       {home.notice && <p className="task-list-note" role="status">{home.notice}</p>}
@@ -140,7 +141,7 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
           </section>;
         })}
         {checking && <Skeleton rows={any ? 2 : 8} />}
-        {data.hasMore && live && <button type="button" className="task-list-more" disabled={read.pageStatus.loading} onClick={read.loadMore}>할 일 더 보기</button>}
+        {data.hasMore && live && <Button className="task-list-more" disabled={read.pageStatus.loading} onClick={read.loadMore}>할 일 더 보기</Button>}
         {live && read.pageStatus.error && <ReadStatus label="다음 할 일" error={read.pageStatus.error} onRetry={read.pageStatus.error.restartList ? home.retry : read.loadMore} />}
         {Boolean(automatic) && any && <Normal rest count={automatic!} />}
       </>}
@@ -161,7 +162,7 @@ function Row({ row, now, selected, onOpen }: { row: TaskRow; now: number; select
   const href = opens.in === "away" ? workHref(opens.path, params, null) : opens.in === "task" ? workHref("/", params, null, { taskKey: opens.key })
     : workHref("/", params, opens.in === "product" ? opens.productId : null, { row: rowKey(row), batchId: opens.in === "batch" ? opens.batchId : undefined });
   const open = () => { onOpen(); if (opens.in === "batch") unfold(); };
-  return <Link className="task-row" data-kind={row.kind} href={href} scroll={false} aria-current={selected || undefined} onClick={opens.in === "away" ? undefined : open}>
+  return <Link className={controlClass("row", "task-row")} data-kind={row.kind} href={href} scroll={false} aria-current={selected || undefined} onClick={opens.in === "away" ? undefined : open}>
     <span className="task-row-text"><strong>{name}{extra && <span> {extra}</span>}</strong>
       {note && <span className="task-note" data-shape={note.shape} data-urgent={row.urgent || undefined}>{note.text}</span>}</span>
     {selected && <MenuIcon name="check" />}
@@ -172,8 +173,8 @@ function Row({ row, now, selected, onOpen }: { row: TaskRow; now: number; select
 function Fold({ fold, expanded, now, onToggle }: { fold: NonNullable<RowPage["dispatchFold"]>; expanded: boolean; now: number; onToggle: () => void }) {
   const text = foldText(fold, now);
   // 끝의 꺾쇠는 다른 화면으로 가는 화살표가 아니라 펼침 표시다(확정 화면 663:1454). 화면 검사 F10의 예외로 둔다.
-  return <button type="button" className="task-fold-row" data-qa-allow="F10" aria-expanded={expanded} onClick={onToggle}>
-    <span>{expanded ? "접기" : <>{text.action}<span className="task-fold-note" data-urgent={fold.hasUrgent || undefined}> · {text.note}</span></>}</span><MenuIcon name="chevron" /></button>;
+  return <Button kind="row" className="task-fold-row" data-qa-allow="F10" aria-expanded={expanded} onClick={onToggle}>
+    <span>{expanded ? "접기" : <>{text.action}<span className="task-fold-note" data-urgent={fold.hasUrgent || undefined}> · {text.note}</span></>}</span><MenuIcon name="chevron" /></Button>;
 }
 /** 전체 할 일의 맨 아래에서 홈에 없는 상품이 잘 돌아가고 있음을 알린다. 목록에 상품이 있을 때만 "나머지"라고 한다(R372). */
 function Normal({ rest = false, count }: { rest?: boolean; count: number }) {

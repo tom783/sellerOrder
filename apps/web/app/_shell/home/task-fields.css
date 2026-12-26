@@ -4,13 +4,12 @@
 .task-field-name span, .task-field p { color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
 .task-field p { margin-top: var(--space-related); }
 /* 44px은 문서에도 토큰이 없는 PC 입력 칸의 높이다. */
-.task-field :is(input, select) { display: block; width: 100%; height: 44px; margin-top: var(--space-related); padding: 0 var(--space-row-inner); border: var(--border-width-default) solid var(--border-color-field); border-radius: var(--radius-control); background: var(--color-bg-surface); color: var(--color-text-primary); font: inherit; }
+.task-field :is(input, select) { display: block; width: 100%; height: 44px; margin-top: var(--space-related); padding: 0 var(--space-row-inner); }
 .task-field [aria-invalid] { border-color: var(--color-status-urgent-fg); }
 .task-field .task-field-error { color: var(--color-status-urgent-fg); }
 .task-select { display: block; position: relative; }
 .task-field select { appearance: none; padding-right: calc(var(--space-row-inner) + var(--size-icon-sm) + var(--space-related)); text-overflow: ellipsis; }
 .task-field select[data-empty] { color: var(--color-text-secondary); }
-.task-field select:focus-visible { outline: var(--border-width-focus) solid var(--color-border-focus); outline-offset: var(--border-offset-focus); }
 .task-select .menu-icon { position: absolute; right: var(--space-row-inner); bottom: calc((44px - var(--size-icon-sm)) / 2); width: var(--size-icon-sm); height: var(--size-icon-sm); background: var(--color-icon-default); pointer-events: none; }
 .task-tracking { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 12px; }
 /* 정보 줄과 칸 사이. */

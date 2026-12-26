@@ -3,6 +3,7 @@ import "./product-sales.css";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useLayoutEffect, useRef, useState } from "react";
+import { Button, controlClass } from "../controls/button.tsx";
 import { workHref } from "../navigation.ts";
 import { DispatchRecheck } from "./dispatch-recheck.tsx";
 import { useStacked } from "./dispatch-state.tsx";
@@ -47,7 +48,7 @@ export function ProductSales({ rest: unread, data, zero, linked }: { rest: Sales
   const note = salesNote(total, zero && data.sort === "work_priority", table), name = total === null ? "합계" : `합계 · ${number(total)}개`, options = optionText(optionTotal(data));
   const href = (id: string) => workHref("/", new URLSearchParams(search), id);
   // 상품을 일부만 읽었고 그 상품이 여섯 개보다 적으면 더 펼칠 것이 없다.
-  const more = stacked && rest > 0 && !(unread && data.items.length < firstRows) && <button type="button" className="sales-more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "접기" : `나머지 ${number(rest)}개 상품 보기`}</button>;
+  const more = stacked && rest > 0 && !(unread && data.items.length < firstRows) && <Button kind="row" className="sales-more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "접기" : `나머지 ${number(rest)}개 상품 보기`}</Button>;
   // 여섯 개만 보이는 동안에는 숨긴다(R431).
   const partial = unread && (!more || open) && <div className="sales-partial"><p role="status">{statusCopy.salesPartial}</p><span aria-hidden="true"> · </span><DispatchRecheck inline error={unread.error} busy={unread.busy} onRetry={unread.again} /></div>;
   return <section className="home-sales" ref={element} aria-labelledby="home-sales-title" data-shape={table ? "table" : "list"}>
@@ -59,7 +60,7 @@ export function ProductSales({ rest: unread, data, zero, linked }: { rest: Sales
             <td>{optionText(row.salesOptionCount)}</td><td>{channels(row.salesChannels, statusCopy.noChannels, statusCopy.unknown)}</td><td><Amount revenue={row.revenue} /></td><td>{canceled(row.revenue)}</td></tr>)}</tbody>
           {more && <tbody><tr><td colSpan={statusCopy.columns.length}>{more}</td></tr></tbody>}
           <tfoot><tr><th scope="row">{name}<Doubt coverage={data.coverage} revenue={data.totals} /></th><td>{options}</td><td /><td><Amount revenue={data.totals} /></td><td>{canceled(data.totals)}</td></tr></tfoot>
-        </table> : <ul>{rows.map(row => <li key={row.productId}><Link href={href(row.productId)} scroll={false}><strong>{row.productName}</strong>
+        </table> : <ul>{rows.map(row => <li key={row.productId}><Link className={controlClass("row")} href={href(row.productId)} scroll={false}><strong>{row.productName}</strong>
           <span>{[channels(row.salesChannels, statusCopy.noChannelsNamed, statusCopy.unknownChannelsNamed), `옵션 ${optionText(row.salesOptionCount)}`, `취소·반품 ${canceled(row.revenue)}`].join(" · ")}<Doubt coverage={row.coverage} revenue={row.revenue} /></span>
           <span className="sales-amount"><Amount revenue={row.revenue} /></span></Link></li>)}</ul>}
       </div>

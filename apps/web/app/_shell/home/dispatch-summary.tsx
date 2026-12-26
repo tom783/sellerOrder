@@ -1,6 +1,7 @@
 "use client";
 import "./dispatch-summary.css";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Button } from "../controls/button.tsx";
 import { ReadFailure } from "../api.ts";
 import chevronDown from "../icons/chevron-down.svg";
 import { homeDispatchPageSchema, sameHomeSnapshot, samePendingDispatch } from "../home-api.ts";
@@ -73,7 +74,7 @@ export function DispatchSummary({ unread = null }: { /** 발주를 하나도 확
     {stale && <div className="dispatch-stale"><p role="alert">{plainTime(data.asOf)}에 확인한 내용이에요</p><DispatchRecheck error={error} onRetry={home.retry} /></div>}
     {live && check && <DispatchPartial />}
     <Groups data={data} />
-    {live?.hasMore && <button type="button" className="dispatch-more" onClick={loadMore} disabled={pageStatus.loading}>발주 더 보기</button>}
+    {live?.hasMore && <Button className="dispatch-more" onClick={loadMore} disabled={pageStatus.loading}>발주 더 보기</Button>}
     {live && pageStatus.error && <ReadStatus label="다음 발주" error={pageStatus.error} onRetry={pageStatus.error.restartList ? home.retry : loadMore} />}
   </Frame>;
 }
@@ -140,7 +141,7 @@ function Fold({ id, name, note, open, children }: { id: string; name: string; no
   const { setOpen } = useDispatchState();
   return <section className="dispatch-group dispatch-fold" data-open={open} data-fold={id}>
     <div className="dispatch-fold-row"><div><h3>{name}</h3>{note && <p>{note}</p>}</div>
-      <button type="button" aria-expanded={open} aria-label={`${name} ${open ? "접기" : "펼치기"}`} onClick={() => setOpen(id, !open)}>{open ? "접기" : "펼치기"}</button></div>
+      <Button kind="text" aria-expanded={open} aria-label={`${name} ${open ? "접기" : "펼치기"}`} onClick={() => setOpen(id, !open)}>{open ? "접기" : "펼치기"}</Button></div>
     {open && <div className="dispatch-unfold"><ul>{children}</ul></div>}
   </section>;
 }
@@ -162,7 +163,7 @@ function Sheet({ row, day, asOf, snapshot, selected }: { row: Row; day: Date; as
   const name = <span className="dispatch-supplier">{row.supplierName}{preview && <span className="dispatch-chevron" aria-hidden="true" style={{ maskImage: `url("${chevronDown.src}")` }} />}</span>;
   const count = <span className="dispatch-count">주문 {row.includedOrderCount}건</span>;
   return <li ref={element} className={`dispatch-sheet dispatch-${row.group}`} data-open={expanded} aria-current={selected || undefined}>
-    <h4>{preview ? <button type="button" aria-expanded={expanded} onClick={() => setOpen(row.id, !expanded)}>{name}{count}</button> : <span>{name}{row.group !== "automatic" && count}</span>}</h4>
+    <h4>{preview ? <Button kind="line" aria-expanded={expanded} onClick={() => setOpen(row.id, !expanded)}>{name}{count}</Button> : <span>{name}{row.group !== "automatic" && count}</span>}</h4>
     <p className="dispatch-when"><Schedule row={row} day={day} asOf={asOf} /></p>
     {preview && <ul className="dispatch-products">
       {preview.products.map(product => <li key={product.productId}><span>{product.name}</span><span>주문 {product.orderCount}건{expanded && <Quantity row={row} product={product} snapshot={snapshot} />}</span></li>)}

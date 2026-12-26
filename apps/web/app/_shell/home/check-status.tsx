@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "../controls/button.tsx";
 import { homeMetrics } from "../home-api.ts";
 import { ReadStatus } from "../read-status.tsx";
 import { useWorkData } from "../work-data.tsx";
@@ -13,5 +14,5 @@ export function CheckStatus() {
   if (home.state.status !== "ready") return null;
   const { label, status } = homeMetrics(home.state.data, unknownTasks).find(metric => metric.filter === homeFilter)!;
   if (status === "checking") return <ReadStatus label={label} />;
-  return <div className="read-status" role="alert"><p>{homeFilter === "today_dispatch" ? "보낼 발주를 확인하지 못했어요" : "할 일을 다 확인하지 못했어요"}</p><button type="button" onClick={home.retry}>다시 확인하기</button></div>;
+  return <div className="read-status" role="alert"><p>{homeFilter === "today_dispatch" ? "보낼 발주를 확인하지 못했어요" : "할 일을 다 확인하지 못했어요"}</p><Button onClick={home.retry}>다시 확인하기</Button></div>;
 }
