@@ -1754,7 +1754,7 @@ export interface components {
         HomeTaskTextChange: {
             /** @description 앞 값. 판매자가 마지막으로 연결을 맞다고 확인한 때의 값이다(R395). 처음 연결한 것도 확인이다. 확인하지 않은 사이에 A에서 B, 다시 C로 바뀌었으면 A이고 바로 앞의 값 B를 주지 않는다. null은 앞 값을 모르는 것이고 화면은 화살표 없이 지금 값만 보인다. 전에 값이 없었던 것은 빈 문자열이다. */
             before: string | null;
-            /** @description 지금 값. 지금 값이 없으면 빈 문자열이다. */
+            /** @description 지금 값. 읽었는데 지금 값이 없으면 빈 문자열이다. 읽지 못했으면 빈 글이 아니라 connectionCheck나 changes를 null로 준다. 빈 글로 주면 화면이 옵션 없음으로 틀리게 보인다. */
             now: string;
         };
         /** @description 거래처 상품 할 일의 상품 연결과 바뀐 내용(T277-251, BR-021). */
