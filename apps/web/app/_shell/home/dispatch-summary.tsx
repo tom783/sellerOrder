@@ -15,7 +15,7 @@ import { useWorkData } from "../work-data.tsx";
 import { byExcludedReason, excludedReason, type ExcludedOrder } from "./dispatch-excluded.ts";
 import { DispatchPartial } from "./dispatch-partial.tsx";
 import { DispatchRecheck } from "./dispatch-recheck.tsx";
-import { pendingCheck, useDispatchState, useStacked, type DispatchPage } from "./dispatch-state.tsx";
+import { pendingCheck, useDispatchState, useStacked, type DispatchPage, type ExclusionPage } from "./dispatch-state.tsx";
 import { dayOf, dayTime, kstDate, plainTime } from "./dispatch-time.ts";
 import { useHomeFilter } from "./filter-state.ts";
 import { quantityText, useProductDispatches } from "./product-dispatch.tsx";
@@ -35,35 +35,38 @@ export function DispatchSummary({ unread = null }: { /** 발주를 하나도 확
   const { home } = useWorkData();
   const { homeFilter } = useHomeFilter();
   const { batchId } = useHomeSelection();
-  const { confirmed, confirm, seen, foundNothing } = useDispatchState();
+  const { confirmed, confirmedExclusions, confirm, seen, foundNothing } = useDispatchState();
   const check = pendingCheck(home.state), snapshot = home.state.status === "ready" ? home.state.data.snapshot : null;
   const read = usePagedRead(snapshot === null ? null : `/v1/home/dispatches?${new URLSearchParams({ homeSnapshot: snapshot })}`, homeDispatchPageSchema, (a, b) => sameHomeSnapshot(a, b) && samePendingDispatch(a.pendingDispatch, b.pendingDispatch), home.expire);
   const loaded = read.state.status === "ready" ? read.state.data : null;
-  const matches = loaded && home.state.status === "ready" && sameHomeSnapshot(loaded, home.state.data) && samePendingDispatch(loaded.pendingDispatch, home.state.data.pendingDispatch);
+  const current = loaded && home.state.status === "ready" && sameHomeSnapshot(loaded, home.state.data) && samePendingDispatch(loaded.pendingDispatch, home.state.data.pendingDispatch) ? loaded : null;
   const { loadMore, pageStatus } = read;
   // 줄이 하나도 없는 쪽이거나 고른 발주서가 아직 없으면 다음 쪽을 이어 읽는다. 따라간 cursor가 다시 오면 멈춘다.
   const [followed, setFollowed] = useState<string[]>([]);
   if (!loaded && followed.length > 0) setFollowed([]);
-  const blank = !!loaded && !!matches && loaded.hasMore && loaded.items.length === 0;
-  const cursor = loaded && matches && (blank || batchId && !loaded.items.some(row => row.id === batchId)) ? loaded.nextCursor : null;
+  const blank = current !== null && current.hasMore && current.items.length === 0;
+  const cursor = current && (blank || batchId && !current.items.some(row => row.id === batchId)) ? current.nextCursor : null;
   const follow = cursor !== null && !pageStatus.loading && !pageStatus.error, repeated = follow && followed.includes(cursor);
   useEffect(() => { if (follow && !repeated) { setFollowed(cursors => [...cursors, cursor]); void loadMore(); } }, [follow, repeated, cursor, loadMore]);
   const error = home.state.status === "error" ? home.state.error : read.state.status === "error" ? read.state.error
-    : loaded && !matches ? new ReadFailure("관련 목록의 조회 기준을 확인하지 못했습니다.", true)
+    : loaded && !current ? new ReadFailure("관련 목록의 조회 기준을 확인하지 못했습니다.", true)
       : blank ? pageStatus.error ?? (repeated ? new ReadFailure("다음 목록을 불러오지 못했습니다.", true) : undefined) : undefined;
   // 다 확인하지 못했어도 이번에 읽은 발주가 있으면 보인다(R389). 하나도 없으면 없다고 말하지 않게 읽은 것으로 치지 않는다.
-  const exclusions = loaded?.excludedOrders;
+  const exclusions = current?.excludedOrders;
   const hasExclusions = exclusions?.state === "uncollected" || Boolean(exclusions?.orderCount);
-  const nothing = !!loaded && !!matches && check !== null && !loaded.hasMore && loaded.items.length === 0 && !hasExclusions;
-  const live = matches && !nothing && !blank ? loaded : null;
-  useEffect(() => { if (live) confirm(live); }, [live, confirm]);
+  const nothing = current !== null && check !== null && !current.hasMore && current.items.length === 0 && !hasExclusions;
+  const live = !nothing && !blank ? current : null;
+  useEffect(() => { if (current) confirm(current, live !== null); }, [current, live, confirm]);
   const empty = snapshot !== null && (nothing || error !== undefined);
   useEffect(() => { if (empty) foundNothing(snapshot); }, [empty, snapshot, foundNothing]);
 
   // 한 번이라도 읽었으면 다시 읽는 동안에도 보던 내용을 둔다. 로그인이나 권한이 없으면 예전 내용도 보이지 않는다.
   const data = live ?? (!error || error.retryable ? confirmed : null);
+  const nextError = current ? pageStatus.error : undefined;
+  const retryBlankPage = blank && nextError !== undefined && !nextError.restartList;
   if (!data) {
     if (home.state.status === "error") return null;
+    if (retryBlankPage) return <Frame><ReadStatus label="다음 발주" error={nextError} onRetry={loadMore} /></Frame>;
     if (check === "failed" && (nothing || error)) {
       // 목록에도 읽은 줄이 없으면 확인하지 못했다는 말과 다시 확인하는 버튼은 가운데 목록에 있다(R385).
       const listed = seen?.page.homeSelection?.snapshot === snapshot && seen.page.items.length > 0;
@@ -78,14 +81,19 @@ export function DispatchSummary({ unread = null }: { /** 발주를 하나도 확
   const searching = check === "checking" || !live && !stale || cursor !== null && !repeated && !pageStatus.error;
   const missing = batchId !== null && !searching && !data.items.some(row => row.id === batchId);
   const whole = live !== null && check === null && live.coverage === "complete" && !live.hasMore;
+  const exclusionPage = current ?? confirmedExclusions;
+  const staleRetry = stale && !retryBlankPage;
+  const summaryRetry = staleRetry || !!live && (check === "failed" || check === "old");
+  const exclusionRetry = exclusionPage?.excludedOrders?.state === "uncollected";
+  const pageRetry = nextError?.restartList ? summaryRetry || exclusionRetry ? undefined : home.retry : loadMore;
   return <Frame time={stale ? undefined : dayTime(data.asOf)}>
     {missing && <p className="dispatch-missing" role="status">{whole ? "고른 발주서가 발주 요약에 없어요" : "확인한 발주에는 고른 발주서가 없어요"}</p>}
     <h2 className="dispatch-title">{title(data, stale || check === "failed")}</h2>
-    {stale && <div className="dispatch-stale"><p role="alert">{plainTime(data.asOf)}에 확인한 내용이에요</p><DispatchRecheck target="dispatch" error={error} onRetry={home.retry} /></div>}
+    {stale && <div className="dispatch-stale"><p role="alert">{plainTime(data.asOf)}에 확인한 내용이에요</p>{staleRetry && <DispatchRecheck target="dispatch" error={error} onRetry={home.retry} />}</div>}
     {live && check && <DispatchPartial />}
-    <Groups data={data} hasRecheck={stale || !!live && (check === "failed" || check === "old")} />
+    <Groups data={data} hasRecheck={summaryRetry} exclusionPage={exclusionPage} restartError={nextError?.restartList ? nextError : undefined} />
     {live?.hasMore && <Button className="dispatch-more" onClick={loadMore} disabled={pageStatus.loading}>발주 더 보기</Button>}
-    {live && pageStatus.error && <ReadStatus label="다음 발주" error={pageStatus.error} onRetry={pageStatus.error.restartList ? home.retry : loadMore} />}
+    {(live || retryBlankPage) && nextError && <ReadStatus label="다음 발주" error={nextError} onRetry={pageRetry} />}
   </Frame>;
 }
 
@@ -109,7 +117,7 @@ function title({ pendingDispatch: count }: DispatchPage, failed: boolean) {
   return count.sentTodayOrderCount && !count.unknownRouteBatchCount ? "보낼 발주를 모두 보냈어요" : "보낼 발주가 없어요";
 }
 
-function Groups({ data, hasRecheck }: { data: DispatchPage; hasRecheck: boolean }) {
+function Groups({ data, exclusionPage, hasRecheck, restartError }: { data: DispatchPage; exclusionPage: ExclusionPage | null; hasRecheck: boolean; restartError?: ReadFailure }) {
   const { batchId } = useHomeSelection();
   const { open } = useDispatchState();
   const stacked = useStacked();
@@ -136,7 +144,7 @@ function Groups({ data, hasRecheck }: { data: DispatchPage; hasRecheck: boolean 
     {automatic.length > 0 && (foldAutomatic
       ? <Fold id="automatic" name={`저절로 나갈 발주 ${automatic.length}장`} note={wait(automatic, count.automaticOrderCount!)} open={open.automatic ?? (count.pendingBatchCount === 0 || holds(automatic))}>{automatic.map(sheet)}</Fold>
       : <Group name="저절로 나갈 발주">{automatic.map(sheet)}</Group>)}
-    <ExcludedGroup data={data} hasRecheck={hasRecheck} />
+    {exclusionPage && <ExcludedGroup data={exclusionPage} hasRecheck={hasRecheck} restartError={restartError} />}
     {future.length > 0 && (foldFuture
       ? <Fold id="future" name={`내일 이후 발주 ${future.length}장`} note={wait(future, future.reduce((sum, row) => sum + row.includedOrderCount, 0))} open={open.future ?? holds(future)}>{future.map(sheet)}</Fold>
       : <Group name="내일 이후">{future.map(sheet)}</Group>)}
@@ -147,7 +155,7 @@ function Groups({ data, hasRecheck }: { data: DispatchPage; hasRecheck: boolean 
 }
 
 /** 발주서가 없어도 빠진 주문은 요약 전체에서 확인한다(R381, R489). */
-function ExcludedGroup({ data, hasRecheck }: { data: DispatchPage; hasRecheck: boolean }) {
+function ExcludedGroup({ data, hasRecheck, restartError }: { data: ExclusionPage; hasRecheck: boolean; restartError?: ReadFailure }) {
   const { home } = useWorkData(), { open } = useDispatchState(), stacked = useStacked();
   const excluded = data.excludedOrders, title = "이번 발주에서 빠진 주문";
   if (!excluded || excluded.orderCount === 0) return null;
@@ -155,7 +163,7 @@ function ExcludedGroup({ data, hasRecheck }: { data: DispatchPage; hasRecheck: b
     <h3>{title}</h3>
     <div className="dispatch-excluded-unread dispatch-partial">
       <p role="status">이번 발주에서 빠진 주문을 확인하지 못했어요</p>
-      {!hasRecheck && <DispatchRecheck target="dispatch" onRetry={home.retry} />}
+      {!hasRecheck && <DispatchRecheck target="dispatch" error={restartError} onRetry={home.retry} />}
     </div>
   </section>;
   const name = `${title} ${excluded.orderCount}건`;
@@ -186,7 +194,7 @@ function LinkedExcludedRows({ rows, basis }: { rows: ExcludedOrder[]; basis: Pic
 function excludedTaskHref(task: DetailTask, productId: string | null, params: URLSearchParams) {
   const key = taskKey(task), taskDetail = taskIdentity(task);
   if (key !== null) return workHref("/", params, null, { taskKey: key, taskDetail });
-  if (task.relation === "unlinked_sale") return workHref("/", params, null, { taskKey: unlinkedTaskDetailKey(task) });
+  if (task.relation === "unlinked_sale") return workHref("/", params, null, { taskKey: unlinkedTaskDetailKey(task), taskDetail });
   if (productId !== null && task.products.some(product => product.productId === productId)) return workHref("/", params, productId, { taskDetail });
   return null;
 }

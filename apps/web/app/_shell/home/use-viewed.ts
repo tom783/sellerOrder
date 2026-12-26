@@ -7,6 +7,23 @@ import { taskIdentity } from "./task-rows.ts";
 const folded = "folded";
 type Checked = Pick<ShownTasks, "check" | "fresh">;
 const has = (check: NonNullable<Checked["check"]>, key: string) => check.items.some(task => taskIdentity(task) === key);
+
+/** 주소에서 처음 여는 할 일만 R493을 따른다. 이미 연 뒤에는 R422가 보던 일을 관리한다. */
+export function useAddressedTask(scope: string, initialTask: string | null, tasks: DetailTask[], { check, fresh }: Checked, productId: string | null) {
+  const { returnFromMissingDetail } = useHomeSelection();
+  const address = JSON.stringify([scope, initialTask]), opened = useRef<string | null>(null);
+  const found = initialTask !== null && tasks.some(task => !task.newer && taskIdentity(task) === initialTask);
+  useEffect(() => {
+    if (opened.current !== address) opened.current = null;
+    if (found && fresh) opened.current = address;
+  }, [address, found, fresh]);
+  const unresolved = initialTask !== null && !found && opened.current !== address;
+  const gone = unresolved && fresh && check?.complete && !check.items.some(task => task.newer) && !has(check, initialTask);
+  const remainingProduct = tasks.length > 0 ? productId : null;
+  useEffect(() => { if (gone) returnFromMissingDetail(remainingProduct); }, [gone, remainingProduct, returnFromMissingDetail]);
+  return unresolved;
+}
+
 /** 없어졌다고 알린 할 일이 새로 확인한 할 일에 다시 있으면 알림을 지운다. 다 읽지 못한 답이어도 있는 것은 있는 것이다. */
 export function useReturned({ check, fresh }: Checked) {
   const { missed, miss } = useHomeSelection(), returned = missed !== null && fresh && check !== null && has(check, missed);

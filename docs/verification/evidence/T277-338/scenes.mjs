@@ -1,8 +1,9 @@
-// R478·R489를 확인하는 합성 자료. T277-275의 capture.mjs와 T277-257의 lint.mjs에서 읽는다.
+// R478·R489·R493을 확인하는 합성 자료. T277-275의 capture.mjs와 T277-257의 lint.mjs에서 읽는다.
+import { taskIdentity } from "../../../../apps/web/app/_shell/home/task-rows.ts";
 import { asOf, dispatchApi, dispatchProducts, productDispatches } from "../../../../tests/e2e/dispatch-fixture.ts";
 import { homeSummary } from "../../../../tests/e2e/fixtures.ts";
 import { detailProduct } from "../../../../tests/e2e/task-detail-data.ts";
-import { connectionRequired, kindApi, product } from "../../../../tests/e2e/task-kind-data.ts";
+import { connectionRequired, kindApi, product, soldOutTask, trackingInput } from "../../../../tests/e2e/task-kind-data.ts";
 
 const dispatch = "/?homeFilter=today_dispatch", first = dispatchProducts[0];
 const target = {
@@ -44,4 +45,8 @@ export const scenes = {
   "connection-help": { path: `/?product=${first.id}`, ready: ".task-reason", act: async page => {
     await page.locator(".task-head").evaluate(element => element.scrollIntoView({ block: "start" }));
   }, api: page => kindApi(page, { tasks: [target], product: detailProduct({ name: first.name, thumbnailUrl: null }) }) },
+  "addressed-task-gone": { path: `/?product=${first.id}&taskDetail=${encodeURIComponent(taskIdentity(target))}`, ready: ".task-list-top [role=status]",
+    act: async page => { await page.getByRole("button", { name: /^품절 · 1건/ }).waitFor(); },
+    api: page => kindApi(page, { tasks: [soldOutTask, trackingInput].map(task => ({ ...task, products: target.products })),
+      product: detailProduct({ name: first.name, thumbnailUrl: null }) }) },
 };
