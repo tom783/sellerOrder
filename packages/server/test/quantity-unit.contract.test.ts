@@ -34,7 +34,7 @@ const codes = (cell: string) => [...cell.matchAll(/`([^`]+)`/g)].map(match => ma
 const unitOf = (at: string) => fields.find(row => row.at.includes(at));
 
 const unitWords: Record<string, string> = { listing: "판매처 주문 수량", sale_option: "내 판매 옵션 수량", partner_option: "거래처 상품의 수량", as_stored: "저장한 수 그대로", by_intake: "들어온 길이 정함", sku: "SKU의 수", multiplier: "연결의 수량 배수", partner_multiplier: "거래처 배수" };
-const sourceWords: Record<string, string> = { reading: "읽는 차례", own_line: "발주 줄에 남긴 배수", published: "게시할 때 고정", applied: "다시 곱하지 않음", none: "곱하지 않음", line_now: "그 줄의 지금 연결" };
+const sourceWords: Record<string, string> = { reading: "읽는 차례", own_line: "확정한 줄에 남긴 배수", batch_line: "읽는 차례(그 발주서의 줄)", notice_line: "읽는 차례(공급처가 받은 줄)", order_link: "주문의 연결", published: "게시할 때 고정", applied: "다시 곱하지 않음", none: "곱하지 않음", line_now: "그 줄의 지금 연결" };
 
 function resolve(input: Input): Result {
   const facts: Row = { unit: input.unit, line: typeof input.line === "number" ? "known" : input.line, linked: input.linked, order: typeof input.order === "number" ? "known" : input.order };
@@ -90,8 +90,7 @@ describe("openapi의 수량 칸 전부", () => {
         if (row.operations.length) expect(found.length, at).toBeGreaterThan(0);
       }
     }
-    for (const name of ["OrderItem", "BatchLine", "ImportRow", "HomeProductDispatchRow"]) for (const row of fields.filter(item => item.at[0]!.startsWith(`${name}.`)))
-      expect([...row.operations].sort(), row.at[0]).toEqual(names.filter(item => reaches(reached, item, row.at[0]!)).sort());
+    for (const row of fields) expect([...row.operations].sort(), row.at[0]).toEqual(names.filter(name => row.at.some(at => reaches(reached, name, at))).sort());
   });
 });
 
@@ -99,8 +98,8 @@ describe("R466: 내 판매 옵션을 말하는 수", () => {
   it("칸마다 단위와 배수를 읽는 곳이 기획의 답과 같다", () => {
     const expected: [string, string, string][] = [
       ["OrderItem.optionQuantity", "sale_option", "reading"], ["OrderItem.listingQuantity", "listing", "none"], ["OrderItem.quantity", "as_stored", "none"],
-      ["BatchLine.optionQuantity", "sale_option", "own_line"], ["BatchLine.quantity", "as_stored", "none"],
-      ["HomeProductDispatchRow.quantity", "sale_option", "own_line"], ["HomeProductDispatches.items[].quantity", "sale_option", "own_line"],
+      ["BatchLine.optionQuantity", "sale_option", "batch_line"], ["BatchLine.quantity", "as_stored", "none"],
+      ["HomeProductDispatchRow.quantity", "sale_option", "batch_line"], ["HomeProductDispatches.items[].quantity", "sale_option", "batch_line"],
       ["NormalizedOrder.quantity", "listing", "none"], ["PublicSubmissionLine.quantity", "listing", "none"],
       ["ImportRow.optionQuantity", "sale_option", "line_now"], ["ImportRow.quantityChangedFrom", "sale_option", "line_now"], ["ImportRow.listingQuantity", "listing", "none"], ["IntakeDraftLine.quantity", "by_intake", "none"], ["IntakeLine.quantity", "by_intake", "none"], ["ImportRowValues.quantity", "by_intake", "none"],
       ["AIResult.output.quantity", "sale_option", "applied"], ["OptionInventory.quantity", "sale_option", "applied"], ["InventoryLedgerEntry.quantity", "sale_option", "applied"],
@@ -118,7 +117,7 @@ describe("R466: 내 판매 옵션을 말하는 수", () => {
   it("칸이 따로 없는 수도 빠짐없이 정하고 API.md와 같다", () => {
     const derived = contract.derived as { what: string; at: string; value: string; multiplier: string; card: string | null }[];
     expect(derived.map(row => [row.what, row.multiplier, row.card])).toEqual([
-      ["발주 양식의 주문 수량", "own_line", "T277-321"], ["발주 양식의 낱개 수량", "own_line", "T277-321"], ["직접 전할 문구의 개수", "reading", "T277-330"], ["송금할 금액", "own_line", "T277-115"],
+      ["발주 양식의 주문 수량", "order_link", "T277-321"], ["발주 양식의 낱개 수량", "order_link", "T277-321"], ["직접 전할 문구의 개수", "notice_line", "T277-330"], ["송금할 금액", "own_line", "T277-115"],
       ["판매 현황의 공급가", "reading", "T277-330"], ["주문 때문에 빼고 되돌리는 재고", "own_line", "T277-126"], ["취소와 반품의 수량", "own_line", "T277-126"],
       ["거래 연결로 올리는 수량", "published", "T277-155"], ["판매 금액과 주문 건수", "none", null],
     ]);
@@ -139,6 +138,7 @@ describe("들어온 길과 읽는 차례", () => {
     expect(Object.fromEntries(intake.map(row => [row.from, row.unit]))).toEqual({ marketplace_collection: "listing", order_form_link: "listing", direct_entry: "sale_option", conversation_paste: "sale_option", excel_by_listing_name: "listing", excel_own_product: "sale_option" });
     expect(table("| 들어온 길 | 단위 |")).toEqual(intake.map(row => [row.label, unitWords[row.unit], row.unit === "listing" ? "예" : "아니오"]));
     expect(contract.intakeStored).toMatchObject({ column: "order_items.quantity_unit", storage: "T277-321", decidedBy: "T277-323", neverFrom: ["mapping_rule_id", "sales_channel"] });
+    expect(contract.intakeStored.excelCorrection.pickedWhen).toBe("salesOptionId가 있고 지금 값과 다름");
   });
   const listing = { unit: "listing", quantity: 1, line: "none", linked: true, order: 2 } as const, direct = { ...listing, unit: "sale_option", quantity: 2 } as const;
   const cases: [string, Input, Result, string][] = [
@@ -152,7 +152,7 @@ describe("들어온 길과 읽는 차례", () => {
     ["발주한 뒤 연결을 해제해도 그대로", { ...listing, line: 2, linked: false, order: "unread" }, { optionQuantity: 2, listingQuantity: 1 }, "2개(판매처 주문 1개)"],
     ["배수 1로 발주한 뒤 연결을 배수 2로 바꿔도 그대로", { ...listing, line: 1 }, { optionQuantity: 1, listingQuantity: 1 }, "1개"],
     ["연결됐는데 배수를 모르면 1로 보지 않는다", { ...listing, order: "unread" }, { optionQuantity: null, listingQuantity: 1 }, "수량 확인 못 함(판매처 주문 1개)"],
-    ["발주 줄의 배수를 모르면 지금 연결로 읽지 않는다", { ...listing, line: "unread" }, { optionQuantity: null, listingQuantity: 1 }, "수량 확인 못 함(판매처 주문 1개)"],
+    ["확정한 줄의 배수를 모르면 지금 연결로 읽지 않는다", { ...listing, line: "unread" }, { optionQuantity: null, listingQuantity: 1 }, "수량 확인 못 함(판매처 주문 1개)"],
   ];
   it.each(cases)("%s", (_, input, result, text) => {
     expect(resolve(input)).toEqual(result);
@@ -168,6 +168,63 @@ describe("들어온 길과 읽는 차례", () => {
   });
 });
 
+describe("어느 줄의 배수를 읽나", () => {
+  interface Line { open?: boolean; frozen?: boolean; excluded?: boolean; endedBeforeFreeze?: boolean; sent?: boolean; otherRun?: boolean; read?: boolean }
+  interface Situation { name: string; reader: "order" | "batch" | "notice"; state?: string; lines: Line[]; from: "order" | "line" }
+  interface Rule { when: Row; pick: string; from: string }
+  const { whichLine, lineCases, situations } = contract.reading as { whichLine: Record<"order" | "notice", Rule[]>; lineCases: Rule[]; situations: Situation[] };
+  const first = (rules: Rule[], facts: Row) => rules.find(rule => Object.entries(rule.when).every(([key, value]) => facts[key] === value))!;
+  const last = <T,>(list: T[]): T | undefined => list.at(-1);
+  /** 등록부의 표 1. 줄은 만든 차례로 적는다. */
+  function chosen({ reader, state, lines }: Situation): Line | undefined {
+    if (reader === "batch") return lines.find(line => line.read);
+    const mine = lines.filter(line => !line.otherRun), open = mine.find(line => line.open), sent = last(mine.filter(line => line.sent)), anySent = last(lines.filter(line => line.sent));
+    const facts = { openLine: !!open, beforeDispatch: ["신규", "매칭필요", "발주대기", "발주보류"].includes(state!), sentLine: !!sent, sentLineOfAnyRun: !!anySent };
+    let { pick } = first(whichLine[reader], facts);
+    if (pick === "same_as_order") ({ pick } = first(whichLine.order, facts));
+    return ({ open, last_sent: sent, last_sent_of_any_run: anySent, none: undefined } as Record<string, Line | undefined>)[pick];
+  }
+  /** 읽어야 할 줄에는 2를, 읽으면 안 되는 줄에는 9를 남긴다. 확정할 때 보낼 줄에만 적으므로 나머지는 비어 있다. */
+  function read(situation: Situation, order: number | "unread", missing = false, unit: Input["unit"] = "listing"): Result {
+    const line = chosen(situation), written = line?.frozen && !line.excluded && !line.endedBeforeFreeze && !missing;
+    const { from } = first(lineCases, line ? { line: "some", saved: !!written, frozen: !!line.frozen, excluded: !!line.excluded, endedBeforeFreeze: !!line.endedBeforeFreeze } : { line: "none" });
+    return resolve({ unit, quantity: 1, linked: true, order, line: from === "order" ? "none" : from === "unknown" ? "unread" : line!.read ? 2 : 9 });
+  }
+  // 기획의 답과 PR #358의 DB.md §16.5에서 옮겼다. 주문의 연결이면 배수 3, 줄에 남긴 배수면 2가 나와야 한다.
+  const expected: Record<string, "order" | "line"> = {
+    "발주 줄이 없음": "order", "확정 전 발주서에 든 줄": "order", "확정할 때 제외된 줄": "order", "확정한 줄(보내는 중, 전달 실패, 보냄)": "line",
+    "끝난 줄과 확정 전의 열린 줄이 함께 있음": "order", "끝난 줄과 확정한 열린 줄이 함께 있음": "line", "끝난 줄만 있고 아직 보낼 주문(전달 실패 뒤 연결을 바꿈, 품절 뒤 대체 공급처)": "order",
+    "끝난 줄만 있고 이미 보낸 주문(보낸 뒤 취소)": "line", "보내지 않고 끝난 주문": "order", "교환 재발송을 아직 확정하지 않음": "order", "교환 재발송을 확정함": "line",
+    "발주 내역에서 확정 전 발주서의 줄": "order", "발주 내역에서 제외된 줄": "order", "발주 내역에서 확정하기 전에 끝난 줄": "order", "발주 내역에서 확정한 줄. 끝났어도 같음": "line",
+    "전할 문구에서 공급처가 받은 줄. 그 뒤 새 줄이 생겼어도 같음": "line", "전할 문구인데 받은 줄이 없고 확정한 줄이 열려 있음(전달 실패)": "line",
+  };
+  it("경우마다 읽는 곳이 하나이고, 그곳에서 읽지 못할 때만 모름이다", () => {
+    expect(situations.map(row => [row.name, row.from])).toEqual(Object.entries(expected));
+    for (const row of situations) {
+      const from = expected[row.name];
+      expect(read(row, 3).optionQuantity, row.name).toBe(from === "order" ? 3 : 2);
+      expect(from === "order" ? read(row, "unread") : read(row, 3, true), `${row.name}: 배수가 없음`).toEqual({ optionQuantity: null, listingQuantity: 1 });
+      if (from === "line") expect(read(row, "unread").optionQuantity, `${row.name}: 주문의 연결은 보지 않는다`).toBe(2);
+      expect(read(row, "unread", true, "sale_option"), `${row.name}: 직접 고른 주문`).toEqual({ optionQuantity: 1, listingQuantity: null });
+    }
+  });
+  it("확정 전 발주서에 든 배수 2, 주문 1개는 2개다", () => {
+    for (const name of ["확정 전 발주서에 든 줄", "발주 내역에서 확정 전 발주서의 줄"]) expect(screen(read(situations.find(row => row.name === name)!, 2)), name).toBe("2개(판매처 주문 1개)");
+  });
+  it("한 발주서에 확정 전 줄과 제외된 줄이 섞여도 정상 주문은 모름이 되지 않는다", () => {
+    const rows = situations.filter(row => row.reader === "batch");
+    expect(rows).toHaveLength(4);
+    expect(total(rows.map(row => read(row, 2)))).toBe("8개");
+    expect(total([...rows.map(row => read(row, 2)), read(rows[3]!, 2, true)])).toBe("수량 확인 못 함");
+  });
+  it("API.md의 표가 등록부와 같고, 쓰는 스키마가 모두 이 표를 가리킨다", () => {
+    const words = { order: "주문의 연결", line: "그 줄에 남긴 배수", unknown: "모름" } as Record<string, string>;
+    expect(table("| 고른 줄 | 읽는 곳 |")).toEqual((lineCases as (Rule & { name: string })[]).map(row => [row.name, words[row.from]]));
+    expect(table("| 경우 | 읽는 곳 |")).toEqual(situations.map(row => [row.name, words[row.from], "저장한 수 × 그 배수", "모름", "저장한 수"]));
+    for (const [name, field] of [["OrderItem", "optionQuantity"], ["BatchLine", "optionQuantity"], ["HomeProductDispatchRow", "quantity"]] as const) expect(schemas[name].properties[field].description, name).toContain("x-quantity-unit-contract.reading");
+  });
+});
+
 describe("배수를 읽지 못한 주문 (R478)", () => {
   const { unknown, screen: words } = contract, home = api["x-home-v2-contract"];
   it("주문 하나는 판매처 주문 수를 함께, 합은 하나라도 모르면 확인 못 함으로 보인다", () => {
@@ -178,6 +235,7 @@ describe("배수를 읽지 못한 주문 (R478)", () => {
   });
   it("보내지 않은 주문은 그 주문만 빼고 매칭 필요로, 보낸 주문은 글만 바꾼다", () => {
     expect(unknown.beforeSent).toMatchObject({ state: "매칭필요", scope: "this_order_only", othersInBatch: "sent", label: "수량을 확인하지 못해 보내지 않음", guide: "연결한 수량을 확인하지 못했어요. 연결을 해제하고 다시 연결해 주세요" });
+    expect(unknown.afterUnlink).toMatchObject({ clears: ["order_items.sale_option_id", "order_items.mapping_rule_id"], countedIn: [], connectionIssue: "absent", optionQuantity: "listing_quantity" });
     expect(unknown.afterSent).toEqual({ state: "unchanged", excludedReason: null, task: null, text: true });
     const { excludedReason, exclusionReason, label, guide: text } = unknown.beforeSent;
     expect(home.excludedOrders.reasons).toContainEqual({ reason: excludedReason, order: 6, ended: false, label });
@@ -232,7 +290,7 @@ describe("엑셀 줄 확인 (R478)", () => {
     // 기대값: [보낼 개수, 판매처 주문 수, 바뀌기 전 개수, 보이는 글]
     const expected: Record<string, [number | null, number | null, number | null, string]> = {
       "배수 2인 판매처 상품의 줄": [2, 1, null, "2개(판매처 주문 1개)"], "그 줄에서 내 상품을 바로 고름": [1, null, 2, "1개"], "연결되지 않은 줄을 배수 2로 연결함": [2, 1, 1, "2개(판매처 주문 1개)"],
-      "배수 1로 연결함": [3, 3, null, "3개"], "수량 칸을 직접 고침": [4, 2, null, "4개(판매처 주문 2개)"], "배수를 읽지 못한 줄": [null, 1, null, "수량 확인 못 함(판매처 주문 1개)"], "배수를 읽지 못한 줄에서 내 상품을 바로 고름": [1, null, null, "1개"] };
+      "배수 1로 연결함": [3, 3, null, "3개"], "수량 칸을 직접 고침": [4, 2, null, "4개(판매처 주문 2개)"], "연락처만 고치며 받은 값을 다시 보냄": [2, 1, null, "2개(판매처 주문 1개)"], "내 상품을 바로 고르며 수량도 3으로 고침": [3, null, null, "3개"], "배수를 읽지 못한 줄": [null, 1, null, "수량 확인 못 함(판매처 주문 1개)"], "배수를 읽지 못한 줄에서 내 상품을 바로 고름": [1, null, null, "1개"] };
     expect(list.map(row => row.name)).toEqual(Object.keys(expected));
     for (const row of list) {
       const result = value(row.now), [option, listing, from, text] = expected[row.name]!;
@@ -298,7 +356,8 @@ describe("주문 추가와 켜는 순서", () => {
   });
   it("배수를 만드는 쓰기는 읽는 서버와 화면 뒤에 켠다", () => {
     const steps = contract.enableOrder as { step: string; cards: string[] }[];
-    expect(steps.map(row => row.step)).toEqual(["contract", "storage", "server_read", "web", "server_writes", "order_add"]);
+    expect(steps.map(row => row.step)).toEqual(["contract", "storage", "server_read", "web", "unknown_quantity", "server_writes", "order_add"]);
+    expect(steps.find(row => row.step === "unknown_quantity")!.cards).toEqual(["T277-336", "T277-338", "T277-339"]);
     const written = section.slice(section.indexOf("### 켜는 순서")).split("\n").filter(line => /^\d\. /.test(line));
     expect(written.map(line => line.match(/T277-\d+/g))).toEqual(steps.map(row => row.cards));
     expect(section).toContain("null이나 1로 채우지 않는다");
@@ -307,6 +366,6 @@ describe("주문 추가와 켜는 순서", () => {
   it("연결 줄 계약이 이 계약을 가리킨다", () => {
     const mapping = api["x-mapping-line-contract"];
     expect(mapping.multiplier.otherQuantities).toContain("x-quantity-unit-contract");
-    expect(mapping.multiplier.readFrom).toContain("발주한 주문은 발주 줄에 남긴 배수다");
+    expect(mapping.multiplier.readFrom).toContain("발주를 확정한 주문은 발주 줄에 남긴 배수다");
   });
 });

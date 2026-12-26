@@ -862,7 +862,7 @@ Job.decisionCode/decisionPolicyRevision/decisionReason은 같은 수용 판정 �
 | BatchLine.productName | po_lines.product_snapshot 표시명 | 대응/파생 |
 | BatchLine.optionName | po_lines.option_snapshot 표시명 | 대응/파생 |
 | BatchLine.quantity | po_lines.quantity(저장한 수 그대로, §26) | 대응/파생 |
-| BatchLine.optionQuantity | order_items.quantity_unit이 listing이면 po_lines.quantity × 그 줄에 남긴 배수, sale_option이면 po_lines.quantity(§26) | 저장은 T277-321 |
+| BatchLine.optionQuantity | order_items.quantity_unit이 listing이면 po_lines.quantity × 배수(확정한 줄은 줄에 남긴 배수, 확정 전이거나 제외된 줄은 주문의 연결), sale_option이면 po_lines.quantity(§26) | 저장은 T277-321 |
 | BatchLine.included | po_lines 존재 여부 vs po_exclusions | 대응/파생 |
 | BatchLine.exclusionReason | po_exclusions.reason을 공개 enum 코드로 변환. 양식 필수 누락은 TEMPLATE_REQUIRED_EMPTY, 표시 문장은 templateMissingColumns로 조립 | 기존5개 유지·신규 enum/소비자 전환 gate(§15) |
 | BatchLine.revision | purchase_orders.mutation_revision 독립 쓰기 root 후보·전파 DAG, HTTP validator 아님 | R42/R43 수용·T277-17 저장 선행 |
@@ -2243,7 +2243,7 @@ R149의 무관 작업 제약은 `relation=unrelated`일 때만 `category=연결�
 
 `GET /home/products/{productId}/dispatches`는 R319·R322·R324의 상품별 발주 읽기다. `homeSnapshot`은 필수이며 cursor·limit 없이 한 번에 읽는다. 현재 인증·판매자와 상품을 매 요청 확인하고 보관 상품을 허용하며 다른 판매자 상품과 없는 상품은 같은 404, 해당 줄이 없는 자기 상품은 빈 200이다. snapshot의 차수×판매 옵션별 고유 상품주문 집합으로 오늘 이하 미전송(밀림·오늘·자동), 오늘 보냄, 경로 미확인을 표시하고 내일 이후와 자체 출고는 뺀다. 묶음→예정 시각→차수 ID→판매 옵션 ID로 정렬하고 500줄을 초과하면 앞 500줄과 partial을 반환한다. 완전 확인 시 미전송 줄 주문 수는 상품 목록의 보낼 주문 수와 자동 주문 수에 각각 맞는다. 옵션 미확인(R203) 또는 오늘 전달한 줄과 실패 후 남은 줄을 구별할 수 없는 경우(R297) 근거 없는 줄과 수를 만들지 않고 partial이다. 구매자 정보와 상품 전체 합계는 반환하지 않는다.
 
-`snapshotAsOf`는 구성·순서·주문 수의 홈 snapshot 시각이다. `valueAsOf`는 현재 공급처 ID·이름, 판매 옵션 이름과 수량을 읽은 요청의 DB 시각이며 현재 표시값은 정렬에 쓰지 않는다. 수량은 snapshot의 차수·상품주문별 현재 `po_lines.quantity`를 내 판매 옵션 수량으로 바꾸어 더한다(§26. 배수를 저장하기 전에는 `po_lines.quantity`의 합이다). 줄이 여러 개면 종료되지 않은 줄을 우선하고 없으면 가장 뒤에 만든 줄을 고르며 동률은 ID로 안정적으로 고른다. 원본 줄이 하나라도 없거나 줄에 남긴 배수를 읽지 못하면 해당 집계 줄의 수량은 null이고 coverage는 partial이다. 주문 수량이나 배수로 재계산하지 않는다. 같은 snapshot의 재조회에서 구성·순서·주문 수는 유지되지만 공급처와 수량은 현재 값으로 바뀔 수 있다.
+`snapshotAsOf`는 구성·순서·주문 수의 홈 snapshot 시각이다. `valueAsOf`는 현재 공급처 ID·이름, 판매 옵션 이름과 수량을 읽은 요청의 DB 시각이며 현재 표시값은 정렬에 쓰지 않는다. 수량은 snapshot의 차수·상품주문별 현재 `po_lines.quantity`를 내 판매 옵션 수량으로 바꾸어 더한다(§26. 배수를 저장하기 전에는 `po_lines.quantity`의 합이다). 줄이 여러 개면 종료되지 않은 줄을 우선하고 없으면 가장 뒤에 만든 줄을 고르며 동률은 ID로 안정적으로 고른다. 배수는 줄마다 §26의 표로 읽는다. 확정 전 줄과 확정할 때 제외된 줄은 주문의 연결로 읽고, 확정한 줄은 줄에 남긴 배수를 쓰며 지금 연결로 다시 계산하지 않는다. 원본 줄이 하나라도 없거나 수량을 모르는 줄이 들면 해당 집계 줄의 수량은 null이고 coverage는 partial이다. 같은 snapshot의 재조회에서 구성·순서·주문 수는 유지되지만 공급처와 수량은 현재 값으로 바뀔 수 있다.
 
 `listHomeTasks?view=rows` 계약은 보낼 발주를 별도 줄과 `pending_dispatch` 그룹으로 제공한다. 실제 조회와 접기 구현은 T277-132다. 선택된 전체·먼저·남은 조건에 맞는 발주서만 예정 시각순으로 정렬하고 세 줄 뒤를 접되 한 장만 남으면 접지 않는다. 검색에 맞은 줄과 선택 발주서는 접지 않는다. `dispatchFold`는 페이지를 모두 읽지 않아도 접힌 장 수·밀린 장 수·가장 이른 시각·시각 동일 여부·긴급 포함 여부를 제공한다. 기본 `expandDispatch=false`에서는 접힌 줄을 items에서 빼고 true에서는 다시 포함한다. 검색·선택 조건과 `selectedBatchId`·`expandDispatch`는 cursor 범위에 결합한다. 확인하지 못하면 null이고 확인된 접힘 없음은 장 수 0이다. R289에 따라 수령 여부가 null인 동안은 빼기를 제공하지 않는다.
 
@@ -3346,7 +3346,7 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 - 다시 보내 달라는 글은 "{상점명}입니다. 출고 중지를 부탁드린 주문 {주문번호} {상품} {판매 옵션} {n}개는 취소가 없어졌습니다. 다시 보내 주세요"다. 받는 사람 정보를 넣지 않는다.
 - **세 문구의 이름과 문장.** 출고 중지, 회수 안내, 다시 보내 달라는 글에 모두 적용한다(R457~R460). 글의 원본은 COPY다.
   - 사업자명을 아직 넣지 않았으면 첫 문장 "{상점명}입니다."만 빼고 문구를 준다.
-  - {상품}과 {판매 옵션}은 판매자가 정한 지금 이름이고, 상품이 연결되지 않은 주문이면 판매처의 상품명만 쓰고 판매 옵션과 품목명은 적지 않는다. {n}개는 내 판매 옵션 수량(판매처 주문 수량 × 상품 연결의 수량 배수), 연결되지 않은 주문이면 판매처 주문 수량이다(R466). 배수는 그 주문이 따르는 연결의 것이라 발주 뒤에 바뀐 배수를 쓰지 않는다. 적어 둔 공급처 품목명이 있고 앞의 이름과 다르면 "주문 {주문번호}"가 든 첫 문장 바로 뒤에 "품목명은 {공급처 품목명}입니다."를 붙이고, 적어 두지 않았거나 같으면 붙이지 않는다. 품목명은 상품에 지금 정해진 공급처가 아니라 그 발주를 받은 공급처의 것이다.
+  - {상품}과 {판매 옵션}은 판매자가 정한 지금 이름이고, 상품이 연결되지 않은 주문이면 판매처의 상품명만 쓰고 판매 옵션과 품목명은 적지 않는다. {n}개는 내 판매 옵션 수량(판매처 주문 수량 × 상품 연결의 수량 배수), 연결되지 않은 주문이면 판매처 주문 수량이다(R466). 배수는 그 발주를 받은 공급처의 줄에 남긴 것이라 발주 뒤에 바뀐 배수를 쓰지 않는다(§26 읽는 차례). 적어 둔 공급처 품목명이 있고 앞의 이름과 다르면 "주문 {주문번호}"가 든 첫 문장 바로 뒤에 "품목명은 {공급처 품목명}입니다."를 붙이고, 적어 두지 않았거나 같으면 붙이지 않는다. 품목명은 상품에 지금 정해진 공급처가 아니라 그 발주를 받은 공급처의 것이다.
   - 판매처 조회로 취소가 끝난 것이 확인됐을 때만 "{n}개에 취소 요청이 왔습니다" 대신 "{n}개는 취소됐습니다"로 쓴다.
   - 다시 보내 달라는 문구에도 {판매 옵션}을 적는다.
   - 판매 옵션이 상품명과 같은 말이면 적지 않는다.
@@ -3999,7 +3999,7 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 
 이 줄에 직접 입력한 Y 주문이 더 있어도 세 수는 같고 그 주문은 Y와 저장한 수량 그대로다.
 
-서버(T277-319)는 배수를 주문이 가리키는 적용(`order_items.mapping_rule_id`)으로 읽고, 저장 행의 살아 있는 적용으로 읽지 않는다. 옮기면 주문의 판매 옵션과 적용을 함께 바꾸고, 해제하면 둘을 함께 비운다. 연결을 기다리던 주문은 판매 옵션이 이미 차 있어도(연결한 수량을 확인하지 못한 주문) 둘을 새 연결로 바꾼다. 직접 고른 주문에는 어느 것도 하지 않는다. 대상에서 빠뜨린 주문은 DB가 찾아 주지 않는다.
+서버(T277-319)는 배수를 주문이 가리키는 적용(`order_items.mapping_rule_id`)으로 읽고, 저장 행의 살아 있는 적용으로 읽지 않는다. 옮기면 주문의 판매 옵션과 적용을 함께 바꾸고, 해제하면 둘을 함께 비운다. 해제할 때는 판매 옵션이 남은 채 연결을 기다리던 주문(연결한 수량을 확인하지 못한 주문)도 둘을 비운다. 돌아갈 주문 수에는 세지 않는다. 비우지 않으면 이미 해제했는데도 "연결을 해제하고 다시 연결해 주세요"가 계속 보인다. 연결을 기다리던 주문은 판매 옵션이 이미 차 있어도(연결한 수량을 확인하지 못한 주문) 둘을 새 연결로 바꾼다. 직접 고른 주문에는 어느 것도 하지 않는다. 대상에서 빠뜨린 주문은 DB가 찾아 주지 않는다.
 
 ### 바로 앞 연결 (R475)
 
@@ -4110,8 +4110,9 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 | 배수 2인 줄에서 직접 입력한 2개 | 2 | 2 | null | 2개 |
 | 직접 입력한 2개를 발주한 뒤 | 2 | 2 | null | 2개 |
 | 배수 2로 발주한 뒤 연결을 배수 3으로 바꿈 | 1 | 2 | 1 | 2개(판매처 주문 1개) |
+| 배수 2인 주문이 확정 전 발주서에 들어 있음 | 1 | 2 | 1 | 2개(판매처 주문 1개) |
 | 연결됐는데 배수를 읽지 못함 | 1 | null | 1 | 수량 확인 못 함(판매처 주문 1개) |
-| 발주했는데 줄에 남긴 배수를 읽지 못함 | 1 | null | 1 | 수량 확인 못 함(판매처 주문 1개) |
+| 발주를 확정했는데 줄에 남긴 배수가 없음 | 1 | null | 1 | 수량 확인 못 함(판매처 주문 1개) |
 
 - 두 칸은 함께 있거나 함께 없다. 모두 없으면 옛 서버이거나 저장이 준비되지 않은 것이고, 화면은 `quantity`를 지금처럼 보인다.
 - `optionQuantity`가 null이면 모름이다. 1을 곱한 수로 채우지 않고 "수량 확인 못 함(판매처 주문 {n}개)"를 보인다. 판매처 주문 수량이 없는 칸(`BatchLine`, `HomeProductDispatchRow`)에서는 "수량 확인 못 함"이다.
@@ -4132,36 +4133,93 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 | 엑셀: 판매처 상품 이름으로 들어와 상품 연결을 거친 줄 | 판매처 주문 수량 | 예 |
 | 엑셀: 내 상품을 바로 고른 줄 | 내 판매 옵션 수량 | 아니오 |
 
-엑셀 등록에서 `correctImportRow`에 `salesOptionId`를 보내면 내 상품을 바로 고른 줄이 된다. 보내지 않으면 단위는 그대로다.
+엑셀 등록에서 `correctImportRow`에 `salesOptionId`를 **지금 값과 다르게** 보내면 내 상품을 바로 고른 줄이 된다. 보내지 않거나 받은 값을 그대로 다시 보내면 단위는 그대로다. 이 요청은 줄의 값을 모두 보내므로, 보냈는지로 가르면 연락처만 고쳐도 2개가 1개로 바뀐다. 한 번에 수량도 지금 값과 다르게 고치면 판매자가 적은 그 수가 보낼 개수다. 곱하지 않고, 바뀌었다는 안내(`quantityChangedFrom`)도 주지 않는다.
 
 ### 읽는 차례
 
-위에서부터 처음 맞는 줄을 따른다.
+먼저 어느 줄을 볼지 고르고(표 1), 그 줄로 배수를 읽을 곳을 정한 뒤(표 2), 수를 낸다(표 3). `OrderItem`, `BatchLine`, `HomeProductDispatchRow`, 전할 문구, 판매 현황의 공급가가 모두 이 절 하나를 따른다.
+
+발주 줄(`po_lines`)은 차수가 열릴 때부터 있지만 배수(`po_lines.mapping_multiplier`)는 발주를 확정할 때(`purchase_orders.frozen_at`) 보낼 줄에만 한 번 적힌다(DB.md §16.5, `so_freeze_multiplier`). 그래서 **줄이 있는데 배수가 비었다는 것만으로는 모름이 아니다.** 모름은 둘뿐이다. 확정했고 제외되지 않은 줄인데 남긴 배수가 없는 것과, 주문의 연결로 읽을 때인데 그 배수를 읽지 못한 것이다.
+
+**표 1. 어느 줄을 보나.** 위에서부터 처음 맞는 줄을 따른다. 이행은 살아 있는 것(`fulfillment_runs.ended_at`이 NULL, 상품주문마다 하나)이고, 없으면 마지막에 끝난 것이다.
+
+| 읽는 곳 | 경우 | 보는 줄 |
+| --- | --- | --- |
+| 주문, 판매 현황 | 그 이행에 끝나지 않은 줄(`po_lines.ended_at`이 NULL)이 있음 | 그 줄. 끝난 줄은 보지 않는다 |
+| 주문, 판매 현황 | 없고, 이행이 아직 보낼 상태(`신규`, `매칭필요`, `발주대기`, `발주보류`)임 | 없음 |
+| 주문, 판매 현황 | 없고, 그 이행에 실제로 보낸 줄이 있음 | 마지막에 보낸 줄 |
+| 주문, 판매 현황 | 그 밖 | 없음 |
+| 전할 문구 | 공급처가 받은 줄이 있음. 이행을 가리지 않음 | 마지막에 받은 줄. 품목명을 고르는 줄과 같다 |
+| 전할 문구 | 없음 | 주문과 같다 |
+| 발주 내역, 홈의 발주 | 늘 | 그 발주서의 그 줄. 홈은 상품주문마다 끝나지 않은 줄, 없으면 가장 늦게 만든 줄 |
+
+- 보낸 줄은 확정할 때 제외되지 않았고, 그 발주서가 `전달됨`(자체 출고는 `확인완료`)이 된 사건 때 끝나지 않았던 줄이다. 여럿이면 `created_at`과 `id`가 가장 뒤인 것이다.
+- 배정(`po_assignments`)이나 만든 때만으로 고른 마지막 줄로 정하지 않는다. 전달에 실패한 뒤 연결을 바꾸면 옛 줄이 끝나고 주문은 새 연결을 따르는데, 그렇게 고르면 옛 배수로 읽힌다.
+
+**표 2. 배수를 읽는 곳.** 고른 줄로 위에서부터 처음 맞는 줄을 따른다.
+
+| 고른 줄 | 읽는 곳 |
+| --- | --- |
+| 발주 줄이 없음 | 주문의 연결 |
+| 줄에 배수가 남아 있음 | 그 줄에 남긴 배수 |
+| 발주서를 확정하지 않음 | 주문의 연결 |
+| 확정할 때 제외됨 | 주문의 연결 |
+| 확정하기 전에 끝남 | 주문의 연결 |
+| 확정했고 제외되지 않았는데 남긴 배수가 없음 | 모름 |
+
+제외는 양식 고정본이 있으면 `batch_template_line_snapshots`에 없는 줄이고, 없으면 그 줄의 `po_exclusions`다(DB.md §24, `so_line_left_out`과 같은 조건). 확정하기 전에 끝난 줄은 `po_lines.ended_at`이 `frozen_at`과 같거나 앞인 줄이다.
+
+**경우표.** 위 두 표로 읽은 결과다. "배수가 있음"과 "없음"은 읽는 곳에서 배수를 읽었는지다. 연결되지 않은 주문은 배수가 없어도 저장한 수다.
+
+| 경우 | 읽는 곳 | 배수가 있음 | 배수가 없음 | 내 상품을 직접 고른 주문 |
+| --- | --- | --- | --- | --- |
+| 발주 줄이 없음 | 주문의 연결 | 저장한 수 × 그 배수 | 모름 | 저장한 수 |
+| 확정 전 발주서에 든 줄 | 주문의 연결 | 저장한 수 × 그 배수 | 모름 | 저장한 수 |
+| 확정할 때 제외된 줄 | 주문의 연결 | 저장한 수 × 그 배수 | 모름 | 저장한 수 |
+| 확정한 줄(보내는 중, 전달 실패, 보냄) | 그 줄에 남긴 배수 | 저장한 수 × 그 배수 | 모름 | 저장한 수 |
+| 끝난 줄과 확정 전의 열린 줄이 함께 있음 | 주문의 연결 | 저장한 수 × 그 배수 | 모름 | 저장한 수 |
+| 끝난 줄과 확정한 열린 줄이 함께 있음 | 그 줄에 남긴 배수 | 저장한 수 × 그 배수 | 모름 | 저장한 수 |
+| 끝난 줄만 있고 아직 보낼 주문(전달 실패 뒤 연결을 바꿈, 품절 뒤 대체 공급처) | 주문의 연결 | 저장한 수 × 그 배수 | 모름 | 저장한 수 |
+| 끝난 줄만 있고 이미 보낸 주문(보낸 뒤 취소) | 그 줄에 남긴 배수 | 저장한 수 × 그 배수 | 모름 | 저장한 수 |
+| 보내지 않고 끝난 주문 | 주문의 연결 | 저장한 수 × 그 배수 | 모름 | 저장한 수 |
+| 교환 재발송을 아직 확정하지 않음 | 주문의 연결 | 저장한 수 × 그 배수 | 모름 | 저장한 수 |
+| 교환 재발송을 확정함 | 그 줄에 남긴 배수 | 저장한 수 × 그 배수 | 모름 | 저장한 수 |
+| 발주 내역에서 확정 전 발주서의 줄 | 주문의 연결 | 저장한 수 × 그 배수 | 모름 | 저장한 수 |
+| 발주 내역에서 제외된 줄 | 주문의 연결 | 저장한 수 × 그 배수 | 모름 | 저장한 수 |
+| 발주 내역에서 확정하기 전에 끝난 줄 | 주문의 연결 | 저장한 수 × 그 배수 | 모름 | 저장한 수 |
+| 발주 내역에서 확정한 줄. 끝났어도 같음 | 그 줄에 남긴 배수 | 저장한 수 × 그 배수 | 모름 | 저장한 수 |
+| 전할 문구에서 공급처가 받은 줄. 그 뒤 새 줄이 생겼어도 같음 | 그 줄에 남긴 배수 | 저장한 수 × 그 배수 | 모름 | 저장한 수 |
+| 전할 문구인데 받은 줄이 없고 확정한 줄이 열려 있음(전달 실패) | 그 줄에 남긴 배수 | 저장한 수 × 그 배수 | 모름 | 저장한 수 |
+
+**표 3. 수를 낸다.** 위에서부터 처음 맞는 줄을 따른다.
 
 | 언제 | `optionQuantity` | `listingQuantity` |
 | --- | --- | --- |
 | 단위가 내 판매 옵션 수량 | 저장한 수 | null |
-| 발주 줄에 남긴 배수가 있음 | 저장한 수 × 그 배수 | 저장한 수 |
-| 발주 줄은 있는데 남긴 배수를 읽지 못함 | null | 저장한 수 |
+| 표 2가 발주 줄이고 남긴 배수가 있음 | 저장한 수 × 그 배수 | 저장한 수 |
+| 표 2가 모름 | null | 저장한 수 |
 | 연결되지 않음 | 저장한 수 | 저장한 수 |
 | 주문의 `mapping_rule_id`로 배수를 읽음 | 저장한 수 × 그 배수 | 저장한 수 |
 | 그 밖(연결됐는데 배수를 읽지 못함) | null | 저장한 수 |
 
-- 발주한 주문은 지금 연결로 읽지 않는다. 발주한 뒤 배수나 연결을 바꿔도 수가 그대로다.
-- `BatchLine`과 `HomeProductDispatchRow`는 그 발주서의 줄에 남긴 배수를 쓴다. 줄이 없는 제외된 주문은 발주하지 않은 주문처럼 읽는다.
+- 확정한 줄은 지금 연결로 읽지 않는다. 확정한 뒤 배수나 연결을 바꿔도 그 줄의 수가 그대로다. 그 줄이 끝나고 다시 보낼 주문이 되면 새 연결을 따른다.
+- 한 발주서에 여러 경우가 섞이면 줄마다 따로 읽고 더한다. 모르는 줄 하나가 다른 줄을 모름으로 만들지 않고, 더한 수만 모름이 된다. 줄이 없는 제외된 주문은 발주 줄이 없는 주문처럼 읽는다.
+- 교환 재발송은 원 주문과 같은 연결의 배수를 따르고, 확정하면 새 줄에 남긴 배수를 읽는다.
+- 발주 양식의 주문 수량과 낱개 수량은 확정하기 전에 만들므로 줄이 아니라 주문의 연결로 읽는다. 확정할 때 DB가 줄에 남기는 배수와 견주어 다르면 확정을 거부한다.
+- 취소와 반품의 수량, 재고, 송금은 이미 보낸 주문만 다루므로 확정한 줄에 남긴 배수를 쓴다. 비어 있으면 모름이고 지금 연결로 채우지 않는다.
 - 판매자가 내 상품을 직접 고른 주문(단위가 내 판매 옵션 수량)은 연결을 바꾸거나 해제하거나 줄이 재확인필요가 돼도 그대로다(R478, §25).
 - 주문서 링크로 산 주문은 살 때의 연결을 따르고, 해제한 뒤 다시 연결하면 새 배수를 따른다(R475).
 
 ### 배수를 읽지 못한 주문 (R478)
 
-상품은 연결됐는데 배수를 읽지 못한 주문이다. 직접 고른 주문은 배수가 필요 없어 여기에 들지 않는다.
+상품은 연결됐는데 위의 읽는 차례로 배수를 읽지 못한 주문이다. 확정 전 발주서에 들어 있다는 것만으로는 여기에 들지 않는다. 직접 고른 주문은 배수가 필요 없어 여기에 들지 않는다.
 
 | 주문 | 하는 일 | 보이는 것 |
 | --- | --- | --- |
 | 아직 보내지 않음 | 그 주문만 발주에서 빼고 매칭 필요로 둔다. 같은 발주의 다른 주문은 나간다 | 빠진 까닭 "수량을 확인하지 못해 보내지 않음"(`quantity_unknown`, 발주서 줄은 `QUANTITY_UNKNOWN`). 할 일은 연결 필요이고 `detail.connectionIssue`가 `quantity_unknown`이다. 글은 "연결한 수량을 확인하지 못했어요. 연결을 해제하고 다시 연결해 주세요" |
 | 이미 보냄 | 없음 | 수량 자리의 글만 바뀐다. 빠진 까닭도 할 일도 없다 |
 
-- 푸는 길은 `unlinkMappingLine` 뒤의 `connectMappingLine`이다. 연결하면 그 주문의 판매 옵션과 적용이 새 연결로 바뀐다.
+- 푸는 길은 `unlinkMappingLine` 뒤의 `connectMappingLine`이다. 해제하면 그 줄에서 기다리던 이 주문의 판매 옵션과 적용도 비운다. 그 뒤에는 보통의 연결 필요이고 `connectionIssue`를 주지 않으며 수량은 판매처 주문 수량이다. 연결하면 판매 옵션과 적용이 새 연결로 바뀐다.
 - 줄에 재확인필요가 있으면 연결 확인이 먼저다. 까닭은 `mapping_required`, 할 일은 연결 확인이고 `connectionIssue`를 주지 않는다. "연결이 맞아요"를 누르면 기다리던 주문이 지금 연결의 배수를 따르므로 풀린다.
 - **옛 웹:** 지금 웹은 빠진 까닭과 발주서 줄의 까닭을 읽지 않아 새 값이 와도 깨지지 않는다. `connectionIssue`는 모르는 칸이라 버리고 상품이 연결되지 않았다고 안내한다. 연결을 해제하라는 말이 없어 판매자가 풀지 못한다.
 - **켜는 순서:** 저장, 화면, 서버의 순서다. 새 까닭을 저장할 자리와 매칭 필요로 옮기는 전이가 생기고, 웹이 세 값을 읽은 뒤에 서버가 보낸다. 그 전에는 세 값을 보내지 않는다.
@@ -4178,6 +4236,8 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 | 연결되지 않은 줄을 배수 2로 연결함 | 2 | 1 | 1 |
 | 배수 1로 연결함 | 3 | 3 | 없음 |
 | 수량 칸을 직접 고침 | 4 | 2 | 없음 |
+| 연락처만 고치며 받은 값을 다시 보냄 | 2 | 1 | 없음 |
+| 내 상품을 바로 고르며 수량도 3으로 고침 | 3 | null | 없음 |
 | 배수를 읽지 못한 줄 | null | 1 | 없음 |
 | 배수를 읽지 못한 줄에서 내 상품을 바로 고름 | 1 | null | 없음 |
 
@@ -4196,8 +4256,8 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 | `OrderItem.optionQuantity` | 내 판매 옵션 수량 | 읽는 차례 | `listOrders`, `getOrder`, `recordTracking`, `recordSupplierFact`, `replaceSupplier` | 주문 목록과 주문 상세의 "{내 판매 옵션 수량}개" |
 | `OrderItem.listingQuantity` | 판매처 주문 수량 | 곱하지 않음 | `listOrders`, `getOrder`, `recordTracking`, `recordSupplierFact`, `replaceSupplier` | 주문 목록과 주문 상세의 "(판매처 주문 {n}개)" |
 | `BatchLine.quantity` | 저장한 수 그대로 | 곱하지 않음 | `getDashboard`, `listBatches`, `getBatch`, `resolveBatchHandoffCancellation`, `markBatchDelivered` | optionQuantity가 없을 때만 보인다 |
-| `BatchLine.optionQuantity` | 내 판매 옵션 수량 | 발주 줄에 남긴 배수 | `getDashboard`, `listBatches`, `getBatch`, `resolveBatchHandoffCancellation`, `markBatchDelivered` | 발주 내역의 줄 |
-| `HomeProductDispatchRow.quantity`, `HomeProductDispatches.items[].quantity` | 내 판매 옵션 수량 | 발주 줄에 남긴 배수 | `listHomeProductDispatches` | 홈의 발주 요약과 보낼 발주 |
+| `BatchLine.optionQuantity` | 내 판매 옵션 수량 | 읽는 차례(그 발주서의 줄) | `getDashboard`, `listBatches`, `getBatch`, `resolveBatchHandoffCancellation`, `markBatchDelivered` | 발주 내역의 줄 |
+| `HomeProductDispatchRow.quantity`, `HomeProductDispatches.items[].quantity` | 내 판매 옵션 수량 | 읽는 차례(그 발주서의 줄) | `listHomeProductDispatches` | 홈의 발주 요약과 보낼 발주 |
 | `NormalizedOrder.quantity` | 판매처 주문 수량 | 곱하지 않음 | `submitJobResult` | 없음. 판매처가 준 주문의 값이다 |
 | `PublicSubmissionLine.quantity` | 판매처 주문 수량 | 곱하지 않음 | `submitPublicOrderForm` | 주문서 링크에서 고객이 고른 개수 |
 | `IntakeDraftLine.quantity` | 들어온 길이 정함 | 곱하지 않음 | `listIntakes`, `createIntake`, `getIntake`, `updateIntake`, `confirmIntake`, `confirmIntakePayment`, `discardIntake` | 직접 입력이면 "수량 · {판매 옵션}" |
@@ -4205,18 +4265,18 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 | `ImportRowValues.quantity` | 들어온 길이 정함 | 곱하지 않음 | `createImport`, `getImport`, `correctImportRow` | 파일이나 판매자가 적은 수. 보낼 개수로 보이지 않는다 |
 | `ImportRow.optionQuantity`, `ImportRow.quantityChangedFrom` | 내 판매 옵션 수량 | 그 줄의 지금 연결 | `createImport`, `getImport`, `correctImportRow` | 엑셀 줄 확인의 보낼 개수와 바뀌기 전 개수 |
 | `ImportRow.listingQuantity` | 판매처 주문 수량 | 곱하지 않음 | `createImport`, `getImport`, `correctImportRow` | 엑셀 줄 확인의 "(판매처 주문 {n}개)" |
-| `AIResult.output.quantity`, `AITask.proposal.quantity` | 내 판매 옵션 수량 | 다시 곱하지 않음 | `submitAIResult`, `listAIProposals` | 대화를 붙여넣은 직접 입력의 제안. 배수가 2 이상인 줄에서는 채우지 않는다 |
+| `AIResult.output.quantity`, `AITask.proposal.quantity` | 내 판매 옵션 수량 | 다시 곱하지 않음 | `submitAIResult`, `listAIProposals`, `acceptAIProposal`, `rejectAIProposal`, `listAITasks`, `claimAITask`, `reportAIFailure` | 대화를 붙여넣은 직접 입력의 제안. 배수가 2 이상인 줄에서는 채우지 않는다 |
 | `TradeOrderLine.quantity`, `TradeOrderDetailLine.quantity` | 거래처 상품의 수량 | 게시할 때 고정 | `listTradeOrders`, `getTradeOrder` | 거래처가 받은 주문의 수량 |
-| `PortalLine.quantity`, `PortalReturn.quantity` | 내 판매 옵션 수량 | 발주 줄에 남긴 배수 | 없음 | 없음. 버린 포털의 스키마이고 닿는 operation이 없다 |
+| `PortalLine.quantity`, `PortalReturn.quantity` | 내 판매 옵션 수량 | 확정한 줄에 남긴 배수 | 없음 | 없음. 버린 포털의 스키마이고 닿는 operation이 없다 |
 | `InventoryActivation.quantity`, `InventoryAdjustmentInput.delta`, `InventoryAdjustmentInput.target`, `InventoryReceiptInput.quantity` | 내 판매 옵션 수량 | 다시 곱하지 않음 | `activateOptionInventory`, `adjustOptionInventory`, `recordInventoryReceipt` | 재고의 입력 |
 | `InventoryLedgerEntry.quantity`, `InventoryLedgerEntry.balanceAfter` | 내 판매 옵션 수량 | 다시 곱하지 않음 | `listOptionInventoryLedger` | 재고 기록. 주문 때문에 빼고 되돌린 수는 곱한 수다 |
 | `InventoryReturnInput.goodQuantity` | 내 판매 옵션 수량 | 다시 곱하지 않음 | `confirmInventoryReturnRestoration` | 반품에서 되돌릴 양품. 재고를 가진 쪽의 판매 옵션으로 센다 |
-| `OptionInventory.quantity`, `OptionInventory.previousQuantity`, `OptionInventory.safetyStock`, `OptionInventory.targetStock`, `InventorySettings.safetyStock`, `InventorySettings.targetStock`, `InventoryValidationProblem.maxReducibleQuantity`, `InventoryValidationProblem.receivedQuantity`, `InventoryValidationProblem.requestedSafetyStock` | 내 판매 옵션 수량 | 다시 곱하지 않음 | `updateInventorySettings` | 재고와 안전재고와 목표 재고 |
-| `InventoryRecommendation.currentStock`, `InventoryRecommendation.effectiveTarget`, `InventoryRecommendation.pendingInbound`, `InventoryRecommendation.quantity`, `InventoryRecommendation.safetyStock`, `InventoryRecommendation.targetStock`, `HomeTask.recommendedOrderQuantity`, `HomeTaskBadge.recommendedOrderQuantity` | 내 판매 옵션 수량 | 다시 곱하지 않음 | `getOptionInventory`, `listHomeTasks` | 추천 발주 수량과 그 근거 |
+| `OptionInventory.quantity`, `OptionInventory.previousQuantity`, `OptionInventory.safetyStock`, `OptionInventory.targetStock`, `InventorySettings.safetyStock`, `InventorySettings.targetStock`, `InventoryValidationProblem.maxReducibleQuantity`, `InventoryValidationProblem.receivedQuantity`, `InventoryValidationProblem.requestedSafetyStock` | 내 판매 옵션 수량 | 다시 곱하지 않음 | `updateInventorySettings`, `confirmTradeOrderNotShipped`, `getOptionInventory`, `activateOptionInventory`, `deactivateOptionInventory`, `recordInventoryReceipt`, `adjustOptionInventory`, `confirmInventoryReturnRestoration`, `createInventoryReplenishment`, `updateInventoryReplenishment`, `closeInventoryReplenishment`, `confirmInventoryOrderNotShipped` | 재고와 안전재고와 목표 재고 |
+| `InventoryRecommendation.currentStock`, `InventoryRecommendation.effectiveTarget`, `InventoryRecommendation.pendingInbound`, `InventoryRecommendation.quantity`, `InventoryRecommendation.safetyStock`, `InventoryRecommendation.targetStock`, `HomeTask.recommendedOrderQuantity`, `HomeTaskBadge.recommendedOrderQuantity` | 내 판매 옵션 수량 | 다시 곱하지 않음 | `getOptionInventory`, `listHomeTasks`, `confirmTradeOrderNotShipped`, `updateInventorySettings`, `activateOptionInventory`, `deactivateOptionInventory`, `recordInventoryReceipt`, `adjustOptionInventory`, `confirmInventoryReturnRestoration`, `createInventoryReplenishment`, `updateInventoryReplenishment`, `closeInventoryReplenishment`, `confirmInventoryOrderNotShipped` | 추천 발주 수량과 그 근거 |
 | `InventoryReplenishment.quantity`, `InventoryReplenishment.receivedQuantity`, `InventoryReplenishmentCreate.quantity`, `InventoryReplenishmentPage.pendingInbound`, `InventoryReplenishmentUpdate.quantity` | 내 판매 옵션 수량 | 다시 곱하지 않음 | `listInventoryReplenishments`, `createInventoryReplenishment`, `updateInventoryReplenishment` | 재고 발주와 들어올 수량 |
-| `SalesOption.components[].quantity`, `createSalesOption 요청.components[].quantity` | SKU의 수 | 곱하지 않음 | `listProductOptions`, `getSalesOption`, `createSalesOption` | 판매 옵션의 구성 |
-| `Listing.quantityMultiplier`, `MappingLineConnection.quantityMultiplier`, `MappingLineTarget.quantityMultiplier`, `MappingLineConfirm.quantityMultiplier`, `MappingLineConfirm.shownConnection.quantityMultiplier`, `updateMapping 요청.quantityMultiplier`, `savePreparationRows 요청.rows[].quantityMultiplier` | 연결의 수량 배수 | 곱하지 않음 | `listListings`, `getMappingLine`, `connectMappingLine`, `confirmMappingLine`, `updateMapping`, `savePreparationRows` | 상품 연결의 수량 배수 |
-| `SupplyProductLink.quantityMultiplier`, `SupplyProductLink.buyerQuantityMultiplier`, `SupplyProductProposal.quantityMultiplier`, `SupplyProductApproval.quantityMultiplier`, `TradeSupplyMultiplierUpdate.quantityMultiplier`, `TradeSupplyReconfirmation.quantityMultiplier`, `HomeTaskSupplyLink.quantityMultiplier` | 거래처 배수 | 곱하지 않음 | `listTradeSupplyProducts`, `proposeTradeSupplyProduct`, `approveTradeSupplyProduct`, `updateTradeSupplyMultiplier`, `reconfirmTradeSupplyProduct`, `listHomeTasks` | 거래처 상품의 수량 배수 |
+| `SalesOption.components[].quantity`, `createSalesOption 요청.components[].quantity` | SKU의 수 | 곱하지 않음 | `listProductOptions`, `getSalesOption`, `createSalesOption`, `updateSupplyCost`, `updateOptionFulfillment` | 판매 옵션의 구성 |
+| `Listing.quantityMultiplier`, `MappingLineConnection.quantityMultiplier`, `MappingLineTarget.quantityMultiplier`, `MappingLineConfirm.quantityMultiplier`, `MappingLineConfirm.shownConnection.quantityMultiplier`, `updateMapping 요청.quantityMultiplier`, `savePreparationRows 요청.rows[].quantityMultiplier` | 연결의 수량 배수 | 곱하지 않음 | `listListings`, `getMappingLine`, `connectMappingLine`, `confirmMappingLine`, `updateMapping`, `savePreparationRows`, `createListing`, `unlinkMapping`, `previewMappingLineChange`, `unlinkMappingLine`, `rejectMappingSuggestion` | 상품 연결의 수량 배수 |
+| `SupplyProductLink.quantityMultiplier`, `SupplyProductLink.buyerQuantityMultiplier`, `SupplyProductProposal.quantityMultiplier`, `SupplyProductApproval.quantityMultiplier`, `TradeSupplyMultiplierUpdate.quantityMultiplier`, `TradeSupplyReconfirmation.quantityMultiplier`, `HomeTaskSupplyLink.quantityMultiplier` | 거래처 배수 | 곱하지 않음 | `listTradeSupplyProducts`, `proposeTradeSupplyProduct`, `approveTradeSupplyProduct`, `updateTradeSupplyMultiplier`, `reconfirmTradeSupplyProduct`, `listHomeTasks`, `unlinkTradeSupplyProduct`, `declineTradeSupplyProduct`, `withdrawTradeSupplyProduct`, `proposeTradeSupplyPrice`, `approveTradeSupplyPrice`, `declineTradeSupplyPrice` | 거래처 상품의 수량 배수 |
 
 ### 칸이 따로 없거나 곱해서 나오는 수
 
@@ -4224,13 +4284,13 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 
 | 무엇 | 보이거나 쓰는 곳 | 값 | 배수를 읽는 곳 | 만드는 카드 |
 | --- | --- | --- | --- | --- |
-| 발주 양식의 주문 수량 | `order_quantity` | 내 판매 옵션 수량 | 발주 줄에 남긴 배수 | T277-321 |
-| 발주 양식의 낱개 수량 | `unit_quantity` | 내 판매 옵션 수량 × 구성 수량 | 발주 줄에 남긴 배수 | T277-321 |
-| 직접 전할 문구의 개수 | `ClaimManualMessage.message` | 내 판매 옵션 수량 | 읽는 차례 | T277-330 |
-| 송금할 금액 | `PayoutSummary` | 공급가 × 내 판매 옵션 수량. 거래 연결로 보낸 주문은 합의한 공급가 × 거래처 상품의 수량 | 발주 줄에 남긴 배수 | T277-115 |
+| 발주 양식의 주문 수량 | `order_quantity` | 내 판매 옵션 수량 | 주문의 연결 | T277-321 |
+| 발주 양식의 낱개 수량 | `unit_quantity` | 내 판매 옵션 수량 × 구성 수량 | 주문의 연결 | T277-321 |
+| 직접 전할 문구의 개수 | `ClaimManualMessage.message` | 내 판매 옵션 수량 | 읽는 차례(공급처가 받은 줄) | T277-330 |
+| 송금할 금액 | `PayoutSummary` | 공급가 × 내 판매 옵션 수량. 거래 연결로 보낸 주문은 합의한 공급가 × 거래처 상품의 수량 | 확정한 줄에 남긴 배수 | T277-115 |
 | 판매 현황의 공급가 | `Revenue.supplyCostAmount` | 공급가 × 내 판매 옵션 수량 | 읽는 차례 | T277-330 |
-| 주문 때문에 빼고 되돌리는 재고 | `InventoryLedgerEntry.quantity` | 내 판매 옵션 수량 | 발주 줄에 남긴 배수 | T277-126 |
-| 취소와 반품의 수량 | `InventoryLedgerEntry.quantity` | 발주할 때와 같은 배수를 곱한 내 판매 옵션 수량 | 발주 줄에 남긴 배수 | T277-126 |
+| 주문 때문에 빼고 되돌리는 재고 | `InventoryLedgerEntry.quantity` | 내 판매 옵션 수량 | 확정한 줄에 남긴 배수 | T277-126 |
+| 취소와 반품의 수량 | `InventoryLedgerEntry.quantity` | 발주할 때와 같은 배수를 곱한 내 판매 옵션 수량 | 확정한 줄에 남긴 배수 | T277-126 |
 | 거래 연결로 올리는 수량 | `TradeOrderLine.quantity` | 내 판매 옵션 수량 × 거래처 배수 | 게시할 때 고정 | T277-155 |
 | 판매 금액과 주문 건수 | `Revenue.salesAmount` | 판매처의 값 그대로 | 곱하지 않음 | 없음 |
 
@@ -4253,12 +4313,11 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 2. `order_items.quantity_unit`과 발주 줄의 배수를 저장한다(T277-321).
 3. 이미 있는 서버(T277-330)와 주문을 읽는 서버(T277-297)가 새 값을 낸다.
 4. 발주 내역(T277-329), 주문 상세(T277-299), 주문 목록(T277-300)이 새 값을 보인다.
-5. 연결 줄의 쓰기(T277-319)와 주문을 등록하는 서버(T277-323)를 켠다.
-6. "주문 추가"와 직접 입력 화면(T277-331)을 켠다.
+5. 배수를 읽지 못한 주문만 빼는 저장(T277-336), 그 까닭을 보이는 화면(T277-338), 까닭을 내는 홈 서버(T277-339)를 이 순서로 켠다.
+6. 연결 줄의 쓰기(T277-319)와 주문을 등록하는 서버(T277-323)를 켠다. **5번이 끝나기 전에 열지 않는다.** 먼저 열면 배수를 읽지 못하는 주문 하나 때문에 DB가 그 발주 전체를 거부한다.
+7. "주문 추가"와 직접 입력 화면(T277-331)을 켠다.
 
-배수를 읽지 못한 주문의 새 값 셋은 위 순서와 따로 저장, 화면, 서버의 순서로 켠다(위 "배수를 읽지 못한 주문").
-
-**저장이 준비되기 전에는** `OrderItem`의 두 칸과 `BatchLine.optionQuantity`를 보내지 않는다. null이나 1로 채우지 않는다. `HomeProductDispatchRow.quantity`는 지금처럼 `po_lines.quantity`의 합이다. 배수가 2 이상인 주문을 만드는 요청이 모두 닫혀 있어 내 판매 옵션 수량과 같은 수다. 그래서 5번을 앞당기지 않는다.
+**저장이 준비되기 전에는** `OrderItem`의 두 칸과 `BatchLine.optionQuantity`를 보내지 않는다. null이나 1로 채우지 않는다. `HomeProductDispatchRow.quantity`는 지금처럼 `po_lines.quantity`의 합이다. 배수가 2 이상인 주문을 만드는 요청이 모두 닫혀 있어 내 판매 옵션 수량과 같은 수다. 그래서 6번을 앞당기지 않는다.
 
 ## 파일 검사 결과 부록 — T277-164·201 / file-inspection-v1·v2
 

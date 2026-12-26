@@ -400,7 +400,7 @@ describe("상품과 연결되지 않은 주문의 클레임 (R376)", () => {
     check("HomeTask", connection);
     check("HomeTask", { ...connection, detail: { waitingOrderCount: null, earliestShippingDeadline: null } });
     check("HomeTask", { ...connection, detail: { waitingOrderCount: 2, earliestShippingDeadline: day("shipping").when } });
-    expect(contract.waitingOrders).toEqual({ decision: "R376", excludes: ["open_cancel", "return_original", "exchange_original", "ship_check_unanswered", "own_product_picked"], includes: ["exchange_replacement"], zeroKeepsRow: true });
+    expect(contract.waitingOrders).toEqual({ decision: "R376", excludes: ["open_cancel", "return_original", "exchange_original", "ship_check_unanswered", "own_product_picked"], includes: ["exchange_replacement"], onlyFor: { own_product_picked: { badgeKinds: ["connection_required", "connection_check"], otherwise: "counted" } }, zeroKeepsRow: true });
   });
 });
 

@@ -24107,7 +24107,7 @@ paths:
       x-error-codes:
         '409': [INVALID_TRANSITION]
       summary: 공급처에 직접 전할 취소·반품 안내 조회
-      description: 서버가 판매자전달대기의 출고 중지 문구는 상점명·주문번호·상품·판매 옵션·수량·공급처 품목명, 판매자회수안내대기의 회수 문구는 상점명·주문번호·상품·판매 옵션·수량·공급처 품목명·사유·회수 송장으로 만든다. 세 문구의 이름과 문장은 함께 이 규칙을 따른다(R457~R460, 글의 원본은 COPY). ① 사업자명을 아직 넣지 않았으면 첫 문장 "{상점명}입니다."만 빼고 문구를 준다. ② {상품}과 {판매 옵션}은 판매자가 정한 지금 이름이고, 상품이 연결되지 않은 주문이면 판매처의 상품명만 쓰고 판매 옵션과 품목명은 적지 않는다. {n}개는 내 판매 옵션 수량(판매처 주문 수량 × 상품 연결의 수량 배수), 연결되지 않은 주문이면 판매처 주문 수량이다(R466). 배수는 그 주문이 따르는 연결의 것이라 발주 뒤에 바뀐 배수를 쓰지 않는다. 적어 둔 공급처 품목명이 있고 앞의 이름과 다르면 "주문 {주문번호}"가 든 첫 문장 바로 뒤에 "품목명은 {공급처 품목명}입니다."를 붙이고, 적어 두지 않았거나 같으면 붙이지 않는다. 품목명은 상품에 지금 정해진 공급처가 아니라 그 발주를 받은 공급처의 것이다. ③ 판매처 조회로 취소가 끝난 것이 확인됐을 때만 "{n}개에 취소 요청이 왔습니다" 대신 "{n}개는 취소됐습니다"로 쓴다. ④ 다시 보내 달라는 문구에도 {판매 옵션}을 적는다. ⑤ 판매 옵션이 상품명과 같은 말이면 적지 않는다. 판매자확인필요는 전하지 않은 채 기한이 지나 들어온 때(TRN-CAN-27)에만 판매자전달대기와 같은 출고 중지 문구로 답하고, 전한 뒤 기한이 지난 때(TRN-CAN-06), 기한이 지난 뒤 전달함을 누른 때(TRN-CAN-47), 직접 출고(TRN-CAN-28)는 409 INVALID_TRANSITION이다. 어느 쪽인지는 그 클레임이 판매자확인필요로 들어온 마지막 상태 전이 사건으로 가린다(T277-168). 사유는 허용된 정형 사유만 사용하며 고객이 쓴 자유 글 사유 원문을 넣지 않는다. 고객철회됨이나 취소거부됨으로 끝난 취소는 그 취소로 생긴 다시 보내 달라고 알리기(shipment_resume_notice)가 열려 있을 때만 다시 보내 달라는 문구를 상점명·주문번호·상품·판매 옵션·수량·공급처 품목명으로 만든다(T277-168). 그 할 일이 닫혔으면 409 INVALID_TRANSITION이다. 돌려보내기에는 전할 문구가 없어 409다. 수취인 이름·연락처·주소를 넣지 않는다. 공급처 연락처는 저장할 자리(supplier_contacts)가 있지만 암호화와 읽는 worker(T277-63)가 아직 없어 null과 이유를 반환한다. 위에 적은 때가 모두 아니면 409 INVALID_TRANSITION이다. 읽기만 하며 클레임 상태를 바꾸거나 전달 여부를 기록하거나 공유 시도를 만들지 않는다.
+      description: 서버가 판매자전달대기의 출고 중지 문구는 상점명·주문번호·상품·판매 옵션·수량·공급처 품목명, 판매자회수안내대기의 회수 문구는 상점명·주문번호·상품·판매 옵션·수량·공급처 품목명·사유·회수 송장으로 만든다. 세 문구의 이름과 문장은 함께 이 규칙을 따른다(R457~R460, 글의 원본은 COPY). ① 사업자명을 아직 넣지 않았으면 첫 문장 "{상점명}입니다."만 빼고 문구를 준다. ② {상품}과 {판매 옵션}은 판매자가 정한 지금 이름이고, 상품이 연결되지 않은 주문이면 판매처의 상품명만 쓰고 판매 옵션과 품목명은 적지 않는다. {n}개는 내 판매 옵션 수량(판매처 주문 수량 × 상품 연결의 수량 배수), 연결되지 않은 주문이면 판매처 주문 수량이다(R466). 배수는 그 발주를 받은 공급처의 줄에 남긴 것이라 발주 뒤에 바뀐 배수를 쓰지 않는다(§26 읽는 차례). 적어 둔 공급처 품목명이 있고 앞의 이름과 다르면 "주문 {주문번호}"가 든 첫 문장 바로 뒤에 "품목명은 {공급처 품목명}입니다."를 붙이고, 적어 두지 않았거나 같으면 붙이지 않는다. 품목명은 상품에 지금 정해진 공급처가 아니라 그 발주를 받은 공급처의 것이다. ③ 판매처 조회로 취소가 끝난 것이 확인됐을 때만 "{n}개에 취소 요청이 왔습니다" 대신 "{n}개는 취소됐습니다"로 쓴다. ④ 다시 보내 달라는 문구에도 {판매 옵션}을 적는다. ⑤ 판매 옵션이 상품명과 같은 말이면 적지 않는다. 판매자확인필요는 전하지 않은 채 기한이 지나 들어온 때(TRN-CAN-27)에만 판매자전달대기와 같은 출고 중지 문구로 답하고, 전한 뒤 기한이 지난 때(TRN-CAN-06), 기한이 지난 뒤 전달함을 누른 때(TRN-CAN-47), 직접 출고(TRN-CAN-28)는 409 INVALID_TRANSITION이다. 어느 쪽인지는 그 클레임이 판매자확인필요로 들어온 마지막 상태 전이 사건으로 가린다(T277-168). 사유는 허용된 정형 사유만 사용하며 고객이 쓴 자유 글 사유 원문을 넣지 않는다. 고객철회됨이나 취소거부됨으로 끝난 취소는 그 취소로 생긴 다시 보내 달라고 알리기(shipment_resume_notice)가 열려 있을 때만 다시 보내 달라는 문구를 상점명·주문번호·상품·판매 옵션·수량·공급처 품목명으로 만든다(T277-168). 그 할 일이 닫혔으면 409 INVALID_TRANSITION이다. 돌려보내기에는 전할 문구가 없어 409다. 수취인 이름·연락처·주소를 넣지 않는다. 공급처 연락처는 저장할 자리(supplier_contacts)가 있지만 암호화와 읽는 worker(T277-63)가 아직 없어 null과 이유를 반환한다. 위에 적은 때가 모두 아니면 409 INVALID_TRANSITION이다. 읽기만 하며 클레임 상태를 바꾸거나 전달 여부를 기록하거나 공유 시도를 만들지 않는다.
       tags: [owner]
       security: [{SellerSession: []}]
       x-fr-ids: [FR-005, FR-012]
@@ -32152,9 +32152,9 @@ components:
         optionQuantity:
           type: [integer, 'null']
           minimum: 1
-          x-db-source: order_items.quantity_unit이 listing이면 order_items.quantity × 배수(발주했으면 발주 줄에 남긴 배수, 아니면 주문의 mapping_rule_id), sale_option이면 order_items.quantity
+          x-db-source: order_items.quantity_unit이 listing이면 order_items.quantity × 배수(x-quantity-unit-contract.reading. 확정한 줄이면 그 줄의 mapping_multiplier, 확정 전이면 주문의 mapping_rule_id), sale_option이면 order_items.quantity
           x-db-status: 저장은 T277-321, 읽는 서버는 T277-297·T277-330
-          description: 내 판매 옵션 수량(R466, T277-322). 연결되지 않은 주문이면 판매처 주문 수량과 같다. null은 연결됐는데 배수를 읽지 못한 것이며 1을 곱한 수로 채우지 않는다. 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이다. 읽는 차례는 x-quantity-unit-contract.reading이다.
+          description: 내 판매 옵션 수량(R466, T277-322). 연결되지 않은 주문이면 판매처 주문 수량과 같다. null은 읽어야 할 배수를 읽지 못한 것이며 1을 곱한 수로 채우지 않는다. 발주서에 들었지만 확정 전인 주문은 모름이 아니다. 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이다. 읽는 차례와 어느 줄을 볼지는 x-quantity-unit-contract.reading이다.
         listingQuantity:
           type: [integer, 'null']
           minimum: 1
@@ -32417,9 +32417,9 @@ components:
         optionQuantity:
           type: [integer, 'null']
           minimum: 1
-          x-db-source: order_items.quantity_unit이 listing이면 po_lines.quantity × 그 발주 줄에 남긴 배수, sale_option이면 po_lines.quantity
+          x-db-source: order_items.quantity_unit이 listing이면 po_lines.quantity × 배수(x-quantity-unit-contract.reading.lineCases. 확정한 줄이면 그 줄의 mapping_multiplier, 확정 전이거나 제외된 줄이면 주문의 mapping_rule_id), sale_option이면 po_lines.quantity
           x-db-status: 저장은 T277-321, 읽는 서버는 T277-330
-          description: 이 발주 줄의 내 판매 옵션 수량(R466, T277-322). 발주한 뒤 배수나 연결을 바꿔도 그대로다. null은 줄에 남긴 배수를 읽지 못한 것이며 1을 곱한 수로 채우지 않는다. 화면은 "수량 확인 못 함"을 보인다(R478). 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이다.
+          description: 이 발주 줄의 내 판매 옵션 수량(R466, T277-322). 발주를 확정한 뒤 배수나 연결을 바꿔도 그대로다. 확정 전 줄과 확정할 때 제외된 줄은 주문의 연결로 읽는다(x-quantity-unit-contract.reading.lineCases). null은 확정한 줄에 남긴 배수가 없거나 주문의 연결에서 배수를 읽지 못한 것이며 1을 곱한 수로 채우지 않는다. 화면은 "수량 확인 못 함"을 보인다(R478). 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이다.
         included:
           type: boolean
           x-db-source: po_lines 존재 여부 vs po_exclusions
@@ -38750,7 +38750,7 @@ components:
         connectionIssue:
           type: string
           enum: [quantity_unknown]
-          description: '연결 필요의 까닭이 상품을 연결하지 않은 것이 아닐 때만 준다(R478, T277-322). quantity_unknown은 상품은 연결됐는데 연결한 수량을 확인하지 못한 주문이 기다리는 것이고, 화면은 "연결한 수량을 확인하지 못했어요. 연결을 해제하고 다시 연결해 주세요"를 보인다. 필드가 없으면 보통의 연결 필요이거나 옛 서버다. 줄에 재확인필요가 있으면 연결 확인이 먼저이고 이 필드를 주지 않는다.'
+          description: '연결 필요의 까닭이 상품을 연결하지 않은 것이 아닐 때만 준다(R478, T277-322). quantity_unknown은 상품은 연결됐는데 연결한 수량을 확인하지 못한 주문이 기다리는 것이고, 화면은 "연결한 수량을 확인하지 못했어요. 연결을 해제하고 다시 연결해 주세요"를 보인다. 필드가 없으면 보통의 연결 필요이거나 옛 서버다. 줄에 재확인필요가 있으면 연결 확인이 먼저이고 이 필드를 주지 않는다. 연결을 해제한 뒤에는 기다리던 주문의 판매 옵션도 비우므로 보통의 연결 필요이고 이 필드를 주지 않는다.'
         supplyLink:
           anyOf: [{$ref: '#/components/schemas/HomeTaskSupplyLink'}, {type: 'null'}]
           description: 거래처 상품 바뀜과 연결 끊김의 상품 연결. null은 모르는 것이고 화면은 그 연결을 고치는 버튼을 쓸 수 없다.
@@ -39811,7 +39811,7 @@ components:
         route: {type: string, enum: [trade_link, manual, unknown]}
         group: {type: string, enum: [overdue, today, automatic, sent_today, unknown_route]}
         orderCount: {type: integer, minimum: 1}
-        quantity: {type: [integer, 'null'], minimum: 1, description: 내 판매 옵션 수량의 합(R466). 더한 주문 가운데 하나라도 수량을 모르면 null이고 화면은 "수량 확인 못 함"을 보인다(R478). 원본 줄이 없거나 줄에 남긴 배수를 읽지 못한 것이며 전체 coverage는 partial이다. 배수를 저장하기 전(T277-321)에는 현재 po_lines.quantity 합이고 그때는 배수가 모두 1이라 같은 수다.}
+        quantity: {type: [integer, 'null'], minimum: 1, description: 내 판매 옵션 수량의 합(R466). 더한 주문 가운데 하나라도 수량을 모르면 null이고 화면은 "수량 확인 못 함"을 보인다(R478). 원본 줄이 없거나 수량을 모르는 줄이 든 것이며 전체 coverage는 partial이다. 확정 전 줄과 확정할 때 제외된 줄은 모름이 아니라 주문의 연결로 읽는다(x-quantity-unit-contract.reading.lineCases). 배수를 저장하기 전(T277-321)에는 현재 po_lines.quantity 합이고 그때는 배수가 모두 1이라 같은 수다.}
       description: 같은 발주서와 판매 옵션의 고유 상품주문을 한 줄로 합한다. 순서는 묶음, 예정 시각, 발주서 ID, 판매 옵션 ID 순이다. 공급처와 수량은 순서에 영향을 주지 않는다.
     ProductPage:
       type: object
@@ -42819,7 +42819,7 @@ x-mapping-line-contract:
     lastConfirmedValues: T277-272
     beforeReady: 다섯 operation을 켜지 않는다(404). 화면은 버튼을 그리지 않는다.
   server: T277-319
-  serverRules: {multiplier: order_mapping_rule_id, onMove: [sale_option_id, mapping_rule_id], onUnlink: 주문의 sale_option_id와 mapping_rule_id를 함께 비운다, missedOrders: DB가 찾아 주지 않는다}
+  serverRules: {multiplier: order_mapping_rule_id, onMove: [sale_option_id, mapping_rule_id], onUnlink: 주문의 sale_option_id와 mapping_rule_id를 함께 비운다. 옵션이 남은 채 기다리던 수량을 모르는 주문도 같다, missedOrders: DB가 찾아 주지 않는다}
   screen: {confirm: T277-292, connect: T277-292}
   enableOrder: [contract, storage, multiplied_quantities, server_read, web, server_writes]
   multipliedQuantities: {dispatchForm: T277-321, contract: T277-322, otherOperations: T277-330, reason: '그 전에 배수 2로 연결하면 화면은 2개인데 공급처에는 1개로 나간다'}
@@ -42832,7 +42832,7 @@ x-mapping-line-contract:
     confirmPreview: false
     reconnectAfterUnlink: {appliesTo: 그 줄에서 기다리던 주문 모두, orderFormLink: 살 때 저장한 배수가 아니라 새 배수를 따른다(R475), registration: T277-323}
     enteredDirectly: 직접 입력한 주문의 수량은 이미 내 판매 옵션 수량이라 곱하지 않는다(R468). 연결을 바꾸거나 해제해도 그대로 둔다(R478)
-    readFrom: 발주하지 않은 주문은 주문이 가리키는 적용(order_items.mapping_rule_id). 저장 행의 살아 있는 적용으로 읽지 않는다. 발주한 주문은 발주 줄에 남긴 배수다(x-quantity-unit-contract.reading)
+    readFrom: 발주하지 않은 주문은 주문이 가리키는 적용(order_items.mapping_rule_id). 저장 행의 살아 있는 적용으로 읽지 않는다. 발주를 확정한 주문은 발주 줄에 남긴 배수다(x-quantity-unit-contract.reading)
     otherQuantities: 발주, 송금, 재고의 수량에 곱하는 것은 다른 작업이다(발주 양식은 T277-321). 다른 operation의 수량은 x-quantity-unit-contract가 정한다(T277-322).
   legacy:
     updateMapping: {replacedBy: connectMappingLine, server: 열지 않는다, reason: 저장 행 하나만 바꾸고 바꾸기 전 확인과 이름 목록이 없다}
@@ -42863,7 +42863,10 @@ x-quantity-unit-contract:
     partner_multiplier: 거래처 배수(내 판매 옵션 1개가 거래처 상품 몇 개인지, BR-021)
   multiplierSources:
     reading: reading.rows를 위에서부터 읽는다
-    own_line: 그 발주 줄에 남긴 배수. 지금 연결로 읽지 않는다
+    batch_line: 그 발주서의 그 줄을 reading.lineCases로 읽은 뒤 reading.rows를 따른다
+    notice_line: reading.whichLine.notice로 고른 줄을 reading.lineCases로 읽은 뒤 reading.rows를 따른다
+    order_link: 확정 전에 만들므로 주문의 mapping_rule_id로 읽는다. 아직 줄에 남긴 배수가 없다
+    own_line: 확정한 줄에 남긴 배수. 보낸 주문에만 쓴다. 지금 연결로 읽지 않는다
     line_now: 반영하기 전이라 그 판매 줄의 지금 연결로 읽는다
     published: 게시할 때 고정한 수. 다시 곱하지 않는다
     applied: 이미 곱했거나 처음부터 내 판매 옵션 수량이다. 다시 곱하지 않는다
@@ -42873,8 +42876,8 @@ x-quantity-unit-contract:
   - {at: [OrderItem.optionQuantity], unit: sale_option, multiplier: reading, operations: [listOrders, getOrder, recordTracking, recordSupplierFact, replaceSupplier], shown: '주문 목록과 주문 상세의 "{내 판매 옵션 수량}개"'}
   - {at: [OrderItem.listingQuantity], unit: listing, multiplier: none, operations: [listOrders, getOrder, recordTracking, recordSupplierFact, replaceSupplier], shown: '주문 목록과 주문 상세의 "(판매처 주문 {n}개)"'}
   - {at: [BatchLine.quantity], unit: as_stored, multiplier: none, operations: [getDashboard, listBatches, getBatch, resolveBatchHandoffCancellation, markBatchDelivered], shown: optionQuantity가 없을 때만 보인다}
-  - {at: [BatchLine.optionQuantity], unit: sale_option, multiplier: own_line, operations: [getDashboard, listBatches, getBatch, resolveBatchHandoffCancellation, markBatchDelivered], shown: 발주 내역의 줄}
-  - {at: [HomeProductDispatchRow.quantity, 'HomeProductDispatches.items[].quantity'], unit: sale_option, multiplier: own_line, operations: [listHomeProductDispatches], shown: 홈의 발주 요약과 보낼 발주}
+  - {at: [BatchLine.optionQuantity], unit: sale_option, multiplier: batch_line, operations: [getDashboard, listBatches, getBatch, resolveBatchHandoffCancellation, markBatchDelivered], shown: 발주 내역의 줄}
+  - {at: [HomeProductDispatchRow.quantity, 'HomeProductDispatches.items[].quantity'], unit: sale_option, multiplier: batch_line, operations: [listHomeProductDispatches], shown: 홈의 발주 요약과 보낼 발주}
   - {at: [NormalizedOrder.quantity], unit: listing, multiplier: none, operations: [submitJobResult], shown: 없음. 판매처가 준 주문의 값이다}
   - {at: [PublicSubmissionLine.quantity], unit: listing, multiplier: none, operations: [submitPublicOrderForm], shown: 주문서 링크에서 고객이 고른 개수}
   - {at: [IntakeDraftLine.quantity], unit: by_intake, multiplier: none, operations: [listIntakes, createIntake, getIntake, updateIntake, confirmIntake, confirmIntakePayment, discardIntake], shown: '직접 입력이면 "수량 · {판매 옵션}"'}
@@ -42882,22 +42885,22 @@ x-quantity-unit-contract:
   - {at: [ImportRowValues.quantity], unit: by_intake, multiplier: none, operations: [createImport, getImport, correctImportRow], shown: 파일이나 판매자가 적은 수. 보낼 개수로 보이지 않는다}
   - {at: [ImportRow.optionQuantity, ImportRow.quantityChangedFrom], unit: sale_option, multiplier: line_now, operations: [createImport, getImport, correctImportRow], shown: 엑셀 줄 확인의 보낼 개수와 바뀌기 전 개수}
   - {at: [ImportRow.listingQuantity], unit: listing, multiplier: none, operations: [createImport, getImport, correctImportRow], shown: '엑셀 줄 확인의 "(판매처 주문 {n}개)"'}
-  - {at: [AIResult.output.quantity, AITask.proposal.quantity], unit: sale_option, multiplier: applied, operations: [submitAIResult, listAIProposals], shown: 대화를 붙여넣은 직접 입력의 제안. 배수가 2 이상인 줄에서는 채우지 않는다}
+  - {at: [AIResult.output.quantity, AITask.proposal.quantity], unit: sale_option, multiplier: applied, operations: [submitAIResult, listAIProposals, acceptAIProposal, rejectAIProposal, listAITasks, claimAITask, reportAIFailure], shown: 대화를 붙여넣은 직접 입력의 제안. 배수가 2 이상인 줄에서는 채우지 않는다}
   - {at: [TradeOrderLine.quantity, TradeOrderDetailLine.quantity], unit: partner_option, multiplier: published, operations: [listTradeOrders, getTradeOrder], shown: 거래처가 받은 주문의 수량}
   - {at: [PortalLine.quantity, PortalReturn.quantity], unit: sale_option, multiplier: own_line, operations: [], shown: 없음. 버린 포털의 스키마이고 닿는 operation이 없다}
   - {at: [InventoryActivation.quantity, InventoryAdjustmentInput.delta, InventoryAdjustmentInput.target, InventoryReceiptInput.quantity], unit: sale_option, multiplier: applied, operations: [activateOptionInventory, adjustOptionInventory, recordInventoryReceipt], shown: 재고의 입력}
   - {at: [InventoryLedgerEntry.quantity, InventoryLedgerEntry.balanceAfter], unit: sale_option, multiplier: applied, operations: [listOptionInventoryLedger], shown: 재고 기록. 주문 때문에 빼고 되돌린 수는 곱한 수다}
   - {at: [InventoryReturnInput.goodQuantity], unit: sale_option, multiplier: applied, operations: [confirmInventoryReturnRestoration], shown: '반품에서 되돌릴 양품. 재고를 가진 쪽의 판매 옵션으로 센다'}
-  - {at: [OptionInventory.quantity, OptionInventory.previousQuantity, OptionInventory.safetyStock, OptionInventory.targetStock, InventorySettings.safetyStock, InventorySettings.targetStock, InventoryValidationProblem.maxReducibleQuantity, InventoryValidationProblem.receivedQuantity, InventoryValidationProblem.requestedSafetyStock], unit: sale_option, multiplier: applied, operations: [updateInventorySettings], shown: 재고와 안전재고와 목표 재고}
-  - {at: [InventoryRecommendation.currentStock, InventoryRecommendation.effectiveTarget, InventoryRecommendation.pendingInbound, InventoryRecommendation.quantity, InventoryRecommendation.safetyStock, InventoryRecommendation.targetStock, HomeTask.recommendedOrderQuantity, HomeTaskBadge.recommendedOrderQuantity], unit: sale_option, multiplier: applied, operations: [getOptionInventory, listHomeTasks], shown: 추천 발주 수량과 그 근거}
+  - {at: [OptionInventory.quantity, OptionInventory.previousQuantity, OptionInventory.safetyStock, OptionInventory.targetStock, InventorySettings.safetyStock, InventorySettings.targetStock, InventoryValidationProblem.maxReducibleQuantity, InventoryValidationProblem.receivedQuantity, InventoryValidationProblem.requestedSafetyStock], unit: sale_option, multiplier: applied, operations: [updateInventorySettings, confirmTradeOrderNotShipped, getOptionInventory, activateOptionInventory, deactivateOptionInventory, recordInventoryReceipt, adjustOptionInventory, confirmInventoryReturnRestoration, createInventoryReplenishment, updateInventoryReplenishment, closeInventoryReplenishment, confirmInventoryOrderNotShipped], shown: 재고와 안전재고와 목표 재고}
+  - {at: [InventoryRecommendation.currentStock, InventoryRecommendation.effectiveTarget, InventoryRecommendation.pendingInbound, InventoryRecommendation.quantity, InventoryRecommendation.safetyStock, InventoryRecommendation.targetStock, HomeTask.recommendedOrderQuantity, HomeTaskBadge.recommendedOrderQuantity], unit: sale_option, multiplier: applied, operations: [getOptionInventory, listHomeTasks, confirmTradeOrderNotShipped, updateInventorySettings, activateOptionInventory, deactivateOptionInventory, recordInventoryReceipt, adjustOptionInventory, confirmInventoryReturnRestoration, createInventoryReplenishment, updateInventoryReplenishment, closeInventoryReplenishment, confirmInventoryOrderNotShipped], shown: 추천 발주 수량과 그 근거}
   - {at: [InventoryReplenishment.quantity, InventoryReplenishment.receivedQuantity, InventoryReplenishmentCreate.quantity, InventoryReplenishmentPage.pendingInbound, InventoryReplenishmentUpdate.quantity], unit: sale_option, multiplier: applied, operations: [listInventoryReplenishments, createInventoryReplenishment, updateInventoryReplenishment], shown: 재고 발주와 들어올 수량}
-  - {at: ['SalesOption.components[].quantity', 'createSalesOption 요청.components[].quantity'], unit: sku, multiplier: none, operations: [listProductOptions, getSalesOption, createSalesOption], shown: 판매 옵션의 구성}
-  - {at: [Listing.quantityMultiplier, MappingLineConnection.quantityMultiplier, MappingLineTarget.quantityMultiplier, MappingLineConfirm.quantityMultiplier, MappingLineConfirm.shownConnection.quantityMultiplier, 'updateMapping 요청.quantityMultiplier', 'savePreparationRows 요청.rows[].quantityMultiplier'], unit: multiplier, multiplier: none, operations: [listListings, getMappingLine, connectMappingLine, confirmMappingLine, updateMapping, savePreparationRows], shown: 상품 연결의 수량 배수}
-  - {at: [SupplyProductLink.quantityMultiplier, SupplyProductLink.buyerQuantityMultiplier, SupplyProductProposal.quantityMultiplier, SupplyProductApproval.quantityMultiplier, TradeSupplyMultiplierUpdate.quantityMultiplier, TradeSupplyReconfirmation.quantityMultiplier, HomeTaskSupplyLink.quantityMultiplier], unit: partner_multiplier, multiplier: none, operations: [listTradeSupplyProducts, proposeTradeSupplyProduct, approveTradeSupplyProduct, updateTradeSupplyMultiplier, reconfirmTradeSupplyProduct, listHomeTasks], shown: 거래처 상품의 수량 배수}
+  - {at: ['SalesOption.components[].quantity', 'createSalesOption 요청.components[].quantity'], unit: sku, multiplier: none, operations: [listProductOptions, getSalesOption, createSalesOption, updateSupplyCost, updateOptionFulfillment], shown: 판매 옵션의 구성}
+  - {at: [Listing.quantityMultiplier, MappingLineConnection.quantityMultiplier, MappingLineTarget.quantityMultiplier, MappingLineConfirm.quantityMultiplier, MappingLineConfirm.shownConnection.quantityMultiplier, 'updateMapping 요청.quantityMultiplier', 'savePreparationRows 요청.rows[].quantityMultiplier'], unit: multiplier, multiplier: none, operations: [listListings, getMappingLine, connectMappingLine, confirmMappingLine, updateMapping, savePreparationRows, createListing, unlinkMapping, previewMappingLineChange, unlinkMappingLine, rejectMappingSuggestion], shown: 상품 연결의 수량 배수}
+  - {at: [SupplyProductLink.quantityMultiplier, SupplyProductLink.buyerQuantityMultiplier, SupplyProductProposal.quantityMultiplier, SupplyProductApproval.quantityMultiplier, TradeSupplyMultiplierUpdate.quantityMultiplier, TradeSupplyReconfirmation.quantityMultiplier, HomeTaskSupplyLink.quantityMultiplier], unit: partner_multiplier, multiplier: none, operations: [listTradeSupplyProducts, proposeTradeSupplyProduct, approveTradeSupplyProduct, updateTradeSupplyMultiplier, reconfirmTradeSupplyProduct, listHomeTasks, unlinkTradeSupplyProduct, declineTradeSupplyProduct, withdrawTradeSupplyProduct, proposeTradeSupplyPrice, approveTradeSupplyPrice, declineTradeSupplyPrice], shown: 거래처 상품의 수량 배수}
   derived:
-  - {what: 발주 양식의 주문 수량, at: order_quantity, value: 내 판매 옵션 수량, multiplier: own_line, card: T277-321}
-  - {what: 발주 양식의 낱개 수량, at: unit_quantity, value: 내 판매 옵션 수량 × 구성 수량, multiplier: own_line, card: T277-321}
-  - {what: 직접 전할 문구의 개수, at: ClaimManualMessage.message, value: 내 판매 옵션 수량, multiplier: reading, card: T277-330}
+  - {what: 발주 양식의 주문 수량, at: order_quantity, value: 내 판매 옵션 수량, multiplier: order_link, card: T277-321}
+  - {what: 발주 양식의 낱개 수량, at: unit_quantity, value: 내 판매 옵션 수량 × 구성 수량, multiplier: order_link, card: T277-321}
+  - {what: 직접 전할 문구의 개수, at: ClaimManualMessage.message, value: 내 판매 옵션 수량, multiplier: notice_line, card: T277-330}
   - {what: 송금할 금액, at: PayoutSummary, value: 공급가 × 내 판매 옵션 수량. 거래 연결로 보낸 주문은 합의한 공급가 × 거래처 상품의 수량, multiplier: own_line, card: T277-115}
   - {what: 판매 현황의 공급가, at: Revenue.supplyCostAmount, value: 공급가 × 내 판매 옵션 수량, multiplier: reading, card: T277-330}
   - {what: 주문 때문에 빼고 되돌리는 재고, at: InventoryLedgerEntry.quantity, value: 내 판매 옵션 수량, multiplier: own_line, card: T277-126}
@@ -42911,12 +42914,12 @@ x-quantity-unit-contract:
   - {from: conversation_paste, label: 대화 붙여넣기, unit: sale_option}
   - {from: excel_by_listing_name, label: '엑셀: 판매처 상품 이름으로 들어와 상품 연결을 거친 줄', unit: listing}
   - {from: excel_own_product, label: '엑셀: 내 상품을 바로 고른 줄', unit: sale_option}
-  intakeStored: {column: order_items.quantity_unit, storage: T277-321, decidedBy: T277-323, decidedAt: 등록할 때 한 번 정하고 바꾸지 않는다, neverFrom: [mapping_rule_id, sales_channel], excelCorrection: correctImportRow에 salesOptionId를 보내면 내 상품을 바로 고른 줄이다. 보내지 않으면 그대로다}
+  intakeStored: {column: order_items.quantity_unit, storage: T277-321, decidedBy: T277-323, decidedAt: 등록할 때 한 번 정하고 바꾸지 않는다, neverFrom: [mapping_rule_id, sales_channel], excelCorrection: {pickedWhen: salesOptionId가 있고 지금 값과 다름, otherwise: 단위는 그대로다. 받은 값을 다시 보낸 것은 고른 것이 아니다, withQuantity: 'quantity도 지금 값과 다르면 판매자가 적은 수가 보낼 개수다. 곱하지 않고 quantityChangedFrom을 주지 않는다'}}
   reading:
     rule: 위에서부터 처음 맞는 줄을 따른다. when에 적지 않은 값은 보지 않는다.
     inputs:
       unit: order_items.quantity_unit
-      line: {none: 지금 이행의 발주 줄이 없음, known: 발주 줄에 남긴 배수가 있음, unread: 발주 줄은 있는데 남긴 배수를 읽지 못함}
+      line: {none: lineCases의 from이 order, known: lineCases의 from이 line, unread: lineCases의 from이 unknown}
       linked: 주문에 내 판매 옵션이 있음
       order: {known: 주문의 mapping_rule_id가 가리키는 배수, unread: 그 배수를 읽지 못함}
     rows:
@@ -42927,8 +42930,56 @@ x-quantity-unit-contract:
     - {when: {order: known}, times: order, listingQuantity: quantity}
     - {when: {}, times: null, listingQuantity: quantity}
     unknown: optionQuantity가 null이다. 1로 보지 않는다
-    batchLine: 그 발주서의 줄만 본다. 줄이 없는 제외된 주문은 발주하지 않은 주문처럼 읽는다
-    notRetroactive: 발주한 뒤 배수나 연결을 바꿔도 발주한 주문의 수는 그대로다
+    whichLine:
+      run: 살아 있는 이행(fulfillment_runs.ended_at이 NULL). 없으면 마지막에 끝난 이행이다. order와 notice가 함께 쓴다
+      order:
+      - {when: {openLine: true}, pick: open}
+      - {when: {beforeDispatch: true}, pick: none}
+      - {when: {sentLine: true}, pick: last_sent}
+      - {when: {}, pick: none}
+      notice:
+      - {when: {sentLineOfAnyRun: true}, pick: last_sent_of_any_run}
+      - {when: {}, pick: same_as_order}
+      batch: 그 발주서의 그 줄 하나. HomeProductDispatchRow는 상품주문마다 끝나지 않은 줄, 없으면 가장 늦게 만든 줄이다. 줄이 없는 제외된 주문은 발주 줄이 없는 주문처럼 읽는다
+      columns:
+        openLine: 그 이행의 po_lines 가운데 ended_at이 NULL. 많아야 하나다
+        beforeDispatch: fulfillment_runs.state가 신규, 매칭필요, 발주대기, 발주보류
+        sentLine: '그 이행의 po_lines 가운데 확정할 때 제외되지 않았고, 그 발주서가 전달됨(자체 출고는 확인완료)이 된 사건 때 끝나지 않았던 줄. 여럿이면 created_at, id가 가장 뒤인 줄이다'
+        sentLineOfAnyRun: sentLine과 같고 이행을 가리지 않는다. 문구에 품목명을 적는 공급처의 줄과 같다
+      neverFrom: [po_assignments, po_lines.created_at만으로 고른 마지막 줄]
+    lineCases:
+    - {when: {line: none}, name: 발주 줄이 없음, from: order}
+    - {when: {saved: true}, name: 줄에 배수가 남아 있음, from: line}
+    - {when: {frozen: false}, name: 발주서를 확정하지 않음, from: order}
+    - {when: {excluded: true}, name: 확정할 때 제외됨, from: order}
+    - {when: {endedBeforeFreeze: true}, name: 확정하기 전에 끝남, from: order}
+    - {when: {}, name: 확정했고 제외되지 않았는데 남긴 배수가 없음, from: unknown}
+    lineColumns:
+      saved: po_lines.mapping_multiplier가 NULL이 아님
+      frozen: purchase_orders.frozen_at이 NULL이 아님
+      excluded: 양식 고정본이 있으면 batch_template_line_snapshots에 없는 줄, 없으면 line_id가 그 줄인 po_exclusions(override_by가 NULL이거나 까닭이 양식 필수 칸 비어 있음). so_line_left_out과 같은 조건이다
+      endedBeforeFreeze: po_lines.ended_at <= purchase_orders.frozen_at
+    situations:
+    - {name: 발주 줄이 없음, reader: order, state: 발주대기, lines: [], from: order}
+    - {name: 확정 전 발주서에 든 줄, reader: order, state: 발주대기, lines: [{open: true}], from: order}
+    - {name: 확정할 때 제외된 줄, reader: order, state: 발주대기, lines: [{open: true, frozen: true, excluded: true}], from: order}
+    - {name: '확정한 줄(보내는 중, 전달 실패, 보냄)', reader: order, state: 발주전송됨, lines: [{open: true, frozen: true, sent: true, read: true}], from: line}
+    - {name: 끝난 줄과 확정 전의 열린 줄이 함께 있음, reader: order, state: 발주대기, lines: [{frozen: true}, {open: true}], from: order}
+    - {name: 끝난 줄과 확정한 열린 줄이 함께 있음, reader: order, state: 발주전송됨, lines: [{frozen: true, sent: true}, {open: true, frozen: true, sent: true, read: true}], from: line}
+    - {name: '끝난 줄만 있고 아직 보낼 주문(전달 실패 뒤 연결을 바꿈, 품절 뒤 대체 공급처)', reader: order, state: 발주대기, lines: [{frozen: true, sent: true}, {frozen: true}], from: order}
+    - {name: '끝난 줄만 있고 이미 보낸 주문(보낸 뒤 취소)', reader: order, state: 이행중단, lines: [{frozen: true, sent: true, read: true}], from: line}
+    - {name: 보내지 않고 끝난 주문, reader: order, state: 이행중단, lines: [{frozen: true}], from: order}
+    - {name: 교환 재발송을 아직 확정하지 않음, reader: order, state: 발주대기, lines: [{frozen: true, sent: true, otherRun: true}, {open: true}], from: order}
+    - {name: 교환 재발송을 확정함, reader: order, state: 발주전송됨, lines: [{frozen: true, sent: true, otherRun: true}, {open: true, frozen: true, sent: true, read: true}], from: line}
+    - {name: 발주 내역에서 확정 전 발주서의 줄, reader: batch, lines: [{open: true, read: true}], from: order}
+    - {name: 발주 내역에서 제외된 줄, reader: batch, lines: [{frozen: true, excluded: true, read: true}], from: order}
+    - {name: 발주 내역에서 확정하기 전에 끝난 줄, reader: batch, lines: [{frozen: true, endedBeforeFreeze: true, read: true}], from: order}
+    - {name: 발주 내역에서 확정한 줄. 끝났어도 같음, reader: batch, lines: [{frozen: true, sent: true, read: true}], from: line}
+    - {name: 전할 문구에서 공급처가 받은 줄. 그 뒤 새 줄이 생겼어도 같음, reader: notice, state: 발주대기, lines: [{frozen: true, sent: true, read: true}, {open: true}], from: line}
+    - {name: 전할 문구인데 받은 줄이 없고 확정한 줄이 열려 있음(전달 실패), reader: notice, state: 발주대기, lines: [{open: true, frozen: true, read: true}], from: line}
+    mixedBatch: 한 발주서에 여러 경우가 섞이면 줄마다 따로 읽고 더한다. 모름은 모르는 줄에만 생기고 다른 줄을 모름으로 만들지 않는다. 더한 수만 모름이 된다
+    exchangeReplacement: 교환 재발송은 원 주문과 같은 연결의 배수를 따르고, 확정하면 새 줄에 남긴 배수다
+    notRetroactive: 발주를 확정한 뒤 배수나 연결을 바꿔도 그 줄의 수는 그대로다. 그 줄이 끝나고 다시 보낼 주문이 되면 새 연결을 따른다
     relinked: 주문서 링크로 산 주문은 살 때의 연결을 따르고, 해제한 뒤 다시 연결하면 새 배수를 따른다(R475)
   screen:
     same: '{optionQuantity}개'
@@ -42947,17 +42998,19 @@ x-quantity-unit-contract:
   - {name: 배수 2인 줄에서 직접 입력한 2개, input: {unit: sale_option, quantity: 2, line: none, linked: true, order: 2}, optionQuantity: 2, listingQuantity: null, text: 2개}
   - {name: 직접 입력한 2개를 발주한 뒤, input: {unit: sale_option, quantity: 2, line: 2, linked: true, order: 2}, optionQuantity: 2, listingQuantity: null, text: 2개}
   - {name: 배수 2로 발주한 뒤 연결을 배수 3으로 바꿈, input: {unit: listing, quantity: 1, line: 2, linked: true, order: 3}, optionQuantity: 2, listingQuantity: 1, text: 2개(판매처 주문 1개)}
+  - {name: 배수 2인 주문이 확정 전 발주서에 들어 있음, input: {unit: listing, quantity: 1, line: none, linked: true, order: 2}, optionQuantity: 2, listingQuantity: 1, text: 2개(판매처 주문 1개)}
   - {name: 연결됐는데 배수를 읽지 못함, input: {unit: listing, quantity: 1, line: none, linked: true, order: unread}, optionQuantity: null, listingQuantity: 1, text: 수량 확인 못 함(판매처 주문 1개)}
-  - {name: 발주했는데 줄에 남긴 배수를 읽지 못함, input: {unit: listing, quantity: 1, line: unread, linked: true, order: 2}, optionQuantity: null, listingQuantity: 1, text: 수량 확인 못 함(판매처 주문 1개)}
+  - {name: 발주를 확정했는데 줄에 남긴 배수가 없음, input: {unit: listing, quantity: 1, line: unread, linked: true, order: 2}, optionQuantity: null, listingQuantity: 1, text: 수량 확인 못 함(판매처 주문 1개)}
   ownProductPicked: x-mapping-line-contract.impact.ownProductPicked
   unknown:
     decision: R478
-    when: 단위가 listing이고 주문에 내 판매 옵션이 있는데 배수를 읽지 못함
+    when: 단위가 listing이고 주문에 내 판매 옵션이 있는데 reading이 고른 곳에서 배수를 읽지 못함. 확정 전 발주서에 들어 있다는 것만으로는 모름이 아니다
     beforeSent: {state: 매칭필요, scope: this_order_only, othersInBatch: sent, excludedReason: quantity_unknown, exclusionReason: QUANTITY_UNKNOWN, label: 수량을 확인하지 못해 보내지 않음, badgeKind: connection_required, taskField: HomeTaskDetail.connectionIssue, guide: 연결한 수량을 확인하지 못했어요. 연결을 해제하고 다시 연결해 주세요}
     afterSent: {state: unchanged, excludedReason: null, task: null, text: true}
     recheckLineFirst: 줄에 재확인필요가 있으면 까닭은 mapping_required, 할 일은 연결 확인이다. 연결이 맞다고 확인하면 지금 연결의 배수를 따른다
     beforeMissingSku: 상품 코드도 비었으면 수량이 먼저다
     fixedBy: [unlinkMappingLine, connectMappingLine]
+    afterUnlink: {clears: [order_items.sale_option_id, order_items.mapping_rule_id], appliesTo: 그 줄에서 기다리던 수량을 모르는 주문, countedIn: [], connectionIssue: absent, optionQuantity: listing_quantity}
     oldWeb: {HomeExcludedReason: 지금 웹은 읽지 않는다, BatchLine.exclusionReason: 지금 웹은 읽지 않는다, HomeTaskDetail.connectionIssue: 모르는 칸이라 버리고 상품이 연결되지 않았다는 안내를 보인다. 연결을 해제하라는 말이 없어 판매자가 풀지 못한다}
     enableOrder: [storage, web, server]
     storage: T277-336
@@ -42976,6 +43029,8 @@ x-quantity-unit-contract:
     - {name: 연결되지 않은 줄을 배수 2로 연결함, before: {unit: listing, quantity: 1, linked: false, multiplier: null}, now: {unit: listing, quantity: 1, linked: true, multiplier: 2}, by: line_connected, optionQuantity: 2, listingQuantity: 1, changedFrom: 1}
     - {name: 배수 1로 연결함, before: {unit: listing, quantity: 3, linked: false, multiplier: null}, now: {unit: listing, quantity: 3, linked: true, multiplier: 1}, by: line_connected, optionQuantity: 3, listingQuantity: 3, changedFrom: null}
     - {name: 수량 칸을 직접 고침, before: {unit: listing, quantity: 1, linked: true, multiplier: 2}, now: {unit: listing, quantity: 2, linked: true, multiplier: 2}, by: quantity_cell_edited, optionQuantity: 4, listingQuantity: 2, changedFrom: null}
+    - {name: 연락처만 고치며 받은 값을 다시 보냄, before: {unit: listing, quantity: 1, linked: true, multiplier: 2}, now: {unit: listing, quantity: 1, linked: true, multiplier: 2}, by: null, optionQuantity: 2, listingQuantity: 1, changedFrom: null}
+    - {name: 내 상품을 바로 고르며 수량도 3으로 고침, before: {unit: listing, quantity: 1, linked: true, multiplier: 2}, now: {unit: sale_option, quantity: 3, linked: true, multiplier: 2}, by: quantity_cell_edited, optionQuantity: 3, listingQuantity: null, changedFrom: null}
     - {name: 배수를 읽지 못한 줄, before: null, now: {unit: listing, quantity: 1, linked: true, multiplier: null}, by: null, optionQuantity: null, listingQuantity: 1, changedFrom: null}
     - {name: 배수를 읽지 못한 줄에서 내 상품을 바로 고름, before: {unit: listing, quantity: 1, linked: true, multiplier: null}, now: {unit: sale_option, quantity: 1, linked: true, multiplier: null}, by: own_product_picked, optionQuantity: 1, listingQuantity: null, changedFrom: null}
   revenue: {unknownMultiplier: missingCostSaleCount, difference: 공급가를 계산한 판매끼리만 낸다, label: '공급가를 모르는 판매 {n}건 제외', labelSource: 'COPY "공급가를 모르는 판매"(기획 PR #357)'}
@@ -43006,6 +43061,7 @@ x-quantity-unit-contract:
   - {step: storage, cards: [T277-321]}
   - {step: server_read, cards: [T277-330, T277-297]}
   - {step: web, cards: [T277-329, T277-299, T277-300]}
+  - {step: unknown_quantity, cards: [T277-336, T277-338, T277-339], reason: 먼저 주문을 등록하거나 연결을 쓰면 배수를 읽지 못하는 주문 하나 때문에 DB가 그 발주 전체를 거부한다}
   - {step: server_writes, cards: [T277-319, T277-323]}
   - {step: order_add, cards: [T277-331]}
 
@@ -43531,7 +43587,7 @@ x-home-v2-contract:
   - {kind: supplier_no_response, order: 13, label: 공급처 응답 없음}
   deadlineLabels: {shipping: 발송 마감, dispatch_schedule: 발주 시각, exchange_claim: 교환 처리 기한}
   rowsWithoutBadge: {pending_dispatch: kind=dispatch, dispatch_after_due: kind=supplier, dispatch_time_missing: kind=supplier}
-  waitingOrders: {decision: R376, excludes: [open_cancel, return_original, exchange_original, ship_check_unanswered, own_product_picked], includes: [exchange_replacement], zeroKeepsRow: true}
+  waitingOrders: {decision: R376, excludes: [open_cancel, return_original, exchange_original, ship_check_unanswered, own_product_picked], includes: [exchange_replacement], onlyFor: {own_product_picked: {badgeKinds: [connection_required, connection_check], otherwise: counted}}, zeroKeepsRow: true}
   excludedOrders:
     decision: [R381, R391]
     source: {pr: 284, commit: 690c3ef, sections: [SERVICE_SPEC "빠진 주문에 세는 것", SCN-EXC-11, TRN-PO-35, COPY "빠진 까닭"]}

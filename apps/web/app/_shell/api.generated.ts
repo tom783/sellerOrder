@@ -747,7 +747,7 @@ export interface components {
             optionName: string;
             /** @description 저장한 수 그대로다. 판매처 주문 수량인지 내 판매 옵션 수량인지 이 칸만으로는 모른다(T277-322). 화면은 optionQuantity를 쓰고, 그 칸이 없을 때만 이 값을 보인다. */
             quantity: number;
-            /** @description 이 발주 줄의 내 판매 옵션 수량(R466, T277-322). 발주한 뒤 배수나 연결을 바꿔도 그대로다. null은 줄에 남긴 배수를 읽지 못한 것이며 1을 곱한 수로 채우지 않는다. 화면은 "수량 확인 못 함"을 보인다(R478). 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이다. */
+            /** @description 이 발주 줄의 내 판매 옵션 수량(R466, T277-322). 발주를 확정한 뒤 배수나 연결을 바꿔도 그대로다. 확정 전 줄과 확정할 때 제외된 줄은 주문의 연결로 읽는다(x-quantity-unit-contract.reading.lineCases). null은 확정한 줄에 남긴 배수가 없거나 주문의 연결에서 배수를 읽지 못한 것이며 1을 곱한 수로 채우지 않는다. 화면은 "수량 확인 못 함"을 보인다(R478). 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이다. */
             optionQuantity?: number | null;
             included: boolean;
             /** @description 공개 제외 사유의 닫힌 enum. DB reason 원문·화면 문구와 구별한다. 양식 필수 누락은 TEMPLATE_REQUIRED_EMPTY와 templateMissingColumns로 투영하며 표시 문장은 목록의 header/binding에서 조립한다. SHIP_CHECK_REQUIRED는 이미 보냈는지 확인해야 하는 주문, RECIPIENT_UNAVAILABLE은 받는 사람 정보를 가져오지 못했거나 가져오는 중인 주문이다(T277-276). 홈의 빠진 까닭 ship_check, recipient_unavailable과 같은 사실이다. QUANTITY_UNKNOWN은 상품은 연결됐는데 연결한 수량을 확인하지 못한 주문이고 홈의 quantity_unknown과 같은 사실이다(R478). 새 값/알 수 없는 사유를 안전하게 처리하는 소비자 전환 검증 전 새 값 실제 발행 금지. */
@@ -854,7 +854,7 @@ export interface components {
             claimIds: string[];
             /** @description 저장한 수 그대로다. 판매처 주문 수량인지 내 판매 옵션 수량인지 이 칸만으로는 모른다(T277-322). 화면은 optionQuantity와 listingQuantity를 쓰고, 두 칸이 모두 없을 때만 이 값을 보인다. */
             quantity: number;
-            /** @description 내 판매 옵션 수량(R466, T277-322). 연결되지 않은 주문이면 판매처 주문 수량과 같다. null은 연결됐는데 배수를 읽지 못한 것이며 1을 곱한 수로 채우지 않는다. 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이다. 읽는 차례는 x-quantity-unit-contract.reading이다. */
+            /** @description 내 판매 옵션 수량(R466, T277-322). 연결되지 않은 주문이면 판매처 주문 수량과 같다. null은 읽어야 할 배수를 읽지 못한 것이며 1을 곱한 수로 채우지 않는다. 발주서에 들었지만 확정 전인 주문은 모름이 아니다. 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이다. 읽는 차례와 어느 줄을 볼지는 x-quantity-unit-contract.reading이다. */
             optionQuantity?: number | null;
             /** @description 판매처 주문 수량(T277-322). null은 직접 입력처럼 내 판매 옵션으로 적은 주문이라 판매처 주문 수량이 없는 것이고 모름이 아니다. optionQuantity와 다르면 화면은 "{optionQuantity}개(판매처 주문 {listingQuantity}개)"를, 같거나 null이면 "{optionQuantity}개"를 보인다. optionQuantity가 null이면 "수량 확인 못 함(판매처 주문 {listingQuantity}개)"다(R478). 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이다. */
             listingQuantity?: number | null;
@@ -1609,7 +1609,7 @@ export interface components {
             /** @description 연결 확인의 까닭과 바뀐 것. null은 모르는 것이다. */
             connectionCheck?: components["schemas"]["HomeTaskConnectionCheck"] | null;
             /**
-             * @description 연결 필요의 까닭이 상품을 연결하지 않은 것이 아닐 때만 준다(R478, T277-322). quantity_unknown은 상품은 연결됐는데 연결한 수량을 확인하지 못한 주문이 기다리는 것이고, 화면은 "연결한 수량을 확인하지 못했어요. 연결을 해제하고 다시 연결해 주세요"를 보인다. 필드가 없으면 보통의 연결 필요이거나 옛 서버다. 줄에 재확인필요가 있으면 연결 확인이 먼저이고 이 필드를 주지 않는다.
+             * @description 연결 필요의 까닭이 상품을 연결하지 않은 것이 아닐 때만 준다(R478, T277-322). quantity_unknown은 상품은 연결됐는데 연결한 수량을 확인하지 못한 주문이 기다리는 것이고, 화면은 "연결한 수량을 확인하지 못했어요. 연결을 해제하고 다시 연결해 주세요"를 보인다. 필드가 없으면 보통의 연결 필요이거나 옛 서버다. 줄에 재확인필요가 있으면 연결 확인이 먼저이고 이 필드를 주지 않는다. 연결을 해제한 뒤에는 기다리던 주문의 판매 옵션도 비우므로 보통의 연결 필요이고 이 필드를 주지 않는다.
              * @enum {string}
              */
             connectionIssue?: "quantity_unknown";
@@ -2025,7 +2025,7 @@ export interface components {
             /** @enum {string} */
             group: "overdue" | "today" | "automatic" | "sent_today" | "unknown_route";
             orderCount: number;
-            /** @description 내 판매 옵션 수량의 합(R466). 더한 주문 가운데 하나라도 수량을 모르면 null이고 화면은 "수량 확인 못 함"을 보인다(R478). 원본 줄이 없거나 줄에 남긴 배수를 읽지 못한 것이며 전체 coverage는 partial이다. 배수를 저장하기 전(T277-321)에는 현재 po_lines.quantity 합이고 그때는 배수가 모두 1이라 같은 수다. */
+            /** @description 내 판매 옵션 수량의 합(R466). 더한 주문 가운데 하나라도 수량을 모르면 null이고 화면은 "수량 확인 못 함"을 보인다(R478). 원본 줄이 없거나 수량을 모르는 줄이 든 것이며 전체 coverage는 partial이다. 확정 전 줄과 확정할 때 제외된 줄은 모름이 아니라 주문의 연결로 읽는다(x-quantity-unit-contract.reading.lineCases). 배수를 저장하기 전(T277-321)에는 현재 po_lines.quantity 합이고 그때는 배수가 모두 1이라 같은 수다. */
             quantity: number | null;
         };
         /** @description 페이지 절단 전 동일 상품 집합에서 상품별 Revenue를 계산하고 totals를 집계한다. totals는 현재 페이지 합이 아니며 모든 페이지에서 같다. 처음 표시한 기간의 행·합계와 asOf를 salesSnapshot에 고정하며 후속 페이지도 유지한다. 행/합계 period=페이지 period, Revenue.asOf는 최초 집계 경계이며 homeSnapshot의 현재 표시 매출·수집 시각과 구별한다. 최초 asOf+900초 비연장과 만료 기록 expires_at+24시간의410/그 뒤400 및 같은 필터 첫 페이지 재조회는 ProductSalesSnapshot 설명을 따른다. 금액은 확인된 부분 합·null·0을 보존하며 unknownAmountCount/missingCostSaleCount·coverage/stale를 함께 읽는다. 공급가 차감은 전체 salesAmount에서 일부 비용을 빼지 않고 유효 수치 공급가와 판매 금액이 확인된 같은 판매 부분집합의 차액이다. 미연결 판매/목록 밖 상품을 임의 귀속하지 않아 Dashboard.revenue 전체 총계와 다를 수 있다. q/선택 상품/homeFilter/가운데 페이지는 이 전체 범위를 바꾸지 않는다. */
