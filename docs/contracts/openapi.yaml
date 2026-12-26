@@ -43473,7 +43473,7 @@ x-claim-followup-contract:
       unlinked: {none: absent, stopped: absent, shipped: absent, unknown: absent}
       rule: linked는 relation이 unlinked_claim이 아닌 것이고 unknown은 replacement=null이다. required는 필드가 꼭 있고 공급처를 모르면 null이다. absent는 null도 주지 않는다
       unlinkedMeans: 발주한 적이 없어 물어볼 공급처를 모르는 주문. 발주한 뒤 상품 연결을 해제한 주문은 주문의 판매 옵션이 남아 relation=product이고 linked다
-      selfShip: {replacement: null, until: 직접 출고를 가르는 값이 생길 때까지, serverNow: shipped와 supplier=null로 낸다. 스키마는 이 값을 거부하지 않는다}
+      selfShip: {replacement: null, until: 직접 출고를 가르는 값이 생길 때까지(T277-342), serverNow: shipped와 supplier=null로 낸다. 스키마는 이 값을 거부하지 않는다}
       whenShipped:
         absent: {line: 재발송을 이미 보냈어요, supplierRow: hidden, contactRow: hidden}
         unread: {line: 재발송을 이미 보냈어요. 공급처에 직접 확인해 주세요, supplierRow: 확인 못 함, contactRow: hidden}
