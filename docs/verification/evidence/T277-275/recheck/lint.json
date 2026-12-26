@@ -1,11 +1,14 @@
 {
- "head": "f34ca42982b1d44cec2c528cb99640ea4905df6a",
+ "head": "b72ae32495317e47862f2b9f7bc216d5f0cb16d5",
  "screens": {
   "detail-partial": "검사: FAIL 0 · 경고 4 · 예외 0",
-  "late-list": "검사: FAIL 0 · 경고 1 · 예외 0",
   "partial-rows": "검사: FAIL 0 · 경고 8 · 예외 0",
+  "record-automatic": "검사: FAIL 0 · 경고 1 · 예외 0",
   "stale-zero": "검사: FAIL 0 · 경고 1 · 예외 0",
   "stale-zero-unread": "검사: FAIL 0 · 경고 0 · 예외 0",
-  "waiting": "검사: FAIL 0 · 경고 4 · 예외 0"
+  "unknown-row": "검사: FAIL 0 · 경고 3 · 예외 0",
+  "unread": "검사: FAIL 0 · 경고 1 · 예외 0",
+  "waiting": "검사: FAIL 0 · 경고 4 · 예외 0",
+  "zero": "검사: FAIL 0 · 경고 1 · 예외 0"
  }
 }
