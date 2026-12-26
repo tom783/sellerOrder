@@ -58,6 +58,17 @@ export function projectHomeTaskRows(snapshot: string, facts: readonly HomeRowFac
         sortRevenue: null, taskId: task.id, target: task.target, processingAction: task.processingAction, optionName: task.target.listingIdentity.optionText }, task);
       continue;
     }
+    if (task.relation === "unlinked_claim") {
+      const listing = task.listing;
+      if (!listing) throw new ApiError("TEMPORARILY_UNAVAILABLE");
+      if (q && !normal(listing.productName).includes(q)) continue;
+      // 같은 연결 줄의 클레임은 한 줄에 모은다. 할 일이 여럿일 수 있어 대상과 처리 동작을 주지 않는다(API.md §21).
+      const key = JSON.stringify(["unlinked_claim", listing.salesSourceId, listing.listingIdentity]), previous = grouped.get(key);
+      if (previous) { previous.taskCount++; previous.urgent ||= task.urgent; members.get(previous)!.push(task); continue; }
+      start(key, { id: digest([snapshot, key]).toString("hex"), kind: "unlinked_claim", group, displayName: displaySaleName(listing.productName), representativeProductId: null, productCount: 0,
+        matchedProductName: null, taskCount: 1, urgent: task.urgent, sortRevenue: null, optionName: listing.optionName, listing }, task);
+      continue;
+    }
     const ids = [...new Set(task.products.map(product => product.productId))];
     if (!ids.length) throw new ApiError("TEMPORARILY_UNAVAILABLE");
     const related = ids.map(id => { const product = productById.get(id); if (!product) throw new ApiError("TEMPORARILY_UNAVAILABLE"); return product; }).sort(productOrder);
