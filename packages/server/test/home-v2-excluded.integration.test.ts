@@ -147,6 +147,63 @@ describe("빠진 까닭", () => {
 });
 
 describe("세는 때와 세지 않는 것", () => {
+  it("오늘과 내일에 모두 빠졌으면 예정 시각이 가장 늦은 오늘 차수를 한 번 저장한다", async () => {
+    let today = "";
+    const seen = await read("오늘과 내일에 빠진 주문", async v => {
+      const farm = await v.supplier("과수원"), listing = await v.listing("연결 대기 상품", "발견됨");
+      const order = await v.order(null, "매칭필요", { item: { listing_id: listing } });
+      const excludeOn = async (day: number) => {
+        const batch = await v.batch(farm, [order], onDay(day));
+        await exclude(v, batch, order, "매칭 필요");
+        return batch;
+      };
+      await excludeOn(-1);
+      today = await excludeOn(0);
+      await excludeOn(1);
+      // 기록 시각이 아닌 차수의 예정 시각으로 오늘까지 가장 늦은 것을 고른다.
+      await pg.setup.query("UPDATE po_lines SET created_at=$2 WHERE batch_id=$1", [today, hours(-48)]);
+    });
+    expect(seen.excluded).toMatchObject({ state: "known", orderCount: 1 });
+    expect(seen.reasons).toEqual({ "연결 대기 상품": "mapping_required" });
+    expect(await stored(seen.summary.snapshot)).toMatchObject([{ batch_id: today }]);
+  });
+  it("내일 양식의 빈칸이 먼저인 까닭이어도 오늘 차수의 재조회 실패를 가리지 않는다", async () => {
+    let today = "";
+    const seen = await read("오늘 재조회 실패와 내일 빈칸", async v => {
+      const farm = await v.supplier("과수원"), { option } = await v.product("재조회할 상품", withSupplier(farm));
+      const order = await v.order(option, "발주대기", { item: { external_observed_at: hours(-30) } });
+      today = await v.batch(farm, [], onDay(0));
+      await exclude(v, today, order, "재조회 실패", hours(-25));
+      const tomorrow = await v.batch(farm, [], onDay(1));
+      await blank(v, farm, await templateOf(v, farm, ["받는 분 주소"]), tomorrow, order, [1]);
+    });
+    expect(seen.reasons).toEqual({ "재조회할 상품": "recheck_failed" });
+    expect(await stored(seen.summary.snapshot)).toMatchObject([{ batch_id: today }]);
+  });
+  it("줄 없는 옛 제외 기록이 있어도 같은 차수의 새 줄은 발주에 남는다", async () => {
+    let batch = "";
+    const seen = await read("같은 차수에 다시 실린 주문", async v => {
+      const farm = await v.supplier("과수원"), { option } = await v.product("다시 실린 상품", withSupplier(farm));
+      const order = await v.order(option, "발주대기");
+      batch = await v.batch(farm, [], onDay(0));
+      const old = await exclude(v, batch, order, "매칭 필요");
+      await pg.setup.query("UPDATE po_exclusions SET line_id=NULL WHERE id=$1", [old]);
+      const line = await v.put("po_lines", { batch_id: batch, fulfillment_id: order.run, order_item_id: order.item, product_snapshot: "합성", option_snapshot: "기본", sku_snapshot: "[]", quantity: 1, supplier_id: farm });
+      await v.put("po_assignments", { batch_id: batch, fulfillment_id: order.run, order_item_id: order.item, line_id: line });
+    });
+    expect(seen.excluded).toMatchObject({ state: "known", orderCount: 0 });
+    expect(seen.page.items).toMatchObject([{ id: batch, includedOrderCount: 1 }]);
+  });
+  it("줄 없는 옛 재조회 실패를 해당 차수의 이행과 대조할 수 없으면 빠진 주문 수는 모름이다", async () => {
+    const seen = await read("이행이 확인되지 않은 옛 재조회 실패", async v => {
+      const farm = await v.supplier("과수원"), { option } = await v.product("재조회할 상품", withSupplier(farm));
+      const order = await v.order(option, "발주대기", { item: { external_observed_at: hours(-30) }, run: { created_at: hours(-50) } });
+      const batch = await v.batch(farm, [], onDay(0));
+      await v.put("po_exclusions", { batch_id: batch, order_item_id: order.item, reason: "재조회 실패", checked_at: hours(-20), created_at: hours(-20) });
+    });
+    expect(seen.excluded).toMatchObject({ state: "uncollected", orderCount: null });
+    expect(await stored(seen.summary.snapshot)).toMatchObject([{ excluded_order_count: null, order_item_id: null }]);
+  });
   it("SCN-EXC-11: 어제 보낸 발주에서 빠진 주문은 풀릴 때까지 세고, 재조회 실패는 다음 발주로 옮겨도 센다", async () => {
     let failed = "", moved = "";
     const seen = await read("풀릴 때까지", async v => {
@@ -209,7 +266,7 @@ describe("세는 때와 세지 않는 것", () => {
       const held = await make("취소 요청", "발주보류"); await v.claim(held.item, "cancel", "판매처처리가능");
     });
     const at = (asOf: string) => judged(o, day(asOf).toISOString());
-    const names = async (home: HomeFacts) => home.excluded && (await pg.setup.query("SELECT p.name FROM order_items i JOIN sale_options s ON s.id=i.sale_option_id JOIN products p ON p.id=s.product_id WHERE i.id=ANY($1::uuid[]) ORDER BY p.name", [home.excluded.map(row => row.orderItemId)])).rows.map(row => row.name);
+    const names = async (home: HomeFacts) => home.excluded && (await pg.setup.query("SELECT p.name FROM order_items i JOIN sale_options s ON s.id=i.sale_option_id JOIN products p ON p.id=s.product_id WHERE i.id=ANY($1::uuid[])", [home.excluded.map(row => row.orderItemId)])).rows.map(row => row.name).sort();
     // 오늘 들어온 반품은 확인한 날을 몰라 전체가 모름이다(DB.md §30.5).
     const before = await at("2026-12-26T23:59:59.999"); expect(before).toMatchObject({ excluded: null, excludedGaps: { claim_on_unsent: 1 } });
     expect(await names(await at("2026-12-27T00:00:00.000"))).toEqual(["내일 발주의 취소 요청", "취소 요청"]);

@@ -31,7 +31,7 @@ type Item = Pick<Row<"order_items">, "id" | "listing_id" | "sale_option_id" | "c
 type Run = Pick<Row<"fulfillment_runs">, "id" | "order_item_id" | "state" | "kind" | "replacement_claim_id">;
 type Claim = Pick<Row<"claims">, "id" | "order_item_id" | "kind" | "closed_at" | "created_at" | "exchange_outcome">;
 type Batch = Pick<Row<"purchase_orders">, "id" | "state">;
-type SheetLine = { order_item_id: string; fulfillment_id: string; ended_at: Date | null; eligible: boolean };
+type SheetLine = { id: string; order_item_id: string; fulfillment_id: string; ended_at: Date | null; eligible: boolean };
 export interface ExcludedSources {
   /** as_of가 속한 한국 날짜의 처음과 다음 날의 처음. */
   dayFrom: Date; dayTo: Date;
@@ -52,9 +52,8 @@ const blank = /^[\s\u0085\u00a0\u2000-\u200b\u3000\ufeff]*$/;
 
 /** 그 주문이 들었던 발주와 예정 시각. */
 type Placed = { batch_id: string; scheduled_at: Date };
-type Member = Placed & { fulfillment_id: string };
-type Exclusion = Placed & { fulfillment_id: string; reason: string; overridden: boolean; confirmed: boolean | null };
-type Column = Placed & { exception_id: string; exclusion_id: string; column_position: number; header: string | null };
+type Exclusion = Placed & { id: string; order_item_id: string; line_id: string | null; legacy_runs: string[]; reason: string; confirmed: boolean | null };
+type Column = { exception_id: string; exclusion_id: string; column_position: number; header: string | null };
 
 /**
  * 이번 발주에서 빠진 주문(API.md §21, DB.md §30.5). 세어야 하는 주문의 까닭을 모두 정했을 때만 목록을 준다.
@@ -66,10 +65,15 @@ export async function excludedOrders(context: TenantContext, facts: SourceFacts,
   const claimsByItem = new Map<string, Claim[]>();
   for (const claim of from.claims) claimsByItem.set(claim.order_item_id, [...claimsByItem.get(claim.order_item_id) ?? [], claim]);
   const sending = new Set<string>(), loaded = new Set<string>(), failed = new Map<string, string>();
-  for (const batch of from.batches) for (const line of from.linesByBatch.get(batch.id) ?? []) if (line.ended_at === null) {
-    if (sendingStates.has(batch.state)) sending.add(line.order_item_id);
-    if (batch.state === "전달실패") failed.set(line.order_item_id, batch.id);
-    if (batch.state !== "취소됨" && line.eligible) loaded.add(line.fulfillment_id);
+  const linesById = new Map<string, SheetLine>(), placedRuns = new Set<string>();
+  for (const batch of from.batches) for (const line of from.linesByBatch.get(batch.id) ?? []) {
+    linesById.set(line.id, line);
+    placedRuns.add(line.fulfillment_id);
+    if (line.ended_at === null) {
+      if (sendingStates.has(batch.state)) sending.add(line.order_item_id);
+      if (batch.state === "전달실패") failed.set(line.order_item_id, batch.id);
+      if (batch.state !== "취소됨" && line.eligible) loaded.add(line.fulfillment_id);
+    }
   }
   const asked = await handedFiles(context, [...failed].flatMap(([item, batch]) => claimsByItem.get(item)?.some(claim => claim.kind !== "cancel" || claim.closed_at === null) ? [batch] : []));
 
@@ -85,10 +89,23 @@ export async function excludedOrders(context: TenantContext, facts: SourceFacts,
   }
   const sent = await sentItems(context, ended.map(({ item }) => item.id));
 
-  const runIds = [...ended.flatMap(({ run }) => run ? [run.id] : []), ...held.map(({ run }) => run.id)];
   const itemIds = [...ended, ...held].map(({ item }) => item.id);
-  const memberByRun = await lastBatches(context, runIds), exclusionsByRun = new Map<string, Exclusion[]>();
-  for (const row of await exclusions(context, itemIds, runIds)) exclusionsByRun.set(row.fulfillment_id, [...exclusionsByRun.get(row.fulfillment_id) ?? [], row]);
+  const exclusionsByRun = new Map<string, Exclusion[]>(), unresolvedLegacyByItem = new Map<string, Exclusion[]>();
+  for (const row of await exclusions(context, itemIds)) {
+    const line = row.line_id === null ? undefined : linesById.get(row.line_id);
+    // 고정본에 들어 있고 아직 끝나지 않은 줄은 나중에 제외 기록을 더해도 남아 있다(§23.1).
+    if (line && (!line.eligible || line.ended_at !== null)) {
+      exclusionsByRun.set(line.fulfillment_id, [...exclusionsByRun.get(line.fulfillment_id) ?? [], row]);
+    } else if (row.line_id === null && row.reason === recheck && row.confirmed !== true) {
+      // 옛 행은 줄을 제외하지 않는다. 재조회 실패의 근거는 차수·주문·확인 시각으로 따로 확인한다(R391).
+      if (row.legacy_runs.length === 1) {
+        const runId = row.legacy_runs[0]!;
+        exclusionsByRun.set(runId, [...exclusionsByRun.get(runId) ?? [], row]);
+      } else {
+        unresolvedLegacyByItem.set(row.order_item_id, [...unresolvedLegacyByItem.get(row.order_item_id) ?? [], row]);
+      }
+    }
+  }
   const templates = new Map<string, string[]>();
   for (const e of facts.exceptions) if (e.kind === "template_required_missing" && e.cause_domain === "order_item") templates.set(e.cause_id, [...templates.get(e.cause_id) ?? [], e.id]);
 
@@ -113,17 +130,18 @@ export async function excludedOrders(context: TenantContext, facts: SourceFacts,
   const first = (tasks: readonly TaskFact[]): ExcludedOrder["task"] => [...tasks].sort((a, b) => compareListed(listed(a), listed(b)))[0] ?? "uncollected";
   const claimTasks = (ids: readonly string[]) => first(ids.flatMap(id => byTarget.get(JSON.stringify(["claim", id])) ?? []));
 
-  /** 세는 발주. undefined면 내일 이후 발주에서만 빠져 세지 않는다. 예정 시각을 모르면 "unknown"이다. */
+  /** 예정 시각 내림차순인 유효 제외에서 오늘까지 가장 늦은 차수를 쓴다. */
   const scope = (rows: readonly Placed[]): string | null | undefined | "unknown" => {
     if (!rows.length) return null;
     if (rows.some(row => !finiteDate(row.scheduled_at))) return "unknown";
-    const due = rows.filter(row => row.scheduled_at < from.dayTo).sort((a, b) => b.scheduled_at.getTime() - a.scheduled_at.getTime() || scalarCompare(b.batch_id, a.batch_id));
-    return due[0]?.batch_id;
+    // 내일 이후의 차수밖에 없으면 아직 세지 않는다.
+    return rows.find(row => row.scheduled_at < from.dayTo)?.batch_id;
   };
-  const add = (item: Item, reason: ExcludedReason, rows: readonly Placed[], more: Partial<ExcludedOrder> = {}) => {
+  const add = (item: Item, run: Run | undefined, reason: ExcludedReason, rows: readonly Placed[], more: Partial<ExcludedOrder> = {}) => {
     const batchId = scope(rows);
     if (batchId === undefined) return;
     if (batchId === "unknown") return unknown("schedule_time");
+    if (batchId === null && run && placedRuns.has(run.id)) return unknown("exclusion_reason");
     const productId = productOf(reason === "mapping_required" ? linkedOption(item) : judgedOption(item));
     if (productId === null && (reason === "missing_supplier" || reason === "template_required_empty")) return unknown("product");
     orders.push({ orderItemId: item.id, reason, batchId, endedAt: null, productId, missingColumns: null, task: "uncollected", ...more });
@@ -133,14 +151,14 @@ export async function excludedOrders(context: TenantContext, facts: SourceFacts,
 
   for (const { item, run } of ended) {
     if (sent.has(item.id) || run && !notSent.has(run.state)) continue;
-    const at = finiteDate(item.cancel_confirmed_at), rows = run && memberByRun.has(run.id) ? [memberByRun.get(run.id)!] : [];
+    const at = finiteDate(item.cancel_confirmed_at), rows = run ? (exclusionsByRun.get(run.id) ?? []).filter(row => row.line_id !== null) : [];
     if (!at || at >= from.dayTo) undecided("cancel_date", rows);
-    else add(item, "marketplace_canceled", rows, { endedAt: at, task: "none" });
+    else add(item, run, "marketplace_canceled", rows, { endedAt: at, task: "none" });
   }
   for (const { item, run } of held) {
     const claims = claimsByItem.get(item.id) ?? [], cancels = claims.filter(claim => claim.kind === "cancel" && claim.closed_at === null);
     if (failed.has(item.id) && asked.has(failed.get(item.id)!) && claims.some(claim => claim.kind !== "cancel" || claim.closed_at === null)) continue;
-    const last = memberByRun.get(run.id), rows = last ? [last] : [], own = exclusionsByRun.get(run.id) ?? [];
+    const own = exclusionsByRun.get(run.id) ?? [], rows = own.filter(row => row.line_id !== null);
     // 보내지 않은 원 주문에 반품·교환이 들어왔으면 판매처에서 이미 발송된 주문이다. 확인한 날을 저장하기(T277-242) 전에는 행으로 만들지 않는다.
     const returned = run.kind === "replacement" ? [] : claims.filter(claim => claim.kind !== "cancel");
     if (returned.length) {
@@ -154,42 +172,48 @@ export async function excludedOrders(context: TenantContext, facts: SourceFacts,
     const exchange = run.replacement_claim_id === null ? undefined : claims.find(claim => claim.id === run.replacement_claim_id);
     /** 클레임이 앞서는 까닭이다. 다른 까닭으로 막힌 주문도 클레임이 걸려 있으면 그것으로 센다. */
     const blocked = (reason: ExcludedReason, placed: readonly Placed[], more: Partial<ExcludedOrder>) => {
-      if (cancels.length) return add(item, "cancel_requested", placed, { task: claimTasks(cancels.map(claim => claim.id)) });
+      if (cancels.length) return add(item, run, "cancel_requested", placed, { task: claimTasks(cancels.map(claim => claim.id)) });
       // 승인 뒤 다르게 끝난 교환의 재발송은 연결해도 멈춘다(DB.md §32.4).
-      if (exchange?.exchange_outcome) return add(item, "exchange_check", placed, { task: claimTasks([exchange.id]) });
-      add(item, reason, placed, more);
+      if (exchange?.exchange_outcome) return add(item, run, "exchange_check", placed, { task: claimTasks([exchange.id]) });
+      add(item, run, reason, placed, more);
     };
     if (state === "발주보류") {
+      if (onSheet) continue;
       if (cancels.length || exchange?.exchange_outcome) blocked("cancel_requested", rows, {}); else undecided("hold_reason", rows);
       continue;
     }
     const option = judgedOption(item), noSupplier = option !== null && supplierMissing.has(option);
-    if (state === "매칭필요") {
+    if (state === "매칭필요" && !onSheet) {
       const connected = item.listing_id === null ? item.sale_option_id !== null : listingState.get(item.listing_id) === "연결됨";
       blocked(connected && noSupplier ? "missing_supplier" : "mapping_required", rows, { task: (item.listing_id === null ? undefined : byListing.get(item.listing_id)) ?? "uncollected" });
       continue;
     }
-    // 여기부터 발주대기다. 발주서에 다시 실린 주문은 재조회 실패만 남을 수 있다.
-    const open = templates.get(item.id) ?? [], failures = own.filter(row => row.reason === recheck && !row.overridden);
+    // 발주서에 다시 실린 주문은 재조회 실패만 남을 수 있다.
+    const open = templates.get(item.id) ?? [], failures = own.filter(row => row.reason === recheck);
     // 발주 준비 할 일은 아직 만들지 않는다(T277-291). 없는 것이 아니라 이번에 읽지 못한 할 일이다.
     if (!onSheet && noSupplier) { blocked("missing_supplier", rows, { task: "uncollected" }); continue; }
-    if (!onSheet && open.length) {
-      const found = open.flatMap(id => columns.get(id) ?? []), latest = found.at(-1)?.exclusion_id;
+    const templateExclusions = rows.filter(row => row.reason === template), templateBatch = scope(templateExclusions);
+    if (!onSheet && open.length && templateBatch !== undefined) {
+      const actual = new Set(templateExclusions.filter(row => row.batch_id === templateBatch).map(row => row.id));
+      const found = open.flatMap(id => columns.get(id) ?? []).filter(column => actual.has(column.exclusion_id));
+      const latest = templateExclusions.find(row => found.some(column => column.exclusion_id === row.id))?.id;
       const names = [...new Set(found.filter(column => column.exclusion_id === latest).sort((a, b) => a.column_position - b.column_position)
         .map(column => column.header === null || blank.test(column.header) ? `열 ${column.column_position}` : column.header))];
       if (!names.length) undecided("template_columns", rows);
-      else blocked("template_required_empty", [...rows, ...found], { missingColumns: names,
+      else blocked("template_required_empty", rows, { missingColumns: names,
         task: first([...(byTarget.get(JSON.stringify(["order_item", item.id])) ?? []).filter(task => task.action === "template_input"), ...open.flatMap(id => byException.get(id) ?? [])]) });
       continue;
     }
     // 판매처 재조회에 성공한 때를 모르면 풀렸는지도 모른다.
-    if (failures.some(row => row.confirmed === null)) { undecided("recheck_time", failures); continue; }
-    const unresolved = failures.filter(row => !row.confirmed);
+    const unresolved = failures.filter(row => row.confirmed === false), unresolvedBatch = scope(unresolved);
     // 다음 발주로 옮긴 것만으로는 빼지 않는다. 다시 실린 발주는 빠진 발주가 아니다(R391).
-    if (unresolved.length) { blocked("recheck_failed", onSheet ? unresolved : [...rows, ...unresolved], { task: "none" }); continue; }
-    const latest = own.at(-1);
-    // 마지막으로 든 발주에서 모르는 까닭으로 빠졌으면 세어야 하는지 정하지 못한다. 양식 칸은 열린 예외가 없으면 채워진 것이다.
-    if (!onSheet && latest && latest.batch_id === last?.batch_id && !latest.overridden && latest.reason !== recheck && latest.reason !== template && !resolvedByState.has(latest.reason)) undecided("exclusion_reason", rows);
+    if (unresolvedBatch && unresolvedBatch !== "unknown") { blocked("recheck_failed", unresolved, { task: "none" }); continue; }
+    const uncertain = [...failures.filter(row => row.confirmed === null), ...unresolvedLegacyByItem.get(item.id) ?? []];
+    if (uncertain.length && scope(uncertain) !== undefined) { unknown("recheck_time"); continue; }
+    if (unresolvedBatch === "unknown") { unknown("schedule_time"); continue; }
+    // 모르는 까닭도 실제 제외된 오늘까지의 차수에서만 근거가 된다.
+    const unexplained = rows.filter(row => row.reason !== recheck && row.reason !== template && !resolvedByState.has(row.reason));
+    if (!onSheet && unexplained.length) undecided("exclusion_reason", unexplained);
   }
   return { excluded: Object.keys(gaps).length ? null : orders, excludedGaps: gaps };
 }
@@ -212,36 +236,30 @@ async function sentItems(context: TenantContext, items: readonly string[]): Prom
         where l.seller_id=f.seller_id and l.fulfillment_id=f.id and b.delivered_at is not null and (l.ended_at is null or l.ended_at>b.delivered_at)))`.execute(context.tx)).rows.map(row => row.order_item_id));
 }
 
-/** 이행마다 마지막으로 든 발주. 빼거나 옮긴 주문은 새 줄이 있는 뒤의 발주가 된다. */
-async function lastBatches(context: TenantContext, runs: readonly string[]): Promise<Map<string, Member>> {
-  if (!runs.length) return new Map();
-  return new Map((await sql<Member>`select distinct on (l.fulfillment_id) l.fulfillment_id,l.batch_id,b.scheduled_at from po_lines l join purchase_orders b on b.seller_id=l.seller_id and b.id=l.batch_id
-    where l.seller_id=${context.sellerId}::uuid and l.fulfillment_id=any(${runs}::uuid[]) order by l.fulfillment_id,l.created_at desc,b.scheduled_at desc,l.batch_id desc`.execute(context.tx)).rows.map(row => [row.fulfillment_id, row]));
-}
-
 /**
- * 이행마다 발주에서 빠진 기록을 오래된 것부터. confirmed는 그 뒤에 판매처 재조회에 성공했는지이고 시각을 모르면 null이다.
- * 줄을 적지 않은 옛 기록은 그때의 이행에 든다.
+ * 확인 시각에 그 차수에 있던 종료 줄이 가리키는 이행만 옛 재조회 실패에 연결할 수 있다.
+ * confirmed는 그 뒤에 판매처를 다시 읽었는지이고, 시각을 모르면 null이다.
  */
-async function exclusions(context: TenantContext, items: readonly string[], runs: readonly string[]): Promise<Exclusion[]> {
+async function exclusions(context: TenantContext, items: readonly string[]): Promise<Exclusion[]> {
   if (!items.length) return [];
-  return (await sql<Exclusion>`select r.fulfillment_id,e.batch_id,b.scheduled_at,e.reason,e.override_by is not null as overridden,
+  return (await sql<Exclusion>`select e.id,e.order_item_id,e.line_id,e.batch_id,b.scheduled_at,e.reason,
+      array(select distinct l.fulfillment_id from po_lines l
+        where e.line_id is null and e.reason=${recheck} and l.seller_id=e.seller_id and l.batch_id=e.batch_id and l.order_item_id=e.order_item_id
+          and isfinite(e.checked_at) and l.created_at<=e.checked_at and l.ended_at>=e.checked_at) as legacy_runs,
       case when isfinite(i.external_observed_at) and isfinite(e.checked_at) then i.external_observed_at>e.checked_at end as confirmed
     from po_exclusions e join purchase_orders b on b.seller_id=e.seller_id and b.id=e.batch_id join order_items i on i.seller_id=e.seller_id and i.id=e.order_item_id
-    left join po_lines l on l.seller_id=e.seller_id and l.id=e.line_id
-    cross join lateral (select coalesce(l.fulfillment_id,(select f.id from fulfillment_runs f where f.seller_id=e.seller_id and f.order_item_id=e.order_item_id and f.created_at<=e.created_at
-      order by f.created_at desc,f.id limit 1)) as fulfillment_id) r
-    where e.seller_id=${context.sellerId}::uuid and e.order_item_id=any(${items}::uuid[]) and r.fulfillment_id=any(${runs}::uuid[]) order by e.created_at,e.id`.execute(context.tx)).rows;
+    where e.seller_id=${context.sellerId}::uuid and e.order_item_id=any(${items}::uuid[])
+      and (e.override_by is null or e.reason=${template}) and (e.line_id is not null or e.reason=${recheck})
+    order by b.scheduled_at desc,b.id desc,e.created_at desc,e.id desc`.execute(context.tx)).rows;
 }
 
 /** 열린 양식 예외가 가리키는 빈 칸의 이름. 칸의 값은 읽지 않는다. */
 async function emptyColumns(context: TenantContext, exceptions: readonly string[]): Promise<Column[]> {
   if (!exceptions.length) return [];
-  return (await sql<Column>`select c.exception_id,c.exclusion_id,c.batch_id,b.scheduled_at,c.column_position,
+  return (await sql<Column>`select c.exception_id,c.exclusion_id,c.column_position,
       (select x->>'header' from jsonb_array_elements(v.column_specs) x where (x->>'position')::int=c.column_position limit 1) as header
-    from po_exclusion_template_columns c join po_exclusions e on e.seller_id=c.seller_id and e.id=c.exclusion_id join purchase_orders b on b.seller_id=c.seller_id and b.id=c.batch_id
-    join supplier_template_versions v on v.seller_id=c.seller_id and v.id=c.template_version_id
-    where c.seller_id=${context.sellerId}::uuid and c.exception_id=any(${exceptions}::uuid[]) order by e.created_at,e.id,c.column_position`.execute(context.tx)).rows;
+    from po_exclusion_template_columns c join supplier_template_versions v on v.seller_id=c.seller_id and v.id=c.template_version_id
+    where c.seller_id=${context.sellerId}::uuid and c.exception_id=any(${exceptions}::uuid[])`.execute(context.tx)).rows;
 }
 
 type Summary = S["HomeExcludedOrders"];
