@@ -754,7 +754,9 @@ DECLARE s uuid:=NEW.seller_id; t text:=''; done boolean:=false; leaves boolean:=
  IF f.stopped_at IS NOT NULL AND (TG_TABLE_NAME='claims' OR t IN ('TRN-CAN-43','TRN-CAN-44')) AND (SELECT count(*) FROM public.claims c WHERE c.seller_id=s AND c.order_item_id=item AND c.kind='cancel' AND (c.cancel_state<>ALL(public.so_claim_terminal_states()) OR c.id=one))>1 THEN
   RAISE EXCEPTION '앞의 취소가 열려 있으면 그 기록에 이어야 함' USING ERRCODE='23514'; END IF;
  -- 이행중단과 함께 남을 수 있는 열린 취소는 반송 처리를 기다리는 출고됨뿐이다. 감지됨이 남으면 끝난 뒤에 읽힌 취소와 가를 수 없다.
- IF stop.id IS NOT NULL AND EXISTS(SELECT 1 FROM public.claims c WHERE c.seller_id=s AND c.order_item_id=item AND c.kind='cancel' AND c.cancel_state<>'출고됨' AND c.cancel_state<>ALL(public.so_claim_terminal_states())) THEN
+ -- 재발송 건을 취소 때문에 끝내는 TRN-ORD-07·19·28도 같다. 먼저 끝내면 판매처가 이미 완료한 취소를 닫을 길이 없고 받는 사람 정보의 기한도 서지 않는다. 교환이 끝난 TRN-ORD-42는 취소가 열려 있어도 받는다.
+ IF (stop.id IS NOT NULL OR EXISTS(SELECT 1 FROM public.fulfillment_runs r JOIN public.state_events e ON e.seller_id=r.seller_id AND e.fulfillment_id=r.id WHERE r.seller_id=s AND r.order_item_id=item AND r.kind='replacement' AND e.transition_id IN ('TRN-ORD-07','TRN-ORD-19','TRN-ORD-28') AND e.transaction_id=pg_current_xact_id()))
+  AND EXISTS(SELECT 1 FROM public.claims c WHERE c.seller_id=s AND c.order_item_id=item AND c.kind='cancel' AND c.cancel_state<>'출고됨' AND c.cancel_state<>ALL(public.so_claim_terminal_states())) THEN
   RAISE EXCEPTION '이행중단과 함께 처리하지 않은 취소가 남음' USING ERRCODE='23514'; END IF;
  IF EXISTS(SELECT 1 FROM public.fulfillment_runs r JOIN public.state_events e ON e.seller_id=r.seller_id AND e.fulfillment_id=r.id WHERE r.seller_id=s AND r.order_item_id=item AND e.transition_id='TRN-ORD-18' AND e.transaction_id=pg_current_xact_id()) THEN
   RAISE EXCEPTION '열린 취소 요청이 있으면 대체 공급처를 정할 수 없음' USING ERRCODE='23514'; END IF;
@@ -825,17 +827,19 @@ DECLARE s uuid:=NEW.seller_id; t text:=''; dom text:=''; reached text; at timest
  IF t='TRN-RET-07' AND EXISTS(SELECT 1 FROM public.claim_exchange_outcomes h WHERE h.seller_id=s AND h.claim_id=claim AND h.outcome IN ('rejected','returned','withdrawn')
    AND (h.transaction_id=pg_current_xact_id() OR NOT EXISTS(SELECT 1 FROM public.claim_exchange_outcomes n WHERE n.seller_id=s AND n.claim_id=claim AND n.transaction_id<>pg_current_xact_id() AND n.recorded_at>h.recorded_at))) THEN
   RAISE EXCEPTION '판매처가 교환 완료가 아닌 결과를 알린 교환은 정상 종료로 닫을 수 없음' USING ERRCODE='23514'; END IF;
- -- 재발송 건이 없는 교환은 여기까지다. 판매처가 재발송을 새 주문으로 만들었거나, 승인을 읽은 적 없이 끝난 교환이다.
- IF r.id IS NULL THEN RETURN NULL; END IF;
-
- IF t IN ('TRN-ORD-20','TRN-ORD-21') THEN RAISE EXCEPTION '교환 재발송 건의 송장은 판매처에 반영하지 않음' USING ERRCODE='23514';
- ELSIF dom='fulfillment' AND reached='발송처리완료' AND t<>'TRN-ORD-45' THEN RAISE EXCEPTION '교환 재발송 건은 교환과 함께 TRN-ORD-45로만 끝남' USING ERRCODE='23514'; END IF;
+ -- 재발송 건이 없는 교환의 정상 종료는 짝 없이 받는다. 판매처가 재발송을 새 주문으로 만든 교환이다(§32.11). 품절로 돌아옴(08)과 대체 공급처(21)는 재발송 건이 없으면 짝이 없어 거부된다.
+ IF r.id IS NULL AND t='TRN-RET-07' THEN RETURN NULL; END IF;
  SELECT * INTO p FROM public.so_exchange_run_pairs() x WHERE t=ANY(x.claim_transitions||x.run_transitions);
  IF p.run_only IS NOT NULL THEN
   IF dom='return' THEN
    IF p.claim_only IS NOT NULL AND NOT public.so_event_beside(s,NULL,r.id,p.run_transitions,CASE WHEN p.same_time THEN at END) THEN RAISE EXCEPTION '%',p.claim_only USING ERRCODE='23514'; END IF;
   ELSIF NOT public.so_event_beside(s,c.id,NULL,p.claim_transitions,CASE WHEN p.same_time THEN at END) THEN RAISE EXCEPTION '%',p.run_only USING ERRCODE='23514'; END IF;
  END IF;
+ -- 아래는 재발송 건이 있는 교환만 본다. 승인을 읽은 적 없이 끝난 교환은 여기까지다.
+ IF r.id IS NULL THEN RETURN NULL; END IF;
+
+ IF t IN ('TRN-ORD-20','TRN-ORD-21') THEN RAISE EXCEPTION '교환 재발송 건의 송장은 판매처에 반영하지 않음' USING ERRCODE='23514';
+ ELSIF dom='fulfillment' AND reached='발송처리완료' AND t<>'TRN-ORD-45' THEN RAISE EXCEPTION '교환 재발송 건은 교환과 함께 TRN-ORD-45로만 끝남' USING ERRCODE='23514'; END IF;
  IF t='TRN-ORD-45' AND NOT EXISTS(SELECT 1 FROM public.shipments h WHERE h.seller_id=s AND h.fulfillment_id=r.id AND h.superseded_at IS NULL) THEN RAISE EXCEPTION '재발송 건의 정상 종료에는 지금 송장이 필요' USING ERRCODE='23514'; END IF;
  -- 아래 둘은 마지막 상태다. 짝의 사건을 앞의 것과 맞춘 뒤 한 transaction에서 더 옮긴 묶음도 여기서 본다.
  IF c.return_state=ANY(public.so_claim_terminal_states()) AND EXISTS(SELECT 1 FROM public.fulfillment_runs x WHERE x.seller_id=s AND x.replacement_claim_id=c.id AND num_nonnulls(x.dispatched_confirmed_at,x.stopped_at)=0) THEN

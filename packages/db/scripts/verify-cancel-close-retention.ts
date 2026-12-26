@@ -110,7 +110,7 @@ try {
   const reshipped = (want: Date | null, ...names: string[]): Run => async c => { await end42(c); await dueIs(c, swap, plus30(day(9))); await arrive(swap, ...names)(c); await dueIs(c, swap, want); }, on42 = async (run: Run, ...more: Change[]) => said(await b.attempt(a, run, async () => { for (const m of more) await without(db, ...m); }));
   const anyRun: Change = ["so_original_run", " AND r.kind='primary'", ""];
   assert.equal(await on42(reshipped(null)), "저장됨"); assert.equal(await on42(reshipped(null, "CAN-42")), "저장됨"); assert.equal(await on42(reshipped(null, "CAN-44")), "23514 이미 이행중단으로 끝난 주문의 새 취소만 가능한 전이");
-  assert.equal(await on42(reshipped(null), anyRun, [guard, "IF stop.id IS NOT NULL AND EXISTS", "IF false AND EXISTS"]), `기한 기한 ${iso(plus30(day(9)))}`); assert.equal(await on42(async c => { await end42(c); await arrive(swap, "CAN-42")(c); }, anyRun), "23514 송장을 받은 주문만 바로 출고됨으로 갈 수 있음"); killed(2);
+  assert.equal(await on42(reshipped(null), anyRun, [guard, "IF (stop.id IS NOT NULL OR EXISTS", "IF (false OR EXISTS"]), `기한 기한 ${iso(plus30(day(9)))}`); assert.equal(await on42(async c => { await end42(c); await arrive(swap, "CAN-42")(c); }, anyRun), "23514 송장을 받은 주문만 바로 출고됨으로 갈 수 있음"); killed(2);
   process.stdout.write("통과 CC10 기한을 읽는 함수 넷과 판정을 하나씩 되돌린 변이, 재발송만 이행중단인 주문의 새 취소는 출고됨으로 가고 기한을 비움\n");
 
   // CC11: 같은 번호의 회차.

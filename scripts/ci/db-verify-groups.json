@@ -150,10 +150,6 @@
     [
       "node",
       "scripts/verify-file-inspection.ts"
-    ],
-    [
-      "node",
-      "scripts/verify-return-exchange.ts"
     ]
   ],
   "c": [
@@ -236,6 +232,10 @@
     [
       "node",
       "scripts/verify-schedule-count.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-return-exchange.ts"
     ]
   ],
   "d": [

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { bench, day, judge, kinds, said, without, type C, type Change, type Kind, type Order, type Run, type State } from "./cancel-close-fixture.ts";
+import { bench, day, judge, kinds, planted, said, without, type C, type Change, type Kind, type Order, type Run, type State } from "./cancel-close-fixture.ts";
 import { id, insert } from "./g11-fixture.ts";
 import { environment } from "./g11-test-env.ts";
 import { sender } from "./send-result-fixture.ts";
@@ -10,7 +10,7 @@ const e = await environment("exchangebeside");
 try {
   await e.migrate(); const db = await e.client(), app = await e.client("sellerorder_app");
   await db.query("BEGIN"); const a = await fixture(db); await db.query("COMMIT");
-  const b = bench(db, app); await b.load(); const { yes, no, killed } = judge(db, b, a), t = sender(db, b, a), G = "so_send_back_guard", at = day(8);
+  const b = bench(db, app); await b.load(); const { yes, no, keep, killed } = judge(db, b, a), t = sender(db, b, a), G = "so_send_back_guard", at = day(8);
   type Swap = Order & { swap: string };
   const claim = (c: C, o: { item: string }, kind: "return" | "exchange", more = {}) => insert(c, "claims", { seller_id: a.seller, order_item_id: o.item, sales_source_id: a.source, external_claim_key: id(), origin: "channel", kind, external_status_raw: "합성", observed_at: at, return_state: "접수감지", ...more });
   /** 새 반품이나 교환을 정한 전이까지 저장한다. */
@@ -56,6 +56,8 @@ try {
   const first = {} as Record<Kind, string>; for (const k of kinds) await b.save(a, async c => { first[k] = await b.supplier(c, a, k); });
   const reship = async (k: Kind, sentAlready = true): Promise<Swap> => { const o = await b.make(a, k, "발송처리완료"); return b.save(a, c => b.reship(c, a, o, first[k], day(6), sentAlready)); };
   const past = "이미 이행중단으로 끝난 재발송을 근거로 취소를 처리할 수 없음", spent: Change = ["so_cancel_fulfillment_guard", "IF shipping.kind='replacement' AND shipping.stopped_at IS NOT NULL AND NOT EXISTS", "IF false AND NOT EXISTS"], run = (o: Swap, ...names: string[]): Run => t.play(o, ...names.map(n => n.startsWith("ORD") ? b.step(o.kind, n) ?? n : n));
+  // 취소가 열린 채 재발송만 먼저 끝내는 저장은 거부된다. 그렇게 남은 취소는 이 조건이 없던 판의 자료로만 심는다.
+  const alone = "이행중단과 함께 처리하지 않은 취소가 남음", stops = "e.transition_id IN ('TRN-ORD-07','TRN-ORD-19','TRN-ORD-28')", early: Change = ["so_cancel_fulfillment_guard", stops, "false"], before = (r: Run) => planted(db, a, early, r);
   let four = 0, asked = 0;
   for (const k of kinds) {
     const o = await reship(k); await b.save(a, async c => { await b.move(c, a, o.run, b.step(k, "ORD-16")!, at); await b.move(c, a, o.swap, "RET-08", at); }); await b.save(a, async c => { await b.move(c, a, o.swap, "RET-25", at); await b.move(c, a, o.run, "ORD-42", at); });
@@ -67,18 +69,43 @@ try {
     // 재발송을 지금 끝내는 취소와, 앞에서 따로 끝낸 뒤의 취소.
     for (const [label, sentAlready, ask, stop, close] of [["보내기 전", false, ["ORD-05", "CAN-02"], ["ORD-07"], "CAN-09"], ["보낸 뒤 멈춤", true, ["ORD-12", k === "self" ? "CAN-28" : "CAN-03"], ["ORD-14", "ORD-28"], k === "self" ? "CAN-29" : "CAN-21"]] as const) {
       const x = await reship(k, sentAlready); x.claim = await b.save(a, async c => { x.claim = await b.claim(c, a, x, at); return run(x, ...ask)(c); }) as string; await yes(`${k} ${label}: ${close}와 재발송의 끝을 함께`, run(x, "확인", ...stop.slice(0, -1), close, stop.at(-1)!));
-      await b.save(a, run(x, "확인", ...stop)); await no(`${k} ${label}: 재발송이 앞에서 끝난 ${close}`, run(x, close), past, [spent]); four++;
+      await no(`${k} ${label}: 재발송만 먼저 끝냄`, run(x, "확인", ...stop), alone, [early]); await before(run(x, "확인", ...stop)); await no(`${k} ${label}: 재발송이 앞에서 끝난 ${close}`, run(x, close), past, [spent]); four++;
     }
   }
-  // CX04: 취소보다 재발송을 먼저 따로 끝내면 그 취소는 취소 완료로 닫히지 않는다. 남는 길이 이것뿐이다(DB.md §32.6).
+  // CX04: 이 판 전에 재발송이 먼저 따로 끝난 취소(DB.md §32.9의 조회가 찾는 자료). 취소 완료로 닫히지 않고 남는 길이 이것뿐이다(§32.6).
   const every = [...b.rules.values()].filter(r => r.domain === "cancel") as { from_state: string; transition_id: string }[], left: Record<string, string[]> = { 판매처처리가능: ["CAN-18", "CAN-33"], 출고확인중: ["CAN-04", "CAN-05", "CAN-06", "CAN-19", "CAN-25", "CAN-26", "CAN-34"], 판매자전달대기: ["CAN-27", "CAN-35", "CAN-37"], 판매자확인필요: ["CAN-07", "CAN-08", "CAN-30", "CAN-36"] }; let stuck = 0;
   for (const [state, k, ask] of [["판매처처리가능", "manual", ["ORD-12", "ORD-14", "CAN-03", "CAN-04"]], ["출고확인중", "trade_link", ["ORD-12", "ORD-14", "CAN-03"]], ["판매자전달대기", "manual", ["ORD-12", "ORD-14", "CAN-23"]], ["판매자확인필요", "manual", ["ORD-12", "ORD-14", "CAN-03", "CAN-06"]], ["판매자확인필요", "self", ["ORD-12", "CAN-28", "ORD-14"]]] as [string, Kind, string[]][]) {
-    const x = await reship(k); x.claim = await b.save(a, async c => { x.claim = await b.claim(c, a, x, at); return run(x, ...ask)(c); }) as string; await b.save(a, run(x, "확인", "ORD-28"));
+    const x = await reship(k); x.claim = await b.save(a, async c => { x.claim = await b.claim(c, a, x, at); return run(x, ...ask)(c); }) as string; await before(run(x, "확인", "ORD-28"));
     const open: string[] = []; for (const r of every.filter(r => r.from_state === state)) if (said(await b.attempt(a, run(x, r.transition_id.slice(4)))) === "저장됨") open.push(r.transition_id.slice(4)); assert.deepEqual(open.sort(), left[state], `${k} ${state}`); stuck++;
     for (const n of open.filter(n => ["CAN-05", "CAN-08", "CAN-26"].includes(n))) await yes(`${k} ${state}: ${n} 뒤 반송 처리로 닫음`, run(x, n, "CAN-22")); for (const n of open.filter(n => ["CAN-04", "CAN-07", "CAN-25"].includes(n))) await no(`${k} ${state}: ${n} 뒤의 취소 완료`, run(x, n, "CAN-09"), past, [spent]);
   }
-  process.stdout.write(`통과 CX04 재발송이 먼저 따로 끝난 취소 ${stuck}가지에서 남는 길이 정한 것뿐이고, 출고됨을 거치면 반송 처리로 닫힘\n`);
+  process.stdout.write(`통과 CX04 앞 판에서 재발송이 먼저 따로 끝난 취소 ${stuck}가지에서 남는 길이 정한 것뿐이고, 출고됨을 거치면 반송 처리로 닫힘\n`);
   process.stdout.write(`통과 CX01 끝난 재발송을 근거로 한 CAN-01·02·39·09·21·29와 공급처에 묻는 CAN-03·20·23·28(${asked}칸)을 거부하고 CAN-42·17·32와 재발송을 지금 끝내는 취소 ${four}가지는 저장(공급처 3종)\n`);
+
+  // CX05: 취소가 열려 있으면 재발송만 먼저 끝낼 수 없다. 남은 취소의 상태 × 재발송을 끝내는 전이. RET는 교환을 옮긴다. |는 앞 저장과 이번 저장을 나눈다.
+  const both = (o: Swap, names: readonly string[]): Run => async c => { const x = { ...o }; for (const n of names) if (n.startsWith("RET") || n === "ORD-42") await b.move(c, a, n === "ORD-42" ? x.run : x.swap, n, at); else x.claim = await run(x, n)(c) as string ?? x.claim; return x.claim; };
+  const until = async (k: Kind, sentAlready: boolean, path: readonly string[]) => { const o = await reship(k, sentAlready); let part: string[] = []; for (const n of [...path, "|"]) if (n !== "|") part.push(n); else if (part.length) { o.claim = await b.save(a, both(o, part)) as string ?? o.claim; part = []; } return o; };
+  const sold = ["ORD-16", "RET-08"], held = ["ORD-12", "ORD-14"], ask = (k: Kind) => k === "self" ? "CAN-28" : "CAN-03";
+  const cases: [string, string, boolean, (k: Kind) => string[] | null][] = [
+    ["ORD-07", "감지됨", false, () => ["감지", "ORD-05"]], ["ORD-07", "판매처처리가능", false, () => ["ORD-05", "CAN-02"]],
+    ["ORD-28", "감지됨", true, () => ["감지", ...held]], ["ORD-28", "판매처처리가능", true, k => k === "self" ? [...held.slice(0, 1), "CAN-28", "|", "ORD-14", "CAN-07"] : [...held, "CAN-03", "CAN-04"]], ["ORD-28", "출고확인중", true, k => k === "self" ? null : [...held, "CAN-03"]], ["ORD-28", "판매자전달대기", true, k => k === "manual" ? [...held, "CAN-23"] : null], ["ORD-28", "판매자확인필요", true, k => k === "self" ? ["ORD-12", "CAN-28", "ORD-14"] : [...held, "CAN-03", "CAN-06"]],
+    ["ORD-19", "감지됨", true, () => ["감지", ...sold]], ["ORD-19", "출고확인중", true, k => k === "self" ? null : ["CAN-03", "|", ...sold]], ["ORD-19", "판매처처리가능", true, k => k === "self" ? null : ["CAN-03", "|", ...sold, "|", "CAN-04"]]];
+  const leftOpen = new Set<string>(); let barred = 0, joined = 0;
+  for (const k of kinds) for (const [stop, state, sentAlready, path] of cases) {
+    const names = path(k); if (!names) continue; const o = await until(k, sentAlready, names), label = `${k} ${state} ${stop}`; assert.equal((await db.query("SELECT cancel_state s FROM claims WHERE id=$1", [o.claim])).rows[0].s, state, label);
+    await no(`${label}만`, run(o, "확인", stop), alone, [early]); const one: Change = [early[0], stops, stops.replace(new RegExp(`'TRN-${stop}',?`), "").replace(",)", ")")]; await no(`${label}: 그 전이만 뺀 변이`, run(o, "확인", stop), alone, [one]); leftOpen.add(`${stop} ${state}`); barred++;
+    // 같은 자료에서 취소까지 함께 끝내면 받는다. 먼저 당겨 검사하면 그때는 취소가 남아 있으므로 거부한다.
+    const close = ({ 감지됨: "CAN-01", 판매처처리가능: "CAN-09" } as Record<string, string>)[state] ?? null; if (close) { await yes(`${label}과 ${close}`, run(o, "확인", close, stop)); await yes(`${label} 뒤 ${close}`, run(o, "확인", stop, close)); await no(`${label}을 먼저 당김`, run(o, "확인", stop, "당김", close), alone, [early]); joined += 2; }
+    // 출고됨으로 끝나는 취소는 반송 처리를 기다리며 남아도 된다.
+    for (const out of state === "출고확인중" ? ["CAN-05", "CAN-26"] : state === "판매자확인필요" ? ["CAN-08"] : []) { await keep(`${label}과 ${out}`, run(o, "확인", out, stop), alone, [early[0], "AND c.cancel_state<>'출고됨' AND c.cancel_state<>ALL(public.so_claim_terminal_states())) THEN\n  RAISE EXCEPTION '이행중단과", "AND c.cancel_state<>ALL(public.so_claim_terminal_states())) THEN\n  RAISE EXCEPTION '이행중단과"]); await yes(`${label}과 ${out}, 반송 처리까지`, run(o, "확인", out, stop, "CAN-22")); joined += 2; }
+  }
+  // 막지 않는 것: 열린 취소가 없는 재발송의 끝, 앞에서 출고됨이 된 취소가 남은 것, 닫힌 취소만 있는 것, 취소가 열린 채 교환이 끝나는 TRN-ORD-42.
+  for (const k of kinds) {
+    const o = await until(k, true, ["감지", ...sold]); for (const n of ["RET-05", "RET-09", "RET-25"]) await keep(`${k} 취소가 열린 채 ${n}+ORD-42`, both(o, [n, "ORD-42"]), alone, [early[0], stops, stops.replace(")", ",'TRN-ORD-42')")]);
+    const out = await until(k, true, [...held, "CAN-42"]); await yes(`${k} 출고됨인 취소가 남은 재발송의 끝`, run(out, "확인", "ORD-28")); await b.save(a, run(out, "CAN-38")); await yes(`${k} 닫힌 취소만 있는 재발송의 끝`, run(out, "확인", "ORD-28")); joined += 5;
+  }
+  { const o = await until("manual", false, ["감지", "ORD-05"]); await b.save(a, run(o, "CAN-17")); await yes("취소가 철회된 뒤 멈춘 재발송의 끝", run(o, "확인", "ORD-07")); joined++; }
+  assert.equal(leftOpen.size, cases.length); process.stdout.write(`통과 CX05 취소가 열린 채 재발송만 끝내는 저장 ${barred}칸(전이와 취소 상태 ${leftOpen.size}가지, 공급처 3종)을 거부하고, 함께 끝내거나 출고됨으로 끝나거나 교환이 끝나는 저장 ${joined}칸은 저장\n`);
 
   // CX02: 회수 중에 온 취소와, 교환이 철회·거부된 뒤에 온 취소. 원 이행의 상태마다 가는 길이 회수가 없을 때와 같다.
   const table: [State, string, string][] = [["송장수령", "CAN-42", "CAN-02"], ["송장오류", "CAN-42", "CAN-02"], ["송장반영중", "CAN-42", "CAN-01"], ["반영확인필요", "CAN-42", "CAN-02"], ["발송처리완료", "CAN-42", "CAN-02"], ["발송 뒤 가림", "CAN-42", "CAN-01"], ["이행중단", "CAN-43", "CAN-42"], ["중단 뒤 가림", "CAN-43", "CAN-01"]]; let cells = 0;

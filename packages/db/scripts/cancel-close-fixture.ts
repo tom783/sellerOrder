@@ -102,6 +102,12 @@ export async function without(db: pg.Client, name: string, from: string, to: str
   assert.equal(body.split(from).length, 2, `${name}: ${from}`); await db.query(body.replace(from, () => to));
 }
 
+/** 정한 조건이 없던 때의 자료를 심는다. 본문의 조각을 바꾼 채 앱 역할로 저장하고 검사까지 돌린 뒤 본문을 되돌려 commit한다. */
+export async function planted(db: pg.Client, who: Who, change: Change, run: Run) {
+  const body = async () => (await db.query("SELECT pg_get_functiondef(oid) d FROM pg_proc WHERE proname=$1 AND pronamespace='public'::regnamespace", [change[0]])).rows[0].d as string, was = await body(); await db.query("BEGIN");
+  try { await without(db, ...change); await db.query("SET LOCAL ROLE sellerorder_app"); await db.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [who.seller, who.user]); const r = await run(db); await flush(db); await db.query("RESET ROLE"); await db.query(was); await db.query("COMMIT"); assert.equal(await body(), was); return r; } catch (e) { await db.query("ROLLBACK"); throw e; }
+}
+
 export type C = pg.Client; export type Run = (c: C) => Promise<unknown>; export type Change = [name: string, from: string, to: string];
 export const said = (r: Refused) => r ? `${r.code} ${r.message}` : "저장됨";
 /** 저장되는 것과 거부되는 것. 거부마다 changes로 그 조건을 뺀 변이를 함께 돌린다. */
@@ -113,7 +119,9 @@ export function judge(db: pg.Client, b: ReturnType<typeof bench>, who: Who) {
     assert.equal(said(await b.attempt(who, run)), `${code} ${message}`, label);
     if (changes.length) { const r = said(await b.attempt(who, run, async () => { for (const m of changes) await without(db, ...m); })); assert(then === "저장됨" ? r === then : r.includes(then), `${label}: 변이에서 ${r}`); killed(1); }
   }
-  return { yes, no, killed };
+  /** 받아야 하는 저장. change는 그것을 막게 되는 변이이고 want는 그때의 거부다. */
+  async function keep(label: string, run: Run, want: string, change: Change | (() => Promise<unknown>)) { await yes(label, run); const r = said(await b.attempt(who, run, typeof change === "function" ? change : () => without(db, ...change))); assert.equal(r, `23514 ${want}`, `${label}: 변이`); killed(1); }
+  return { yes, no, keep, killed };
 }
 /** A가 move를 쓰고, B가 touch를 쓰다 A를 기다리고, A가 같은 클레임에 after를 쓴다. root를 주면 두 세션이 모두 그것을 먼저 부른다(DB.md §32.8). [A, B]의 끝. */
 export async function weave(db: pg.Client, one: pg.Client, two: pg.Client, who: Who, move: Run, after: Run, touch: Run, root?: Run): Promise<[string, string]> {

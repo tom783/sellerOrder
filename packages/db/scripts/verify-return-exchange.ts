@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { bench, day, flush, judge, kinds, type C, type Change, type Kind, type Order, type Run } from "./cancel-close-fixture.ts";
+import { bench, day, flush, judge, kinds, said, type C, type Change, type Kind, type Order, type Run } from "./cancel-close-fixture.ts";
 import { insert, id } from "./g11-fixture.ts";
 import { environment } from "./g11-test-env.ts";
 import { fixture } from "./supplier-template-test.ts";
@@ -9,7 +9,7 @@ const e = await environment("returnexchange");
 try {
   await e.migrate(); const db = await e.client(), app = await e.client("sellerorder_app");
   await db.query("BEGIN"); const a = await fixture(db); await db.query("COMMIT");
-  const b = bench(db, app); await b.load(); const { yes, no, killed } = judge(db, b, a), G = "so_exchange_run_guard", at = day(8), late = day(9);
+  const b = bench(db, app); await b.load(); const { yes, no, keep, killed } = judge(db, b, a), G = "so_exchange_run_guard", at = day(8), late = day(9);
   type Swap = Order & { swap: string };
   const step = (o: Swap, n: string) => o.kind === "self" ? ({ "ORD-10": "ORD-11", "ORD-16": "ORD-17" } as Record<string, string>)[n] ?? n : n;
   /** 차례로 옮긴다. ORD는 재발송 건, RET는 교환이다. "당김"은 그때까지의 검사를 먼저 돌리고, "송장"은 재발송 건의 송장, "대체"는 품절인 줄을 끝내고 다른 공급처를 고르는 것이다. @는 늦은 시각이다. */
@@ -76,6 +76,9 @@ try {
     await no(`${k} ORD-42만`, play(sold, "ORD-42"), msg.o42, [runOnly]); await no(`${k} ORD-42를 먼저 당김`, play(sold, "ORD-42", "당김", "RET-09"), msg.o42, [runOnly]);
     // 품절과 대체 공급처.
     await no(`${k} 품절만`, play(live, "ORD-16"), msg.o16, [runOnly, drop("IF c.return_state='재발송대기' AND r.state='공급사불가' THEN", "IF false THEN")]); await no(`${k} RET-08만`, play(live, "RET-08"), msg.r08, [claimOnly]); await no(`${k} RET-08을 먼저 당김`, play(live, "RET-08", "당김", "ORD-16"), msg.r08, [claimOnly]);
+    // 판매처가 교환 불가를 알린 때와 공급처가 품절로 답한 때는 다를 수 있다. 대체 공급처도 같다.
+    for (const p of [["ORD-16", "RET-08@"], ["ORD-16@", "RET-08"]]) await keep(`${k} 시각이 다른 ${p.join("+")}`, play(live, ...p), msg.o16, ["so_exchange_run_pairs", "ARRAY['TRN-ORD-16','TRN-ORD-17'],false", "ARRAY['TRN-ORD-16','TRN-ORD-17'],true"]);
+    for (const p of [["대체", "RET-21@"], ["대체@", "RET-21"]]) await keep(`${k} 시각이 다른 ${p.join("+")}`, play(sold, ...p), msg.o18, ["so_exchange_run_pairs", "ARRAY['TRN-ORD-18'],false", "ARRAY['TRN-ORD-18'],true"]);
     await yes(`${k} RET-21+ORD-18`, play(sold, "RET-21", "대체")); await no(`${k} RET-21만`, play(sold, "RET-21"), msg.r21, [claimOnly, drop("IF c.return_state='재발송대기' AND r.state='공급사불가' THEN", "IF false THEN")]); await no(`${k} ORD-18만`, play(sold, "대체"), msg.o18, [runOnly]);
     await no(`${k} 품절인 채 다시 승인(RET-06)`, play(sold, "RET-06"), msg.sold, [drop("IF c.return_state='재발송대기' AND r.state='공급사불가' THEN", "IF false THEN")]);
     // 한 transaction에서 끝까지 옮긴 묶음.
@@ -116,5 +119,24 @@ try {
     for (const n of ["RET-05", "RET-09", "RET-25"]) await yes(`수집 시각으로 끝난 ${n}`, part(at, n)); const same: Change = ["so_stop_collection_basis", " AND c.observed_at=p_at", ""];
     await no("그 시각에 읽지 않은 교환", part(late), text, [same]); await no("처음 본 시각이 다른 교환", part(null), text, [same]); await no("취소 완료를 확인한 시각은 근거가 아님", async c => { await b.collect(c, o.item, at, true); await part(null)(c); }, text, [same]); }
   process.stdout.write("통과 RX06 수집 시각으로 끝난 재발송은 그 교환을 같은 시각에 읽은 수집만 근거\n");
+  // RX07: 재발송 건이 없는 교환과, 재발송 건을 만들 때의 검사.
+  for (const k of kinds) {
+    const waiting = await claims("exchange", [...paths.판매처처리대기!, "RET-06"], k), open = await claims("exchange", paths.판매처처리대기!, k), none = "IF r.id IS NULL AND t='TRN-RET-07' THEN";
+    await no(`${k} 재발송 건이 없는 RET-08`, play(waiting, "RET-08"), msg.r08, [drop(none, "IF r.id IS NULL THEN")]); await no(`${k} 재발송 건이 없는 RET-21`, play(open, "RET-21"), msg.r21, [drop(none, "IF r.id IS NULL THEN")]); await no(`${k} 한 번에 RET-08·09`, play(waiting, "RET-08", "RET-09"), msg.r08, [drop(none, "IF r.id IS NULL THEN")]);
+    await keep(`${k} 판매처가 새 주문으로 재발송한 RET-07`, play(waiting, "RET-07"), msg.r07, drop(none, "IF false THEN")); for (const n of ["RET-05", "RET-09", "RET-25"]) await yes(`${k} 재발송 건이 없는 ${n}`, play(open, n));
+    const make = (o: Swap): Run => async c => { await b.free(c, o); await c.query("UPDATE fulfillment_runs SET ended_at=clock_timestamp() WHERE id=$1", [o.run]); await insert(c, "fulfillment_runs", { seller_id: a.seller, order_item_id: o.item, supplier_id: first[k], kind: "replacement", replacement_claim_id: o.swap, prior_run_id: o.run, option_snapshot: {}, components_snapshot: [], state: "신규" }); };
+    await yes(`${k} 승인된 교환의 재발송을 만듦`, make(waiting)); await yes(`${k} 승인을 읽기 전에 재발송을 만듦`, make(open));
+    for (const n of ["RET-05", "RET-09", "RET-25"]) { const over = await claims("exchange", [...paths.판매처처리대기!, n], k), made = make(over); await no(`${k} ${n}로 끝난 교환에 재발송을 만듦`, made, msg.open, [left]); assert.equal(said(await b.attempt(a, made, () => db.query("DROP TRIGGER exchange_run_made ON fulfillment_runs"))), "저장됨"); killed(1); }
+  }
+  process.stdout.write("통과 RX07 재발송 건이 없는 교환은 RET-07과 끝나는 길 3개만 저장하고 RET-08·21은 거부, 끝난 교환에는 재발송 건을 만들 수 없음, 공급처 3종\n");
+  // RX08: 결과를 적으면 화면이 읽는 상품주문의 판이 오르고, 결과의 시각은 주문보다도 하루 넘게 이를 수 없다.
+  { const o = await reship("manual"), revision = async (c: C) => (await c.query("SELECT mutation_revision r FROM order_items WHERE id=$1", [o.item])).rows[0].r as string, write = (v: string | null, when: Date | null) => (c: C) => c.query("UPDATE claims SET exchange_outcome=$2,exchange_outcome_at=$3 WHERE id=$1", [o.swap, v, when]);
+    const raised = (w: (c: C) => Promise<unknown>, first?: (c: C) => Promise<unknown>): Run => async c => { if (first) await first(c); const was = await revision(c); await w(c); if (await revision(c) === was) throw Object.assign(new Error("판이 오르지 않음"), { code: "판" }); };
+    const columns = (from: string, to: string) => async () => { const d = (await db.query("SELECT pg_get_triggerdef(oid) d FROM pg_trigger WHERE tgrelid='claims'::regclass AND tgname='z_mutation_propagate'")).rows[0].d as string; assert.equal(d.split(from).length, 2, from); await db.query("DROP TRIGGER z_mutation_propagate ON claims"); await db.query(d.replace(from, to)); };
+    const both = columns(",exchange_outcome,exchange_outcome_at'", "'"), value = columns(",exchange_outcome,exchange_outcome_at'", ",exchange_outcome_at'");
+    for (const [label, run, without] of [["처음 적음", raised(write("rejected", at)), both], ["비움", raised(write(null, null), write("rejected", at)), both], ["같은 시각의 다른 값", raised(write("done", at), write("rejected", at)), value]] as const) { await yes(`판: ${label}`, run); assert.equal(said(await b.attempt(a, run, without)), "판 판이 오르지 않음", label); killed(1); }
+    const old = await b.save(a, async c => { const p = await b.make2(c, a, "manual", false), swap = await insert(c, "claims", { seller_id: a.seller, order_item_id: p.item, sales_source_id: a.source, external_claim_key: id(), origin: "channel", kind: "exchange", external_status_raw: "합성", observed_at: at, return_state: "접수감지" }); for (const n of [...paths.판매처처리대기!, "RET-06"]) await b.move(c, a, swap, n, new Date(base - 120 * hour)); return swap; }) as string, set = (when: Date): Run => c => c.query("UPDATE claims SET exchange_outcome='rejected',exchange_outcome_at=$2 WHERE id=$1", [old, when]);
+    await yes("승인이 주문보다 이른 교환: 주문보다 24시간 이른 결과", set(new Date(base - 24 * hour))); await no("승인이 주문보다 이른 교환: 주문보다 24시간 1초 이른 결과", set(new Date(base - 24 * hour - 1000)), "교환 결과의 시각은 교환 승인보다 하루 넘게 이를 수 없음", [["so_exchange_outcome_guard", "SELECT greatest(max(e.occurred_at),(SELECT o.ordered_at", "SELECT least(max(e.occurred_at),(SELECT o.ordered_at"]]); }
+  process.stdout.write("통과 RX08 결과를 적거나 바꾸거나 비우면 상품주문의 판이 오름, 결과의 시각은 승인과 주문 가운데 늦은 것보다 하루까지만 이름\n");
   process.stdout.write(`통과 변이 ${killed()}종이 모두 드러남\n`);
 } finally { await e.close(); }
