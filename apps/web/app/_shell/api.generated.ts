@@ -958,13 +958,15 @@ export interface components {
              */
             stage: "asking" | "fetching_recipient" | "recipient_unavailable";
             /**
-             * @description 묻는 까닭. tracking_only는 반품·교환 없이 판매처에 송장만 있음, exchange_replacement_claim은 판매처가 만든 교환 재발송 주문에 반품이나 교환이 있음이다. asking이면 늘 값이 있다. 뒤의 두 단계에서는 화면이 쓰지 않으며, 그 까닭이 이미 사라졌으면 null이다.
+             * @description 묻는 까닭. tracking_only는 반품·교환 없이 판매처에 송장만 있음, exchange_replacement_claim은 판매처가 만든 교환 재발송 주문에 반품이나 교환이 있음, shipped_answer_unsaved는 "이미 보냈어요"를 접수했지만 저장하지 못했고 물을 때 보인 까닭이 지금은 판매처에서 사라짐이다(R452). 저장하지 못했어도 그 까닭이 아직 있으면 앞의 둘이다. shipped_answer_unsaved는 asking에서만 온다. asking이면 늘 값이 있다. 뒤의 두 단계에서는 화면이 쓰지 않으며, 그 까닭이 이미 사라졌으면 null이다.
              * @enum {string|null}
              */
-            reason: "tracking_only" | "exchange_replacement_claim" | null;
-            /** @description 판매처에 들어 있는 송장. null은 판매처에 송장이 없는 것이고 모름이 아니다. 화면은 줄을 숨긴다. "이미 보냈어요"를 저장하지 못해 남은 할 일인데 그 뒤 송장이 사라졌으면 물을 때 보인 송장이다(x-ship-check-contract.answers.unsavedShipped). */
+            reason: "tracking_only" | "exchange_replacement_claim" | "shipped_answer_unsaved" | null;
+            /** @description 판매처에 들어 있는 송장. null은 판매처에 송장이 없는 것이고 모름이 아니다. 화면은 줄을 숨긴다. "이미 보냈어요"를 저장하지 못해 남은 할 일인데 그 뒤 송장이 사라졌으면 물을 때 보인 송장이고 trackingGone이 true다(x-ship-check-contract.answers.unsavedShipped). */
             tracking: components["schemas"]["ObservedTracking"] | null;
-        } & (unknown & unknown);
+            /** @description 보인 송장이 지금은 판매처에 없는지(R452). reason과 따로 정한다. true면 화면은 송장 줄의 값 뒤에 지금은 판매처에 없다고 붙인다. 저장하지 못한 "이미 보냈어요"로 다시 묻는 때에만 true다. tracking이 null이면 늘 false다. 사라진 반품·교환은 따로 알리지 않는다. */
+            trackingGone: boolean;
+        } & (unknown & unknown & unknown & unknown);
         /** @description 판매처에서 읽었지만 우리 주문의 송장(Tracking)으로 삼지 않은 송장(T277-276). 번호가 있으면 택배사를 몰라도 송장이 있는 것이다. 누가 넣었는지는 모른다. */
         ObservedTracking: {
             /** @description 판매처가 준 택배사. null은 모르는 것이고 번호만 보인다. */
@@ -1289,7 +1291,7 @@ export interface components {
             listing?: components["schemas"]["HomeTaskListing"];
             /** @description 상세 정보 줄의 값. 필드가 없으면 옛 서버이거나 더 줄 값이 없는 할 일이다. */
             detail?: components["schemas"]["HomeTaskDetail"];
-        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
         /** @description 읽기용 처리 대상. listing_connection은 DB §3.2/Q03의 seller/source와 두 원문 정확값 영역을 재사용하며 저장행 UUID·parent 승인 UUID를 그룹 키로 쓰지 않는다. 다른 대상은 기존의 현재 인가된 실체 ID다. connection.id는 범위를 합성하지 않은 기존 연결 ID이며 범위가 필요한 원인에만 scope를 넣고 나머지는 null 대신 생략한다. 처리 action은 안정된 동작 분류이며 scope를 문자열에 붙이지 않는다. 새 영속 테이블이나 쓰기 capability가 아니다. */
         HomeTaskTarget: {
             /** @enum {string} */
@@ -1590,7 +1592,7 @@ export interface components {
             replacement?: "none" | "stopped" | "shipped" | null;
             /** @description 돌려보내기에서 받는 사람 정보를 가렸는지(T277-168, R401). RecipientView.masked와 같은 뜻이다. true면 화면은 "돌려보냈어요" 바로 위에 "받는 사람 정보를 가렸어요. 주소는 판매처에서 확인해 주세요"를 보인다. 할 일과 버튼은 그대로 둔다. false면 아직 가리지 않은 것이고, null은 모르는 것이라 그 글을 보이지 않는다. 가린 시각과 받는 사람 정보는 주지 않는다. 미리 알리지 않으므로 가릴 예정도 주지 않는다. 처음 읽을 때 이미 발송되어 받는 사람 정보를 가져오지 않은 주문은 가린 적이 없으므로 false이고, 30일이 지나도 false다. 그 사실은 getOrder(target.id)의 recipient.notCollected로 알고, 화면은 그것을 먼저 보아 true면 "이미 발송된 주문이라 받는 사람 정보를 가져오지 않았어요. 주소는 판매처에서 확인해 주세요"를 같은 자리에 보인다(T277-285, R425). 필드가 없으면 돌려보내기가 아니다. */
             recipientMasked?: boolean | null;
-            /** @description 지금 연결된 공급처인데 그 발주를 살아 있는 거래 연결로 올리지 않아 판매자가 직접 알려야 하는지(T277-285, BR-024, R421). true면 화면은 "연결로 보낸 발주가 아니라서 앱으로 알릴 수 없어요"를 보인다. 연결 전에 파일로 전했거나 끊긴 옛 연결로 올린 발주다. false면 그 줄이 없다. 미가입이거나 지금 연결이 끊긴 공급처도 false다. null은 모르는 것이고 줄을 보이지 않는다. 취소 차단, 다시 보내 달라고 알리기, 회수 안내에만 준다. 다시 보내 달라고 알리기에는 필수이고, 나머지 둘에서 필드가 없으면 옛 서버다. */
+            /** @description 지금 연결된 공급처인데 그 발주를 살아 있는 거래 연결로 올리지 않아 판매자가 직접 알려야 하는지(T277-285, BR-024, R421). true면 화면은 "연결로 보낸 발주가 아니라서 앱으로 알릴 수 없어요"를 보인다. 연결 전에 파일로 전했거나 끊긴 옛 연결로 올린 발주다. false면 그 줄이 없다. 미가입이거나 지금 연결이 끊긴 공급처도 false다. null은 모르는 것이고 줄을 보이지 않는다. 취소 차단, 다시 보내 달라고 알리기, 회수 안내와 송장 확인(T277-289)에만 준다. 다시 보내 달라고 알리기에는 필수이고, 나머지에서 필드가 없으면 옛 서버다. 송장 확인에서는 trackingIssue.sentBy와 짝이다. true면 unregistered_supplier, false면 connected_supplier나 unregistered_supplier, null이면 sentBy도 모르는 것이고, 직접 보낸 주문에는 필드가 없다. */
             sentOutsideConnection?: boolean | null;
             /** @description 회수 안내와 회수 지연에서 앞 반품·교환으로 받은 물건이 아직 있을 수 있는지(T277-285, R421). OrderItem.priorReturn과 같은 뜻이다. null은 보일 줄이 없는 것이고 모름이 아니다. 필드가 없으면 옛 서버이거나 확인하지 못한 것이며 줄을 보이지 않는다. */
             priorReturn?: components["schemas"]["PriorReturn"] | null;
@@ -1648,6 +1650,7 @@ export interface components {
             stage: components["schemas"]["ShipCheckStatus"]["stage"];
             reason: components["schemas"]["ShipCheckStatus"]["reason"];
             tracking: components["schemas"]["ShipCheckStatus"]["tracking"];
+            trackingGone: components["schemas"]["ShipCheckStatus"]["trackingGone"];
             /** @description 판매처가 준 상태 원문(OrderItem.rawState). 화면은 COPY "주문의 판매처 상태"의 말로 적고 원문을 그대로 보이지 않는다. */
             marketplaceState: string;
             /**
@@ -1659,7 +1662,7 @@ export interface components {
             shippingDeadline: components["schemas"]["DispatchDeadline"] | null;
             /** @description 그 상품주문의 판. OrderItem.revision과 같은 값이며 두 요청의 X-Expected-Revision에 넣는다. 화면이 보인 값과 같은 시점의 판이고, 지금 판만 새로 읽어 옛 값과 함께 주지 않는다. */
             orderRevision: components["schemas"]["Revision"];
-        } & (unknown & unknown);
+        } & (unknown & unknown & unknown & unknown);
         /**
          * @description 클레임 할 일의 까닭과 버튼을 가르는 종류(T277-251). cancel_before_shipping은 나가기 전의 취소, cancel_while_sending은 발주를 보냈는지 확인하는 중에 온 취소(TRN-CAN-46)이고 버튼이 없음(R400. 기한은 cancel_claim, 모르면 shipping, 둘 다 모르면 null이고 급하지 않음(R404)), already_shipped는 이미 출고됨, canceled_shipment는 취소된 주문 출고, claim_check는 클레임 확인 필요, collection_notice는 회수 안내, collection_delayed는 회수 지연, marketplace_processing은 판매처에서 처리할 반품·교환이다. shipment_resume_notice는 다시 보내 달라고 알리기, send_back_to_customer는 회수한 물건을 고객에게 돌려보내기이며 둘 다 클레임이 끝난 뒤의 할 일이다(T277-168). 이 둘은 HomeTask.processingAction과 Exception.kind도 같은 문자열이다. 여닫는 조건은 x-claim-followup-contract에 있다.
          * @enum {string}
@@ -1715,7 +1718,7 @@ export interface components {
              */
             reason: "format" | "carrier_mismatch" | "duplicate" | null;
             /**
-             * @description 송장을 고쳐야 하는 쪽을 가르는 값. 연결된 공급처, 미가입 공급처, 직접 보낸 주문이다. null은 모르는 것이다.
+             * @description 틀린 송장을 다시 넣어 달라고 앱이 공급처에 요청했는지를 가르는 값(TRN-ORD-22, BR-024, T277-289). 지금 연결됐는지가 아니라 그 발주를 전한 길로 정한다(x-app-dispatch-only-contract). connected_supplier는 지금 살아 있는 거래 연결로 올린 발주에서 올린 뒤에 틀린 것이라 앱이 요청한 것이고, 화면은 "공급처에 다시 넣어 달라고 요청했어요. 직접 고쳐도 돼요"를 보인다. unregistered_supplier는 앱이 요청하지 않은 공급처의 주문이다. 미가입 공급처뿐 아니라 파일로 전했거나 끊긴 연결로 올린 발주와 연결로 올리기 전에 틀린 것도 들고, 지금 연결된 공급처여도 같다. 화면은 "공급처에 확인하고 고쳐 주세요"를 보인다. seller는 직접 보낸 주문이고 화면은 "확인하고 고쳐 주세요"를 보인다. null은 모르는 것이고 화면은 요청했다고 말하지 않는다. 공급처가 가입했는지 알리는 값으로 쓰지 않는다.
              * @enum {string|null}
              */
             sentBy: "connected_supplier" | "unregistered_supplier" | "seller" | null;

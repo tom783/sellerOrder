@@ -340,10 +340,10 @@ describe("아직 돌려보내지 않은 물건", () => {
     for (const task of ["claim_check", "cancel_before_shipping"]) expect(only(collect(task, { priorReturn: null })), task).not.toEqual([]);
     reject("HomeTask", [["돌려보내기", set(sendBack, { priorReturn: null })], ["다시 보내 달라고 알리기", set(resumeNotice, { priorReturn: null })]]);
   });
-  // 이 할 일들의 나머지 조건은 task-detail 시험이 본다. 여기서는 T277-168·285가 더한 조건만 견준다.
+  // 이 할 일들의 나머지 조건은 task-detail 시험이 본다. 여기서는 T277-168·285·289가 더한 조건만 견준다.
   const extra = ajv.compile({ $id: "https://sellerorder.invalid/followup-guards", allOf: schemas.HomeTask.allOf.filter((row: Record<string, unknown>) => row["x-claim-followup-guard"]) });
   const only = (value: unknown) => extra(JSON.parse(JSON.stringify(value))) ? [] : extra.errors!.map(row => row.schemaPath);
-  it("앱으로 알릴 수 없는 까닭은 알리는 할 일 셋에만 있고, 있으면 공급처도 있다", () => {
+  it("앱으로 알릴 수 없는 까닭은 알리는 할 일 셋과 송장 확인에만 있고, 있으면 공급처도 있다(송장 확인은 app-dispatch-only 시험)", () => {
     accept("HomeTask", [true, false, null].map(value => [`${value}`, set(resumeNotice, { sentOutsideConnection: value })]));
     reject("HomeTask", [["자리 없음", set(resumeNotice, { sentOutsideConnection: undefined })], ["글자", set(resumeNotice, { sentOutsideConnection: "true" })], ["공급처를 모르는데 까닭", set(resumeNotice, { sentOutsideConnection: true, supplier: null })], ["돌려보내기", set(sendBack, { sentOutsideConnection: false })]]);
     const stop = (detail: object) => ({ ...resumeNotice, processingAction: "claim_confirmation", badgeKind: "cancel_block", detail: { claimTask: "cancel_before_shipping", supplier, ...detail } });

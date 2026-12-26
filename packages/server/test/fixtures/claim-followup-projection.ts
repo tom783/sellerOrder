@@ -5,7 +5,7 @@ type Clause = Record<string, unknown>;
 const guard = "x-claim-followup-guard";
 const operations = ["markClaimResumeDelivered", "markClaimItemSentBack"];
 /** 기존 스키마에 더한 조건의 수. HomeTaskDetail의 필드와 x-home-v2-guard 안의 목록은 withoutHomeV2가 통째로 뗀다. */
-const guards: Record<string, number> = { OrderItem: 3, Notification: 1, Exception: 1, HomeTask: 8 };
+const guards: Record<string, number> = { OrderItem: 3, Notification: 1, Exception: 1, HomeTask: 9 };
 const kindNote = " shipment_resume_notice(다시 보내 달라고 알리기)와 send_back_to_customer(회수한 물건을 고객에게 돌려보내기)는 끝난 클레임 하나가 원인이고(causeId) 대상은 그 상품주문 하나다. 앞의 것은 dueAt과 urgentAt이 함께 있거나 함께 없고, 뒤의 것은 둘 다 없어 긴급이 되지 않는다(x-claim-followup-contract).";
 // getClaimManualMessage의 설명에서 더하거나 고친 문장만 이전 문구로 되돌린다.
 const messageNotes: readonly (readonly [string, string])[] = [
@@ -14,10 +14,11 @@ const messageNotes: readonly (readonly [string, string])[] = [
   ["위에 적은 때가 모두 아니면 409 INVALID_TRANSITION이다. 읽기만 하며 클레임 상태를 바꾸거나 전달 여부를 기록하거나 공유 시도를 만들지 않는다.", "해당 안내 상태가 아니면 409 INVALID_TRANSITION이다. 전달 여부를 기록하거나 공유 시도를 만들지 않는다."],
 ];
 
-/** T277-168의 추가분만 확인하고 뗀 계약. 현재 모양은 claim-followup.contract.test.ts가 검증한다. */
+/** T277-168·285·289의 추가분만 확인하고 뗀 계약. 현재 모양은 claim-followup.contract.test.ts가 검증한다. */
 export function withoutClaimFollowup(api: ReturnType<typeof parse>) {
   const all = api.components.schemas;
   delete api["x-claim-followup-contract"];
+  delete api["x-app-dispatch-only-contract"];
   for (const path of ["/claims/{claimId}/resume-delivered", "/claims/{claimId}/sent-back"]) { deepStrictEqual(typeof api.paths[path], "object", path); delete api.paths[path]; }
   for (const screen of ["SCR-01", "SCR-08"]) api["x-screen-operations"][screen] = api["x-screen-operations"][screen].filter((name: string) => !operations.includes(name));
   for (const name of ["ClaimEndNotice", "PriorReturn", "ClaimFollowupResult", "ClaimFollowupConflict"]) { deepStrictEqual(typeof all[name], "object", name); delete all[name]; }

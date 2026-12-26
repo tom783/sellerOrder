@@ -189,7 +189,7 @@ describe("배지 재료 (R371)", () => {
   const claimOf = (kind: S["HomeTaskBadgeKind"]) => claimTypes[kind] ? { claim: { type: claimTypes[kind], shipped: kind === "cancel_block" ? false : true } } : {};
   // 발송 확인은 배지와 함께 상세가 있어야 한다. 그 밖의 조건은 ship-check.contract.test.ts가 본다.
   const shipCheck = (deadline: S["HomeTaskDeadline"] | null): Partial<S["HomeTask"]> => ({ taskKind: "ship_check", processingAction: "ship_check", deadline: deadline ?? time("shipping"),
-    detail: { orderNumber: "1", shipCheck: { stage: "asking", reason: "tracking_only", tracking: { carrierCode: null, trackingNumber: "1" }, marketplaceState: "PAID", marketplaceCheckedAt: at, shippingDeadline: null, orderRevision: 1 } } });
+    detail: { orderNumber: "1", shipCheck: { stage: "asking", reason: "tracking_only", tracking: { carrierCode: null, trackingNumber: "1" }, trackingGone: false, marketplaceState: "PAID", marketplaceCheckedAt: at, shippingDeadline: null, orderRevision: 1 } } });
   it("묶음마다 드는 배지만 표시줄과 할 일에 같게 받는다", () => {
     expect(Object.keys(allowed).sort()).toEqual([...schemas.HomeTaskGroup.enum].sort());
     expect([...stockClaim, ...setup, ...inventory, ...other].sort()).toEqual([...schemas.HomeTaskBadgeKind.enum].sort());
