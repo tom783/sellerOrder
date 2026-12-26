@@ -2,7 +2,7 @@
 
 화면을 만들거나 검수하거나 구현하기 전에 이 한 장을 먼저 읽는다. 지난 대화는 읽지 않는다. 120줄 안으로 둔다.
 
-- 주인: 디자인 총괄 · 마지막 정리: 2026-12-25
+- 주인: 디자인 총괄 · 마지막 정리: 2026-12-26
 - 지금 판: 판매자 홈 v2 · 확정
 
 ## 읽는 순서
@@ -17,7 +17,9 @@
 - 확정: 판매자 홈 v2 [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=652-1190) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=892-50048)(오너 2026-12-24, F-042)
 - 확정: 홈에서 할 일을 눌렀을 때의 상세 [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1051-50156) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1057-50164)(오너 2026-12-25, F-043). 나머지 할 일의 상세 [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1097-50221) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1098-50251)(오너 2026-12-25, F-047)
 - 확정: 발주 시각과 쉬는 날 [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1205-50324) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1143-50282)(오너 2026-12-25, F-048·F-051·F-052). 누르는 것의 [상태 판](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1229-50384)
-- 이전 판, 쓰지 않음: 판매자 홈 v1 열두 장([네 장](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=571-110) · [여덟 장](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=585-189)). 확정하지 않았던 할 일 0건·확인 중·확인 못 함 [여덟 장](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=613-11848)은 v2가 대신한다. 발주 시각과 쉬는 날의 [앞선 휴대폰 흐름](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=978-1032)과 [공휴일 비교 판](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1082-50157). PC에서 고치는 자리의 [고르기 판](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1174-50397)은 견준 그림이다(F-049)
+- 확정: 상품의 발주 설정과 공급처 바꾸기 [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1519-50353) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1520-50358)(오너 2026-12-26, F-053·F-054·F-055)
+- 그리는 중: 주문 상세. 받는 사람과 송장을 먼저 보인다(오너 2026-12-26, F-056)
+- 이전 판, 쓰지 않음: 판매자 홈 v1 열두 장([네 장](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=571-110) · [여덟 장](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=585-189)). 확정하지 않았던 할 일 0건·확인 중·확인 못 함 [여덟 장](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=613-11848)은 v2가 대신한다. 발주 시각과 쉬는 날의 [앞선 휴대폰 흐름](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=978-1032)과 [공휴일 비교 판](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1082-50157). PC에서 고치는 자리의 [고르기 판](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1174-50397)은 견준 그림이다(F-049). 견준 그림 셋도 쓰지 않는다: [발주 설정을 묶는 법](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1267-50346)(F-053), [공급처 바꾸기의 순서](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1267-50347)(F-054), [주문을 열었을 때의 순서](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1348-50348)(F-056)
 
 ## 아직 정하지 않은 것
 
@@ -41,7 +43,7 @@
 | [map.json](map.json) | 블록 ↔ Figma ↔ 코드 경로 | 디자인 쪽은 웹디자이너, 코드 쪽은 풀스택 개발자 |
 | [feedback.md](feedback.md) | 오너 피드백 원문과 반영한 곳 | 디자인 총괄 |
 
-- Figma 변수 이름은 아직 토큰 경로와 다르다. 진행 중인 화면이 끝난 뒤 웹디자이너가 토큰 경로에 맞춘다.
+- Figma의 변수와 글자 스타일 이름은 토큰 경로와 같다. 확정 묶음 여덟의 간격과 모서리도 쓰임에 맞는 이름으로 묶었다. 남은 것은 문서에 토큰이 없는 12px 자리 셋(메뉴 줄의 아이콘과 글 사이, 휴대폰 할 일 목록 카드의 위아래, 화면의 위아래 사이)과 그림자 스타일이다. 12px 자리는 메뉴와 화면 뼈대의 블록 문서를 만들 때 정한다.
 
 ## 블록 목록
 
@@ -52,6 +54,8 @@
 | 발주 요약 | 블록 | 후보 | 홈에서 보낼 발주를 확인하고 한 번에 보낼 때 | [order-summary](blocks/order-summary.md) |
 | 할 일 상세 | 블록 | 후보 | 홈에서 할 일을 눌러 까닭을 보고 그 자리에서 처리할 때 | [task-detail](blocks/task-detail.md) |
 | 발주 시각과 쉬는 날 | 블록 | 후보 | 다음 발주를 확인하고 발주하는 시각과 쉬는 날을 정할 때 | [dispatch-schedule](blocks/dispatch-schedule.md) |
+| 상품의 발주 설정과 공급처 바꾸기 | 블록 | 후보 | 상품을 어느 공급처가 언제 보내는지 보고 바꿀 때 | [product-dispatch](blocks/product-dispatch.md) |
+| 잠깐 뜨는 알림 | 블록 | 후보 | 저장이 끝나 화면이 바뀐 뒤 결과를 알릴 때 | [toast](blocks/toast.md) |
 
 ## 점검
 

@@ -99,8 +99,8 @@
       "skeleton": { "$type": "color", "$value": "{primitive.color.gray-200}", "$description": "불러오는 중에 보이는 빈 줄. 높이 12, 모서리는 radius.badge. 확정 화면 판매자 홈 v2의 값, 2026-12-24" },
       "row-hover": { "$type": "color", "$value": "{primitive.color.gray-100}", "$description": "목록 줄, 누르는 줄, 메뉴 줄, \"메뉴\" 버튼을 가리킬 때의 면. 오너 확정 2026-12-25(F-051)" },
       "row-pressed": { "$type": "color", "$value": "{primitive.color.gray-150}", "$description": "목록 줄, 누르는 줄, 메뉴 줄, \"메뉴\" 버튼을 누르는 동안의 면. 오너 확정 2026-12-25(F-051)" },
-      "summary-cell-hover": { "$type": "color", "$value": "{primitive.color.gray-50}", "$description": "요약 칸을 가리킬 때의 면. 고르지 않은 칸에만 쓴다. 가정, 디자인 총괄 2026-12-24, 오너 확인 전" },
-      "summary-cell-pressed": { "$type": "color", "$value": "{primitive.color.gray-150}", "$description": "요약 칸을 누르는 동안의 면. 고르지 않은 칸에만 쓴다. 가정, 디자인 총괄 2026-12-24, 오너 확인 전" }
+      "summary-cell-hover": { "$type": "color", "$value": "{primitive.color.gray-200}", "$description": "요약 칸을 가리킬 때의 면. 고르지 않은 칸에만 쓴다. 오너 확정 2026-12-26(F-057)" },
+      "summary-cell-pressed": { "$type": "color", "$value": "{primitive.color.gray-300}", "$description": "요약 칸을 누르는 동안의 면. 고르지 않은 칸에만 쓴다. 오너 확정 2026-12-26(F-057)" }
     },
     "text": {
       "brand": {
@@ -157,8 +157,8 @@
         "$description": "\"확인했어요\" 버튼 글자. 확정 화면 판매자 홈 v2의 값, 2026-12-24",
         "$extensions": { "orca.contrast": { "on": "color.action.secondary-bg", "min": 4.5 } }
       },
-      "secondary-bg-hover": { "$type": "color", "$value": "{primitive.color.gray-200}", "$description": "\"확인했어요\" 버튼을 가리킬 때의 면. 가정, 디자인 총괄 2026-12-24, 오너 확인 전" },
-      "secondary-bg-pressed": { "$type": "color", "$value": "{primitive.color.gray-300}", "$description": "\"확인했어요\" 버튼을 누르는 동안의 면. 가정, 디자인 총괄 2026-12-24, 오너 확인 전" },
+      "secondary-bg-hover": { "$type": "color", "$value": "{primitive.color.gray-200}", "$description": "\"확인했어요\" 버튼을 가리킬 때의 면. 오너 확정 2026-12-26(F-057)" },
+      "secondary-bg-pressed": { "$type": "color", "$value": "{primitive.color.gray-300}", "$description": "\"확인했어요\" 버튼을 누르는 동안의 면. 오너 확정 2026-12-26(F-057)" },
       "quiet-bg": { "$type": "color", "$value": "{primitive.color.gray-50}", "$description": "\"닫기\" 버튼 면. 확정 화면 판매자 홈 v2의 값, 2026-12-24" },
       "quiet-fg": {
         "$type": "color",
@@ -238,7 +238,7 @@
   },
   "shadow": {
     "raised": { "$type": "shadow", "$value": "{primitive.shadow.raised}", "$description": "요약 띠에서 고른 칸 하나에만. 오너가 고른 값(결정표 F, 2026-12-24)" },
-    "overlay": { "$type": "shadow", "$value": "{primitive.shadow.overlay}", "$description": "화면 위에 잠시 뜨는 창(검색 결과, 메뉴, 팝업)에만. 오너가 고른 값(결정표 F, 2026-12-24)" }
+    "overlay": { "$type": "shadow", "$value": "{primitive.shadow.overlay}", "$description": "화면 위에 잠시 뜨는 창(검색 결과, 메뉴, 팝업)과 잠깐 뜨는 알림에만. 오너가 고른 값(결정표 F, 2026-12-24)" }
   },
   "motion": {
     "duration": {

@@ -173,6 +173,30 @@ test("키보드로 네 칸을 차례로 옮기고 초점 선이 칸 안에 보�
 });
 
 const labels = ["전체 할 일", "먼저 확인할 일", "보낼 발주", "남은 할 일"];
+test("보낼 발주 설명은 고르지 않은 칸을 가리키거나 누르는 동안 짙어진다", async ({ page }) => {
+  await page.goto("/");
+  const dispatch = cell(page, "보낼 발주");
+  const note = dispatch.getByText("주문 63건", { exact: true });
+  const secondary = await token(page, "--color-text-secondary");
+  const tertiary = await token(page, "--color-text-tertiary");
+
+  await expect(dispatch).toHaveAttribute("aria-pressed", "false");
+  await expect(note).toHaveCSS("color", tertiary);
+  await dispatch.hover();
+  await expect(note).toHaveCSS("color", secondary);
+  await page.mouse.down();
+  await expect(note).toHaveCSS("color", secondary);
+  await page.mouse.up();
+
+  await expect(dispatch).toHaveAttribute("aria-pressed", "true");
+  await expect(dispatch).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(note).toHaveCSS("color", tertiary);
+  await page.mouse.down();
+  await expect(dispatch).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(note).toHaveCSS("color", tertiary);
+  await page.mouse.up();
+});
+
 const allUnread = (taskCheckState: "checking" | "failed") => ({ ...partialSummary, dispatchCoverage: "uncollected", taskCheckState, pendingDispatch: dispatchUnread.pendingDispatch });
 for (const [state, answer, text] of [
   ["건수가 있을 때", { json: summary }, null], ["0건일 때", { json: zeroSummary }, null], ["확인 중일 때", { json: allUnread("checking") }, "확인 중"],
