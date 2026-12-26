@@ -48,6 +48,12 @@ export const trackingFormat = task("tracking-format", { ...tracking, ...urgent, 
   detail: { orderNumber: "TS-100258", supplier: gangwon, shipment: parcel("12345678901", "13:40"), trackingIssue: { reason: "format", sentBy: "connected_supplier", duplicates: [] } } });
 export const trackingDuplicate = task("tracking-duplicate", { ...tracking, ...due("shipping", 26, null), group: "other", products: [product("통영 건멸치 1kg", "건멸치 / 1kg")],
   detail: { orderNumber: "TS-100260", supplier: tongyeong, shipment: parcel("123456789013", "11:32"), trackingIssue: { reason: "duplicate", sentBy: "unregistered_supplier", duplicates: [{ orderItemId: "order-2", orderNumber: "TS-100254", uploaded: true }] } } });
+/** 연결 전에 파일로 전한 발주의 송장. 지금 연결된 공급처지만 앱이 요청하지 않았다(T277-289). */
+export const trackingOutside = task("tracking-outside", { ...trackingFormat, id: "tracking-outside", detail: { ...trackingFormat.detail, trackingIssue: { reason: "format", sentBy: "unregistered_supplier", duplicates: [] }, sentOutsideConnection: true } });
+/** 송장 확인에서 계약이 함께 줄 수 있는 두 값(API.md §23). 마지막은 앱으로 알릴 수 없다는 설명이 보이는지다. */
+export const trackingPaths = ([["connected_supplier", false, false], ["unregistered_supplier", true, true], ["unregistered_supplier", false, false], [null, null, false], ["seller", undefined, false], ["unregistered_supplier", undefined, false]] as const)
+  .flatMap(([sentBy, outside, noted]) => (["format", null] as const).map(reason => [`${sentBy} ${outside} ${reason}`, task("tracking-path", { ...trackingFormat, id: "tracking-path",
+    detail: { ...trackingFormat.detail, trackingIssue: { reason, sentBy, duplicates: reason && [] }, ...(outside === undefined ? {} : { sentOutsideConnection: outside }) } }), noted] as const));
 export const trackingApply = task("tracking-apply", { ...tracking, ...due("shipping", 26, null), group: "other", badgeKind: "tracking_apply_check", processingAction: "tracking_confirmation", reason: "송장 반영을 확인해 주세요.",
   products: [product("나주 도라지배즙 30포", "도라지배즙 / 30포")], detail: { orderNumber: "TS-100263", supplier: gangwon, shipment: parcel("123456789024", "10:58", { uploadedAt: kst(24, "11:05") }) } });
 
@@ -63,5 +69,7 @@ export const claimCheckCancel = task("claim-check-cancel", { ...cancel, urgent: 
   detail: { orderNumber: "TS-100271", claimTask: "claim_check", claimState: "감지됨" } });
 export const claimCheckExchange = task("claim-check-exchange", { ...cancel, urgent: false, state: "열림", badgeKind: "exchange_check", deadline: null, claim: { type: "exchange", shipped: true }, products: [product("영광 굴비 10마리", "굴비 / 10마리")],
   detail: { orderNumber: "TS-100277", supplier: tongyeong, claimTask: "claim_check", replacement: "shipped" } });
-/** 계약의 Claim 가운데 상세가 읽는 값. */
-export const claimRead = (rawState: string) => ({ rawState, observedAt: kst(24, "13:50"), reason: "" });
+/** 계약의 Claim 가운데 상세가 읽는 값. rawState는 클레임 줄의 상태라 주문의 상태와 이름표가 다르다. */
+export const claimRead = { rawState: "DELIVERING", observedAt: kst(24, "12:10"), orderItemId: "order-7", reason: "", collectionTracking: null };
+/** 계약의 OrderItem 가운데 상세가 읽는 값과, 읽으면 안 되는 받는 사람. */
+export const orderRead = (rawState: string, patch: object = {}) => ({ id: "order-7", rawState, stateRecognized: true, lastCheckedAt: kst(24, "13:50"), recipient: { name: "합성 받는이", phone: "010-0000-0000", address1: "합성 주소", notCollected: false }, ...patch });

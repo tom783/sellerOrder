@@ -2621,7 +2621,7 @@ SCR-01 "할 일의 상세" 표의 정보 줄마다 어디서 읽는지 적는다
 | 이미 출고됨 | "거부가 확인되면 송장을 이어서 올려요"를 뺄지 | **`detail.marketplaceDispatched`** |
 | 취소 확인: 발주를 보내는 중에 온 취소 | 주문번호, 공급처, 연락처, 취소 처리 기한(모르면 발송 기한, 둘 다 모르면 줄을 숨김). 버튼은 없다(R400, R404) | **`detail.claimTask=cancel_while_sending`**, 기존 `detail.orderNumber`, `detail.supplier`, `deadline`. 연락처는 기존 `Supplier` 값이다 |
 | 회수 안내, 회수 지연 | 회수 송장 | 기존 `getClaim.collectionTracking` |
-| 클레임 확인 필요 | 판매처 상태와 확인한 시각 | 기존 `getClaim`의 `rawState`, `observedAt` |
+| 클레임 확인 필요 | 판매처 상태와 확인한 시각 | 기존 `getOrder`의 `rawState`, `lastCheckedAt`. 주문 번호는 `target`이 `order_item`이면 그 `id`, `claim`이면 `getClaim.orderItemId`다 |
 | 클레임 확인 필요(교환) | 재발송을 멈췄는지 이미 보냈는지, 보냈으면 공급처 | **`detail.replacement`**, `detail.supplier` |
 | 다시 보내 달라고 알리기, 돌려보내기 | 주문번호, 공급처, 발송 기한 | 기존 `detail.orderNumber`, `detail.supplier`, `deadline`. 여닫는 조건은 §23(T277-168) |
 | 다시 보내 달라고 알리기 | 공급처에 전할 글 | 기존 `getClaimManualMessage`. 경로는 `detail.claimId` |
@@ -2653,6 +2653,7 @@ SCR-01 "할 일의 상세" 표의 정보 줄마다 어디서 읽는지 적는다
 - `claimId`는 취소된 주문 출고처럼 `target.kind`가 `claim`이 아닌 클레임 할 일에서 `getClaim`과 `recordReturnHandling`을 부르는 데 쓴다. 취소된 주문 출고의 `target.kind`가 `order_item`이면 필수이고, `shipment_resume_notice`와 `send_back_to_customer`는 늘 필수다.
 - `marketplaceDispatched=null`이면 화면은 송장을 이어서 올린다는 말을 하지 않는다.
 - **앞 값(`before`)**은 판매자가 마지막으로 연결을 맞다고 확인한 때의 값이다(R395). 처음 연결한 것도 확인이다. 확인하지 않은 사이에 A에서 B, 다시 C로 바뀌었으면 `before`는 A이고 바로 앞의 값 B를 주지 않는다. `connectionCheck`의 상품명과 옵션, `supplyLink.changes`가 모두 같다.
+- **지금 값(`now`)**의 빈 문자열은 읽었더니 값이 없던 때만이다. 지금 값을 읽지 못했으면 빈 문자열이나 옛 값으로 채우지 않고, 판매처 이름과 옵션이면 `connectionCheck`를, 거래처 상품이면 `supplyLink.changes`를 null로 준다. 화면은 서버의 까닭만 보이거나 줄을 숨긴다.
 - `before=null`은 앞 값을 모르는 것이다. 지금 값은 그대로 주고 화면은 화살표 없이 지금 값만 보인다. 새 문구는 없다.
 - 연결 확인에서 상품명의 앞 값을 모르면 바뀐 것만 보이지 않고 판매처 상품명과 판매처 옵션을 둘 다 보인다. 그래서 `productName.before=null`이면 옵션이 바뀌지 않았어도 `optionName`이 필수다. 까닭을 모를 때(`reason=null`)도 이름이 바뀌었는지 모르면 둘 다 준다.
 - 거래처 상품 바뀜에서 무엇이 바뀌었는지 모르면(`changes=null`) 화면은 그 줄을 숨긴다.

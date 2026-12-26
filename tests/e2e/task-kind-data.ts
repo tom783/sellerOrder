@@ -83,8 +83,8 @@ export const claimMessage = { message: "가나다상회입니다. 주문 TS-1002
   supplierContact: null, supplierContactUnavailableReason: "supplier_contact_storage_pending" };
 export const batch = { deliveredAt: kst(24, "09:00"), includedCount: 17, confirmationDueAt: kst(24, "11:00") } satisfies Pick<S["Batch"], "deliveredAt" | "includedCount" | "confirmationDueAt">;
 
-export type KindScene = Scene & { claim?: object | null; message?: object | null; batch?: object | null; /** 상품과 무관한 할 일. */ unrelated?: Task[]; unrelatedCoverage?: S["HomeCoverage"] };
-/** 장면을 붙인다. claim·message·batch가 없거나 null이면 지금 서버처럼 그 읽기가 없다. 돌려준 객체를 고치면 다음 요청부터 바뀐다. */
+export type KindScene = Scene & { claim?: object | null; order?: object | null; message?: object | null; batch?: object | null; /** 상품과 무관한 할 일. */ unrelated?: Task[]; unrelatedCoverage?: S["HomeCoverage"] };
+/** 장면을 붙인다. claim·order·message·batch가 없거나 null이면 지금 서버처럼 그 읽기가 없다. 돌려준 객체를 고치면 다음 요청부터 바뀐다. */
 export async function kindApi(page: Page, scene: KindScene) {
   const live: Awaited<ReturnType<typeof detailApi>> & KindScene = await detailApi(page, scene);
   const answerWith = (path: string, value: () => object | null | undefined) => page.route(path, route => {
@@ -93,6 +93,7 @@ export async function kindApi(page: Page, scene: KindScene) {
     return route.fulfill(json ? { json } : { status: 404, json: problem("NOT_FOUND", 404, false) });
   });
   await answerWith("**/v1/claims/*", () => live.claim);
+  await answerWith("**/v1/orders/*", () => live.order);
   await answerWith("**/v1/claims/*/manual-message", () => live.message);
   await answerWith("**/v1/batches/*", () => live.batch);
   if (scene.unrelated) {

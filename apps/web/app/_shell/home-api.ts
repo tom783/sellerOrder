@@ -88,6 +88,10 @@ const taskDetail = z.object({
   shipment: z.object({ carrierCode: z.string().min(1), trackingNumber: z.string().min(1), receivedAt: at, uploadedAt: at.optional(), source: z.string().optional() }).nullable().optional().catch(null),
   marketplaceDispatched: z.boolean().nullable().optional().catch(null),
   replacement: z.enum(["none", "stopped", "shipped"]).nullable().optional().catch(null),
+  recipientMasked: z.boolean().nullable().optional().catch(null),
+  sentOutsideConnection: z.boolean().nullable().optional().catch(null),
+  /** null은 보일 줄이 없는 것이고, 필드가 없으면 확인하지 못한 것이다. supplier가 없으면 판매자가 직접 받은 물건이다. */
+  priorReturn: z.object({ claimType: z.enum(["return", "exchange"]), supplier: z.object({ name: z.string().min(1) }).optional() }).nullable().optional().catch(undefined),
   trackingIssue: z.object({ reason: z.enum(["format", "carrier_mismatch", "duplicate"]).nullable().catch(null), sentBy: z.enum(["connected_supplier", "unregistered_supplier", "seller"]).nullable().catch(null),
     duplicates: z.array(z.object({ orderItemId: z.string().min(1), orderNumber: z.string().min(1).nullable(), uploaded: z.boolean().nullable() })).nullable() }).nullable().optional().catch(null),
   connectionCheck: z.object({ reason: z.enum(["renamed", "first_seen", "sales_stopped", "product_removed"]).nullable().catch(null), productName: textChange.optional(), optionName: textChange.optional(),
