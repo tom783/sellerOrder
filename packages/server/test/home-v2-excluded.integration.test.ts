@@ -205,13 +205,13 @@ describe("세는 때와 세지 않는 것", () => {
     expect(await stored(seen.summary.snapshot)).toMatchObject([{ excluded_order_count: null, order_item_id: null }]);
   });
   it("SCN-EXC-11: 어제 보낸 발주에서 빠진 주문은 풀릴 때까지 세고, 재조회 실패는 다음 발주로 옮겨도 센다", async () => {
-    let failed = "", moved = "";
+    let failed = "", run = "", moved = "";
     const seen = await read("풀릴 때까지", async v => {
       const farm = await v.supplier("과수원"), yesterday = await v.batch(farm, [], onDay(-1), "전달됨", sent()), tomorrow = await v.batch(farm, [], onDay(1));
       const listing = await v.listing("어제 빠진 연결 필요", "발견됨"), unlinked = await v.order(null, "매칭필요", { item: { listing_id: listing } });
       await v.batch(farm, [unlinked], onDay(-1), "전달됨", sent()).then(batch => exclude(v, batch, unlinked, "매칭 필요"));
       const order = await v.order((await v.product("옮긴 확인 실패", withSupplier(farm))).option, "발주대기", { item: { external_observed_at: hours(-30) }, run: { created_at: hours(-50) } });
-      failed = order.item; await exclude(v, yesterday, order, "재조회 실패"); moved = tomorrow;
+      failed = order.item; run = order.run; await exclude(v, yesterday, order, "재조회 실패"); moved = tomorrow;
       await pg.setup.query("UPDATE po_exclusions SET line_id=NULL WHERE order_item_id=$1", [order.item]);
       const line = await v.put("po_lines", { batch_id: tomorrow, fulfillment_id: order.run, order_item_id: order.item, product_snapshot: "합성", option_snapshot: "기본", sku_snapshot: "[]", quantity: 1, supplier_id: farm }); await v.put("po_assignments", { order_item_id: order.item, fulfillment_id: order.run, batch_id: tomorrow, line_id: line });
     });
@@ -222,6 +222,13 @@ describe("세는 때와 세지 않는 것", () => {
     expect((await again(seen.o)).reasons).toEqual({ "어제 빠진 연결 필요": "mapping_required" });
     // 그 주문이 든 발주가 나갔을 때도 뺀다.
     await seen.v.build(async () => { await pg.setup.query("UPDATE order_items SET external_observed_at=$2 WHERE id=$1", [failed, hours(-30)]); await pg.setup.query("UPDATE fulfillment_runs SET state='발주전송됨' WHERE order_item_id=$1", [failed]); });
+    expect((await again(seen.o)).reasons).toEqual({ "어제 빠진 연결 필요": "mapping_required" });
+    // 발주 뒤 품절로 다시 발주대기가 되어도 지난 재조회 실패는 되살아나지 않는다(TRN-ORD-18).
+    await seen.v.build(async () => {
+      await seen.v.put("state_events", { domain: "fulfillment", fulfillment_id: run, transition_id: "TRN-ORD-08", from_state: "발주대기", to_state: "발주전송됨",
+        aggregate_version: 2, actor_type: "system", occurred_at: hours(-10), policy_revision: "합성", correlation_id: randomUUID() });
+      await pg.setup.query("UPDATE fulfillment_runs SET state='발주대기' WHERE id=$1", [run]);
+    });
     expect((await again(seen.o)).reasons).toEqual({ "어제 빠진 연결 필요": "mapping_required" });
   });
   it("세지 않는 주문만 있으면 모름이 아니라 확인된 0건이다", async () => {

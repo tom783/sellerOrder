@@ -52,7 +52,7 @@ const blank = /^[\s\u0085\u00a0\u2000-\u200b\u3000\ufeff]*$/;
 
 /** 그 주문이 들었던 발주와 예정 시각. */
 type Placed = { batch_id: string; scheduled_at: Date };
-type Exclusion = Placed & { id: string; order_item_id: string; line_id: string | null; legacy_runs: string[]; reason: string; confirmed: boolean | null };
+type Exclusion = Placed & { id: string; order_item_id: string; line_id: string | null; legacy_runs: string[]; reason: string; confirmed: boolean | null; dispatched: boolean };
 type Column = { exception_id: string; exclusion_id: string; column_position: number; header: string | null };
 
 /**
@@ -189,7 +189,7 @@ export async function excludedOrders(context: TenantContext, facts: SourceFacts,
       continue;
     }
     // 발주서에 다시 실린 주문은 재조회 실패만 남을 수 있다.
-    const open = templates.get(item.id) ?? [], failures = own.filter(row => row.reason === recheck);
+    const open = templates.get(item.id) ?? [], failures = own.filter(row => row.reason === recheck && !row.dispatched);
     // 발주 준비 할 일은 아직 만들지 않는다(T277-291). 없는 것이 아니라 이번에 읽지 못한 할 일이다.
     if (!onSheet && noSupplier) { blocked("missing_supplier", rows, { task: "uncollected" }); continue; }
     const templateExclusions = rows.filter(row => row.reason === template), templateBatch = scope(templateExclusions);
@@ -238,16 +238,23 @@ async function sentItems(context: TenantContext, items: readonly string[]): Prom
 
 /**
  * 확인 시각에 그 차수에 있던 종료 줄이 가리키는 이행만 옛 재조회 실패에 연결할 수 있다.
- * confirmed는 그 뒤에 판매처를 다시 읽었는지이고, 시각을 모르면 null이다.
+ * confirmed는 그 뒤에 판매처를 다시 읽었는지이고, 시각을 모르면 null이다. 발주가 나갔다는 사건도 따로 확인한다.
  */
 async function exclusions(context: TenantContext, items: readonly string[]): Promise<Exclusion[]> {
   if (!items.length) return [];
   return (await sql<Exclusion>`select e.id,e.order_item_id,e.line_id,e.batch_id,b.scheduled_at,e.reason,
-      array(select distinct l.fulfillment_id from po_lines l
-        where e.line_id is null and e.reason=${recheck} and l.seller_id=e.seller_id and l.batch_id=e.batch_id and l.order_item_id=e.order_item_id
-          and isfinite(e.checked_at) and l.created_at<=e.checked_at and l.ended_at>=e.checked_at) as legacy_runs,
-      case when isfinite(i.external_observed_at) and isfinite(e.checked_at) then i.external_observed_at>e.checked_at end as confirmed
+      legacy.runs as legacy_runs,
+      case when isfinite(i.external_observed_at) and isfinite(e.checked_at) then i.external_observed_at>e.checked_at end as confirmed,
+      case when e.reason=${recheck} and isfinite(e.checked_at) then exists (
+        select 1 from state_events d where d.seller_id=e.seller_id and d.domain='fulfillment'
+          and d.fulfillment_id=coalesce(line.fulfillment_id,case when cardinality(legacy.runs)=1 then legacy.runs[1] end)
+          and d.transition_id in ('TRN-ORD-08','TRN-ORD-37') and d.occurred_at>=e.checked_at
+      ) else false end as dispatched
     from po_exclusions e join purchase_orders b on b.seller_id=e.seller_id and b.id=e.batch_id join order_items i on i.seller_id=e.seller_id and i.id=e.order_item_id
+    left join po_lines line on line.seller_id=e.seller_id and line.id=e.line_id and e.reason=${recheck}
+    cross join lateral (select array(select distinct l.fulfillment_id from po_lines l
+      where e.line_id is null and e.reason=${recheck} and l.seller_id=e.seller_id and l.batch_id=e.batch_id and l.order_item_id=e.order_item_id
+        and isfinite(e.checked_at) and l.created_at<=e.checked_at and l.ended_at>=e.checked_at) as runs) legacy
     where e.seller_id=${context.sellerId}::uuid and e.order_item_id=any(${items}::uuid[])
       and (e.override_by is null or e.reason=${template}) and (e.line_id is not null or e.reason=${recheck})
     order by b.scheduled_at desc,b.id desc,e.created_at desc,e.id desc`.execute(context.tx)).rows;
