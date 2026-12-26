@@ -22,7 +22,7 @@ type Example = [string, unknown];
 const read = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
 const api = parse(read("docs/contracts/openapi.yaml")), guide = read("docs/contracts/API.md");
 const schemas = api.components.schemas, contract = api["x-ship-check-contract"], handoff = api["x-manual-handoff-contract"], shipped = api["x-marketplace-dispatched-contract"];
-const section = guide.slice(guide.indexOf("## 24. 발송 확인"), guide.indexOf("## 파일 검사 결과 부록")), shippedSection = guide.slice(guide.indexOf("## 22. "), guide.indexOf("## 23. "));
+const section = guide.slice(guide.indexOf("## 24. 발송 확인"), guide.indexOf("## 25. ")), shippedSection = guide.slice(guide.indexOf("## 22. "), guide.indexOf("## 23. "));
 const root = "https://sellerorder.invalid/ship-check";
 const ajv = new Ajv2020({ strict: false, allErrors: true });
 (createRequire(import.meta.url)("ajv-formats") as FormatsPlugin)(ajv);

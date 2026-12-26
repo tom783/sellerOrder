@@ -553,11 +553,11 @@ TTL은 접근권 종료다. session/receipt/OIDC의 FK·감사·미완료 이력
 
 | 화면 | 호출 operationId |
 | --- | --- |
-| SCR-01 홈 | `downloadBasicOrderFile`, `prepareBatchHandoffFile`, `resolveBatchHandoffCancellation`, `getClaimManualMessage`, `markClaimManualDelivered`, `markClaimResumeDelivered`, `markClaimItemSentBack`, `getSellerBusinessName`, `updateSellerBusinessName`, `beginException`, `cancelBatch`, `claimJob`, `collectConnection`, `decidePreflightFailure`, `deferException`, `dispatchBatch`, `dispatchBatches`, `getBatch`, `getClaim`, `getCommand`, `getDashboard`, `getException`, `getJob`, `getManualAction`, `getOrder`, `getProduct`, `getSession`, `listActivities`, `listBatches`, `listClaims`, `listConnections`, `listExceptions`, `listHumanChecks`, `listJobs`, `listListings`, `listNotifications`, `listProducts`, `markBatchDelivered`, `markClaimMessageSent`, `markNotificationRead`, `prepareBatchShare`, `prepareBatches`, `prepareClaimMessage`, `reconcileJob`, `recordClaimSupplierFact`, `recordReturnHandling`, `recordSupplierFact`, `recordTracking`, `registerDesktopSubscription`, `removeDesktopSubscription`, `replaceSupplier`, `reportJobProgress`, `requestHumanCheck`, `requestShipmentSync`, `retryBatchDelivery`, `revalidateException`, `streamNotifications`, `submitJobResult`, `syncClaim`, `syncOrder`, `saveOrderTemplateValues`, `chooseDispatchWait`, `advanceDispatchBatch`, `answerShipCheck`, `refetchOrderRecipient` |
+| SCR-01 홈 | `downloadBasicOrderFile`, `prepareBatchHandoffFile`, `resolveBatchHandoffCancellation`, `getClaimManualMessage`, `markClaimManualDelivered`, `markClaimResumeDelivered`, `markClaimItemSentBack`, `getSellerBusinessName`, `updateSellerBusinessName`, `beginException`, `cancelBatch`, `claimJob`, `collectConnection`, `decidePreflightFailure`, `deferException`, `dispatchBatch`, `dispatchBatches`, `getBatch`, `getClaim`, `getCommand`, `getDashboard`, `getException`, `getJob`, `getManualAction`, `getOrder`, `getProduct`, `getSession`, `listActivities`, `listBatches`, `listClaims`, `listConnections`, `listExceptions`, `listHumanChecks`, `listJobs`, `listListings`, `listNotifications`, `listProducts`, `markBatchDelivered`, `markClaimMessageSent`, `markNotificationRead`, `prepareBatchShare`, `prepareBatches`, `prepareClaimMessage`, `reconcileJob`, `recordClaimSupplierFact`, `recordReturnHandling`, `recordSupplierFact`, `recordTracking`, `registerDesktopSubscription`, `removeDesktopSubscription`, `replaceSupplier`, `reportJobProgress`, `requestHumanCheck`, `requestShipmentSync`, `retryBatchDelivery`, `revalidateException`, `streamNotifications`, `submitJobResult`, `syncClaim`, `syncOrder`, `saveOrderTemplateValues`, `chooseDispatchWait`, `advanceDispatchBatch`, `answerShipCheck`, `refetchOrderRecipient`, `getMappingLine`, `confirmMappingLine` |
 | SCR-02 주문함/상세 | `answerShipCheck`, `getActivity`, `getCommand`, `getJob`, `getOrder`, `getSession`, `listActivities`, `listDeliveryCompanies`, `listJobs`, `listNotifications`, `listOrders`, `listProducts`, `markNotificationRead`, `markSupplierDidNotShip`, `reconcileJob`, `refetchOrderRecipient`, `recordSupplierFact`, `recordTracking`, `registerDesktopSubscription`, `removeDesktopSubscription`, `replaceSupplier`, `requestShipmentSync`, `streamNotifications`, `submitJobResult` |
 | SCR-03 판매처 연결 | `completeRunnerCommand`, `createConnection`, `createPairingCode`, `disconnectConnection`, `focusHumanCheck`, `getCommand`, `getConnection`, `getConnectionCapabilities`, `getJob`, `getRunnerBudgets`, `getScheduleSettings`, `getSession`, `heartbeatRunner`, `listConnections`, `listJobs`, `listNotifications`, `listProducts`, `listRunnerCommands`, `listRunners`, `markNotificationRead`, `openRunnerHintChannel`, `pairRunner`, `refreshProductList`, `registerDesktopSubscription`, `removeDesktopSubscription`, `streamNotifications`, `testConnection`, `updateConnectionMethods`, `updateScheduleSettings` |
 | SCR-04 일정·공급처 설정 | `collectConnection`, `configureSupplierPlatform`, `createSupplier`, `getCommand`, `getConnection`, `getFile`, `getFileContent`, `getScheduleSettings`, `getSession`, `getSupplierPlatformConnection`, `listConnections`, `listNotifications`, `listProducts`, `listSuppliers`, `markNotificationRead`, `openSupplierPlatformLogin`, `registerDesktopSubscription`, `removeDesktopSubscription`, `streamNotifications`, `updateProductFulfillment`, `updateScheduleSettings`, `updateSupplier`, `uploadFile`, `getSupplierTemplate`, `inspectSupplierTemplate`, `previewSupplierTemplate`, `saveSupplierTemplate`, `getDispatchCalendar`, `previewDispatchCalendar`, `saveDispatchCalendar`, `previewDispatchSupplierChange`, `chooseDispatchWait`, `advanceDispatchBatch` |
-| SCR-05 상품 연결/발주 준비 | `acceptAIProposal`, `commitImport`, `correctImportRow`, `createImport`, `createListing`, `createProduct`, `createSalesOption`, `createSupplier`, `getAIStatus`, `getCommand`, `getFile`, `getFileContent`, `getImport`, `getImportTemplate`, `getProduct`, `getSalesOption`, `getScheduleSettings`, `getSession`, `listAIProposals`, `listListingConnectionRows`, `listListings`, `listNotifications`, `listProductOptions`, `listProducts`, `listSuppliers`, `markNotificationRead`, `refreshProductList`, `registerDesktopSubscription`, `rejectAIProposal`, `rejectMappingSuggestion`, `removeDesktopSubscription`, `reportAIFailure`, `savePreparationRows`, `streamNotifications`, `submitAIResult`, `unlinkMapping`, `updateMapping`, `updateOptionFulfillment`, `updateProductFulfillment`, `updateSupplier`, `uploadFile`, `getSupplierTemplate`, `inspectSupplierTemplate`, `previewSupplierTemplate`, `saveSupplierTemplate`, `getSupplierItemName`, `saveSupplierItemName`, `getDispatchCalendar`, `previewDispatchCalendar`, `saveDispatchCalendar`, `previewDispatchSupplierChange` |
+| SCR-05 상품 연결/발주 준비 | `acceptAIProposal`, `commitImport`, `correctImportRow`, `createImport`, `createListing`, `createProduct`, `createSalesOption`, `createSupplier`, `getAIStatus`, `getCommand`, `getFile`, `getFileContent`, `getImport`, `getImportTemplate`, `getProduct`, `getSalesOption`, `getScheduleSettings`, `getSession`, `listAIProposals`, `listListingConnectionRows`, `listListings`, `listNotifications`, `listProductOptions`, `listProducts`, `listSuppliers`, `markNotificationRead`, `refreshProductList`, `registerDesktopSubscription`, `rejectAIProposal`, `rejectMappingSuggestion`, `removeDesktopSubscription`, `reportAIFailure`, `savePreparationRows`, `streamNotifications`, `submitAIResult`, `unlinkMapping`, `updateMapping`, `updateOptionFulfillment`, `updateProductFulfillment`, `updateSupplier`, `uploadFile`, `getSupplierTemplate`, `inspectSupplierTemplate`, `previewSupplierTemplate`, `saveSupplierTemplate`, `getSupplierItemName`, `saveSupplierItemName`, `getDispatchCalendar`, `previewDispatchCalendar`, `saveDispatchCalendar`, `previewDispatchSupplierChange`, `getMappingLine`, `confirmMappingLine`, `previewMappingLineChange`, `connectMappingLine`, `unlinkMappingLine` |
 | SCR-06 차수 상세/전송 | `downloadBasicOrderFile`, `prepareBatchHandoffFile`, `resolveBatchHandoffCancellation`, `cancelBatch`, `completeRunnerCommand`, `confirmKakaoRoom`, `decidePreflightFailure`, `dispatchBatch`, `getBatch`, `getBatchPreview`, `getCommand`, `getFile`, `getFileContent`, `getJob`, `getManualAction`, `getSession`, `listActivities`, `listBatches`, `listJobs`, `listNotifications`, `listProducts`, `listRunnerCommands`, `markBatchDelivered`, `markNotificationRead`, `prepareBatchShare`, `prepareBatches`, `receiveKakaoShareCallback`, `registerDesktopSubscription`, `removeDesktopSubscription`, `retryBatchDelivery`, `startJobWrite`, `streamNotifications`, `submitJobResult`, `uploadFile` |
 | SCR-07 공급사 포털 | `commitPortalTrackingImport`, `correctPortalTrackingRow`, `createPortalTrackingImport`, `getPortalBatch`, `getPortalFile`, `getPortalFileContent`, `getPortalReturn`, `getPortalTrackingImport`, `listDeliveryCompanies`, `requestPortalChallenge`, `requestPortalRenewal`, `submitPortalReply`, `submitPortalReturnReply`, `uploadPortalFile`, `verifyPortalChallenge` |
 | SCR-08 클레임 조회 | `getClaimManualMessage`, `markClaimManualDelivered`, `markClaimResumeDelivered`, `markClaimItemSentBack`, `createReturnPortalLink`, `getActivity`, `getClaim`, `getCommand`, `getFile`, `getFileContent`, `getOrder`, `getSession`, `listActivities`, `listClaims`, `listDeliveryCompanies`, `listNotifications`, `listProducts`, `markClaimMessageSent`, `markNotificationRead`, `prepareClaimMessage`, `recordClaimSupplierFact`, `recordReturnHandling`, `recordSupplierFact`, `recordTracking`, `registerDesktopSubscription`, `removeDesktopSubscription`, `requestShipmentSync`, `streamNotifications`, `syncClaim`, `uploadFile` |
@@ -1265,6 +1265,11 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | createListing | POST /listings | owner | object | 201:Listing |
 | updateMapping | PUT /listings/{listingId}/mapping | owner | object | 200:Listing |
 | unlinkMapping | DELETE /listings/{listingId}/mapping | owner | 없음 | 200:Listing |
+| getMappingLine | GET /mapping-line | owner | 없음 | 200:MappingLine |
+| confirmMappingLine | POST /mapping-line/confirm | owner | MappingLineConfirm | 200:MappingLineConfirmResult |
+| previewMappingLineChange | POST /mapping-line/change-preview | owner | MappingLineChange | 200:MappingLineChangePreview |
+| connectMappingLine | POST /mapping-line/connect | owner | MappingLineConnect | 200:MappingLineConnectResult |
+| unlinkMappingLine | POST /mapping-line/unlink | owner | MappingLineUnlink | 200:MappingLineUnlinkResult |
 | savePreparationRows | POST /mappings/bulk | owner | object | 200:DispatchPreparationRowReceipt |
 | rejectMappingSuggestion | POST /listings/{listingId}/mapping-suggestion/reject | owner | object | 200:Listing |
 | listConnections | GET /connections | owner | 없음 | 200:ConnectionPage |
@@ -1439,6 +1444,9 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | savePreparationRows | 행/입력 판 또는 기술 멱등 | TRN-MAP-02 발견됨→연결됨; TRN-MAP-03 제안있음→연결됨; TRN-MAP-06 재확인필요→연결됨 | 판매 옵션 줄별 성공/실패. 한 줄 SKU·공급처·스케줄 3칸은 전부 저장 또는 전부 거절. 성공 줄만 다음 스케줄 차수로. 중복 같은 옵션 줄은 422. 구성 SKU가 같은 공급처 하나인지 검사하고 나뉘면 MAPPING_INCOMPLETE로 남긴다. 분할 발주는 1단계 범위 밖이다. |
 | rejectMappingSuggestion | X-Expected-Revision | TRN-MAP-04 제안있음→발견됨 | 같은 입력 판·후보 거절 기록을 보존하고 재제안을 억제한다. |
 | unlinkMapping | X-Expected-Revision | TRN-MAP-07 연결됨→발견됨; TRN-ORD-35·36 | 주문을 매칭 필요로 돌리며 클레임 보류 표시를 유지한다. 이미 발주된 이행은 영향 없음. |
+| confirmMappingLine | X-Expected-Revision(MappingLine.revision) | TRN-MAP-06 재확인필요→연결됨; TRN-MAP-02 발견됨→연결됨; TRN-MAP-03 제안있음→연결됨; TRN-ORD-03 매칭필요→발주대기; TRN-ORD-48 매칭필요→발주보류 | 화면에 보인 이름만 확인한 이름에 더한다. 이름이 바뀌었으면 409 LINE_NAMES_CHANGED와 지금 줄이다. 줄 저장(T277-318) 전 비개방(§25). |
+| connectMappingLine | X-Expected-Revision(MappingLine.revision) | TRN-MAP-02 발견됨→연결됨; TRN-MAP-03 제안있음→연결됨; TRN-MAP-06 재확인필요→연결됨; TRN-MAP-08 연결됨→연결됨; TRN-ORD-03·46·47·48; TRN-PO-35·36·42 | 줄 전체를 연결한다. 있던 연결을 바꾸면 확인받은 `impactToken`이 있어야 한다. 줄 저장(T277-318) 전 비개방(§25). |
+| unlinkMappingLine | X-Expected-Revision(MappingLine.revision) | TRN-MAP-07 연결됨→발견됨; TRN-ORD-35·36; TRN-PO-35·36·42 | 줄 전체를 해제한다. 돌아갈 주문 수를 확인받은 `impactToken`이 있어야 한다. 줄 저장(T277-318) 전 비개방(§25). |
 | createConnection | 행/입력 판 또는 기술 멱등 | TRN-CON-01 미연결→확인중; TRN-CON-02 확인중→연결됨; TRN-CON-03 확인중→연결실패 | 대표만. 서버 작업자 고정 출구 IP에서 시험. 실패 자격 비저장, 성공 전 연결됨 표시 금지. 키는 응답·감사·Job payload에 없음. |
 | testConnection | X-Expected-Revision | TRN-CON-04 연결실패→확인중; TRN-CON-06 만료임박→연결됨; TRN-CON-09 재인증필요→확인중; TRN-CON-02 확인중→연결됨; TRN-CON-03 확인중→연결실패 | 같은 판매처 계정 식별자 유지, 자격 변경은 대표만. 다른 계정 ID로 덮어쓰기 금지. |
 | updateConnectionMethods | X-Expected-Revision | 능력 검증된 작업만. 토스 지원 API를 브라우저로 임의 우회하지 않는다. 조건부 기능은 PoC 전 CAPABILITY_UNAVAILABLE. 계정 ID/외부 ID는 유지. | 능력 검증된 작업만. 토스 지원 API를 브라우저로 임의 우회하지 않는다. 조건부 기능은 PoC 전 CAPABILITY_UNAVAILABLE. 계정 ID/외부 ID는 유지. |
@@ -2097,7 +2105,7 @@ cursor는 seller/현재 권한·정규화 q·표시 from/to·salesChannel·group
 
 ### SCR-05 연결 필요 표시줄과 제품 뼈대 전체 수
 
-`GET /listing-connection-rows`의 `listListingConnectionRows`는 `ListingConnectionRowPage`를 반환하는 **읽기 전용** 가산 endpoint다. 기존 `/listings`·`listListings`·`Listing.id=sales_listings.id` 저장행 UUID와 모든 쓰기 operation/요청/응답은 그대로다. `ListingConnectionRow.id`는 snapshot 안에서 안정적인 별도 불투명 표시줄 ID이며 저장행 UUID·규칙 ID·쓰기 capability가 아니다. 소비자는 이 ID나 표시용 대표 원문을 기존 `updateMapping`/`savePreparationRows` 등에 전달해 그룹 연결을 수행하지 않는다.
+`GET /listing-connection-rows`의 `listListingConnectionRows`는 `ListingConnectionRowPage`를 반환하는 **읽기 전용** 가산 endpoint다. 기존 `/listings`·`listListings`·`Listing.id=sales_listings.id` 저장행 UUID와 모든 쓰기 operation/요청/응답은 그대로다. `ListingConnectionRow.id`는 snapshot 안에서 안정적인 별도 불투명 표시줄 ID이며 저장행 UUID·규칙 ID·쓰기 capability가 아니다. 소비자는 이 ID나 표시용 대표 원문을 기존 `updateMapping`/`savePreparationRows` 등에 전달해 그룹 연결을 수행하지 않는다. 줄 전체를 읽고 바꾸는 계약은 §25이고 줄의 `salesSourceId`와 `identity`로 부른다.
 
 DB81의 §3.2/Q03과 같은 순서로 집합을 만든다. 먼저 현재 seller 권한·sales_source/저장행의 기존 활성 조건(retired_at 등)·snapshot을 적용한다. 그 뒤 같은 seller/source 안에서 다음 두 영역을 구분해 묶는다.
 
@@ -2669,12 +2677,12 @@ SCR-01 "할 일의 상세" 표의 정보 줄마다 어디서 읽는지 적는다
 | 발주서 빈칸의 저장하기 | **`saveOrderTemplateValues`** |
 | 맞아요, 상품 연결 끊기, 다시 요청하기 | 기존 `reconfirmTradeSupplyProduct`, `unlinkTradeSupplyProduct`, `proposeTradeSupplyProduct`. 경로는 `detail.supplyLink` |
 | 공급처 응답 없음의 확인했다고 표시하기 | 기존 `recordSupplierFact`의 `acknowledged`. 발주서의 답을 기다리는 상품주문마다 부른다 |
-| 연결이 맞아요 | 없음. T277-265 |
-| 다른 상품에 연결하기 | 쓰기가 아니라 상품 연결의 그 줄(SCR-05)로 가는 링크. 화면이 있으면 T277-257이 둔다. 그 화면에서 연결 줄 전체를 바꾸는 쓰기는 T277-265 |
+| 연결이 맞아요 | **`confirmMappingLine`**(T277-265, §25). 이름과 판은 `getMappingLine`으로 읽는다. 줄은 할 일의 `target` |
+| 다른 상품에 연결하기 | 쓰기가 아니라 상품 연결의 그 줄(SCR-05)로 가는 링크. 화면이 있으면 T277-257이 둔다. 그 화면에서 연결 줄 전체를 바꾸는 쓰기는 `connectMappingLine`(T277-265, §25) |
 | 돌려보냈어요 | **`markClaimItemSentBack`**(T277-168, §23). 경로는 `detail.claimId`, 판은 `getClaim`의 `revision` |
 | 다시 보내 달라고 알리기의 문구와 전달함 | 문구는 `getClaimManualMessage`, 전달함은 **`markClaimResumeDelivered`**(T277-168, §23). 경로와 판은 위와 같다 |
 
-- **"연결이 맞아요"와 연결 줄 전체를 바꾸는 쓰기**는 별도 그룹 API 개정판(T277-265)이 맡는다. T277-79의 저장 계약은 수렴됐고, [인계 문서](../db/T277-79-mapping-handoff.md)와 DB.md §17이 이름 목록과 판, 전체 집합 확인, 이름 추가 접수를 함께 갖춘 개정판을 요구한다. 기존 `updateMapping`은 구성행 하나의 쓰기다. 계약과 서버가 생기기 전까지 화면은 위 표에서 "없음"인 버튼을 그리지 않는다. 계약이 생겼어도 서버를 켜기 전이면(`markClaimResumeDelivered`, `markClaimItemSentBack`) 그리지 않는다. "다른 상품에 연결하기"는 링크라 여기에 들지 않는다.
+- **"연결이 맞아요"와 연결 줄 전체를 바꾸는 쓰기**의 계약은 §25(T277-265)다. 계약이 생겼어도 서버를 켜기 전이면(`confirmMappingLine`, `markClaimResumeDelivered`, `markClaimItemSentBack`) 화면은 그 버튼을 그리지 않는다. "다른 상품에 연결하기"는 링크라 여기에 들지 않는다.
 - **`saveOrderTemplateValues`**는 양식 필수 칸이 비어 발주 파일에서 빠진 상품주문 한 건에 쓴다(BR-019). `templateMissingColumns`의 `templateVersionId`, `templateRevision`, `position`과 적은 값을 보낸다. 공급처 품목명을 뺀 지금 빠진 칸 전부가 있어야 하고 모자라거나 빠지지 않은 칸이 있으면 422다. 상품주문의 판이나 양식판이 다르면 412다. 값은 이 주문의 발주 파일에만 쓰고 "판매자 입력"으로 기록한다. 양식, 상품 기본값, 다른 주문, 판매처는 바꾸지 않는다. 저장하면 상품주문은 발주대기로 남고 응답의 `nextDispatch`가 함께 갈 다음 발주다. 직접·SNS 주문은 주문 입력(SCR-10)에서 고치며 이 operation으로 부르면 409 `INVALID_TRANSITION`과 `STATE_NOT_ELIGIBLE`이다.
 - **공급처 품목명은 여기서 받지 않는다.** 판매 옵션에 한 번 적는 값이고 할 일도 따로 세므로 `saveSupplierItemName`으로 고친다. `binding=supplier_item_name`인 자리를 보내면 422이고 아무것도 저장하지 않는다. 둘 다 빠진 주문은 나머지 칸을 먼저 저장할 수 있다. 품목명이 아직 빠져 있으면 갈 발주가 없으므로 `nextDispatch.state=none`이고 `reason`은 없다. 일정 때문에 없는 `none`에는 `reason`을 준다. `none`이면 화면은 다음 발주에 함께 보낸다고 말하지 않는다.
 - `X-Expected-Revision`은 화면이 판매처에서 온 값을 보이려고 읽은 `getOrder`의 `revision`이다.
@@ -3807,6 +3815,140 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 | 두 답과 다시 가져오기의 결과(`Command.shipCheck`)와 60초 제한 시각 | T277-310 |
 
 서버는 판정하고 할 일을 여는 것이 T277-243, 두 답과 다시 가져오기와 `markSupplierDidNotShip`이 T277-311이다. 받은 파일의 물음에 더한 두 종류를 화면에 보이는 것은 T277-277이다.
+
+## 25. 연결 줄 전체의 확인·연결·해제 (T277-265)
+
+근거: 기획 [SERVICE_SPEC](../SERVICE_SPEC.md) BR-007, BR-025, TRN-MAP-02·03·06·07·08, TRN-ORD-03·35·36·46·47·48, SCN-MAP-06·08·09·10, SCN-ORD-18·19와 [COPY](../COPY.md) "연결 확인의 상세", 기획 답 R321, R376, R395다. 기계가 읽는 원본은 openapi의 `x-mapping-line-contract`다. 서버·DB·화면은 이 계약에서 만들지 않는다.
+
+> **아직 정하지 않은 것이 있다.** 기획 질문 R463과 저장 질문 R462의 답을 기다린다. 아래에서 "R463"이라고 적은 곳은 추천안이고 확정된 정책이 아니다. 답을 반영하기 전에는 서버를 만들지 않는다.
+
+연결은 줄 하나에 규칙 하나다. 저장 행 하나만 바꾸는 `updateMapping`·`unlinkMapping`으로는 줄 전체를 바꿀 수 없어 새 요청 다섯을 둔다.
+
+| 하는 일 | operation | 바꾸나 |
+| --- | --- | --- |
+| 줄 하나를 읽음 | `getMappingLine` | 아니오 |
+| "연결이 맞아요" | `confirmMappingLine` | 예 |
+| 바꾸거나 해제하기 전에 무엇이 바뀌는지 봄 | `previewMappingLineChange` | 아니오 |
+| 상품에 연결, 다른 상품에 연결 | `connectMappingLine` | 예 |
+| 해제 | `unlinkMappingLine` | 예 |
+
+### 줄을 가리키는 값
+
+`salesSourceId`와 `identity`(`ListingConnectionIdentity`) 둘이다. 새 ID를 만들지 않는다. 원문 정확값으로 견주고 빈칸이나 대소문자를 바꾸지 않는다.
+
+| 어디서 오나 | 넣는 값 |
+| --- | --- |
+| 홈의 연결 필요, 연결 확인 | `HomeTask.target`의 `salesSourceId`, `listingIdentity` |
+| 연결 필요 목록 | `ListingConnectionRow`의 `salesSourceId`, `identity` |
+
+`ListingConnectionRow.id`는 그 조회에서만 쓰는 값이고 `Listing.id`는 저장 행 하나다. 둘 다 넣지 않는다. 남의 판매처, 없는 판매처, 살아 있는 저장 행이 없는 줄은 모두 404다.
+
+### 읽는 값
+
+- `names`는 줄 안의 상품명 원문 **전부**다. 자르지 않고, 다 담지 못하면 503이다. 이름마다 `confirmed`가 있다.
+- `confirmedNames`는 확인한 이름 목록과 그 판이다. 지금은 팔지 않는 이름도 들어 있다.
+- `connections`는 지금 연결이다. 보통 하나이고, 연결이 없으면 비었고, 둘 이상이면 하나로 맞춰야 한다.
+- `connectionCheck`는 홈의 `detail.connectionCheck`와 같은 값이다. 재확인필요가 있을 때만 있다.
+- `actions`에 있는 일만 버튼으로 그린다.
+
+| null의 뜻 | 필드 |
+| --- | --- |
+| 이름을 남기기 전에 만든 연결이라 확인했는지 모름 | `names[].confirmed` |
+| 연결이 없거나, 연결은 있는데 이름 기록이 없음 | `confirmedNames` |
+| 까닭을 모름 | `connectionCheck` |
+| 이름을 모름. 화면은 줄을 숨김 | `connections[]`의 `productName`, `optionName` |
+| 확인받을 것이 없음 | `impactToken` |
+
+`joiningOrderCount`는 홈의 `waitingOrderCount`와 같은 집합이다. `ListingConnectionRow.waitingOrderCount`는 매칭필요와 발주대기를 모두 세므로 다르다.
+
+### 할 수 있는 일
+
+| 줄의 모습 | `confirm` | `connect` | `unlink` |
+| --- | --- | --- | --- |
+| 발견됨, 제안있음뿐 | 아니오 | 예(확인 없음) | 아니오 |
+| 재확인필요뿐 | 예 | 예(확인받음) | 아니오(R463) |
+| 연결됨뿐 | 아니오 | 예(확인받음) | 예 |
+| 연결됨과 재확인필요가 섞임 | 예 | 예(확인받음) | 예. 줄 전체가 발견됨이 된다(R463) |
+| 발견됨과 재확인필요가 섞임 | 예. 줄 전체가 연결됨이 된다(R463) | 예(확인받음) | 아니오(R463) |
+| 재확인필요이고 내 상품이 삭제됨 | 아니오 | 예(확인받음) | 아니오 |
+| 재확인필요이고 지금 연결이 둘 이상 | 아니오 | 예(확인받음) | 연결됨이 있으면 예 |
+
+### 연결이 맞아요
+
+화면은 `names`를 모두 보이고 그대로 `shownNames`에 넣는다. 서버는 그 이름만 확인한 이름에 더한다. 읽은 뒤 새 이름이 들어왔으면 아무것도 저장하지 않고 409 `LINE_NAMES_CHANGED`와 지금 줄을 준다. 보지 못한 이름은 확인한 것이 되지 않는다. 전에 확인한 이름의 `confirmedAt`은 바뀌지 않는다.
+
+누른 뒤의 "기다리던 주문 {n}건이 다음 발주에 들어가요"는 `nextDispatchOrderCount`이고 0이면 앞 문장만 보인다. 발주서에 든 주문을 옮기지 않으므로 보내는 중이어도 받는다.
+
+### 다른 상품에 연결, 해제
+
+지금 연결이 있으면 `previewMappingLineChange`를 먼저 부르고 확인받는다. 대상 주문이 0건이어도 확인받는다. 지금 연결이 없는 줄의 첫 연결은 확인 없이 `impactToken: null`로 보낸다.
+
+`impactToken`은 줄, 하려는 일, 지금 연결, 새 연결, 대상 주문의 집합을 묶은 확인값이다. **수가 같아도 주문이 다르면 달라진다.** 서버는 저장하지 않고, 쓸 때 주문을 잠근 뒤 다시 계산해 견준다. 새로 기다리게 된 주문(`joiningOrderCount`)은 묶지 않는다.
+
+| 발주서 | 그 주문 |
+| --- | --- |
+| 발주 시각 전, 시각이 지남, 검토를 기다림, 발주서 없음, 공급처가 받지 못한 것이 확실함, 클레임 보류 | 센다. 새 연결로 옮기거나 매칭 필요로 돌아간다 |
+| 받은 파일을 "아직 안 전했어요"라고 답했고 새 파일을 받기 전 | 센다. 위와 같다 |
+| 재확인 중, 보내는 중 | 아무것도 저장하지 않고 409 `DISPATCH_IN_PROGRESS` |
+| 보냄, 파일을 받음, 이미 발주됨 | 세지 않고 그대로 둔다 |
+| 그 주문만 다른 공급처로 정함 | 센다. 해제면 돌아가고, 바꾸면 새 연결을 따르되 정한 공급처는 둔다(R463) |
+| 자체 출고이고 직접 출고가 열림 | 세지 않고 그대로 둔다(R463) |
+
+이 표는 `x-dispatch-supplier-change-contract`와 같은 집합이다. 이미 매칭 필요인 주문은 `affectedOrderCount`에 넣지 않고 `joiningOrderCount`로 따로 준다. 확인 창과 누른 뒤의 글이 어느 수를 보일지는 R463의 답을 기다린다. 연결의 결과도 옮긴 수(`movedOrderCount`), 새로 들어간 수(`joinedOrderCount`), 다음 발주에 가는 수(`nextDispatchOrderCount`)를 따로 준다.
+
+연결할 상품의 칸과 규칙은 `updateMapping`과 같고 `applyFuture`만 받지 않는다. 연결은 늘 앞으로도 적용된다. 공급처가 나뉘거나 칸이 비면 422 `MAPPING_INCOMPLETE`다. 새 연결의 확인한 이름은 `shownNames`뿐이고 앞 연결의 목록을 물려받지 않는다.
+
+### 판, 같은 요청, 거절
+
+`X-Expected-Revision`에는 `MappingLine.revision`이나 미리보기의 `revision`을 넣는다. 저장 행, 이름, 상태, 연결, 확인한 이름이 바뀌면 오른다. 주문이 들어온 것만으로는 오르지 않는다. 순서는 현재 권한, 줄을 찾음(404), 같은 요청의 재생, 아래 409, 판(412)이다. 먼저 걸린 것 하나만 준다.
+
+| `errors[0].code` | 뜻 | 다시 보여 줄 값 |
+| --- | --- | --- |
+| `STATE_NOT_ELIGIBLE` | 지금 상태에서 할 수 없음. 똑같은 연결로 바꾸는 것도 여기다 | 줄을 다시 읽음 |
+| `MAPPED_PRODUCT_REMOVED` | 연결된 내 상품이 삭제되어 맞다고 할 수 없음 | 줄을 다시 읽음 |
+| `MULTIPLE_CONNECTIONS` | 지금 연결이 둘 이상이라 맞다고 할 수 없음 | 줄을 다시 읽음 |
+| `DISPATCH_IN_PROGRESS` | 대상 주문을 재확인하거나 보내는 중 | 고른 값을 두고 잠시 뒤 다시 누름 |
+| `LINE_NAMES_CHANGED` | 보인 이름과 지금 이름이 다름 | `current`(지금 줄) |
+| `CHANGE_CONFIRMATION_REQUIRED` | 있던 연결을 바꾸는데 확인값이 없음 | `current`(지금 미리보기) |
+| `CHANGE_IMPACT_CHANGED` | 확인받은 뒤 지금 연결이나 대상 주문이 바뀜 | `current`(지금 미리보기) |
+
+- 판이 다르면 412 `VERSION_CONFLICT`이고 화면은 `getMappingLine`으로 다시 읽어 다시 확인받는다. 자동으로 다시 보내지 않는다. 다시 확인받은 요청에는 새 멱등 키를 쓴다.
+- 같은 키의 재전송은 최초 결과다. 이름을 다시 더하거나 주문을 다시 옮기지 않는다.
+- 줄의 저장 행, 확인한 이름, 대상 주문, 발주서는 모두 바뀌거나 하나도 바뀌지 않는다.
+
+### 켜는 순서
+
+1. R462와 R463의 답을 반영한다.
+2. 저장(T277-318, T277-174, T277-272)을 준비한다.
+3. `getMappingLine`과 `previewMappingLineChange`를 읽는 서버(T277-319)를 배포한다.
+4. "연결이 맞아요"를 그리는 홈과 상품 연결 화면(T277-292)을 배포한다.
+5. 쓰기 셋을 켠다.
+
+**저장이 준비되기 전에는 다섯을 모두 켜지 않는다(404).** 화면은 버튼을 그리지 않는다. 기존 조회의 응답은 바꾸지 않았으므로 지금 웹이 새 값을 받는 일은 없다. 되돌릴 때는 쓰기를 먼저 끈다.
+
+### 옛 쓰기
+
+| operation | 앞으로 | 까닭 |
+| --- | --- | --- |
+| `updateMapping` | 서버를 열지 않는다. `connectMappingLine`을 쓴다 | 저장 행 하나만 바꾼다. 바꾸기 전 확인과 이름 목록이 없다 |
+| `unlinkMapping` | 서버를 열지 않는다. `unlinkMappingLine`을 쓴다 | 저장 행 하나만 푼다. 돌아갈 주문 수를 확인받지 않는다 |
+| `savePreparationRows` | 줄 단위로 고친 계약이 생기기 전에는 서버를 열지 않는다 | 저장 행마다 연결을 저장하고 `applyFuture`를 받는다 |
+
+셋 다 서버 경로와 웹 호출이 없다. 생성 타입과 계약 시험만 쓰므로 요청과 응답은 그대로 두고, 새 쓰기를 쓰는 웹이 배포된 뒤 별도 계약에서 지운다.
+
+### 저장에 필요한 변경
+
+이 계약은 DB를 고치지 않았다.
+
+| 무엇 | 지금 | 맡는 작업 |
+| --- | --- | --- |
+| 줄의 승인과 저장 행별 적용 | DB.md §17에만 있음 | T277-318 |
+| 확인한 이름 목록과 그 판 | DB.md §17에만 있음 | T277-318 |
+| 줄 전체의 판 | 문서와 스키마에 없음 | T277-318(R462) |
+| 섞인 줄을 해제할 때 재확인필요 → 발견됨 | 전이표에 없음 | R463의 답 뒤 T277-318 |
+| TRN-MAP-08, TRN-ORD-48 | 스키마에 없음 | T277-174 |
+| TRN-MAP-02·03·06·07, TRN-ORD-03·35·36 | 스키마에 있음 | 없음 |
+| 마지막으로 확인한 때의 이름과 옵션, 다시 확인할 까닭 | 스키마에 없음 | T277-272 |
 
 ## 파일 검사 결과 부록 — T277-164·201 / file-inspection-v1·v2
 

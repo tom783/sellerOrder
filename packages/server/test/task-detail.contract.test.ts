@@ -128,7 +128,7 @@ describe("클레임 할 일의 종류", () => {
   it("T277-168이 여는 두 할 일은 종류를 갖고, 종류를 모를 때는 null로 온다", () => {
     for (const task of [followup("cancel", "shipment_resume_notice"), followup("return", "send_back_to_customer")]) check("HomeTask", set(task, { claimTask: undefined }), false, task.processingAction);
     expect(contract.taskDetail.notHere).toBeUndefined();
-    expect(contract.taskDetail.buttonsWithoutOperation).toEqual({ "연결이 맞아요": "T277-265" });
+    expect(contract.taskDetail.buttonsWithoutOperation).toEqual({});
   });
 });
 

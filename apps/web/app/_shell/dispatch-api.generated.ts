@@ -301,6 +301,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mapping-line": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 연결 줄 하나 읽기
+         * @description 연결 줄 하나의 상품명 원문 전체, 이름마다 확인했는지, 확인한 이름 목록과 그 판, 지금 연결, 다시 확인할 까닭, 할 수 있는 일을 준다(T277-265, BR-007). 줄은 판매처(salesSourceId)와 두 식별 영역의 원문 정확값으로 찾는다. 홈의 연결 필요와 연결 확인은 HomeTask.target의 salesSourceId와 listingIdentity를, 연결 필요 목록은 ListingConnectionRow의 salesSourceId와 identity를 그대로 넣는다. listListings의 저장 행이면 원문으로 같은 값을 만든다. ListingConnectionRow.id와 Listing.id는 넣지 않는다. 연결된 줄과 재확인필요만 있는 줄도 읽는다. names는 자르지 않으며 전부 담지 못하면 503이다. 남의 판매처, 없는 판매처, 살아 있는 저장 행이 없는 줄은 모두 404다. 식별 영역과 맞지 않는 값의 조합은 400이다. 아무것도 바꾸지 않는다.
+         */
+        get: operations["getMappingLine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapping-line/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 연결이 맞아요
+         * @description 재확인필요인 줄의 지금 연결을 그대로 두고 맞다고 확인한다(TRN-MAP-06). 화면에 보인 이름 전부(shownNames)를 보내면 그 이름만 확인한 이름에 더한다. 전에 확인한 이름은 처음 확인한 때를 그대로 둔다. 읽은 뒤에 새 이름이 들어왔거나 이름이 사라져 줄의 지금 이름과 다르면 아무것도 저장하지 않고 409 LINE_NAMES_CHANGED와 지금 줄을 준다. 그래서 보이지 않은 이름은 확인한 것이 되지 않는다. 확인하면 줄의 모든 저장 행이 연결됨이 되고(발견됨이 섞인 줄은 추천안이며 R463의 답을 기다린다), 기다리던 주문은 발주대기로 간다(TRN-ORD-03). 취소가 열린 주문은 발주보류로 간다(TRN-ORD-48). 반품·교환이 들어온 원 주문과 이미 보냈는지 묻는 주문은 가지 않는다. 연결된 상품과 배수, 이미 발주된 주문은 바뀌지 않는다. 발주서에 든 주문을 옮기지 않으므로 보내는 중이어도 받는다. 연결된 내 상품이 삭제됐으면 MAPPED_PRODUCT_REMOVED, 한 줄에 지금 연결이 둘 이상이면 MULTIPLE_CONNECTIONS, 다시 확인할 것이 없으면 STATE_NOT_ELIGIBLE이다. 순서는 현재 권한, 줄을 찾음(404), 같은 요청의 재생(멱등), 받아들일 수 없는 사유(409), 이름의 바뀜(409), 판(412)이다. 같은 키의 재전송은 최초 결과를 재생하고 이름을 다시 더하지 않는다. 다른 키로 다시 누르면 이미 연결됨이라 409 STATE_NOT_ELIGIBLE이다.
+         */
+        post: operations["confirmMappingLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapping-line/change-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 연결을 바꾸거나 해제하기 전 미리보기
+         * @description 다른 상품에 연결하거나 해제하면 무엇이 바뀌는지 먼저 준다(TRN-MAP-07·08, SCN-MAP-06·10). 아무것도 바꾸지 않는다. 지금 연결이 있으면 confirmationRequired=true이고 확인 창에 보일 지금 연결, 새 연결, 아직 발주 안 된 주문 수와 확인값(impactToken)을 준다. 대상 주문이 0건이어도 연결이 바뀌므로 확인한다. 지금 연결이 없는 줄의 첫 연결이면 false이고 확인값은 null이다. 확인값은 줄, 하려는 일, 지금 연결, 새 연결, 대상 주문의 집합을 묶은 것이다. 수가 같아도 주문이 다르면 달라진다. 서버는 확인값을 저장하지 않고 저장할 때 다시 계산해 견준다. 대상 주문이 재확인 중이거나 보내는 중인 발주서에 있으면 409 DISPATCH_IN_PROGRESS다. 지금과 똑같은 연결로 바꾸려 하거나 연결됨이 없는 줄을 해제하려 하면 409 STATE_NOT_ELIGIBLE이다.
+         */
+        post: operations["previewMappingLineChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapping-line/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 줄 전체를 상품에 연결
+         * @description 줄 전체를 내 상품의 판매 옵션 하나에 연결한다. 지금 연결이 없으면 첫 연결이고(TRN-MAP-02·03) impactToken=null로 보낸다. 지금 연결이 있으면 바꾸는 것이고(TRN-MAP-08) previewMappingLineChange를 보이고 확인받은 impactToken이 있어야 한다. 없으면 409 CHANGE_CONFIRMATION_REQUIRED, 저장하는 순간 다시 계산한 값과 다르면 409 CHANGE_IMPACT_CHANGED이고 둘 다 지금 미리보기를 준다. 화면은 새 내용으로 다시 확인받고 새 멱등 키로 보낸다. shownNames는 화면에 보인 이름 전부이고 그 이름만 새 연결의 확인한 이름이 된다. 앞 연결의 이름 목록을 물려받지 않는다. 지금 이름과 다르면 409 LINE_NAMES_CHANGED다. 상품, 공급처, 발주 시각, 배수의 규칙은 updateMapping과 같고 구성 SKU의 공급처가 나뉘거나 칸이 비면 422 MAPPING_INCOMPLETE다. 연결은 늘 앞으로도 적용되므로 applyFuture를 받지 않는다. 바꾸면 그 연결을 따르던 아직 발주 안 된 주문이 새 연결을 따른다(TRN-ORD-46·47). 어느 발주서의 주문을 옮기고 두는지는 x-dispatch-supplier-change-contract의 moves, retained, fileException과 같다. 클레임 보류는 그대로다. 그 주문만 다른 공급처로 정한 주문의 처리는 추천안이며 R463의 답을 기다린다. 보냈거나 파일을 받은 발주서의 주문과 이미 발주된 주문은 바뀌지 않는다. 대상 주문이 재확인 중이거나 보내는 중인 발주서에 있으면 저장하지 않고 409 DISPATCH_IN_PROGRESS다. 비게 된 발주서는 닫는다. 순서는 현재 권한, 줄을 찾음(404), 같은 요청의 재생(멱등), 받아들일 수 없는 사유와 보내는 중(409), 이름의 바뀜(409), 확인값(409), 판(412)이다. 같은 키의 재전송은 최초 결과를 재생하고 주문을 다시 옮기지 않는다.
+         */
+        post: operations["connectMappingLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mapping-line/unlink": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 줄 전체의 연결 해제
+         * @description 줄 전체의 연결을 해제한다(TRN-MAP-07). 저장 행 하나만 풀지 않는다. previewMappingLineChange의 돌아갈 주문 수를 보이고 확인받은 impactToken이 있어야 한다. 저장하는 순간 다시 계산한 값과 다르면 아무것도 저장하지 않고 409 CHANGE_IMPACT_CHANGED와 지금 미리보기를 준다. 해제하면 그 연결을 따르던 아직 발주 안 된 주문이 매칭 필요로 돌아가 발주서에서 빠지고(TRN-ORD-35·36, 제외 사유 매칭 필요) 클레임 보류 표시는 남는다. 받은 파일을 "아직 안 전했어요"라고 답했고 새 파일을 받기 전인 주문도 돌아간다. 보냈거나 파일을 받은 발주서의 주문과 이미 발주된 주문은 그대로다. 대상 주문이 재확인 중이거나 보내는 중인 발주서에 있으면 저장하지 않고 409 DISPATCH_IN_PROGRESS다. 비게 된 발주서는 닫는다. 해제한 뒤 같은 정확값으로 들어오는 판매는 자동으로 연결되지 않는다. 연결됨과 재확인필요가 섞인 줄이면 재확인필요 행도 발견됨이 된다. 연결됨인 저장 행이 하나도 없으면 409 STATE_NOT_ELIGIBLE이다. 섞인 줄과 재확인필요만 있는 줄의 해제, 따로 정한 공급처의 주문, 직접 출고가 열린 주문의 처리는 추천안이며 R463의 답을 기다린다. 순서는 현재 권한, 줄을 찾음(404), 같은 요청의 재생(멱등), 받아들일 수 없는 사유와 보내는 중(409), 확인값(409), 판(412)이다. 같은 키의 재전송은 최초 결과를 재생하고 다시 해제하지 않는다. 다른 키로 다시 누르면 409 STATE_NOT_ELIGIBLE이다.
+         */
+        post: operations["unlinkMappingLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1224,6 +1324,237 @@ export interface components {
             code?: "INVALID_TRANSITION";
             errors?: unknown[];
         };
+        /** @description 연결 줄 하나의 지금 모습(T277-265). */
+        MappingLine: {
+            line: components["schemas"]["MappingLineKey"];
+            /** @description 줄 전체의 판. 쓰기의 X-Expected-Revision에 넣는다. 저장 행이 들어오거나 빠지거나, 이름이나 상태나 연결이나 확인한 이름이 바뀌면 오르고 줄어들지 않는다. 주문이 들어온 것만으로는 오르지 않는다. Listing.revision과 다르다. */
+            revision: components["schemas"]["Revision"];
+            /** @description 표시용 판매처 이름. */
+            salesChannel: string;
+            /** @description 줄에 든 저장 행의 상태 전부. 하나로 줄이지 않는다. */
+            states: components["schemas"]["MapState"][];
+            /** @description 줄에 든 살아 있는 저장 행 수. */
+            memberCount: number;
+            /** @description 줄 안의 상품명 원문 전부. 자르지 않는다. 정확값이 다르면 다른 이름이다. 화면은 전부 보이고 그 이름을 shownNames로 보낸다. */
+            names: components["schemas"]["MappingLineName"][];
+            /** @description 지금 연결의 확인한 이름 목록. null은 연결이 없거나(connections가 빔) 연결은 있는데 이름 기록이 없는 것이다. */
+            confirmedNames: components["schemas"]["MappingLineConfirmedNames"] | null;
+            /** @description 줄의 지금 연결. 빈 배열은 연결이 없는 것이고 보통은 하나다. 옵션 이름이 바뀌어 서로 다른 연결이던 판매가 한 줄에 모이면 둘 이상일 수 있다. 그때는 다른 상품에 연결로 하나로 맞춘다. */
+            connections: components["schemas"]["MappingLineConnection"][];
+            /** @description 다시 확인할 까닭과 바뀐 것. 홈의 HomeTaskDetail.connectionCheck와 같은 값이고 같은 규칙이다. 재확인필요가 있을 때만 주고, null은 까닭을 모르는 것이다. */
+            connectionCheck?: components["schemas"]["HomeTaskConnectionCheck"] | null;
+            /** @description 연결을 확인하거나 연결하면 다음 발주에 들어갈 기다리는 주문 수. 홈의 HomeTaskDetail.waitingOrderCount와 같은 집합이다. 취소가 열린 주문, 반품·교환이 들어온 원 주문, 이미 보냈는지 묻는 주문은 뺀다. ListingConnectionRow.waitingOrderCount와는 세는 범위가 다르다. */
+            joiningOrderCount: number;
+            /** @description 이 줄에서 할 수 있는 일. confirm은 연결이 맞아요, connect는 상품에 연결(다른 상품에 연결 포함), unlink는 해제다. 화면은 없는 버튼을 그리지 않는다. 보내는 중인지는 여기에 담지 않고 누를 때 409로 알린다. */
+            actions: ("confirm" | "connect" | "unlink")[];
+        } & (unknown & unknown & unknown & unknown & unknown & unknown);
+        /** @description 연결 줄 하나를 가리키는 값(T277-265). 두 값이 같으면 같은 줄이다. 새 ID를 만들지 않는다. 권한이 아니므로 서버는 부를 때마다 현재 판매자의 판매처인지 본다. */
+        MappingLineKey: {
+            /** @description 현재 판매자의 판매처. HomeTask.target.salesSourceId, ListingConnectionRow.salesSourceId와 같은 값이다. */
+            salesSourceId: string;
+            identity: components["schemas"]["ListingConnectionIdentity"];
+        };
+        /** @description seller/salesSourceId 안에서 비교하는 두 식별 영역. external_product_id는 외부ID IS NOT NULL, product_name은 외부ID IS NULL일 때만 사용한다. ID 또는 상품명과 옵션 원문을 정확 비교하며 trim/NFC/대소문자 변환/유사도 비교를 하지 않는다. 빈 옵션은 유효한 정확값이고 빈 문자열을 NULL로 바꾸지 않는다. 외부ID 영역의 productNameRaw=null은 상품명이 없다는 뜻이 아니라 그룹 키에 상품명을 쓰지 않는다는 뜻이다. */
+        ListingConnectionIdentity: {
+            /** @enum {string} */
+            kind: "external_product_id" | "product_name";
+            externalProductId: string | null;
+            productNameRaw: string | null;
+            optionText: string;
+        } & unknown;
+        /** @description 줄 안에 있는 상품명 원문 하나. */
+        MappingLineName: {
+            /** @description 판매처 상품명 원문. 원문이 비었으면 빈 문자열이다. */
+            name: string;
+            /** @description 지금 연결에서 판매자가 확인한 이름인지. null은 모르는 것이다. 이름을 남기기 전에 만든 연결이 그렇다. 모르는 것을 확인한 것으로 보이지 않는다. */
+            confirmed: boolean | null;
+        };
+        /** @description 확인한 이름 목록과 그 판(SCN-MAP-09). */
+        MappingLineConfirmedNames: {
+            /** @description 확인한 이름 목록의 판. 이름을 더할 때마다 오른다. 쓰기의 X-Expected-Revision에는 이것이 아니라 MappingLine.revision을 넣는다. */
+            revision: components["schemas"]["Revision"];
+            /** @description 지금 연결에서 확인한 이름 전부. 지금은 팔지 않아 names에 없는 이름도 있다. 이 이름으로 처음 들어온 판매는 자동으로 연결된다. */
+            items: {
+                name: string;
+                /**
+                 * Format: date-time
+                 * @description 그 이름을 처음 확인한 때. 다시 확인해도 바뀌지 않는다.
+                 */
+                confirmedAt: string;
+            }[];
+        };
+        /** @description 줄이 연결된 내 상품의 판매 옵션 하나. */
+        MappingLineConnection: {
+            saleOptionId: string;
+            /** @description 내 상품 이름. null은 모르는 것이고 화면은 그 줄을 숨긴다. */
+            productName: string | null;
+            /** @description 판매 옵션 이름. 옵션이 없으면 빈 문자열이고 null은 모르는 것이다. */
+            optionName: string | null;
+            quantityMultiplier: number;
+            /** @description 내 상품이나 판매 옵션이 삭제됐는지. true면 "연결이 맞아요"를 할 수 없다. */
+            removed: boolean;
+        };
+        /** @description 연결 확인의 까닭과 바뀐 것(T277-251). */
+        HomeTaskConnectionCheck: {
+            /**
+             * @description renamed는 판매처에서 이름이나 옵션이 바뀜, first_seen은 처음 보는 이름, sales_stopped는 판매처에서 판매를 멈춤, product_removed는 연결된 내 상품이 삭제됨. null은 까닭을 모르는 것이고, 이름이 바뀌었는지도 모르면 productName과 optionName을 함께 준다.
+             * @enum {string|null}
+             */
+            reason: "renamed" | "first_seen" | "sales_stopped" | "product_removed" | null;
+            /** @description 판매처 상품명의 전과 지금. before는 판매자가 마지막으로 연결을 확인한 때의 상품명이다. 필드가 없으면 바뀌지 않은 것이다. 앞 값을 모르면 필드를 빼지 않고 before=null로 준다. */
+            productName?: components["schemas"]["HomeTaskTextChange"];
+            /** @description 판매처 옵션의 전과 지금. before는 판매자가 마지막으로 연결을 확인한 때의 옵션이다. productName.before가 null이면 옵션이 바뀌지 않았어도 필수다. 화면이 판매처 상품명과 판매처 옵션을 둘 다 보이기 때문이다(R395). 그 밖에 필드가 없으면 바뀌지 않은 것이다. */
+            optionName?: components["schemas"]["HomeTaskTextChange"];
+            /** @description 연결됐던 내 상품과 판매 옵션의 이름. 내 상품이 삭제됐을 때만 준다. null은 모르는 것이고 화면은 줄을 숨긴다. */
+            previousProduct?: {
+                productName: string;
+                /** @description 옵션이 없던 상품이면 빈 문자열이다. */
+                optionName: string;
+            } | null;
+        } & (unknown & unknown & unknown & unknown);
+        /** @description 바뀐 글 하나의 전과 지금(T277-251). 바뀐 것만 준다. 앞 값을 몰라 바뀌었는지 모르는 것도 준다. 앞 값을 모르면 바뀌지 않았다고 적지 않는다. */
+        HomeTaskTextChange: {
+            /** @description 앞 값. 판매자가 마지막으로 연결을 맞다고 확인한 때의 값이다(R395). 처음 연결한 것도 확인이다. 확인하지 않은 사이에 A에서 B, 다시 C로 바뀌었으면 A이고 바로 앞의 값 B를 주지 않는다. null은 앞 값을 모르는 것이고 화면은 화살표 없이 지금 값만 보인다. 전에 값이 없었던 것은 빈 문자열이다. */
+            before: string | null;
+            /** @description 지금 값. 지금 값이 없으면 빈 문자열이다. */
+            now: string;
+        };
+        /** @description "연결이 맞아요"를 누른 줄과 그때 보인 이름. */
+        MappingLineConfirm: {
+            line: components["schemas"]["MappingLineKey"];
+            shownNames: components["schemas"]["MappingLineShownNames"];
+        };
+        /** @description 화면에 보인 상품명 원문 전부. MappingLine.names의 name을 그대로 넣는다. 순서는 보지 않는다. 줄의 지금 이름과 하나라도 다르면 409 LINE_NAMES_CHANGED다. */
+        MappingLineShownNames: string[];
+        /** @description 연결이 맞다고 확인한 결과. */
+        MappingLineConfirmResult: {
+            line: components["schemas"]["MappingLine"];
+            /** @description 이번 확인으로 다음 발주에 들어간 주문 수. 0이면 화면은 앞 문장만 보인다. 발주보류로 간 주문은 세지 않는다. */
+            nextDispatchOrderCount: number;
+        };
+        /** @description 다시 확인받아도 받을 수 없는 사유(T277-265). STATE_NOT_ELIGIBLE은 지금 상태에서 할 수 없는 일, MAPPED_PRODUCT_REMOVED는 연결된 내 상품이 삭제됨, MULTIPLE_CONNECTIONS는 지금 연결이 둘 이상이다. 뒤의 둘은 confirmMappingLine에만 있다. 화면은 줄을 다시 읽는다. */
+        MappingLineConflict: components["schemas"]["Problem"] & {
+            /** @constant */
+            status?: 409;
+            /** @enum {unknown} */
+            code?: "IDEMPOTENCY_KEY_REUSED" | "INVALID_TRANSITION";
+        } & unknown;
+        /** @description 화면에 보인 이름과 줄의 지금 이름이 달라 저장하지 않았다. current는 지금 줄이다. 화면은 이름을 새로 보이고 다시 누르게 한다. 자동으로 다시 보내지 않는다. */
+        MappingLineNamesChanged: {
+            /** Format: uri */
+            type: string;
+            title: string;
+            /** @constant */
+            status: 409;
+            /** @constant */
+            code: "INVALID_TRANSITION";
+            detail?: string;
+            traceId: string;
+            /** @constant */
+            retryable: false;
+            errors: {
+                /** @constant */
+                path: "/shownNames";
+                /** @enum {unknown} */
+                code: "LINE_NAMES_CHANGED";
+                message: string;
+            }[];
+            current: components["schemas"]["MappingLine"];
+        };
+        /** @description 미리 볼 변경. 연결이면 target이 있고 해제면 없다. */
+        MappingLineChange: {
+            line: components["schemas"]["MappingLineKey"];
+            /** @enum {string} */
+            action: "connect" | "unlink";
+            target?: components["schemas"]["MappingLineTarget"];
+        };
+        /** @description 연결할 내 상품의 판매 옵션. 칸과 규칙은 updateMapping의 본문과 같고 applyFuture만 없다. 보내면 거절한다. 연결은 늘 앞으로도 적용되기 때문이다(BR-007). */
+        MappingLineTarget: {
+            saleOptionId: string;
+            sku: string;
+            supplierId: string;
+            scheduleTimes: string[];
+            quantityMultiplier: number;
+        };
+        /** @description 확인 창에 보일 값과 확인값. */
+        MappingLineChangePreview: {
+            /** @enum {string} */
+            action: "connect" | "unlink";
+            /** @description 미리보기를 만든 때의 줄의 판. 쓰기의 X-Expected-Revision에 넣는다. */
+            revision: components["schemas"]["Revision"];
+            /** Format: date-time */
+            asOf: string;
+            /** @description 한 번 더 확인받아야 하는지. 지금 연결이 있으면 true다. 대상 주문이 0건이어도 같다. */
+            confirmationRequired: boolean;
+            /** @description 확인받은 뒤 쓰기에 넣는 값. confirmationRequired=false면 null이다. */
+            impactToken: components["schemas"]["MappingLineImpactToken"] | null;
+            /** @description 지금 연결. */
+            from: components["schemas"]["MappingLineConnection"][];
+            /** @description 새 연결. 해제면 null이다. */
+            to: components["schemas"]["MappingLineConnection"] | null;
+            /** @description 지금 연결을 따르던 아직 발주 안 된 상품주문 수. 해제면 매칭 필요로 돌아갈 수, 연결이면 새 연결로 옮길 수다. 발주대기와 발주보류를 센다. 이미 매칭 필요인 주문은 joiningOrderCount로 따로 주고(확인 창이 어느 수를 보일지는 R463의 답을 기다린다), 보냈거나 파일을 받은 발주서의 주문도 세지 않는다. 받은 파일을 아직 안 전했다고 답했고 새 파일을 받기 전이면 센다. */
+            affectedOrderCount: number;
+            /** @description 연결하면 새로 다음 발주에 들어갈 기다리는 주문 수. MappingLine.joiningOrderCount와 같은 집합이고 affectedOrderCount와 겹치지 않는다. 해제면 0이다. 확인값에 묶지 않는다. */
+            joiningOrderCount: number;
+        } & (unknown & unknown);
+        /** @description 미리보기의 확인값. 화면은 뜻을 읽지 않고 그대로 돌려보낸다. 주문 ID나 개인정보를 읽어 낼 수 없다. */
+        MappingLineImpactToken: string;
+        /** @description 줄 전체의 연결. */
+        MappingLineConnect: {
+            line: components["schemas"]["MappingLineKey"];
+            shownNames: components["schemas"]["MappingLineShownNames"];
+            target: components["schemas"]["MappingLineTarget"];
+            /** @description 바꾸는 연결이면 확인받은 미리보기의 값, 첫 연결이면 null이다. 생략하지 않는다. */
+            impactToken: components["schemas"]["MappingLineImpactToken"] | null;
+        };
+        /** @description 연결한 결과. */
+        MappingLineConnectResult: {
+            line: components["schemas"]["MappingLine"];
+            /**
+             * @description first는 첫 연결, changed는 있던 연결을 바꾼 것이다.
+             * @enum {string}
+             */
+            change: "first" | "changed";
+            /** @description 있던 연결에서 새 연결로 옮긴 주문 수. 확인받은 affectedOrderCount와 같다. 발주보류인 주문도 센다. */
+            movedOrderCount: number;
+            /** @description 매칭 필요로 멈춰 있다가 이번 연결로 다음 발주에 들어간 주문 수. movedOrderCount와 겹치지 않는다. */
+            joinedOrderCount: number;
+            /** @description 새 연결로 다음 발주에 들어가는 주문 수. 옮긴 주문 가운데 발주대기인 것과 joinedOrderCount를 더한 값이다. 발주보류는 세지 않는다. 누른 뒤의 글이 어느 수를 보일지는 R463의 답을 기다린다. */
+            nextDispatchOrderCount: number;
+        };
+        /** @description 확인받지 않은 변경이거나(CHANGE_CONFIRMATION_REQUIRED) 확인받은 뒤 지금 연결이나 대상 주문이 바뀌어(CHANGE_IMPACT_CHANGED) 저장하지 않았다. 수가 같아도 주문이 다르면 바뀐 것이다. current는 지금 미리보기다. 화면은 창을 닫지 않고 새 내용으로 다시 확인받는다. 자동으로 다시 보내지 않는다. */
+        MappingLineImpactChanged: {
+            /** Format: uri */
+            type: string;
+            title: string;
+            /** @constant */
+            status: 409;
+            /** @constant */
+            code: "INVALID_TRANSITION";
+            detail?: string;
+            traceId: string;
+            /** @constant */
+            retryable: false;
+            errors: {
+                /** @constant */
+                path: "/impactToken";
+                /** @enum {unknown} */
+                code: "CHANGE_CONFIRMATION_REQUIRED" | "CHANGE_IMPACT_CHANGED";
+                message: string;
+            }[];
+            current: components["schemas"]["MappingLineChangePreview"];
+        };
+        /** @description 줄 전체의 해제. 확인값이 늘 있다. */
+        MappingLineUnlink: {
+            line: components["schemas"]["MappingLineKey"];
+            impactToken: components["schemas"]["MappingLineImpactToken"];
+        };
+        /** @description 해제한 결과. */
+        MappingLineUnlinkResult: {
+            line: components["schemas"]["MappingLine"];
+            /** @description 매칭 필요로 돌아간 주문 수. 확인받은 affectedOrderCount와 같다. */
+            returnedOrderCount: number;
+        };
     };
     responses: {
         /** @description 400 오류: BAD_REQUEST, IDEMPOTENCY_KEY_REQUIRED, INVALID_CURSOR, KAKAO_CALLBACK_INVALID, KAKAO_LOGIN_CANCELED */
@@ -2072,6 +2403,237 @@ export interface operations {
             410: components["responses"]["Error410"];
             412: components["responses"]["Error412"];
             422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getMappingLine: {
+        parameters: {
+            query: {
+                /** @description 판매처. MappingLineKey.salesSourceId와 같다. */
+                salesSourceId: string;
+                /** @description ListingConnectionIdentity.kind와 같다. */
+                identityKind: "external_product_id" | "product_name";
+                /** @description identityKind=external_product_id면 필수이고 product_name이면 넣지 않는다. 원문 그대로 넣는다. */
+                externalProductId?: string;
+                /** @description identityKind=product_name이면 필수이고 external_product_id면 넣지 않는다. 원문 그대로 넣는다. */
+                productNameRaw?: string;
+                /** @description 옵션 원문. 옵션이 없으면 빈 문자열이고 생략하지 않는다. 앞뒤 빈칸과 대소문자를 바꾸지 않는다. */
+                optionText: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 지금 줄 */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MappingLine"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    confirmMappingLine: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MappingLineConfirm"];
+            };
+        };
+        responses: {
+            /** @description 확인한 결과. 같은 키의 재전송이면 최초 결과다. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    /** @description 최초 결과 재생 여부 */
+                    "Idempotency-Replayed"?: boolean;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MappingLineConfirmResult"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            /** @description 멱등 충돌이거나 받아들일 수 없는 사유가 있거나 이름이 바뀌었다. errors[0].code로 가른다. */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["MappingLineConflict"] | components["schemas"]["MappingLineNamesChanged"];
+                };
+            };
+            412: components["responses"]["Error412"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    previewMappingLineChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MappingLineChange"];
+            };
+        };
+        responses: {
+            /** @description 아무것도 바꾸지 않은 미리보기 */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MappingLineChangePreview"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            /** @description 미리 볼 수 없는 사유가 있다. errors[0].code로 가른다. */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["MappingLineConflict"] | components["schemas"]["DispatchInProgressProblem"];
+                };
+            };
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    connectMappingLine: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MappingLineConnect"];
+            };
+        };
+        responses: {
+            /** @description 연결한 결과. 같은 키의 재전송이면 최초 결과다. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    /** @description 최초 결과 재생 여부 */
+                    "Idempotency-Replayed"?: boolean;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MappingLineConnectResult"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            /** @description 멱등 충돌, 받아들일 수 없는 사유, 보내는 중, 이름이나 영향의 바뀜이다. errors[0].code로 가른다. */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["MappingLineConflict"] | components["schemas"]["DispatchInProgressProblem"] | components["schemas"]["MappingLineNamesChanged"] | components["schemas"]["MappingLineImpactChanged"];
+                };
+            };
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    unlinkMappingLine: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MappingLineUnlink"];
+            };
+        };
+        responses: {
+            /** @description 해제한 결과. 같은 키의 재전송이면 최초 결과다. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    /** @description 최초 결과 재생 여부 */
+                    "Idempotency-Replayed"?: boolean;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MappingLineUnlinkResult"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            /** @description 멱등 충돌, 받아들일 수 없는 사유, 보내는 중, 영향의 바뀜이다. errors[0].code로 가른다. */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["MappingLineConflict"] | components["schemas"]["DispatchInProgressProblem"] | components["schemas"]["MappingLineImpactChanged"];
+                };
+            };
+            412: components["responses"]["Error412"];
             428: components["responses"]["Error428"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
