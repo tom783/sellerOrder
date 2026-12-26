@@ -60,10 +60,11 @@ describe("공급처의 답", () => {
   });
 });
 
-it("교환 재발송은 보냈는지 확실할 때만 말하고 멈춘 것은 아직 말하지 않는다", () => {
-  expect(replacementState(false, undefined, false)).toBe("none");
-  for (const value of ["신규", "매칭필요", "발주대기"]) expect(replacementState(true, run(value), false), value).toBe("none");
-  for (const value of ["발주전송됨", "공급사확인", "송장수령", "발송처리완료"]) expect(replacementState(true, run(value), false), value).toBe("shipped");
-  for (const value of ["발주보류", "이행중단", "출고중지됨", "공급사불가"]) expect(replacementState(true, run(value), false), value).toBeNull();
-  expect(replacementState(true, run("발주대기"), true)).toBeNull(); expect(replacementState(true, undefined, false)).toBeNull();
+it("교환 재발송은 보냈는지 확실할 때만 말하고, 멈춘 것은 교환이 승인 뒤 다르게 끝난 때만이다", () => {
+  const state = (value: string | undefined, { linked = true, sending = false, outcome = false } = {}) => replacementState(linked, value === undefined ? undefined : run(value), sending, outcome);
+  expect(state(undefined, { linked: false })).toBe("none"); expect(state(undefined)).toBeNull();
+  for (const value of ["신규", "매칭필요", "발주대기"]) expect(state(value), value).toBe("none");
+  for (const value of ["발주전송됨", "공급사확인", "송장수령", "발송처리완료"]) expect(state(value, { outcome: true }), value).toBe("shipped");
+  for (const value of ["발주보류", "이행중단", "출고중지됨", "공급사불가"]) expect(state(value), value).toBeNull();
+  expect(state("발주보류", { outcome: true })).toBe("stopped"); expect(state("발주대기", { sending: true, outcome: true })).toBeNull();
 });

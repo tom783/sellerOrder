@@ -64,7 +64,7 @@ export class HomeReadRepository {
       where l.seller_id=${context.sellerId}::uuid`.execute(tx)).rows;
     const jobs = await tx.selectFrom("jobs").select(["id", "kind", "connection_id", "state"]).execute();
     const inputs = await tx.selectFrom("job_input_snapshots").select(["job_id", "batch_id"]).execute();
-    const claims = await tx.selectFrom("claims").select(["id", "order_item_id", "closed_at", "kind", "cancel_state", "return_state", "deadline_at", "deadline_date_only", "replacement_run_id", "created_at"]).execute();
+    const claims = await tx.selectFrom("claims").select(["id", "order_item_id", "closed_at", "kind", "cancel_state", "return_state", "deadline_at", "deadline_date_only", "replacement_run_id", "exchange_outcome", "created_at"]).execute();
     const linesByBatch = new Map<string, typeof lines>();
     for (const line of lines) { const rows = linesByBatch.get(line.batch_id) ?? []; rows.push(line); linesByBatch.set(line.batch_id, rows); }
     const batchById = new Map(batches.filter(batch => batch.state !== "취소됨").map(batch => [batch.id, batch]));
@@ -324,9 +324,12 @@ export class HomeReadRepository {
     }
     const canceling = new Set<string>(), returned = new Set<string>();
     for (const claim of claims) if (claim.kind !== "cancel") returned.add(claim.order_item_id); else if (claim.closed_at === null) canceling.add(claim.order_item_id);
-    /** 이 할 일을 끝내면 발주될 주문(R376). 취소가 열린 주문과 반품·교환이 들어온 원 주문은 빼고 교환 재발송은 센다. 재발송에는 원 주문의 발송 기한을 쓰지 않는다. */
+    /** 이 할 일을 끝내면 발주될 주문(R376). 취소가 열린 주문과 반품·교환이 들어온 원 주문은 빼고 교환 재발송은 센다. 승인 뒤 다르게 끝난 교환의 재발송은 연결해도 멈추므로(DB.md §32.4) 세지 않는다. 재발송에는 원 주문의 발송 기한을 쓰지 않는다. */
     const waitingOf = (ids: readonly string[]): NonNullable<TaskValues["waiting"]> => {
-      const counted = ids.filter(id => !canceling.has(id) && (activeRunByItem.get(id)?.kind === "replacement" || !returned.has(id)));
+      const counted = ids.filter(id => {
+        const run = activeRunByItem.get(id);
+        return !canceling.has(id) && (run?.kind === "replacement" ? !claimById.get(run.replacement_claim_id ?? "")?.exchange_outcome : !returned.has(id));
+      });
       const dues = counted.flatMap(id => { const due = activeRunByItem.get(id)?.kind === "replacement" ? null : finiteDate(itemById.get(id)!.dispatch_due_at); return due ? [due.getTime()] : []; });
       return { count: counted.length, earliest: dues.length ? new Date(Math.min(...dues)) : null };
     };
@@ -435,7 +438,7 @@ export class HomeReadRepository {
       if (kind === "collection_notice" || kind === "collection_delayed") return { ...known, ...supplied(supplierOf(returnedRun(claim))) };
       if (kind === "claim_check" && claim.kind === "exchange") {
         const resent = claim.replacement_run_id ? runById.get(claim.replacement_run_id) : undefined;
-        const replacement = replacementState(claim.replacement_run_id !== null, resent, !!resent && sendingRuns.has(resent.id));
+        const replacement = replacementState(claim.replacement_run_id !== null, resent, !!resent && sendingRuns.has(resent.id), claim.exchange_outcome !== null);
         return { ...known, replacement, supplierId: replacement === "shipped" && !unlinked ? supplierOf(resent).id : null };
       }
       return known;

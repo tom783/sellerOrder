@@ -203,9 +203,10 @@ describe("반품과 교환", () => {
       await make("회수 지연", "판매처처리대기", "TRN-RET-04"); await make("미룬 회수 지연", "판매처처리대기", "TRN-RET-04", { exception: { state: "미룸" } });
       await make("판매처 처리", "판매처처리대기", "TRN-RET-03"); await make("전이를 모르는 처리", "판매처처리대기", undefined);
       await make("재발송이 없는 교환", "재발송대기", undefined, { kind: "exchange" });
-      for (const [name, state, channel] of [["재발송을 보낸 교환", "발주전송됨", "manual"], ["직접 재발송한 교환", "발주전송됨", "self"], ["재발송을 기다리는 교환", "발주대기", "manual"], ["재발송을 모르는 교환", "발주보류", "manual"]] as const) {
+      for (const [name, state, channel] of [["재발송을 보낸 교환", "발주전송됨", "manual"], ["직접 재발송한 교환", "발주전송됨", "self"], ["재발송을 기다리는 교환", "발주대기", "manual"], ["재발송을 모르는 교환", "발주보류", "manual"], ["재발송을 멈춘 교환", "발주보류", "manual"]] as const) {
         const { item, claim } = await make(name, "재발송대기", undefined, { kind: "exchange", batch: false }), ended = await pg.setup.query("UPDATE fulfillment_runs SET ended_at=now() WHERE order_item_id=$1", [item]), run = await v.put("fulfillment_runs", { order_item_id: item, kind: "replacement", replacement_claim_id: claim, option_snapshot: "{}", components_snapshot: "[]", state });
         await pg.setup.query("UPDATE claims SET replacement_run_id=$2 WHERE id=$1", [claim, run]); expect(ended.rowCount).toBe(1);
+        if (name === "재발송을 멈춘 교환") await pg.setup.query("UPDATE claims SET exchange_outcome='rejected',exchange_outcome_at=now() WHERE id=$1", [claim]);
         if (state === "발주전송됨") await v.batch(farm, [{ item, run }], past(), "전달됨", { ...sent, channel_snapshot: channel });
       }
     });
@@ -218,7 +219,7 @@ describe("반품과 교환", () => {
     }
     // 회수 지연은 생길 때부터 급하고, 미룬 동안만 급하지 않다. 기한은 지어내지 않는다.
     expect(task("회수 지연")).toMatchObject({ urgent: true, state: "긴급", dueAt: null, deadline: null }); expect(task("미룬 회수 지연")).toMatchObject({ urgent: false, state: "미룸" });
-    for (const [name, replacement, supplier] of [["재발송이 없는 교환", "none", undefined], ["재발송을 보낸 교환", "shipped", farm], ["직접 재발송한 교환", "shipped", null], ["재발송을 기다리는 교환", "none", undefined], ["재발송을 모르는 교환", null, undefined]] as const)
+    for (const [name, replacement, supplier] of [["재발송이 없는 교환", "none", undefined], ["재발송을 보낸 교환", "shipped", farm], ["직접 재발송한 교환", "shipped", null], ["재발송을 기다리는 교환", "none", undefined], ["재발송을 모르는 교환", null, undefined], ["재발송을 멈춘 교환", "stopped", undefined]] as const)
       expect({ kind: detail(name).claimTask, replacement: detail(name).replacement, supplier: detail(name).supplier }, name).toEqual({ kind: "claim_check", replacement, supplier });
   });
 });
@@ -273,12 +274,15 @@ describe("연결 필요와 연결 확인", () => {
       const mixed = await make("섞임"); await order(v, mixed, dayEnd(2)); await order(v, mixed, dayEnd(1));
       await v.claim((await order(v, mixed, hours(1))).item, "cancel", "감지됨");
       await v.claim((await order(v, mixed, hours(1))).item, "return", "고객철회됨", null, null, { closed_at: hours(-1) });
-      const resend = await order(v, mixed, hours(1)), exchange = await v.claim(resend.item, "exchange", "재발송대기"); await pg.setup.query("UPDATE fulfillment_runs SET kind='replacement',replacement_claim_id=$2 WHERE id=$1", [resend.run, exchange]);
+      for (const outcome of [null, "withdrawn"]) {
+        const resend = await order(v, mixed, hours(1)), exchange = await v.claim(resend.item, "exchange", "재발송대기", null, null, outcome ? { exchange_outcome: outcome, exchange_outcome_at: hours(-1) } : {});
+        await pg.setup.query("UPDATE fulfillment_runs SET kind='replacement',replacement_claim_id=$2 WHERE id=$1", [resend.run, exchange]);
+      }
       const none = await make("없음"); await v.claim((await order(v, none, hours(1))).item, "cancel", "감지됨");
       await order(v, await make("기한을 모름"), null);
     });
     const of = (name: string) => tasks.find(task => task.listing?.productName === name && task.relation === "unlinked_sale")!;
-    // 취소가 열린 주문과 반품이 들어온 주문은 빼고 교환 재발송은 센다. 재발송의 원 주문 기한은 쓰지 않는다.
+    // 취소가 열린 주문과 반품이 들어온 주문은 빼고 교환 재발송은 센다. 승인 뒤 다르게 끝난 교환의 재발송은 연결해도 멈추므로 빼고, 재발송에는 원 주문 기한을 쓰지 않는다.
     expect(of("섞임").detail).toEqual({ waitingOrderCount: 3, earliestShippingDeadline: earliest(dayEnd(1), true) });
     expect(of("섞임")).toMatchObject({ urgent: true, dueAt: hours(2).toISOString() });
     // 확인된 0건이면 급하지 않고 기한도 없다. 할 일은 남는다.
