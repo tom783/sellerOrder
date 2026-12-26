@@ -1,0 +1,154 @@
+{
+ "head": "8b5a6bdc3cec7639ad7558884f312577b0c2bf5a",
+ "dirty": false,
+ "buildId": "SXh2wLDI90poNow-SZY-i",
+ "browser": "160.0.8195.19",
+ "observedAt": "2026-12-26T10:42:43.572Z",
+ "errors": [],
+ "observations": [
+  {
+   "name": "connection-help",
+   "width": 1440,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "connection-help",
+   "width": 1024,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "connection-help",
+   "width": 768,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "connection-help",
+   "width": 390,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "connection-help",
+   "width": 360,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "connection-help",
+   "width": 320,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "excluded-known",
+   "width": 1440,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "excluded-known",
+   "width": 1024,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "excluded-known",
+   "width": 768,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "excluded-known",
+   "width": 390,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "excluded-known",
+   "width": 360,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "excluded-known",
+   "width": 320,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "excluded-uncollected",
+   "width": 1440,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "excluded-uncollected",
+   "width": 1024,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "excluded-uncollected",
+   "width": 768,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "excluded-uncollected",
+   "width": 390,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "excluded-uncollected",
+   "width": 360,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "excluded-uncollected",
+   "width": 320,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "product-quantity",
+   "width": 1440,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "product-quantity",
+   "width": 1024,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "product-quantity",
+   "width": 768,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "product-quantity",
+   "width": 390,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "product-quantity",
+   "width": 360,
+   "overflow": 0,
+   "inside": []
+  },
+  {
+   "name": "product-quantity",
+   "width": 320,
+   "overflow": 0,
+   "inside": []
+  }
+ ]
+}
