@@ -192,15 +192,20 @@ describe("이미 발송됨", () => {
 
 describe("켜는 순서와 저장", () => {
   it("하지 않은 요청을 했다고 말하지 않는 차례다", () => {
+    expect(contract.supplierReentry.contract).toBe("T277-314");
     expect(contract.enableOrder).toEqual(["contract", "storage", "web", "supplier_reentry_screen", "server_read_home", "server_marketplace_close"]);
     const order = part("**송장 확인과 이미 발송됨 알림(T277-289)을 켜는 순서.**", "### 저장에 필요한 변경");
-    const at = ["이 계약을 병합한다", "저장을 준비한다", "웹을 배포한다", "공급처 화면에 재입력 요청", "홈 서버(T277-228)", "알리는 서버(T277-243)"].map(text => order.indexOf(text));
+    const at = ["이 계약을 병합한다", "저장을 준비한다", "웹을 배포한다", `공급처 화면에 재입력 요청을 보인다. 계약은 ${contract.supplierReentry.contract}다`, "홈 서버(T277-228)", "알리는 서버(T277-243)"].map(text => order.indexOf(text));
     expect(at.every((index, step) => index > (step ? at[step - 1]! : -1))).toBe(true);
     for (const text of [contract.beforeStorage, order.replaceAll("`", "")]) expect(text).toContain("connected_supplier를 내지 않고 이미 발송됨을 공급처에 알리지 않는다");
   });
   it("저장에 필요한 변경과 맡는 작업을 두 문서가 같게 적는다", () => {
     const storage = part("### 저장에 필요한 변경\n\n이 계약은 DB를 고치지 않았다.", "## 24. ");
     for (const { what, owner } of contract.storage.needed as { what: string; owner: string }[]) expect(storage, what).toContain(owner);
+    const rows = storage.split("\n").filter(row => row.includes("(T277-289) |")).map(row => row.split(" | ").at(-1));
+    expect(rows).toEqual(["T277-313 |", "T277-313 |", "T277-273 |"]);
+    const owner = (text: string) => (contract.storage.needed as { what: string; owner: string }[]).find(row => row.what.includes(text))!.owner;
+    expect([owner("sent_outside_connection을 송장 확인에도"), owner("전한 길로 정함"), owner("공급처 알림의 종류")]).toEqual(["T277-313", "T277-313", "T277-273"]);
     for (const text of ["`sent_outside_connection`을 송장 확인에도 받음(T277-289)", "`sentOutsideConnection`과 같은 때의 값으로 줌(T277-289)", "받는 쪽은 살아 있는 연결로 올린 발주의 공급처뿐(T277-289)"]) expect(storage).toContain(text);
   });
 });

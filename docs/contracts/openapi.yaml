@@ -42505,13 +42505,14 @@ x-app-dispatch-only-contract:
   - {id: replacement_file, posted: replacement_file, now: unregistered, by: seller, sentBy: unregistered_supplier, sentOutsideConnection: false, shippedNotice: false}
   compatibility: sentBy의 값은 늘리지 않고 뜻만 전한 길로 바꿨다. 지금 웹은 새 뜻의 값으로 맞는 글을 보이고 까닭 한 줄만 빠진다. 지금 sentBy를 내는 서버는 없다.
   enableOrder: [contract, storage, web, supplier_reentry_screen, server_read_home, server_marketplace_close]
+  supplierReentry: {contract: T277-314, why: 공급처의 받은 발주에 틀린 송장의 재입력 요청을 보이는 값이 아직 없다. 이것이 없는데 connected_supplier를 내면 하지 않은 요청을 했다고 말한다}
   beforeStorage: trade_link_batches가 생기기 전(T277-144)에는 연결로 올린 발주가 없다. 서버는 connected_supplier를 내지 않고 이미 발송됨을 공급처에 알리지 않는다.
   storage:
     needed:
     - {what: 그 발주서를 올린 연결과 올린 시각·끊긴 시각을 읽음, where: trade_link_batches·trade_links, owner: T277-144}
     - {what: 파일로 전한 차수를 연결로 다시 올린 시각을 적음, where: trade_link_batches.posted_at과 DB.md §23.8(아직 정하지 않음), owner: T277-155}
-    - {what: 홈 snapshot의 sent_outside_connection을 송장 확인에도 받음, where: 'read_snapshot_tasks의 종류별 CHECK와 DB.md §30.11(지금은 클레임 할 일 셋만 받음)', owner: 새 작업 필요}
-    - {what: sentBy를 거래 연결이 있는지가 아니라 전한 길로 정함, where: 'DB.md §30.1·§30.7(지금 글은 공급처의 지금 연결로 정함). sentBy를 읽을 때 정하고 sentOutsideConnection만 고정하면 둘의 짝이 어긋날 수 있으므로 같은 때의 값으로 준다', owner: 새 작업 필요}
+    - {what: 홈 snapshot의 sent_outside_connection을 송장 확인에도 받음, where: 'read_snapshot_tasks의 종류별 CHECK와 DB.md §30.11(지금은 클레임 할 일 셋만 받음)', owner: T277-313}
+    - {what: sentBy를 거래 연결이 있는지가 아니라 전한 길로 정함, where: 'DB.md §30.1·§30.7(지금 글은 공급처의 지금 연결로 정함). sentBy를 읽을 때 정하고 sentOutsideConnection만 고정하면 둘의 짝이 어긋날 수 있으므로 같은 때의 값으로 준다', owner: T277-313}
     - {what: 공급처 알림의 종류와 대상, where: notifications, owner: T277-273}
     - {what: 이미 발송됨으로 끝내는 전이, where: so_transition_rules의 허용 전이, owner: T277-242}
 
