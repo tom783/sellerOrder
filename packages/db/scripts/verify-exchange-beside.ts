@@ -85,7 +85,7 @@ try {
   // CX05: 취소가 열려 있으면 재발송만 먼저 끝낼 수 없다. 남은 취소의 상태 × 재발송을 끝내는 전이. RET는 교환을 옮긴다. |는 앞 저장과 이번 저장을 나눈다.
   const both = (o: Swap, names: readonly string[]): Run => async c => { const x = { ...o }; for (const n of names) if (n.startsWith("RET") || n === "ORD-42") await b.move(c, a, n === "ORD-42" ? x.run : x.swap, n, at); else x.claim = await run(x, n)(c) as string ?? x.claim; return x.claim; };
   const until = async (k: Kind, sentAlready: boolean, path: readonly string[]) => { const o = await reship(k, sentAlready); let part: string[] = []; for (const n of [...path, "|"]) if (n !== "|") part.push(n); else if (part.length) { o.claim = await b.save(a, both(o, part)) as string ?? o.claim; part = []; } return o; };
-  const sold = ["ORD-16", "RET-08"], held = ["ORD-12", "ORD-14"], ask = (k: Kind) => k === "self" ? "CAN-28" : "CAN-03";
+  const sold = ["ORD-16", "RET-08"], held = ["ORD-12", "ORD-14"];
   const cases: [string, string, boolean, (k: Kind) => string[] | null][] = [
     ["ORD-07", "감지됨", false, () => ["감지", "ORD-05"]], ["ORD-07", "판매처처리가능", false, () => ["ORD-05", "CAN-02"]],
     ["ORD-28", "감지됨", true, () => ["감지", ...held]], ["ORD-28", "판매처처리가능", true, k => k === "self" ? [...held.slice(0, 1), "CAN-28", "|", "ORD-14", "CAN-07"] : [...held, "CAN-03", "CAN-04"]], ["ORD-28", "출고확인중", true, k => k === "self" ? null : [...held, "CAN-03"]], ["ORD-28", "판매자전달대기", true, k => k === "manual" ? [...held, "CAN-23"] : null], ["ORD-28", "판매자확인필요", true, k => k === "self" ? ["ORD-12", "CAN-28", "ORD-14"] : [...held, "CAN-03", "CAN-06"]],
