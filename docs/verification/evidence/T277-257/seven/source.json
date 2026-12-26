@@ -1,11 +1,11 @@
 {
- "head": "f997583e02e55f0ac97287f684077ee1290221da",
+ "head": "2c6150a085784cf5ddcb409b62020b3bd0678aa6",
  "dirty": false,
- "buildId": "b76ksPJbfMuoXXassdepI",
- "buildAt": "2026-12-25T15:31:48.361Z",
- "startedAt": "2026-12-25T15:37:30.664Z",
+ "buildId": "yaniGUfPPuc1YMHkIQ0BZ",
+ "buildAt": "2026-12-26T03:29:00.991Z",
+ "startedAt": "2026-12-26T03:29:07.914Z",
  "browser": "160.0.8195.19",
- "observedAt": "2026-12-25T15:37:52.766Z",
+ "observedAt": "2026-12-26T03:29:28.803Z",
  "errors": [],
  "observations": [
   {
@@ -555,6 +555,48 @@
    "detailOverflow": 0
   },
   {
+   "name": "tracking-outside",
+   "width": 1440,
+   "height": 900,
+   "scrollWidth": 1440,
+   "detailOverflow": 0
+  },
+  {
+   "name": "tracking-outside",
+   "width": 1024,
+   "height": 768,
+   "scrollWidth": 1024,
+   "detailOverflow": 0
+  },
+  {
+   "name": "tracking-outside",
+   "width": 768,
+   "height": 1024,
+   "scrollWidth": 768,
+   "detailOverflow": 0
+  },
+  {
+   "name": "tracking-outside",
+   "width": 390,
+   "height": 844,
+   "scrollWidth": 390,
+   "detailOverflow": 0
+  },
+  {
+   "name": "tracking-outside",
+   "width": 360,
+   "height": 780,
+   "scrollWidth": 360,
+   "detailOverflow": 0
+  },
+  {
+   "name": "tracking-outside",
+   "width": 320,
+   "height": 568,
+   "scrollWidth": 320,
+   "detailOverflow": 0
+  },
+  {
    "name": "several",
    "width": 1440,
    "height": 900,
@@ -591,6 +633,48 @@
   },
   {
    "name": "several",
+   "width": 320,
+   "height": 568,
+   "scrollWidth": 320,
+   "detailOverflow": 0
+  },
+  {
+   "name": "option-gone",
+   "width": 1440,
+   "height": 900,
+   "scrollWidth": 1440,
+   "detailOverflow": 0
+  },
+  {
+   "name": "option-gone",
+   "width": 1024,
+   "height": 768,
+   "scrollWidth": 1024,
+   "detailOverflow": 0
+  },
+  {
+   "name": "option-gone",
+   "width": 768,
+   "height": 1024,
+   "scrollWidth": 768,
+   "detailOverflow": 0
+  },
+  {
+   "name": "option-gone",
+   "width": 390,
+   "height": 844,
+   "scrollWidth": 390,
+   "detailOverflow": 0
+  },
+  {
+   "name": "option-gone",
+   "width": 360,
+   "height": 780,
+   "scrollWidth": 360,
+   "detailOverflow": 0
+  },
+  {
+   "name": "option-gone",
    "width": 320,
    "height": 568,
    "scrollWidth": 320,
@@ -723,42 +807,126 @@
    "detailOverflow": 0
   },
   {
-   "name": "send-back-server",
+   "name": "partner-sold-out-server",
    "width": 1440,
    "height": 900,
    "scrollWidth": 1440,
    "detailOverflow": 0
   },
   {
-   "name": "send-back-server",
+   "name": "partner-sold-out-server",
    "width": 1024,
    "height": 768,
    "scrollWidth": 1024,
    "detailOverflow": 0
   },
   {
-   "name": "send-back-server",
+   "name": "partner-sold-out-server",
    "width": 768,
    "height": 1024,
    "scrollWidth": 768,
    "detailOverflow": 0
   },
   {
-   "name": "send-back-server",
+   "name": "partner-sold-out-server",
    "width": 390,
    "height": 844,
    "scrollWidth": 390,
    "detailOverflow": 0
   },
   {
-   "name": "send-back-server",
+   "name": "partner-sold-out-server",
    "width": 360,
    "height": 780,
    "scrollWidth": 360,
    "detailOverflow": 0
   },
   {
-   "name": "send-back-server",
+   "name": "partner-sold-out-server",
+   "width": 320,
+   "height": 568,
+   "scrollWidth": 320,
+   "detailOverflow": 0
+  },
+  {
+   "name": "both-sold-out-server",
+   "width": 1440,
+   "height": 900,
+   "scrollWidth": 1440,
+   "detailOverflow": 0
+  },
+  {
+   "name": "both-sold-out-server",
+   "width": 1024,
+   "height": 768,
+   "scrollWidth": 1024,
+   "detailOverflow": 0
+  },
+  {
+   "name": "both-sold-out-server",
+   "width": 768,
+   "height": 1024,
+   "scrollWidth": 768,
+   "detailOverflow": 0
+  },
+  {
+   "name": "both-sold-out-server",
+   "width": 390,
+   "height": 844,
+   "scrollWidth": 390,
+   "detailOverflow": 0
+  },
+  {
+   "name": "both-sold-out-server",
+   "width": 360,
+   "height": 780,
+   "scrollWidth": 360,
+   "detailOverflow": 0
+  },
+  {
+   "name": "both-sold-out-server",
+   "width": 320,
+   "height": 568,
+   "scrollWidth": 320,
+   "detailOverflow": 0
+  },
+  {
+   "name": "collection-notice-server",
+   "width": 1440,
+   "height": 900,
+   "scrollWidth": 1440,
+   "detailOverflow": 0
+  },
+  {
+   "name": "collection-notice-server",
+   "width": 1024,
+   "height": 768,
+   "scrollWidth": 1024,
+   "detailOverflow": 0
+  },
+  {
+   "name": "collection-notice-server",
+   "width": 768,
+   "height": 1024,
+   "scrollWidth": 768,
+   "detailOverflow": 0
+  },
+  {
+   "name": "collection-notice-server",
+   "width": 390,
+   "height": 844,
+   "scrollWidth": 390,
+   "detailOverflow": 0
+  },
+  {
+   "name": "collection-notice-server",
+   "width": 360,
+   "height": 780,
+   "scrollWidth": 360,
+   "detailOverflow": 0
+  },
+  {
+   "name": "collection-notice-server",
    "width": 320,
    "height": 568,
    "scrollWidth": 320,
