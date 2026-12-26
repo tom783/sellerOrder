@@ -202,6 +202,8 @@ try {
   await check("H target/양식/동결 판·attempt/결과·미리보기 비증분 및 stale", async () => {
     const file = async (purpose: string) => purpose === "batch_export" ? usableFile(db, { contains_pii: false }) : insert("file_assets", { seller_id: a.seller, purpose, object_key: id(), contains_pii: false, content_hash: "합성", inspection_state: "사용가능", verified_media_type: "application/pdf", verified_byte_size: 1, checked_at: now });
     const template = await file("supplier_template");
+    // 앞의 판 시험이 고친 줄의 수량을 주문과 같게 되돌린다. 다르면 확정할 수 없다(DB.md §16.5).
+    await db.query("UPDATE po_lines SET quantity=1 WHERE id=$1", [line]);
     await db.query("UPDATE purchase_orders SET frozen_at=$1 WHERE id=$2", [now, batch]);
     const batchRevision = await rev("purchase_orders", batch);
     const connectionId = await value("SELECT id v FROM supplier_connections WHERE supplier_id=$1 AND retired_at IS NULL", [supplier]);
