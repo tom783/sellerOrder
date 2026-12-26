@@ -154,6 +154,10 @@
     [
       "node",
       "scripts/verify-quantity-multiplier.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-unknown-order-quantities.ts"
     ]
   ],
   "c": [
