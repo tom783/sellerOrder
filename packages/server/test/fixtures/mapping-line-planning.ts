@@ -1,4 +1,4 @@
-// 연결 줄의 전이와 수용 사례. 기획 원본(planning/index.json, 기획 PR #348의 4f632586)의 글을 그대로 옮겼다. 병합되면 병합된 글과 다시 맞춘다.
+// 연결 줄의 전이와 수용 사례. 기획 원본(planning/index.json, main 1301b9e2, 기획 PR #345·#348)의 글을 그대로 옮겼다.
 // 계약 시험은 기획 문서를 직접 읽지 않는다(CI의 계약 입력은 contracts 문서 셋). 기획의 이 글이 바뀌면 계약과 함께 고친다.
 export const mappingLineTransitions: Record<string, { from: string; to: string }> = {
   "TRN-MAP-02": { from: "발견됨", to: "연결됨" },
