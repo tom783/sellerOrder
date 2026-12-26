@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { assertIsolatedVerificationDb } from "./isolated-verification.ts";
+import { withUnit } from "./order-link-fixture.ts";
 
 const url = process.env.DB_VERIFY_DATABASE_URL;
 assert(url && process.env.DB_VERIFY_ISOLATED === "1");
@@ -17,7 +18,8 @@ const required = "so_unmatched_cancel_event: system/현재 유효 run/동일 tra
 const timeMismatch = "so_unmatched_cancel_event: CAN01/ORD34 원 시각 불일치";
 const sentHistory = "so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지";
 const named = (message: string): Expected => ({ code: "23514", message, guard: originGuard });
-async function insert(table: string, values: Row) {
+async function insert(table: string, given: Row) {
+  const values = await withUnit(db, table, given);
   const keys = Object.keys(values);
   return (await db.query(`INSERT INTO ${table}(${keys.join(",")}) VALUES(${keys.map((_, i) => `$${i + 1}`).join(",")}) RETURNING id`, Object.values(values))).rows[0].id as string;
 }

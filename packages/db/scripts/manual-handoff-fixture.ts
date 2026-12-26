@@ -4,6 +4,7 @@ import { usableFile } from "./file-asset-test.ts";
 import { flush, id, insert } from "./g11-fixture.ts";
 import { environment, outcome } from "./g11-test-env.ts";
 import { additionalLine, fixture, snapshot, templateContext, type TemplateSubject } from "./supplier-template-test.ts";
+import { relink } from "./order-link-fixture.ts";
 
 // T277-157 직접 전달 발주(DB.md §23)의 시험 동작. 서버가 지킬 순서를 흉내 내며 제품 코드가 아니다. 격리 PG17 전용.
 export type Row = Record<string, unknown>;
@@ -32,7 +33,7 @@ export async function switched(db: pg.Client, a: { seller: string | null; user: 
   const f = await one(db, "SELECT f.state,f.supplier_id s,f.order_item_id item,i.sale_option_id opt FROM fulfillment_runs f JOIN order_items i ON i.id=f.order_item_id WHERE f.id=$1", [run]);
   // 옛 판(upgrade 시험)에는 옮긴 기록이 없다. 그때처럼 공급처만 바꾼다.
   if (!await one(db, "SELECT 1 FROM so_transition_rules() WHERE transition_id='TRN-ORD-46'")) return void await db.query("UPDATE fulfillment_runs SET supplier_id=$2 WHERE id=$1", [run, to]);
-  const snap = { from: await side(db, f.s, o.option && f.opt), to: await side(db, to, o.option) }; if (o.option) await db.query("UPDATE order_items SET sale_option_id=$2 WHERE id=$1", [f.item, o.option]);
+  const snap = { from: await side(db, f.s, o.option && f.opt), to: await side(db, to, o.option) }; if (o.option) await relink(db, [f.item], o.option);
   return move(db, a.seller, f.state === "발주보류" ? "ORD-47" : "ORD-46", run, { owner: a.user, set: { supplier_id: to }, event: { reason_code: o.option ? "mapping_changed" : "supplier_changed", switch_snapshot: snap, ...o.event } });
 }
 /** 앱 역할의 한 transaction. 오류면 되돌리고 던진다. */

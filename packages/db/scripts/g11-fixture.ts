@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import type pg from "pg";
+import { withUnit } from "./order-link-fixture.ts";
 export const id = randomUUID;
 export const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 export type Policy = { id: string; manifest: string; terms: string; privacy: string; news: string; revision: string };
 export type Subject = { user: string; seller: string | null; connection: string };
 export type Context = Subject & { session: string; kind: "signup" | "reconsent" | "owner"; policy: Policy };
 type Row = Record<string, unknown>;
-export async function insert(db: pg.Client, table: string, values: Row) {
+export async function insert(db: pg.Client, table: string, given: Row) {
+  const values = await withUnit(db, table, given);
   const keys = Object.keys(values);
   return (await db.query(`INSERT INTO ${table}(${keys.join(",")}) VALUES(${keys.map((_, i) => `$${i + 1}`).join(",")}) RETURNING id`, Object.values(values))).rows[0].id as string;
 }

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { registerFile } from "./file-asset-test.ts";
+import { relink, withUnit } from "./order-link-fixture.ts";
 
 // 이 스크립트는 합성 자료만 쓰는 전용 격리 DB 시험이다. 마지막 경합 자료는 DB 폐기로 정리한다.
 const url = process.env.DB_VERIFY_DATABASE_URL;
@@ -13,7 +14,8 @@ const db = new pg.Client({ connectionString: url });
 const id = randomUUID;
 let passed = 0;
 type Values = Record<string, unknown>;
-async function insert(table: string, values: Values) {
+async function insert(table: string, given: Values) {
+  const values = await withUnit(db, table, given);
   if (table === "state_events" && values.domain === "fulfillment" && ["발송처리완료", "이행중단"].includes(String(values.to_state))) values.terminal_time_source = values.to_state === "이행중단" ? "channel" : "shipment_confirmation";
   const keys = Object.keys(values);
   return (await db.query(`INSERT INTO ${table}(${keys.join(",")}) VALUES(${keys.map((_, n) => `$${n + 1}`).join(",")}) RETURNING id`, Object.values(values))).rows[0].id as string;
@@ -243,16 +245,20 @@ try {
 
   // 줄의 공급처는 이행의 공급처와 같아야 한다(T277-206).
   const supplier = await insert("suppliers", { seller_id: a.seller, name: "합성", kind: "supplier", contact_ref: "합성", delivery_channel: "portal_notification", send_mode: "review", confirmed_batch_count: 0, confirmation_due_rule: "합성" });
-  async function orderRecord(at: string) {
+  async function orderRecord(at: string, intake?: string) {
     const instant = new Date(at);
-    const order = await insert("orders", { seller_id: a.seller, sales_source_id: a.source, external_order_id: id(), origin: "manual", ordered_at: instant });
-    const item = await insert("order_items", { seller_id: a.seller, order_id: order, sales_source_id: a.source, external_order_item_id: id(), quantity: 1,
+    const order = await insert("orders", { seller_id: a.seller, sales_source_id: a.source, external_order_id: id(), origin: "manual", ordered_at: instant, ...(intake ? { intake_id: intake } : {}) });
+    const item = await insert("order_items", { ...(intake ? { quantity_unit: "sale_option" } : {}), seller_id: a.seller, order_id: order, sales_source_id: a.source, external_order_item_id: id(), quantity: 1,
       name_snapshot: "감귤", option_snapshot: "합성", external_status_raw: "SYNTHETIC", external_order_type: "SALE", external_observed_at: instant, gross_line_krw: null });
     const fulfillment = await insert("fulfillment_runs", { seller_id: a.seller, order_item_id: item, supplier_id: supplier, kind: "primary", state: "신규", option_snapshot: {}, components_snapshot: [] });
     await insert("order_recipients", { seller_id: a.seller, order_item_id: item, encrypted_name: Buffer.from("합성"), privacy_state: "보관" });
     await event("fulfillment_runs", fulfillment, "fulfillment", "fulfillment_id", "TRN-ORD-04", "신규", "발주보류", instant, 1);
     await event("fulfillment_runs", fulfillment, "fulfillment", "fulfillment_id", "TRN-ORD-07", "발주보류", "이행중단", instant, 2);
     await db.query("UPDATE fulfillment_runs SET stopped_at=$1 WHERE id=$2", [instant, fulfillment]);
+    if (intake) {
+      await db.query("UPDATE intakes SET registered_order_id=$1 WHERE id=$2", [order, intake]);
+      await event("intakes", intake, "intake", "intake_id", "TRN-INT-08", "접수됨", "등록됨", instant, 1);
+    }
     await flush();
     return { order, item, fulfillment, instant };
   }
@@ -304,12 +310,10 @@ try {
     assert.equal(await scalar("SELECT count(DISTINCT basis_event_key)::integer value FROM retention_steps WHERE target_kind='order_item' AND target_id=$1 AND basis_at=$2", [target.item, new Date(closed.getTime() + 30 * 86400000)]), 2);
   });
   await check("등록 접수 원본의 최초 PII 기한은 주문 재취득과 분리·직접 변경 차단", async () => {
-    const target = await orderRecord("2022-01-01T00:00Z");
-    const raw = await insert("intakes", { seller_id: a.seller, sales_source_id: a.source, intake_method: "paste", received_at: target.instant, created_at: target.instant, seller_confirmed_at: target.instant, payment_confirmed_at: target.instant, state: "접수됨", encrypted_original_text: Buffer.from("합성") });
-    await db.query("UPDATE orders SET intake_id=$1 WHERE id=$2", [raw, target.order]);
-    await db.query("UPDATE intakes SET registered_order_id=$1 WHERE id=$2", [target.order, raw]);
-    await event("intakes", raw, "intake", "intake_id", "TRN-INT-08", "접수됨", "등록됨", target.instant, 1);
-    await flush();
+    // 문구로 받은 주문은 접수를 먼저 두고 등록한다. 상품주문이 생긴 뒤에는 접수를 붙일 수 없다(DB.md §16.5).
+    const at = new Date("2022-01-01T00:00Z");
+    const raw = await insert("intakes", { seller_id: a.seller, sales_source_id: a.source, intake_method: "paste", received_at: at, created_at: at, seller_confirmed_at: at, payment_confirmed_at: at, state: "접수됨", encrypted_original_text: Buffer.from("합성") });
+    const target = await orderRecord("2022-01-01T00:00Z", raw);
     await role("cleanup", a.seller, async () => { await db.query("SELECT so_purge_pii('order_item',$1)", [target.item]); });
     const originalDue = await scalar("SELECT pii_purge_due_at value FROM intakes WHERE id=$1", [raw]) as Date;
     assert.equal(originalDue.toISOString(), "2022-01-31T00:00:00.000Z");
@@ -365,6 +369,8 @@ try {
   const lines: string[] = [];
   for (const target of [oldOrder, newOrder]) lines.push(await insert("po_lines", { seller_id: a.seller, batch_id: batch, fulfillment_id: target.fulfillment, order_item_id: target.item,
     product_snapshot: "감귤", option_snapshot: "합성", sku_snapshot: [], quantity: 1, supplier_id: supplier }));
+  const sold = await insert("products", { seller_id: a.seller, name: "감귤" });
+  await relink(db, [oldOrder.item, newOrder.item], await insert("sale_options", { seller_id: a.seller, product_id: sold, name: "합성" }));
   await db.query("UPDATE purchase_orders SET frozen_at=clock_timestamp() WHERE id=$1", [batch]);
   await flush();
   await check("공유 JSON 귀속 불명은 55000·기한 위반 차단으로 기록하고 자식 삭제0", async () => {

@@ -129,7 +129,7 @@ try {
       const x = await build(), at = await h.now(db); h.rejected(await race(x, sent(x), end(x, at)), `전달 → 줄 종료 ${way}`, { by: "so_line_end_time", message: "전달보다 늦은 시각으로만" }); same("거부된 줄은 그대로", 2, await one(db, "SELECT count(*)::int FROM po_lines WHERE batch_id=$1 AND ended_at IS NULL", [x.batch]));
       const y = await build(); won(await race(y, end(y, await h.now(db)), sent(y)), `줄 종료 → 전달 ${way}`); }
     { // so_freeze_guard: 확정과 줄 고치기·지우기·넣기를 한 문장으로
-      for (const [what, act] of [["고치기", (c: pg.Client, k: string) => c.query("UPDATE po_lines SET quantity=quantity+1 WHERE batch_id=$1", [k])], ["넣기", (c: pg.Client, k: string) => c.query(`INSERT INTO po_lines(${LINE}) SELECT ${LINE} FROM po_lines WHERE batch_id=$1`, [k])]] as const) {
+      for (const [what, act] of [["고치기", (c: pg.Client, k: string) => c.query("UPDATE po_lines SET product_snapshot=product_snapshot||'.' WHERE batch_id=$1", [k])], ["넣기", (c: pg.Client, k: string) => c.query(`INSERT INTO po_lines(${LINE}) SELECT ${LINE} FROM po_lines WHERE batch_id=$1`, [k])]] as const) {
         const build = async () => { const x = await h.batch(db, 3, { upto: "차수열림" }); await h.tx(app, x, () => h.move(app, x.seller, "PO-01", x.batch)); return x; }, x = await build();
         h.rejected(await race(x, hold(x, mine(x), [x.batch], freeze(x, null)), hold(x, mine(x), [x.batch], c => act(c, x.batch))), `확정 → 줄 ${what} ${way}`, { by: "so_freeze_guard", message: "전송 확정 차수의 포함 목록 수정 금지" });
         const y = await build(); won(await race(y, hold(y, mine(y), [y.batch], c => act(c, y.batch)), hold(y, mine(y), [y.batch], freeze(y, null))), `줄 ${what} → 확정 ${way}`); same("고친 뒤 확정됨", true, await one(db, "SELECT frozen_at IS NOT NULL FROM purchase_orders WHERE id=$1", [y.batch])); } }

@@ -6,6 +6,7 @@ import { flush, id, insert } from "./g11-fixture.ts";
 import { blocked, environment, outcome } from "./g11-test-env.ts";
 import { rejected, type Row, type Rule } from "./manual-handoff-fixture.ts";
 import { fixture } from "./supplier-template-test.ts";
+import { linked } from "./order-link-fixture.ts";
 
 // T277-184 발주 달력(DB.md §27)의 시험 동작. 서버(T277-196·199)가 지킬 순서를 흉내 내며 제품 코드가 아니다. 격리 PG17 전용.
 export type Who = Awaited<ReturnType<typeof fixture>>;
@@ -79,7 +80,7 @@ export async function stage(label: string, through?: string) {
   async function option(c: pg.Client, s: string, who: Who = a) { const product = await insert(c, "products", { seller_id: who.seller, name: "합성", default_supplier_id: s }); return { product, option: await insert(c, "sale_options", { seller_id: who.seller, product_id: product, name: "합성" }) }; }
   const own = async (c: pg.Client, product: string, lines: Line[]) => { const h = await hours(c, { product_id: product }, lines); await c.query("UPDATE products SET default_schedule_id=$1 WHERE id=$2", [h, product]); return h; };
   async function order(c: pg.Client, s: string, batch: string | null, opt: string, due: string | null = null, who: Who = a): Promise<Placed> {
-    const item = await insert(c, "order_items", { seller_id: who.seller, order_id: who.order, sales_source_id: who.source, external_order_item_id: id(), sale_option_id: opt, quantity: 1, name_snapshot: "합성", option_snapshot: "합성", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: new Date(), dispatch_due_at: due });
+    const item = await insert(c, "order_items", { seller_id: who.seller, order_id: who.order, sales_source_id: who.source, external_order_item_id: id(), sale_option_id: opt, ...await linked(c, who.seller, who.source, opt), quantity: 1, name_snapshot: "합성", option_snapshot: "합성", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: new Date(), dispatch_due_at: due });
     const run = await insert(c, "fulfillment_runs", { seller_id: who.seller, order_item_id: item, supplier_id: s, kind: "primary", option_snapshot: {}, components_snapshot: [], state: "신규" }); await move(c, run, "ORD-01", "", {}, who);
     if (batch) await assign(c, s, batch, { item, run }, who); return { item, run };
   }
