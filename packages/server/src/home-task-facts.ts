@@ -25,8 +25,12 @@ export interface TaskValues {
   waiting: { count: number; earliest: Date | null } | null;
   lastCollectedAt: Date | null; replacement: "none" | "stopped" | "shipped" | null;
   shipment: { id: string; orderRevision: string } | null;
-  /** 클레임이 끝난 뒤의 두 할 일(DB.md §30.11)에만 쓴다. 만드는 서버는 아직 없다. */
-  recipientMasked?: boolean | null; sentOutsideConnection?: boolean | null; sendBackSelfShip?: true | null;
+  /** 지금 연결된 공급처인데 그 발주를 연결로 올리지 않아 판매자가 알려야 하는지(DB.md §30.11). 직접 출고면 말할 것이 없다. */
+  sentOutsideConnection?: boolean | null;
+  /** 앞 반품·교환으로 받은 물건(DB.md §30.11). supplierId가 null이면 판매자가 받은 것이다. 없으면 확인하지 못한 것이다. */
+  priorReturn?: "none" | { type: "return" | "exchange"; supplierId: string | null } | null;
+  /** 돌려보내기(DB.md §30.11)에만 쓴다. 만드는 서버는 아직 없다. */
+  recipientMasked?: boolean | null; sendBackSelfShip?: true | null;
 }
 export type MissingField = NonNullable<S["HomeTaskDetail"]["missingFields"]>[number];
 export type SupplierAnswer = { state: S["HomeTaskSupplierAnswer"]["state"]; result: S["HomeTaskSupplierAnswer"]["result"]; answeredAt: Date | null };

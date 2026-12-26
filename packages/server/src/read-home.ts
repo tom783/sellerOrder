@@ -8,7 +8,7 @@ import { homeTaskGroup } from "./home-task-group.ts";
 import { documented, preparationSql } from "./home-catalog-sql.ts";
 import { claimBadge, claimDeadline, claimDue, claimShipped, directBadge, dispatchSchedule, finiteDate, isDateOnly, missingBadge, missingFieldsOf, orderDeadline, sameTime, sendingStates, unknownValues, type TaskValues } from "./home-task-facts.ts";
 import { calmWithoutDue, cancelAnswer, claimTask, replacementState, selfShip, soldOutAnswer, urgentFromStart, type RunSupplier } from "./home-claim-facts.ts";
-import { collectionKey, currentShipments, lastClaimEvents, lastCollected, selfSuppliers, soldOutTimes, stopReplyTimes } from "./home-detail-source.ts";
+import { collectionKey, currentShipments, lastClaimEvents, lastCollected, priorReturns, selfSuppliers, soldOutTimes, stopReplyTimes } from "./home-detail-source.ts";
 import type { S } from "./read-model.ts";
 
 export interface TaskFact {
@@ -417,12 +417,22 @@ export class HomeReadRepository {
     const orderRuns = [...tasks.values()].flatMap(task => { const run = task.kind === "order_item" && task.target ? activeRunByItem.get(task.target) : undefined; return run ? [run] : []; });
     const claimRuns = taskClaims.flatMap(claim => { const run = latestRunByItem.get(claim.order_item_id); return run ? [run] : []; });
     const lastEvents = await lastClaimEvents(context, taskClaims), stopReplies = await stopReplyTimes(context, taskClaims.filter(claim => claim.kind === "cancel").map(claim => claim.id));
+    const priors = await priorReturns(context, taskClaims.filter(claim => claim.kind !== "cancel" && (claim.return_state === "판매자회수안내대기" || claim.return_state === "판매처처리대기")));
+    /** 앞 물건의 종류와 그것을 받은 쪽. 받은 쪽을 모르면 종류만 말하지 않고 전체를 모름으로 둔다. */
+    const priorOf = (claim: ClaimRow): TaskValues["priorReturn"] => {
+      const prior = priors.get(claim.id);
+      if (!prior || prior === "none") return prior ?? null;
+      const before = claimById.get(prior.claim)!, { self, id } = supplierOf(returnedRun(before));
+      return self || id !== null ? { type: before.kind as "return" | "exchange", supplierId: id } : null;
+    };
     const soldOutAt = await soldOutTimes(context, [...orderRuns, ...claimRuns].filter(run => run.state === "공급사불가").map(run => run.id));
     const shipments = await currentShipments(context, [...orderRuns, ...claimRuns].flatMap(run => run.current_shipment_id ? [run.current_shipment_id] : []));
     const collected = await lastCollected(context, [...tasks.values()].flatMap(task => task.kind === "collection_scope" && task.target ? [task.target] : []));
     /** 그 상품주문의 지금 송장과 그때의 판. 고쳐진 옛 송장이면 판과 짝이 아니라 모름이다. */
     const shipmentOf = (run: typeof runs[number] | undefined): TaskValues["shipment"] => run?.current_shipment_id && shipments.get(run.current_shipment_id) === run.id
       ? { id: run.current_shipment_id, orderRevision: itemById.get(run.order_item_id)!.mutation_revision } : null;
+    /** 거래 연결을 저장하기(T277-144) 전에는 지금 연결된 공급처가 없으므로, 공급처를 알면 거짓이고 모르면 모름이다. */
+    const sentOutside = (from: RunSupplier) => from.id === null ? null : false;
     const claimValues = (claim: ClaimRow, unlinked = false): Partial<TaskValues> & Pick<TaskValues, "claimTask"> => {
       const run = latestRunByItem.get(claim.order_item_id), sending = sendingItems.has(claim.order_item_id), last = lastEvents.get(claim.id);
       const shipped = claimShipped(claim, run, frozenItems.has(claim.order_item_id)), badge = claimBadge(claim, shipped, run, sending), supplier = supplierOf(run);
@@ -431,11 +441,14 @@ export class HomeReadRepository {
       const supplied = (from: RunSupplier) => unlinked ? {} : { supplierId: from.id, supplierAnswer: from.self ? selfShip : null };
       if (kind === "cancel_before_shipping" || kind === "already_shipped") {
         const answer = cancelAnswer({ task: kind, claim, last, supplier, replacement: run?.kind === "replacement", unlinked, repliedAt: stopReplies.get(claim.id) ?? null, soldOutAt: run ? soldOutAt.get(run.id) ?? null : null });
-        return { ...known, supplierAnswer: answer, ...(kind === "already_shipped" ? { shipment: shipmentOf(run) } : { supplierId: unlinked || answer?.state === "before_order" ? null : supplier.id }) };
+        return { ...known, supplierAnswer: answer, ...(kind === "already_shipped" ? { shipment: shipmentOf(run) } : { supplierId: unlinked || answer?.state === "before_order" ? null : supplier.id, sentOutsideConnection: unlinked || answer?.state === "before_order" ? null : sentOutside(supplier) }) };
       }
       if (kind === "cancel_while_sending") return { ...known, ...supplied(supplier) };
       if (kind === "canceled_shipment") return { ...known, ...supplied(supplier), shipment: shipmentOf(run) };
-      if (kind === "collection_notice" || kind === "collection_delayed") return { ...known, ...supplied(supplierOf(returnedRun(claim))) };
+      if (kind === "collection_notice" || kind === "collection_delayed") {
+        const from = supplierOf(returnedRun(claim));
+        return { ...known, ...supplied(from), priorReturn: priorOf(claim), ...(kind === "collection_notice" ? { sentOutsideConnection: sentOutside(from) } : {}) };
+      }
       if (kind === "claim_check" && claim.kind === "exchange") {
         const resent = claim.replacement_run_id ? runById.get(claim.replacement_run_id) : undefined;
         const replacement = replacementState(claim.replacement_run_id !== null, resent, !!resent && sendingRuns.has(resent.id), claim.exchange_outcome !== null);

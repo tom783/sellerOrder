@@ -38,6 +38,8 @@ function showsSupplier(row: Task) {
   if (row.supplier_answer_state === "self_ship" || row.supplier_answer_state === "before_order") return false;
   return row.claim_task !== null && asksSupplier.has(row.claim_task) || row.target_kind === "batch" || ["supplier_resolution", "template_input", "tracking_input"].includes(row.action_key);
 }
+/** 앱으로 알릴 수 없는 까닭을 주는 클레임 할 일. 송장 확인은 따로 정한다. */
+const outsideTasks = new Set(["cancel_before_shipping", "collection_notice", "shipment_resume_notice"]);
 const showsShipment = (row: Task) => row.badge_kind === "tracking_check" || row.badge_kind === "tracking_apply_check" || row.claim_task === "already_shipped" || row.claim_task === "canceled_shipment";
 const missingBadges = new Set(["missing_supplier", "missing_order_time", "missing_item_name", "missing_sku"]);
 const showsWaiting = (row: Task) => row.relation === "unlinked_sale" || row.badge_kind === "connection_check";
@@ -68,7 +70,7 @@ export async function homeTaskDetails(context: TenantContext, facts: SourceFacts
     join orders o on o.seller_id=i.seller_id and o.id=i.order_id join sales_sources s on s.seller_id=i.seller_id and s.id=i.sales_source_id
     where i.seller_id=${seller}::uuid and i.id=any(${itemIds}::uuid[])`.execute(context.tx)).rows.map(row => [row.id, row]) : []);
   const connectionSource = new Map(facts.connections.map(connection => [connection.id, connection.sales_source_id]));
-  const suppliers = ids(known.map(row => showsSupplier(row) ? row.detail_supplier_id : null));
+  const suppliers = ids(known.flatMap(row => [showsSupplier(row) ? row.detail_supplier_id : null, row.prior_return_supplier_id]));
   const supplierNames = new Map(suppliers.length ? (await context.tx.selectFrom("suppliers").select(["id", "name"]).where(sql<boolean>`id = any(${suppliers}::uuid[])`).execute()).map(row => [row.id, row.name]) : []);
   const shipmentIds = ids(known.map(row => showsShipment(row) ? row.shipment_id : null));
   const shipments = new Map(shipmentIds.length ? (await sql<Shipment>`select id,carrier_code,tracking_number_raw,tracking_number_key,observed_at,revision,source from shipments
@@ -120,6 +122,13 @@ export async function homeTaskDetails(context: TenantContext, facts: SourceFacts
     // 까닭과 마지막으로 확인한 때의 이름은 T277-272가 저장한다.
     return { reason: null, productName: { before: null, now: name }, optionName: { before: null, now: option } };
   };
+  /** 앞 물건. null은 보일 줄이 없는 것이고, 확인하지 못했거나 받은 공급처의 이름을 찾지 못하면 필드를 뺀다. */
+  const priorReturn = (row: Task): Detail["priorReturn"] => {
+    if (row.prior_return_type === null) return undefined;
+    if (row.prior_return_type === "none") return null;
+    const claimType = row.prior_return_type as "return" | "exchange", supplier = row.prior_return_supplier_id, name = supplier ? supplierNames.get(supplier) : undefined;
+    return row.prior_return_self_ship ? { claimType } : name ? { claimType, supplier: { supplierId: supplier!, name: cut(name, 200) } } : undefined;
+  };
   const detailOf = (row: Task): Detail => {
     const detail: Detail = {}, item = itemOf(row);
     if (item) { const order = orders.get(item); if (!order) throw new ApiError("INVALID_CURSOR"); const number = orderNumber(order); if (number !== undefined) detail.orderNumber = number; }
@@ -141,12 +150,19 @@ export async function homeTaskDetails(context: TenantContext, facts: SourceFacts
       detail.earliestShippingDeadline = earliest && deadlineWhen(earliest, isDateOnly(earliest));
     }
     if (row.badge_kind === "connection_check") detail.connectionCheck = connectionCheck(row);
+    // 거래처 상품의 연결과 바뀐 내용은 T277-155가 저장한다. 연결을 모르면 changes만 null로 줄 수 없어 전체가 모름이다(R447).
+    if (row.badge_kind === "supply_product_changed" || row.badge_kind === "supply_connection_removed") detail.supplyLink = null;
     if (showsShipment(row)) detail.shipment = shipmentOf(row);
-    if (row.badge_kind === "tracking_check") detail.trackingIssue = trackingIssue(row);
+    if (row.badge_kind === "tracking_check") {
+      const issue = detail.trackingIssue = trackingIssue(row);
+      // sentBy와 같은 때의 값이어야 한다. 직접 보낸 주문에는 없다. 연결을 저장하면(T277-144) 고정한 열(T277-313)로 바꾼다.
+      if (issue.sentBy !== "seller") detail.sentOutsideConnection = issue.sentBy === null ? null : false;
+    }
     if (row.claim_task === "already_shipped") detail.marketplaceDispatched = row.marketplace_dispatched;
     if (row.claim_task === "claim_check" && row.claim_type === "exchange") detail.replacement = row.replacement_state as Detail["replacement"];
     if (row.claim_task === "send_back_to_customer") detail.recipientMasked = row.recipient_masked;
-    if (row.claim_task === "shipment_resume_notice") detail.sentOutsideConnection = row.sent_outside_connection;
+    if (showsSupplier(row) && row.claim_task !== null && outsideTasks.has(row.claim_task)) detail.sentOutsideConnection = row.sent_outside_connection;
+    if (row.claim_task === "collection_notice" || row.claim_task === "collection_delayed") { const prior = priorReturn(row); if (prior !== undefined) detail.priorReturn = prior; }
     if (row.action_key === "collection_retry") detail.lastCollectedAt = row.last_collected_at?.toISOString() ?? null;
     return detail;
   };

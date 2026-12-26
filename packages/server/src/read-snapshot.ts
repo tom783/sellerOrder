@@ -31,13 +31,16 @@ function* batches<T>(rows: T[]): Generator<T[]> {
   for (let offset = 0; offset < rows.length; offset += INSERT_BATCH_SIZE) yield rows.slice(offset, offset + INSERT_BATCH_SIZE);
 }
 
+const priorColumns = (prior: NonNullable<TaskValues["priorReturn"]> | null) => prior === null || prior === "none" ? { prior_return_type: prior, prior_return_supplier_id: null, prior_return_self_ship: null }
+  : { prior_return_type: prior.type, prior_return_supplier_id: prior.supplierId, prior_return_self_ship: prior.supplierId === null ? true : null };
 /** read_snapshot_tasks에 고정하는 열(DB.md §30.3). null은 모름이거나 그 할 일이 가질 수 없는 값이다. */
 const storedValues = (v: TaskValues) => ({ badge_kind: v.badgeKind, deadline_kind: v.deadlineKind, due_date_only: v.dueDateOnly, ordered_at: v.orderedAt,
   missing_fields: v.missingFields, claim_type: v.claimType, claim_state: v.claimState, claim_shipped: v.claimShipped, claim_task: v.claimTask, claim_id: v.claimId,
   supplier_answer_state: v.supplierAnswer?.state ?? null, supplier_answer_result: v.supplierAnswer?.result ?? null, supplier_answered_at: v.supplierAnswer?.answeredAt ?? null, detail_supplier_id: v.supplierId,
   waiting_order_count: v.waiting ? String(v.waiting.count) : null, earliest_shipping_due_at: v.waiting?.earliest ?? null, last_collected_at: v.lastCollectedAt, replacement_state: v.replacement,
   shipment_id: v.shipment?.id ?? null, order_revision: v.shipment?.orderRevision ?? null,
-  recipient_masked: v.recipientMasked ?? null, sent_outside_connection: v.sentOutsideConnection ?? null, send_back_self_ship: v.sendBackSelfShip ?? null });
+  recipient_masked: v.recipientMasked ?? null, sent_outside_connection: v.sentOutsideConnection ?? null, send_back_self_ship: v.sendBackSelfShip ?? null,
+  ...priorColumns(v.priorReturn ?? null) });
 
 function snapshotError(error: unknown): never {
   const code = error && typeof error === "object" && "code" in error ? error.code : undefined;

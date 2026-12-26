@@ -45,8 +45,8 @@ async function seeded(label: string, build: (v: Values, owner: Awaited<ReturnTyp
 let version = 0, slot = 0;
 /** 한 공급처의 발주 시각은 겹치지 않는다. */
 const past = () => hours(-42 - slot++);
-const event = (v: Values, column: "claim_id" | "fulfillment_id", id: string, transition: string, to: string, at = hours(-2)) => v.put("state_events", { domain: column === "claim_id" ? "claim" : "fulfillment", [column]: id, transition_id: transition, from_state: "합성", to_state: to,
-  actor_type: "system", occurred_at: at, policy_revision: "합성", correlation_id: randomUUID(), aggregate_version: ++version });
+const event = (v: Values, column: "claim_id" | "fulfillment_id", id: string, transition: string, to: string, at = hours(-2), more: object = {}) => v.put("state_events", { domain: column === "claim_id" ? "claim" : "fulfillment", [column]: id, transition_id: transition, from_state: "합성", to_state: to,
+  actor_type: "system", occurred_at: at, policy_revision: "합성", correlation_id: randomUUID(), aggregate_version: ++version, ...more });
 const reply = (v: Values, item: string, kind: string, at: Date, more: object) => v.put("supplier_replies", { order_item_id: item, receipt_id: randomUUID(), reply_kind: kind, reply_source: "합성", client_request_uuid: randomUUID(), request_digest: "합성", occurred_at: at, result: "합성", ...more });
 const sent = { delivered_at: hours(-40), delivery_evidence_event_id: randomUUID(), delivery_attempt_id: randomUUID(), frozen_at: hours(-41) };
 /** 그 이행의 지금 송장을 넣는다. */
@@ -111,13 +111,15 @@ describe("취소의 종류와 공급처의 답", () => {
     for (const [name, [kind, reply, supplier]] of Object.entries(expected)) {
       expect({ kind: detail(name).claimTask, answer: detail(name).supplierAnswer, supplier: detail(name).supplier }, name).toEqual({ kind, answer: reply, supplier });
       // 취소 차단이면서 이미 발송된 주문, 답했는데 결과가 없는 답은 만들지 않는다(R410).
+      // 앱으로 알릴 수 없는 까닭은 취소 차단에만 있다. 직접 출고와 발주 전이면 필드가 없고, 공급처를 모르면 모름이다.
+      expect(detail(name).sentOutsideConnection, name).toBe(kind === "cancel_before_shipping" && supplier !== undefined ? supplier && false : undefined);
       if (task(name).badgeKind === "cancel_block") expect(task(name).claim!.shipped, name).not.toBe(true);
       if (detail(name).supplierAnswer?.state === "answered") expect(detail(name).supplierAnswer!.result, name).not.toBeNull();
       expect(detail(name).claimId, name).toBe(task(name).target.id);
     }
     // 보내는 중의 취소, 확인이 필요한 취소, 취소가 끝난 출고에는 답의 필드가 없다.
     for (const [name, kind, supplier] of [["보내는 중", "cancel_while_sending", farm], ["멈춘 주문의 취소", "claim_check", undefined], ["취소가 끝난 출고", "canceled_shipment", farm]] as const) {
-      expect(detail(name), name).toMatchObject({ claimTask: kind }); expect(detail(name), name).not.toHaveProperty("supplierAnswer"); expect(detail(name).supplier, name).toEqual(supplier);
+      expect(detail(name), name).toMatchObject({ claimTask: kind }); for (const field of ["supplierAnswer", "sentOutsideConnection"]) expect(detail(name), name).not.toHaveProperty(field); expect(detail(name).supplier, name).toEqual(supplier);
     }
     expect(detail("이미 출고 답")).toMatchObject({ claimState: "출고됨", marketplaceDispatched: null, shipment: { carrierCode: "CJGLS", trackingNumber: "100000000001", receivedAt: hours(-3).toISOString(), shipmentRevision: 1, orderRevision: 0, source: "seller" } });
     expect(detail("묻지 않은 출고").shipment).toBeNull();
@@ -215,13 +217,47 @@ describe("반품과 교환", () => {
       ["미룬 회수 지연", "collection_delayed", farm], ["판매처 처리", "marketplace_processing", undefined], ["전이를 모르는 처리", null, undefined]] as const) {
       expect({ kind: detail(name).claimTask, supplier: detail(name).supplier }, name).toEqual({ kind, supplier });
       // 반품과 교환에는 공급처의 답이 없다. 검수 결과와 아직 받지 못하는 값은 필드를 빼 둔다.
-      for (const field of ["supplierAnswer", "inspection", "priorReturn", "sentOutsideConnection"]) expect(detail(name), name).not.toHaveProperty(field);
+      for (const field of ["supplierAnswer", "inspection"]) expect(detail(name), name).not.toHaveProperty(field);
+      // 앞 물건은 회수 할 일에만 있고 없으면 null이다. 앱으로 알릴 수 없는 까닭은 회수 안내에만 있고, 공급처를 모르면 모름, 직접 출고면 필드가 없다.
+      expect([detail(name).priorReturn, detail(name).sentOutsideConnection], name).toEqual([kind?.startsWith("collection") ? null : undefined, kind === "collection_notice" && supplier !== undefined ? supplier && false : undefined]);
     }
     // 회수 지연은 생길 때부터 급하고, 미룬 동안만 급하지 않다. 기한은 지어내지 않는다.
     expect(task("회수 지연")).toMatchObject({ urgent: true, state: "긴급", dueAt: null, deadline: null }); expect(task("미룬 회수 지연")).toMatchObject({ urgent: false, state: "미룸" });
     for (const [name, replacement, supplier] of [["재발송이 없는 교환", "none", undefined], ["재발송을 보낸 교환", "shipped", farm], ["직접 재발송한 교환", "shipped", null], ["재발송을 기다리는 교환", "none", undefined], ["재발송을 모르는 교환", null, undefined], ["재발송을 멈춘 교환", "stopped", undefined]] as const)
       expect({ kind: detail(name).claimTask, replacement: detail(name).replacement, supplier: detail(name).supplier }, name).toEqual({ kind: "claim_check", replacement, supplier });
   });
+});
+
+it("앞 반품·교환의 물건이 아직 있는지를 적은 순서로 가르고, 받은 쪽이나 기록을 모르면 필드를 뺀다 (R421·R425)", async () => {
+  let farmId = "";
+  const { detail } = await seeded("앞 물건", async v => {
+    const farm = farmId = await v.supplier("앞 농장"), at = (recorded: number, occurred = recorded) => [hours(occurred), { recorded_at: hours(recorded) }] as const;
+    /** 앞 클레임과 새 반품. 앞 클레임의 도착은 10시간 전에 적었다. */
+    const make = async (name: string, { kind = "return" as "return" | "exchange", held = "TRN-RET-03" as string | null, batch = true, channel = "manual", delayed = false } = {}) => {
+      const order = await v.order((await v.product(name)).option, "발송처리완료");
+      if (batch) await v.batch(farm, [order], past(), "전달됨", { ...sent, channel_snapshot: channel });
+      const before = await v.claim(order.item, kind, "거부완료", null, null, { closed_at: hours(-9) });
+      if (held) await event(v, "claim_id", before, held, "판매처처리대기", ...at(-10));
+      const now = await v.claim(order.item, "return", delayed ? "판매처처리대기" : "판매자회수안내대기"); await v.exception("claim", now, "클레임", null, false);
+      if (delayed) await event(v, "claim_id", now, "TRN-RET-04", "판매처처리대기");
+      return { item: order.item, before, now };
+    };
+    const closed = async (item: string, before: string, state: string, at: number) => {
+      const task = await v.exception("claim", before, "클레임", null, false, { kind: "send_back_to_customer", state, resolved_at: hours(at) });
+      await v.put("exception_targets", { exception_id: task, order_item_id: item }); await v.put("state_events", { domain: "exception", exception_id: task, transition_id: "TRN-EXC-02", from_state: "열림", to_state: state, actor_type: "system", policy_revision: "합성", correlation_id: randomUUID(), aggregate_version: ++version, occurred_at: hours(at), recorded_at: hours(at) });
+    };
+    await make("앞 반품"); await make("앞 교환을 직접 받음", { kind: "exchange", channel: "self" }); await make("받은 쪽을 모름", { batch: false }); await make("앞 기록을 모름", { held: null }); await make("회수 지연", { delayed: true });
+    await make("도착한 적 없음", { held: "TRN-RET-01" });
+    const back = await make("돌려보냄"); await closed(back.item, back.before, "해결됨", -8); const auto = await make("저절로 닫힘"); await closed(auto.item, auto.before, "자동해소됨", -8);
+    const done = await make("처리완료로 끝남"); await event(v, "claim_id", done.before, "TRN-RET-05", "처리완료", ...at(-8));
+    // 돌려보낸 뒤에 또 도착했다. 판매처가 준 시각은 거꾸로여도 적은 순서를 따른다.
+    const again = await make("돌려보낸 뒤 또 도착"); await closed(again.item, again.before, "해결됨", -8); await event(v, "claim_id", again.before, "TRN-RET-19", "판매처처리대기", ...at(-7, -20));
+    const arrived = await make("새 물건이 도착함", { delayed: true }); await event(v, "claim_id", arrived.now, "TRN-RET-02", "검수대기", hours(-3), { aggregate_version: 1, recorded_at: hours(-3) });
+  });
+  const from = { supplier: named(farmId, "앞 농장") };
+  for (const [name, prior] of [["앞 반품", { claimType: "return", ...from }], ["앞 교환을 직접 받음", { claimType: "exchange" }], ["회수 지연", { claimType: "return", ...from }], ["저절로 닫힘", { claimType: "return", ...from }], ["돌려보낸 뒤 또 도착", { claimType: "return", ...from }],
+    ["도착한 적 없음", null], ["돌려보냄", null], ["처리완료로 끝남", null], ["새 물건이 도착함", null]] as const) { expect(detail(name), name).toHaveProperty("priorReturn"); expect(detail(name).priorReturn, name).toEqual(prior); }
+  for (const name of ["받은 쪽을 모름", "앞 기록을 모름"]) expect(detail(name), name).not.toHaveProperty("priorReturn");
 });
 
 describe("연결되지 않은 클레임", () => {
@@ -358,15 +394,17 @@ describe("품절, 송장, 발주서, 수집", () => {
     expect(detail("직접 정한 품절")).toEqual({ orderNumber: null, supplierAnswer: answer("self_ship") });
     expect(detail("겹친 송장")).toMatchObject({ supplier: farm, shipment: { trackingNumber: "200000000001" }, trackingIssue: { reason: "duplicate", sentBy: "unregistered_supplier", duplicates: [{ orderItemId: ids.other, orderNumber: null, uploaded: true }] } });
     expect(detail("직접 보낸 송장")).toMatchObject({ trackingIssue: { reason: null, sentBy: "seller", duplicates: null } });
+    // 앱으로 알릴 수 없는 까닭은 sentBy와 짝이다. 직접 보냈으면 없고, 공급처를 알면 거짓, 모르면 둘 다 모름이다.
+    expect(detail("겹친 송장").sentOutsideConnection).toBe(false);
     for (const field of ["supplier", "supplierAnswer", "sentOutsideConnection"]) expect(detail("직접 보낸 송장")).not.toHaveProperty(field);
-    expect(detail("송장을 모름")).toEqual({ orderNumber: null, supplier: null, shipment: null, trackingIssue: { reason: null, sentBy: null, duplicates: null } });
+    expect(detail("송장을 모름")).toEqual({ orderNumber: null, supplier: null, shipment: null, trackingIssue: { reason: null, sentBy: null, duplicates: null }, sentOutsideConnection: null });
     // 다시 올렸으면 가장 나중 작업을 시작한 때다. 계약에 없는 원천은 지어내지 않고 필드를 뺀다.
     expect(detail("올린 송장").shipment).toEqual({ carrierCode: "CJGLS", trackingNumber: "200000000003", receivedAt: hours(-3).toISOString(), shipmentRevision: 1, orderRevision: 0, uploadedAt: hours(-4).toISOString() });
     expect(detail("올린 때를 모름").shipment).toMatchObject({ uploadedAt: null }); expect(detail("올린 송장")).not.toHaveProperty("supplier");
     expect(detail("응답 없음")).toEqual({ supplier: farm }); expect(task("응답 없음")).not.toHaveProperty("salesChannels");
     expect(detail("발주서 빈칸").supplier).toEqual(farm);
     // 이번에 확인하지 못하는 값은 모름으로도 지어내지 않고 필드를 뺀다.
-    for (const value of tasks) for (const field of ["nextDispatch", "templateMissingColumns", "priorReturn", "recipientMasked", "sentOutsideConnection", "inspection", "supplyLink"]) expect(value.detail ?? {}).not.toHaveProperty(field);
+    for (const value of tasks) for (const field of ["nextDispatch", "templateMissingColumns", "priorReturn", "recipientMasked", "inspection", "supplyLink"]) expect(value.detail ?? {}).not.toHaveProperty(field);
   });
 
   it("수집 할 일은 읽기 기록을 확인했을 때만 마지막 시각을 주고, 한 번도 성공하지 않은 것과 가른다", async () => {
@@ -449,5 +487,16 @@ describe("만드는 서버가 아직 없는 할 일의 읽는 길", () => {
       return [{ action: "inventory_low_stock", kind: "sale_option", target: option.id, operation: null, category: "발주·상품", urgent: false, dueAt: null, relation: "product", products: [option.product_id], exceptions: [evidence], listings: [], jobs: [], values: { ...unknownValues(), badgeKind: "low_stock" } }];
     });
     expect(task("감귤")).toMatchObject({ taskKind: "inventory_low_stock", badgeKind: "low_stock", recommendedOrderQuantity: null }); expect(task("감귤")).not.toHaveProperty("salesChannels");
+  });
+
+  it("거래처 상품의 지금 값을 읽지 못하면 바뀐 내용을 지어내지 않고 모름으로 준다 (R447)", async () => {
+    const evidence: string[] = [];
+    const { detail, named: task } = await read("거래처 상품", async v => { for (const name of ["바뀐 상품", "끊긴 상품"]) { await v.product(name, {}, { name: `${name} 옵션` }); evidence.push(await v.exception("order_item", randomUUID(), "발주", null, false)); } },
+      facts => (["supply_product_reconfirmation", "supply_connection_removed"] as const).map((action, index) => {
+        const option = facts.options.find(value => value.name === `${["바뀐 상품", "끊긴 상품"][index]} 옵션`)!;
+        return { action, kind: "sale_option", target: option.id, operation: null, category: "발주·상품", urgent: false, dueAt: null, relation: "product", products: [option.product_id], exceptions: [evidence[index]!], listings: [], jobs: [],
+          values: { ...unknownValues(), badgeKind: action === "supply_connection_removed" ? "supply_connection_removed" : "supply_product_changed" } };
+      }));
+    for (const [name, kind] of [["바뀐 상품", "supply_product_reconfirmation"], ["끊긴 상품", "supply_connection_removed"]] as const) { expect(detail(name), name).toEqual({ supplyLink: null }); expect(task(name).taskKind).toBe(kind); }
   });
 });
