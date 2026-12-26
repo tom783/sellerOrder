@@ -15,9 +15,9 @@ const web = await startSmokeWeb(), browser = await chromium.launch(), observatio
 try {
   const jobs = Object.entries(scenes).flatMap(([name, scene]) => [[1440, 900], [1024, 768], [768, 1024], [390, 844], [360, 780], [320, 568]].map(size => ({ name, scene, size })));
   await Promise.all(Array.from({ length: 6 }, async () => { for (let job; (job = jobs.shift());) {
-    const { name, scene: { api, path, open, act }, size: [width, height] } = job, page = await browser.newPage({ viewport: { width, height }, reducedMotion: "reduce" });
+    const { name, scene: { api, path, open, act, ready }, size: [width, height] } = job, page = await browser.newPage({ viewport: { width, height }, reducedMotion: "reduce" });
     page.on("pageerror", error => errors.push(`${name} ${width}: ${error}`));
-    await api(page); await page.goto(web.url + path); await page.waitForLoadState("networkidle"); await page.evaluate(() => document.fonts.ready);
+    await api(page); await page.goto(web.url + path); await (ready ? page.locator(ready).first().waitFor().then(() => page.waitForTimeout(500)) : page.waitForLoadState("networkidle")); await page.evaluate(() => document.fonts.ready);
     if (open) await page.locator(open).first().click();
     if (act) await act(page);
     await page.addStyleTag({ content: ".skip-link { display: none; }" });
