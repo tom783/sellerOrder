@@ -52,6 +52,8 @@ describe("확인할 일의 상세(T277-257)", () => {
     const changed = (...changes: { before: string | null; now: string }[]) => shown(read(checks.supplyChanged, {}, { supplyLink: { changes } })).rows["바뀐 내용"];
     expect(changed({ before: "1팩 10개", now: "1팩 5개" }, { before: "냉장", now: "" })).toBe("1팩 10개 → 1팩 5개");
     for (const now of ["", " "]) expect(changed({ before: "냉장", now }), JSON.stringify(now)).toBeUndefined();
+    // 없던 것이 생겼으면 지금 값만 적는다.
+    expect(changed({ before: "", now: "냉장" })).toBe("냉장");
   });
   it("판매처 옵션이 없어졌거나 없던 것이 생겼으면 옵션 없음이라 적고, 전을 모르거나 그대로면 화살표가 없다(R447)", () => {
     const option = (before: string | null, now: string) => shown(read(checks.connectionRenamed, {}, { connectionCheck: { reason: "renamed", productName: { before: "상주 곶감", now: "상주 반건시" }, optionName: { before, now } } })).rows["판매처 옵션"];
@@ -140,7 +142,11 @@ describe("확인할 일의 상세(T277-257)", () => {
     expect(after({ reason: "sales_stopped" }).reason).toBe("판매처에서 판매를 멈춘 상품이에요. 연결이 맞는지 확인해 주세요");
     const value = after({ reason: null, productName: { before: null, now: "상주 반건시" }, optionName: { before: null, now: "반건시 / 1kg" } });
     expect(value).toMatchObject({ reason: "판매와 상품의 연결을 확인해 주세요.", rows: { "판매처 상품명": "상주 반건시", "판매처 옵션": "반건시 / 1kg" } });
-    expect(after(null).reason).toBe("판매와 상품의 연결을 확인해 주세요.");
+    // 지금 이름이나 옵션을 읽지 못하면 서버는 connectionCheck를 null로 준다. 서버의 까닭만 보이고 옵션이 없다고 하지 않는다(API.md "지금 값").
+    const unread = after(null);
+    expect(unread.reason).toBe("판매와 상품의 연결을 확인해 주세요.");
+    expect(Object.keys(unread.rows)).toEqual(["처리할 일", "판매 옵션", "판매채널", "기다리는 주문", "가장 이른 발송 기한"]);
+    expect(unread.html).not.toContain("옵션 없음");
     // 머리는 내 상품이 삭제됐을 때만 연결할 상품이다.
     expect([checks.connectionRenamed, checks.productRemoved].map(task => taskKindView(read(task)).head)).toEqual([undefined, "선택한 상품 / 연결할 상품"]);
     expect(shown(read(checks.productRemoved, {}, { connectionCheck: { reason: "product_removed", previousProduct: null } })).rows["연결됐던 상품"]).toBeUndefined();

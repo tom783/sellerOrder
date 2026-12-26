@@ -9,7 +9,7 @@ import { optionRow, supplierName, taskRow, waitingRows } from "./task-values.ts"
 /** 거래처 상품의 할 일이 함께 쓰는 앞 줄. 판매처마다 나뉘지 않는 일이라 판매채널 줄이 없다(SERVICE_SPEC "할 일의 상세"). */
 export const supplyRows = ({ task, productId, single }: TaskBodyProps): TaskRow[] => [single && taskRow(task), optionRow(task, productId), ["거래처", supplierName(task)]];
 
-/** 거래처 상품 바뀜. 무엇이 바뀌었는지 모르면 줄이 없고, 지금 값이 없어진 변경은 계약이 어느 칸인지 주지 않아 "규격 없음"(R447)이라고 적을 수 없으므로 뺀다. */
+/** 거래처 상품 바뀜. 무엇이 바뀌었는지 모르면 줄이 없고, 지금 값이 없어진 변경은 계약이 어느 칸인지 주지 않아 "규격 없음"(R447)이라고 적을 수 없으므로 뺀다(T277-315). */
 export function SupplyChanged(props: TaskBodyProps) {
   const { task, now } = props, changes = task.detail?.supplyLink?.changes?.filter(({ now }) => now.trim());
   return <>

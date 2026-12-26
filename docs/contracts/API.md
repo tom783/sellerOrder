@@ -2653,6 +2653,7 @@ SCR-01 "할 일의 상세" 표의 정보 줄마다 어디서 읽는지 적는다
 - `claimId`는 취소된 주문 출고처럼 `target.kind`가 `claim`이 아닌 클레임 할 일에서 `getClaim`과 `recordReturnHandling`을 부르는 데 쓴다. 취소된 주문 출고의 `target.kind`가 `order_item`이면 필수이고, `shipment_resume_notice`와 `send_back_to_customer`는 늘 필수다.
 - `marketplaceDispatched=null`이면 화면은 송장을 이어서 올린다는 말을 하지 않는다.
 - **앞 값(`before`)**은 판매자가 마지막으로 연결을 맞다고 확인한 때의 값이다(R395). 처음 연결한 것도 확인이다. 확인하지 않은 사이에 A에서 B, 다시 C로 바뀌었으면 `before`는 A이고 바로 앞의 값 B를 주지 않는다. `connectionCheck`의 상품명과 옵션, `supplyLink.changes`가 모두 같다.
+- **지금 값(`now`)**의 빈 문자열은 읽었더니 값이 없던 때만이다. 지금 값을 읽지 못했으면 빈 문자열이나 옛 값으로 채우지 않고, 판매처 이름과 옵션이면 `connectionCheck`를, 거래처 상품이면 `supplyLink.changes`를 null로 준다. 화면은 서버의 까닭만 보이거나 줄을 숨긴다.
 - `before=null`은 앞 값을 모르는 것이다. 지금 값은 그대로 주고 화면은 화살표 없이 지금 값만 보인다. 새 문구는 없다.
 - 연결 확인에서 상품명의 앞 값을 모르면 바뀐 것만 보이지 않고 판매처 상품명과 판매처 옵션을 둘 다 보인다. 그래서 `productName.before=null`이면 옵션이 바뀌지 않았어도 `optionName`이 필수다. 까닭을 모를 때(`reason=null`)도 이름이 바뀌었는지 모르면 둘 다 준다.
 - 거래처 상품 바뀜에서 무엇이 바뀌었는지 모르면(`changes=null`) 화면은 그 줄을 숨긴다.
