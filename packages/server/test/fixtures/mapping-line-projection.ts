@@ -4,7 +4,7 @@ import type { parse } from "yaml";
 export const mappingLinePaths = { getMappingLine: "/mapping-line", confirmMappingLine: "/mapping-line/confirm", previewMappingLineChange: "/mapping-line/change-preview", connectMappingLine: "/mapping-line/connect", unlinkMappingLine: "/mapping-line/unlink" };
 export const mappingLineSchemas = ["MappingLineKey", "MappingLineName", "MappingLineConfirmedNames", "MappingLineConnection", "MappingLine", "MappingLineShownNames", "MappingLineConfirm", "MappingLineTarget",
   "MappingLineImpactToken", "MappingLineChange", "MappingLineChangePreview", "MappingLineConnect", "MappingLineUnlink", "MappingLineConfirmResult", "MappingLineConnectResult", "MappingLineUnlinkResult",
-  "MappingLineConflict", "MappingLineNamesChanged", "MappingLineImpactChanged"];
+  "MappingLineConflict", "MappingLineChanged"];
 export const replacedOperations = [["/listings/{listingId}/mapping", "put", "updateMapping"], ["/listings/{listingId}/mapping", "delete", "unlinkMapping"], ["/mappings/bulk", "post", "savePreparationRows"]] as const;
 
 /** T277-265의 추가분만 확인하고 뗀 계약. 현재 모양은 mapping-line.contract.test.ts가 검증한다. */
