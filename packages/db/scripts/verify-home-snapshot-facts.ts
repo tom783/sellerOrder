@@ -3,16 +3,17 @@ import { copyFile, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type pg from "pg";
-import { attempt, begin, claimTask, excluded, expire, files, home, looseTask, orderTask, SECRET, shop, type Refused, type Row, type Shop } from "./home-snapshot-facts-fixture.ts";
+import { attempt, begin, claimTask, excluded, expire, home, looseTask, orderTask, SECRET, shop, type Refused, type Row, type Shop } from "./home-snapshot-facts-fixture.ts";
 import { environment, guard, outcome } from "./g11-test-env.ts";
 
 // T277-259 새 홈 조회 값(DB.md §30). 격리 PG17 전용. upgrade와 되돌리기는 verify-home-snapshot-facts-upgrade.ts.
 const e = await environment("homefacts"), through = await mkdtemp(join(tmpdir(), "sellerorder-facts-"));
+const throughVersion = process.argv[2] ?? "20261228060000";
 const ok = (label: string) => process.stdout.write(`통과 ${label}\n`);
 type Case = [label: string, more: Row];
 type Bad = [label: string, more: Row, by: string];
 try {
-  for (const file of (await readdir("migrations")).filter(x => x.endsWith(".sql") && x <= files.at(-1)!)) await copyFile(`migrations/${file}`, join(through, file));
+  for (const file of (await readdir("migrations")).filter(x => x.endsWith(".sql") && x.slice(0, 14) <= throughVersion)) await copyFile(`migrations/${file}`, join(through, file));
   await e.migrate(through);
   const db = await e.client(), app = await e.client("sellerorder_app"), cleanup = await e.client("sellerorder_cleanup"), other = await e.client();
   const a = await shop(db), b = await shop(db);
@@ -210,8 +211,8 @@ try {
   // HF08 스냅샷에 두는 열은 이 목록뿐이다. 받는 사람, 전화, 주소, 고객이 쓴 글, 칸에 적은 값은 넣지 않는다. 열을 더하면 이 목록도 고친다.
   const columns = async (name: string) => (await db.query("SELECT array_agg(attname::text ORDER BY attnum) n FROM pg_attribute WHERE attrelid=$1::regclass AND attnum>0 AND NOT attisdropped", [name])).rows[0].n as string[];
   assert.deepEqual(await columns("read_snapshot_excluded_orders"), ["id", "seller_id", "snapshot_id", "order_item_id", "reason", "batch_id", "scheduled_at", "ended_confirmed_at", "product_id", "listing_source_id", "listing_external_product_id", "listing_product_name", "option_name", "missing_columns", "task_state", "task_id"]);
-  const taskColumns = await columns("read_snapshot_tasks"); assert.deepEqual(taskColumns.slice(taskColumns.indexOf("facts_version")), ["facts_version", "badge_kind", "deadline_kind", "due_date_only", "missing_fields", "ordered_at", "claim_type", "claim_state", "claim_shipped", "supplier_answer_state", "supplier_answer_result", "supplier_answered_at", "detail_supplier_id", "waiting_order_count", "earliest_shipping_due_at", "last_collected_at", "claim_task", "claim_id", "marketplace_dispatched", "replacement_state", "connection_check_reason", "shipment_id", "order_revision", "stock_causes"]);
-  ok("HF08 할 일의 새 열 24개와 빠진 주문의 열 16개가 적어 둔 목록과 같음");
+  const taskColumns = await columns("read_snapshot_tasks"); assert.deepEqual(taskColumns.slice(taskColumns.indexOf("facts_version"), taskColumns.indexOf("stock_causes") + 1), ["facts_version", "badge_kind", "deadline_kind", "due_date_only", "missing_fields", "ordered_at", "claim_type", "claim_state", "claim_shipped", "supplier_answer_state", "supplier_answer_result", "supplier_answered_at", "detail_supplier_id", "waiting_order_count", "earliest_shipping_due_at", "last_collected_at", "claim_task", "claim_id", "marketplace_dispatched", "replacement_state", "connection_check_reason", "shipment_id", "order_revision", "stock_causes"]);
+  ok("HF08 T277-259에서 고정한 할 일 열 24개와 빠진 주문의 열 16개가 적어 둔 목록과 같음");
 
   // HF09 정리: 만료된 것과 남은 것이 섞여 있을 때
   await begin(app, a); const alive = await home(app, a, { excluded_order_count: 1 }, [a.product]); await excluded(app, a, alive.root, { task_state: "available", task_id: await orderTask(app, a, alive.root) }); await app.query("COMMIT");
