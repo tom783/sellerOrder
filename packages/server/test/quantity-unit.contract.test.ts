@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { operations, quantityFields, reachedSchemas, reaches } from "./fixtures/quantity-fields.ts";
 
 // T277-322 수량의 단위. 명세 구조만 본다. 서버·DB·화면을 실행하지 않는다.
-// 읽는 차례와 화면의 글은 등록부를 읽어 푸는 참조 함수로 본다. 기대값은 기획의 답(R466·R468·R475)에서 옮겨 여기에 따로 적었다.
+// 읽는 차례와 화면의 글은 등록부를 읽어 푸는 참조 함수로 본다. 기대값은 기획의 답(R466·R468·R475·R478)에서 옮겨 여기에 따로 적었다.
 type Row = Record<string, unknown>;
 interface Field { at: string[]; unit: string; multiplier: string; operations: string[]; shown: string }
 interface Input { unit: "listing" | "sale_option"; quantity: number; line: number | "none" | "unread"; linked: boolean; order: number | "unread" }
@@ -34,7 +34,7 @@ const codes = (cell: string) => [...cell.matchAll(/`([^`]+)`/g)].map(match => ma
 const unitOf = (at: string) => fields.find(row => row.at.includes(at));
 
 const unitWords: Record<string, string> = { listing: "판매처 주문 수량", sale_option: "내 판매 옵션 수량", partner_option: "거래처 상품의 수량", as_stored: "저장한 수 그대로", by_intake: "들어온 길이 정함", sku: "SKU의 수", multiplier: "연결의 수량 배수", partner_multiplier: "거래처 배수" };
-const sourceWords: Record<string, string> = { reading: "읽는 차례", own_line: "발주 줄에 남긴 배수", published: "게시할 때 고정", applied: "다시 곱하지 않음", none: "곱하지 않음" };
+const sourceWords: Record<string, string> = { reading: "읽는 차례", own_line: "발주 줄에 남긴 배수", published: "게시할 때 고정", applied: "다시 곱하지 않음", none: "곱하지 않음", line_now: "그 줄의 지금 연결" };
 
 function resolve(input: Input): Result {
   const facts: Row = { unit: input.unit, line: typeof input.line === "number" ? "known" : input.line, linked: input.linked, order: typeof input.order === "number" ? "known" : input.order };
@@ -42,10 +42,16 @@ function resolve(input: Input): Result {
   const times = row.times === "line" ? input.line as number : row.times === "order" ? input.order as number : row.times as number | null;
   return { optionQuantity: times === null ? null : input.quantity * times, listingQuantity: row.listingQuantity === null ? null : input.quantity };
 }
-function screen({ optionQuantity, listingQuantity }: Result): string | null {
-  if (optionQuantity === null) return null;
-  const text: string = listingQuantity !== null && listingQuantity !== optionQuantity ? contract.screen.differs : contract.screen.same;
+function screen({ optionQuantity, listingQuantity }: Result): string {
+  const text: string = optionQuantity === null ? contract.screen.unknown : listingQuantity !== null && listingQuantity !== optionQuantity ? contract.screen.differs : contract.screen.same;
   return text.replace("{optionQuantity}", String(optionQuantity)).replace("{listingQuantity}", String(listingQuantity));
+}
+
+/** 더한 수. 하나라도 모르면 합도 모른다. */
+function total(orders: Result[]): string {
+  const { unknownWhen, text } = contract.screen.sum, values = orders.map(order => order.optionQuantity);
+  if (unknownWhen === "any_unknown" && values.includes(null)) return contract.screen[text];
+  return contract.screen.same.replace("{optionQuantity}", String(values.reduce<number>((sum, value) => sum + (value ?? 0), 0)));
 }
 
 describe("openapi의 수량 칸 전부", () => {
@@ -84,7 +90,7 @@ describe("openapi의 수량 칸 전부", () => {
         if (row.operations.length) expect(found.length, at).toBeGreaterThan(0);
       }
     }
-    for (const name of ["OrderItem", "BatchLine", "HomeProductDispatchRow"]) for (const row of fields.filter(item => item.at[0]!.startsWith(`${name}.`)))
+    for (const name of ["OrderItem", "BatchLine", "ImportRow", "HomeProductDispatchRow"]) for (const row of fields.filter(item => item.at[0]!.startsWith(`${name}.`)))
       expect([...row.operations].sort(), row.at[0]).toEqual(names.filter(item => reaches(reached, item, row.at[0]!)).sort());
   });
 });
@@ -96,7 +102,7 @@ describe("R466: 내 판매 옵션을 말하는 수", () => {
       ["BatchLine.optionQuantity", "sale_option", "own_line"], ["BatchLine.quantity", "as_stored", "none"],
       ["HomeProductDispatchRow.quantity", "sale_option", "own_line"], ["HomeProductDispatches.items[].quantity", "sale_option", "own_line"],
       ["NormalizedOrder.quantity", "listing", "none"], ["PublicSubmissionLine.quantity", "listing", "none"],
-      ["IntakeDraftLine.quantity", "by_intake", "none"], ["IntakeLine.quantity", "by_intake", "none"], ["ImportRowValues.quantity", "by_intake", "none"],
+      ["ImportRow.optionQuantity", "sale_option", "line_now"], ["ImportRow.quantityChangedFrom", "sale_option", "line_now"], ["ImportRow.listingQuantity", "listing", "none"], ["IntakeDraftLine.quantity", "by_intake", "none"], ["IntakeLine.quantity", "by_intake", "none"], ["ImportRowValues.quantity", "by_intake", "none"],
       ["AIResult.output.quantity", "sale_option", "applied"], ["OptionInventory.quantity", "sale_option", "applied"], ["InventoryLedgerEntry.quantity", "sale_option", "applied"],
       ["HomeTask.recommendedOrderQuantity", "sale_option", "applied"], ["InventoryReturnInput.goodQuantity", "sale_option", "applied"],
       ["TradeOrderLine.quantity", "partner_option", "published"], ["TradeOrderDetailLine.quantity", "partner_option", "published"], ["SalesOption.components[].quantity", "sku", "none"],
@@ -135,7 +141,7 @@ describe("들어온 길과 읽는 차례", () => {
     expect(contract.intakeStored).toMatchObject({ column: "order_items.quantity_unit", storage: "T277-321", decidedBy: "T277-323", neverFrom: ["mapping_rule_id", "sales_channel"] });
   });
   const listing = { unit: "listing", quantity: 1, line: "none", linked: true, order: 2 } as const, direct = { ...listing, unit: "sale_option", quantity: 2 } as const;
-  const cases: [string, Input, Result, string | null][] = [
+  const cases: [string, Input, Result, string][] = [
     ["배수 2인 판매처 주문 1개(SCN-MAP-11)", listing, { optionQuantity: 2, listingQuantity: 1 }, "2개(판매처 주문 1개)"],
     ["배수 1이면 두 수가 같다", { ...listing, quantity: 3, order: 1 }, { optionQuantity: 3, listingQuantity: 3 }, "3개"],
     ["연결되지 않으면 판매처 주문 수량", { ...listing, linked: false, order: "unread" }, { optionQuantity: 1, listingQuantity: 1 }, "1개"],
@@ -145,20 +151,109 @@ describe("들어온 길과 읽는 차례", () => {
     ["발주한 뒤 배수를 3으로 바꿔도 그대로", { ...listing, line: 2, order: 3 }, { optionQuantity: 2, listingQuantity: 1 }, "2개(판매처 주문 1개)"],
     ["발주한 뒤 연결을 해제해도 그대로", { ...listing, line: 2, linked: false, order: "unread" }, { optionQuantity: 2, listingQuantity: 1 }, "2개(판매처 주문 1개)"],
     ["배수 1로 발주한 뒤 연결을 배수 2로 바꿔도 그대로", { ...listing, line: 1 }, { optionQuantity: 1, listingQuantity: 1 }, "1개"],
-    ["연결됐는데 배수를 모르면 1로 보지 않는다", { ...listing, order: "unread" }, { optionQuantity: null, listingQuantity: 1 }, null],
-    ["발주 줄의 배수를 모르면 지금 연결로 읽지 않는다", { ...listing, line: "unread" }, { optionQuantity: null, listingQuantity: 1 }, null],
+    ["연결됐는데 배수를 모르면 1로 보지 않는다", { ...listing, order: "unread" }, { optionQuantity: null, listingQuantity: 1 }, "수량 확인 못 함(판매처 주문 1개)"],
+    ["발주 줄의 배수를 모르면 지금 연결로 읽지 않는다", { ...listing, line: "unread" }, { optionQuantity: null, listingQuantity: 1 }, "수량 확인 못 함(판매처 주문 1개)"],
   ];
   it.each(cases)("%s", (_, input, result, text) => {
     expect(resolve(input)).toEqual(result);
     expect(screen(result)).toBe(text);
   });
   it("등록부의 사례가 읽는 차례와 맞고 API.md의 표와 같다", () => {
-    const rows = contract.cases as (Result & { name: string; input: Input; text: string | null })[];
+    const rows = contract.cases as (Result & { name: string; input: Input; text: string })[];
     for (const row of rows) { const result = resolve(row.input); expect({ ...result, text: screen(result) }, row.name).toEqual({ optionQuantity: row.optionQuantity, listingQuantity: row.listingQuantity, text: row.text }); }
-    expect(table("| 사례 | `quantity` |")).toEqual(rows.map(row => [row.name, String(row.input.quantity), String(row.optionQuantity), String(row.listingQuantity), row.text ?? "수를 지어내지 않음"]));
+    expect(table("| 사례 | `quantity` |")).toEqual(rows.map(row => [row.name, String(row.input.quantity), String(row.optionQuantity), String(row.listingQuantity), row.text]));
     expect(table("| 언제 | `optionQuantity` |").map(row => row.slice(1))).toEqual((contract.reading.rows as { times: unknown; listingQuantity: unknown }[]).map(row => [row.times === null ? "null" : row.times === 1 ? "저장한 수" : "저장한 수 × 그 배수", row.listingQuantity === null ? "null" : "저장한 수"]));
     // COPY "상품 연결의 수량 배수"의 글에서 옮겼다.
     expect(contract.screen.differs.replace("{optionQuantity}", "{내 판매 옵션 수량}").replace("{listingQuantity}", "{n}")).toBe("{내 판매 옵션 수량}개(판매처 주문 {n}개)");
+  });
+});
+
+describe("배수를 읽지 못한 주문 (R478)", () => {
+  const { unknown, screen: words } = contract, home = api["x-home-v2-contract"];
+  it("주문 하나는 판매처 주문 수를 함께, 합은 하나라도 모르면 확인 못 함으로 보인다", () => {
+    const known = { optionQuantity: 2, listingQuantity: 1 }, missing = { optionQuantity: null, listingQuantity: 1 };
+    expect([total([known, known]), total([known, missing]), total([missing])]).toEqual(["4개", "수량 확인 못 함", "수량 확인 못 함"]);
+    for (const at of words.unknownAloneAt as string[]) { const [name, field] = at.split(".") as [string, string]; expect(schemas[name].properties[field].type, at).toContain("null"); expect(schemas[name].properties[field].description, at).toContain(`"${words.unknownAlone}"`); }
+    for (const name of ["OrderItem", "ImportRow"]) expect(JSON.stringify(schemas[name].properties), name).toContain("수량 확인 못 함(판매처 주문 {listingQuantity}개)");
+  });
+  it("보내지 않은 주문은 그 주문만 빼고 매칭 필요로, 보낸 주문은 글만 바꾼다", () => {
+    expect(unknown.beforeSent).toMatchObject({ state: "매칭필요", scope: "this_order_only", othersInBatch: "sent", label: "수량을 확인하지 못해 보내지 않음", guide: "연결한 수량을 확인하지 못했어요. 연결을 해제하고 다시 연결해 주세요" });
+    expect(unknown.afterSent).toEqual({ state: "unchanged", excludedReason: null, task: null, text: true });
+    const { excludedReason, exclusionReason, label, guide: text } = unknown.beforeSent;
+    expect(home.excludedOrders.reasons).toContainEqual({ reason: excludedReason, order: 6, ended: false, label });
+    expect(schemas.BatchLine.properties.exclusionReason.anyOf[0].enum).toContain(exclusionReason);
+    expect(api["x-supplier-template-contract"].reasonPresentation[exclusionReason]).toBe(label);
+    expect(guide.split("\n").find(line => line.startsWith(`| ${exclusionReason} |`))).toContain(`\`${excludedReason}\``);
+    for (const value of [`"${label}"(\`${excludedReason}\`, 발주서 줄은 \`${exclusionReason}\`)`, `"${text}"`]) expect(section).toContain(value);
+    expect(schemas.HomeTaskDetail.properties.connectionIssue.description).toContain(text);
+    for (const operation of unknown.fixedBy) expect(operations(api).map(row => row.operationId)).toContain(operation);
+  });
+  it("빠진 까닭은 상품을 알고 갈 할 일이 있어야 하고, 발송 확인에 답한 뒤의 까닭에도 있다", () => {
+    const row = { displayName: "감귤", productId: "p1", reason: "quantity_unknown", orderCount: 1, taskState: "available", taskId: "t1" }, check = part("HomeExcludedOrderRow"), next = part("ShipCheckNext");
+    for (const value of [row, { ...row, taskState: "uncollected", taskId: null }]) expect(check(value), JSON.stringify(check.errors)).toBe(true);
+    for (const value of [{ ...row, productId: null }, { ...row, taskState: "none", taskId: null }]) expect(check(value)).toBe(false);
+    expect(next({ kind: "blocked", reason: "quantity_unknown" }), JSON.stringify(next.errors)).toBe(true);
+  });
+  it("할 일은 내 상품에 연결된 연결 필요이고 기다리는 주문 수를 함께 준다", () => {
+    const task = { id: "t1", processingAction: "mapping_reconfirmation", taskKind: "mapping_reconfirmation", category: "발주·상품", group: "connection_inventory", state: "확인 필요", urgent: false, dueAt: null, badgeKind: "connection_required", relation: "product", detail: { connectionIssue: "quantity_unknown", waitingOrderCount: 1, earliestShippingDeadline: null } };
+    // 다른 필수 칸은 home-v2.contract.test.ts가 본다. 여기서는 새 칸이 걸리는 조건만 푼다.
+    const clauses = (schemas.HomeTask.allOf as Row[]).filter(row => "x-quantity-unit-guard" in row || JSON.stringify(row).includes("waitingOrderCount"));
+    expect(clauses).toHaveLength(3);
+    const check = ajv.compile({ $schema: "https://json-schema.org/draft/2020-12/schema", allOf: clauses.map((_, index) => ({ $ref: `${root}#/components/schemas/HomeTask/allOf/${(schemas.HomeTask.allOf as Row[]).indexOf(clauses[index]!)}` })) });
+    expect(check(task), JSON.stringify(check.errors)).toBe(true);
+    for (const value of [{ ...task, badgeKind: "connection_check" }, { ...task, badgeKind: null }, { ...task, relation: "listing" }]) expect(check(value), JSON.stringify(value)).toBe(false);
+    const detail = part("HomeTaskDetail");
+    expect([detail(task.detail), detail({ ...task.detail, connectionIssue: "other" }), detail({ ...task.detail, connectionIssue: null })]).toEqual([true, false, false]);
+    expect(schemas.HomeTaskDetail.required ?? []).not.toContain("connectionIssue");
+  });
+  it("저장, 화면, 서버의 순서로 켜고 그 전에는 새 값을 보내지 않는다", () => {
+    expect(unknown.enableOrder).toEqual(["storage", "web", "server"]);
+    expect(Object.keys(unknown.oldWeb)).toEqual(["HomeExcludedReason", "BatchLine.exclusionReason", "HomeTaskDetail.connectionIssue"]);
+    expect(section).toContain("저장, 화면, 서버의 순서다"); expect(section).toContain("그 전에는 세 값을 보내지 않는다");
+  });
+  it("판매 현황의 차액은 공급가를 계산한 판매끼리만 낸다", () => {
+    expect(schemas.Revenue.properties.salesLessSupplyCost["x-db-source"]).toContain("공급가를 계산한 동일 판매 부분집합");
+    expect(contract.revenue).toMatchObject({ unknownMultiplier: "missingCostSaleCount", label: "공급가를 모르는 판매 {n}건 제외" });
+    expect(schemas.Revenue.properties.missingCostSaleCount).toMatchObject({ type: "integer" });
+  });
+});
+
+describe("엑셀 줄 확인 (R478)", () => {
+  interface Line { unit: Input["unit"]; quantity: number; linked: boolean; multiplier: number | null }
+  type Case = Result & { name: string; before: Line | null; now: Line; by: string | null; changedFrom: number | null };
+  const rule = contract.importRow, list = rule.cases as Case[];
+  const value = (line: Line) => resolve({ unit: line.unit, quantity: line.quantity, line: "none", linked: line.linked, order: line.multiplier ?? "unread" });
+  function changedFrom({ before, now, by }: Case): number | null {
+    if (!before || !by || !rule.changedBy.includes(by) || rule.notChangedBy.includes(by)) return null;
+    const last = value(before).optionQuantity, current = value(now).optionQuantity;
+    return last === null || current === null || last === current ? null : last;
+  }
+  it("보낼 개수와 바뀌기 전 개수가 기획의 답과 같고 API.md의 표와 같다", () => {
+    // 기대값: [보낼 개수, 판매처 주문 수, 바뀌기 전 개수, 보이는 글]
+    const expected: Record<string, [number | null, number | null, number | null, string]> = {
+      "배수 2인 판매처 상품의 줄": [2, 1, null, "2개(판매처 주문 1개)"], "그 줄에서 내 상품을 바로 고름": [1, null, 2, "1개"], "연결되지 않은 줄을 배수 2로 연결함": [2, 1, 1, "2개(판매처 주문 1개)"],
+      "배수 1로 연결함": [3, 3, null, "3개"], "수량 칸을 직접 고침": [4, 2, null, "4개(판매처 주문 2개)"], "배수를 읽지 못한 줄": [null, 1, null, "수량 확인 못 함(판매처 주문 1개)"], "배수를 읽지 못한 줄에서 내 상품을 바로 고름": [1, null, null, "1개"] };
+    expect(list.map(row => row.name)).toEqual(Object.keys(expected));
+    for (const row of list) {
+      const result = value(row.now), [option, listing, from, text] = expected[row.name]!;
+      expect([result.optionQuantity, result.listingQuantity, changedFrom(row), screen(result)], row.name).toEqual([option, listing, from, text]);
+      expect([row.optionQuantity, row.listingQuantity, row.changedFrom], `${row.name}: 등록부`).toEqual([option, listing, from]);
+    }
+    expect(table("| 줄 | `optionQuantity` |")).toEqual(list.map(row => [row.name, String(row.optionQuantity), String(row.listingQuantity), String(row.changedFrom ?? "없음")]));
+    expect(rule.changedText).toBe("보낼 개수가 {quantityChangedFrom}개에서 {optionQuantity}개로 바뀌었어요. 확인해 주세요");
+    expect(schemas.ImportRow.properties.quantityChangedFrom.description).toContain(`"${rule.changedText}"`);
+    expect(section).toContain(rule.changedText.replace("{quantityChangedFrom}", "{전}").replace("{optionQuantity}", "{지금}"));
+  });
+  it("옛 응답을 받고, 수량을 모르는 줄은 확인할 줄이다", () => {
+    const empty = Object.fromEntries((schemas.ImportRowValues.required as string[] | undefined ?? []).map(name => [name, null]));
+    const row = { rowId: "r1", rowNumber: 1, revision: 1, state: "통과", intakeId: null, errors: [], values: { ...empty, quantity: 1 } }, check = part("ImportRow");
+    for (const patch of [{}, { optionQuantity: 2, listingQuantity: 1 }, { optionQuantity: 1, listingQuantity: null, quantityChangedFrom: 2 }, { state: "확인필요", optionQuantity: null, listingQuantity: 1 }, { state: "반영됨", optionQuantity: null, listingQuantity: 1 }])
+      expect(check({ ...row, ...patch }), JSON.stringify([patch, check.errors])).toBe(true);
+    for (const patch of [{ optionQuantity: 2 }, { listingQuantity: 1 }, { optionQuantity: null, listingQuantity: 1 }, { state: "확인필요", optionQuantity: null, listingQuantity: null }, { quantityChangedFrom: 2 }, { state: "확인필요", optionQuantity: null, listingQuantity: 1, quantityChangedFrom: 2 }, { optionQuantity: 1, listingQuantity: null, quantityChangedFrom: 0 }])
+      expect(check({ ...row, ...patch }), JSON.stringify(patch)).toBe(false);
+    for (const field of ["optionQuantity", "listingQuantity", "quantityChangedFrom"]) expect(schemas.ImportRow.required).not.toContain(field);
+    expect(rule.unknownRow).toEqual({ state: "확인필요", countedIn: "Import.invalidRowCount", commit: false });
+    expect(schemas.Import.properties.invalidRowCount["x-db-source"]).toContain("연결한 수량을 확인하지 못한 줄도");
   });
 });
 

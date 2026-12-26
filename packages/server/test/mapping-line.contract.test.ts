@@ -81,18 +81,21 @@ function affected(orders: Order[]): Order[] | "sending" {
     return moves.includes(order.batch) && states.includes(order.state);
   });
 }
-type Sold = { id: string; listing: string; option: string | null; multiplier: number; ownSupplier?: boolean };
+type Sold = { id: string; listing: string; option: string | null; multiplier: number; ownSupplier?: boolean; unit?: "listing" | "sale_option" };
 /** 줄의 대상 주문(R467). live는 줄의 저장 행마다 지금 연결된 옵션, chosen은 다른 상품에 연결할 때 고른 옵션이다. 발주서의 조건은 affected가 따로 본다. */
 function targets(orders: Sold[], live: Record<string, { option: string; multiplier: number }>, chosen?: string) {
   const rule = contract.impact.affected.orders;
   return orders.filter(order => {
     if (rule.listing === "member_of_this_line" && !(order.listing in live)) return false;
+    if (rule.quantityUnit && (order.unit ?? "listing") !== rule.quantityUnit) return false;
     const now = live[order.listing];
     if (rule.option === "same_as_live_connection_of_its_listing" && order.option !== now?.option) return false;
     if (rule.multiplier !== "not_compared" && order.multiplier !== now?.multiplier) return false;
     return !(chosen && rule.connectOnly === "option_differs_from_chosen" && order.option === chosen);
   });
 }
+/** 새 연결을 따를, 연결을 기다리던 주문. */
+const joining = (orders: Sold[]) => orders.filter(order => (order.unit ?? "listing") === contract.impact.joining.quantityUnit);
 type Impact = { line: unknown; action: string; from: unknown; to: unknown; affected: Order[]; joining: Order[]; rerouted: Order[] };
 function token(impact: Impact) {
   const ids = (orders: Order[]) => orders.map(order => order.id).sort();
@@ -237,7 +240,7 @@ describe("다른 상품에 연결과 해제 (완료 기준 ③)", () => {
     expect(own.retained).toEqual([...supplier.retained, "failed_unknown_received", "left_possibly_sent_batch", "exchange_resend", "supplier_unavailable_undecided", "self_ship_listed"]);
     expect(supplier.exchangeResend).toBe("retain_original_unless_disconnected");
     expect(own.moves, "거래처 상품 연결이 끊긴 교환 재발송").toContain("stopped_disconnected");
-    expect(own.orders).toEqual({ listing: "member_of_this_line", option: "same_as_live_connection_of_its_listing", multiplier: "not_compared", connectOnly: "option_differs_from_chosen" });
+    expect(own.orders).toEqual({ listing: "member_of_this_line", quantityUnit: "listing", option: "same_as_live_connection_of_its_listing", multiplier: "not_compared", connectOnly: "option_differs_from_chosen" });
     expect(section).toContain("시각만 지났고 아직 열린 발주서면 세고, 재확인 중이면 409다");
     expect([own.moves, own.fileException, contract.impact.blocked.states, contract.impact.blocked.reason]).toEqual([supplier.moves, supplier.fileException, supplier.blockedStates, supplier.blockedReasonCode]);
     for (const name of contract.impact.blocked.operations) expect(conflictSchemas(name), name).toContain("DispatchInProgressProblem");
@@ -254,6 +257,25 @@ describe("다른 상품에 연결과 해제 (완료 기준 ③)", () => {
     expect(targets(mixedLine, two).length, "해제는 둘 다").toBe(5);
     expect(section).toContain("| Y 2건 | X, 배수 2 | `affectedOrderCount` 2, `reroutedOrderCount` 1 |");
     expect(section).toContain("| X 3건 | X, 배수 1 그대로 | 없음 |");
+  });
+  it("내 상품을 직접 고른 주문은 연결을 바꾸거나 해제해도 그대로이고 어느 수에도 세지 않는다 (R478)", () => {
+    const twice = { a: { option: "X", multiplier: 2 } };
+    const followed: Sold = { id: "판매처 주문", listing: "a", option: "X", multiplier: 2 }, rerouted: Sold = { ...followed, id: "공급처를 따로 정함", ownSupplier: true };
+    const picked: Sold[] = [{ ...followed, id: "직접 입력", unit: "sale_option" }, { ...rerouted, id: "직접 입력하고 공급처를 따로 정함", unit: "sale_option" }];
+    for (const chosen of ["Y", undefined]) {
+      const moved = targets([followed, rerouted, ...picked], twice, chosen);
+      expect([moved.map(order => order.id), moved.filter(order => order.ownSupplier).length], chosen ?? "해제").toEqual([["판매처 주문", "공급처를 따로 정함"], 1]);
+      expect(targets(picked, twice, chosen)).toEqual([]);
+    }
+    // 배수를 읽지 못해 매칭 필요가 된 주문은 판매 옵션이 차 있어도 새 연결을 따른다.
+    const unread: Sold = { ...followed, id: "수량을 모름" }, waiting: Sold = { ...followed, id: "기다림", option: null };
+    expect(joining([unread, waiting, ...picked]).map(order => order.id)).toEqual(["수량을 모름", "기다림"]);
+    expect(contract.impact.joining.quantityUnknown).toBe("counted_and_follows_new_connection");
+    const own = contract.impact.ownProductPicked, units = api["x-quantity-unit-contract"].intake as { from: string; unit: string }[];
+    expect(own).toEqual({ quantityUnit: "sale_option", from: ["direct_entry", "conversation_paste", "excel_own_product"], onConnect: "stays", onUnlink: "stays", onRecheck: "keeps_dispatching", countedIn: [], boundToImpactToken: false, decision: "R478" });
+    expect(units.filter(row => row.unit === own.quantityUnit).map(row => row.from)).toEqual(own.from);
+    for (const [name, field] of [["MappingLine", "joiningOrderCount"], ["MappingLineChangePreview", "affectedOrderCount"]] as const) expect(schemas[name].properties[field].description, field).toContain("내 상품을 직접 고른 주문");
+    for (const text of ["5. 수량의 단위가 판매처 주문 수량이다", "새 연결로 옮기지 않고, 해제해도 매칭 필요로 돌리지 않는다. 줄이 재확인필요가 돼도 멈추지 않는다"]) expect(section).toContain(text);
   });
   it("확인 창에 보인 세 수의 주문이나 연결이 다르면 다시 확인받고, 둘 다 바뀌면 연결이 바뀐 것만 알린다", () => {
     const orders = (...ids: string[]): Order[] => ids.map(id => ({ id, state: "발주대기", batch: "unassigned" }));

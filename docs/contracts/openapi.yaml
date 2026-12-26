@@ -28650,7 +28650,7 @@ components:
         kind: {type: string, enum: [next_dispatch, self_dispatch, waiting_dispatch_time, mapping_required, blocked], description: 'next_dispatch는 공급처의 다음 발주, self_dispatch는 직접 출고할 주문, waiting_dispatch_time은 발주 시각이 없어 기다림, mapping_required는 상품이 연결되지 않아 "상품 매칭 필요"로 이어짐, blocked는 그 밖의 까닭으로 발주할 수 없음이다.'}
         supplier: {$ref: '#/components/schemas/HomeTaskSupplier', description: 'next_dispatch에서 필수. waiting_dispatch_time에서는 공급처가 있으면 준다.'}
         nextDispatch: {$ref: '#/components/schemas/NextDispatch', description: 'next_dispatch와 self_dispatch에서 필수. unknown이면 화면은 시각만 뺀다. 예정이 없는 것(none)은 waiting_dispatch_time이다.'}
-        reason: {type: string, enum: [recipient_unavailable, mapping_required, missing_supplier, supply_connection_removed, supply_product_changed, supply_out_of_stock, template_required_empty], description: 'blocked의 까닭. HomeExcludedReason과 같은 값이고 순서가 앞선 하나만 준다. mapping_required는 상품은 연결됐지만 다시 확인하거나 상품 코드를 채워야 하는 주문이다. 받는 사람 정보를 모르면 recipient_unavailable이고, 가져오는 중인지는 다시 읽은 할 일의 stage로 안다.'}
+        reason: {type: string, enum: [recipient_unavailable, mapping_required, quantity_unknown, missing_supplier, supply_connection_removed, supply_product_changed, supply_out_of_stock, template_required_empty], description: 'blocked의 까닭. HomeExcludedReason과 같은 값이고 순서가 앞선 하나만 준다. mapping_required는 상품은 연결됐지만 다시 확인하거나 상품 코드를 채워야 하는 주문이다. 받는 사람 정보를 모르면 recipient_unavailable이고, 가져오는 중인지는 다시 읽은 할 일의 stage로 안다.'}
         missingColumnNames: {type: array, minItems: 1, uniqueItems: true, items: {type: string, pattern: '\S'}, description: 'template_required_empty에서 필수. HomeExcludedOrderRow.missingColumnNames와 같은 규칙이다.'}
       allOf:
       - if: {required: [kind], properties: {kind: {const: next_dispatch}}}
@@ -30341,7 +30341,7 @@ components:
           anyOf:
           - $ref: '#/components/schemas/SignedMoney'
           - type: 'null'
-          x-db-source: 공급가가 있는 동일 판매 부분집합의 salesAmount - supplyCostAmount. 전체 판매 합계와 부분집합 차액을 혼동하지 않음
+          x-db-source: 공급가를 계산한 동일 판매 부분집합의 salesAmount - supplyCostAmount(배수를 읽지 못한 판매는 공급가가 있어도 제외). 전체 판매 합계와 부분집합 차액을 혼동하지 않음
           x-db-status: 대응/파생
         unknownAmountCount:
           type: integer
@@ -32160,7 +32160,7 @@ components:
           minimum: 1
           x-db-source: order_items.quantity_unit이 listing인 order_items.quantity
           x-db-status: 저장은 T277-321, 읽는 서버는 T277-297·T277-330
-          description: 판매처 주문 수량(T277-322). null은 직접 입력처럼 내 판매 옵션으로 적은 주문이라 판매처 주문 수량이 없는 것이고 모름이 아니다. optionQuantity와 다르면 화면은 "{optionQuantity}개(판매처 주문 {listingQuantity}개)"를, 같거나 null이면 "{optionQuantity}개"를 보인다. 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이다.
+          description: 판매처 주문 수량(T277-322). null은 직접 입력처럼 내 판매 옵션으로 적은 주문이라 판매처 주문 수량이 없는 것이고 모름이 아니다. optionQuantity와 다르면 화면은 "{optionQuantity}개(판매처 주문 {listingQuantity}개)"를, 같거나 null이면 "{optionQuantity}개"를 보인다. optionQuantity가 null이면 "수량 확인 못 함(판매처 주문 {listingQuantity}개)"다(R478). 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이다.
         paidAt:
           anyOf:
           - type: string
@@ -32419,7 +32419,7 @@ components:
           minimum: 1
           x-db-source: order_items.quantity_unit이 listing이면 po_lines.quantity × 그 발주 줄에 남긴 배수, sale_option이면 po_lines.quantity
           x-db-status: 저장은 T277-321, 읽는 서버는 T277-330
-          description: 이 발주 줄의 내 판매 옵션 수량(R466, T277-322). 발주한 뒤 배수나 연결을 바꿔도 그대로다. null은 줄에 남긴 배수를 읽지 못한 것이며 1을 곱한 수로 채우지 않는다. 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이다.
+          description: 이 발주 줄의 내 판매 옵션 수량(R466, T277-322). 발주한 뒤 배수나 연결을 바꿔도 그대로다. null은 줄에 남긴 배수를 읽지 못한 것이며 1을 곱한 수로 채우지 않는다. 화면은 "수량 확인 못 함"을 보인다(R478). 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이다.
         included:
           type: boolean
           x-db-source: po_lines 존재 여부 vs po_exclusions
@@ -32436,10 +32436,11 @@ components:
               - TEMPLATE_REQUIRED_EMPTY
               - SHIP_CHECK_REQUIRED
               - RECIPIENT_UNAVAILABLE
+              - QUANTITY_UNKNOWN
           - type: 'null'
           x-db-source: po_exclusions.reason → 기존 공개 코드 변환, 양식 필수 칸 비어 있음 → TEMPLATE_REQUIRED_EMPTY
-          x-db-status: 대응/파생. SHIP_CHECK_REQUIRED와 RECIPIENT_UNAVAILABLE의 저장은 T277-310
-          description: 공개 제외 사유의 닫힌 enum. DB reason 원문·화면 문구와 구별한다. 양식 필수 누락은 TEMPLATE_REQUIRED_EMPTY와 templateMissingColumns로 투영하며 표시 문장은 목록의 header/binding에서 조립한다. SHIP_CHECK_REQUIRED는 이미 보냈는지 확인해야 하는 주문, RECIPIENT_UNAVAILABLE은 받는 사람 정보를 가져오지 못했거나 가져오는 중인 주문이다(T277-276). 홈의 빠진 까닭 ship_check, recipient_unavailable과 같은 사실이다. 새 값/알 수 없는 사유를 안전하게 처리하는 소비자 전환 검증 전 새 값 실제 발행 금지.
+          x-db-status: 대응/파생. SHIP_CHECK_REQUIRED와 RECIPIENT_UNAVAILABLE의 저장은 T277-310. QUANTITY_UNKNOWN의 저장은 T277-336
+          description: 공개 제외 사유의 닫힌 enum. DB reason 원문·화면 문구와 구별한다. 양식 필수 누락은 TEMPLATE_REQUIRED_EMPTY와 templateMissingColumns로 투영하며 표시 문장은 목록의 header/binding에서 조립한다. SHIP_CHECK_REQUIRED는 이미 보냈는지 확인해야 하는 주문, RECIPIENT_UNAVAILABLE은 받는 사람 정보를 가져오지 못했거나 가져오는 중인 주문이다(T277-276). 홈의 빠진 까닭 ship_check, recipient_unavailable과 같은 사실이다. QUANTITY_UNKNOWN은 상품은 연결됐는데 연결한 수량을 확인하지 못한 주문이고 홈의 quantity_unknown과 같은 사실이다(R478). 새 값/알 수 없는 사유를 안전하게 처리하는 소비자 전환 검증 전 새 값 실제 발행 금지.
         revision:
           $ref: '#/components/schemas/Revision'
           x-db-status: R42/R43 수용, T277-17 migration/검증 선행. 현 상태 version으로 대체하지 않음.
@@ -34038,6 +34039,34 @@ components:
           $ref: '#/components/schemas/ImportRowValues'
           x-db-source: intake_lines와 암호화 수취인 입력; 상품·송장오류행값저장 KG-06
           x-db-status: 수렴 필요
+        optionQuantity:
+          type: [integer, 'null']
+          minimum: 1
+          x-db-source: 단위가 listing이면 values.quantity × 그 판매 줄의 지금 연결 배수, sale_option이면 values.quantity
+          x-db-status: 단위와 줄 저장은 KG-06
+          description: 이 줄을 지금 반영하면 보낼 내 판매 옵션 수량(R478, T277-322). 연결되지 않은 줄이면 판매처 주문 수량과 같다. null은 연결됐는데 배수를 읽지 못한 것이고 화면은 "수량 확인 못 함(판매처 주문 {listingQuantity}개)"를 보인다. 주문 엑셀(kind=orders)이고 values.quantity가 1 이상의 정수일 때만 준다. 그런데도 필드가 없으면 옛 서버다.
+        listingQuantity:
+          type: [integer, 'null']
+          minimum: 1
+          x-db-source: 단위가 listing인 values.quantity
+          x-db-status: 단위와 줄 저장은 KG-06
+          description: 판매처 주문 수량. null은 이 화면에서나 파일에서 내 상품을 바로 고른 줄이라 판매처 주문 수량이 없는 것이고 모름이 아니다. 보이는 규칙은 OrderItem.listingQuantity와 같다.
+        quantityChangedFrom:
+          type: integer
+          minimum: 1
+          x-db-source: 이 줄의 바로 앞 optionQuantity
+          x-db-status: 저장 KG-06
+          description: '상품을 연결하거나 내 상품을 바로 골라 보낼 개수가 바뀐 줄의 바꾸기 전 optionQuantity(R478). 화면은 줄 아래에 "보낼 개수가 {quantityChangedFrom}개에서 {optionQuantity}개로 바뀌었어요. 확인해 주세요"를 보인다. 필드가 없으면 그렇게 바뀐 적이 없거나, 바꾸기 전이나 지금의 수를 모르거나, 판매자가 그 뒤에 수량 칸을 직접 고친 것이다.'
+      allOf:
+      - x-quantity-unit-guard: 두 수량은 함께 있거나 함께 없다
+        if: {anyOf: [{required: [optionQuantity]}, {required: [listingQuantity]}]}
+        then: {required: [optionQuantity, listingQuantity]}
+      - x-quantity-unit-guard: 수량을 모르는 줄은 확인할 줄이고 판매처 주문 수량은 있다. 이미 반영한 줄은 그대로다
+        if: {required: [optionQuantity], properties: {optionQuantity: {type: 'null'}}}
+        then: {properties: {listingQuantity: {type: integer}, state: {enum: [확인필요, 반영됨]}}}
+      - x-quantity-unit-guard: 바뀐 수를 보이려면 지금 수를 안다
+        if: {required: [quantityChangedFrom]}
+        then: {required: [optionQuantity], properties: {optionQuantity: {type: integer}}}
     Import:
       type: object
       additionalProperties: false
@@ -34097,7 +34126,7 @@ components:
         invalidRowCount:
           type: integer
           minimum: 0
-          x-db-source: 오류 행 COUNT
+          x-db-source: 오류 행 COUNT. 연결한 수량을 확인하지 못한 줄도 확인할 줄로 센다(R478)
           x-db-status: 대응/파생
         ignoredColumns:
           type: array
@@ -37877,7 +37906,7 @@ components:
         connectionCheck:
           anyOf: [{$ref: '#/components/schemas/HomeTaskConnectionCheck'}, {type: 'null'}]
           description: 다시 확인할 까닭과 바뀐 것. 홈의 HomeTaskDetail.connectionCheck와 같은 값이고 같은 규칙이다. 재확인필요가 있을 때만 주고, null은 까닭을 모르거나 지금 값을 읽지 못한 것이다.
-        joiningOrderCount: {type: integer, minimum: 0, maximum: 9007199254740991, description: '연결을 확인하거나 연결하면 다음 발주에 들어갈 기다리는 주문 수. 홈의 HomeTaskDetail.waitingOrderCount와 같은 집합이다. 취소가 열린 주문, 반품·교환이 들어온 원 주문, 이미 보냈는지 묻는 주문은 뺀다. 취소가 열린 주문은 세지 않지만 새 연결을 따른다(R476). ListingConnectionRow.waitingOrderCount와는 세는 범위가 다르다.'}
+        joiningOrderCount: {type: integer, minimum: 0, maximum: 9007199254740991, description: '연결을 확인하거나 연결하면 다음 발주에 들어갈 기다리는 주문 수. 홈의 HomeTaskDetail.waitingOrderCount와 같은 집합이다. 취소가 열린 주문, 반품·교환이 들어온 원 주문, 이미 보냈는지 묻는 주문, 판매자가 내 상품을 직접 고른 주문(R478)은 뺀다. 연결한 수량을 확인하지 못해 매칭 필요가 된 주문은 센다. 취소가 열린 주문은 세지 않지만 새 연결을 따른다(R476). ListingConnectionRow.waitingOrderCount와는 세는 범위가 다르다.'}
         actions: {type: array, minItems: 1, maxItems: 3, uniqueItems: true, contains: {const: connect}, items: {type: string, enum: [confirm, connect, unlink]}, description: '이 줄에서 할 수 있는 일. confirm은 연결이 맞아요, connect는 상품에 연결(다른 상품에 연결 포함), unlink는 해제다. 화면은 없는 버튼을 그리지 않는다. 보내는 중인지는 여기에 담지 않고 누를 때 409로 알린다.'}
       allOf:
       - if: {required: [states], properties: {states: {type: array, contains: {enum: [연결됨, 재확인필요]}}}}
@@ -37969,7 +37998,7 @@ components:
         to:
           anyOf: [{$ref: '#/components/schemas/MappingLineConnection'}, {type: 'null'}]
           description: 새 연결. 해제면 null이다.
-        affectedOrderCount: {type: integer, minimum: 0, maximum: 9007199254740991, description: '이 줄에서 팔렸고 판매 옵션이 그 저장 행의 지금 연결과 같은, 아직 발주 안 된 상품주문 수(R467). 배수는 견주지 않으므로 전 배수로 남은 주문도 센다. 연결이 바뀐 뒤 대체 공급처를 정해 돌아온 옛 상품의 주문은 판매 옵션이 달라 세지 않는다. 지금 연결이 둘 이상이고 그 가운데 한 옵션을 고르면, 이미 그 옵션인 주문은 옮기지 않고 전 배수 그대로이며 세지 않는다. 같은 판매 옵션을 쓰는 다른 줄의 주문은 세지 않고, 옵션 글이 바뀌어 다른 줄로 옮겨 간 판매의 주문은 옮겨 간 줄에서 센다. 해제면 매칭 필요로 돌아갈 수, 연결이면 새 연결로 옮길 수다. 발주대기와 발주보류를 센다. 이미 매칭 필요인 주문은 joiningOrderCount로 따로 주고, 보냈거나 파일을 받은 발주서의 주문, 공급처가 받았는지 모르는 주문, 교환 재발송, 출고할 목록이 된(TRN-PO-30) 자체 출고 주문도 세지 않는다. 받은 파일을 아직 안 전했다고 답했고 새 파일을 받기 전이면 센다.'}
+        affectedOrderCount: {type: integer, minimum: 0, maximum: 9007199254740991, description: '이 줄에서 팔렸고 판매 옵션이 그 저장 행의 지금 연결과 같은, 아직 발주 안 된 상품주문 수(R467). 판매자가 내 상품을 직접 고른 주문(직접 입력, 대화 붙여넣기, 엑셀에서 바로 고른 줄)은 연결을 따르지 않으므로 옮기지도 돌리지도 세지도 않는다(R478). 배수는 견주지 않으므로 전 배수로 남은 주문도 센다. 연결이 바뀐 뒤 대체 공급처를 정해 돌아온 옛 상품의 주문은 판매 옵션이 달라 세지 않는다. 지금 연결이 둘 이상이고 그 가운데 한 옵션을 고르면, 이미 그 옵션인 주문은 옮기지 않고 전 배수 그대로이며 세지 않는다. 같은 판매 옵션을 쓰는 다른 줄의 주문은 세지 않고, 옵션 글이 바뀌어 다른 줄로 옮겨 간 판매의 주문은 옮겨 간 줄에서 센다. 해제면 매칭 필요로 돌아갈 수, 연결이면 새 연결로 옮길 수다. 발주대기와 발주보류를 센다. 이미 매칭 필요인 주문은 joiningOrderCount로 따로 주고, 보냈거나 파일을 받은 발주서의 주문, 공급처가 받았는지 모르는 주문, 교환 재발송, 출고할 목록이 된(TRN-PO-30) 자체 출고 주문도 세지 않는다. 받은 파일을 아직 안 전했다고 답했고 새 파일을 받기 전이면 센다.'}
         joiningOrderCount: {type: integer, minimum: 0, maximum: 9007199254740991, description: '연결하면 새로 다음 발주에 들어갈 기다리는 주문 수. MappingLine.joiningOrderCount와 같은 집합이고 affectedOrderCount와 겹치지 않는다. 취소가 열린 주문은 세지 않지만 새 연결을 따른다(R476). 화면은 0이 아니면 따로 보인다. 해제면 0이다.'}
         reroutedOrderCount: {type: integer, minimum: 0, maximum: 9007199254740991, description: 'affectedOrderCount 가운데 판매자가 그 주문만 다른 공급처로 정해 둔 주문 수. 대체 공급처를 정했고(TRN-ORD-18), 그 뒤에 해제나 옮김(TRN-ORD-35·36·46·47)이 없고, 지금 공급처가 바꾸기 전 상품의 공급처와 다른 것이다. 바꾸면 새 상품의 공급처로 가고, 해제하면 다시 연결할 때 연결한 상품의 공급처로 간다. affectedOrderCount보다 클 수 없다.'}
       allOf:
@@ -38687,7 +38716,7 @@ components:
           uniqueItems: true
           items: {type: string, enum: [supplier, order_time, item_name, sku]}
           description: 비어 있는 칸 전부. 적은 순서(공급처, 발주 시각, 품목명, 상품 코드)로만 준다. 첫 칸이 badgeKind와 같다. null은 모르는 것이다.
-        waitingOrderCount: {type: [integer, 'null'], minimum: 0, maximum: 9007199254740991, description: '그 할 일을 끝내면 발주될 주문 수. 연결 필요, 연결 확인, 거래처 상품의 할 일(재고 품절, 바뀜, 연결 끊김)에만 준다. 연결 필요는 R376대로 취소가 열린 주문과 반품·교환이 들어온 원 주문은 빼고 교환 재발송 건은 센다. 이미 보냈는지 묻는 주문은 답하기 전에 넣지 않고 "아직 안 보냈어요"라고 답하면 넣는다(T277-276). 0은 확인된 0건이고 그래도 할 일은 남는다. null은 모르는 것이다.'}
+        waitingOrderCount: {type: [integer, 'null'], minimum: 0, maximum: 9007199254740991, description: '그 할 일을 끝내면 발주될 주문 수. 연결 필요, 연결 확인, 거래처 상품의 할 일(재고 품절, 바뀜, 연결 끊김)에만 준다. 연결 필요는 R376대로 취소가 열린 주문과 반품·교환이 들어온 원 주문은 빼고 교환 재발송 건은 센다. 이미 보냈는지 묻는 주문은 답하기 전에 넣지 않고 "아직 안 보냈어요"라고 답하면 넣는다(T277-276). 연결 필요와 연결 확인에서는 판매자가 내 상품을 직접 고른 주문을 넣지 않는다(R478). 0은 확인된 0건이고 그래도 할 일은 남는다. null은 모르는 것이다.'}
         earliestShippingDeadline:
           anyOf: [{$ref: '#/components/schemas/DispatchDeadline'}, {type: 'null'}]
           description: waitingOrderCount로 센 주문 가운데 가장 이른 발송 기한. null의 뜻은 waitingOrderCount로 갈린다. 0이면 센 주문이 없고, 1 이상이면 아는 기한이 없고, null이면 모른다.
@@ -38718,6 +38747,10 @@ components:
         connectionCheck:
           anyOf: [{$ref: '#/components/schemas/HomeTaskConnectionCheck'}, {type: 'null'}]
           description: 연결 확인의 까닭과 바뀐 것. null은 모르는 것이다.
+        connectionIssue:
+          type: string
+          enum: [quantity_unknown]
+          description: '연결 필요의 까닭이 상품을 연결하지 않은 것이 아닐 때만 준다(R478, T277-322). quantity_unknown은 상품은 연결됐는데 연결한 수량을 확인하지 못한 주문이 기다리는 것이고, 화면은 "연결한 수량을 확인하지 못했어요. 연결을 해제하고 다시 연결해 주세요"를 보인다. 필드가 없으면 보통의 연결 필요이거나 옛 서버다. 줄에 재확인필요가 있으면 연결 확인이 먼저이고 이 필드를 주지 않는다.'
         supplyLink:
           anyOf: [{$ref: '#/components/schemas/HomeTaskSupplyLink'}, {type: 'null'}]
           description: 거래처 상품 바뀜과 연결 끊김의 상품 연결. null은 모르는 것이고 화면은 그 연결을 고치는 버튼을 쓸 수 없다.
@@ -38917,6 +38950,7 @@ components:
           anyOf:
           - {required: [relation], properties: {relation: {const: unlinked_sale}}}
           - {required: [badgeKind], properties: {badgeKind: {enum: [connection_check, supply_connection_removed, supply_product_changed]}}}
+          - {required: [badgeKind, detail], properties: {badgeKind: {const: connection_required}, detail: {type: object, required: [connectionIssue]}}}
           - {required: [taskKind, stockCauses], properties: {taskKind: {const: inventory_out_of_stock}, stockCauses: {type: array, contains: {const: trading_partner}}}}
         else: {properties: {detail: {not: {anyOf: [{required: [waitingOrderCount]}, {required: [earliestShippingDeadline]}]}}}}
       - x-home-v2-guard: true
@@ -39012,6 +39046,9 @@ components:
       - x-home-v2-guard: true
         if: {required: [detail], properties: {detail: {type: object, required: [trackingIssue]}}}
         then: {required: [badgeKind], properties: {badgeKind: {const: tracking_check}}}
+      - x-quantity-unit-guard: 연결한 수량을 확인하지 못한 할 일은 내 상품에 연결된 연결 필요다
+        if: {required: [detail], properties: {detail: {type: object, required: [connectionIssue]}}}
+        then: {required: [badgeKind], properties: {badgeKind: {const: connection_required}, relation: {const: product}}}
       - x-home-v2-guard: true
         if: {required: [detail], properties: {detail: {type: object, required: [connectionCheck]}}}
         then: {required: [badgeKind], properties: {badgeKind: {const: connection_check}}}
@@ -39695,8 +39732,8 @@ components:
       description: 저장된 예정 시각과 발송 시각에 따라 밀림·오늘·자동·미래·오늘 보냄·경로 미확인을 제공한다. 상품 미리보기는 같은 snapshot의 발주 줄을 이용한다. 페이지 배열에서 전체 합계를 계산하지 않는다.
     HomeExcludedReason:
       type: string
-      enum: [marketplace_canceled, marketplace_shipped, cancel_requested, exchange_check, ship_check, recipient_unavailable, mapping_required, missing_supplier, supply_connection_removed, supply_product_changed, supply_out_of_stock, template_required_empty, recheck_failed]
-      description: 발주에서 빠진 까닭(R381). COPY "빠진 까닭"의 문구 하나와 1대1이다. 적힌 차례가 세는 순서이고 한 주문은 앞의 것 하나로만 센다. 클레임 보류는 취소 요청(cancel_requested)과 교환 재발송의 클레임 확인 필요(exchange_check)로 나눴고 세는 순서는 같다. ship_check는 이미 보냈는지 확인해야 하는 주문, recipient_unavailable은 받는 사람 정보를 가져오지 못했거나 가져오는 중인 주문이다(T277-276). 어느 문구가 어느 값인지는 x-home-v2-contract.excludedOrders가 원본이다. BatchLine.exclusionReason과는 다른 목록이다.
+      enum: [marketplace_canceled, marketplace_shipped, cancel_requested, exchange_check, ship_check, recipient_unavailable, mapping_required, quantity_unknown, missing_supplier, supply_connection_removed, supply_product_changed, supply_out_of_stock, template_required_empty, recheck_failed]
+      description: 발주에서 빠진 까닭(R381). COPY "빠진 까닭"의 문구 하나와 1대1이다. 적힌 차례가 세는 순서이고 한 주문은 앞의 것 하나로만 센다. 클레임 보류는 취소 요청(cancel_requested)과 교환 재발송의 클레임 확인 필요(exchange_check)로 나눴고 세는 순서는 같다. ship_check는 이미 보냈는지 확인해야 하는 주문, recipient_unavailable은 받는 사람 정보를 가져오지 못했거나 가져오는 중인 주문이다(T277-276). quantity_unknown은 상품은 연결됐는데 연결한 수량을 확인하지 못한 주문이다(R478). mapping_required 다음이고 missing_supplier 앞이다. 연결을 다시 확인해야 하는 줄이면 mapping_required로 센다. 어느 문구가 어느 값인지는 x-home-v2-contract.excludedOrders가 원본이다. BatchLine.exclusionReason과는 다른 목록이다.
     HomeExcludedOrderRow:
       type: object
       additionalProperties: false
@@ -39718,9 +39755,9 @@ components:
         else: {properties: {taskId: {type: 'null'}}}
       - if: {required: [reason], properties: {reason: {enum: [marketplace_canceled, marketplace_shipped]}}}
         then: {properties: {taskState: {const: none}}}
-      - if: {required: [reason], properties: {reason: {enum: [recipient_unavailable, missing_supplier, supply_connection_removed, supply_product_changed, supply_out_of_stock, template_required_empty]}}}
+      - if: {required: [reason], properties: {reason: {enum: [recipient_unavailable, quantity_unknown, missing_supplier, supply_connection_removed, supply_product_changed, supply_out_of_stock, template_required_empty]}}}
         then: {properties: {productId: {type: string}}}
-      - if: {required: [reason], properties: {reason: {enum: [ship_check, recipient_unavailable]}}}
+      - if: {required: [reason], properties: {reason: {enum: [ship_check, recipient_unavailable, quantity_unknown]}}}
         then: {properties: {taskState: {enum: [available, uncollected]}}}
       description: 상품(연결되지 않았으면 판매처 상품의 연결 줄)과 까닭이 같은 주문을 모은 한 줄. 양식 필수 칸이면 빠진 칸까지 같아야 한 줄이다. 공급처와 주문번호, 수취인 정보는 넣지 않는다.
     HomeExcludedOrders:
@@ -39774,7 +39811,7 @@ components:
         route: {type: string, enum: [trade_link, manual, unknown]}
         group: {type: string, enum: [overdue, today, automatic, sent_today, unknown_route]}
         orderCount: {type: integer, minimum: 1}
-        quantity: {type: [integer, 'null'], minimum: 1, description: 내 판매 옵션 수량의 합(R466). 원본 줄이 하나라도 없거나 줄에 남긴 배수를 읽지 못하면 null이며 전체 coverage는 partial이다. 배수를 저장하기 전(T277-321)에는 현재 po_lines.quantity 합이고 그때는 배수가 모두 1이라 같은 수다.}
+        quantity: {type: [integer, 'null'], minimum: 1, description: 내 판매 옵션 수량의 합(R466). 더한 주문 가운데 하나라도 수량을 모르면 null이고 화면은 "수량 확인 못 함"을 보인다(R478). 원본 줄이 없거나 줄에 남긴 배수를 읽지 못한 것이며 전체 coverage는 partial이다. 배수를 저장하기 전(T277-321)에는 현재 po_lines.quantity 합이고 그때는 배수가 모두 1이라 같은 수다.}
       description: 같은 발주서와 판매 옵션의 고유 상품주문을 한 줄로 합한다. 순서는 묶음, 예정 시각, 발주서 ID, 판매 옵션 ID 순이다. 공급처와 수량은 순서에 영향을 주지 않는다.
     ProductPage:
       type: object
@@ -42189,6 +42226,7 @@ x-supplier-template-contract:
     TEMPLATE_REQUIRED_EMPTY: "양식 필수 칸 비어 있음: {templateMissingColumns.header 목록}"
     unitQuantityMultiple: "양식 필수 칸 비어 있음: {칸 이름} (묶음 상품은 낱개 수량을 하나로 정할 수 없어요)"
     MAPPING_INCOMPLETE: 상품 매칭 필요
+    QUANTITY_UNKNOWN: 수량을 확인하지 못해 보내지 않음
     unknown: 알 수 없는 제외 사유
     source: docs/COPY.md·기획 PR68. 구성0개에 묶음 문구 금지.
     emptyHeaderFallback: 열 {position}
@@ -42729,7 +42767,7 @@ x-marketplace-dispatched-contract:
 
 x-mapping-line-contract:
   task: T277-265
-  planning: [기획 PR 345, 기획 PR 348, 기획 PR 350, 기획 PR 351, 기획 PR 352, BR-007, BR-025, TRN-MAP-02, TRN-MAP-03, TRN-MAP-06, TRN-MAP-07, TRN-MAP-08, TRN-MAP-09, TRN-ORD-03, TRN-ORD-35, TRN-ORD-36, TRN-ORD-46, TRN-ORD-47, TRN-ORD-48, SCN-MAP-04, SCN-MAP-06, SCN-MAP-08, SCN-MAP-09, SCN-MAP-10, SCN-MAP-11, SCN-ORD-18, SCN-ORD-19, R282, R321, R376, R395, R462, R463, R464, R466, R467, R468, R472, R475, R476]
+  planning: [기획 PR 345, 기획 PR 348, 기획 PR 350, 기획 PR 351, 기획 PR 352, BR-007, BR-025, TRN-MAP-02, TRN-MAP-03, TRN-MAP-06, TRN-MAP-07, TRN-MAP-08, TRN-MAP-09, TRN-ORD-03, TRN-ORD-35, TRN-ORD-36, TRN-ORD-46, TRN-ORD-47, TRN-ORD-48, SCN-MAP-04, SCN-MAP-06, SCN-MAP-08, SCN-MAP-09, SCN-MAP-10, SCN-MAP-11, SCN-ORD-18, SCN-ORD-19, R282, R321, R376, R395, R462, R463, R464, R466, R467, R468, R472, R475, R476, R478]
   scope: 공개 계약·생성 타입·계약 시험만. 서버·DB·화면 구현을 뜻하지 않는다.
   lineKey: {fields: [salesSourceId, identity], equality: raw_exact_no_trim_nfc_casefold, sameAs: [HomeTask.target, ListingConnectionRow], notAccepted: [ListingConnectionRow.id, Listing.id]}
   revision: {read: [MappingLine.revision, MappingLineChangePreview.revision], write: X-Expected-Revision, monotonic: true, step: at_least_1, risesOn: [member_added, member_removed, name, state, connection, confirmed_name], notOn: [order_arrived_without_new_member]}
@@ -42755,7 +42793,9 @@ x-mapping-line-contract:
     sameCountDifferentOrders: changed
     stored: false
     waitingWithOpenCancel: {transition: TRN-ORD-48, counted: false, followsNewConnection: true}
-    affected: {states: [발주대기, 발주보류], notCounted: [매칭필요], batchesSameAs: x-dispatch-supplier-change-contract, differs: {individuallyRerouted: 새 상품의 공급처로 옮기고 센다. 상품의 공급처를 바꿀 때는 그대로 둔다}, moves: [open_including_elapsed, review_pending, failed_confirmed_not_received, unassigned, stopped_disconnected, claim_held], orders: {listing: member_of_this_line, option: same_as_live_connection_of_its_listing, multiplier: not_compared, connectOnly: option_differs_from_chosen}, retained: [sent, file_received, failed_unknown_received, left_possibly_sent_batch, exchange_resend, supplier_unavailable_undecided, self_ship_listed], fileException: file_received_then_not_delivered_before_new_file_moves}
+    joining: {quantityUnit: listing, quantityUnknown: counted_and_follows_new_connection}
+    ownProductPicked: {quantityUnit: sale_option, from: [direct_entry, conversation_paste, excel_own_product], onConnect: stays, onUnlink: stays, onRecheck: keeps_dispatching, countedIn: [], boundToImpactToken: false, decision: R478}
+    affected: {states: [발주대기, 발주보류], notCounted: [매칭필요], batchesSameAs: x-dispatch-supplier-change-contract, differs: {individuallyRerouted: 새 상품의 공급처로 옮기고 센다. 상품의 공급처를 바꿀 때는 그대로 둔다}, moves: [open_including_elapsed, review_pending, failed_confirmed_not_received, unassigned, stopped_disconnected, claim_held], orders: {listing: member_of_this_line, quantityUnit: listing, option: same_as_live_connection_of_its_listing, multiplier: not_compared, connectOnly: option_differs_from_chosen}, retained: [sent, file_received, failed_unknown_received, left_possibly_sent_batch, exchange_resend, supplier_unavailable_undecided, self_ship_listed], fileException: file_received_then_not_delivered_before_new_file_moves}
     blocked: {states: [pre_dispatch_check, dispatching], operations: [previewMappingLineChange, connectMappingLine, unlinkMappingLine], reason: DISPATCH_IN_PROGRESS}
   feedback:
     confirmMappingLine: {count: nextDispatchOrderCount, zero: 앞 문장만}
@@ -42791,7 +42831,7 @@ x-mapping-line-contract:
     confirmKeepsPrevious: [orders_following_current_connection]
     confirmPreview: false
     reconnectAfterUnlink: {appliesTo: 그 줄에서 기다리던 주문 모두, orderFormLink: 살 때 저장한 배수가 아니라 새 배수를 따른다(R475), registration: T277-323}
-    enteredDirectly: 직접 입력한 주문의 수량은 이미 내 판매 옵션 수량이라 곱하지 않는다(R468)
+    enteredDirectly: 직접 입력한 주문의 수량은 이미 내 판매 옵션 수량이라 곱하지 않는다(R468). 연결을 바꾸거나 해제해도 그대로 둔다(R478)
     readFrom: 발주하지 않은 주문은 주문이 가리키는 적용(order_items.mapping_rule_id). 저장 행의 살아 있는 적용으로 읽지 않는다. 발주한 주문은 발주 줄에 남긴 배수다(x-quantity-unit-contract.reading)
     otherQuantities: 발주, 송금, 재고의 수량에 곱하는 것은 다른 작업이다(발주 양식은 T277-321). 다른 operation의 수량은 x-quantity-unit-contract가 정한다(T277-322).
   legacy:
@@ -42809,7 +42849,7 @@ x-mapping-line-contract:
 
 x-quantity-unit-contract:
   task: T277-322
-  planning: [R466, R468, R474, R475, BR-007, BR-013, BR-019, BR-020, BR-021, BR-023, SCR-10, SCN-MAP-11, SCN-INT-09, 기획 PR 348, 기획 PR 350]
+  planning: [R466, R468, R474, R475, R478, BR-007, BR-013, BR-019, BR-020, BR-021, BR-023, SCR-10, SCN-MAP-11, SCN-INT-09, 기획 PR 348, 기획 PR 350]
   scope: 공개 계약·생성 타입·계약 시험만. 서버·DB·화면 구현을 뜻하지 않는다.
   formula: 내 판매 옵션 수량 = 판매처 주문 수량 × 연결의 수량 배수
   units:
@@ -42824,6 +42864,7 @@ x-quantity-unit-contract:
   multiplierSources:
     reading: reading.rows를 위에서부터 읽는다
     own_line: 그 발주 줄에 남긴 배수. 지금 연결로 읽지 않는다
+    line_now: 반영하기 전이라 그 판매 줄의 지금 연결로 읽는다
     published: 게시할 때 고정한 수. 다시 곱하지 않는다
     applied: 이미 곱했거나 처음부터 내 판매 옵션 수량이다. 다시 곱하지 않는다
     none: 곱하지 않는다
@@ -42838,7 +42879,9 @@ x-quantity-unit-contract:
   - {at: [PublicSubmissionLine.quantity], unit: listing, multiplier: none, operations: [submitPublicOrderForm], shown: 주문서 링크에서 고객이 고른 개수}
   - {at: [IntakeDraftLine.quantity], unit: by_intake, multiplier: none, operations: [listIntakes, createIntake, getIntake, updateIntake, confirmIntake, confirmIntakePayment, discardIntake], shown: '직접 입력이면 "수량 · {판매 옵션}"'}
   - {at: [IntakeLine.quantity], unit: by_intake, multiplier: none, operations: [confirmIntake], shown: '직접 입력이면 "수량 · {판매 옵션}"'}
-  - {at: [ImportRowValues.quantity], unit: by_intake, multiplier: none, operations: [createImport, getImport, correctImportRow], shown: 엑셀 등록의 줄 확인}
+  - {at: [ImportRowValues.quantity], unit: by_intake, multiplier: none, operations: [createImport, getImport, correctImportRow], shown: 파일이나 판매자가 적은 수. 보낼 개수로 보이지 않는다}
+  - {at: [ImportRow.optionQuantity, ImportRow.quantityChangedFrom], unit: sale_option, multiplier: line_now, operations: [createImport, getImport, correctImportRow], shown: 엑셀 줄 확인의 보낼 개수와 바뀌기 전 개수}
+  - {at: [ImportRow.listingQuantity], unit: listing, multiplier: none, operations: [createImport, getImport, correctImportRow], shown: '엑셀 줄 확인의 "(판매처 주문 {n}개)"'}
   - {at: [AIResult.output.quantity, AITask.proposal.quantity], unit: sale_option, multiplier: applied, operations: [submitAIResult, listAIProposals], shown: 대화를 붙여넣은 직접 입력의 제안. 배수가 2 이상인 줄에서는 채우지 않는다}
   - {at: [TradeOrderLine.quantity, TradeOrderDetailLine.quantity], unit: partner_option, multiplier: published, operations: [listTradeOrders, getTradeOrder], shown: 거래처가 받은 주문의 수량}
   - {at: [PortalLine.quantity, PortalReturn.quantity], unit: sale_option, multiplier: own_line, operations: [], shown: 없음. 버린 포털의 스키마이고 닿는 operation이 없다}
@@ -42891,7 +42934,10 @@ x-quantity-unit-contract:
     same: '{optionQuantity}개'
     differs: '{optionQuantity}개(판매처 주문 {listingQuantity}개)'
     differsWhen: listingQuantity가 있고 optionQuantity와 다르다
-    unknown: optionQuantity가 null이면 내 판매 옵션 수량을 지어내지 않는다. 이때의 글은 COPY에 없다
+    unknown: '수량 확인 못 함(판매처 주문 {listingQuantity}개)'
+    unknownAlone: 수량 확인 못 함
+    unknownAloneAt: [BatchLine.optionQuantity, HomeProductDispatchRow.quantity]
+    sum: {unknownWhen: any_unknown, text: unknownAlone}
     oldServer: 두 칸이 모두 없으면 quantity를 지금처럼 보인다
     readsMultiplier: false
   cases:
@@ -42901,8 +42947,38 @@ x-quantity-unit-contract:
   - {name: 배수 2인 줄에서 직접 입력한 2개, input: {unit: sale_option, quantity: 2, line: none, linked: true, order: 2}, optionQuantity: 2, listingQuantity: null, text: 2개}
   - {name: 직접 입력한 2개를 발주한 뒤, input: {unit: sale_option, quantity: 2, line: 2, linked: true, order: 2}, optionQuantity: 2, listingQuantity: null, text: 2개}
   - {name: 배수 2로 발주한 뒤 연결을 배수 3으로 바꿈, input: {unit: listing, quantity: 1, line: 2, linked: true, order: 3}, optionQuantity: 2, listingQuantity: 1, text: 2개(판매처 주문 1개)}
-  - {name: 연결됐는데 배수를 읽지 못함, input: {unit: listing, quantity: 1, line: none, linked: true, order: unread}, optionQuantity: null, listingQuantity: 1, text: null}
-  - {name: 발주했는데 줄에 남긴 배수를 읽지 못함, input: {unit: listing, quantity: 1, line: unread, linked: true, order: 2}, optionQuantity: null, listingQuantity: 1, text: null}
+  - {name: 연결됐는데 배수를 읽지 못함, input: {unit: listing, quantity: 1, line: none, linked: true, order: unread}, optionQuantity: null, listingQuantity: 1, text: 수량 확인 못 함(판매처 주문 1개)}
+  - {name: 발주했는데 줄에 남긴 배수를 읽지 못함, input: {unit: listing, quantity: 1, line: unread, linked: true, order: 2}, optionQuantity: null, listingQuantity: 1, text: 수량 확인 못 함(판매처 주문 1개)}
+  ownProductPicked: x-mapping-line-contract.impact.ownProductPicked
+  unknown:
+    decision: R478
+    when: 단위가 listing이고 주문에 내 판매 옵션이 있는데 배수를 읽지 못함
+    beforeSent: {state: 매칭필요, scope: this_order_only, othersInBatch: sent, excludedReason: quantity_unknown, exclusionReason: QUANTITY_UNKNOWN, label: 수량을 확인하지 못해 보내지 않음, badgeKind: connection_required, taskField: HomeTaskDetail.connectionIssue, guide: 연결한 수량을 확인하지 못했어요. 연결을 해제하고 다시 연결해 주세요}
+    afterSent: {state: unchanged, excludedReason: null, task: null, text: true}
+    recheckLineFirst: 줄에 재확인필요가 있으면 까닭은 mapping_required, 할 일은 연결 확인이다. 연결이 맞다고 확인하면 지금 연결의 배수를 따른다
+    beforeMissingSku: 상품 코드도 비었으면 수량이 먼저다
+    fixedBy: [unlinkMappingLine, connectMappingLine]
+    oldWeb: {HomeExcludedReason: 지금 웹은 읽지 않는다, BatchLine.exclusionReason: 지금 웹은 읽지 않는다, HomeTaskDetail.connectionIssue: 모르는 칸이라 버리고 상품이 연결되지 않았다는 안내를 보인다. 연결을 해제하라는 말이 없어 판매자가 풀지 못한다}
+    enableOrder: [storage, web, server]
+    storage: T277-336
+    beforeReady: 새 값 셋을 보내지 않는다
+  importRow:
+    decision: R478
+    screen: 배수가 2 이상이면 두 수를 함께, 그 밖에는 하나만 보인다. OrderItem의 screen과 같다
+    changedBy: [line_connected, own_product_picked]
+    notChangedBy: [quantity_cell_edited]
+    changedFrom: 바로 앞 optionQuantity
+    changedText: 보낼 개수가 {quantityChangedFrom}개에서 {optionQuantity}개로 바뀌었어요. 확인해 주세요
+    unknownRow: {state: 확인필요, countedIn: Import.invalidRowCount, commit: false}
+    cases:
+    - {name: 배수 2인 판매처 상품의 줄, before: null, now: {unit: listing, quantity: 1, linked: true, multiplier: 2}, by: null, optionQuantity: 2, listingQuantity: 1, changedFrom: null}
+    - {name: 그 줄에서 내 상품을 바로 고름, before: {unit: listing, quantity: 1, linked: true, multiplier: 2}, now: {unit: sale_option, quantity: 1, linked: true, multiplier: 2}, by: own_product_picked, optionQuantity: 1, listingQuantity: null, changedFrom: 2}
+    - {name: 연결되지 않은 줄을 배수 2로 연결함, before: {unit: listing, quantity: 1, linked: false, multiplier: null}, now: {unit: listing, quantity: 1, linked: true, multiplier: 2}, by: line_connected, optionQuantity: 2, listingQuantity: 1, changedFrom: 1}
+    - {name: 배수 1로 연결함, before: {unit: listing, quantity: 3, linked: false, multiplier: null}, now: {unit: listing, quantity: 3, linked: true, multiplier: 1}, by: line_connected, optionQuantity: 3, listingQuantity: 3, changedFrom: null}
+    - {name: 수량 칸을 직접 고침, before: {unit: listing, quantity: 1, linked: true, multiplier: 2}, now: {unit: listing, quantity: 2, linked: true, multiplier: 2}, by: quantity_cell_edited, optionQuantity: 4, listingQuantity: 2, changedFrom: null}
+    - {name: 배수를 읽지 못한 줄, before: null, now: {unit: listing, quantity: 1, linked: true, multiplier: null}, by: null, optionQuantity: null, listingQuantity: 1, changedFrom: null}
+    - {name: 배수를 읽지 못한 줄에서 내 상품을 바로 고름, before: {unit: listing, quantity: 1, linked: true, multiplier: null}, now: {unit: sale_option, quantity: 1, linked: true, multiplier: null}, by: own_product_picked, optionQuantity: 1, listingQuantity: null, changedFrom: null}
+  revenue: {unknownMultiplier: missingCostSaleCount, difference: 공급가를 계산한 판매끼리만 낸다, label: '공급가를 모르는 판매 {n}건 제외', labelSource: 'COPY "공급가를 모르는 판매"(기획 PR #357)'}
   orderAdd:
     operation: listListings
     query: salesOptionId
@@ -42922,6 +42998,7 @@ x-quantity-unit-contract:
   beforeReady:
     OrderItem: 새 두 칸을 보내지 않는다. null이나 1로 채우지 않는다
     BatchLine: optionQuantity를 보내지 않는다
+    ImportRow: 새 세 칸을 보내지 않는다. 엑셀을 가져오는 서버와 화면은 아직 없다
     HomeProductDispatchRow: 지금처럼 po_lines.quantity의 합이다. 배수가 2 이상인 주문을 만드는 요청이 모두 닫혀 있어 내 판매 옵션 수량과 같다
     keepClosed: [connectMappingLine, confirmMappingLine, 주문을 등록하는 서버]
   enableOrder:
@@ -43454,7 +43531,7 @@ x-home-v2-contract:
   - {kind: supplier_no_response, order: 13, label: 공급처 응답 없음}
   deadlineLabels: {shipping: 발송 마감, dispatch_schedule: 발주 시각, exchange_claim: 교환 처리 기한}
   rowsWithoutBadge: {pending_dispatch: kind=dispatch, dispatch_after_due: kind=supplier, dispatch_time_missing: kind=supplier}
-  waitingOrders: {decision: R376, excludes: [open_cancel, return_original, exchange_original, ship_check_unanswered], includes: [exchange_replacement], zeroKeepsRow: true}
+  waitingOrders: {decision: R376, excludes: [open_cancel, return_original, exchange_original, ship_check_unanswered, own_product_picked], includes: [exchange_replacement], zeroKeepsRow: true}
   excludedOrders:
     decision: [R381, R391]
     source: {pr: 284, commit: 690c3ef, sections: [SERVICE_SPEC "빠진 주문에 세는 것", SCN-EXC-11, TRN-PO-35, COPY "빠진 까닭"]}
@@ -43467,6 +43544,7 @@ x-home-v2-contract:
     - {reason: ship_check, order: 4, ended: false, label: 이미 보냈는지 확인해야 해서 보내지 않음}
     - {reason: recipient_unavailable, order: 5, ended: false, label: 받는 사람 정보를 가져오지 못해 보내지 않음}
     - {reason: mapping_required, order: 6, ended: false, label: 상품 연결이 안 되어 보내지 않음}
+    - {reason: quantity_unknown, order: 6, ended: false, label: 수량을 확인하지 못해 보내지 않음}
     - {reason: missing_supplier, order: 7, ended: false, label: 공급처가 정해지지 않아 보내지 않음}
     - {reason: supply_connection_removed, order: 8, ended: false, label: 거래처 상품 연결이 끊겨 보내지 않음}
     - {reason: supply_product_changed, order: 9, ended: false, label: 거래처 상품이 바뀌어 보내지 않음}
