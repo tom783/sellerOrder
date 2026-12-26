@@ -24107,7 +24107,7 @@ paths:
       x-error-codes:
         '409': [INVALID_TRANSITION]
       summary: 공급처에 직접 전할 취소·반품 안내 조회
-      description: 서버가 판매자전달대기의 출고 중지 문구는 상점명·주문번호·상품·수량, 판매자회수안내대기의 회수 문구는 상점명·주문번호·상품·수량·사유·회수 송장으로 만든다. 판매자확인필요는 전하지 않은 채 기한이 지나 들어온 때(TRN-CAN-27)에만 판매자전달대기와 같은 출고 중지 문구로 답하고, 전한 뒤 기한이 지난 때(TRN-CAN-06), 기한이 지난 뒤 전달함을 누른 때(TRN-CAN-47), 직접 출고(TRN-CAN-28)는 409 INVALID_TRANSITION이다. 어느 쪽인지는 그 클레임이 판매자확인필요로 들어온 마지막 상태 전이 사건으로 가린다(T277-168). 사유는 허용된 정형 사유만 사용하며 고객이 쓴 자유 글 사유 원문을 넣지 않는다. 고객철회됨이나 취소거부됨으로 끝난 취소는 그 취소로 생긴 다시 보내 달라고 알리기(shipment_resume_notice)가 열려 있을 때만 다시 보내 달라는 문구를 상점명·주문번호·상품·수량으로 만든다(T277-168). 그 할 일이 닫혔으면 409 INVALID_TRANSITION이다. 돌려보내기에는 전할 문구가 없어 409다. 수취인 이름·연락처·주소를 넣지 않는다. 공급처 연락처는 저장할 자리(supplier_contacts)가 있지만 암호화와 읽는 worker(T277-63)가 아직 없어 null과 이유를 반환한다. 위에 적은 때가 모두 아니면 409 INVALID_TRANSITION이다. 읽기만 하며 클레임 상태를 바꾸거나 전달 여부를 기록하거나 공유 시도를 만들지 않는다.
+      description: 서버가 판매자전달대기의 출고 중지 문구는 상점명·주문번호·상품·판매 옵션·수량·공급처 품목명, 판매자회수안내대기의 회수 문구는 상점명·주문번호·상품·판매 옵션·수량·공급처 품목명·사유·회수 송장으로 만든다. 세 문구의 이름과 문장은 함께 이 규칙을 따른다(R457~R460, 글의 원본은 COPY). ① 사업자명을 아직 넣지 않았으면 첫 문장 "{상점명}입니다."만 빼고 문구를 준다. ② {상품}과 {판매 옵션}은 판매자가 정한 지금 이름이고, 상품이 연결되지 않은 주문이면 판매처의 상품명만 쓰고 판매 옵션과 품목명은 적지 않는다. {n}개는 내 판매 옵션 수량(판매처 주문 수량 × 상품 연결의 수량 배수), 연결되지 않은 주문이면 판매처 주문 수량이다(R466). 배수는 그 주문이 따르는 연결의 것이라 발주 뒤에 바뀐 배수를 쓰지 않는다. 적어 둔 공급처 품목명이 있고 앞의 이름과 다르면 "주문 {주문번호}"가 든 첫 문장 바로 뒤에 "품목명은 {공급처 품목명}입니다."를 붙이고, 적어 두지 않았거나 같으면 붙이지 않는다. 품목명은 상품에 지금 정해진 공급처가 아니라 그 발주를 받은 공급처의 것이다. ③ 판매처 조회로 취소가 끝난 것이 확인됐을 때만 "{n}개에 취소 요청이 왔습니다" 대신 "{n}개는 취소됐습니다"로 쓴다. ④ 다시 보내 달라는 문구에도 {판매 옵션}을 적는다. ⑤ 판매 옵션이 상품명과 같은 말이면 적지 않는다. 판매자확인필요는 전하지 않은 채 기한이 지나 들어온 때(TRN-CAN-27)에만 판매자전달대기와 같은 출고 중지 문구로 답하고, 전한 뒤 기한이 지난 때(TRN-CAN-06), 기한이 지난 뒤 전달함을 누른 때(TRN-CAN-47), 직접 출고(TRN-CAN-28)는 409 INVALID_TRANSITION이다. 어느 쪽인지는 그 클레임이 판매자확인필요로 들어온 마지막 상태 전이 사건으로 가린다(T277-168). 사유는 허용된 정형 사유만 사용하며 고객이 쓴 자유 글 사유 원문을 넣지 않는다. 고객철회됨이나 취소거부됨으로 끝난 취소는 그 취소로 생긴 다시 보내 달라고 알리기(shipment_resume_notice)가 열려 있을 때만 다시 보내 달라는 문구를 상점명·주문번호·상품·판매 옵션·수량·공급처 품목명으로 만든다(T277-168). 그 할 일이 닫혔으면 409 INVALID_TRANSITION이다. 돌려보내기에는 전할 문구가 없어 409다. 수취인 이름·연락처·주소를 넣지 않는다. 공급처 연락처는 저장할 자리(supplier_contacts)가 있지만 암호화와 읽는 worker(T277-63)가 아직 없어 null과 이유를 반환한다. 위에 적은 때가 모두 아니면 409 INVALID_TRANSITION이다. 읽기만 하며 클레임 상태를 바꾸거나 전달 여부를 기록하거나 공유 시도를 만들지 않는다.
       tags: [owner]
       security: [{SellerSession: []}]
       x-fr-ids: [FR-005, FR-012]
@@ -24187,7 +24187,7 @@ paths:
       x-screen-ids: [SCR-01, SCR-08]
       x-actor: owner
       x-state-changing: true
-      x-contract-availability: 확인 기한의 저장(T277-266)과 서버 구현, 권한·경합 검증 전 비개방인 API 초안
+      x-contract-availability: 서버는 T277-287이 구현했다. 확인 기한의 저장(T277-266), 이 할 일을 여는 서버와 읽는 홈 서버(T277-228)가 아직 없어 비개방이다
       x-privacy: 받는 사람 정보를 읽거나 돌려주지 않는다. 가린 주문에서도 같다. 응답은 no-store다.
       x-guard: 이 취소로 생긴 열린 다시 보내 달라고 알리기만. 판매자가 멈춘 상태를 푸는 요청은 이것뿐이며 beginException과 revalidateException으로는 닫히지 않는다.
       x-state-transitions:
@@ -24245,7 +24245,7 @@ paths:
       x-screen-ids: [SCR-01, SCR-08]
       x-actor: owner
       x-state-changing: true
-      x-contract-availability: 서버 구현과 권한·경합 검증 전 비개방인 API 초안
+      x-contract-availability: 서버는 T277-287이 구현했다. 이 할 일을 여는 서버와 읽는 홈 서버(T277-228)가 아직 없어 비개방이다
       x-privacy: 받는 사람 정보를 읽거나 돌려주지 않는다. 가린 주문에서도 같다. 응답은 no-store다.
       x-guard: 이 클레임으로 생긴 열린 돌려보내기만. 같은 주문에 반품이나 교환이 다시 들어오면 저절로 닫힌다. beginException과 revalidateException으로는 닫히지 않는다.
       x-state-transitions:
@@ -28821,9 +28821,9 @@ components:
       description: 할 일을 닫지 못한 사유 하나(T277-168). FOLLOWUP_ALREADY_COMPLETED는 이미 누른 할 일, FOLLOWUP_AUTO_CLOSED는 누르기 전에 저절로 닫힌 할 일(취소나 반품·교환이 다시 왔거나, 송장이 들어왔거나, 판매처에서 이미 발송됐거나, 공급처가 품절로 답함), STATE_NOT_ELIGIBLE은 그 클레임으로 이 할 일이 열린 적이 없는 것이다. 화면은 홈을 다시 읽어 지금 할 일을 보이고, 사유의 글(x-claim-followup-contract의 writes.reasonLines, R418)을 다시 읽은 뒤에도 보인다. 글은 code로 고르고 message를 그대로 보이지 않는다. message에 받는 사람 정보를 넣지 않는다.
     ClaimManualMessage:
       x-content-contract:
-        cancellationFields: [store_name, order_number, product, quantity]
-        returnFields: [store_name, order_number, product, quantity, standardized_reason, collection_tracking]
-        resumeFields: [store_name, order_number, product, quantity]
+        cancellationFields: [store_name, order_number, product, sale_option, supplier_item_name, quantity]
+        returnFields: [store_name, order_number, product, sale_option, supplier_item_name, quantity, standardized_reason, collection_tracking]
+        resumeFields: [store_name, order_number, product, sale_option, supplier_item_name, quantity]
         allowedStates: [판매자전달대기, 판매자회수안내대기]
         resumeWhen: {openTask: shipment_resume_notice, claimStates: [고객철회됨, 취소거부됨]}
         overdueWhen: {claimState: 판매자확인필요, enteredBy: TRN-CAN-27, fields: cancellationFields}
@@ -43059,7 +43059,7 @@ x-claim-followup-contract:
     - {when: 판매처에서 이미 발송되어 주문이 끝남(TRN-ORD-53·54), supplierStillStopped: false, basis: R418}
     - {when: 그 공급처가 품절로 답함(TRN-ORD-16·17), supplierStillStopped: true, basis: R418, remains: 품절 할 일만}
     deadline: {kind: [shipping, exchange_claim], urgentAt: 판매처 발송 기한 당일 15시(기한이 이르면 BR-014대로 더 일찍). 교환 재발송이면 교환 처리 기한 4시간 전, unknown: null이고 급하지 않음}
-    message: {operation: getClaimManualMessage, template: '{상점명}입니다. 출고 중지를 부탁드린 주문 {주문번호} {상품} {n}개는 취소가 없어졌습니다. 다시 보내 주세요', supplierName: HomeTaskDetail.supplier.name}
+    message: {operation: getClaimManualMessage, template: '{상점명}입니다. 출고 중지를 부탁드린 주문 {주문번호} {상품} {판매 옵션} {n}개는 취소가 없어졌습니다. 다시 보내 주세요', supplierName: HomeTaskDetail.supplier.name}
     confirmationDeadline: {startsAt: ClaimFollowupResult.completedAt, whileOpen: 세지 않음, storage: T277-266}
   - kind: send_back_to_customer
     label: 회수한 물건을 고객에게 돌려보내기

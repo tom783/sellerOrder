@@ -9,6 +9,7 @@
     "test/home-snapshot-batches.integration.test.ts",
     "test/home-v2-values.integration.test.ts",
     "test/local-web.integration.test.ts",
+    "test/manual-delivery.integration.test.ts",
     "test/next-tls.integration.test.ts",
     "test/product-detail.integration.test.ts",
     "test/read-snapshot.integration.test.ts",
