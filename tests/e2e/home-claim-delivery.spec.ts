@@ -478,6 +478,11 @@ for (const width of [1440, 390]) test(`유효한 주소의 첫 상세는 유지�
   const quantity = { ...connectionRequired, relation: "product", products: cancelUndelivered.products,
     detail: { ...connectionRequired.detail, connectionIssue: "quantity_unknown" } } satisfies HomeComponents["schemas"]["HomeTask"];
   live.tasks = [cancelUndelivered, quantity];
+  const claimRead = gate();
+  await page.route("**/v1/claims/claim-1", async route => {
+    await claimRead.promise;
+    await route.fallback();
+  });
   let requests = 0;
   await page.route("**/v1/claims/claim-1/manual-delivered", route => {
     requests++;
@@ -490,7 +495,13 @@ for (const width of [1440, 390]) test(`유효한 주소의 첫 상세는 유지�
   await expect(quantityFold).toHaveAttribute("aria-expanded", "true");
   await expect(claimFold).toHaveAttribute("aria-expanded", "false");
   await expect(detail).toContainText("연결한 수량을 확인하지 못했어요");
-  await claimFold.click();
+  try {
+    await claimFold.click();
+    await expect(save(page)).toBeDisabled();
+  } finally {
+    claimRead.release();
+  }
+  await expect(save(page)).toBeEnabled();
   await save(page).focus();
   await page.keyboard.press("Enter");
   await expect(detail.getByText(forbidden, { exact: true })).toHaveCount(1);
