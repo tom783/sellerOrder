@@ -60,7 +60,9 @@ const observation = (coverage: S["HomeCoverage"], value: number, asOf: string | 
 export class HomeReadModel {
   readonly input: HomeReadInput;
   readonly tasks: readonly S["HomeTask"][];
-  readonly dispatches: readonly { row: S["HomeDispatchRow"]; productIds: readonly string[]; orders: readonly { id: string; productId: string | null }[]; sentToday: boolean }[];
+  readonly dispatches: readonly { row: S["HomeDispatchRow"]; productIds: readonly string[]; orders: readonly { id: string; productId: string | null }[]; sentToday: boolean;
+    /** 상품을 모르거나 이름이 없는 주문이 든 발주서는 읽지 못한 것이다. 하나라도 있으면 전체 수는 모름이다. */
+    unread: boolean }[];
   readonly productAttributionIncomplete: boolean;
   /** Same check without batches that were only sent today: they are not in the pending product list. */
   readonly pendingAttributionIncomplete: boolean;
@@ -120,18 +122,25 @@ export class HomeReadModel {
       const preview = (group === "overdue" || group === "today") && products.length && products.every(product => product.name.length > 0) && included.every(order => order.productId !== null)
         ? { products: shown, remainingProductCount: remaining.length, remainingOrderCount: remaining.reduce((sum, product) => sum + product.orderCount, 0) } : null;
       const diff = Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${scheduled}T00:00:00Z`)) / 86400000);
-      if ((group === "overdue" || group === "today") && preview === null) dispatchIncomplete = true;
-      if (["overdue", "today", "automatic"].includes(group) && (included.some(order => order.productId === null) || products.some(product => !product.name))) dispatchIncomplete = true;
+      const unread = (group === "overdue" || group === "today") && preview === null
+        || ["overdue", "today", "automatic"].includes(group) && (included.some(order => order.productId === null) || products.some(product => !product.name));
+      if (unread) dispatchIncomplete = true;
       const row: S["HomeDispatchRow"] = { id: batch.id, supplierId: batch.supplierId, supplierName: batch.supplierName,
         scheduledAt: batch.scheduledAt, deliveredAt: batch.deliveredAt, mode, route: knownRoute ? route : "unknown", fileReceived: null,
         daysOverdue: diff < 0 ? null : diff, group, includedOrderCount: included.length, productPreview: preview,
         ...(fact.dispatchAttention ? { dispatchAttention: fact.dispatchAttention } : {}) };
-      return [{ row, productIds: [...new Set(included.flatMap(order => order.productId ? [order.productId] : []))], orders: included.map(order => ({ id: order.id, productId: order.productId })), sentToday }];
+      return [{ row, productIds: [...new Set(included.flatMap(order => order.productId ? [order.productId] : []))], orders: included.map(order => ({ id: order.id, productId: order.productId })), sentToday, unread }];
     }).sort((a, b) => Date.parse(a.row.scheduledAt) - Date.parse(b.row.scheduledAt) || unicodeScalarCompare(a.row.id, b.row.id));
     this.productAttributionIncomplete = productAttributionIncomplete;
     this.pendingAttributionIncomplete = pendingAttributionIncomplete;
     if (dispatchIncomplete && this.input.dispatchCoverage === "complete") this.input.dispatchCoverage = "partial";
   }
+  /** 보낼 발주를 모두 읽어 수를 낼 수 있는지. */
+  get dispatchKnown(): boolean { return this.input.dispatchCoverage === "complete" && !this.input.dispatchStale && this.input.dispatchAsOf !== null; }
+  /** 읽은 발주를 보여도 되는지. 원천은 읽었고 상품을 모르는 발주서만 남았으면 수는 모름이어도 읽은 것은 보인다(R389). 상품 목록과 발주 요약이 함께 쓴다. */
+  get dispatchReadable(): boolean { return this.dispatchKnown || this.dispatchSourceKnown && this.pendingAttributionIncomplete; }
+  /** 발주 요약의 줄. 읽지 못한 발주서는 줄이 없다. */
+  get readDispatches(): HomeReadModel["dispatches"] { return this.dispatchReadable ? this.dispatches.filter(dispatch => !dispatch.unread) : []; }
   taskRows(filter: "urgent" | "remaining_todos", scope: "all" | "unrelated" = "all", category: S["HomeTaskCategory"] | null = null) {
     return this.tasks.filter(row => row.urgent === (filter === "urgent") && (scope !== "unrelated" || row.relation === "unrelated") && (category === null || row.category === category));
   }
@@ -149,7 +158,7 @@ export class HomeReadModel {
     });
     const pending = this.dispatches.filter(fact => fact.row.group === "overdue" || fact.row.group === "today");
     const automatic = this.dispatches.filter(fact => fact.row.group === "automatic");
-    const known = input.dispatchCoverage === "complete" && !input.dispatchStale && input.dispatchAsOf !== null;
+    const known = this.dispatchKnown;
     const value = (n: number) => known ? n : null;
     const pendingDispatch: S["HomePendingDispatchSummary"] = { date: kstDate(input.asOf), state: known ? "known" : "uncollected", asOf: known ? input.dispatchAsOf : null,
       pendingBatchCount: value(pending.length), pendingOrderCount: value(pending.reduce((sum, fact) => sum + fact.row.includedOrderCount, 0)),

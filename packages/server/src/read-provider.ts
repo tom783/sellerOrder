@@ -83,9 +83,9 @@ export class ReadProvider {
     if (query.homeFilter === "today_dispatch") {
       const { model } = await this.homePages.model(context, facts, selection);
       const rank = { overdue: 0, today: 1, automatic: 2 } as const;
-      pendingKnown = model.summary().pendingDispatch.state === "known";
+      pendingKnown = model.dispatchKnown;
       pendingAttributionIncomplete = model.pendingAttributionIncomplete;
-      if (pendingKnown || (model.dispatchSourceKnown && pendingAttributionIncomplete)) for (const dispatch of model.dispatches) {
+      if (model.dispatchReadable) for (const dispatch of model.dispatches) {
         const group = dispatch.row.group;
         if (group !== "overdue" && group !== "today" && group !== "automatic") continue;
         for (const order of dispatch.orders) {

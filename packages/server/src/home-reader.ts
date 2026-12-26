@@ -268,9 +268,9 @@ export class HomeReader {
     // 발주 요약 전체의 값이라 어느 쪽에서나 같다. 다음 발주는 스냅샷의 시각으로 계산한다.
     const excludedOrders = await readExcludedOrders(context, selection.root, tasks.map(({ row }) => row), new Map(products.map(product => [product.product_id, product])));
     const nextDispatch = await earliestNextDispatch(context, selection.root.as_of);
-    const all = model.summary().pendingDispatch.state === "known" ? model.dispatches : [], page = all.slice(selection.after, selection.after + query.limit + 1), visible = page.slice(0, query.limit), hasMore = page.length > query.limit;
+    const all = model.readDispatches, page = all.slice(selection.after, selection.after + query.limit + 1), visible = page.slice(0, query.limit), hasMore = page.length > query.limit;
     return { snapshot: selection.token, asOf: model.input.asOf, coverage: model.input.dispatchCoverage, pendingDispatch: model.summary().pendingDispatch, excludedOrders, nextDispatch,
-      items: model.summary().pendingDispatch.state === "known" ? visible.map(r => r.row) : [], hasMore, nextCursor: hasMore ? await this.snapshots.cursor(context, selection, query, selection.after + visible.length) : null };
+      items: visible.map(r => r.row), hasMore, nextCursor: hasMore ? await this.snapshots.cursor(context, selection, query, selection.after + visible.length) : null };
   }
   async sales(context: TenantContext, facts: SourceFacts, query: ReadQuery): Promise<S["HomeProductSalesPage"]> {
     const selection = await this.snapshots.select(context, facts, query), coverage = await this.coverage(context, selection, "sales"), products = await this.coverage(context, selection, "products");

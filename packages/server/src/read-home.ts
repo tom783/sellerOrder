@@ -538,7 +538,7 @@ export class HomeReadRepository {
       }
     }
     const judged = legacyDashboard ? {} : await excludedOrders(context, facts, { dayFrom, dayTo, items, activeRunByItem, latestRunByItem, claims, batches, linesByBatch, tasks: [...tasks.values()], mappingsByListing,
-      supplierMissing: async options => new Set([...await this.missingFields(context, options)].flatMap(([id, rows]) => rows.some(row => row.supplier_missing) ? [id] : [])) });
+      supplierMissing: options => this.supplierMissing(context, options) });
     return { ...judged, legacy, retryDeliverySetsDiffer, incompleteDispatchBatches, tasks: [...tasks.values()].sort((a, b) => Number(b.urgent) - Number(a.urgent) || (a.dueAt?.getTime() ?? Infinity) - (b.dueAt?.getTime() ?? Infinity)
       || scalarCompare(digest([a.action, a.kind, a.target, a.operation, a.listings]).toString("hex"), digest([b.action, b.kind, b.target, b.operation, b.listings]).toString("hex"))), gaps, dispatches, items: included, deadlineItems };
   }
@@ -551,6 +551,13 @@ export class HomeReadRepository {
     // 어디서 셌는지(excluded, schedule_counted_elsewhere)는 "발주 준비 안 됨"을 셀 때만 쓴다. 여기서는 빠진 칸만 읽는다.
     const rows = ids.length ? (await documented<Missing>(preparationSql, { seller: context.sellerId, on_sale_options: ids, waiting_items: [] }).execute(context.tx)).rows : [];
     return new Map(rows.map(row => [row.option_id, [row]]));
+  }
+
+  /** 공급처가 빠진 옵션. 빠진 칸을 정하는 식 하나를 쓰되 이 칸만 읽어, 쓰지 않는 칸은 계산하지 않게 한다. */
+  private async supplierMissing(context: TenantContext, optionIds: string[]): Promise<Set<string>> {
+    if (!optionIds.length) return new Set();
+    const preparation = documented(preparationSql, { seller: context.sellerId, on_sale_options: optionIds, waiting_items: [] });
+    return new Set((await sql<{ option_id: string }>`select n.option_id from (${preparation}) n where n.supplier_missing`.execute(context.tx)).rows.map(row => row.option_id));
   }
 
   /** 옵션의 켜진 발주 시각인지 답하는 함수. 공급처가 null이면 옵션의 지금 공급처를 본다. */

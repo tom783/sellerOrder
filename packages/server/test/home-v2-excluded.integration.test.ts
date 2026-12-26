@@ -238,6 +238,7 @@ describe("모름", () => {
     ["모르는 까닭의 제외", "exclusion_reason", async (v, farm) => { const order = await v.order((await v.product("상품", withSupplier(farm))).option, "발주대기"); await exclude(v, await v.batch(farm, [order], onDay(0)), order, "새 까닭"); }],
     ["칸을 모르는 빈칸", "template_columns", async (v, farm) => { const order = await v.order((await v.product("상품", withSupplier(farm))).option, "발주대기"); await v.exception("order_item", order.item, "발주", null, false, { kind: "template_required_missing", supplier_id: farm }); }],
     ["확인한 때가 무한대인 재조회 실패", "recheck_time", async (v, farm) => { const order = await v.order((await v.product("상품", withSupplier(farm))).option, "발주대기"); await exclude(v, await v.batch(farm, [order], onDay(0)), order, "재조회 실패"); await pg.setup.query("UPDATE po_exclusions SET checked_at='infinity' WHERE order_item_id=$1", [order.item]); }],
+    ["확인한 날이 내일인 취소", "cancel_date", async (v, farm) => v.order((await v.product("상품", withSupplier(farm))).option, "이행중단", { item: { cancel_confirmed_at: kstAt(1, 9) }, run: { ended_at: new Date() } })],
     ["무한대인 취소 확인", "cancel_date", async (v, farm) => { const order = await v.order((await v.product("상품", withSupplier(farm))).option, "이행중단", { run: { ended_at: new Date() } }); await pg.setup.query("UPDATE order_items SET cancel_confirmed_at='infinity' WHERE id=$1", [order.item]); }],
   ])("까닭을 정하지 못한 주문이 하나라도 있으면 전체가 모름이고 수를 적지 않는다: %s", async (label, gap, build) => {
     const warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -248,21 +249,6 @@ describe("모름", () => {
       // 로그에는 까닭의 이름과 수만 남는다. 스냅샷 하나에 한 번이다.
       expect(warnings.mock.calls.filter(([line]) => String(line).includes("home_excluded"))).toEqual([[JSON.stringify({ event: "home_excluded_orders_unknown", counts: { [gap]: 1 } })]]);
     } finally { warnings.mockRestore(); }
-  });
-  it("SCN-EXC-11: 공급처 넷 가운데 셋의 발주만 읽었으면 보낼 발주는 확인 못 함이고, 빠진 주문은 그래도 수와 까닭을 준다", async () => {
-    const seen = await read("셋만 읽음", async v => {
-      for (const name of ["하나", "둘", "셋", "넷"]) {
-        const supplier = await v.supplier(name), order = await v.order((await v.product(`${name} 상품`, withSupplier(supplier))).option, "발주대기");
-        await v.batch(supplier, [order], onDay(0));
-        // 넷째 발주의 주문은 어느 상품인지 읽을 수 없다.
-        if (name === "넷") await pg.setup.query("UPDATE order_items SET sale_option_id=NULL WHERE id=$1", [order.item]);
-      }
-      await v.order(null, "매칭필요", { item: { listing_id: await v.listing("연결 안 된 상품", "발견됨") } });
-    });
-    expect(seen.summary).toMatchObject({ dispatchCoverage: "partial", pendingDispatch: { state: "uncollected", pendingBatchCount: null } });
-    expect(seen.page).toMatchObject({ coverage: "partial", pendingDispatch: { state: "uncollected" } });
-    // 넷째 주문은 상품을 모를 뿐 오늘 발주서에 실려 있어 빠진 주문이 아니다(SERVICE_SPEC "일부만 읽었고 발주는 읽었을 때").
-    expect(seen.excluded).toMatchObject({ state: "known", orderCount: 1 }); expect(seen.reasons).toEqual({ "연결 안 된 상품": "mapping_required" });
   });
   it("판정하지 않은 스냅샷은 0건이 아니라 모름이다", async () => {
     const o = await pg.owner("판정하지 않음");
@@ -361,5 +347,54 @@ describe("다음 발주", () => {
     const farm = (await pg.setup.query("SELECT id FROM suppliers WHERE seller_id=$1 AND name='과수원'", [seen.o.sellerId])).rows[0].id;
     await seen.v.build(async () => { await seen.v.batch(farm, [], new Date(own.at!), "전달됨", sent()); }); const moved = await again(seen.o);
     expect(Date.parse(detail("빈칸", moved as never)!.at!) - Date.parse(own.at!)).toBe(24 * 3_600_000);
+  });
+});
+
+describe("보낼 발주를 일부만 읽음(R389)", () => {
+  const names = ["하나", "둘", "셋", "넷"];
+  /** 공급처마다 오늘 발주서 하나. 넷째 발주서에 든 주문은 어느 상품인지 읽을 수 없다. */
+  const four = (label: string, unread: readonly string[], more = async (_: Values) => {}) => read(label, async v => {
+    for (const name of names) {
+      const supplier = await v.supplier(name), order = await v.order((await v.product(`${name} 상품`, withSupplier(supplier))).option, "발주대기");
+      await v.batch(supplier, [order], onDay(0));
+      if (unread.includes(name)) await pg.setup.query("UPDATE order_items SET sale_option_id=NULL WHERE id=$1", [order.item]);
+    }
+    await more(v);
+  });
+  const products = (o: Owner, snapshot: string) => get<S["ProductPage"]>("ProductPage", `/products?homeFilter=today_dispatch&homeSnapshot=${snapshot}`, o.token);
+  const nothingCounted = { state: "uncollected", asOf: null, pendingBatchCount: null, pendingOrderCount: null, overdueBatchCount: null, automaticBatchCount: null, automaticOrderCount: null, sentTodayOrderCount: null, sendButtonBatchCount: null, unknownRouteBatchCount: null };
+  it("SCN-EXC-11: 넷 가운데 셋만 읽었으면 목록과 발주 요약에 같은 셋이 보이고 수는 모름이며, 빠진 주문은 그래도 수와 까닭을 준다", async () => {
+    const seen = await four("셋만 읽음", ["넷"], async v => { await v.order(null, "매칭필요", { item: { listing_id: await v.listing("연결 안 된 상품", "발견됨") } }); });
+    expect(seen.summary).toMatchObject({ dispatchCoverage: "partial", pendingDispatch: nothingCounted });
+    expect(seen.page).toMatchObject({ coverage: "partial", pendingDispatch: nothingCounted, hasMore: false, nextCursor: null });
+    expect(seen.page.items.map(item => item.supplierName)).toEqual(["하나", "둘", "셋"]);
+    const list = await products(seen.o, seen.summary.snapshot);
+    expect(list.items.map(item => item.name).sort()).toEqual(["둘 상품", "셋 상품", "하나 상품"]);
+    expect(list.homeSelection).toMatchObject({ coverage: "partial", total: { state: "uncollected", value: null } });
+    // 넷째 주문은 상품을 모를 뿐 오늘 발주서에 실려 있어 빠진 주문이 아니다.
+    expect(seen.excluded).toMatchObject({ state: "known", orderCount: 1 }); expect(seen.reasons).toEqual({ "연결 안 된 상품": "mapping_required" });
+  });
+  it("하나도 읽지 못했으면 줄이 없고 수는 모름이다", async () => {
+    const seen = await four("모두 못 읽음", names);
+    expect(seen.page).toMatchObject({ coverage: "partial", pendingDispatch: nothingCounted, items: [], hasMore: false });
+    expect((await products(seen.o, seen.summary.snapshot)).items).toEqual([]);
+  });
+  it("원천을 읽지 못했으면 읽은 줄이 있어도 비운다", async () => {
+    const seen = await four("원천을 못 읽음", ["넷"]);
+    for (const change of ["state='partial',stale=true", "state='uncollected',observed_as_of=NULL,stale=true"]) {
+      const root = (await pg.setup.query("SELECT snapshot_id FROM read_snapshot_tokens WHERE id=$1", [seen.summary.snapshot])).rows[0].snapshot_id;
+      await pg.setup.query("BEGIN; SET LOCAL session_replication_role=replica"); await pg.setup.query(`UPDATE read_snapshot_coverage SET ${change} WHERE snapshot_id=$1 AND dataset='dispatches' AND checkpoint_id IS NULL`, [root]); await pg.setup.query("COMMIT");
+      expect(await get<Page>("HomeDispatchPage", `/home/dispatches?homeSnapshot=${seen.summary.snapshot}`, seen.o.token), change).toMatchObject({ pendingDispatch: nothingCounted, items: [], hasMore: false });
+      expect((await products(seen.o, seen.summary.snapshot)).items, change).toEqual([]);
+    }
+  });
+  it("쪽을 넘겨도 읽은 줄이 빠지거나 겹치지 않고 어느 쪽에서나 부분 확인이다", async () => {
+    const seen = await four("두 쪽에 걸침", ["둘"]), ids: string[] = []; let cursor: string | null = null, pages = 0;
+    do {
+      const page: Page = await get("HomeDispatchPage", `/home/dispatches?homeSnapshot=${seen.summary.snapshot}&limit=1${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, seen.o.token);
+      expect(page).toMatchObject({ coverage: "partial", pendingDispatch: nothingCounted, excludedOrders: seen.excluded, nextDispatch: seen.page.nextDispatch }); expect(page.items).toHaveLength(1);
+      ids.push(...page.items.map(item => item.supplierName)); cursor = page.nextCursor; pages++;
+    } while (cursor);
+    expect([pages, ids]).toEqual([3, ["하나", "셋", "넷"]]);
   });
 });
