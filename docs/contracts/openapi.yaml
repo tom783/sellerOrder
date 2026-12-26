@@ -23880,7 +23880,7 @@ paths:
       x-screen-ids: [SCR-01, SCR-08]
       x-actor: owner
       x-state-changing: true
-      x-contract-availability: 확인 기한의 저장(T277-266)과 서버 구현, 권한·경합 검증 전 비개방인 API 초안
+      x-contract-availability: 서버는 T277-287이 구현했다. 확인 기한의 저장(T277-266), 이 할 일을 여는 서버와 읽는 홈 서버(T277-228)가 아직 없어 비개방이다
       x-privacy: 받는 사람 정보를 읽거나 돌려주지 않는다. 가린 주문에서도 같다. 응답은 no-store다.
       x-guard: 이 취소로 생긴 열린 다시 보내 달라고 알리기만. 판매자가 멈춘 상태를 푸는 요청은 이것뿐이며 beginException과 revalidateException으로는 닫히지 않는다.
       x-state-transitions:
@@ -23938,7 +23938,7 @@ paths:
       x-screen-ids: [SCR-01, SCR-08]
       x-actor: owner
       x-state-changing: true
-      x-contract-availability: 서버 구현과 권한·경합 검증 전 비개방인 API 초안
+      x-contract-availability: 서버는 T277-287이 구현했다. 이 할 일을 여는 서버와 읽는 홈 서버(T277-228)가 아직 없어 비개방이다
       x-privacy: 받는 사람 정보를 읽거나 돌려주지 않는다. 가린 주문에서도 같다. 응답은 no-store다.
       x-guard: 이 클레임으로 생긴 열린 돌려보내기만. 같은 주문에 반품이나 교환이 다시 들어오면 저절로 닫힌다. beginException과 revalidateException으로는 닫히지 않는다.
       x-state-transitions:
