@@ -58,7 +58,7 @@ async function duties(c: pg.Client, seen: Look): Promise<Row[]> {
   const rows: Row[] = [], lack = new Set(seen.cells.filter(r => !r.excluded && (r[SKU] || r[SUPPLIER] || r[NAME] || r[TIME] && !r.schedule_counted_elsewhere)).map(r => r.product_id as string));
   for (const product of lack) rows.push({ action_key: "order_preparation", target_kind: "product", target_id: product, product_ids: [product], derived_on_read: true });
   for (const e of (await c.query("SELECT e.id,e.cause_id s,array_agg(DISTINCT i.product_id) p FROM exceptions e CROSS JOIN LATERAL so_missing_dispatch_items(e.cause_id,clock_timestamp()) i WHERE e.kind='dispatch_time_missing' AND e.state NOT IN ('해결됨','자동해소됨') GROUP BY 1,2")).rows) rows.push({ action_key: "dispatch_time_missing", target_kind: "supplier", target_id: e.s, product_ids: e.p, exception_ids: [e.id] });
-  for (const r of seen.cells) if (r.excluded) rows.push({ action_key: "mapping_missing_fields", target_kind: "sale_option", target_id: r.option_id, product_ids: [r.product_id], listing_ids: (await c.query("SELECT listing_id FROM mapping_rules WHERE sale_option_id=$1 AND retired_at IS NULL", [r.option_id])).rows.map(x => x.listing_id) });
+  for (const r of seen.cells) if (r.excluded) rows.push({ action_key: "mapping_missing_fields", target_kind: "sale_option", target_id: r.option_id, product_ids: [r.product_id], listing_ids: (await c.query("SELECT r.listing_id FROM mapping_rules r JOIN sales_listings l ON l.id=r.listing_id WHERE r.sale_option_id=$1 AND r.retired_at IS NULL AND l.mapping_state='연결됨'", [r.option_id])).rows.map(x => x.listing_id) });
   return rows;
 }
 /** 홈 스냅샷 하나를 저장한다. transaction은 부르는 쪽이 연다. */

@@ -22,7 +22,7 @@ it("종료 이행, 여러 대상, 은퇴 옵션과 미룸 순위를 실제 판�
     await pg.setup.query("INSERT INTO orders(id,seller_id,sales_source_id,external_order_id,origin,ordered_at) VALUES($1,$2,$3,'회귀','manual',now())", [order, owner.sellerId, data.sourceId]);
     for (const [index, id] of items.entries()) {
       const option = data.optionIds[index === 2 ? 2 : index === 1 ? 1 : 0]!;
-      await pg.setup.query("INSERT INTO order_items(id,seller_id,order_id,sales_source_id,external_order_item_id,sale_option_id,quantity,name_snapshot,option_snapshot,external_status_raw,external_order_type,external_observed_at) VALUES($1::uuid,$2,$3,$4,$1::text,$5,1,'합성','옵션','합성','SALE',now())", [id, owner.sellerId, order, data.sourceId, option]);
+      await pg.setup.query("INSERT INTO order_items(id,seller_id,order_id,sales_source_id,external_order_item_id,sale_option_id,quantity,quantity_unit,name_snapshot,option_snapshot,external_status_raw,external_order_type,external_observed_at) VALUES($1::uuid,$2,$3,$4,$1::text,$5,1,'listing','합성','옵션','합성','SALE',now())", [id, owner.sellerId, order, data.sourceId, option]);
     }
     await pg.setup.query("UPDATE sale_options SET retired_at=now() WHERE id=$1", [data.optionIds[2]]);
     await pg.setup.query("INSERT INTO fulfillment_runs(id,seller_id,order_item_id,kind,option_snapshot,components_snapshot,state,ended_at) VALUES($1,$2,$3,'primary','{}','[]','공급사불가',now()-interval '1 minute')", [ended, owner.sellerId, items[0]]);

@@ -4,8 +4,8 @@ name: 할 일 상세
 kind: 블록
 status: 후보
 figma: https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1051-50157
-tokens: [size.photo.detail, space.stack, size.photo.detail-mobile, space.related, color.status.urgent-fg, color.status.caution-fg, color.status.urgent-bg, color.status.caution-bg, size.icon.sm, typography.label-medium, color.text.tertiary, typography.title, color.text.primary, typography.item, typography.label, typography.item-strong, color.text.link, typography.label-strong, color.text.secondary, color.status.ok, typography.item-regular, color.action.primary-bg, color.action.primary-fg, size.control.button, size.control.button-mobile, color.action.outline-bg, color.action.outline-border, color.action.outline-fg, space.button-inner, radius.control, color.bg.selected, border.width.default, border.color.subtle, color.bg.surface, size.layout.detail, space.page, space.group-detail, size.sheet.header, size.control.touch-min, color.action.quiet-bg, color.action.quiet-fg, size.row.detail, size.row.detail-mobile, space.tight, size.row.list, space.row-inner, border.color.field, color.bg.canvas, color.action.primary-bg-hover, color.action.outline-bg-hover, color.bg.row-hover, color.action.quiet-bg-hover, border.color.field-hover, border.width.focus, color.border.focus, border.offset.focus, color.action.primary-bg-pressed, color.action.outline-bg-pressed, color.bg.row-pressed, color.action.quiet-bg-pressed, color.action.disabled-bg, color.action.disabled-fg, space.box-inner, space.group, layout.stack-below]
-states: [기본, 고르는 중, 입력 전, 입력함, 입력 오류, 누른 동안, 알림, 처리한 뒤, 할 일 여럿, 가리킴, 초점, 누름, 비활성]
+tokens: [size.photo.detail, space.stack, size.photo.detail-mobile, space.related, color.status.urgent-fg, color.status.caution-fg, color.status.urgent-bg, color.status.caution-bg, size.icon.sm, typography.label-medium, color.text.tertiary, typography.title, color.text.primary, typography.item, typography.label, typography.item-strong, color.text.link, typography.label-strong, color.text.secondary, color.status.ok, typography.item-regular, color.action.primary-bg, color.action.primary-fg, size.control.button, size.control.button-mobile, color.action.outline-bg, color.action.outline-border, color.action.outline-fg, space.button-inner, radius.control, color.bg.selected, border.width.default, border.color.subtle, color.bg.surface, size.layout.detail, space.page, space.group-detail, size.sheet.header, size.control.touch-min, color.action.quiet-bg, color.action.quiet-fg, size.row.detail, size.row.detail-mobile, space.tight, size.row.list, space.row-inner, border.color.field, color.bg.canvas, color.action.primary-bg-hover, color.action.outline-bg-hover, color.bg.row-hover, color.action.quiet-bg-hover, border.color.field-hover, border.width.focus, color.border.focus, border.offset.focus, color.action.primary-bg-pressed, color.action.outline-bg-pressed, color.bg.row-pressed, color.action.quiet-bg-pressed, color.action.disabled-bg, color.action.disabled-fg, space.box-inner, space.group, layout.stack-below, size.control.text-button]
+states: [기본, 고르는 중, 입력 전, 입력함, 입력 오류, 일부 확인 못 함, 누른 동안, 알림, 처리한 뒤, 할 일 여럿, 가리킴, 초점, 누름, 비활성]
 code: 없음
 owner: 웹디자이너
 ---
@@ -52,7 +52,10 @@ owner: 웹디자이너
 
 - 색: 먼저 확인할 일에 드는 할 일이면 `color.status.urgent-fg`, 아니면 `color.status.caution-fg`. 할 일의 종류로 정하지 않는다. 목록 줄의 배지도 같은 규칙이고 면은 `color.status.urgent-bg`나 `color.status.caution-bg`다
 - 아이콘: 글에 시각이 있으면 시계(clock-3), 없으면 그 일을 처리하는 메뉴의 아이콘이다. 주문·발주는 clipboard-list, 상품은 package, 재고 수불은 warehouse. 크기는 `size.icon.sm`, 색은 글과 같다. 이 규칙은 까닭 글에만 쓴다
+- 까닭이 두 줄이면 아이콘은 첫 줄의 까닭을 따르고 둘째 줄에는 두지 않는다. 내 재고와 거래처 재고가 함께 품절이면 package다
+- 연결로 보낸 발주가 아니라서 앱으로 알릴 수 없다는 글은 까닭 글 아래 `space.tight`에 둔다. 왼쪽은 아이콘 뒤 글자가 시작하는 자리에 맞춘다. `typography.label`, `color.text.tertiary`이고 아이콘이 없다. 까닭이 급해도 같다. 글은 COPY의 "연결됐지만 앱으로 알릴 수 없는 발주"다
 - 교환의 클레임 확인 필요에서 재발송을 말하는 글은 까닭 글의 둘째 줄이다. 아이콘을 따로 두지 않고 색은 첫 줄과 같다
+- 앞 반품의 물건이 아직 있을 수 있다는 글은 버튼 바로 위의 알리는 글이다. 버튼이 없으면 그 자리에 글만 둔다. 회수 지연에서 누른 결과를 알리는 글과 함께 있으면 이 글이 위이고 사이는 `space.related`다. 글은 COPY의 "앞 반품의 물건이 아직 있을 수 있음"이다
 - 버튼 위의 알리는 글의 아이콘은 circle-alert다. 크기는 `size.icon.sm`, 색은 글과 같다. 발주 요약의 "주문 늘어남" 알림과 같은 규칙이다
 
 ### 글자와 색
@@ -98,7 +101,7 @@ owner: 웹디자이너
 
 묻는 두 버튼의 한쪽을 칠하면 견주지 않고 칠한 쪽을 누르기 때문에 둘 다 테두리로 둔다.
 
-글자는 `typography.item-strong`, 모서리는 `radius.control`, 글자 좌우는 `space.button-inner`다. 누르면 글이 바뀌는 버튼은 가장 긴 글의 폭으로 고정한다. PC에서 "지금 확인" 버튼은 174px, "문구 복사" 버튼은 105px이다.
+글자는 `typography.item-strong`, 모서리는 `radius.control`, 글자 좌우는 `space.button-inner`다. 누르면 글이 바뀌는 버튼은 가장 긴 글의 폭으로 고정한다. 저장 버튼을 누른 동안의 폭은 아래 상태 표를 따른다. PC에서 "지금 확인" 버튼은 174px, "문구 복사" 버튼은 105px이다.
 
 ### 고르는 줄
 
@@ -139,7 +142,7 @@ owner: 웹디자이너
 | 칸에 딸린 안내(적용되는 주문 수) | 칸 아래 `space.related`. 아이콘 없음 | 같음 |
 | 보낼 문구 상자 | 면 `color.bg.canvas`, 모서리 `radius.control`, 안쪽 여백 16px. 이름과의 사이 `space.related` | 같음 |
 | 걸린 상품 한 줄 | 높이 `size.row.list`, 이름과 판매 옵션 사이 `space.tight`, 아래에 선 | 같음 |
-| "나머지 상품" 줄 | 높이 44px | 확정 화면에 없어 아직 정하지 않음 |
+| "나머지 상품" 줄 | 높이 44px | 높이 `size.control.touch-min` |
 | 버튼 위의 알리는 글과 버튼 사이 | `space.stack` | `space.stack`. 알리는 글도 창 아래에 고정 |
 | 다시 요청한 결과 글과 버튼 사이 | 누른 버튼이 있던 왼쪽에 두고 버튼과 나란히, 사이 16px | 버튼 위, 사이 `space.stack`. 창 아래에 고정 |
 
@@ -156,14 +159,15 @@ owner: 웹디자이너
 | 입력 전 | 송장 넣기, 발주서 빈칸, 지금 수량을 열었을 때. 빈칸이 있고 주 버튼은 비활성, 테두리 버튼은 누를 수 있다. 송장 확인은 받은 값이 채워져 있고, 하나라도 바꾸기 전에는 주 버튼이 비활성이다. 수량 배수는 지금 배수가 채워져 있고 두 버튼을 모두 누를 수 있다. 송장 넣기의 택배사는 미리 골라 둔 곳이 보이고, 기록이 없으면 고르라는 글이 보인다 |
 | 입력함 | 필요한 칸을 모두 채우면 주 버튼을 누를 수 있다. 송장 확인은 받은 값에서 하나라도 바꾸면 누를 수 있다. 수량 배수를 고치면 칸 아래에 적용되는 주문 수를 알린다 |
 | 입력 오류 | 송장번호가 택배사와 맞지 않을 때. 누른 뒤에 나온다. 칸의 테두리와 칸 아래 글이 `color.status.urgent-fg`다. 적은 값은 그대로 있고 주 버튼도 누를 수 있다(결정표 G) |
-| 누른 동안 | "지금 확인"을 누르면 두 버튼이 모두 비활성이 되고 누른 버튼의 글이 확인하는 중으로 바뀐다. 상품과 무관한 할 일도 누른 버튼이 같은 모양이 된다. 송장 넣기, 저장하기, 확인했다고 표시하기 등 그 밖의 버튼을 누른 동안은 확정 화면에 없어 아직 정하지 않음 |
+| 일부 확인 못 함 | 값 일부만 읽지 못했을 때. 읽은 값은 그대로 보인다. 아래 "값 일부를 읽지 못했을 때" |
+| 누른 동안 | "전달함", "돌려보냈어요", 송장 넣기, 저장하기, 확인했다고 표시하기 등 저장하는 버튼은 누른 버튼만 [발주 시각과 쉬는 날](dispatch-schedule.md)의 "저장하는 중"과 같은 비활성 모양이 된다. 글은 [COPY](../../docs/COPY.md)의 "발주 시각과 쉬는 날을 저장하는 동안"에 있는 "저장하는 중"을 쓰고, 버튼에 따로 정한 글이 있으면 그 글을 쓴다. PC에서는 왼쪽 끝을 고정하고 글 길이에 맞춰 오른쪽으로 늘린다. 휴대폰은 폭이 그대로다. 다른 버튼은 모습이 그대로이고 "문구 복사"는 계속 쓸 수 있다. 저장하지 못하면 버튼의 글과 동작이 돌아오고 버튼 위에 알리는 글을 보인다("전달함"과 "돌려보냈어요"의 글은 R487). "지금 확인"은 두 버튼이 모두 비활성이 되고 누른 버튼의 글이 "확인하는 중"으로 바뀐다. 상품과 무관한 할 일의 확인 버튼도 같은 비활성 모양이다 |
 | 알림 | 누른 결과가 끝나지 않았을 때 버튼 위에 `color.status.caution-fg`로 한 줄 알린다. 아이콘은 circle-alert다. 아래 "누른 뒤" |
 | 처리한 뒤 | 까닭 자리에 circle-check와 결과 글을 둔다. 처리할 일 줄, 끝난 일의 공급처 줄, 버튼이 없어진다. 확인된 취소는 기한 줄도 없어진다 |
 | 할 일 여럿 | 급한 하나를 상자로 펼치고 나머지는 접힌 줄이다. 아래 "한 상품에 할 일이 여럿" |
 | 가리킴 | 면: 주 버튼 `color.action.primary-bg-hover`, 테두리 버튼 `color.action.outline-bg-hover`, 고르는 줄과 접힌 줄과 이름 줄 `color.bg.row-hover`, 글자 버튼 `color.action.quiet-bg-hover`. 입력 칸은 면은 그대로이고 테두리만 `border.color.field-hover`다. 고른 줄은 그대로다(F-051) |
 | 초점 | `border.width.focus`, `color.border.focus`, 바깥으로 `border.offset.focus`(F-051) |
 | 누름 | 면: 주 버튼 `color.action.primary-bg-pressed`, 테두리 버튼 `color.action.outline-bg-pressed`, 고르는 줄과 접힌 줄과 이름 줄 `color.bg.row-pressed`, 글자 버튼 `color.action.quiet-bg-pressed`. 입력 칸은 가리킴과 같다. 고른 줄은 그대로다(F-051) |
-| 비활성 | 면 `color.action.disabled-bg`, 글자 `color.action.disabled-fg`, 테두리 없음. 필요한 칸을 채우기 전, 확인하는 동안, 다시 확인할 수 있을 때까지 쓴다 |
+| 비활성 | 면 `color.action.disabled-bg`, 글자 `color.action.disabled-fg`, 테두리 없음. 필요한 칸을 채우기 전, 확인하는 동안, 다시 확인할 수 있을 때까지 쓴다. 못 누르는 글자 버튼은 바탕 없이 글자만 `color.text.tertiary`다. 남은 시간처럼 읽어야 하는 글이라 `color.action.disabled-fg`를 쓰지 않는다 |
 
 ### 할 일 종류
 
@@ -198,6 +202,8 @@ owner: 웹디자이너
 
 - 안전재고 부족에서 판매 옵션 줄을 두는 것은 재고가 옵션마다 다르기 때문이다. 옵션이 하나면 확정 화면 그대로다
 - 송장 확인의 겹친 주문: 판매처에 이미 올라간 주문번호 아래에만 안내 한 줄을 둔다. 주문번호가 여럿이면 그 번호 아래에만 둔다. 까닭 글은 그대로다. 글은 COPY의 "송장 확인의 상세"
+- "처리할 일" 줄과 접힌 줄, 이름 줄의 이름은 급해도 그 종류의 이름이다. "발송 마감 임박"은 발송 마감의 상세에서만 쓴다
+- 연결 확인에서 판매처 상품명이 빈 글이면 줄을 숨기지 않고 COPY의 "연결 확인의 상세"가 정한 상품명이 없다는 말을 적는다
 - 까닭 글이 바뀌는 때(발주 시각, 품목명, 상품 코드가 없음, 교환 확인, 발주하기 전에 온 취소, 상품이 연결되지 않은 주문의 취소와 반품)는 COPY를 따른다. 확정 화면은 없다
 - 판매처 연결의 할 일은 확정 화면에 없어 아직 정하지 않음
 - 아래 여덟은 글과 줄만 다르고 모양은 위의 종류와 같아 그림을 따로 두지 않는다. 정보 줄은 SERVICE_SPEC의 "할 일의 상세" 표를, 글과 버튼 이름은 COPY의 묶음을 따른다. 버튼이 둘이면 앞의 것이 주 버튼이다
@@ -222,6 +228,7 @@ owner: 웹디자이너
 - 순서는 목록 줄의 배지와 같다. 첫 건을 펼치고 나머지는 한 줄씩 접는다. 접힌 줄을 누르면 그 줄이 펼쳐지고 펼쳐 있던 줄이 접힌다
 - 상품명 아래의 까닭 글은 없애고 펼친 상자 안에 둔다. 처리할 일은 상자의 이름 줄이 말하므로 정보 줄에서 뺀다
 - 이름 줄: 왼쪽에 종류와 건수(`typography.item-strong`, `color.text.primary`), 바로 뒤에 `space.tight`를 두고 chevron(`size.icon.sm`), 오른쪽 끝에 기한(`typography.label`, `color.text.tertiary`). 취소된 주문 출고는 기한 대신 COPY가 정한 글을 같은 모양으로 적는다([1097:51614](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1097-51614))
+- 접힌 줄이 먼저 확인할 일이면 오른쪽 끝의 글(기한이나 그 자리의 글)은 `color.status.urgent-fg`다. 펼친 상자의 이름 줄은 급해도 `color.text.tertiary` 그대로다(F-057)
 - 버튼은 휴대폰에서도 펼친 상자 안에 있다. 창 아래에 고정하지 않는다
 
 | 자리 | PC | 휴대폰 |
@@ -258,6 +265,17 @@ owner: 웹디자이너
 - 직접 출고의 "아직 안 보냈어요"를 누른 뒤는 확정 화면에 없어 아직 정하지 않음
 - 공급처를 정한 뒤: 처리한 뒤의 모양([1054:50720](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1054-50720)). 송장, 발주서 빈칸, 응답 없음과 그 밖의 할 일도 같은 모양에 COPY의 글을 쓴다
 
+### 값 일부를 읽지 못했을 때
+
+상세의 값 가운데 일부만 읽지 못했을 때다. 상세 전체를 다시 확인하지 못했을 때는 결정표 G를 따른다. 따로 그린 화면은 없고 개발된 화면으로 확정했다(F-057).
+
+- 읽지 못한 줄의 값은 COPY의 "확인 못 함"이다. 모르면 숨기는 줄도 이때는 숨기지 않는다
+- 마지막 정보 줄 아래 `space.related`에 왼쪽을 맞춘 글자 버튼 "다시 확인하기"를 하나만 둔다. `typography.label-strong`, `color.text.link`, 높이는 PC `size.control.text-button`, 휴대폰 `size.control.touch-min`이다. 아래와는 `space.group-detail` 떨어진다. 보낼 문구나 입력 칸이 있으면 그 위에 온다
+- 휴대폰에서는 창 아래에 고정하지 않고 내용과 함께 넘어간다. 할 일이 여럿이면 펼친 상자 안의 같은 자리다
+- 누르면 읽지 못한 것을 모두 다시 읽는다. 누른 동안 값은 "확인 중"이 되고 버튼은 제자리에서 못 누르는 글자 버튼이 된다
+- 맨 위에 같은 버튼이 있으면 두지 않는다
+- 읽지 못한 값이 있어야 쓸 수 있는 처리 버튼은 두지 않는다
+
 ### 상품과 무관한 할 일
 
 제목 아래에 할 일을 한 줄씩 둔다. 까닭 글, 정보 줄, 이름표가 없다. 줄에는 이름(`typography.item-strong`, `color.text.primary`), 아래 글(`typography.label`, `color.text.tertiary`), 테두리 버튼 하나가 있다.
@@ -292,7 +310,19 @@ owner: 웹디자이너
 - 남은 초는 화면 읽기 도구가 매초 읽지 않게 한다
 - 접힌 줄은 접혔는지 펼쳐졌는지를 화면 읽기 도구에 알린다
 - 글자 대비는 `color.status.urgent-fg`, `color.status.caution-fg`, `color.text.tertiary`, `color.text.link`의 대비 검사로 잰다
-- 휴대폰의 창을 열고 닫을 때의 키보드와 초점은 Radix Primitives의 동작을 쓴다(결정표 K). 처리한 뒤와 입력 오류가 난 뒤의 초점은 아직 정하지 않음
+- 휴대폰의 창을 열고 닫을 때의 키보드와 초점은 Radix Primitives의 동작을 쓴다(결정표 K). 처리한 결과로 창이 닫히면 아래 목록 초점 규칙을 따른다. 입력 오류가 난 뒤의 초점은 아직 정하지 않음
+
+저장하는 동안과 처리한 뒤의 초점(R488, PC·휴대폰)
+
+- 저장을 시작할 때는 누른 버튼의 초점을 유지한다. `aria-disabled`로 비활성 상태를 알리고 다시 실행되지 않게 막는다
+- 저장 응답으로 화면을 갱신하기 직전의 초점을 기준으로 삼는다. 사용자가 같은 상세의 "문구 복사" 버튼이나 다른 줄처럼 다른 곳으로 초점을 옮겼고 갱신 뒤에도 그 대상에 초점을 둘 수 있으면, 성공과 실패 모두 사용자가 옮긴 초점을 유지한다
+
+아래 규칙은 갱신 직전까지 저장 버튼에 초점이 있었을 때 적용한다. 갱신하면서 저장 버튼이 사라져도 이 규칙을 따른다.
+
+- 저장되면 까닭 자리의 결과 글로 초점을 옮긴다. 누른 버튼이 사라지거나 다른 버튼으로 바뀌어도 같다. 기한이 지난 뒤 "전달함"을 누르면 공급처의 답을 표시하는 버튼이 생기므로, 결과 글에 초점을 두어 Enter를 다시 눌렀을 때 바로 답이 기록되는 일을 막는다
+- 결과 글이 화면 밖에 있으면 보이는 곳까지 스크롤한다. 키보드로 눌렀을 때 초점 선을 보인다(`:focus-visible`). 화면 읽기 도구가 초점을 따라 결과 글을 한 번 읽는다
+- 저장하지 못하면 누른 버튼에 초점을 두고 알리는 글만 읽어 준다
+- 처리한 뒤 상세가 닫히면 목록에서 처리한 줄의 다음 줄로 초점을 옮긴다. 다음 줄이 없으면 앞 줄로, 목록이 비었으면 목록 제목으로 옮긴다
 
 ## 올바른 예
 
@@ -325,6 +355,8 @@ owner: 웹디자이너
 
 ## 바뀐 기록
 
+- 2026-12-26 저장 버튼을 누른 동안의 모양과 문구, 처리한 뒤와 저장하지 못했을 때의 초점을 적음(R488)
+- 2026-12-26 접힌 급한 줄의 글자색과 값 일부를 읽지 못했을 때의 "다시 확인하기"를 적음(F-057). 앞 반품의 글, 앱으로 알릴 수 없는 발주의 글, 까닭이 두 줄일 때의 아이콘, 못 누르는 글자 버튼, 종류의 이름, 판매처 상품명이 빈 때, 휴대폰의 "나머지 상품" 줄 높이를 더함
 - 2026-12-25 가리킴, 누름, 초점의 색을 확정으로 바꾸고 줄, 입력 칸, 글자 버튼의 색을 적음(F-051). 그림이 없는 종류에 발주 시각이 없어 기다리는 주문을 더함
 - 2026-12-25 송장 확인의 겹친 주문에 안내 한 줄을 더함(F-050). 돌려보내기에서 받는 사람 정보가 가려진 뒤의 알리는 글을 적음. 휴대폰의 창 규칙은 발주 요약 한 곳에만 둠
 - 2026-12-25 오너가 확정한 나머지 할 일을 더함. 전과 지금, 짧은 숫자 칸, 묻는 두 버튼의 규칙을 적고 휴대폰의 택배사와 송장번호를 나란히 놓음(F-047)
