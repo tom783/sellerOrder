@@ -28,7 +28,7 @@
       "code": null
     },
     "order-list": {
-      "figma": { "component": null, "node": null },
+      "figma": { "component": null, "node": "1689:27" },
       "variants": { "상태": ["일반 목록", "검색 결과", "선택 전", "빈 값", "확인 실패", "수집 중단"] },
       "code": null
     },

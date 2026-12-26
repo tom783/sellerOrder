@@ -3,7 +3,7 @@ id: order-list
 name: 주문 목록과 검색 결과
 kind: 블록
 status: 후보
-figma: 없음
+figma: https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1689-27
 tokens: [typography.item, typography.item-strong, typography.label, color.bg.selected]
 states: [일반 목록, 검색 결과, 선택 전, 빈 값, 확인 실패, 수집 중단]
 code: 없음
@@ -14,7 +14,7 @@ owner: 웹디자이너
 
 ## 목적
 
-일반 목록에서는 들어온 주문이 잘 나가고 있는지 훑고, 검색에서는 문의받은 주문 하나를 고른다. 두 경우 모두 상품으로 시작한다. 근거는 [디자인 결정표 B](../../DESIGN.md#결정표), 항목 536의 오너 답 e9815와 [오너 피드백 F-059](../feedback.md)다. 조회와 화면 문구는 [SCR-02](../../docs/SERVICE_SPEC.md#scr-02-통합-주문함주문-상세)와 [COPY](../../docs/COPY.md)를 따른다.
+일반 목록에서는 들어온 주문이 잘 나가고 있는지 훑고, 검색에서는 문의받은 주문 하나를 고른다. 두 경우 모두 상품으로 시작한다. 근거는 [디자인 결정표 B](../../DESIGN.md#결정표), 항목 536의 오너 답 e9815와 [오너 피드백 F-059](../feedback.md)다. 조회와 화면 문구는 [SCR-02](../../docs/SERVICE_SPEC.md#scr-02-통합-주문함주문-상세)와 [COPY](../../docs/COPY.md)를 따른다. 오너가 고른 정보 순서와 PC·320px의 판매처 표시를 기획에서 대조한 변경은 검토 중이다. [기획 PR #381](https://github.com/tom783/sellerOrder/pull/381)
 
 ## 쓰는 때
 
@@ -66,7 +66,8 @@ owner: 웹디자이너
 
 ## 올바른 예
 
-- [오너 비교판 r2](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1660-2376)의 2안은 일반 목록에서 상태를, 검색에서 일치값과 주문을 구별할 정보를 먼저 보여 준다. [디자인 검수 메모](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1650-1230)
+- 확정 화면과 시작점은 [Figma 확정 섹션](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1689-2), [확정 목차](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1702-15581), [개발 메모](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1702-2175)에 있다. [320px 일반 목록](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1689-218)과 [320px 이름 검색](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1689-436)에서 같은 주문의 줄 순서와 두 판매처가 모두 보인다. [확정판 검수 링크](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1702-2188)
+- [오너 비교판 r2](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1660-2376)의 2안을 확정했다. [첫 비교판 검수](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1650-1230)
 - 합성 상품주문 15줄을 사용한 r2에서 스크롤 전 완전히 보인 줄을 셌다. 일반 목록은 PC 1440×900에서 8건, 390×844에서 7건, 320×844에서 6건이다. 이름 검색은 세 폭에서 각 4건이다. 홈의 주문번호 앞부분 검색은 2안에서 PC 1440×840에 5줄, 390×844에 4줄이 보인다. 같은 390×844에서 1안은 5줄이다. 이 수치는 비교 시안의 표본이다.
 
 ## 잘못된 예
