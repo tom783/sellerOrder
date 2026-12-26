@@ -80,6 +80,6 @@ function Dispatches({ productId, name, items, complete }: { productId: string; n
   </>;
 }
 function amount({ group, orderCount, quantity }: Row) {
-  const orders = `${orderCount}건(${quantityText(quantity)})`;
-  return group === "automatic" ? `저절로 ${orders}` : group === "sent_today" ? `보냄 ${orders}` : group === "unknown_route" ? `보내는 방법 확인 중 · 주문 ${orders}` : `보낼 주문 ${orders}`;
+  const label = group === "automatic" ? "저절로" : group === "sent_today" ? "보냄" : group === "unknown_route" ? "보내는 방법 확인 중 · 주문" : "보낼 주문";
+  return <>{label} {orderCount}건<span className="product-dispatch-quantity">({quantityText(quantity)})</span></>;
 }

@@ -9,6 +9,7 @@
 .product-dispatch dl > div { display: flex; align-items: center; gap: var(--space-row-inner); min-height: var(--size-row-detail); padding-block: var(--space-related); border-bottom: var(--border-width-default) solid var(--border-color-subtle); }
 .product-dispatch dt { flex: 0 0 124px; color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
 .product-dispatch dd { min-width: 0; margin: 0; font-weight: var(--typography-item-strong-font-weight); }
+.product-dispatch-quantity { display: inline-block; white-space: nowrap; }
 @media (width < 960px) {
   .to-dispatch-summary { margin-bottom: 0; }
   .product-dispatch-head img { flex-basis: var(--size-photo-detail-mobile); width: var(--size-photo-detail-mobile); height: var(--size-photo-detail-mobile); }
