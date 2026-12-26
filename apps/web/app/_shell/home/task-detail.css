@@ -5,6 +5,8 @@
 .task-reason[data-urgent] { color: var(--color-status-urgent-fg); }
 /* 두 줄이면 아이콘은 첫 줄에 맞춘다. */
 .task-reason .menu-icon { flex-basis: var(--size-icon-sm); width: var(--size-icon-sm); height: var(--size-icon-sm); margin-top: calc((var(--typography-item-line-height) - var(--size-icon-sm)) / 2); }
+/* 까닭에 딸린 설명 한 줄. 까닭의 글자가 시작하는 곳에 맞추고, 까닭이 급해도 색을 바꾸지 않는다. */
+.task-reason-note { margin-top: var(--space-tight); padding-left: calc(var(--size-icon-sm) + var(--space-related)); color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
 .task-rows { margin: var(--space-group-detail) 0 0; }
 /* 위아래 여백은 한 줄일 때 줄 높이가 확정 값이 되는 만큼이다. 값이 두 줄이면 문서의 위아래 16px(휴대폰 12px)이 된다. */
 .task-rows > div { --row-pad: calc((var(--size-row-detail) - var(--typography-item-strong-line-height)) / 2); display: flex; align-items: baseline; gap: var(--space-stack); padding-block: var(--row-pad) calc(var(--row-pad) - var(--border-width-default)); border-bottom: var(--border-width-default) solid var(--border-color-subtle); }
@@ -14,6 +16,15 @@
 .task-message h2 { color: var(--color-text-secondary); font-size: var(--typography-label-strong-font-size); font-weight: var(--typography-label-strong-font-weight); line-height: var(--typography-label-strong-line-height); letter-spacing: 0; }
 /* 16px은 문서에도 토큰이 없는 상자 안쪽 여백이다. */
 .task-message p { margin-top: var(--space-related); padding: 16px; border-radius: var(--radius-control); background: var(--color-bg-canvas); color: var(--color-text-primary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); white-space: pre-line; overflow-wrap: anywhere; }
+/* 버튼 위의 알리는 글. 버튼을 더할 때 버튼과의 사이는 space.stack이다. */
+.task-notices { display: grid; gap: var(--space-related); margin-top: var(--space-group-detail); }
+.task-notices p { display: flex; align-items: flex-start; gap: var(--space-related); min-height: 24px; padding-block: calc((24px - var(--typography-item-line-height)) / 2); color: var(--color-status-caution-fg); font-size: var(--typography-item-font-size); font-weight: var(--typography-item-font-weight); line-height: var(--typography-item-line-height); }
+.task-notices .menu-icon { flex-basis: var(--size-icon-sm); width: var(--size-icon-sm); height: var(--size-icon-sm); margin-top: calc((var(--typography-item-line-height) - var(--size-icon-sm)) / 2); }
+.task-notices span:not(.menu-icon) { min-width: 0; overflow-wrap: anywhere; }
+/* 따로 읽는 값만 읽지 못했을 때의 "다시 확인하기". 맨 위의 버튼이 있으면 그것이 이 값도 다시 읽으므로 두지 않는다. */
+.read-recheck { margin-top: var(--space-related); }
+.read-recheck .recheck-inline { min-height: var(--size-control-text-button); }
+.task-recheck ~ * .read-recheck { display: none; }
 /* 붙는 기준은 상세 칸의 안쪽 여백 안이라, 여백만큼 내려야 칸의 아래 끝에 붙는다. */
 .task-actions { position: sticky; bottom: calc(-1 * var(--space-page)); display: flex; flex-wrap: wrap; gap: var(--space-related); margin-top: var(--space-group-detail); background: var(--color-bg-surface); }
 .task-actions .primary-action { margin-top: 0; }
@@ -48,7 +59,7 @@
 /* 급한 것이 접혀 있어도 급한 색을 그대로 쓴다(R392). 적을 기한이 없으면 이름에 쓴다. */
 .task-fold[data-urgent]:not([data-open]) :is(.task-fold-due, button:not(:has(.task-fold-due)) .task-fold-name) { color: var(--color-status-urgent-fg); }
 .task-fold-body .task-rows { margin-top: var(--space-stack); }
-.task-fold-body .task-actions { margin-top: var(--space-group); }
+.task-fold-body :is(.task-actions, .task-notices) { margin-top: var(--space-group); }
 
 @media (width < 960px) {
   .task-head { gap: var(--space-related); }
@@ -56,6 +67,7 @@
   /* 값이 이름표 옆에 다 들어가지 않으면 이름표 아래로 내려 왼쪽에 맞춘다. */
   .task-rows > div { --row-pad: calc((var(--size-row-detail-mobile) - var(--typography-item-strong-line-height)) / 2); flex-wrap: wrap; justify-content: space-between; gap: var(--space-tight) var(--space-related); }
   .task-rows dt { flex: 0 0 auto; }
+  .read-recheck .recheck-inline { min-height: var(--size-control-touch-min); }
   .task-actions { bottom: 0; flex-direction: column; flex-wrap: nowrap; }
   .task-actions > * { justify-content: center; width: 100%; min-height: var(--size-control-button-mobile); }
   .task-recheck button { justify-content: center; width: 100%; min-height: var(--size-control-button-mobile); }

@@ -47,7 +47,7 @@ export function TaskPanel({ taskKey }: { taskKey: string }) {
     {/* 목록도 같은 말을 알리고 있으면 여기서는 보이기만 한다. */}
     {!check && !failed && <p className="task-checking" role={rowSettled ? "status" : undefined}>할 일을 확인하고 있어요</p>}
     {supplier ? tasks[0] && <div className="task-single"><DispatchTimeMissing task={tasks[0]} supplierTask={supplierTask!} now={now} /></div>
-      : single ? <div key={taskKey} className="task-single">{body(tasks[0]!)}</div>
+      : single ? <div key={taskKey} className="task-single" tabIndex={-1}>{body(tasks[0]!)}</div>
         : tasks.length > 0 && <TaskFolds key={`${taskKey} ${homeFilter}`} onOpen={onOpen} items={tasks.map(task => ({ id: taskIdentity(task), name: `${taskName(task)} · 1건`, due: taskDue(task, now), urgent: task.urgent, body: body(task) }))} />}
   </div></section>;
 }

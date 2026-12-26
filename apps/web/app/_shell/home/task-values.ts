@@ -25,6 +25,9 @@ export function channelRow({ salesChannels }: DetailTask, product: Value<IndexPr
 /** 판매처 주문번호가 없는 주문(직접·SNS)이면 줄이 없다. */
 export const orderRow = ({ detail }: DetailTask): TaskRow => detail?.orderNumber !== null && ["주문번호", detail?.orderNumber ?? unknown];
 export const supplierName = ({ detail }: DetailTask) => detail?.supplier?.name ?? unknown;
+/** 클레임의 할 일이 함께 쓰는 앞 줄. */
+export const claimRows = ({ task, productId, product, single }: { task: DetailTask; productId: string | null; product: Value<IndexProduct>; single: boolean }): TaskRow[] =>
+  [single && taskRow(task), optionRow(task, productId), channelRow(task, product), orderRow(task)];
 /** 공급처와 연락처. 직접 보낸 주문처럼 공급처가 없는 할 일은 서버가 공급처를 주지 않고 두 줄 모두 없다. 연락처를 주는 계약은 아직 없다. */
 export const supplierRows = (task: DetailTask): TaskRow[] => task.detail && task.detail.supplier === undefined ? [] : [["공급처", supplierName(task)], ["연락처", unknown]];
 /** 송장. 택배사 코드는 판매처가 쓰는 택배사 이름 그대로다. 송장이 없는 할 일이면 줄이 없다. */
