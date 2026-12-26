@@ -117,13 +117,21 @@ SELECT t.option_id, t.product_id,
        EXISTS (SELECT 1 FROM counted_elsewhere c WHERE c.option_id = t.option_id) AS excluded
 FROM target t
 LEFT JOIN supplier_dispatch_sources d ON d.seller_id = :seller AND d.supplier_id = t.supplier_id`;
-/** §22.7 할 일이 없는 판매 중 상품 수. 하나라도 확인하지 못했으면 NULL이다. */
+/** §22.6 상품마다 발주 준비가 됐는지. :preparation 자리에 위의 식이 들어간다. */
+export const readyProductsSql = `SELECT n.product_id,
+       bool_and(NOT (n.sku_missing OR n.supplier_missing OR n.schedule_missing OR n.supplier_item_name_missing)) AS dispatch_ready
+FROM (
+:preparation
+) n
+GROUP BY n.product_id`;
+/** §22.7 판매 중이고 발주 준비가 된 상품 가운데 할 일이 없는 상품 수. 하나라도 확인하지 못했으면 NULL이다. */
 export const remainingSql = `SELECT CASE WHEN
     (SELECT count(DISTINCT c.dataset) = 3 AND bool_and(c.state = 'complete')
      FROM read_snapshot_coverage c
      WHERE c.seller_id = :seller AND c.snapshot_id = :snapshot AND c.dataset IN ('products', 'tasks', 'dispatches'))
     AND NOT EXISTS (SELECT 1 FROM read_snapshot_products p
-                    WHERE p.seller_id = :seller AND p.snapshot_id = :snapshot AND p.on_sale IS NULL)
+                    WHERE p.seller_id = :seller AND p.snapshot_id = :snapshot
+                      AND (p.on_sale IS NULL OR p.on_sale AND p.dispatch_ready IS NULL))
     AND NOT EXISTS (SELECT 1 FROM read_snapshot_dispatches d
                     WHERE d.seller_id = :seller AND d.snapshot_id = :snapshot AND (NOT d.sent OR d.batch_state = '전달실패') AND d.batch_state <> '취소됨'
                       AND d.scheduled_at < (SELECT s.work_to FROM read_snapshots s WHERE s.seller_id = :seller AND s.id = :snapshot)
@@ -132,7 +140,7 @@ export const remainingSql = `SELECT CASE WHEN
                                   WHERE i.seller_id = :seller AND i.snapshot_id = :snapshot AND i.batch_id = d.batch_id))
   THEN (SELECT count(*) FROM (
           SELECT p.product_id FROM read_snapshot_products p
-          WHERE p.seller_id = :seller AND p.snapshot_id = :snapshot AND p.on_sale
+          WHERE p.seller_id = :seller AND p.snapshot_id = :snapshot AND p.on_sale AND p.dispatch_ready
           EXCEPT
           SELECT b.product_id FROM read_snapshot_tasks t
           CROSS JOIN LATERAL unnest(t.product_ids) AS b(product_id)
@@ -142,7 +150,7 @@ export const remainingSql = `SELECT CASE WHEN
 /**
  * "나머지 N개"를 숫자로 내는 조건은 여기 하나다. 새 할 일을 전부 세기 전에는 N이 실제보다 커서 확인하지 못함으로 낸다(§22.4·§22.7).
  * inventory는 재고 네 종류(T277-126), orderPreparation은 "발주 준비 안 됨"(T277-291)을 서버가 만들 때 연다. 둘 다 열려야 한다.
- * 닫힌 동안에는 판매 중도 구하지 않는다. 통계가 없는 표에서 몇 초가 걸리는데(§22.10) 읽는 곳이 없다. 저장하는 on_sale은 NULL(모름)이다.
+ * 닫힌 동안에는 판매 중도, 발주 준비가 됐는지도 구하지 않는다. 통계가 없는 표에서 몇 초가 걸리는데(§22.10) 읽는 곳이 없다. 저장하는 on_sale과 dispatch_ready는 NULL(모름)이다.
  */
 export interface TaskSources { inventory: boolean; orderPreparation: boolean }
 export const currentSources: TaskSources = { inventory: false, orderPreparation: false };
@@ -151,7 +159,7 @@ export const countsRemaining = (sources: TaskSources) => sources.inventory && so
 /** 확인된 판매중지 원문값. 뜻을 확인한 값이 아직 없다(§22.5). */
 export const stoppedStatuses: string[] = [];
 
-/** 문서의 :이름을 값으로 묶는다. 값은 늘 bind parameter로 간다. */
+/** 문서의 :이름을 값으로 묶는다. 값은 늘 bind parameter로 가고, 이미 묶은 식(:preparation)은 식으로 들어간다. */
 export function documented<T>(text: string, values: Record<string, unknown>): RawBuilder<T> {
   const parts = text.split(/(?<!:):([a-z_]+)/).map((part, index) => {
     if (index % 2 === 0) return sql.raw(part);

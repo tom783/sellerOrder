@@ -195,6 +195,10 @@
     {
       "file": "20261228030000_return_exchange.sql",
       "sha256": "f8d643357fd221316fcb0d3090889ea68ec028c5f7604fab451743ccfec0f96d"
+    },
+    {
+      "file": "20261228040000_home_dispatch_ready.sql",
+      "sha256": "9f383bd3924956b6dfcb04eba5f4122ff60892c79d53f673b6260619b24b814f"
     }
   ],
   "schema": [

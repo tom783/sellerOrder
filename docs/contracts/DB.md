@@ -1,4 +1,6 @@
-# sellerOrder DB 계약 — 0.1.0-draft.50 회수와 교환이 끝나는 판
+# sellerOrder DB 계약 — 0.1.0-draft.51 준비된 상품만 정상으로 세는 판
+
+> T277-301은 "정상 자동 처리 중" 상품 수(나머지 N, **§22.7**)에서 발주 준비가 안 된 상품을 뺀다(R437). 판매 중이고 네 칸을 모두 갖춘 상품 가운데 할 일이 없는 상품만 센다. 준비됐는지를 홈 스냅샷의 상품 행에 고정하는 `read_snapshot_products.dispatch_ready`와 CHECK 하나를 더하고(**§22.2**), 상품으로 모으는 식을 **§22.6**에 적었다. 이 열이 없던 판에서 만든 스냅샷은 판매 중 상품이 있으면 N이 모름(NULL)이다. 적용과 되돌리기는 **§22.9**, 시험과 잰 시간은 §22.10이다. §18.2·§22.1·§22.5·§24.10·§27.14의 어긋난 문장은 그 자리에서 고쳤다. 격리 PG17 시험까지이며, 숫자를 실제로 여는 것(T277-291·126)과 운영 실행은 포함하지 않는다.
 
 > T277-253은 회수와 교환을 끝내는 전이(TRN-RET-21·23·24·25)와 교환 재발송 건을 끝내는 전이(TRN-ORD-42·45)를 더하고, 교환과 재발송 건이 한쪽만 끝나지 못하게 했다. 교환을 승인한 뒤 판매처가 다른 결과를 알리면 `claims.exchange_outcome`에 남기고 아직 보내지 않은 재발송 건을 멈추며, 그때부터 원 주문의 받는 사람 정보 30일과 기록 5년을 센다. "회수한 물건을 고객에게 돌려보내기"를 열 수 있는 때도 검사한다. 규칙, 조합 표, 두 세션의 결과, 이미 있는 자료의 조회, 서버의 의무, 적용과 되돌리기는 **§32**다. §19.29·§23·§26.3·§29·§30·§31의 어긋난 문장은 그 자리에서 고쳤다. 격리 PG17 시험까지이며 서버와 운영 실행은 포함하지 않는다.
 
@@ -2199,7 +2201,7 @@ R152 검수 입력은 PR101 `2562656`이며 해당 head CI7잡은 성공했지�
 | --- | --- | --- |
 | `read_snapshots` | seller/actor·visibility digest·home/sales/connection_rows의 독립 root·DB as_of/expires_at·KST 정렬30일·sales 표시기간·build_xid/MVCC 표식 | REPEATABLE READ 또는 SERIALIZABLE에서 생성. DB가 각 root의900초를 발급, 후속 UPDATE 금지. home은 최초 동일 asOf/xid/actor의 SCR token UUID와 확인된 전체 수 요약만 복사하고 FK로 연결하지 않음. source가 불완전하면 요약 수는NULL·필수 응답 조립은 기존503. as_of는 transaction 기준시각이며 MVCC 표식은 재사용 가능한 exported snapshot이 아님 |
 | `read_snapshot_tokens` | 독립 home/SCR-05/product_sales UUID, cursor operation/원 token 참조·요청 지문·최초 기간/정렬·순번·scope_digest | 같은 최초 경계의 **서로 다른 root**에 발급하고 자기 root의 만료 비연장. payload 정리 뒤 root FK를 유지하고 순번만 제거(기존 분리 판1 tombstone은 예외). actor/visibility/요청의 비가역 검증값, 원 token UUID 복사·요청 digest·비민감 기간/정렬은24시간 안 범위 검사/생략 복원을 위해 보존. 원 token 참조에도 FK를 두지 않아 정리 순서를 결박하지 않음 |
-| `read_snapshot_products` | 전체 product ID·카탈로그 이름/검색 키·세 정렬의 전역 순번·고정30일 work_revenue·sales 전용 display_revenue·판매 중 여부 `on_sale`과 보관 여부 `archived`(NULL은 모름, §22.2) | 동일 seller product FK·각 순번 UNIQUE. home에 display_revenue를 저장하면 거부. sales 행 집계를 페이지 전에 합쳐 동일 전체 totals를 산출하고 현재 페이지 합으로 대체하지 않음 |
+| `read_snapshot_products` | 전체 product ID·카탈로그 이름/검색 키·세 정렬의 전역 순번·고정30일 work_revenue·sales 전용 display_revenue·판매 중 여부 `on_sale`, 발주 준비가 됐는지 `dispatch_ready`, 보관 여부 `archived`(NULL은 모름, §22.2) | 동일 seller product FK·각 순번 UNIQUE. home에 display_revenue를 저장하면 거부. sales 행 집계를 페이지 전에 합쳐 동일 전체 totals를 산출하고 현재 페이지 합으로 대체하지 않음 |
 | `read_snapshot_tasks` | action+typed target·원천 exception/listing/job ID 전체·관련 product ID 전체·긴급/배타 category/relation·순번. 상품·판매 옵션 대상, 읽기에서 판정한 할 일의 표시, 연결 줄의 판매처·상품명·옵션 원문과 옵션 이름(§22). 배지·기한의 종류·클레임·답·송장 같은 새 홈의 값(§30.3) | 짧은 수명의 구성원 배열은 중복/NULL/다른 seller/없는 원천을 거부하며 product는 같은 snapshot에 있어야 함. 배열은 domain 관계의 원본이 아님. 다중 target→상품의 완전성/action registry는 BE가 실증 |
 | `read_snapshot_dispatches/items` | 차수의 당시 상태/일시·유효 전달 fact3값·차수별 고유 item→option/product·그 차수에 남은 주문인지(`remaining`, §24.12). 넣는 상품주문은 남은 줄과, 스냅샷 기준일(한국 시간)에 전달된 줄이다 | FK·(snapshot,batch,item) UNIQUE, SKU 수/quantity 중복 가산 방지. 전달은 당시 원본과 일치해야 함. 이미 보낸 차수 포함 내역을 현재 assignment 존재만으로 자르지 않음 |
 | `read_snapshot_excluded_orders` | 이번 발주에서 빠진 주문과 까닭, 들었던 차수, 할 일(§30.4) | 수는 root의 `excluded_order_count`. NULL은 확인하지 못함이며 확인된 0건이 아님 |
@@ -5078,7 +5080,7 @@ CHECK (channel <> 'web_push' OR (client_event_id = notification_id
 
 ### 22.1 입력과 결정
 
-기획 원문은 [SERVICE_SPEC](../SERVICE_SPEC.md) SCR-01의 "홈 기본 목록의 묶음과 '나머지 N개'"이고, 응답 모양은 [API](API.md)의 `HomeTask`·`HomeTaskRow`다. 기준 main은 `3481d91`이다. §18의 저장 구조를 그대로 넓히며 새 표·함수·인덱스·권한은 없다. migration은 `20261224010000_home_snapshot_targets.sql`이다.
+기획 원문은 [SERVICE_SPEC](../SERVICE_SPEC.md) SCR-01의 "홈 기본 목록의 묶음과 '나머지 N개'"이고, 응답 모양은 [API](API.md)의 `HomeTask`·`HomeTaskRow`다. 기준 main은 `3481d91`이다. §18의 저장 구조를 그대로 넓히며 새 표·함수·인덱스·권한은 없다. migration은 `20261224010000_home_snapshot_targets.sql`이고, `dispatch_ready`는 `20261228040000_home_dispatch_ready.sql`이 더했다(T277-301).
 
 | 갈림길 | 고른 안 | 고르지 않은 안과 이유 |
 | --- | --- | --- |
@@ -5087,6 +5089,7 @@ CHECK (channel <> 'web_push' OR (client_event_id = notification_id
 | 판매 중 판정식의 자리 | 이 문서의 SQL을 서버가 쓴다 | DB 함수로 두는 안: 판매처 상태값을 하나 확인할 때마다 migration이 필요하다 |
 | 연결 안 된 판매의 이름 | 할 일 행에 원문을 고정한다. 값은 DB가 채운다 | SCR-05 snapshot에서 읽는 안: 재확인만 남은 줄이 그 목록에 없고, 두 snapshot의 수명이 따로다 |
 | 보관 여부 | 상품 행에 `archived`를 고정한다. 값은 DB가 `products.retired_at`에서 채운다 | `on_sale=false`로 대신하는 안: 판매중지와 구분되지 않는다. 서버가 넣는 안: 옛 서버가 만든 행이 비고, 틀린 값을 막는 검사가 따로 필요하다 |
+| 발주 준비가 됐는지(T277-301) | 상품 행에 `dispatch_ready`를 고정한다 | 읽을 때 다시 계산하는 안: 판매 중과 같은 까닭으로 버렸다. 쪽을 넘기는 사이 시각이나 SKU를 고치면 N이 바뀐다. 할 일로 가르는 안: 주문이 기다리지 않는 상품은 어느 할 일에도 없을 수 있어(§27.14의 S) 고정된 할 일만으로는 가를 수 없다. `on_sale=false`로 대신하는 안: 준비 M/N의 N과 달라지고 판매 중이 아닌 것과 구분되지 않는다 |
 | 나머지 N개 | 저장하지 않고 고정된 행으로 센다 | 저장하는 안: 같은 snapshot에서 항상 같은 값이 나와 저장할 이유가 없다 |
 
 ### 22.2 새 열
@@ -5094,6 +5097,7 @@ CHECK (channel <> 'web_push' OR (client_event_id = notification_id
 | 표.열 | 뜻 | 채우는 쪽 |
 | --- | --- | --- |
 | `read_snapshot_products.on_sale boolean NULL` | 판매 중 여부. **NULL은 모름**이다(옛 서버가 만든 행, 매출용 `sales` snapshot) | 서버. 홈 snapshot은 넣은 모든 상품에 true나 false를 넣는다. 보관한 상품은 false다. true면 23514로 거부한다 |
+| `read_snapshot_products.dispatch_ready boolean NULL`(T277-301) | 발주 준비가 됐는지. §22.6의 M에 드는 상품이면 true, 판매 중인데 빠진 칸이 있으면 false다. **NULL은 모름**이고 거짓과 섞지 않는다: 이 열을 모르는 서버가 만든 행, 구하지 않은 snapshot | 서버. `on_sale`이 true인 상품에만 넣고 나머지(판매 중 아님, 판매 중 모름, 매출용 `sales` snapshot)는 비운다. 판매 중이 아닌 행에 넣으면 23514다(`read_snapshot_products_ready_on_sale`). 값이 맞는지는 DB가 검사하지 않는다 |
 | `read_snapshot_products.archived boolean NULL` | 보관한 상품인지. 화면이 줄에 "보관한 상품"을 표시할 때 쓴다. **NULL은 모름**이고 이 판 전에 만든 행뿐이다 | DB. 서버가 넣지 않으며 넣어도 DB 값으로 바뀐다 |
 | `read_snapshot_tasks.derived_on_read boolean NOT NULL DEFAULT false` | 예외·판매 줄 없이 읽기에서 판정한 할 일 | 서버. 근거 배열이 모두 비었을 때만 true, 하나라도 있으면 false |
 | `read_snapshot_tasks.listing_source_id`, `listing_external_product_id`, `listing_product_name` | `mapping_group`의 판매처, 판매처 상품 ID, 상품명 원문 | DB. 서버가 넣지 않는다 |
@@ -5175,7 +5179,7 @@ CHECK (channel <> 'web_push' OR (client_event_id = notification_id
 
 **옵션**은 판매처 한 곳이라도 팔면 판매 중이다. 일시 품절도 판매 중이다. 확인된 판매중지와 삭제만 뺀다. 상태를 모르면 판매 중이다. 판매처 줄이 하나도 없으면 직접·SNS 주문이 연결된 적이 있을 때만 판매 중이다.
 
-**상품**은 활성 상품에 판매 중인 활성 옵션이 하나라도 있으면 판매 중이다. 판매처 줄이 모두 판매중지여도 다른 옵션이 직접·SNS 주문으로 팔리면 판매 중이다(기획 확정 2026-12-24, 기획 문서는 T236-126). 같은 옵션이 중지된 줄과 직접 주문을 함께 가지면 옵션의 기준대로 판매 중이 아니다. 나머지 N(§22.7)과 준비 M/N의 N(§22.6)은 이 상품 판정을 함께 쓴다.
+**상품**은 활성 상품에 판매 중인 활성 옵션이 하나라도 있으면 판매 중이다. 판매처 줄이 모두 판매중지여도 다른 옵션이 직접·SNS 주문으로 팔리면 판매 중이다(기획 확정 2026-12-24, 기획 문서는 T236-126). 같은 옵션이 중지된 줄과 직접 주문을 함께 가지면 옵션의 기준대로 판매 중이 아니다. 나머지 N(§22.7)과 준비 M/N의 N(§22.6)은 이 상품 판정을 함께 쓴다. 나머지 N은 그 가운데 준비된 상품만 센다.
 
 `product_id`마다 한 줄, `option_id`마다 한 줄이 나온다.
 
@@ -5340,14 +5344,33 @@ LEFT JOIN supplier_dispatch_sources d ON d.seller_id = :seller AND d.supplier_id
 - **발주 시각 칸:** `schedule_missing`은 §27.3의 식과 같다. 켜진 줄만 보고 쉬는 날은 보지 않는다. 시험이 이 SQL을 문서에서 읽어 그대로 돌리고, 두 식이 같은지도 견준다.
 - **발주 준비 안 됨 한 건:** 판매 중 상품에 `excluded=false`이고 빠진 칸이 하나라도 있는 옵션이 있을 때다. 발주 시각 칸은 `schedule_missing`이면서 `schedule_counted_elsewhere`가 아닐 때만 빠진 것으로 센다(R315·R373 답). "발주 시각이 없어 기다리는 주문"(§27.14)과 한 까닭을 두 번 세지 않기 위해서다. 규칙과 경우마다의 결과는 §27.14의 표다. 시각이 빠지지 않은 옵션에서는 이 열을 읽지 않는다. 다른 칸도 빠졌으면 그대로 한 건이고, 그 할 일이 닫혔는데 시각이 여전히 없으면 다시 센다. 옵션이 여럿이어도 상품 하나가 한 건이다.
 - **매칭 필요가 가리키는 옵션:** 판매 줄이 있는 주문은 그 줄의 활성 규칙이 가리키는 옵션이다. 재확인할 줄도 활성 규칙이 남아 있으면 그 옵션을 뺀다. 연결을 해제한 주문은 어느 옵션인지 모르므로 아무 옵션도 빼지 않는다(TRN-MAP-07). 주문에 남은 옛 `sale_option_id`는 보지 않는다. 판매 줄이 없는 직접 주문만 주문의 `sale_option_id`를 쓴다.
-- **준비된 상품 수 M(DB-INVARIANT-10):** 판매 중 상품 가운데 네 칸이 빠진 판매 중 옵션이 하나도 없는 상품이다. 여기서는 `excluded`와 `schedule_counted_elsewhere`를 보지 않는다. 네 칸의 `missing`만 본다. 다른 할 일로 센 옵션도 준비된 것은 아니다.
+- **준비된 상품 수 M(DB-INVARIANT-10):** 판매 중 상품 가운데 네 칸이 빠진 판매 중 옵션이 하나도 없는 상품이다. 여기서는 `excluded`와 `schedule_counted_elsewhere`를 보지 않는다. 네 칸의 `missing`만 본다. 다른 할 일로 센 옵션도 준비된 것은 아니다. 상품으로 모으는 식은 아래에 있다.
 - 공급처 품목명은 그 공급처의 현재 양식에서 필수 칸일 때만 본다. 양식이 없거나 필수가 아니면 빠진 것이 아니다.
 - 세트의 구성 SKU 공급처가 서로 다르면 공급처가 빠진 것으로 본다. 서로 같으면 옵션의 공급처와 달라도 빠진 것이 아니다. SKU의 공급처가 NULL이면 견주지 않는다. 양식을 저장하는 함수와 같은 기준이다(§16.2).
 - 대체 공급처나 옛 공급처의 품목명 할 일이 열려 있어도 옵션을 "발주 준비 안 됨"에서 빼지 않는다. 그 이름을 적어도 지금 공급처의 이름은 여전히 비어 있기 때문이다.
 - 사업자명은 세지 않는다(§20.5).
 - SCR-01은 공급 상품 연결 해제가 열린 옵션도 뺀다. 그 원인을 담을 표가 아직 없어 위 SQL에는 없다. §19.7 저장 migration(작업 미배정)이 `counted_elsewhere`에 한 갈래를 더한다.
 
+**상품으로 모으기(M과 `dispatch_ready`).** 판매 중인 상품마다 한 줄이다. `dispatch_ready`가 true인 줄의 수가 M이고, 같은 값을 상품 행에 고정한다(§22.2). `:preparation` 자리에는 위의 식을 글자 그대로 넣는다. 네 칸의 뜻을 두 곳에 적지 않기 위해서다.
+
+<!-- sql:ready-products -->
+```sql
+SELECT n.product_id,
+       bool_and(NOT (n.sku_missing OR n.supplier_missing OR n.schedule_missing OR n.supplier_item_name_missing)) AS dispatch_ready
+FROM (
+:preparation
+) n
+GROUP BY n.product_id
+```
+
+- 옵션 **모두**가 네 칸을 갖춰야 true다. 하나라도 빠지면 false다. 판매 중이 아닌 옵션은 `:on_sale_options`에 없으므로 빠진 칸이 있어도 상관없다.
+- 네 칸의 `missing`은 NULL이 되지 않으므로 이 식의 값도 true나 false다.
+- `:waiting_items`는 `schedule_counted_elsewhere`에만 쓰이므로 무엇을 넣어도 값이 같다. 기다리는 주문을 구하지 않은 서버는 빈 배열을 넣는다. "발주 준비 안 됨"도 만드는 서버(T277-291)는 위의 식을 이미 돌리므로, 한 번 더 돌리지 않고 그 줄을 같은 규칙으로 모아도 된다.
+- `:on_sale_options`는 같은 transaction에서 §22.5가 판매 중이라고 낸 옵션이다. 판매 중인 상품에는 판매 중인 옵션이 하나 이상 있으므로 줄이 빠지지 않는다. 줄이 없는 상품이 있으면 false로 채우지 않고 NULL로 둔다.
+
 ### 22.7 나머지 N개
+
+**판매 중이고 발주 준비가 된 상품 가운데 할 일이 하나도 없는 상품의 수다**(R437 답, T277-301). 준비됨은 §22.6의 M과 같다. 준비되지 않은 상품은 "발주 준비 안 됨"으로 세지 않을 때도 뺀다. 주문이 와도 나가지 않는 상품을 정상이라고 말하지 않기 위해서다. 할 일이 0건일 때 보이는 정상 상품 수도 이 값이고, 그때는 M과 같다.
 
 <!-- sql:remaining -->
 ```sql
@@ -5356,7 +5379,8 @@ SELECT CASE WHEN
      FROM read_snapshot_coverage c
      WHERE c.seller_id = :seller AND c.snapshot_id = :snapshot AND c.dataset IN ('products', 'tasks', 'dispatches'))
     AND NOT EXISTS (SELECT 1 FROM read_snapshot_products p
-                    WHERE p.seller_id = :seller AND p.snapshot_id = :snapshot AND p.on_sale IS NULL)
+                    WHERE p.seller_id = :seller AND p.snapshot_id = :snapshot
+                      AND (p.on_sale IS NULL OR p.on_sale AND p.dispatch_ready IS NULL))
     AND NOT EXISTS (SELECT 1 FROM read_snapshot_dispatches d
                     WHERE d.seller_id = :seller AND d.snapshot_id = :snapshot AND (NOT d.sent OR d.batch_state = '전달실패') AND d.batch_state <> '취소됨'
                       AND d.scheduled_at < (SELECT s.work_to FROM read_snapshots s WHERE s.seller_id = :seller AND s.id = :snapshot)
@@ -5365,7 +5389,7 @@ SELECT CASE WHEN
                                   WHERE i.seller_id = :seller AND i.snapshot_id = :snapshot AND i.batch_id = d.batch_id))
   THEN (SELECT count(*) FROM (
           SELECT p.product_id FROM read_snapshot_products p
-          WHERE p.seller_id = :seller AND p.snapshot_id = :snapshot AND p.on_sale
+          WHERE p.seller_id = :seller AND p.snapshot_id = :snapshot AND p.on_sale AND p.dispatch_ready
           EXCEPT
           SELECT b.product_id FROM read_snapshot_tasks t
           CROSS JOIN LATERAL unnest(t.product_ids) AS b(product_id)
@@ -5375,6 +5399,8 @@ SELECT CASE WHEN
 
 - 보관한 상품은 `on_sale=false`라 세지 않고 N을 NULL로 만들지도 않는다. 그 상품에 할 일이 있어도 N은 그대로다.
 - 상품은 snapshot마다 한 줄이라 `EXCEPT`가 상품 수를 바꾸지 않는다. 방금 만든 snapshot은 통계가 없어 anti join은 계획에 따라 느려질 수 있다(§22.10).
+- **준비되지 않은 상품은 할 일이 없어도 뺀다.** 할 일만으로는 가를 수 없는 상품이 있다. 공급처에 시각을 정한 적이 없고 "공급처와 같게"인 다른 상품 R의 주문만 기다릴 때의 S(§27.14), 공급처의 시각을 모두 껐고 자기 주문은 기다리지 않는 Q다. 둘 다 한 번만 세느라 "발주 준비 안 됨"에서 빠졌고 기다리는 주문의 할 일에도 없다.
+- **`dispatch_ready`가 NULL이면 모름이다.** 판매 중인 상품에 NULL이 한 줄이라도 있으면 N은 NULL이다. 그 상품에 할 일이 있어도 같다. 준비된 것이나 준비되지 않은 것으로 보지 않는다. 판매 중이 아닌 상품의 NULL은 N을 막지 않는다. 열이 생기기 전에 만든 snapshot은 판매 중 상품이 있으면 NULL이 된다. 새로 만든 snapshot부터 숫자가 나온다.
 - 할 일 하나가 여러 상품에 걸치면 그 상품을 모두 뺀다. 상품과 무관한 할 일은 빼지 않는다.
 - **보낼 발주에 든 상품도 뺀다(DEC-046).** 발주서 할 일의 `product_ids`로만 뺀다. 차수에 저장된 상품주문(`read_snapshot_dispatch_items`)의 상품으로는 빼지 않는다. 거기에는 오늘 전달된 뒤 끝난 줄도 들어 있어, 다시 보낼 것이 없는 상품까지 N에서 빠지기 때문이다. 읽기에서 판정한 발주는 DB가 남은 발주 줄의 상품을 `product_ids`에 모두 넣게 한다(§24.6). **예외가 근거인 발주 할 일은 DB가 이것을 검사하지 않으므로** 걸린 상품을 모두 넣는 것은 서버가 지킨다. 두 경우 모두 다시 보내지 않을 줄의 상품을 더 넣어도 DB는 막지 않는다. 할 일이 아닌 저절로 나갈 발주(자동 공급처)와 자체 출고 차수는 빼지 않는다. 자체 출고 상품은 "직접 출고 · 송장 입력 필요" 할 일로 빠진다.
 - **안 보낸 차수**는 `sent=false`이거나 `전달실패`인 차수다. 전달됨 → 무응답 → 다시 보내기 → 전달실패인 차수는 앞선 `delivered_at`이 남아 `sent=true`로 저장되지만 다시 보낼 것이므로 안 보낸 차수로 본다. 취소한 차수는 뺀다.
@@ -5383,7 +5409,7 @@ SELECT CASE WHEN
 - 경로를 모르는 `전달실패` 차수의 줄이 전달된 뒤 모두 끝났으면 다시 보낼 것이 없는데도 NULL이다. 오늘 전달된 차수의 끝난 줄만 저장돼 있어도 주문이 든 것으로 보기 때문이다. 모르는 쪽으로 두는 것이라 정상으로 보이지는 않는다. `remaining`이 생겼으므로 위 식의 마지막 `EXISTS`에 `i.remaining IS DISTINCT FROM false`를 더하면 정확해진다. 이 판은 식을 바꾸지 않았다.
 - **서버가 §23.1의 조건으로 남은 발주 줄을 읽기 전에는 N을 내보내지 않는다.** 지금 서버의 `dispatches` 상태는 주문 수집 여부로만 정해진다. 되살린 주문이나 확정 전 배정 없는 줄이 빠져도 `complete`이고, 그렇게 상품주문이 0건 저장된 경로 모름 차수가 있으면 N이 NULL이 아니라 숫자로 나온다(T277-132).
 - 전달 경로 열이 생기기 전의 snapshot도 안 보낸 차수에 주문이 있으면 이 규칙으로 NULL이 된다.
-- 상품, 할 일, 차수 가운데 하나라도 다 확인하지 못했거나 판매 중을 모르는 행이 하나라도 있으면 NULL이다. 확인된 0은 0이다.
+- 상품, 할 일, 차수 가운데 하나라도 다 확인하지 못했거나, 판매 중을 모르는 행이나 판매 중인데 준비됐는지 모르는 행이 하나라도 있으면 NULL이다. 확인된 0은 0이다.
 - 재고 네 종류를 열기 전(T277-126, §22.4)에는 할 일을 다 센 것이 아니다. 그때까지 서버가 이 값을 쓰지 않고 null로 돌려준다.
 
 ### 22.8 만료·정리와 권한
@@ -5418,6 +5444,16 @@ RLS를 받지 않는 superuser로 직접 넣으면 두 경우에 이름이 남�
 3. 서버와 웹을 되돌린다.
 
 새 열이 남아도 옛 서버는 동작하므로 DB는 그대로 두는 것이 기본이다. 만료와 삭제는 다르다. 만료된 행도 정리가 지우기 전까지 표에 남고, DB down은 `product`·`sale_option` 행이 하나라도 있으면 55000으로 거부한다. down 전에는 정리가 물리 행까지 지웠는지 따로 확인한다. down은 `on_sale`, `archived`와 고정된 이름을 잃지만 길어야 900초짜리 사본이고 원본은 그대로다.
+
+**준비됨을 고정하는 판(T277-301, `20261228040000_home_dispatch_ready.sql`).** `read_snapshot_products`에 NULL을 받는 열 하나와 CHECK 하나를 더한다.
+
+1. **DB를 먼저, 서버를 나중에 적용한다.** 옛 서버는 새 열을 모른 채 그대로 읽고 쓴다. 그 서버가 넣은 행은 NULL이다. 새 서버는 나머지 N의 조건이 열렸을 때만 새 열을 쓰므로 지금은 어느 쪽을 먼저 해도 화면이 같지만, 조건을 연 서버는 이 판이 없으면 홈을 만들지 못한다.
+2. **잠금:** 이 표 하나에 ACCESS EXCLUSIVE를 건다. 열을 더하는 것은 행을 다시 쓰지 않는다. CHECK 확인으로 표를 한 번 읽는데, 스냅샷은 900초짜리라 남은 행이 적다. `lock_timeout`은 5초다. 홈이 상품을 저장하는 중이면 기다리다 55P03으로 실패하고 남는 것이 없으니 다시 실행한다. 다른 표를 잠그지 않으므로 이 migration이 홈 저장과 서로 물리는 일은 없다.
+3. **있던 스냅샷:** 행을 채우지 않는다. 지금의 준비됨을 옛 스냅샷에 넣으면 만든 때의 값이 아니다. 판매 중 상품이 있으면 N은 모름이고, 새로 만든 홈부터 숫자다. 길어야 900초다.
+4. **되돌리기:** 서버를 먼저 되돌리거나 조건을 닫고, 그다음 DB down을 한다. down은 언제나 되고 열과 CHECK만 없앤다. 잃는 것은 스냅샷에 적힌 준비됨뿐이고 원본은 그대로다. 옛 서버는 새 열이 있어도 되므로 DB는 그대로 두는 것이 기본이다. 준비되지 않은 상품까지 세던 앞의 식으로 돌아간다는 점을 함께 본다.
+5. **다시 적용:** down 뒤에 다시 올리면 구조가 처음과 같다. 그 사이에 남아 있던 스냅샷은 3번과 같이 모름이다.
+
+조건을 여는 것은 재고 네 종류(T277-126)와 "발주 준비 안 됨"(T277-291)이 모두 끝난 뒤이고 이 판이 아니다.
 
 ### 22.10 시험과 남은 것
 
@@ -5464,7 +5500,30 @@ RLS를 받지 않는 superuser로 직접 넣으면 두 경우에 이름이 남�
 - 늘어난 것은 받은 주문의 이행, 옵션, 상품을 읽는 시간이다. 기다리는 주문의 수에 따라 는다. 계획은 표마다 한 번 읽는 hash join이고 `waiting`은 한 번만 만든다. 색인은 더하지 않았다. 스냅샷 만들기에서 달라지는 문장은 이것 하나다.
 - `:waiting_items`를 `n.id = ANY (…)`로 쓰면 통계가 없을 때 주문마다 배열을 다시 훑어 5,000건에 4.8초가 걸렸다. `unnest`를 조인하는 모양을 지킨다.
 
-인덱스는 더하지 않았다. 서버 조회와 HTTP 응답은 구현 전이라 시험하지 않았다. 지금 서버의 `preparation`은 모든 활성 상품을 세고 공급처 품목명을 보지 않으므로 §22.6과 다르다.
+**준비된 상품만 세기(T277-301).** `verify-ready-count.ts`(RC01~06, `db:verify`에 포함)와 `verify-ready-count-upgrade.ts`(RU01~03, `db:verify:migrations`에 포함)가 본다.
+
+| 시험 | 보는 것 |
+| --- | --- |
+| RC01 | 네 칸 가운데 무엇이 빠져도 N에서 빠지고, 할 일이 0건이면 N이 M과 같음 |
+| RC02 | R의 주문만 기다릴 때의 S와, 공급처의 시각을 모두 껐고 기다리는 주문이 없는 Q가 어느 할 일에도 없으면서 N에도 없음. 준비됨 조건을 뺀 식은 둘을 센다 |
+| RC03 | 준비됨의 식 변이 9종과 N의 식 변이 2종은 적어 둔 상품만 바뀜 |
+| RC04 | 판매 중 상품의 NULL은 N을 모름으로, 판매 중이 아닌 상품의 NULL은 상관없음. 확인된 0. 저장하는 값의 조합 9가지 |
+| RC05·06 | 쪽을 넘기는 사이 칸이 바뀌어도 만든 홈의 N은 그대로. 판매자 격리와 앱 역할의 수정 거부 |
+| RU01~03 | 자료가 있는 앞 판에서 올리기, 옛 서버의 INSERT, 저장 중일 때의 실패, 되돌리기와 다시 적용(§22.9) |
+
+HT07과 SD10은 앞 판에 고정된 시험이라 새 열이 없다. 문서의 식에서 준비됨 조건 두 곳만 떼고 돌린다. 식 전체는 RC01~06이 본다. 서버에서 조건을 연 조회와 HTTP 응답은 `home-v2-products.integration.test.ts`가 본다.
+
+시간은 2026-12-26에 격리 PG 17.12, 앱 역할(RLS 적용), 상품 5,000개와 옵션 10,000개로 쟀다. 앞의 식과 번갈아 돌린 중앙값이고 1분 부하는 8~12다. 준비됨은 `measure-schedule-count.ts`, 나머지 N은 `MEASURE_ONLY=remaining`·`batch`와 `MEASURE_BASE`를 준 `measure-home-snapshot.ts`로 잰다.
+
+| 재는 것 | 통계 없음 | 통계 있음 |
+| --- | --- | --- |
+| 상품마다 준비됨(`sql:ready-products`, 기다리는 주문은 빈 배열) | 59.7ms(3번) | 83.5ms(15번) |
+| 나머지 N, 할 일 10,000건: 앞의 식 → 지금(7번씩) | 14ms → 14ms | 10ms → 10ms |
+| 나머지 N, 발주 할 일 1,000건을 더함: 앞의 식 → 지금(7번씩) | 17ms → 17ms | 13ms → 13ms |
+
+홈을 만들 때 늘어나는 문장은 첫 줄 하나이고 조건이 닫힌 동안에는 돌지 않는다. "발주 준비 안 됨"도 만들게 되면 §22.6의 식을 두 번 돌리지 않고 한 결과를 나눠 쓴다. 나머지 N을 잰 자료는 모든 상품에 할 일이 있어 답이 0이다.
+
+인덱스는 더하지 않았다. "발주 준비 안 됨"의 서버 조회는 구현 전이라 시험하지 않았다. 지금 서버의 `preparation`은 모든 활성 상품을 세고 공급처 품목명을 보지 않으므로 §22.6과 다르다.
 
 ## 23. 직접 전달 발주 파일의 판과 취소 응답 (T277-156)
 
@@ -6198,7 +6257,7 @@ WHERE p.channel_snapshot = 'self' AND c.cancel_state IN ('출고확인중', '판
 
 ### 24.9 시험과 남은 것
 
-`packages/db/scripts/verify-self-dispatch.ts`(SD01~SD11, `db:verify`에 포함)가 격리 PG17에서 확인한다. 거부 규칙마다 그 규칙을 뺀 변이에서 거부가 사라지는지 본다. §22.7과 §24.3의 SQL은 이 문서에서 읽어 그대로 실행한다. 이 시험은 `20261224020000` 판에 고정돼 있어 그 판의 규칙을 본다.
+`packages/db/scripts/verify-self-dispatch.ts`(SD01~SD11, `db:verify`에 포함)가 격리 PG17에서 확인한다. 거부 규칙마다 그 규칙을 뺀 변이에서 거부가 사라지는지 본다. §22.7과 §24.3의 SQL은 이 문서에서 읽어 그대로 실행한다. 이 시험은 `20261224020000` 판에 고정돼 있어 그 판의 규칙을 본다. 그 판에는 `dispatch_ready`가 없어 §22.7의 식에서 준비됨 조건만 떼고 돌린다(T277-301, §22.10).
 
 `packages/db/scripts/verify-self-dispatch-guard.ts`(SG01~SG13, `db:verify`에 포함)가 T277-159 판을 확인한다. 외부 차수의 전이는 저장 여부가 직전 판과 같은지 하나씩 견주고, 자체 출고는 차수 상태 넷에서 전이 전수를 본다. 거부마다 그 조건 하나를 뺀 함수에서 같은 순서가 저장되는지도 본다. 두 세션 경합, 5년 파기, 다른 판매자, down/up이 들어 있다.
 
@@ -7856,6 +7915,8 @@ P와 Q는 따로 정한 시각을 모두 껐고 R과 S는 "공급처와 같게"�
 | R만 | P, Q | P, Q("1년 안에 없음"일 때) | 없음 |
 | P와 R | Q | Q | 없음 |
 
+여기서 세지 않은 상품을 정상으로 세는 것은 아니다. R의 주문만 기다릴 때의 S나 모두 껐을 때의 Q처럼 어느 할 일에도 없는 상품도 준비되지 않았으므로 "정상 자동 처리 중"에서 뺀다(R437, §22.7).
+
 | 경우 | 결과 |
 | --- | --- |
 | 할 일은 Q 때문에 열려 있고 P의 주문은 보류, 취소, 연결 해제, 발주로 빠짐 | P는 거짓. `exception_targets`에는 빠진 주문도 남으므로 그 행으로 정하지 않는다 |
@@ -7870,7 +7931,7 @@ P와 Q는 따로 정한 시각을 모두 껐고 R과 S는 "공급처와 같게"�
 
 | 안 | 판단 |
 | --- | --- |
-| **서버가 구한 대상 주문을 받음(고름)** | 실을 수 있는 주문의 조건은 서버 함수 하나라는 §27.6을 지킨다. 홈 줄과 언제나 같은 주문을 본다. 기다리는 주문이 있는 상품은 두 곳에서 다 빠지지 않는다. 시각 하나로 함께 풀려 뺀 다른 상품은 어느 줄에도 나오지 않는다. 다음 발주 시각이 없는지까지 본 목록이다. 약점은 빈 배열을 잘못 넣어도 DB가 모른다는 것이다. 그때는 상품이 두 줄에 보이고, 숨지는 않는다 |
+| **서버가 구한 대상 주문을 받음(고름)** | 실을 수 있는 주문의 조건은 서버 함수 하나라는 §27.6을 지킨다. 홈 줄과 언제나 같은 주문을 본다. 기다리는 주문이 있는 상품은 두 곳에서 다 빠지지 않는다. 시각 하나로 함께 풀려 뺀 다른 상품은 어느 줄에도 나오지 않고 "정상 자동 처리 중"에도 세지 않는다(§22.7). 다음 발주 시각이 없는지까지 본 목록이다. 약점은 빈 배열을 잘못 넣어도 DB가 모른다는 것이다. 그때는 상품이 두 줄에 보이고, 숨지는 않는다 |
 | 조건을 §22.6에 SQL로 다시 씀 | 상태, 취소, 배정, 빈 칸, 거래처 상품의 조건이 두 곳에 있어 한쪽만 고치면 상품이 숨는다. "1년 안에 없음"은 SQL로 계산할 수 없다 |
 | 서버가 구한 `product_ids`만 받음 | 위 표의 "공급처와 같게인 옵션의 주문"과 주문의 공급처를 알 수 없다. 서버가 갈라 주면 규칙이 두 곳으로 나뉜다 |
 | `exception_targets`의 상품 | 빠진 주문도 남아 R373의 문제가 다시 생긴다 |
