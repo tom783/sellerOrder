@@ -1,6 +1,7 @@
 import { deepStrictEqual } from "node:assert/strict";
 import type { parse } from "yaml";
 import { withoutClaimFollowup } from "./claim-followup-projection.ts";
+import { withoutMappingLine } from "./mapping-line-projection.ts";
 import { withoutMarketplaceDispatch } from "./marketplace-dispatch-projection.ts";
 import { withoutShipCheck } from "./ship-check-projection.ts";
 
@@ -66,6 +67,7 @@ function withoutTaskDetail(api: ReturnType<typeof parse>) {
 /** T277-227과 T277-251의 추가분만 확인하고 뗀 계약. 나머지는 이전 기준과 계속 대조한다. 현재 모양은 home-v2.contract.test.ts가 검증한다. */
 export function withoutHomeV2(source: ReturnType<typeof parse>) {
   const api = structuredClone(source), all = api.components.schemas;
+  withoutMappingLine(api);
   withoutShipCheck(api);
   withoutClaimFollowup(api);
   withoutMarketplaceDispatch(api);
