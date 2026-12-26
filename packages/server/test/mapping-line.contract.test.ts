@@ -59,6 +59,7 @@ const messages: Record<string, string> = {
   LINE_ORDERS_CHANGED: "그사이 주문이 바뀌었어요. 확인하고 다시 눌러 주세요",
   LINE_CONNECTION_CHANGED: "그사이 상품 연결이 바뀌었어요. 확인하고 다시 눌러 주세요",
   MULTIPLE_CONNECTIONS: "연결된 상품이 여러 개예요. 상품 하나를 골라 주세요",
+  OPTION_SETUP_ALREADY_SET: "그사이 이 상품에 정한 값이 생겨 저장하지 않았어요. 확인하고 다시 눌러 주세요",
   MULTIPLIER_ONLY_CHANGE: "이미 이 상품에 연결돼 있어요. 수량을 바꾸려면 연결을 해제하고 다시 연결해 주세요",
 };
 const problem = (code: string, path: string, extra: object = {}) => ({ type: "about:blank", title: "저장하지 않음", status: 409, code: "INVALID_TRANSITION", traceId: "t", retryable: false, errors: [{ path, code, message: messages[code] ?? "합성 문구" }], ...extra });
@@ -288,12 +289,25 @@ describe("다른 상품에 연결과 해제 (완료 기준 ③)", () => {
     expect(setup(follows, { scheduleTimes: [] }), "이미 공급처와 같게").toEqual({ saved: [] });
     expect(setup(follows, { scheduleTimes: ["16:00"] }), "공급처의 시각으로 나가는 옵션을 따로 정하지 않음").toEqual({ code: "OPTION_SETUP_ALREADY_SET", conflicts: ["/target/scheduleTimes"] });
     expect(setup({ ...follows, effectiveTime: false }, { scheduleTimes: ["16:00"] }), "공급처에도 켜진 시각이 없음").toEqual({ saved: ["scheduleTimes"] });
-    const row = (path: string) => ({ path, code: "OPTION_SETUP_ALREADY_SET", message: "합성" }), conflict = problem("OPTION_SETUP_ALREADY_SET", "/target/supplierId");
-    accept("MappingLineSetupConflict", [["한 칸", conflict], ["세 칸", { ...conflict, errors: contract.target.setup.map((field: string) => row(`/target/${field}`)) }]]);
-    reject("MappingLineSetupConflict", [["어느 칸인지 없음", { ...conflict, errors: [] }], ["모르는 칸", { ...conflict, errors: [row("/target")] }], ["다른 사유", problem("STATE_NOT_ELIGIBLE", "/target/supplierId")]]);
+    expect(contract.target.otherLines).toContain("화면에도 알리지 않는다");
+  });
+  it("이미 정한 값과 달라 거절하면 다른 칸과 그 옵션의 지금 값 셋을 COPY의 글 하나와 함께 준다 (R472)", () => {
+    const slot = { localTime: "10:00", weekdays: [1, 2, 3, 4, 5], enabled: true };
+    const full: S["MappingLineOptionSetup"] = { saleOptionId: "option-y", skus: ["SKU-Y"], supplier: { id: "supplier-1", name: "제주농장" }, schedule: { mode: "same_as_supplier", slots: [slot] } };
+    const none: S["MappingLineOptionSetup"] = { saleOptionId: "option-y", skus: [], supplier: null, schedule: { mode: "same_as_supplier", slots: [] } };
+    const conflict = (currentSetup: object, ...fields: string[]) => ({ ...problem("OPTION_SETUP_ALREADY_SET", ""), errors: fields.map(field => ({ path: `/target/${field}`, code: "OPTION_SETUP_ALREADY_SET", message: messages.OPTION_SETUP_ALREADY_SET })), currentSetup });
+    accept("MappingLineOptionSetup", [["모두 있음", full], ["모두 빔", none], ["따로 정함", { ...full, schedule: { mode: "own", slots: [slot] } }], ["따로 정한 시각을 모두 끔", { ...full, schedule: { mode: "own", slots: [] } }], ["묶음", { ...full, skus: ["A", "B"] }]]);
+    reject("MappingLineOptionSetup", [...["skus", "supplier", "schedule", "saleOptionId"].map((field): Example => [`${field} 없음`, without(full, field)]), ["공급처 이름 없음", { ...full, supplier: { id: "supplier-1" } }], ["가르지 않은 시각", { ...full, schedule: { slots: [slot] } }], ["꺼진 시각", { ...full, schedule: { mode: "own", slots: [{ ...slot, enabled: false }] } }]]);
+    accept("MappingLineSetupConflict", [["세 칸", conflict(full, ...contract.target.setup)], ["공급처만 있음", conflict({ ...none, supplier: full.supplier }, "supplierId")], ["상품 코드만 있음", conflict({ ...none, skus: ["SKU-Y"] }, "sku")]]);
+    reject("MappingLineSetupConflict", [["지금 값이 없음", without(conflict(full, "sku"), "currentSetup")], ["어느 칸인지 없음", conflict(full)], ["모르는 칸", conflict(full, "quantityMultiplier")], ["줄의 current와 섞임", { ...conflict(full, "sku"), current: { line: connected, preview: null } }],
+      ...contract.target.setup.map((field: string): Example => [`${field}이 비었는데 다르다고 함`, conflict(none, field)]), ["다른 글", { ...conflict(full, "sku"), errors: [{ path: "/target/sku", code: "OPTION_SETUP_ALREADY_SET", message: "합성" }] }], ["다른 사유", { ...problem("STATE_NOT_ELIGIBLE", "/target/sku"), currentSetup: full }]]);
+    check("MappingLineChanged", { ...problem("LINE_NAMES_CHANGED", "/shownNames", { current: { line: recheck, preview: null } }), currentSetup: full }, false, "LINE_*에 옵션의 값");
+    expect(contract.target.setupCurrent).toBe("currentSetup");
+    for (const name of ["previewMappingLineChange", "connectMappingLine"] as const) expect(operation(name).description, name).toContain("지금 값 셋(currentSetup)");
+    for (const text of ["거절은 그사이 다른 곳에서 값이 정해진 때만 생긴다(R472)", "화면에도 알리지 않는다(R472)"]) expect(section).toContain(text);
     for (const name of ["previewMappingLineChange", "connectMappingLine"] as const) expect(conflictSchemas(name), name).toContain("MappingLineSetupConflict");
     for (const name of ["confirmMappingLine", "unlinkMappingLine"] as const) expect(conflictSchemas(name), name).not.toContain("MappingLineSetupConflict");
-    expect(contract.target.otherLines).toContain("세 수와 결과의 수와 확인값에 넣지 않는다");
+    expect(contract.target.otherLines).toContain("세 수와 결과의 수와 확인값에 넣지 않고");
     expect(section).toContain("이미 발주서에 든 주문을 옮기는 일은 없다");
   });
   it("결과는 줄 전체이고 옮긴 수와 새로 들어간 수를 따로 주며 바꾼 뒤의 글은 둘을 더한다 (SCN-MAP-06)", () => {
@@ -370,7 +384,7 @@ describe("여는 조건과 옛 쓰기 (완료 기준 ⑤)", () => {
     expect(contract.pendingStorage).toBeUndefined();
     for (const word of ["R462의 답을", "R463의 답을", "R466의 답을", "답을 기다린다", "추천안"]) { expect(section).not.toContain(word); for (const name of all) expect(JSON.stringify(operation(name)), name).not.toContain(word); }
     expect(section).toContain("공급처를 따로 정한 교환 재발송도 그대로 두고 어느 수에도 세지 않는다(R466)");
-    for (const word of ["기획 PR 345", "기획 PR 348", "R462", "R463", "R464", "R466", "R467"]) expect(contract.planning).toContain(word);
+    for (const word of ["기획 PR 345", "기획 PR 348", "R462", "R463", "R464", "R466", "R467", "R472"]) expect(contract.planning).toContain(word);
   });
   it("옛 쓰기 셋은 요청을 그대로 두고 갈 곳을 적는다", () => {
     for (const [path, method, name] of replacedOperations) {
