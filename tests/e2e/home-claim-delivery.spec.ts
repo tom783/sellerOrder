@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { components } from "../../apps/web/app/_shell/trade-api.generated.ts";
 import { schemaErrors } from "../../packages/server/test/fixtures/openapi-schema.ts";
 import { problem } from "./fixtures.ts";
+import { listen } from "./spoken.ts";
 import { detailProduct, now } from "./task-detail-data.ts";
 import { collectionNotice, resumeNotice, sendBackOwn } from "./task-followup-data.ts";
 import { cancelUndelivered, cancelUndeliveredLate, cancelUnanswered, kindApi } from "./task-kind-data.ts";
@@ -12,6 +13,7 @@ const csrf = "synthetic-owner-csrf-for-home";
 const delivered = "전달했다고 표시했어요";
 const sentBack = "돌려보냈다고 표시했어요";
 const failed = "저장하지 못했어요. 다시 눌러 주세요";
+const forbidden = "이 계정으로는 저장할 수 없어요. 로그인한 계정을 확인해 주세요";
 const nextProduct = "성주 참외 가정용 2kg";
 const qty = "수량 확인 못 함(판매처 주문 2개)";
 const qtyNote = "보낸 수량을 확인하지 못해 문구에서 뺐어요. 필요하면 적어서 보내 주세요";
@@ -213,6 +215,33 @@ test("기한을 넘겨 전한 표시 뒤에는 남은 일을 보여 주고 완�
   await expect(save(page)).toHaveCount(0);
 });
 
+test("기한을 넘겨 저장한 뒤 상세만 읽지 못해도 전한 결과를 한 번 알리고 상세를 다시 읽을 수 있다", async ({ page }) => {
+  const spoken = await listen(page);
+  const incoming = claim({ cancelState: "판매자확인필요" });
+  const live = await scene(page, cancelUndeliveredLate, incoming);
+  await page.route("**/v1/claims/claim-1/manual-delivered", route => {
+    live.failed = true;
+    live.snapshot += "-late";
+    return route.fulfill({ json: { ...incoming, revision: 20 } });
+  });
+  await page.goto(home);
+  await save(page).click();
+  const detail = details(page), voice = page.locator(".claim-delivery-voice");
+  const retry = detail.getByRole("button", { name: "열어 둔 할 일 다시 확인하기" });
+  await expect(detail.locator(".task-recheck")).toContainText("에 확인한 내용이에요");
+  await expect(retry).toBeFocused();
+  await expect(detail.locator(".claim-delivery-result")).toHaveCount(0);
+  await expect(save(page)).toHaveCount(0);
+  await expect(voice).toHaveText(delivered);
+  live.failed = false;
+  live.tasks = [cancelUnanswered];
+  live.snapshot += "-recovered";
+  await retry.click();
+  await expect(detail.locator(".task-reason")).toContainText("공급처가 출고를 멈췄는지 아직 답하지 않았어요");
+  await expect(retry).toHaveCount(0);
+  expect((await spoken.all()).filter(text => text === delivered)).toEqual([delivered]);
+});
+
 test("다른 화면이 기한 지난 출고 중지를 먼저 기록했으면 남은 상세에 이미 기록했다고 표시한다", async ({ page }) => {
   const live = await scene(page, cancelUndeliveredLate, claim({ cancelState: "판매자확인필요" }));
   await page.route("**/v1/claims/claim-1/manual-delivered", route => {
@@ -273,7 +302,7 @@ for (const outcome of [
   { status: 412, code: "VERSION_CONFLICT", text: "그사이 주문이 바뀌었어요. 확인하고 다시 눌러 주세요" },
   { status: 404, code: "NOT_FOUND", text: failed },
   { status: 401, code: "UNAUTHENTICATED", text: "sellerOrder 로그인이 풀려 저장하지 못했어요. 다시 로그인해 주세요" },
-  { status: 403, code: "SCOPE_FORBIDDEN", text: "이 계정으로는 저장할 수 없어요. 로그인한 계정을 확인해 주세요" },
+  { status: 403, code: "SCOPE_FORBIDDEN", text: forbidden },
   { status: 429, code: "RATE_LIMITED", text: failed },
 ]) test(`${outcome.status}: 현재 할 일에 저장 실패와 복구 동작을 보인다`, async ({ page }) => {
   const live = await scene(page);
@@ -327,7 +356,85 @@ test("다른 줄로 옮긴 뒤에 도착한 앞 요청은 그 줄에 결과를 �
   await expect(page.getByText(delivered, { exact: true })).toHaveCount(0);
 });
 
+test("저장 중 다른 상품을 열었다 돌아오면 같은 요청을 기다리고 그 상세에서만 실패를 알린다", async ({ page }) => {
+  await scene(page);
+  const answer = gate();
+  let requests = 0;
+  await page.route("**/v1/claims/claim-1/manual-delivered", async route => {
+    requests++;
+    await answer.promise;
+    return route.fulfill({ status: 403, json: problem("SCOPE_FORBIDDEN", 403) });
+  });
+  await page.goto(home);
+  await save(page).click();
+  await expect(save(page, "저장하는 중")).toBeDisabled();
+  await expect.poll(() => requests).toBe(1);
+  const list = page.getByRole("region", { name: "할 일 표시줄", exact: true });
+  const next = list.getByRole("link", { name: /성주 참외/ });
+  const original = list.getByRole("link", { name: /통영 건멸치/ });
+  await next.click();
+  await expect(details(page).getByRole("heading", { level: 1, name: nextProduct })).toBeVisible();
+  await expect(save(page, "저장하는 중")).toHaveCount(0);
+  await expect(page.getByText(forbidden, { exact: true })).toHaveCount(0);
+  await original.click();
+  const pending = save(page, "저장하는 중");
+  await expect(pending).toBeDisabled();
+  await expect(save(page, "문구 복사")).toBeEnabled();
+  await pending.focus();
+  await page.keyboard.press("Enter");
+  answer.release();
+  await expect(details(page).getByText(forbidden, { exact: true })).toBeVisible();
+  await expect(save(page)).toBeFocused();
+  expect(requests).toBe(1);
+  await next.click();
+  await expect(details(page).getByRole("heading", { level: 1, name: nextProduct })).toBeVisible();
+  await expect(page.getByText(forbidden, { exact: true })).toHaveCount(0);
+});
+
+for (const outcome of ["완료", "닫힘"] as const) test(`저장 응답으로 문구 복사가 없어지면 다음 조작 위치로 옮긴다(${outcome})`, async ({ page }) => {
+  const spoken = await listen(page);
+  const closing = outcome === "닫힘";
+  const live = await scene(page, closing ? resumeNotice : cancelUndelivered, claim({ cancelState: closing ? "고객철회됨" : "판매자전달대기" }));
+  const answer = gate();
+  await page.route(`**/v1/claims/claim-1/${closing ? "resume" : "manual"}-delivered`, async route => {
+    await answer.promise;
+    live.tasks = [];
+    live.snapshot += "-saved";
+    return closing
+      ? route.fulfill({ status: 409, json: { ...problem("INVALID_TRANSITION", 409), errors: [{ path: "/claimId", code: "FOLLOWUP_AUTO_CLOSED", message: "합성 오류" }] } })
+      : route.fulfill({ json: claim({ revision: 20, cancelState: "출고확인중" }) });
+  });
+  await page.goto(home);
+  await expect(save(page, "문구 복사")).toBeEnabled();
+  if (closing) {
+    await save(page).focus();
+    await page.keyboard.press("Enter");
+    await expect(save(page, "저장하는 중")).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+  } else {
+    // 클릭으로 초점을 받지 않는 경우에도 나중에 복사로 옮긴 초점을 이어 간다.
+    await save(page).evaluate(button => (button as HTMLButtonElement).click());
+    await expect(save(page, "저장하는 중")).not.toBeFocused();
+    await save(page, "문구 복사").focus();
+  }
+  await expect(save(page, "문구 복사")).toBeFocused();
+  answer.release();
+  await expect(save(page, "문구 복사")).toHaveCount(0);
+  if (closing) {
+    const closed = "그사이 주문이 바뀌어 이 할 일은 닫혔어요. 지금 할 일을 확인해 주세요";
+    await expect(page.getByRole("link", { name: /성주 참외/ })).toBeFocused();
+    expect((await spoken.all()).filter(text => text === closed)).toEqual([closed]);
+  } else {
+    const result = details(page).locator(".claim-delivery-result");
+    await expect(result).toHaveText(delivered);
+    await expect(result).toBeFocused();
+    await expect(page.locator(".claim-delivery-voice")).toBeEmpty();
+    expect((await spoken.all()).filter(text => text === delivered)).toEqual([]);
+  }
+});
+
 for (const outcome of ["성공", "실패"] as const) test(`저장 ${outcome} 전에 같은 상세에서 옮긴 키보드 초점은 대상이 남아 있으면 유지된다`, async ({ page }) => {
+  const spoken = await listen(page);
   const live = await scene(page);
   await page.setViewportSize({ width: 390, height: 844 });
   const answer = gate();
@@ -348,7 +455,7 @@ for (const outcome of ["성공", "실패"] as const) test(`저장 ${outcome} 전
   await expect(copyButton).toBeFocused();
   if (outcome === "실패") {
     answer.release();
-    await expect(details(page).getByText("이 계정으로는 저장할 수 없어요. 로그인한 계정을 확인해 주세요", { exact: true })).toBeVisible();
+    await expect(details(page).getByText(forbidden, { exact: true })).toBeVisible();
     await expect(copyButton).toBeFocused();
   } else {
     // 완료된 할 일의 복사 버튼은 함께 사라진다. 같은 상세에 남는 링크로 옮긴다.
@@ -359,5 +466,6 @@ for (const outcome of ["성공", "실패"] as const) test(`저장 ${outcome} 전
     await expect(details(page).locator(".claim-delivery-result")).toHaveText(delivered);
     await expect(copyButton).toHaveCount(0);
     await expect(close).toBeFocused();
+    await expect.poll(async () => (await spoken.all()).filter(text => text === delivered)).toEqual([delivered]);
   }
 });

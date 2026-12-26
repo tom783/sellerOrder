@@ -56,21 +56,24 @@ export function ClaimDeliveryControls(props: ControlsProps) {
   return useClaimDeliveryContext() ? <DeliveryButtons {...props} /> : <TaskNotices texts={[props.notice]} />;
 }
 function DeliveryButtons({ action, props, claimId, claim, manual, notice }: ControlsProps) {
-  const { home } = useWorkData(), { taskKey: selectedTask } = useHomeSelection(), { entry, start, retryAt } = useClaimDelivery();
+  const { home } = useWorkData(), { taskKey: selectedTask } = useHomeSelection(), { entry, start, resume, retryAt } = useClaimDelivery();
   const { task, productId, fresh, round } = props;
   const taskKey = taskIdentity(task), picked = productId ?? selectedTask;
-  const own = entry?.claimId === claimId && entry.taskKey === taskKey && entry.picked === picked ? entry : null;
+  const own = entry?.action === action && entry.claimId === claimId && entry.taskKey === taskKey && entry.picked === picked ? entry : null;
   const phase = own?.phase, inline = phase?.kind === "inline" ? phase : null;
   const busy = phase?.kind === "saving" || phase?.kind === "checking";
   const retryWait = useRetryWait(retryAt(action, claimId));
   const message = manual?.value.status === "ready" ? manual.value.data.message : undefined;
   const { status, copyMessage } = useCopyMessage(message);
   const button = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (!own && claimId && picked) resume({ action, claimId, picked, taskKey }, round, button.current);
+  }, [own, action, claimId, picked, taskKey, round, resume]);
   useLayoutEffect(() => { if (own && inline) restoreClaimFocus(own, button.current); }, [own, inline]);
   const revision = claim.value.status === "ready" ? claim.value.data.revision : undefined;
   const label = action === "back" ? copy.sentBack : copy.delivered;
   if (!fresh && !busy && !inline) return <TaskNotices texts={[notice]} />;
-  if (phase?.kind === "detail" || phase?.kind === "list") return null;
+  if (phase?.kind === "detail" || phase?.kind === "list" || phase?.kind === "late") return null;
   return <>
     <ReadRecheck target="opened" reads={[claim]} retryMissing />
     <TaskActions notice={<>
@@ -91,8 +94,12 @@ function DeliveryButtons({ action, props, claimId, claim, manual, notice }: Cont
 }
 
 export function ClaimDetailResult({ entry }: { entry: NonNullable<ReturnType<typeof useClaimDelivery>["entry"]> }) {
+  const { announce } = useClaimDelivery();
   const result = useRef<HTMLParagraphElement>(null);
-  useLayoutEffect(() => { if (entry.phase.kind === "detail" && !entry.phase.speak) restoreClaimFocus(entry, result.current); }, [entry]);
+  useLayoutEffect(() => {
+    // 실제로 남아 있는 초점은 그대로 둔다. 결과로 옮겼으면 별도로 같은 글을 알리지 않는다.
+    if (entry.phase.kind === "detail" && document.activeElement !== result.current && !restoreClaimFocus(entry, result.current)) announce(entry);
+  }, [entry, announce]);
   return entry.phase.kind === "detail" ? <p ref={result} tabIndex={-1} className="task-reason claim-delivery-result">
     <MenuIcon name="circle-check" /><span>{entry.phase.text}</span>
   </p> : null;
