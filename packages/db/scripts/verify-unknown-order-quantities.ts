@@ -120,7 +120,16 @@ try {
     await move(app, a.seller, "PO-15", all.batch, { event: { reason_code: reason } });
     assert.deepEqual(await q.one(app, "SELECT state,frozen_at,template_snapshot_id FROM purchase_orders WHERE id=$1", [all.batch]),
       { state: "취소됨", frozen_at: null, template_snapshot_id: null });
-    assert.equal((await q.one(app, "SELECT count(*)::int n FROM delivery_attempts WHERE batch_id=$1", [all.batch])).n, 0);
+    assert.deepEqual(await q.one(app, `SELECT
+      (SELECT count(*)::int FROM batch_template_snapshots WHERE batch_id=$1) AS forms,
+      (SELECT count(*)::int FROM batch_preview_assets WHERE batch_id=$1) AS previews,
+      (SELECT count(*)::int FROM batch_handoff_files WHERE batch_id=$1) AS files,
+      (SELECT count(*)::int FROM delivery_attempts WHERE batch_id=$1) AS attempts,
+      (SELECT count(*)::int FROM job_input_snapshots WHERE batch_id=$1) AS job_inputs,
+      (SELECT count(DISTINCT transaction_id)::int FROM state_events
+       WHERE batch_id=$1 OR (fulfillment_id=ANY($2::uuid[]) AND reason_code=$3)) AS transactions
+      `, [all.batch, all.placed.map(line => line.run), reason]),
+    { forms: 0, previews: 0, files: 0, attempts: 0, job_inputs: 0, transactions: 1 });
     for (const line of all.placed) {
       const fact = await facts(line);
       assert.deepEqual([fact.state, fact.reason, fact.override_by], ["매칭필요", reason, null]);
@@ -202,6 +211,125 @@ try {
     assert.equal(await q.read(app, editing.placed, editing.batch), "3/9/3");
   });
   process.stdout.write("통과 UQ06 연결 저장을 기다린 검사에서 옛 판 충돌, 최신 판으로 재시도하면 제외 없이 발주\n");
+
+  const duplicateLine = async (original: q.Item, batch: string): Promise<q.Item> => {
+    const row = await q.one(app, `INSERT INTO po_lines(seller_id,batch_id,fulfillment_id,order_item_id,product_snapshot,
+      option_snapshot,sku_snapshot,quantity,supplier_id)
+      SELECT seller_id,$2,fulfillment_id,order_item_id,product_snapshot,option_snapshot,sku_snapshot,quantity,supplier_id
+      FROM po_lines WHERE id=$1 RETURNING id`, [original.line, batch]);
+    return { ...original, line: row.id as string };
+  };
+  const readFacts = async (db: pg.Client, lines: q.Item[]) => (await db.query(
+    `SELECT l.id,l.ended_at,f.state,f.supplier_id,x.reason,
+     a.order_item_id IS NOT NULL AS assigned,e.correlation_id,e.aggregate_version,e.occurred_at,
+     l.ended_at=x.checked_at AND e.occurred_at=x.checked_at AS tied
+     FROM po_lines l JOIN fulfillment_runs f ON f.id=l.fulfillment_id
+     LEFT JOIN po_assignments a ON a.line_id=l.id
+     LEFT JOIN po_exclusions x ON x.line_id=l.id
+     LEFT JOIN state_events e ON e.fulfillment_id=f.id AND e.reason_code=$2
+     WHERE l.id=ANY($1::uuid[]) ORDER BY array_position($1::uuid[],l.id),e.aggregate_version`,
+    [lines.map(line => line.line), reason],
+  )).rows;
+
+  for (const across of [false, true]) {
+    const { first, second, missing, extra } = await tx(app, a, async () => {
+      const first = await q.load(app, plain, await reg(unknown, normal));
+      const second = across ? await q.load(app, plain, await reg(normal)) : first;
+      const missing = first.placed[0]!;
+      const extra = await duplicateLine(missing, second.batch);
+      return { first, second, missing, extra };
+    });
+    const lines = [missing, extra, first.placed[1]!, ...(across ? second.placed : [])];
+    const original = await tx(app, a, () => readFacts(app, lines));
+    assert.deepEqual(original.map(f => [f.state, f.ended_at, f.assigned, f.reason]),
+      [["발주대기", null, true, null], ["발주대기", null, false, null],
+        ...lines.slice(2).map(() => ["발주대기", null, true, null])]);
+
+    const failAfterExcluding = await outcome(tx(app, a, async () => {
+      assert.deepEqual((await runCheck(first.batch)).excluded_order_item_ids, [missing.item]);
+      await move(app, a.seller, "PO-01", first.batch);
+      await flush(app);
+      await app.query("SELECT 1/0");
+    }));
+    assert.equal(code(failAfterExcluding.error), "22012", failAfterExcluding.error?.message);
+    assert.deepEqual(await tx(app, a, () => readFacts(app, lines)), original);
+
+    const request = id();
+    await app.query("BEGIN");
+    await q.as(app, a);
+    // 같은 저장에서 이미 제외된 줄에는 최초 제외 사유를 남기고 종료만 한다.
+    const preexcluded = await duplicateLine(missing, second.batch);
+    await q.leave(app, plain, second.batch, preexcluded, { reason: "재조회 실패" });
+    const old = await revision(app, "purchase_orders", first.batch);
+    const saved = await check(app, first.batch, old, request);
+    assert.deepEqual([saved.excluded_order_item_ids, saved.remaining_count], [[missing.item], 1]);
+    assert.deepEqual((await runCheck(first.batch)).excluded_order_item_ids, []);
+    const excluded = await readFacts(app, [missing, extra, preexcluded]);
+    assert.deepEqual(excluded.map(f => [f.state, f.supplier_id, f.assigned, f.reason, f.correlation_id, f.tied]),
+      [["매칭필요", null, false, reason, request, true], ["매칭필요", null, false, reason, request, true],
+        ["매칭필요", null, false, "재조회 실패", request, false]]);
+    assert.deepEqual(excluded.map(f => f.ended_at), excluded.map(() => excluded[0].occurred_at));
+    assert.deepEqual(await q.one(app, "SELECT count(*)::int n FROM state_events WHERE fulfillment_id=$1 AND reason_code=$2", [missing.run, reason]), { n: 1 });
+    assert.deepEqual(await readFacts(app, lines.slice(2)), original.slice(2));
+
+    let contending: ReturnType<typeof outcome<Result>> | undefined;
+    if (across) {
+      await rival.query("BEGIN");
+      await q.as(rival, a);
+      const staleSecond = await revision(rival, "purchase_orders", second.batch);
+      contending = outcome(check(rival, second.batch, staleSecond));
+      await blocked(e.control, rivalPid, appPid);
+    }
+    await move(app, a.seller, "PO-01", first.batch);
+    await flush(app);
+    await q.freeze(app, plain, first.batch, null);
+    await delivered(app, { ...plain, batch: first.batch, items: first.placed });
+    await app.query("COMMIT");
+    await tx(app, a, async () => {
+      assert.equal(await q.read(app, first.placed, first.batch), "-/-/- -/-/2");
+      assert.equal((await facts(first.placed[1]!)).state, "발주전송됨");
+    });
+
+    if (contending) {
+      assert.equal(code((await contending).error), "40001");
+      await rival.query("ROLLBACK");
+      await tx(app, a, async () => {
+        const current = await runCheck(second.batch);
+        assert.deepEqual([current.excluded_order_item_ids, current.remaining_count], [[], 1]);
+        assert.deepEqual(await readFacts(app, second.placed), original.slice(3));
+        await move(app, a.seller, "PO-01", second.batch);
+        await q.freeze(app, plain, second.batch, null);
+        await delivered(app, { ...plain, batch: second.batch, items: second.placed });
+        assert.equal(await q.read(app, second.placed, second.batch), "-/-/2");
+        assert.equal((await facts(second.placed[0]!)).state, "발주전송됨");
+      });
+    }
+    process.stdout.write(`통과 ${across ? "UQ08 다른 차수" : "UQ07 같은 차수"} 활성 줄 중복, 전체 롤백·재시도, 제외마다 같은 사건 하나, 정상 주문 전송\n`);
+  }
+
+  const { open, retained } = await tx(app, a, async () => {
+    const open = await q.load(app, plain, await reg(unknown, normal));
+    const preparing = await q.load(app, plain, []);
+    const retained = await duplicateLine(open.placed[0]!, preparing.batch);
+    await app.query("UPDATE po_assignments SET batch_id=$2,line_id=$3 WHERE order_item_id=$1",
+      [retained.item, preparing.batch, retained.line]);
+    await move(app, a.seller, "PO-01", preparing.batch);
+    return { open, retained };
+  });
+  await tx(app, a, async () => {
+    const original = await facts(retained);
+    assert.deepEqual([original.state, original.ended, original.assigned], ["발주대기", false, true]);
+    const saved = await runCheck(open.batch);
+    assert.deepEqual([saved.excluded_order_item_ids, saved.remaining_count], [[retained.item], 1]);
+    assert.deepEqual(await facts(retained), original);
+    const removed = await facts(open.placed[0]!);
+    assert.deepEqual([removed.ended, removed.reason, removed.reason_code], [true, reason, null]);
+    await move(app, a.seller, "PO-01", open.batch);
+    await q.freeze(app, plain, open.batch, null);
+    await delivered(app, { ...plain, batch: open.batch, items: open.placed });
+    assert.equal((await facts(open.placed[1]!)).state, "발주전송됨");
+  });
+  process.stdout.write("통과 UQ09 이미 전송전확인에 들어간 다른 차수의 같은 이행 줄·배정과 상태 보존\n");
 } finally {
   await e.close();
   const control = new pg.Client({ connectionString: process.env.DB_VERIFY_DATABASE_URL });

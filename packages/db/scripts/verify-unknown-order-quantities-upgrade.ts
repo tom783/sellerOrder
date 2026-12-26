@@ -39,10 +39,15 @@ try {
   const missing = x.placed[0]!;
   await db.query("DELETE FROM po_assignments WHERE line_id=$1", [missing.line]);
   await db.query("COMMIT");
-  const facts = () => q.one(db, `SELECT i.xmin::text AS item_xmin,l.xmin::text AS line_xmin,l.ended_at,
+  const extra = await tx(app, a, () => q.one(app, `INSERT INTO po_lines(seller_id,batch_id,fulfillment_id,order_item_id,
+    product_snapshot,option_snapshot,sku_snapshot,quantity,supplier_id)
+    SELECT seller_id,batch_id,fulfillment_id,order_item_id,product_snapshot,option_snapshot,sku_snapshot,quantity,supplier_id
+    FROM po_lines WHERE id=$1 RETURNING id`, [missing.line]));
+  const facts = async () => (await db.query(`SELECT l.id,i.xmin::text AS item_xmin,l.xmin::text AS line_xmin,l.ended_at,
     f.state,f.xmin::text AS run_xmin,e.reason
     FROM order_items i JOIN po_lines l ON l.order_item_id=i.id JOIN fulfillment_runs f ON f.id=l.fulfillment_id
-    LEFT JOIN po_exclusions e ON e.line_id=l.id WHERE l.id=$1`, [missing.line]);
+    LEFT JOIN po_exclusions e ON e.line_id=l.id WHERE l.id=ANY($1::uuid[]) ORDER BY l.id`,
+  [[missing.line, extra.id]])).rows;
   const existing = await facts();
   const denied = (await outcome(tx(app, a, () => q.form(app, x.batch)))).error as { constraint?: string } | undefined;
   assert.equal(denied?.constraint, "order_item_multiplier_known");
@@ -57,9 +62,12 @@ try {
     await move(app, a.seller, "PO-01", x.batch);
   });
   const excluded = await facts();
-  assert.deepEqual([excluded.state, excluded.reason], ["매칭필요", "quantity_unknown"]);
-  assert(excluded.ended_at);
-  process.stdout.write("통과 UU01 빈 DB와 직전 판 upgrade 구조·ACL 일치, 기존 행 재작성 0, 배정 없이 남은 미상 줄도 제외\n");
+  assert.deepEqual(excluded.map(row => [row.state, row.reason]), [
+    ["매칭필요", "quantity_unknown"], ["매칭필요", "quantity_unknown"],
+  ]);
+  assert(excluded[0].ended_at);
+  assert.deepEqual(excluded[0].ended_at, excluded[1].ended_at);
+  process.stdout.write("통과 UU01 빈 DB와 직전 판 upgrade 구조·ACL 일치, 기존 행 재작성 0, 직전 판이 받아들인 미배정 중복 줄 둘을 함께 제외\n");
 
   await execute("dbmate", ["--migrations-dir", through, "--no-dump-schema", "rollback"], { env: e.env });
   assert.equal(await dump(e.target), original);
