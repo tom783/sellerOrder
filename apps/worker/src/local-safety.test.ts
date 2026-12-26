@@ -3,6 +3,7 @@ import { chmod, mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { ESLint } from "eslint";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { assertWorkerStartup, externalMode, formatChecks, inspectLocalData } from "./local-safety.ts";
 import { localSecretStore } from "./secrets.ts";
@@ -122,16 +123,18 @@ describe("로컬 비밀·실데이터 경계", () => {
     expect(result.stderr).not.toContain(sentinel);
   });
 
-  it("web에서 정적·동적 worker import와 re-export는 ESLint가 거부한다", () => {
-    for (const code of [
-      'import { localSecretStore } from "../../worker/src/secrets.ts"; void localSecretStore;',
-      'export { localSecretStore } from "../../worker/src/secrets.ts";',
-      'void import("../../worker/src/secrets.ts");',
-      'const source = "../../worker/src/secrets.ts"; void import(source);',
-    ]) {
-      const result = spawnSync(process.execPath, ["node_modules/eslint/bin/eslint.js", "--stdin", "--stdin-filename", "apps/web/src/boundary-check.ts"], { cwd: repository, input: code, encoding: "utf8" });
-      expect(result.status).toBe(1);
-      expect(result.stdout).toMatch(/no-restricted-(imports|syntax)/);
+  it("web에서 정적·동적 worker import와 re-export는 ESLint가 거부한다", async () => {
+    // 저장소 설정을 한 번만 읽고 네 코드를 따로 검사한다. 코드마다 ESLint 프로세스를 띄우면 CI에서 5초를 넘는다.
+    const eslint = new ESLint({ cwd: repository });
+    for (const [code, rule] of [
+      ['import { localSecretStore } from "../../worker/src/secrets.ts"; void localSecretStore;', "no-restricted-imports"],
+      ['export { localSecretStore } from "../../worker/src/secrets.ts";', "no-restricted-imports"],
+      ['void import("../../worker/src/secrets.ts");', "no-restricted-syntax"],
+      ['const source = "../../worker/src/secrets.ts"; void import(source);', "no-restricted-syntax"],
+    ] as const) {
+      const results = await eslint.lintText(code, { filePath: "apps/web/src/boundary-check.ts" });
+      const errors = results.flatMap((result) => result.messages).filter((message) => message.severity === 2).map((message) => message.ruleId);
+      expect(errors, code).toContain(rule);
     }
     expect(execFileSync("git", ["check-ignore", "apps/worker/sellerorder-local-secrets.json"], { cwd: repository, encoding: "utf8" }).trim()).toBe("apps/worker/sellerorder-local-secrets.json");
   });
