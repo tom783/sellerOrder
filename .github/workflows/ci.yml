@@ -797,3 +797,61 @@ jobs:
             echo '::error::공통 15분 실행 예산을 소진했습니다.'
             exit 1
           fi
+
+  e2e-compare-shared:
+    needs: setup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CI_DEADLINE: ${{ needs.setup.outputs.deadline }}
+      PLAYWRIGHT_SHARDS: '3'
+    steps: *chromium-steps
+
+  e2e-compare-slow:
+    needs: setup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ['1/3', '2/3', '3/3']
+    env:
+      CI_DEADLINE: ${{ needs.setup.outputs.deadline }}
+      PLAYWRIGHT_SHARD: ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 1
+        with:
+          persist-credentials: false
+      - name: 저장소 다시 받기
+        if: steps.checkout.outcome != 'success'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        timeout-minutes: 2
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/pnpm
+      - name: Chromium 내려받기(apt 없음, 90초씩 두 번)
+        run: |
+          for attempt in 1 2; do
+            if bash scripts/ci/within-budget.sh timeout --kill-after=5s 90s pnpm exec playwright install --only-shell chromium; then exit 0; fi
+            echo "::warning title=Chromium 내려받기 실패::${attempt}번째 시도가 실패했거나 90초를 넘었다."
+          done
+          echo '::error title=Chromium 내려받기 실패::두 번 모두 실패했다. 브라우저 시험은 실행되지 않았다(CI_PLAN 3-1-1절).'
+          exit 1
+      - name: Chromium 앱 스모크
+        id: smoke
+        env:
+          EXTERNAL_SERVICES_MODE: mock
+          E2E_CHROMIUM_READY: '1'
+          E2E_REPORT: e2e-smoke-report.json
+        run: |
+          rm -f "$E2E_REPORT"
+          cpus=$(python3 -c 'import os; print(",".join(map(str, sorted(os.sched_getaffinity(0))[:2])))')
+          echo "저속 비교: CPU $cpus 두 개로 웹 빌드·서버·Chromium 실행"
+          bash scripts/ci/within-budget.sh taskset -c "$cpus" pnpm run ci:e2e-smoke
+          passed=$(node -e 'const { stats } = require("./" + process.env.E2E_REPORT); console.log(stats.expected)')
+          [[ "$passed" =~ ^[1-9][0-9]*$ ]]
+          echo "실행된 브라우저 검사: ${passed}건" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "passed=$passed" >> "$GITHUB_OUTPUT"
