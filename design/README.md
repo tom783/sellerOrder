@@ -21,6 +21,8 @@
 - 주문 상세의 배치 확정: [주문 상세](blocks/order-detail.md). 기본은 받는 사람과 송장 먼저(F-056)다. 이미 발주한 주문의 출고 중지를 직접 전하기 전에는 공급처 연락처와 전할 문구가 먼저다(F-058). [확정 섹션](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1630-2) · [Figma 개발 메모](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1632-13385)
 - 이전 판, 쓰지 않음: 판매자 홈 v1 열두 장([네 장](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=571-110) · [여덟 장](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=585-189)). 확정하지 않았던 할 일 0건·확인 중·확인 못 함 [여덟 장](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=613-11848)은 v2가 대신한다. 발주 시각과 쉬는 날의 [앞선 휴대폰 흐름](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=978-1032)과 [공휴일 비교 판](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1082-50157). PC에서 고치는 자리의 [고르기 판](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1174-50397)은 견준 그림이다(F-049). 견준 그림 셋도 쓰지 않는다: [발주 설정을 묶는 법](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1267-50346)(F-053), [공급처 바꾸기의 순서](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1267-50347)(F-054), [주문을 열었을 때의 순서](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1348-50348)(F-056)
 
+- 주문 목록과 검색 결과의 줄 순서 확정(F-059). 일반 목록에서는 상태를 먼저 훑고, 홈과 목록의 검색 결과에서는 일치값과 주문을 구별할 정보를 먼저 본다. [주문 목록과 검색 결과](blocks/order-list.md)
+
 ## 아직 정하지 않은 것
 
 아래 둘은 디자인 총괄이 정한 임시 기준이다. 그림이 없고 오너가 아직 보지 않았다. 그림으로 정하기 전까지 이대로 만든다.
@@ -55,6 +57,7 @@
 | 할 일 상세 | 블록 | 후보 | 홈에서 할 일을 눌러 까닭을 보고 그 자리에서 처리할 때 | [task-detail](blocks/task-detail.md) |
 | 발주 시각과 쉬는 날 | 블록 | 후보 | 다음 발주를 확인하고 발주하는 시각과 쉬는 날을 정할 때 | [dispatch-schedule](blocks/dispatch-schedule.md) |
 | 상품의 발주 설정과 공급처 바꾸기 | 블록 | 후보 | 상품을 어느 공급처가 언제 보내는지 보고 바꿀 때 | [product-dispatch](blocks/product-dispatch.md) |
+| 주문 목록과 검색 결과 | 블록 | 후보 | 주문 상태를 훑거나 문의받은 주문을 찾을 때 | [order-list](blocks/order-list.md) |
 | 잠깐 뜨는 알림 | 블록 | 후보 | 저장이 끝나 화면이 바뀐 뒤 결과를 알릴 때 | [toast](blocks/toast.md) |
 
 ## 점검
