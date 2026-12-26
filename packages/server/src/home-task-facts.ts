@@ -3,7 +3,7 @@ import type { Database } from "@sellerorder/db";
 import type { S } from "./read-model.ts";
 
 type Row<K extends keyof Database> = Selectable<Database[K]>;
-export type Claim = Pick<Row<"claims">, "id" | "order_item_id" | "kind" | "cancel_state" | "deadline_at" | "deadline_date_only">;
+export type Claim = Pick<Row<"claims">, "id" | "order_item_id" | "kind" | "cancel_state" | "return_state" | "deadline_at" | "deadline_date_only">;
 export type Run = Pick<Row<"fulfillment_runs">, "kind" | "state">;
 export type DeadlineKind = S["HomeTaskDeadline"]["kind"];
 /** 발송 확인(ship_check)은 저장이 받을 때(T277-242)까지 스냅샷에 넣지 않는다. */
@@ -13,8 +13,25 @@ export type BadgeKind = Exclude<S["HomeTaskBadgeKind"], "ship_check">;
 export interface TaskValues {
   badgeKind: BadgeKind | null; deadlineKind: DeadlineKind | null; dueDateOnly: boolean | null; orderedAt: Date | null;
   claimType: S["HomeTaskClaim"]["type"] | null; claimShipped: boolean | null;
+  missingFields: MissingField[] | null; claimState: string | null; claimTask: S["HomeTaskClaimKind"] | null;
+  /** 대상이 클레임이 아닌 할 일의 클레임. 대상이 클레임이면 target이 곧 그것이다. */
+  claimId: string | null;
+  /**
+   * 공급처의 답. self_ship은 답을 보이지 않는 할 일(송장 확인, 취소된 주문 출고, 회수)에도 넣는다. 그 발주를 전한 길이
+   * 직접 출고라 공급처가 없다는 뜻이고, 이것이 없고 supplierId도 null이면 공급처를 모르는 것이다.
+   */
+  supplierAnswer: SupplierAnswer | null; supplierId: string | null;
+  /** 이 할 일을 끝내면 발주될 주문. count가 0이면 확인된 0건이다. */
+  waiting: { count: number; earliest: Date | null } | null;
+  lastCollectedAt: Date | null; replacement: "none" | "stopped" | "shipped" | null;
+  shipment: { id: string; orderRevision: string } | null;
+  /** 클레임이 끝난 뒤의 두 할 일(DB.md §30.11)에만 쓴다. 만드는 서버는 아직 없다. */
+  recipientMasked?: boolean | null; sentOutsideConnection?: boolean | null; sendBackSelfShip?: true | null;
 }
-export const unknownValues = (): TaskValues => ({ badgeKind: null, deadlineKind: null, dueDateOnly: null, orderedAt: null, claimType: null, claimShipped: null });
+export type MissingField = NonNullable<S["HomeTaskDetail"]["missingFields"]>[number];
+export type SupplierAnswer = { state: S["HomeTaskSupplierAnswer"]["state"]; result: S["HomeTaskSupplierAnswer"]["result"]; answeredAt: Date | null };
+export const unknownValues = (): TaskValues => ({ badgeKind: null, deadlineKind: null, dueDateOnly: null, orderedAt: null, claimType: null, claimShipped: null,
+  missingFields: null, claimState: null, claimTask: null, claimId: null, supplierAnswer: null, supplierId: null, waiting: null, lastCollectedAt: null, replacement: null, shipment: null });
 
 /** SCR-01 "줄의 배지"의 순서(API.md §21). 급함과 기한이 같을 때 앞선 것을 고른다. */
 export const badgeOrder: readonly S["HomeTaskBadgeKind"][] = ["out_of_stock", "cancel_block", "cancel_check", "return_check", "exchange_check", "connection_required", "connection_check",
@@ -92,12 +109,19 @@ export const directBadge = (action: string, category: S["HomeTaskCategory"]): Ba
 export const stockUnconfirmed = (task: { action: string; urgent: boolean; dueAt: Date | null; stockCauses?: readonly string[] }) => task.action === "inventory_out_of_stock"
   && (task.urgent || task.dueAt !== null) && (task.dueAt === null || !task.stockCauses?.includes("trading_partner"));
 
-type Missing = { supplier_missing: boolean; schedule_missing: boolean; supplier_item_name_missing: boolean; sku_missing: boolean };
-/** 여러 칸이 빠졌으면 공급처, 발주 시각, 품목명, 상품 코드 순서로 처음 것(API.md §21). */
-export function missingBadge(rows: readonly Missing[]): BadgeKind | null {
-  return rows.some(row => row.supplier_missing) ? "missing_supplier" : rows.some(row => row.schedule_missing) ? "missing_order_time"
-    : rows.some(row => row.supplier_item_name_missing) ? "missing_item_name" : rows.some(row => row.sku_missing) ? "missing_sku" : null;
+export type Missing = { supplier_missing: boolean; schedule_missing: boolean; supplier_item_name_missing: boolean; sku_missing: boolean };
+/** 걸린 옵션들의 빠진 칸 전부. 공급처, 발주 시각, 품목명, 상품 코드 순서다(API.md §21). 빠진 것이 없으면 이 목록으로 말할 것이 없어 null이다. */
+export function missingFieldsOf(rows: readonly Missing[]): MissingField[] | null {
+  const fields: MissingField[] = [];
+  if (rows.some(row => row.supplier_missing)) fields.push("supplier");
+  if (rows.some(row => row.schedule_missing)) fields.push("order_time");
+  if (rows.some(row => row.supplier_item_name_missing)) fields.push("item_name");
+  if (rows.some(row => row.sku_missing)) fields.push("sku");
+  return fields.length ? fields : null;
 }
+const missingBadges: Record<MissingField, BadgeKind> = { supplier: "missing_supplier", order_time: "missing_order_time", item_name: "missing_item_name", sku: "missing_sku" };
+/** 여러 칸이 빠졌으면 처음 것이 배지다. */
+export const missingBadge = (rows: readonly Missing[]): BadgeKind | null => { const first = missingFieldsOf(rows)?.[0]; return first ? missingBadges[first] : null; };
 
 export type BadgeTask = Pick<S["HomeTask"], "urgent" | "dueAt" | "badgeKind" | "deadline" | "claim" | "recommendedOrderQuantity">;
 /** 한 줄의 할 일(고른 칸에 드는 것만) 가운데 하나를 골라 배지 재료를 만든다(R371). 하나라도 몰라 결과가 달라질 수 있으면 null이다. */

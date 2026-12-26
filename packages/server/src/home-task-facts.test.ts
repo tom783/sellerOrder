@@ -6,7 +6,7 @@ import type { S } from "./read-model.ts";
 
 const at = (value: string) => new Date(value), asOf = "2026-12-24T06:00:00.000Z";
 const later = at("2026-12-24T09:00:00.000Z"), dayEnd = at("2026-12-24T14:59:59.999Z");
-const claim = (patch: Partial<Claim> = {}): Claim => ({ id: "c", order_item_id: "i", kind: "cancel", cancel_state: "감지됨", deadline_at: null, deadline_date_only: null, ...patch });
+const claim = (patch: Partial<Claim> = {}): Claim => ({ id: "c", order_item_id: "i", kind: "cancel", cancel_state: "감지됨", return_state: null, deadline_at: null, deadline_date_only: null, ...patch });
 const run = (state: string, kind: "primary" | "replacement" = "primary") => ({ kind, state }) as Run;
 const none = { deadlineKind: null, dueDateOnly: null };
 

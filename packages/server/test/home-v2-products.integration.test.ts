@@ -5,6 +5,7 @@ import { homeValues, hours, when } from "./fixtures/home-values.ts";
 import { schemaErrors, webErrors } from "./fixtures/openapi-schema.ts";
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
 import type { TaskSources } from "../src/home-catalog-sql.ts";
+import { unknownValues } from "../src/home-task-facts.ts";
 import { HomeReadRepository, type HomeFacts, type TaskFact } from "../src/read-home.ts";
 import { ReadProvider } from "../src/read-provider.ts";
 import { ReadSnapshotRepository } from "../src/read-snapshot.ts";
@@ -194,7 +195,7 @@ describe("재고 품절의 원인", () => {
     override async load(...args: Parameters<HomeReadRepository["load"]>): Promise<HomeFacts> {
       const facts = await super.load(...args), option = args[1].options.find(value => value.name === "품절 옵션")!, evidence = args[1].exceptions.find(value => value.kind === "재고 합성")!;
       return { ...facts, gaps: facts.gaps.filter(gap => gap.exceptionId !== evidence.id), tasks: [...facts.tasks, { action: "inventory_out_of_stock", kind: "sale_option", target: option.id, operation: null, category: "발주·상품", relation: "product",
-        products: [option.product_id], exceptions: [evidence.id], listings: [], jobs: [], ...this.stock, ...(this.stock.stockCauses ? { values: { badgeKind: "out_of_stock", deadlineKind: this.stock.dueAt ? "shipping" : null, dueDateOnly: this.stock.dueAt ? false : null, orderedAt: null, claimType: null, claimShipped: null } } : {}) }] };
+        products: [option.product_id], exceptions: [evidence.id], listings: [], jobs: [], ...this.stock, ...(this.stock.stockCauses ? { values: { ...unknownValues(), badgeKind: "out_of_stock", deadlineKind: this.stock.dueAt ? "shipping" : null, dueDateOnly: this.stock.dueAt ? false : null } } : {}) }] };
     }
   }
   const read = async (label: string, stock: ConstructorParameters<typeof WithStock>[0]) => {
