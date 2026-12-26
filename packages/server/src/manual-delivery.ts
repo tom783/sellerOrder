@@ -77,7 +77,11 @@ export function manualDeliveryError(error: unknown, traceId: string): Response {
 // Notices to copy (COPY.md "위의 보낼 문구", "위의 복사할 문구")
 
 export interface NoticeFacts {
-  businessName: string | null; orderNumber: string; quantity: number;
+  businessName: string | null; orderNumber: string;
+  /** 판매처 주문 수량. 문구에는 noticeQuantity가 정한 수를 적는다. */
+  quantity: number;
+  /** 그 주문이 따르는 상품 연결의 수량 배수. 연결 규칙이 없으면 null이다. */
+  quantityMultiplier: number | null;
   /** 판매자가 정한 우리 이름. 상품 연결이 없는 주문이면 둘 다 null이다. */
   productName: string | null; optionName: string | null;
   /** 판매처 상품명. 상품 연결이 없을 때만 쓴다. */
@@ -99,10 +103,15 @@ export function noticeNames(facts: Pick<NoticeFacts, "productName" | "optionName
   return { printed, itemName: word(facts.supplierItemName) === "" || word(facts.supplierItemName) === word(printed) ? null : facts.supplierItemName };
 }
 
+/** R466: how many of the seller's own option, not of the marketplace listing. An order without a mapping rule keeps the ordered quantity. */
+export function noticeQuantity(facts: Pick<NoticeFacts, "quantity" | "quantityMultiplier">): number {
+  return facts.quantity * (facts.quantityMultiplier ?? 1);
+}
+
 /** Every notice has the same frame. The supplier's own item name follows the sentence with the order number, so the supplier can find the line. */
 function notice(facts: NoticeFacts, before: string, after: string, rest: string): string {
   const { printed, itemName } = noticeNames(facts);
-  return `${greeting(facts)}${before}주문 ${facts.orderNumber} ${printed} ${facts.quantity}개${after}. ${itemName === null ? "" : `품목명은 ${itemName}입니다. `}${rest}`;
+  return `${greeting(facts)}${before}주문 ${facts.orderNumber} ${printed} ${noticeQuantity(facts)}개${after}. ${itemName === null ? "" : `품목명은 ${itemName}입니다. `}${rest}`;
 }
 
 export function stopNotice(facts: NoticeFacts, cancelConfirmed: boolean): string {
@@ -126,7 +135,7 @@ export async function claimManualMessage(context: TenantContext, claimId: string
       exists(select 1 from exception_targets t join exceptions x on x.seller_id = t.seller_id and x.id = t.exception_id
         where t.seller_id = c.seller_id and t.order_item_id = c.order_item_id and x.kind = 'shipment_resume_notice'
           and x.cause_domain = 'claim' and x.cause_id = c.id and x.state in ('열림', '긴급', '담당중', '미룸')) "resumeOpen",
-      s.business_name "businessName", o.external_order_id "orderNumber", i.quantity, i.name_snapshot "marketplaceProductName",
+      s.business_name "businessName", o.external_order_id "orderNumber", i.quantity, m.quantity_multiplier "quantityMultiplier", i.name_snapshot "marketplaceProductName",
       i.cancel_confirmed_at is not null "cancelConfirmed", p.name "productName", so.name "optionName",
       -- 상품에 지금 정해진 공급처가 아니라 마지막으로 발주를 받은 공급처. 그 공급처의 이름이 없으면 앞 공급처의 이름을 쓰지 않는다.
       (select n.item_name from po_lines l
@@ -139,6 +148,8 @@ export async function claimManualMessage(context: TenantContext, claimId: string
     join order_items i on i.seller_id = c.seller_id and i.id = c.order_item_id
     join orders o on o.seller_id = i.seller_id and o.id = i.order_id
     left join sale_options so on so.seller_id = i.seller_id and so.id = i.sale_option_id
+    -- 주문이 따르는 규칙 그대로다. 물러난 규칙도 읽는다. 활성 규칙을 다시 찾으면 발주 뒤에 바뀐 배수가 나간다.
+    left join mapping_rules m on m.seller_id = i.seller_id and m.id = i.mapping_rule_id and m.sale_option_id = i.sale_option_id
     left join products p on p.seller_id = so.seller_id and p.id = so.product_id
     where c.seller_id = ${context.sellerId}::uuid and c.id = ${claimId}::uuid`.execute(context.tx)).rows[0];
   if (!row) throw new ApiError("NOT_FOUND");

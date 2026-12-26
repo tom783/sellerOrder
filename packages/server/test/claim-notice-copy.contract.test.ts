@@ -26,7 +26,7 @@ for (const other of [collect, resume]) expect(other.rules).toContain("이름을 
 expect(collect.rules).toContain("사유나 회수 송장을 모르면 그 문장은 뺌");
 const returned = swap(swap(collect.template, "사유는 {사유}입니다. ", ""), "회수 송장은 {택배사} {송장번호}입니다. ", "");
 
-const base: NoticeFacts = { businessName: "귤상점", orderNumber: "A-1", quantity: 2, productName: "감귤", optionName: "5kg", marketplaceProductName: "판매처 감귤", supplierItemName: null };
+const base: NoticeFacts = { businessName: "귤상점", orderNumber: "A-1", quantity: 2, productName: "감귤", optionName: "5kg", marketplaceProductName: "판매처 감귤", supplierItemName: null, quantityMultiplier: null };
 function expected(template: string, facts: NoticeFacts, { option = true, item = false } = {}): string {
   let text = template;
   if (item) text = text.replace(/(주문 \{주문번호\}.+?\. )/, `$1${itemSentence} `);

@@ -209,6 +209,33 @@ describe("보낼 문구", () => {
       await name(first, "제주 감귤 5kg"); expect(await said(o)).toBeNull();
     });
   });
+  describe("{n}개는 판매처 주문 수량에 그 주문이 따르는 연결의 배수를 곱한다(R466)", () => {
+    let listing: string, revision = 0;
+    beforeAll(async () => {
+      listing = randomUUID();
+      await asOwner(seller.owner, () => pg.setup.query("INSERT INTO sales_listings(id,seller_id,sales_source_id,source_listing_key,external_product_id,product_name_raw,option_text_raw,mapping_state) VALUES($1,$2,$3,'배수','배수','감귤 묶음','묶음','발견됨')", [listing, seller.who.seller, seller.who.source]));
+    });
+    /** 지금 규칙을 물리고 새 배수의 규칙을 활성으로 둔다. */
+    const rule = (multiplier: number) => asOwner(seller.owner, async () => {
+      await pg.setup.query("UPDATE mapping_rules SET retired_at=clock_timestamp() WHERE listing_id=$1 AND retired_at IS NULL", [listing]);
+      return (await pg.setup.query("INSERT INTO mapping_rules(seller_id,listing_id,sales_source_id,external_product_id,option_text_exact,sale_option_id,quantity_multiplier,revision,approved_by,approved_at) VALUES($1,$2,$3,'배수','묶음',$4,$5,$6,$7,clock_timestamp()) RETURNING id", [seller.who.seller, listing, seller.who.source, seller.who.option, multiplier, ++revision, seller.owner.userId])).rows[0].id as string;
+    });
+    const link = (o: Order, id: string | null, quantity = 1) => asOwner(seller.owner, () => pg.setup.query("UPDATE order_items SET listing_id=$2,mapping_rule_id=$3,quantity=$4 WHERE id=$1", [o.item, listing, id, quantity]));
+    const count = async (o: Order) => /(\d+)개/.exec((await message(o.claim)).body.message)![1];
+    const every = async () => [await asking(), await returned("return", "RET-17"), await returned("exchange", "RET-17"), (await resumed()).o];
+    it.each([[1, 3, "3"], [2, 1, "2"], [2, 3, "6"]])("배수 %i, 주문 %i개", async (multiplier, quantity, want) => {
+      const id = await rule(multiplier); for (const o of await every()) { await link(o, id, quantity); expect(await count(o)).toBe(want); }
+    });
+    it("발주한 뒤 새 배수의 규칙으로 바뀌어도 발주할 때의 배수다", async () => {
+      const id = await rule(2), orders = await every(); for (const o of orders) await link(o, id);
+      await rule(5); for (const o of orders) expect(await count(o)).toBe("2");
+    });
+    it("연결되지 않은 주문과 규칙이 없는 주문은 판매처 주문 수량이다", async () => {
+      await rule(4); const [plain, unlinked] = [await asking(), await asking()];
+      await link(plain, null, 3); expect(await count(plain)).toBe("3");
+      await link(unlinked, null, 3); await asOwner(seller.owner, () => pg.setup.query("UPDATE order_items SET sale_option_id=NULL WHERE id=$1", [unlinked.item])); expect(await count(unlinked)).toBe("3");
+    });
+  });
   it("전할 때가 아니면 409, 남의·없는 클레임은 404, 세션이 없으면 401", async () => {
     const o = await asking("CAN-24");
     expect(await message(o.claim)).toMatchObject({ status: 409, body: { code: "INVALID_TRANSITION", currentState: "출고확인중", currentStateDomain: "cancel" } });

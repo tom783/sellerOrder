@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { claimTarget, collectionNotice, deliveryTransition, manualDeliveryError, resumeNotice, stopNotice, type NoticeFacts } from "./manual-delivery.ts";
 
-const facts: NoticeFacts = { businessName: "귤상점", orderNumber: "A-1", quantity: 2, productName: "감귤", optionName: "5kg", marketplaceProductName: "판매처 감귤", supplierItemName: null };
+const facts: NoticeFacts = { businessName: "귤상점", orderNumber: "A-1", quantity: 2, productName: "감귤", optionName: "5kg", marketplaceProductName: "판매처 감귤", supplierItemName: null, quantityMultiplier: null };
 const ask = "아직 보내지 않으셨으면 출고를 멈추고 알려 주세요. 이미 보내셨으면 택배사와 송장번호를 알려 주세요";
 const arrive = "물건이 도착하면 상태를 확인해 사진과 함께 알려 주세요";
 
@@ -27,8 +27,12 @@ describe("공급처에 전할 문구(COPY.md 60·73·145행, R457~R460)", () => 
       `${hello}출고 중지를 부탁드린 주문 A-1 ${names} 2개는 취소가 없어졌습니다. ${item}다시 보내 주세요`,
     ]);
   });
+  it.each([[1, "2개"], [2, "4개"], [3, "6개"], [null, "2개"]] as const)("{n}개는 판매처 주문 수량 2에 연결의 배수 %s를 곱한 %s다(R466)", (quantityMultiplier, count) => {
+    const value = { ...facts, quantityMultiplier };
+    for (const text of [stopNotice(value, false), stopNotice(value, true), collectionNotice(value, "return"), collectionNotice(value, "exchange"), resumeNotice(value)]) expect(text).toContain(`주문 A-1 감귤 5kg ${count}`);
+  });
   it("기획이 준 예와 글자까지 같다(R457)", () => {
-    expect(stopNotice({ businessName: "한우상점", orderNumber: "2026-1234", quantity: 1, productName: "국거리", optionName: "500g 2팩", marketplaceProductName: "", supplierItemName: "투쁠국거리 x 2" }, false))
+    expect(stopNotice({ businessName: "한우상점", orderNumber: "2026-1234", quantity: 1, productName: "국거리", optionName: "500g 2팩", marketplaceProductName: "", supplierItemName: "투쁠국거리 x 2", quantityMultiplier: null }, false))
       .toBe("한우상점입니다. 주문 2026-1234 국거리 500g 2팩 1개에 취소 요청이 왔습니다. 품목명은 투쁠국거리 x 2입니다. 아직 보내지 않으셨으면 출고를 멈추고 알려 주세요. 이미 보내셨으면 택배사와 송장번호를 알려 주세요");
   });
 });
