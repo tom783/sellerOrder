@@ -1,4 +1,5 @@
 "use client";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { useWorkData } from "../work-data.tsx";
 import { DispatchTimeMissing, dispatchTimeMissingHead } from "./dispatch-time-missing.tsx";
@@ -18,6 +19,7 @@ const noProduct = { status: "failed" } as const;
 /** 상품으로 찾을 수 없는 할 일의 상세(R393): 발주 시각이 없어 기다리는 주문, 상품과 연결되지 않은 주문의 취소·반품, 내 상품이 삭제된 연결 확인. */
 export function TaskPanel({ taskKey }: { taskKey: string }) {
   const { homeFilter } = useHomeFilter(), { rowSettled, dropTask } = useHomeSelection(), { home } = useWorkData(), now = useNow();
+  const initialTask = useSearchParams().get("taskDetail");
   const supplier = isSupplierKey(taskKey), shown = useShownTasks(taskKey), { check, failed, fresh, round } = shown;
   const found = check ? tasksOfKey(check, taskKey, homeFilter) : [], supplierTask = check?.supplierTask;
   // 줄의 값이 없는 공급처의 할 일은 주문 수를 말할 수 없고, 이 화면이 모르는 종류가 있으면 그것이 고른 일일 수 있다.
@@ -48,6 +50,6 @@ export function TaskPanel({ taskKey }: { taskKey: string }) {
     {!check && !failed && <p className="task-checking" role={rowSettled ? "status" : undefined}>할 일을 확인하고 있어요</p>}
     {supplier ? tasks[0] && <div className="task-single"><DispatchTimeMissing task={tasks[0]} supplierTask={supplierTask!} now={now} /></div>
       : single ? <div key={taskKey} className="task-single" tabIndex={-1}>{body(tasks[0]!)}</div>
-        : tasks.length > 0 && <TaskFolds key={`${taskKey} ${homeFilter}`} onOpen={onOpen} items={tasks.map(task => ({ id: taskIdentity(task), name: `${taskName(task)} · 1건`, due: taskDue(task, now), urgent: task.urgent, body: body(task) }))} />}
+        : tasks.length > 0 && <TaskFolds key={JSON.stringify([taskKey, homeFilter, initialTask])} initialTask={initialTask} onOpen={onOpen} items={tasks.map(task => ({ id: taskIdentity(task), name: `${taskName(task)} · 1건`, due: taskDue(task, now), urgent: task.urgent, body: body(task) }))} />}
   </div></section>;
 }

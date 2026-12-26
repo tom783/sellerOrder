@@ -64,6 +64,6 @@ export function ProductTasksPanel({ productId }: { productId: string }) {
     <TaskHead name={view?.title?.(tasks[0]!) ?? name!} photo={view?.photo ? product?.thumbnailUrl : null} />
     {notice}
     {single ? <div key={productId} className="task-single" tabIndex={-1}>{body(tasks[0]!)}</div>
-      : <TaskFolds key={`${productId} ${homeFilter} ${row}`} onOpen={onOpen} items={tasks.map(task => ({ id: taskIdentity(task), name: `${taskName(task)} · 1건`, due: taskDue(task, now), urgent: task.urgent, body: body(task) }))} />}
+      : <TaskFolds key={JSON.stringify([productId, homeFilter, row, initialTask])} initialTask={initialTask} onOpen={onOpen} items={tasks.map(task => ({ id: taskIdentity(task), name: `${taskName(task)} · 1건`, due: taskDue(task, now), urgent: task.urgent, body: body(task) }))} />}
   </div>;
 }
