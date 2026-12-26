@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { Ajv2020 } from "ajv/dist/2020.js";
+import { Ajv2020, type ValidateFunction } from "ajv/dist/2020.js";
 import type { FormatsPlugin } from "ajv-formats";
 import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
@@ -26,8 +26,11 @@ const root = "https://sellerorder.invalid/self-ship-task";
 const ajv = new Ajv2020({ strict: false, allErrors: true });
 (createRequire(import.meta.url)("ajv-formats") as FormatsPlugin)(ajv);
 ajv.addSchema({ ...api, $id: root, $schema: "https://json-schema.org/draft/2020-12/schema" });
+// 같은 스키마를 확인할 때마다 다시 컴파일하면 느린 컴퓨터에서 5초를 넘는다. 이름마다 한 번만 컴파일한다.
+const validators = new Map<string, ValidateFunction>();
 function check(name: string, value: unknown, valid = true, label = "") {
-  const validate = ajv.compile({ $ref: `${root}#/components/schemas/${name}` });
+  const validate = validators.get(name) ?? ajv.compile({ $ref: `${root}#/components/schemas/${name}` });
+  validators.set(name, validate);
   expect(validate(value), `${label} ${JSON.stringify(validate.errors)}`).toBe(valid);
 }
 const kind = "self_ship_tracking_required";
