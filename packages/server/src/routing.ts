@@ -19,6 +19,11 @@ export async function routeWebApi(request: Request, api: () => OwnerApi): Promis
       return request.method === "GET" ? await api().getSupplierItemName(request, option, supplier) : await api().saveSupplierItemName(request, option, supplier);
     } catch (error) { return problemResponse(error instanceof URIError ? new ApiError("BAD_REQUEST") : error); }
   }
+  const oneClaim = /^\/v1\/claims\/([^/]+)$/.exec(url.pathname);
+  if (oneClaim && request.method === "GET") {
+    try { return await api().getClaim(request, decodeURIComponent(oneClaim[1]!)); }
+    catch (error) { return problemResponse(error instanceof URIError ? new ApiError("BAD_REQUEST") : error); }
+  }
   const claim = /^\/v1\/claims\/([^/]+)\/(manual-message|manual-delivered|resume-delivered|sent-back)$/.exec(url.pathname);
   if (claim && request.method === (claim[2] === "manual-message" ? "GET" : "POST")) {
     try {
