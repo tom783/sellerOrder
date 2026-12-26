@@ -2160,7 +2160,7 @@ T277-205의 시험은 `verify-template-supplier.ts`와 `verify-template-supplier
 - 직접 입력의 `mapping_rule_id`는 비운다(R468). DB는 거부하지 않고, 차 있어도 곱하지 않는다.
 - 주문서 링크는 산 줄의 `selected_mapping_rule_id`와 그 `listing_id`를 상품주문에 넣는다.
 - `mapping_rule_id`가 있는지로 곱할지를 정하지 않는다. 확정 전에는 `quantity_unit`, 확정한 뒤에는 `mapping_multiplier`를 읽는다(T277-322).
-- 연결이 없는 `listing` 주문은 지금처럼 `MAPPING_INCOMPLETE`로 먼저 제외한다. 제외한 줄은 배수를 묻지 않는다.
+- 연결이 없는 `listing` 주문은 지금처럼 `MAPPING_INCOMPLETE`로 먼저 제외한다. 제외한 줄은 배수를 묻지 않는다. 배수를 읽지 못한 주문도 그 주문만 빼 매칭 필요로 두고 같은 발주의 다른 주문은 보낸다(R478). DB는 한 건이라도 남아 있으면 그 문장 전체를 거부하므로, 서버가 만들기 전에 가려내거나 `DETAIL`의 상품주문 ID를 제외하고 다시 부른다.
 
 **남은 것.** 카드마다 쓸 식과 읽을 열이다. 이 판은 글만 고쳤고 거래 연결·송금·재고의 저장은 만들지 않았다.
 
@@ -2170,7 +2170,7 @@ T277-205의 시험은 `verify-template-supplier.ts`와 `verify-template-supplier
 | T277-115 송금할 금액 | 단가 × `quantity × mapping_multiplier`. 취소·반품 조정은 판매처가 센 수면 같은 배수를 곱함 | `po_lines`, `po_line_cost_snapshots`(§19.27.5) |
 | T277-126 재고 빼기·취소 복원 | 빼기는 `quantity × mapping_multiplier`. 복원은 원장의 수를 그대로 쓰고 다시 곱하지 않음 | 나간 이행의 `po_lines`, 원 `dispatch` 원장 줄(§19.18·§19.25.3) |
 | T277-144 반품·교환 | 반품 복원은 내 판매 옵션 단위로 확인한 수. 재발송은 원 주문과 같은 연결의 배수 | 원장 줄, 재발송 이행의 `po_lines` |
-| T277-174 상품 연결 바꾸기 | 보내지 않은 주문의 `listing_id`·`sale_option_id`·`mapping_rule_id`를 함께 옮기고 `quantity_unit`은 두며, 새 연결의 배수를 따름. 주문서 링크로 산 주문도 같다. 배수만 고쳐 확인할 때는 이미 연결을 따르던 주문을 옮기지 않아 전 배수로 나간다(R475) | `order_items` |
+| T277-174 상품 연결 바꾸기 | `quantity_unit`이 `sale_option`인 주문은 옮기지도 멈추지도 않음(R478). `listing`이고 보내지 않은 주문의 `listing_id`·`sale_option_id`·`mapping_rule_id`를 함께 옮기고 `quantity_unit`은 두며, 새 연결의 배수를 따름. 주문서 링크로 산 주문도 같다. 배수만 고쳐 확인할 때는 이미 연결을 따르던 주문을 옮기지 않아 전 배수로 나간다(R475) | `order_items` |
 | T277-322 이미 만든 서버 | 확정 전은 `quantity_unit`으로 가르고 확정한 뒤는 `mapping_multiplier` | 문구의 개수, 홈과 발주 내역의 수량, 공급가를 곱하는 수량 |
 | T277-323 주문 등록 서버 | 접수마다 `quantity_unit`과 연결을 정함 | `intakes`, `intake_lines`, `order_form_lines` |
 

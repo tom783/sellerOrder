@@ -150,6 +150,10 @@
     [
       "node",
       "scripts/verify-file-inspection.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-quantity-multiplier.ts"
     ]
   ],
   "c": [
@@ -286,10 +290,6 @@
     [
       "node",
       "scripts/verify-claim-followup-concurrency.ts"
-    ],
-    [
-      "node",
-      "scripts/verify-quantity-multiplier.ts"
     ]
   ]
 }
