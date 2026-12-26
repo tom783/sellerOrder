@@ -34,7 +34,7 @@ test("선택 상품의 빈 결과·미확인·실패와 기존 상품 상세를 
   const detail = page.getByRole("region", { name: "선택한 상품 발주 내역" });
   await expect(detail.getByText("발주를 다 확인하지 못했어요", { exact: true })).toBeVisible();
   await expect(detail).not.toContainText("없어요");
-  state = "empty"; await detail.getByRole("button", { name: "다시 확인하기", exact: true }).click();
+  state = "empty"; await detail.getByRole("button", { name: /다시 확인하기$/ }).click();
   await expect(detail.getByText("보낼 발주와 오늘 보낸 발주가 없어요", { exact: true })).toBeVisible();
   state = "error"; await page.reload();
   await expect(page.locator(".read-status[role=alert]")).toContainText("상품 발주 내역");

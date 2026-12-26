@@ -14,7 +14,7 @@ export function StockCheck({ task, productId, product, round }: TaskBodyProps) {
     <TaskReason urgent={task.urgent} icon="inventory"><Sentences parts={before !== undefined && before < 0 ? ["재고가 맞지 않은 채로 꺼 두었어요.", "지금 수량을 세어 넣어 주세요"]
       : ["꺼 둔 동안 바뀐 수량이 있을 수 있어요.", "지금 수량을 확인해 주세요"]} /></TaskReason>
     <TaskRows rows={[severalOptionsRow(task, productId, product), ["끄기 전 재고", valueText(value, data => pieces(data.previousQuantity))]]} />
-    <ReadRecheck reads={[read]} />
+    <ReadRecheck target="stock" reads={[read]} />
   </>;
 }
 /** 재고 불일치. 수량을 읽지 못했으면 수량이 든 글을 쓸 수 없어 서버가 준 까닭을 보인다. */
@@ -24,6 +24,6 @@ export function StockDiscrepancy({ task, productId, product, round }: TaskBodyPr
     <TaskReason urgent={task.urgent} icon="inventory">{quantity === null ? task.reason
       : <Sentences apart parts={[`재고가 ${quantity}개로 맞지 않아요.`, "빠뜨린 입고를 넣거나 지금 수량을 세어 넣어 주세요"]} />}</TaskReason>
     <TaskRows rows={[severalOptionsRow(task, productId, product), ["지금 재고", valueText(value, data => pieces(data.quantity))]]} />
-    <ReadRecheck reads={[read]} />
+    <ReadRecheck target="stock" reads={[read]} />
   </>;
 }

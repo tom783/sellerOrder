@@ -60,7 +60,7 @@ export function DispatchSummary({ unread = null }: { /** 발주를 하나도 확
       return homeFilter === "today_dispatch" && !listed ? unread : <Frame><h2 className="dispatch-title">보낼 발주 확인 못 함</h2><DispatchPartial /></Frame>;
     }
     // 새로 읽은 기준이 또 만료됐으면 저절로 되풀이하지 않고 판매자가 다시 확인하게 한다(R393).
-    if (error?.restartList) return <Frame><h2 className="dispatch-title">보낼 발주 확인 못 함</h2><DispatchRecheck error={error} onRetry={home.retry} /></Frame>;
+    if (error?.restartList) return <Frame><div role="status"><h2 className="dispatch-title">보낼 발주 확인 못 함</h2></div><DispatchRecheck target="dispatch" error={error} onRetry={home.retry} /></Frame>;
     return error ? <Frame><ReadStatus label="보낼 발주" error={error} onRetry={home.retry} /></Frame> : <Frame busy><Skeleton /></Frame>;
   }
   const stale = !live && (nothing || error !== undefined);
@@ -71,7 +71,7 @@ export function DispatchSummary({ unread = null }: { /** 발주를 하나도 확
   return <Frame time={stale ? undefined : dayTime(data.asOf)}>
     {missing && <p className="dispatch-missing" role="status">{whole ? "고른 발주서가 발주 요약에 없어요" : "확인한 발주에는 고른 발주서가 없어요"}</p>}
     <h2 className="dispatch-title">{title(data, stale || check === "failed")}</h2>
-    {stale && <div className="dispatch-stale"><p role="alert">{plainTime(data.asOf)}에 확인한 내용이에요</p><DispatchRecheck error={error} onRetry={home.retry} /></div>}
+    {stale && <div className="dispatch-stale"><p role="alert">{plainTime(data.asOf)}에 확인한 내용이에요</p><DispatchRecheck target="dispatch" error={error} onRetry={home.retry} /></div>}
     {live && check && <DispatchPartial />}
     <Groups data={data} />
     {live?.hasMore && <Button className="dispatch-more" onClick={loadMore} disabled={pageStatus.loading}>발주 더 보기</Button>}
