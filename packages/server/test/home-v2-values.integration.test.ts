@@ -62,6 +62,7 @@ async function seedTasks(label: string) {
     const blank = await v.order(await make("발주서 빈칸"), "발주대기");
     await v.exception("order_item", blank.item, "발주", kstAt(1, 10), true, { kind: "template_required_missing", supplier_id: form });
     const canceled = await v.order(await make("취소된 주문 출고"), "발송처리완료", { item: { cancel_confirmed_at: hours(-1) } });
+    await v.claim(canceled.item, "cancel", "출고됨");
     await v.exception("order_item", canceled.item, "클레임", null, true);
     const silent = await v.order(await make("응답 없음"), "발주전송됨");
     const batch = await v.batch(await v.supplier("조용한 공급처"), [silent], hours(-20), "무응답", { delivered_at: hours(-40), delivery_evidence_event_id: randomUUID(), delivery_attempt_id: randomUUID() });
@@ -231,14 +232,15 @@ it("상품과 무관한 할 일에는 채운 값이 없고 저장한 행도 빈 
     await v.exception("fulfillment", (await v.order((await v.product("상품")).option, "송장오류")).run, "송장", null, false);
   });
   const summary = await summaryOf(o.token), tasks = await tasksOf(o.token, summary.snapshot), task = tasks.find(value => value.relation === "unrelated")!;
-  expect(task.deadline).toBeNull(); for (const field of ["badgeKind", "group", "claim", "orderedAt", "detail"]) expect(task).not.toHaveProperty(field);
+  expect(task.deadline).toBeNull(); for (const field of ["badgeKind", "group", "claim", "orderedAt", "detail", "listing"]) expect(task).not.toHaveProperty(field);
   const stored = (await pg.setup.query("SELECT t.* FROM read_snapshot_tasks t JOIN read_snapshot_tokens k ON k.snapshot_id=t.snapshot_id WHERE k.id=$1 ORDER BY t.relation", [summary.snapshot])).rows;
   expect(stored.map(row => [row.relation, row.facts_version])).toEqual([["product", 1], ["unrelated", null]]);
-  // (나)(다)가 채울 열은 비어 있고, 그 값은 응답에 필드로 나가지 않는다. 0이나 없음으로 읽히지 않는다.
+  // 읽기 기록이 없는 수집 할 일과 (다)가 채울 열은 비어 있고, 그 값은 응답에 필드로 나가지 않는다. 0이나 없음으로 읽히지 않는다.
   for (const column of ["missing_fields", "claim_state", "supplier_answer_state", "supplier_answer_result", "supplier_answered_at", "detail_supplier_id", "waiting_order_count", "earliest_shipping_due_at", "last_collected_at", "claim_task", "claim_id",
     "marketplace_dispatched", "replacement_state", "connection_check_reason", "shipment_id", "order_revision", "stock_causes"]) for (const row of stored) expect(row[column], column).toBeNull();
   expect((await pg.setup.query("SELECT s.excluded_order_count FROM read_snapshots s JOIN read_snapshot_tokens k ON k.snapshot_id=s.id WHERE k.id=$1", [summary.snapshot])).rows[0].excluded_order_count).toBeNull();
-  for (const value of tasks) for (const field of ["detail", "salesChannels", "listing"]) expect(value).not.toHaveProperty(field);
+  // 판매처는 고정한 값이 아니라 읽을 때의 이름이라 값을 확인하지 못한 할 일에도 있다.
+  expect(task.salesChannels).toHaveLength(1);
 });
 
 it("다른 판매자의 할 일과 스냅샷은 읽지 못한다", async () => {
