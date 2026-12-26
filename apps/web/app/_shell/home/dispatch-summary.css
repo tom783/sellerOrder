@@ -53,10 +53,9 @@
 .dispatch-skeleton > div:nth-child(2) span:last-child { width: 116px; }
 
 /* 이름 줄의 면이 글보다 넓은 만큼을 요약이 품는다. 글의 자리는 움직이지 않는다. */
-@media (width >= 960px) {
-  .dispatch-summary { margin-inline: calc(-1 * var(--space-row-inner)); padding-inline: var(--space-row-inner); }
-}
+.dispatch-summary { margin-inline: calc(-1 * var(--space-row-inner)); padding-inline: var(--space-row-inner); }
 @media (width < 960px) {
+  .dispatch-summary { margin-inline: 0; padding-inline: 0; }
   .dispatch-title, .dispatch-group, .dispatch-title + .dispatch-group, .dispatch-skeleton { margin-top: var(--space-group-detail); }
   .dispatch-stale, .dispatch-summary > .dispatch-partial { margin-top: var(--space-stack); }
   :is(.dispatch-stale, .dispatch-summary > .dispatch-partial, .product-dispatch > .dispatch-partial) > button { justify-content: center; width: 100%; margin-top: var(--space-group-mobile); }
