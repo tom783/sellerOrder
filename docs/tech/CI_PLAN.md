@@ -1,6 +1,6 @@
 # sellerOrder CI·배포 계획 (P2 초안)
 
-> 판: **CI-PLAN-draft-10** · 작성: DevOps · **T277-69**(5절 preflight 실행 신원 상태 구분; draft-9는 T277-66, draft-8은 T277-62, draft-7은 T277-50, draft-6까지는 T277-30) · 보완: **T277-80**(웹 API 생성 타입 재현 검사)·**T277-240**(DB 시험 세 잡)·**T277-294**(통합 시험 여섯 잡, 3-0절, 2026-12-25 KST)·**T277-258**(e2e-smoke의 apt 설치 제거, 3-1-1절)·**T277-280**(재시도 마감, 3절)·**T277-282**(저장소 받기 멈춤, 3절)·**T277-288**(e2e 묶음의 전체 제한, 3-1-2절) · **T277-290**(e2e 세 묶음·예산·병합 관문, 1·3-1·4-1절, 2026-12-26 KST) · 확인일: **2026-12-17 KST**
+> 판: **CI-PLAN-draft-10** · 작성: DevOps · **T277-69**(5절 preflight 실행 신원 상태 구분; draft-9는 T277-66, draft-8은 T277-62, draft-7은 T277-50, draft-6까지는 T277-30) · 보완: **T277-80**(웹 API 생성 타입 재현 검사)·**T277-240**(DB 시험 세 잡)·**T277-294**(통합 시험 여섯 잡, 3-0절, 2026-12-25 KST)·**T277-258**(e2e-smoke의 apt 설치 제거, 3-1-1절)·**T277-280**(재시도 마감, 3절)·**T277-282**(저장소 받기 멈춤, 3절)·**T277-288**(e2e 묶음의 전체 제한, 3-1-2절) · **T277-290**(e2e 세 묶음·예산·병합 관문, 1·3-1·4-1절, 2026-12-26 KST) · **T277-347**(Chromium 독립 잡과 필수 판정, 3-1·4-1절) · 확인일: **2026-12-17 KST**
 > 기준: [INFRA](../contracts/INFRA.md) **INFRA-draft-6**([PR #60](https://github.com/tom783/sellerOrder/pull/60), 파일 `9150815`, 병합 `c18a1d7`; main `890caca`까지 INFRA 변경 없음) · 개발 총괄 **R34**·DevOps **R36** 및 최종 보완판의 배포 전 조건 · [TECH_SPEC](TECH_SPEC.md) **0.2.1-p2**·[TECH_REVIEW](TECH_REVIEW.md) **1.1-p2**([PR #15](https://github.com/tom783/sellerOrder/pull/15), 병합 `f0efd94`)의 GCP 수렴과 이미지 하나/명령 둘·라우팅·확인 유예 계약. 배포 서비스·아키텍처는 현재 INFRA(draft-6)를 따른다.
 > DB 인계 근거: [T277-17 1차 DB 실행·중단·복구](https://github.com/tom783/sellerOrder/blob/796d163e719cd0e02a934992ab927fb2b08e787c/docs/db/T277-17-core-runbook.md)([PR #32](https://github.com/tom783/sellerOrder/pull/32), head `796d163e719cd0e02a934992ab927fb2b08e787c`·병합 `96e8b34a9a615547145bb57dd6f4653a192c5472`의 런북 내용 동일 확인). 후속판의 런북이 바뀌면 다시 대조한다. 운영 실행 승인은 아니다.
 > draft-7 DB·신뢰 입력 근거: main `7088796`(migration 9개)의 [T277-17 런북](../db/T277-17-core-runbook.md)·[T277-34 G11 런북](../db/T277-34-auth-runbook.md)·[T277-34 R59 런북](../db/T277-34-r59-runbook.md)·[T277-35 인계](../db/T277-35-public-selection-handoff.md)·[T277-36 인계](../db/T277-36-supply-cost-handoff.md), 그리고 [PR #45](https://github.com/tom783/sellerOrder/pull/45)(T277-37, 확인 head `388259c`, **미병합**)의 `PUBLIC_ORIGIN`·`CONSENT_MANIFEST_DIGEST` 읽기·거부 방식. 4-2·4-3절에 합쳤다.
@@ -8,12 +8,12 @@
 > draft-9 DB 근거(T277-66): main `890caca`판의 [T277-34 G11 런북](https://github.com/tom783/sellerOrder/blob/890caca457db5640765b2b1b4ef7fa9245b0ba41/docs/db/T277-34-auth-runbook.md)(3·4항, "PR37 후속 인수")·[첫 migration 인계](https://github.com/tom783/sellerOrder/blob/890caca457db5640765b2b1b4ef7fa9245b0ba41/docs/db/first-migration-runbook.md)(역할 준비)·[T277-46 런북](https://github.com/tom783/sellerOrder/blob/890caca457db5640765b2b1b4ef7fa9245b0ba41/docs/db/T277-46-runbook.md). 4절 3a단계 활성화 신원과 4-3절 11행에 합쳤다. 운영 실행·자원·IAM·비밀 변경 승인이 아니다.
 > draft-10 DB 근거(T277-69): main `12f55e7`판의 [G09 런북 "실행 신원과 사전점검"](https://github.com/tom783/sellerOrder/blob/12f55e7f599f25cc7477c3cf4139ad75773fea6e/docs/db/T277-17-core-runbook.md#실행-신원과-사전점검)과 `packages/db/scripts/preflight-g09.sql`(`BEGIN READ ONLY`·`SET LOCAL row_security=off`·4검사·`ROLLBACK`), DB 설계 회신. `row_security=off`는 RLS 우회 권한을 주지 않으므로 migration LOGIN의 READ ONLY 실행만으로 preflight 신원을 확정하지 않는다. 4절 migrate 2항·4-3절 4행·5절에 합쳤다. 신원 선정·생성·부여 승인이 아니다.
 > 이전 판: draft-9(`12f55e7`, 3a 활성화 신원·4-3절 11행, T277-66) · draft-8(`86886b2`, 연락처 KEK, T277-62) · draft-7(`7088796` 기준, T277-50·보완 T277-55·T277-59) · draft-6(`e9f747f`·`ce1caf2`, 안전한 DB 전환·복구 절차) · draft-5(`743ec5b`, amd64 CI·WIF 설계·e2e-smoke 보류 표시) · draft-4(`4e551a0`, PG17.12·DB 3검사 연결, T277-12의 **Free A안** 유지) · draft-3(`b5d8d10`·`bb39390`) · draft-2(`c67dd08`) · draft-1(T277-06). 바뀐 것은 6절.
-> 상태: 서버 빌드는 **네이티브 Linux amd64**다. CI는 GitHub 필수 체크 7개를 포함한 13잡이고, 프로젝트 병합 관문은 4-1절에 둔다. 배포·게시·서명 워크플로와 WIF/IAM은 **설계만**이며 실제 자원 생성·비밀 주입·이미지 push·배포는 하지 않는다. 미구현 앱 시험·서버 이미지 검증과 CI 골격 성공은 구분한다. draft-7은 배포 절차 문서만 바꾼다: web 신뢰 설정값 공급(4-2절)·기동 전 fence 대조(서버 배포 순서 3a단계)·migration 적용 순서표(4-3절). 값 설정·자원 생성·운영 실행은 없다. draft-7 보완(T277-55): migrate 1단계에 DB 이름·연결 대상 대조 위치를 [INFRA 2-3절](https://github.com/tom783/sellerOrder/blob/b802af844619440e5a8484a80f5494b92200abbe/docs/contracts/INFRA.md#2-3-db-이름-공간-분리실제-연결-대상-대조) 참조로 연결했다(대조 실행·차단 시험은 미실시). draft-8(T277-62)은 연락처 전용 KEK 결정(INFRA 4-1절)을 비밀 주입·4-3·5절에 반영한다. 키 생성·IAM·KMS 호출·회전은 하지 않았고 연락처 writer/resolve는 계속 닫혀 있다. draft-9(T277-66)는 3a단계 활성화 신원(별도 승인 배포 신원, owner membership `INHERIT FALSE`·`SET TRUE` 점검)과 실행 순서를 명확히 하고 4-3절에 11행 `20261214160000_supplier_templates.sql`(history 11)을 채운다. 문서만 바꾸며 운영 실행·자원·IAM·비밀 변경은 없다. draft-10(T277-69)은 preflight 실행 신원을 "migration LOGIN READ ONLY 제안"에서 세 상태(DB 전역 조회 요구 확인됨 / 인프라 신원 설계·제공 미완료 / DevOps 생성·부여·격리 실증 미완료)로 나눈다. 실제 배포 차단은 그대로이고 문서만 바꾼다.
+> 상태: 서버 빌드는 **네이티브 Linux amd64**다. CI는 GitHub 필수 체크 7개를 포함한 16잡이고, 프로젝트 병합 관문은 4-1절에 둔다. 배포·게시·서명 워크플로와 WIF/IAM은 **설계만**이며 실제 자원 생성·비밀 주입·이미지 push·배포는 하지 않는다. 미구현 앱 시험·서버 이미지 검증과 CI 골격 성공은 구분한다. draft-7은 배포 절차 문서만 바꾼다: web 신뢰 설정값 공급(4-2절)·기동 전 fence 대조(서버 배포 순서 3a단계)·migration 적용 순서표(4-3절). 값 설정·자원 생성·운영 실행은 없다. draft-7 보완(T277-55): migrate 1단계에 DB 이름·연결 대상 대조 위치를 [INFRA 2-3절](https://github.com/tom783/sellerOrder/blob/b802af844619440e5a8484a80f5494b92200abbe/docs/contracts/INFRA.md#2-3-db-이름-공간-분리실제-연결-대상-대조) 참조로 연결했다(대조 실행·차단 시험은 미실시). draft-8(T277-62)은 연락처 전용 KEK 결정(INFRA 4-1절)을 비밀 주입·4-3·5절에 반영한다. 키 생성·IAM·KMS 호출·회전은 하지 않았고 연락처 writer/resolve는 계속 닫혀 있다. draft-9(T277-66)는 3a단계 활성화 신원(별도 승인 배포 신원, owner membership `INHERIT FALSE`·`SET TRUE` 점검)과 실행 순서를 명확히 하고 4-3절에 11행 `20261214160000_supplier_templates.sql`(history 11)을 채운다. 문서만 바꾸며 운영 실행·자원·IAM·비밀 변경은 없다. draft-10(T277-69)은 preflight 실행 신원을 "migration LOGIN READ ONLY 제안"에서 세 상태(DB 전역 조회 요구 확인됨 / 인프라 신원 설계·제공 미완료 / DevOps 생성·부여·격리 실증 미완료)로 나눈다. 실제 배포 차단은 그대로이고 문서만 바꾼다.
 
 ## 1. 원격 저장소 — GitHub 공개 저장소와 기본 브랜치 보호
 
 - [tom783/sellerOrder](https://github.com/tom783/sellerOrder)는 개인 계정 소유의 공개 저장소이며 기본 브랜치는 `main`이다. 2026-12-26 KST에 저장소 API의 `visibility=public`·`private=false`와 브랜치 API의 `protected=true`를 확인했다.
-- `main`은 활성 [규칙 세트 30016068](https://github.com/tom783/sellerOrder/rules/30016068)의 적용을 받는다. GitHub는 PR과 필수 체크 7개를 요구한다. 프로젝트는 동일 PR head에서 CI 13개 모두의 성공을 요구한다(4-1절). 별도의 클래식 브랜치 보호 조회는 404이고, 적용 중인 규칙은 `GET /repos/tom783/sellerOrder/rules/branches/main`에서 확인한다.
+- `main`은 활성 [규칙 세트 30016068](https://github.com/tom783/sellerOrder/rules/30016068)의 적용을 받는다. GitHub는 PR과 필수 체크 7개를 요구한다. 프로젝트는 동일 PR head에서 CI 16개 모두의 성공을 요구한다(4-1절). 별도의 클래식 브랜치 보호 조회는 404이고, 적용 중인 규칙은 `GET /repos/tom783/sellerOrder/rules/branches/main`에서 확인한다.
 - Actions는 켜져 있으며 저장소 자체 러너와 GitHub Environment는 각각 0개다. GitHub가 호스팅하는 공개 저장소 표준 `ubuntu-24.04` x64 러너는 4 vCPU이며 무료다. 유료 러너·플랜 변경에는 오너 승인이 필요하다. [GitHub 호스팅 러너 사양](https://docs.github.com/en/actions/reference/runners/github-hosted-runners#standard-github-hosted-runners-for-public-repositories)
 - 2026-12-13의 비공개 플랜 A안, 브랜치 보호 API의 당시 403, ARM64 시험과 비용 추정은 초기 기록이다(1-1절과 4절 승인 관문). 현재 표준 공개 러너의 비용을 1-1절의 비공개 추정에서 가져오지 않는다. GitHub Environment를 통한 승인 관문은 아직 구성하지 않았으며 배포 승인 절차는 4-1절 G4를 따른다.
 
@@ -81,11 +81,12 @@ TECH_SPEC 5-3 결정 3·TECH_REVIEW X-5(개발 총괄 결정): **`apps/worker`�
 | `integration-server` / `integration-server-b` | 각각 독립된 PG 17.12 서비스 DB에 migration을 적용하고 모의 서버 통합 시험을 두 묶음(A / B)으로 실행. schema·types 검사는 앞 잡에서만 | 각각 10분 | 합성 데이터·모의 서버만 사용, 외부 서비스 실호출 없음(INFRA 8·11절) |
 | `contract` | Job 계약 스키마 호환(구버전 실행기 페이로드 수용), OpenAPI(`docs/contracts/openapi.yaml`) 검사, 웹 API 생성 타입 재현(`pnpm api:web-types:check`), `docs/planning` 원장 일관성 검사 | 4분 | `sync_spec.py`에 검사 전용 모드(쓰지 않고 차이만 실패)가 없으면 개발 총괄에 추가 요청 |
 | `build` | **linux/amd64** 서버 이미지 한 개 빌드(push 없음) → 같은 이미지로 `web`·`worker` 두 명령을 각각 기동해 health 확인 → Caddy 설정 `caddy validate`와 라우팅 시험(`/v1/runner/*`·`/v1/webhooks/*`는 worker, 나머지는 web, WSS 업그레이드 전달) · `apps/local` TypeScript 빌드(패키징 없음) | 10분 | x64 네이티브, 아래 아키텍처 결정 |
-| `e2e-smoke` | 웹 핵심 흐름 Playwright 스모크(Chromium만), 세 묶음 | 10분 | 전체 E2E·브라우저 행렬은 main 야간/수동 |
+| `e2e-chromium-1` / `-2` / `-3` | 독립 러너마다 웹 빌드·모의 서버 기동·Chromium 묶음 하나 실행 | 각각 10분 | 전체 E2E·브라우저 행렬은 main 야간/수동 |
+| `e2e-smoke` | `setup`과 세 묶음의 성공·시험 수 확인 | 2분 | GitHub 필수 체크 이름 유지 |
 
 새 DB 제약 시험은 `packages/db/package.json`의 `db:verify`에 추가하고 `scripts/ci/db-verify-groups.json`의 A~D 가운데 한 곳에도 등록한다. migration 시험이 늘 자리는 B뿐이므로 제약 시험은 A·C·D에 먼저 넣고, B가 길어지면 B의 제약 시험을 다른 묶음으로 옮긴다. 새 서버 통합 시험 파일(`packages/server/test/**/*.integration.test.ts`)은 `scripts/ci/server-test-groups.json`의 A나 B에 등록한다. setup이 문서 전용 변경에서도 두 목록의 미등록·중복·없는 파일·잘못된 묶음 이름·빈 묶음을 막는다. 어느 잡이 어느 묶음을 어떤 조건에서 돌리는지는 `scripts/ci/test_integration_workflow.py`가 `ci.yml`과 대조한다.
 
-- 경로별 실행: `apps/worker/**`·`packages/**` 변경은 `integration`·`contract`·`build`를 반드시 돌린다. `apps/local/**`만 바뀌면 서버 이미지 빌드·`e2e-smoke`를 건너뛰고 local 빌드·`contract`를 돌린다. 일반 문서만 바뀌면 `contract`의 문서 검사만 돈다. 예외인 계약 입력은 `scripts/ci/scope.py`의 `CONTRACT_INPUTS`에 있는 `docs/contracts/openapi.yaml`·`docs/contracts/API.md`·`docs/contracts/DB.md`다. 이 문서만 바뀌면 `code`·`server`·`local`은 false로 유지하면서 `contract`를 true로 하여 웹 타입 재현과 Job 계약 호환 시험을 실행한다(DB.md의 별도 DB 검증은 아래 참조). 시험의 `docs/` 문자열 참조와 목록은 `scripts/ci/test_scope.py`가 대조한다. 경로를 여러 문자열로 나누거나 동적으로 계산하거나 검사 범위 밖의 도우미·외부 패키지에서 읽는 경우는 자동으로 찾지 못하므로 계약 시험 변경 시 직접 확인한다. 디자인 폴더의 코드 입력은 현재 없고 `CODE_INPUTS`와 코드 참조 대조를 유지한다. 발단은 [PR #191](https://github.com/tom783/sellerOrder/pull/191)에서 API·DB 문서를 시험이 읽는데 문서 전용 변경 시 시험이 생략된 것이다.
+- 경로별 실행: `apps/worker/**`·`packages/**` 변경은 `integration`·`contract`·`build`를 반드시 돌린다. `apps/local/**`만 바뀌면 서버 이미지 빌드를 건너뛰고 local 빌드·`contract`를 돌린다. 일반 문서만 바뀌면 `contract`에서 문서 검사를 돌린다. Chromium 스모크는 경로와 상관없이 실행한다(3-1절). 예외인 계약 입력은 `scripts/ci/scope.py`의 `CONTRACT_INPUTS`에 있는 `docs/contracts/openapi.yaml`·`docs/contracts/API.md`·`docs/contracts/DB.md`다. 이 문서만 바뀌면 `code`·`server`·`local`은 false로 유지하면서 `contract`를 true로 하여 웹 타입 재현과 Job 계약 호환 시험을 실행한다(DB.md의 별도 DB 검증은 아래 참조). 시험의 `docs/` 문자열 참조와 목록은 `scripts/ci/test_scope.py`가 대조한다. 경로를 여러 문자열로 나누거나 동적으로 계산하거나 검사 범위 밖의 도우미·외부 패키지에서 읽는 경우는 자동으로 찾지 못하므로 계약 시험 변경 시 직접 확인한다. 디자인 폴더의 코드 입력은 현재 없고 `CODE_INPUTS`와 코드 참조 대조를 유지한다. 발단은 [PR #191](https://github.com/tom783/sellerOrder/pull/191)에서 API·DB 문서를 시험이 읽는데 문서 전용 변경 시 시험이 생략된 것이다.
 - 이름을 바꾸거나 옮긴 파일은 옛 경로와 새 경로를 모두 판정에 넣는다(`git diff --no-renames`). 코드 파일을 문서 경로로 옮긴 PR도 문서 전용이 아니다(T277-249).
 - DB 검증 문서 입력은 `scripts/ci/scope.py`의 세 목록으로 별도 판정한다. `db:verify`: `docs/contracts/DB.md`, `docs/planning/index.json`, `docs/db/evidence/T277-94-inputs.json`, `T277-96-inputs.json`, `T277-99-inputs.json`; `db:verify:migrations`: `docs/contracts/DB.md`(적용 전 확인 조회를 앞 판에서 돌린다, T277-205)와 같은 evidence 폴더의 `T277-35-inputs.json`, `T277-36-review-inputs.json`, `T277-44-inputs.json`, `T277-46-implementation-inputs.json`, `T277-89-inputs.json`. `db:verify:retention:suite`의 문서 입력은 현재 없다. 문서 입력만 바뀌면 해당 검증과 격리 PG·의존성 준비만 실행하며 서비스 PG, 모의 서버 통합 시험 및 다른 DB 검증은 생략한다. DB.md는 계약 시험도 실행한다. 서버·공유 코드 변경의 기존 검증은 모두 유지한다.
 - `test_scope.py`는 세 package 명령에서 정적 import와 문자열 `scripts/*.ts` 호출을 재귀 추적해 문서 경로와 목록을 대조한다. 문자열 분할·동적 계산·동적 호출·외부 패키지·비문자열 접근은 자동으로 찾지 못하므로 관련 코드 변경 시 직접 조사한다. CI에서 호출하지 않는 `measure-home-snapshot.ts`는 대상이 아니다.
@@ -93,8 +94,8 @@ TECH_SPEC 5-3 결정 3·TECH_REVIEW X-5(개발 총괄 결정): **`apps/worker`�
 - 같은 브랜치의 이전 실행은 `concurrency: cancel-in-progress`로 끊는다.
 - 액션은 커밋 SHA로 고정, `permissions:` 최소(기본 `contents: read`). **PR CI는 어떤 비밀도 쓰지 않는다**(포크·외부 기여 대비 포함).
 - **GCE 경계 시험:** 실제 VM에서 web/Caddy는 metadata·Secret Manager·KEK 접근을 거절하고 worker·PG/백업만 동일 VM 신원을 쓰는지 확인한다(INFRA 2-2·4·11절). PR의 코드 검사로 VM 경계 성공을 주장하지 않는다. web의 Google 비밀/복호화 SDK import 금지는 lint 후속 제안이며 실제 음성 시험은 별도 승인된 임시 staging에서 한다.
-- **서버 아키텍처 결정: `linux/amd64`.** INFRA 2-1절 후보 **`e2-standard-2`는 x86_64**이므로 ARM64 단독 이미지를 실행할 수 없다. PR `build`와 main `image-amd64.yml`은 `ubuntu-24.04`에서 `uname -m = x86_64`를 확인하고, 공통 `scripts/ci/server-image.sh`는 `docker build --platform linux/amd64` 및 산출 이미지 `.Architecture = amd64`를 검사한다. QEMU·다중 플랫폼 빌드는 추가하지 않는다. CI 13잡에 공유 870초 마감과 각 잡 timeout을 적용해 PR 15분 상한을 지킨다. 서버 Dockerfile/`ci:image-smoke` 미구현은 명시적으로 보류하며, Mac 설치 파일의 OS/아키텍처 시험은 별도 릴리스 계약으로 남긴다.
-- **CI가 실패하면 실패한 잡만 다시 돌려도 된다(Re-run failed jobs, T277-280).** `setup`은 마감을 `시각@시도 번호`로 내보낸다. `scripts/ci/within-budget.sh`는 시도 번호가 같으면 공유 마감을 그대로 쓴다. 첫 시도와 전체 재실행이 여기에 든다. 번호가 다르면 `setup` 없이 다시 도는 잡이므로 그 잡의 첫 `within-budget.sh` 호출부터 870초를 새로 주고, 같은 잡의 다음 명령도 그 마감을 쓴다. 다시 도는 잡은 서로 다른 마감을 갖지만 잡 한도가 최대 10분이고 뒤 잡 `integration`은 2분이라, 러너 대기를 빼면 재시도도 15분 안에 끝난다. 발단은 옛 마감이 남아 시험 도중 끊긴 [실행 51736945642의 두 번째 시도](https://github.com/tom783/sellerOrder/actions/runs/51736945642/attempts/2)다.
+- **서버 아키텍처 결정: `linux/amd64`.** INFRA 2-1절 후보 **`e2-standard-2`는 x86_64**이므로 ARM64 단독 이미지를 실행할 수 없다. PR `build`와 main `image-amd64.yml`은 `ubuntu-24.04`에서 `uname -m = x86_64`를 확인하고, 공통 `scripts/ci/server-image.sh`는 `docker build --platform linux/amd64` 및 산출 이미지 `.Architecture = amd64`를 검사한다. QEMU·다중 플랫폼 빌드는 추가하지 않는다. CI 16잡에 공유 870초 마감과 각 잡 timeout을 적용해 PR 15분 상한을 지킨다. 서버 Dockerfile/`ci:image-smoke` 미구현은 명시적으로 보류하며, Mac 설치 파일의 OS/아키텍처 시험은 별도 릴리스 계약으로 남긴다.
+- **CI가 실패하면 실패한 잡만 다시 돌려도 된다(Re-run failed jobs, T277-280).** `setup`은 마감을 `시각@시도 번호`로 내보낸다. `scripts/ci/within-budget.sh`는 시도 번호가 같으면 공유 마감을 그대로 쓴다. 첫 시도와 전체 재실행이 여기에 든다. 번호가 다르면 `setup` 없이 다시 도는 잡이므로 그 잡의 첫 `within-budget.sh` 호출부터 870초를 새로 주고, 같은 잡의 다음 명령도 그 마감을 쓴다. 다시 도는 잡은 서로 다른 마감을 갖지만 잡 한도가 최대 10분이고 뒤 집계 잡 `integration`·`e2e-smoke`는 각각 2분이라, 러너 대기를 빼면 재시도도 15분 안에 끝난다. 발단은 옛 마감이 남아 시험 도중 끊긴 [실행 51736945642의 두 번째 시도](https://github.com/tom783/sellerOrder/actions/runs/51736945642/attempts/2)다.
 - **저장소 받기가 멈추면 1분에 끊고 한 번 더 받는다(T277-282).** 저장소를 받는 모든 잡의 첫 `actions/checkout`은 1분, 실패했을 때만 도는 `저장소 다시 받기`는 2분으로 묶는다. 둘 다 멈춰도 약 3분이라 가장 짧은 잡 한도 4분 안에 이유가 보이게 끝난다. 최근 40개 실행의 받기는 중앙값 5초이고 멈춘 두 건을 빼면 최대 14초다. git의 저속 한도(`GIT_HTTP_LOW_SPEED_*`)는 TLS 연결이 끝나기 전의 멈춤을 끊지 못해 쓰지 않는다. 새 잡을 더할 때도 두 단계를 같이 넣는다. `scripts/ci/test_checkout.py`가 대조한다. 발단: [238초 멈춘 contract](https://github.com/tom783/sellerOrder/actions/runs/51740418316/attempts/1), [414초 걸린 unit](https://github.com/tom783/sellerOrder/actions/runs/51739145043).
 - 15분 초과가 3회 연속이면 가장 느린 잡을 샤딩/캐시/야간 이동 중 하나로 고친다. 상한을 늘리지 않는다.
 
@@ -190,27 +191,11 @@ DB 세 잡(T277-240)과 서버 한 잡을 DB 네 잡과 서버 두 잡으로 나
 - 당시 전체 시간은 `e2e-smoke`(195~315초)가 정할 때가 많았다. 이후 Chromium 세 묶음으로 바꾼 근거는 3-1-3절에 있다.
 - **다시 볼 신호:** 느린 러너에서 잡 하나가 270초를 넘으면 묶음을 옮기고, DB 네 잡이 모두 250초를 넘으면 잡을 더 나눈다.
 
-### 3-1. e2e-smoke 보류와 실패 전환
+### 3-1. Chromium 스모크와 필수 체크
 
-`e2e-smoke`는 GitHub 필수 체크 7개와 프로젝트 병합 관문 13개에 모두 포함된다(4-1절 G2). 웹 화면과 Playwright 설정이 생기기 전에는 실행할 브라우저 검사가 없다. 그래서 이 잡은 **보류**로 끝나고 결과는 success다. 이 녹색을 브라우저 검사 통과로 읽지 않게 아래처럼 드러내고, 전환 시점을 기계적으로 판정한다.
+`e2e-chromium-1`·`e2e-chromium-2`·`e2e-chromium-3`은 각각 표준 `ubuntu-24.04` x64 러너 한 대에서 기존 Playwright의 `--project chromium --shard=N/3` 배정으로 같은 시험을 실행한다. 세 잡의 공통 단계는 YAML 참조로 재사용한다. 잡마다 의존성 준비, Chromium 설치, 웹 빌드와 모의 서버 기동을 한 번씩 한다. 로컬 `pnpm run ci:e2e-smoke`는 `PLAYWRIGHT_SHARDS`(기본 2) 병렬 실행을 유지한다.
 
-**판정 단계(`.github/workflows/ci.yml`의 `e2e-smoke` → "브라우저 검사 상태 판정"):** 모든 PR·main 실행에서 checkout 직후 돈다. 변경 범위(server)와 상관없다.
-
-| 강제 신호(하나라도 있으면 강제 모드) | 판정 방법 |
-|---|---|
-| 루트 `package.json`의 `scripts["ci:e2e-smoke"]` | `package.json` 파싱 |
-| 추적 파일 `playwright.config.{ts,mts,cts,js,mjs,cjs}`(어느 경로든) | `git ls-files` |
-| 추적 `package.json`(루트·하위)의 `"@playwright/test"` 의존성 | `git ls-files` + 문자열 검사. `apps/local`의 `playwright-core`(수집용)는 신호가 아니다 |
-
-- **보류 모드(신호 0개):** 로그 첫 줄에 `브라우저 명령 미구현 — 검사 0건`을 쓰고, notice 주석 `e2e-smoke 보류(검사 0건)`와 요약 제목 `e2e-smoke: 보류 — 브라우저 명령 미구현 — 검사 0건`을 남긴다. 단계 목록에도 "보류 확인(검사 0건 — 녹색은 브라우저 통과 아님)"이 보인다. 잡은 success다. 보고에서 이 잡의 녹색은 "보류(검사 0건)"로 적고 브라우저 검증으로 쓰지 않는다.
-- **강제 모드(신호 1개 이상):** 보류 분기를 쓰지 않는다. `server` 범위일 때 아래 중 하나면 **exit 1**이다.
-  1. 루트 `ci:e2e-smoke` 스크립트가 없다(설정·의존성만 들어온 경우).
-  2. `pnpm run ci:e2e-smoke`가 0이 아닌 코드로 끝난다.
-  3. Playwright JSON 결과 `e2e-smoke-report.json`(저장소 루트, 워크플로가 `PLAYWRIGHT_JSON_OUTPUT_FILE`로 넘긴다)이 없거나 비었다.
-  4. 결과의 `stats.expected + stats.unexpected + stats.flaky`(실행된 검사 수, skipped 제외)가 0이다.
-- **실행 명령 계약:** `ci:e2e-smoke`는 Chromium 설치 명령과 모의 웹 서버 기동을 한 번씩 실행하고, `PLAYWRIGHT_SHARDS`(1~3, CI는 3, 기본값은 2)만큼 묶음을 병렬 실행한다. 명령은 샤드 결과를 합친 JSON 하나를 위 경로에 쓴다(`json` 리포터 또는 `merge-reports --reporter json`).
-- 문서·local 전용 PR(server=false)은 지금처럼 "실행 범위 밖"으로 끝난다. 보류/강제 표시는 그대로 남는다. 10분 잡 상한·870초 공유 마감은 바꾸지 않는다.
-- **누가 언제 확인하나:** 웹 첫 화면 PR(첫 Playwright 설정·`ci:e2e-smoke`가 들어오는 PR)의 검수 항목으로, 개발 총괄이 병합 전 그 head의 `e2e-smoke` 요약이 "강제 모드"이고 "실행된 브라우저 검사: N건"(N≥1)인지 확인하고 run 링크를 병합 기록에 남긴다.
+`e2e-smoke`는 `always()`로 `setup`과 세 잡을 기다린다. `setup`과 각 Chromium 잡의 결과가 정확히 `success`이고 각 잡의 통과 건수가 양의 정수일 때 성공한다. 시험 실패·불안정·건너뜀·0건·보고서 누락은 묶음 잡이 실패한다. 잡 실패·취소·건너뜀·출력 누락은 집계에서 막는다. GitHub가 건너뛴 필수 체크를 허용하므로 이 스모크는 문서·local 전용 변경에서도 세 묶음을 실행한다. [GitHub 필수 체크 안내](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks)
 
 #### 3-1-1. 브라우저 준비 — apt를 쓰지 않음 (T277-258, 2026-12-25)
 
@@ -223,15 +208,15 @@ DB 세 잡(T277-240)과 서버 한 잡을 DB 네 잡과 서버 두 잡으로 나
 
 #### 3-1-2. 묶음 하나의 전체 제한 — 380초 (T277-288, 2026-12-25)
 
-- **지금 값:** `playwright.config.ts`의 `globalTimeout`은 380초다. 각 묶음이 이 제한을 따로 갖는다. CI는 T277-290부터 세 묶음을 동시에 돌린다. 시험 하나의 제한 30초, expect 8초, 재시도 0, worker 1은 그대로다.
+- **지금 값:** `playwright.config.ts`의 `globalTimeout`은 380초다. 각 묶음이 이 제한을 따로 갖는다. CI는 T277-347부터 세 묶음을 독립 러너에서 동시에 돌린다. 시험 하나의 제한 30초, expect 8초, 재시도 0, worker 1은 그대로다.
 - **왜:** 240초였을 때 실패한 시험 없이 제한에만 걸려 끊긴 실행이 두 건 나왔다([#316](https://github.com/tom783/sellerOrder/actions/runs/51768259143), [#298](https://github.com/tom783/sellerOrder/actions/runs/51769886469)). 못 돈 시험까지 돌았다면 가장 긴 묶음이 약 288초였다(어림).
 - **두 묶음의 실측:** 2026-12-25에 끝까지 돈 47회에서 묶음 1은 118~230초, 묶음 2는 124~235초다. 같은 시험이라도 러너에 따라 main의 최근 실행(51770060065)의 0.79~1.31배가 걸렸다.
 - **아래쪽 근거:** #298과 #316이 모두 들어오면 긴 묶음이 보통 약 237초, 가장 느린 러너에서 약 310초다(어림). 380초는 여기에 70초가 남는다.
-- **시험이 시작되는 조건.** 저장소 받기 또는 Chromium 내려받기가 재시도까지 실패하거나 의존성 설치·웹 빌드·서버 기동이 실패하면 다음 단계의 시험 묶음을 실행하지 않는다. 시험을 시작하면 세 묶음이 동시에 돈다. 묶음 하나가 실패해도 이미 시작한 다른 묶음을 스크립트가 즉시 취소하지 않으며, 셋의 종료 코드를 모아 잡을 실패시킨다. 실패한 묶음을 자동으로 다시 시작하지 않으며, 공통 마감과 잡 한도는 별도로 적용된다.
-- **잡 예산 계산.** 첫 checkout 60초와 첫 Chromium 내려받기 90초가 각각 멈췄다가 재시도에서 회복하고, 보통 준비 최대치 47초가 든다고 가정한다. Chromium 내려받기는 90초에 TERM을 보내고 최대 5초 뒤 KILL할 수 있다. 보수적으로 60 + 90 + 5 + 47 + 시험 380 + 마무리 7 = **589초**로 잡 한도 600초에 11초가 남는다. `setup`이 4분을 다 썼다면 러너 대기를 빼고 시험 시작 때 공유 마감까지 428초가 남아 이 계산에서는 공통 마감의 강제 종료 여유가 들지 않는다. 대기나 준비 지연이 더 길면 공통 마감 또는 잡 한도가 먼저 닿을 수 있다.
+- **시험이 시작되는 조건.** 저장소 받기 또는 Chromium 내려받기가 재시도까지 실패하거나 의존성 설치·웹 빌드·서버 기동이 실패하면 다음 단계의 시험 묶음을 실행하지 않는다. 시험을 시작하면 세 묶음이 동시에 돈다. 각 묶음은 다른 묶음의 종료 상태와 관계없이 실행하며, 집계 잡이 세 결과를 함께 판정한다. 실패한 묶음을 자동으로 다시 시작하지 않으며, 공통 마감과 잡 한도는 별도로 적용된다.
+- **묶음 잡 예산 계산.** 첫 checkout 60초와 첫 Chromium 내려받기 90초가 각각 멈췄다가 재시도에서 회복하고, 보통 준비 최대치 47초가 든다고 가정한다. Chromium 내려받기는 90초에 TERM을 보내고 최대 5초 뒤 KILL할 수 있다. 보수적으로 60 + 90 + 5 + 47 + 시험 380 + 마무리 7 = **589초**로 잡 한도 600초에 11초가 남는다. `setup`이 4분을 다 썼다면 러너 대기를 빼고 시험 시작 때 공유 마감까지 428초가 남아 이 계산에서는 공통 마감의 강제 종료 여유가 들지 않는다. 대기나 준비 지연이 더 길면 공통 마감 또는 잡 한도가 먼저 닿을 수 있다. 집계 잡은 2분 상한을 적용하고, 첫 시도와 전체 재실행에서 공통 마감이 지난 판정을 실패시킨다.
 - **공통 마감과 잡 단독 재실행.** `within-budget.sh`는 남은 예산이 없으면 명령을 시작하지 않는다. 실행 중 마감에 닿으면 TERM을 보내고 최대 5초 뒤 KILL한다. 실패한 잡만 재실행해 `setup`의 시도 번호가 이전 값이면, 재실행 잡의 첫 호출에서 870초 마감을 다시 잡고 그 잡의 후속 명령은 같은 마감을 쓴다(3절). 이 재계산은 잡의 10분 상한을 늘리지 않는다.
 - PR #370의 단독 재실행에서 이전 `setup` 마감보다 411초 늦은 시각으로 마감을 재계산했다. 첫 호출에는 870초, 바로 다음 호출에는 865초가 남았다. 540건이 통과했고, 잡은 305초, 두 번째 시도는 시작부터 성공 기록까지 310초였다. [첫 시도](https://github.com/tom783/sellerOrder/actions/runs/51937492605/attempts/1) 생성에서 두 번째 성공 기록까지는 696초다. 여러 시도를 합친 성공 지연과 한 시도의 실행 예산은 별도 값이다. [두 번째 시도](https://github.com/tom783/sellerOrder/actions/runs/51937492605/attempts/2) · [재실행 잡 로그](https://github.com/tom783/sellerOrder/actions/runs/51937492605/job/160582406639)
-- **다시 볼 신호:** 묶음 하나가 320초(제한의 약 85%)를 넘으면 실행 로그의 묶음별 시간을 보고 잡 분리를 다시 검토한다. 380초 제한을 올리지 않는다.
+- **다시 볼 신호:** 독립 묶음 하나라도 320초(제한의 약 85%)를 넘으면 실제 시험 목록과 준비 시간을 대조하고 원인을 조사한다. 묶음 제한은 380초다.
 
 #### 3-1-3. 한 잡에서 Chromium 세 묶음 실행 (T277-290, 2026-12-26 KST)
 
@@ -239,7 +224,12 @@ DB 세 잡(T277-240)과 서버 한 잡을 DB 네 잡과 서버 두 잡으로 나
 - [공개 저장소 표준 `ubuntu-24.04` 4 vCPU 비교 실행](https://github.com/tom783/sellerOrder/actions/runs/51936337063/attempts/1)은 같은 커밋의 안을 별도 VM에 배정했다. 한 잡 방식은 해당 VM 안에서 묶음을 동시에 돌렸다. 최대 묶음 시간은 기존 두 묶음 321.1초, 한 잡 세 묶음 291.6초, 세 잡 분리 156.6초였다. 최초 Chromium 잡 시작부터 마지막 Chromium 잡 종료까지는 각각 363초, 340초, 198초였다.
 - 세 안에서 전체 시험 ID 540개가 일치했다. 세 묶음은 180건씩이며 누락·중복은 0건이다. 한 잡 세 묶음에서 #367의 타임아웃 양쪽과 공통인 521건의 시험별 시간 비율 중앙값은 1.11배였다. 이 표본의 가장 긴 묶음은 320초 아래였다. 이 비율에는 VM 배정 차이와 묶음 간 자원 경쟁이 함께 반영됐다. 비공개 저장소의 표준 2 vCPU 러너와 성능을 통제한 저속 러너에서는 측정하지 않았다.
 - 세 잡 분리의 Chromium 잡 시간 합은 542초였다. 기존 `e2e-smoke` 체크 이름을 유지할 별도 집계 잡은 구현하지 않아 추가 실행 시간·대기 시간·러너 사용량은 미측정이다. 나머지 CI 잡을 포함해 계산한 338초도 이 집계 잡을 빼고 얻은 비교값이다. [PR #370 실측 표](https://github.com/tom783/sellerOrder/pull/370)
-- CI는 기존 `e2e-smoke` 잡에서 세 묶음을 돌려 웹 빌드와 서버 기동을 한 번씩만 한다. 각 묶음 시간을 로그에 쓰므로 320초 신호를 같은 기준으로 다시 확인할 수 있다. `ubuntu-24.04` 표준 러너, 필수 체크 이름, 10분 잡 한도와 공유 870초 마감은 유지한다. [PR #370의 비교와 검증 기록](https://github.com/tom783/sellerOrder/pull/370)을 참고한다.
+- #370은 기존 `e2e-smoke` 잡에서 세 묶음을 돌려 웹 빌드와 서버 기동을 한 번씩만 한다. 각 묶음 시간을 로그에 쓰므로 320초 신호를 같은 기준으로 다시 확인할 수 있다. `ubuntu-24.04` 표준 러너, 필수 체크 이름, 10분 잡 한도와 공유 870초 마감은 유지한다. [PR #370의 비교와 검증 기록](https://github.com/tom783/sellerOrder/pull/370)을 참고한다.
+
+#### 3-1-4. 독립 잡에서 Chromium 세 묶음 실행 (T277-347)
+
+- [#371 a35f05db 시도 1](https://github.com/tom783/sellerOrder/actions/runs/51948249567/attempts/1)은 375.1 / 380.0 / 358.7초, [시도 2](https://github.com/tom783/sellerOrder/actions/runs/51948249567/attempts/2)는 374.3 / 380.0 / 355.7초였다. 양쪽에서 두 번째 묶음의 같은 8건이 시작되지 않았다. [#367의 별도 판](https://github.com/tom783/sellerOrder/actions/runs/51949488014)은 541건이 통과했으며 묶음은 357.2 / 365.5 / 340.0초였다.
+- 묶음 잡만 다시 실행하면 GitHub Actions가 `e2e-smoke`도 다시 실행한다. 같은 run의 앞선 성공 잡 결과와 시험 수를 재사용한다. 재실행한 묶음은 기존 `setup` 출력의 시도 번호와 자기 번호가 다를 때 첫 준비 명령에서 870초 마감을 새로 받고, 의존성 설치·Chromium 준비·스모크가 그 마감을 공유한다. 잡은 최장 10분, 집계는 최장 2분이다. [GitHub 잡 재실행 안내](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)
 
 ### 3-2. 웹 API 생성 타입 재현 검사 (T277-80)
 
@@ -258,7 +248,7 @@ DB 세 잡(T277-240)과 서버 한 잡을 DB 네 잡과 서버 두 잡으로 나
 
 | 단계 | 트리거 | 내용 | 승인 |
 |---|---|---|---|
-| main CI | main push | CI 13잡 + 별도 `image-amd64.yml`의 **linux/amd64** 이미지 한 개 빌드(push 없음). 라벨(커밋 SHA·빌드 시각·Job 계약 버전 = build-info), SBOM 생성은 후속 | — |
+| main CI | main push | CI 16잡 + 별도 `image-amd64.yml`의 **linux/amd64** 이미지 한 개 빌드(push 없음). 라벨(커밋 SHA·빌드 시각·Job 계약 버전 = build-info), SBOM 생성은 후속 | — |
 | 이미지 게시(미구현) | **같은 SHA의 main CI 성공 확인 뒤(4-1절 G3)** | 서울 Artifact Registry Docker 저장소에 SHA 태그 불변 게시, digest 기록. 경로는 `asia-northeast3-docker.pkg.dev/<PROJECT_ID>/<REPOSITORY>/<IMAGE>:<SHA>` | GitHub OIDC → WIF → 게시 전용 서비스 계정. 현재 push/인증 단계 없음 |
 | staging 배포(미구현) | 별도 자원·비용·시험 범위 승인 뒤 수동 | IAP TCP 터널+OS Login으로 대상 VM의 승인된 배포 절차 실행(아래 순서). 상주 staging은 0개 | 오너 승인 전 임시 VM/IP/키 생성·dispatch 금지 |
 | staging 음성 시험 | 승인된 임시 staging 배포 뒤 | web/Caddy의 metadata·Secret Manager·Cloud KMS 접근 거절, worker·PG/백업의 VM 공유 권한 확인, web→worker 내부 인증·목적 검사, 토스 테스트 앱 GET/미등록 거절·출구 IP 유지·토큰 재사용(INFRA 2-2·4·8·11절) | 실호출은 별도 키·예약 외부 IPv4를 가진 staging worker에서만 |
@@ -312,17 +302,17 @@ DB 세 잡(T277-240)과 서버 한 잡을 DB 네 잡과 서버 두 잡으로 나
 
 현재 배포 승인 절차는 G4에 둔다. `main` 브랜치 보호의 PR·체크 요구는 배포 승인을 대신하지 않는다.
 
-### 4-1. main 병합·배포 승인과 GCP WIF 신뢰 조건 (T277-12·30·290)
+### 4-1. main 병합·배포 승인과 GCP WIF 신뢰 조건 (T277-12·30·290·347)
 
 2026-12-26 KST 조회 기준으로 [규칙 세트 30016068](https://github.com/tom783/sellerOrder/rules/30016068)은 활성이고 기본 브랜치 `main`을 대상으로 한다. GitHub가 PR, 강제 push·삭제 차단과 다음 **필수 체크 7개**를 적용한다. 최소 승인 리뷰 수는 0건이다. 최신 base 동기화 강제는 꺼져 있으며 규칙 우회 대상은 없다. 프로젝트의 병합 판정은 아래 G2에 따른다.
 
 - GitHub 규칙 세트는 다음 **체크 7개**를 요구한다. `setup`, `static`, `unit`, `integration`, `contract`, `build`, `e2e-smoke`.
-- 프로젝트는 위 7개와 다음 여섯 개를 합쳐 **CI 13개**의 성공을 요구한다. `integration-db`, `integration-db-extra`, `integration-db-c`, `integration-db-d`, `integration-server`, `integration-server-b`. GitHub가 요구하는 `integration` 집계 잡은 여섯 통합 잡의 결과를 확인한다. 병합 담당은 집계와 각 잡의 결과를 모두 확인한다.
+- 프로젝트는 위 7개, 통합 검사 6개(`integration-db`, `integration-db-extra`, `integration-db-c`, `integration-db-d`, `integration-server`, `integration-server-b`), Chromium 묶음 3개(`e2e-chromium-1`, `e2e-chromium-2`, `e2e-chromium-3`)를 합쳐 **CI 16개**의 성공을 요구한다. 병합 담당은 `integration`·`e2e-smoke`의 집계와 각 실행 잡의 결과를 모두 확인한다.
 
 | # | 규칙 | 지키는 쪽 | 잡는 장치 |
 |---|---|---|---|
 | G1 | `main`에는 PR로만 들어간다. 직접 push·강제 push 금지 | 모든 봇 | GitHub 규칙 세트, 개발 총괄 통합 기록 |
-| G2 | 합치기 전 PR의 최신 head와 CI run의 `headSha`가 일치하고 위 13개 잡이 모두 **success**인지 확인한다. 진행 중·실패·취소·건너뛴 잡은 성공으로 세지 않는다 | 개발 총괄(통합), DevOps(자기 CI·인프라 PR, work-protocol 2-3) | GitHub 필수 체크 7개 및 프로젝트의 13개 결과 대조, 병합 기록에 run 링크 |
+| G2 | 합치기 전 PR의 최신 head와 CI run의 `headSha`가 일치하고 위 16개 잡이 모두 **success**인지 확인한다. 진행 중·실패·취소·건너뛴 잡은 성공으로 세지 않는다 | 개발 총괄(통합), DevOps(자기 CI·인프라 PR, work-protocol 2-3) | GitHub 필수 체크 7개 및 프로젝트의 16개 결과 대조, 병합 기록에 run 링크 |
 | G3 | main CI가 빨강이면 다음 병합을 멈추고 DevOps가 원인을 받는다 | 개발 총괄·DevOps | R7 `github.ci_failed` 자동화 |
 | G4 | production 배포·되돌리기는 **배포마다** 오너가 Orca 질문 카드에서 이미지 SHA/digest를 보고 승인한 뒤에만 DevOps가 `gh workflow run deploy-production.yml --ref main -f image_sha=<SHA> -f approval=<승인 항목 링크>`로 실행한다. 다른 봇은 실행하지 않는다. 이 파일은 현재 미작성이며 명령은 향후 절차다 | DevOps | run 이름·비민감 배포 기록에 승인 링크, 아래 WIF 조건, Cloud Audit Logs |
 | G5 | 배포 워크플로(`deploy-*.yml`)와 WIF pool/provider·attribute mapping/condition·서비스 계정 위임을 바꾸는 PR은 DevOps가 쓰고 개발 총괄이 사전 검토(등급2)한 뒤 합친다. 와일드카드·다른 저장소/ref/워크플로/provider 허용 등 신뢰 범위 확대는 오너 승인(등급3) | DevOps·개발 총괄 | PR 기록 |
@@ -472,7 +462,7 @@ T277-17·T277-34 런북과 T277-35·T277-36 인계를 **main `7088796`의 migrat
 | 항목 | 누가 | 막는 것 | draft-1 대비 |
 |---|---|---|---|
 | ~~GitHub 원격 생성·소유 계정~~ | — | — | **조회 확인**: tom783/sellerOrder 공개, 기본 브랜치 `main`(1절) |
-| ~~브랜치 보호·배포 승인 관문의 플랜~~ | — | — | **조회 확인**: `main` 규칙 세트 활성, GitHub 필수 체크 7개와 프로젝트 관문 13개. 배포 승인은 G4(4-1절) |
+| ~~브랜치 보호·배포 승인 관문의 플랜~~ | — | — | **조회 확인**: `main` 규칙 세트 활성, GitHub 필수 체크 7개와 프로젝트 관문 16개. 배포 승인은 G4(4-1절) |
 | ~~apps/worker 별도 앱 여부~~ | — | — | **해소**: 별도 앱·이미지 하나 명령 둘(TECH_SPEC 5-3, X-5) |
 | 실제 도메인 | 오너 | 배포 직전 DNS/TLS·WSS 검증 | INFRA 1-1·11절: 로컬 기간에 도메인 생성 없음 |
 | ~~진행 중 쓰기 drain 상한~~ | — | — | **문서 결정 해소**(INFRA 6-3): `confirmation_until = not_after + 5분`. 실측 적합성만 P3/P4 |
