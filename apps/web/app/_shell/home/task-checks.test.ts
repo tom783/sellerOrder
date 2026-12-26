@@ -16,7 +16,7 @@ const read = (task: object, patch: Partial<DetailTask> = {}, detail: Partial<Det
 const plain = (html: string) => html.replace(/<[^>]+>/g, "").replaceAll("&quot;", '"').trim();
 /** 그 할 일의 까닭 글과 정보 줄. 따로 읽는 값은 아직 확인 중이다. */
 function shown(task: DetailTask) {
-  const productId = task.products[0]?.productId ?? null, html = renderToStaticMarkup(createElement(taskKindView(task).Body, { task, productId, product: unread, recent: unread, single: true, now, round: 0 }));
+  const productId = task.products[0]?.productId ?? null, html = renderToStaticMarkup(createElement(taskKindView(task).Body, { task, productId, product: unread, recent: unread, single: true, now, round: 0, fresh: false }));
   return { html, reason: plain(/class="task-reason"[^>]*>(.*?)<\/p>/.exec(html)![1]!), icon: /class="task-reason"[^>]*><span class="menu-icon menu-icon-(\S+?)"/.exec(html)?.[1],
     rows: Object.fromEntries([...html.matchAll(/<dt>(.*?)<\/dt><dd>(.*?)<\/dd>/g)].map(row => [row[1], plain(row[2]!)])) };
 }

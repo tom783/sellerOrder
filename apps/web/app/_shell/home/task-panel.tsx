@@ -1,12 +1,14 @@
 "use client";
 import { useEffect, useRef } from "react";
 import { useWorkData } from "../work-data.tsx";
+import { ClaimDetailResult } from "./claim-delivery-controls.tsx";
+import { useClaimDelivery, useClaimDeliveryResult } from "./claim-delivery-state.tsx";
 import { DispatchTimeMissing, dispatchTimeMissingHead } from "./dispatch-time-missing.tsx";
 import { useHomeFilter } from "./filter-state.ts";
 import { tasksOfKey, useShownTasks } from "./product-tasks.ts";
 import { productHead, SelectionHead } from "./selection-head.tsx";
 import { useHomeSelection } from "./selection-state.tsx";
-import { TaskActions, TaskFolds, TaskHead } from "./task-detail.tsx";
+import { TaskActions, TaskFolds, TaskHead, TaskNotices } from "./task-detail.tsx";
 import { taskDue, taskName } from "./task-format.ts";
 import { taskKindView, type TaskBodyProps } from "./task-kinds.tsx";
 import { isSupplierKey, listedName, taskIdentity } from "./task-rows.ts";
@@ -19,35 +21,41 @@ const noProduct = { status: "failed" } as const;
 export function TaskPanel({ taskKey }: { taskKey: string }) {
   const { homeFilter } = useHomeFilter(), { rowSettled, dropTask } = useHomeSelection(), { home } = useWorkData(), now = useNow();
   const supplier = isSupplierKey(taskKey), shown = useShownTasks(taskKey), { check, failed, fresh, round } = shown;
+  const { clear } = useClaimDelivery(), result = useClaimDeliveryResult(taskKey, shown);
   const found = check ? tasksOfKey(check, taskKey, homeFilter) : [], supplierTask = check?.supplierTask;
   // 줄의 값이 없는 공급처의 할 일은 주문 수를 말할 수 없고, 이 화면이 모르는 종류가 있으면 그것이 고른 일일 수 있다.
-  const tasks = supplier && !supplierTask ? [] : found;
+  const loaded = supplier && !supplierTask ? [] : found;
+  const success = result?.phase.kind === "detail" ? result : null;
+  const tasks = success ? loaded.filter(task => taskIdentity(task) !== success.taskKey) : loaded;
   const complete = check !== null && check.complete && (tasks.length > 0 || !found.length && !check.items.some(task => task.newer));
-  const { panel, notice } = useRecheck(shown, now, complete), onOpen = useViewed(taskKey, tasks, shown, complete);
+  const { panel, notice } = useRecheck(shown, now, complete), onOpen = useViewed(taskKey, loaded, shown, complete);
   // 고른 일이 끝나 없어졌으면 고르지 않은 것으로 되돌린다. 보던 자리에 있던 초점은 목록에 둔다.
-  const gone = fresh && complete && !tasks.length && home.state.status === "ready" ? home.state.data.snapshot : null, seen = useRef(false);
+  const retain = result?.phase.kind === "checking" || Boolean(success);
+  const gone = !retain && fresh && complete && !tasks.length && home.state.status === "ready" ? home.state.data.snapshot : null, seen = useRef(false);
   useEffect(() => { if (tasks.length) seen.current = true; }, [tasks.length]);
   useEffect(() => {
     if (gone === null) return;
-    if (seen.current && (document.activeElement === document.body || panel.current?.contains(document.activeElement))) focusList();
+    if (!result && seen.current && (document.activeElement === document.body || panel.current?.contains(document.activeElement))) focusList();
     dropTask(taskKey, gone);
-  }, [gone, taskKey, dropTask, panel]);
+  }, [gone, taskKey, dropTask, panel, result]);
 
   const single = tasks.length === 1, view = single && !supplier ? taskKindView(tasks[0]!) : null;
   const head = supplier ? dispatchTimeMissingHead : view?.head ?? productHead;
   const body = (task: typeof tasks[number]) => {
     const { Body, Actions } = taskKindView(task);
-    const props: TaskBodyProps = { task, productId: null, product: noProduct, recent: noProduct, single, now, round };
-    return <><Body {...props} />{fresh && Actions && <TaskActions><Actions {...props} /></TaskActions>}</>;
+    const props: TaskBodyProps = { task, productId: null, product: noProduct, recent: noProduct, single, now, round, fresh };
+    return <><Body key={taskIdentity(task)} {...props} />{fresh && Actions && <TaskActions><Actions {...props} /></TaskActions>}</>;
   };
   return <section className="home-product-detail" aria-label={head.split(" / ")[0]}><div ref={panel} data-behind={check && !fresh ? "" : undefined}>
     <SelectionHead label={head} />
-    {tasks.length > 0 && <TaskHead name={supplier ? supplierTask!.supplierName : listedName(tasks[0]!)} />}
+    {(success || tasks.length > 0) && <TaskHead name={success?.name ?? (supplier ? supplierTask!.supplierName : listedName(tasks[0]!))} />}
+    {success && <ClaimDetailResult entry={success} />}
+    {!tasks.length && result?.phase.kind === "inline" && <div role="status"><TaskNotices texts={[result.phase.text]} /></div>}
     {notice}
     {/* 목록도 같은 말을 알리고 있으면 여기서는 보이기만 한다. */}
     {!check && !failed && <p className="task-checking" role={rowSettled ? "status" : undefined}>할 일을 확인하고 있어요</p>}
     {supplier ? tasks[0] && <div className="task-single"><DispatchTimeMissing task={tasks[0]} supplierTask={supplierTask!} now={now} /></div>
       : single ? <div key={taskKey} className="task-single" tabIndex={-1}>{body(tasks[0]!)}</div>
-        : tasks.length > 0 && <TaskFolds key={`${taskKey} ${homeFilter}`} onOpen={onOpen} items={tasks.map(task => ({ id: taskIdentity(task), name: `${taskName(task)} · 1건`, due: taskDue(task, now), urgent: task.urgent, body: body(task) }))} />}
+        : tasks.length > 0 && <TaskFolds key={`${taskKey} ${homeFilter}`} onOpen={onOpen} onChoose={clear} items={tasks.map(task => ({ id: taskIdentity(task), name: `${taskName(task)} · 1건`, due: taskDue(task, now), urgent: task.urgent, body: body(task) }))} />}
   </div></section>;
 }

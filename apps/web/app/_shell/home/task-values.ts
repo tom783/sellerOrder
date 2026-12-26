@@ -29,7 +29,7 @@ export const supplierName = ({ detail }: DetailTask) => detail?.supplier?.name ?
 export const claimRows = ({ task, productId, product, single }: { task: DetailTask; productId: string | null; product: Value<IndexProduct>; single: boolean }): TaskRow[] =>
   [single && taskRow(task), optionRow(task, productId), channelRow(task, product), orderRow(task)];
 /** 공급처와 연락처. 직접 보낸 주문처럼 공급처가 없는 할 일은 서버가 공급처를 주지 않고 두 줄 모두 없다. 연락처를 주는 계약은 아직 없다. */
-export const supplierRows = (task: DetailTask): TaskRow[] => task.detail && task.detail.supplier === undefined ? [] : [["공급처", supplierName(task)], ["연락처", unknown]];
+export const supplierRows = (task: DetailTask, contact = unknown): TaskRow[] => task.detail && task.detail.supplier === undefined ? [] : [["공급처", supplierName(task)], ["연락처", contact]];
 /** 송장. 택배사 코드는 판매처가 쓰는 택배사 이름 그대로다. 송장이 없는 할 일이면 줄이 없다. */
 export const shipmentText = ({ detail }: DetailTask) => detail?.shipment ? `${detail.shipment.carrierCode} ${detail.shipment.trackingNumber}` : unknown;
 export const shipmentRow = (task: DetailTask): TaskRow => (!task.detail || task.detail.shipment !== undefined) && ["송장", shipmentText(task)];

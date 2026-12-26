@@ -73,12 +73,12 @@ test("취소의 상태나 공급처의 답을 모르면 글을 고르지 않고 
 });
 
 test("미가입 공급처에 전하지 않은 채 기한이 지나도 전하기 전과 같은 글이고, 읽지 못한 문구를 없다고 하지 않는다", async ({ page }) => {
-  // 계약은 이때도 문구를 주지만(T277-168) 읽어 주는 서버(T277-287)가 아직 없다.
+  // 옛 서버가 문구와 클레임 판을 주지 않아 두 동작을 확인할 수 없다.
   await kindApi(page, { tasks: [cancelUndeliveredLate], product: named(cancelUndeliveredLate), message: null });
   await page.goto(home);
   await expect(reason(page)).toHaveText("공급처에 출고 중지를 요청해 주세요");
   await expect(detail(page).getByRole("region", { name: "보낼 문구" }).locator("p")).toHaveText("확인 못 함");
-  await expect(buttons(page)).toHaveCount(0);
+  await expect(detail(page).getByRole("button", { name: "전달함" })).toBeDisabled();
 });
 
 test("미가입 공급처에 전할 취소는 문구를 그대로 보이고, 읽지 못한 연락처와 문구를 없다고 하지 않는다", async ({ page }) => {
@@ -93,7 +93,7 @@ test("미가입 공급처에 전할 취소는 문구를 그대로 보이고, 읽
   await page.goto(home);
   await expect(detail(page).getByRole("region", { name: "보낼 문구" }).locator("p")).toHaveText("확인 못 함");
   expect(await rows(page)).toEqual(expected);
-  await expect(buttons(page)).toHaveCount(0);
+  await expect(detail(page).getByRole("button", { name: "전달함" })).toBeDisabled();
 });
 
 test("모르는 값은 그 줄만 모른다고 하고, 모르는 처리 기한과 없는 주문번호는 줄을 숨긴다", async ({ page }) => {

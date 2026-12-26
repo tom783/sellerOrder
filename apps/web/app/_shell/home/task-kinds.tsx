@@ -26,7 +26,7 @@ export type TaskBodyProps = {
   /** 할 일이 하나뿐인가. 여럿이면 상자의 이름 줄이 처리할 일을 말한다. */
   single: boolean; now: number;
   /** 몇 번째 확인인가. 종류마다 따로 읽는 값도 이것이 바뀌면 다시 읽는다. */
-  round: number;
+  round: number; fresh: boolean;
 };
 export type TaskKindView = {
   /** 머리의 글. 없으면 "선택한 상품 / 상품 상세"다. */

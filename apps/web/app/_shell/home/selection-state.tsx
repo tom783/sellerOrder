@@ -2,6 +2,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
 import { workHref } from "../navigation.ts";
+import { ClaimDeliveryProvider, useClaimDelivery } from "./claim-delivery-state.tsx";
 import { useHomeFilter } from "./filter-state.ts";
 import { useStacked } from "./use-stacked.ts";
 
@@ -36,7 +37,7 @@ export function HomeSelectionProvider({ children }: { children: ReactNode }) {
   const setExpanded = useCallback((expanded: boolean) => setState(value => ({ ...value, expanded })), []);
   const miss = useCallback((missed: string | null) => setState(value => ({ ...value, missed })), []);
   const dropAuto = useCallback(() => setState(value => ({ ...value, auto: null })), []);
-  return <SelectionContext.Provider value={{ state, setUnrelated, suggest, forget, setSettledRow, setExpanded, miss, dropAuto }}>{children}</SelectionContext.Provider>;
+  return <SelectionContext.Provider value={{ state, setUnrelated, suggest, forget, setSettledRow, setExpanded, miss, dropAuto }}><ClaimDeliveryProvider>{children}</ClaimDeliveryProvider></SelectionContext.Provider>;
 }
 /**
  * 가운데 목록에서 고른 것. 직접 누른 상품과 발주서, 할 일은 주소의 product·batch·task와 row에 두어 새로고침·뒤로 가기·새 탭에서 다시 열린다.
@@ -46,6 +47,7 @@ export function useHomeSelection() {
   const context = useContext(SelectionContext);
   if (!context) throw new Error("홈에서 고른 줄의 상태가 필요합니다.");
   const search = useSearchParams(), router = useRouter(), stacked = useStacked();
+  const { clear: clearDelivery } = useClaimDelivery();
   const { state, setUnrelated, suggest, forget, setSettledRow, dropAuto } = context;
   const product = search.get("product"), batch = product === null && state.home ? search.get("batch") : null;
   const task = product === null && batch === null && state.home ? search.get("task") : null, picked = product !== null || batch !== null || task !== null;
@@ -80,8 +82,8 @@ export function useHomeSelection() {
     dropProduct: useCallback(() => { dropAuto(); if (product !== null) close(); }, [dropAuto, product, close]),
     missed: state.missed, miss: context.miss,
     suggest, expanded: state.expanded, setExpanded: context.setExpanded,
-    selectUnrelated: () => { setUnrelated(true); if (picked) close(); },
+    selectUnrelated: () => { clearDelivery(); setUnrelated(true); if (picked) close(); },
     /** 목록의 줄을 골랐다. */
-    clearUnrelated: () => setUnrelated(false),
+    clearUnrelated: () => { clearDelivery(); setUnrelated(false); },
   };
 }

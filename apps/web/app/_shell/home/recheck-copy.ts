@@ -9,7 +9,7 @@ const targets = {
   /** 할 일 하나를 연 상세의 맨 위. */
   opened: "열어 둔 할 일",
   unrelated: "상품과 무관한 할 일",
-  stock: "재고", order: "주문의 판매처 상태", collection: "회수 송장", returnReason: "반품 까닭", exchangeReason: "교환 까닭", contact: "연락처와 보낼 문구",
+  stock: "재고", order: "주문의 판매처 상태", collection: "회수 송장", returnReason: "반품 까닭", exchangeReason: "교환 까닭", contact: "연락처와 보낼 문구", recipient: "받는 사람 정보",
 } as const;
 export type RecheckTarget = keyof typeof targets;
 export const recheckCopy = {
