@@ -5,6 +5,7 @@ import { homeValues, hours, kstAt } from "./fixtures/home-values.ts";
 import { schemaErrors, webErrors } from "./fixtures/openapi-schema.ts";
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
 import { HomeReadRepository, type HomeFacts } from "../src/read-home.ts";
+import { ReadProvider } from "../src/read-provider.ts";
 import { ReadSourceRepository } from "../src/read-source.ts";
 import { ReadSnapshotRepository } from "../src/read-snapshot.ts";
 import type { TenantContext } from "../src/transaction.ts";
@@ -353,13 +354,13 @@ describe("다음 발주", () => {
 describe("보낼 발주를 일부만 읽음(R389)", () => {
   const names = ["하나", "둘", "셋", "넷"];
   /** 공급처마다 오늘 발주서 하나. 넷째 발주서에 든 주문은 어느 상품인지 읽을 수 없다. */
-  const four = (label: string, unread: readonly string[], more = async (_: Values) => {}) => read(label, async v => {
+  const four = (label: string, unread: readonly string[], more?: (v: Values) => Promise<void>) => read(label, async v => {
     for (const name of names) {
       const supplier = await v.supplier(name), order = await v.order((await v.product(`${name} 상품`, withSupplier(supplier))).option, "발주대기");
       await v.batch(supplier, [order], onDay(0));
       if (unread.includes(name)) await pg.setup.query("UPDATE order_items SET sale_option_id=NULL WHERE id=$1", [order.item]);
     }
-    await more(v);
+    await more?.(v);
   });
   const products = (o: Owner, snapshot: string) => get<S["ProductPage"]>("ProductPage", `/products?homeFilter=today_dispatch&homeSnapshot=${snapshot}`, o.token);
   const nothingCounted = { state: "uncollected", asOf: null, pendingBatchCount: null, pendingOrderCount: null, overdueBatchCount: null, automaticBatchCount: null, automaticOrderCount: null, sentTodayOrderCount: null, sendButtonBatchCount: null, unknownRouteBatchCount: null };
@@ -397,4 +398,24 @@ describe("보낼 발주를 일부만 읽음(R389)", () => {
     } while (cursor);
     expect([pages, ids]).toEqual([3, ["하나", "셋", "넷"]]);
   });
+});
+
+it("빠진 주문까지 저장한 뒤 시간 한도에 걸리면 모두 되돌려지고, 옛 홈은 그동안에도 읽히며, 다시 읽으면 값이 온다", async () => {
+  const seen = await read("저장 시간 초과", async v => { await v.order(null, "매칭필요", { item: { listing_id: await v.listing("연결 안 된 상품", "발견됨") } }); });
+  const reads = new ReadProvider(), save = reads.snapshots.newHome.bind(reads.snapshots); let saved = 0;
+  reads.snapshots.newHome = async (...args) => {
+    const result = await save(...args);
+    saved = Number((await sql<{ n: number }>`select count(*)::int n from read_snapshot_excluded_orders where snapshot_id=${result.root.id}::uuid`.execute(args[0].tx)).rows[0]!.n);
+    await sql`set local statement_timeout=1`.execute(args[0].tx); await sql`select pg_sleep(1)`.execute(args[0].tx);
+    return result;
+  };
+  const count = async () => (await pg.setup.query("SELECT (SELECT count(*)::int FROM read_snapshots WHERE seller_id=$1) roots,(SELECT count(*)::int FROM read_snapshot_tasks WHERE seller_id=$1) tasks,(SELECT count(*)::int FROM read_snapshot_excluded_orders WHERE seller_id=$1) excluded", [seen.o.sellerId])).rows[0];
+  const before = await count(), slow = await readProviderHttp(pg, reads); expect(before.excluded).toBe(1);
+  try {
+    const response = await slow.get("/home/summary", seen.o.token);
+    expect(response.status).toBe(503); expect(await response.json()).toMatchObject({ code: "TEMPORARILY_UNAVAILABLE", retryable: true });
+    expect(saved).toBe(1); expect(await count()).toEqual(before);
+    expect((await slow.get("/dashboard", seen.o.token)).status).toBe(200);
+  } finally { await slow.close(); }
+  expect((await again(seen.o)).reasons).toEqual({ "연결 안 된 상품": "mapping_required" });
 });
