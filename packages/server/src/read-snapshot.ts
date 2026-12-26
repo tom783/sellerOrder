@@ -6,7 +6,7 @@ import { ApiError } from "./problem.ts";
 import { ReadSourceRepository, type SourceFacts } from "./read-source.ts";
 import { HomeReadRepository, type HomeFacts } from "./read-home.ts";
 import { kstPeriod, readFingerprint, scalarCompare, type ProductSort, type ReadQuery } from "./read-request.ts";
-import { countsRemaining, currentSources, documented, onSaleSql, stoppedStatuses, type TaskSources } from "./home-catalog-sql.ts";
+import { countsRemaining, currentSources, documented, onSaleSql, preparationSql, readyProductsSql, stoppedStatuses, type TaskSources } from "./home-catalog-sql.ts";
 import { stockUnconfirmed, unknownValues, type TaskValues } from "./home-task-facts.ts";
 import { orderedProducts, safeInteger, storedRevenue, type Coverage, type S } from "./read-model.ts";
 
@@ -24,6 +24,9 @@ interface CursorBinding {
 export interface SnapshotSelection {
   root: ReadRoot; token: string; after: number; period: S["Period"]; sort: ProductSort;
 }
+
+/** 홈 스냅샷의 상품에 고정할 값. 판매 중이 아닌 상품은 ready에 없다. */
+interface Selling { onSale: Map<string, boolean>; ready: Map<string, boolean> }
 
 const INSERT_BATCH_SIZE = 500;
 
@@ -102,7 +105,7 @@ export class ReadSnapshotRepository {
     return { root, token: await this.namespace(context, root) };
   }
 
-  async products(context: TenantContext, root: ReadRoot, facts: SourceFacts, display?: Map<string, S["Revenue"]>, onSale?: Map<string, boolean>): Promise<void> {
+  async products(context: TenantContext, root: ReadRoot, facts: SourceFacts, display?: Map<string, S["Revenue"]>, selling?: Selling): Promise<void> {
     const population = root.kind === "home" ? [...facts.products, ...(facts.archivedProducts ?? [])] : facts.products;
     if (!population.length) return;
     const registered = orderedProducts(population, "registered"), urgent = orderedProducts(population, "urgent_first"), work = orderedProducts(population, "work_priority");
@@ -112,9 +115,18 @@ export class ReadSnapshotRepository {
       product_name: p.name, normalized_name: p.name.normalize("NFC").toLowerCase(), last_checked_at: p.lastCheckedAt ? new Date(p.lastCheckedAt) : null,
       registered_position: String(registeredPositions.get(p.id)!), urgent_position: String(urgentPositions.get(p.id)!),
       work_position: String(workPositions.get(p.id)!), work_revenue: p.workRevenue ? storedRevenue(p.workRevenue) : null,
-      ...(onSale ? { on_sale: onSale.get(p.id) ?? null } : {}),
+      ...(selling ? { on_sale: selling.onSale.get(p.id) ?? null, dispatch_ready: selling.ready.get(p.id) ?? null } : {}),
       ...(display ? { display_revenue: storedRevenue(display.get(p.id)!) } : {}) }));
     for (const batch of batches(rows)) await context.tx.insertInto("read_snapshot_products").values(batch).execute();
+  }
+
+  /** 상품마다 판매 중인지(§22.5)와 판매 중인 상품의 발주 준비가 됐는지(§22.6). */
+  private async selling(context: TenantContext): Promise<Selling> {
+    const judged = (await documented<{ product_id: string; option_id: string | null; on_sale: boolean }>(onSaleSql, { seller: context.sellerId, stopped: stoppedStatuses }).execute(context.tx)).rows;
+    // 빠진 칸만 모으므로 기다리는 주문이 무엇이든 값이 같다. 서버가 그 할 일을 아직 만들지 않아 빈 배열이다.
+    const preparation = documented(preparationSql, { seller: context.sellerId, on_sale_options: judged.flatMap(row => row.option_id !== null && row.on_sale ? [row.option_id] : []), waiting_items: [] });
+    const ready = (await documented<{ product_id: string; dispatch_ready: boolean }>(readyProductsSql, { preparation }).execute(context.tx)).rows;
+    return { onSale: new Map(judged.flatMap(row => row.option_id === null ? [[row.product_id, row.on_sale]] : [])), ready: new Map(ready.map(row => [row.product_id, row.dispatch_ready])) };
   }
 
   async newHome(context: TenantContext, facts: SourceFacts, home?: HomeFacts): Promise<{ root: ReadRoot; token: string }> {
@@ -124,9 +136,8 @@ export class ReadSnapshotRepository {
     const connection = await this.connectionRows(context, facts);
     const root = await this.createRoot(context, facts, "home", connection.token);
     await this.source.workRevenue(context, facts, undefined, true);
-    // 구하지 않았으면 on_sale을 넣지 않아 NULL로 남는다. 나중에 조건이 열려도 이 스냅샷의 나머지 N은 모름이다(§22.7).
-    const onSale = countsRemaining(this.sources) ? (await documented<{ product_id: string; option_id: string | null; on_sale: boolean }>(onSaleSql, { seller: context.sellerId, stopped: stoppedStatuses }).execute(context.tx)).rows : undefined;
-    await this.products(context, root, facts, undefined, onSale && new Map(onSale.filter(row => row.option_id === null).map(row => [row.product_id, row.on_sale])));
+    // 구하지 않았으면 두 값을 넣지 않아 NULL로 남는다. 나중에 조건이 열려도 이 스냅샷의 나머지 N은 모름이다(§22.7).
+    await this.products(context, root, facts, undefined, countsRemaining(this.sources) ? await this.selling(context) : undefined);
     // 원인을 모르는 품절 한 줄 때문에 홈 스냅샷 전체를 잃지 않는다. 그 할 일은 확인하지 못한 것으로 둔다.
     const storable = details.tasks.filter(t => !stockUnconfirmed(t));
     const unconfirmed = details.tasks.length - storable.length;

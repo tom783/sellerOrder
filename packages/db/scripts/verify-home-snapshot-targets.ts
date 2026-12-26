@@ -9,6 +9,7 @@ import type pg from "pg";
 import { id, insert } from "./g11-fixture.ts";
 import { environment, outcome } from "./g11-test-env.ts";
 import { columns, components, fixture, name, publish, requiredExclusion, templateContext } from "./supplier-template-test.ts";
+import { changed, readyKnown, readyOnly } from "./schedule-count-fixture.ts";
 
 // T277-125 홈 할 일의 상품·판매 옵션 대상, 판매 중 고정, 나머지 N(DB.md §22). 격리 PG17 전용.
 type Row = Record<string, unknown>;
@@ -19,6 +20,8 @@ const contract = await readFile(new URL("../../../docs/contracts/DB.md", import.
 function documented(label: string, names: string[], change?: [from: string, to: string]) {
   const found = contract.split(`<!-- sql:${label} -->\n\`\`\`sql\n`); assert.equal(found.length, 2, label);
   let source = found[1]!.split("\n```")[0]!;
+  // 준비됨을 고정한 열(T277-301)은 뒤의 판이 더한다. 이 시험은 그 앞 판에서 돌므로 그 조건만 빼고, 전체 식은 verify-ready-count.ts가 실행한다.
+  if (label === "remaining") source = changed(source, readyKnown, readyOnly);
   if (change) { assert.equal(source.split(change[0]).length, 2, `변이 위치 하나 필요: ${change[0]}`); source = source.replace(change[0], () => change[1]); }
   const text = source.replace(/(?<!:):([a-z_]+)/g, (_, key: string) => { assert(names.includes(key), key); return `$${names.indexOf(key) + 1}`; });
   return (client: pg.Client, ...values: unknown[]) => client.query(text, values);

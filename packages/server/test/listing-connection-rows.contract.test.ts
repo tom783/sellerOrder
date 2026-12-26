@@ -62,6 +62,11 @@ describe("SCR-05 별도 읽기 operation과 저장행/쓰기 호환", () => {
       expect(value.properties.nextDispatchAt["x-db-source"]).toContain("공급처 일정");
       value.properties.nextDispatchAt = JSON.parse(readFileSync(new URL("./fixtures/dispatch-next-legacy.json", import.meta.url), "utf8")).ListingNextDispatchAt;
     }
+    // T277-265가 옛 쓰기에 더한 표시 하나만 뗀다. 요청과 응답은 그대로다.
+    if (["updateMapping", "unlinkMapping", "savePreparationRows"].includes(entry.operationId ?? "")) {
+      expect(value["x-mapping-line-replacement"]).toBe(`x-mapping-line-contract.legacy.${entry.operationId}`);
+      delete value["x-mapping-line-replacement"];
+    }
     // R321의 명시적 추가분만 투영하고 기존 쓰기 계약은 고정 해시로 계속 보호한다.
     if (["updateMapping", "unlinkMapping"].includes(entry.operationId ?? "")) {
       expect(value.responses["409"].$ref).toBe("#/components/responses/DispatchChangeConflict409");
@@ -243,7 +248,7 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     const compatible = projectHome116(api);
     expect(api["x-screen-operations"]["SCR-01"]).toContain("getSellerBusinessName");
     expect(api["x-screen-operations"]["SCR-01"]).toContain("updateSellerBusinessName");
-    expect(api["x-screen-operations"]["SCR-01"].filter((name: string) => !["getSellerBusinessName", "updateSellerBusinessName", "getClaimManualMessage", "markClaimManualDelivered", "prepareBatchHandoffFile", "resolveBatchHandoffCancellation", "downloadBasicOrderFile", "listHomeProductDispatches", "openHomeVisit", "getAwayNotice", "confirmAwayNotice", "chooseDispatchWait", "advanceDispatchBatch", "getDispatchCommandResults", "syncOrder", "saveOrderTemplateValues", "markClaimResumeDelivered", "markClaimItemSentBack", "answerShipCheck", "refetchOrderRecipient"].includes(name))).toEqual(prior.screen);
+    expect(api["x-screen-operations"]["SCR-01"].filter((name: string) => !["getSellerBusinessName", "updateSellerBusinessName", "getClaimManualMessage", "markClaimManualDelivered", "prepareBatchHandoffFile", "resolveBatchHandoffCancellation", "downloadBasicOrderFile", "listHomeProductDispatches", "openHomeVisit", "getAwayNotice", "confirmAwayNotice", "chooseDispatchWait", "advanceDispatchBatch", "getDispatchCommandResults", "syncOrder", "saveOrderTemplateValues", "markClaimResumeDelivered", "markClaimItemSentBack", "answerShipCheck", "refetchOrderRecipient", "getMappingLine", "confirmMappingLine"].includes(name))).toEqual(prior.screen);
     expect(compatible["x-home-filter-contract"]).toEqual(prior.homeContract);
     expect(api["x-home-filter-contract"].rowView).toEqual({ operation: "listHomeTasks", query: ["view", "q", "filter", "homeSnapshot", "cursor", "limit"], response: "HomeTaskRowPage", invalid: ["tasks_q", "rows_scope", "rows_category"], invalidStatus: 400,
       oldProvider: "T277-119 이후 filter 생략은 전체로 처리하며 view·q 요청은 T277-132 구현 전까지 400으로 거절한다.", cursorScope: "seller·권한·snapshot·view·filter·정규화 q에 결합한다.", counts: "선택한 일과 검색 조건을 적용한 표시줄의 묶음별 처리 건수이며 미확인은 null이다." });
