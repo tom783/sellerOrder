@@ -11,9 +11,9 @@ import { safeInteger } from "./read-model.ts";
 type Row<K extends keyof Database> = Selectable<Database[K]>;
 /** 까닭의 순서(API.md §21). 한 주문은 앞선 것 하나로만 세고, 줄도 이 순서로 준다. */
 export const excludedReasons: readonly S["HomeExcludedReason"][] = ["marketplace_canceled", "marketplace_shipped", "cancel_requested", "exchange_check", "ship_check", "recipient_unavailable", "mapping_required",
-  "missing_supplier", "supply_connection_removed", "supply_product_changed", "supply_out_of_stock", "template_required_empty", "recheck_failed"];
-/** 저장이 받는 까닭. ship_check와 recipient_unavailable은 T277-242·T277-310이 저장을 열 때까지 없다. */
-export type ExcludedReason = Exclude<S["HomeExcludedReason"], "ship_check" | "recipient_unavailable">;
+  "quantity_unknown", "missing_supplier", "supply_connection_removed", "supply_product_changed", "supply_out_of_stock", "template_required_empty", "recheck_failed"];
+/** 저장이 받는 까닭. ship_check와 recipient_unavailable은 T277-242·T277-310, quantity_unknown은 T277-336이 저장을 열 때까지 없다. */
+export type ExcludedReason = Exclude<S["HomeExcludedReason"], "ship_check" | "recipient_unavailable" | "quantity_unknown">;
 export interface ExcludedOrder {
   orderItemId: string; reason: ExcludedReason;
   /** 빠진 발주 가운데 예정일이 오늘이거나 지난 가장 늦은 것. null이면 발주서에 든 적이 없다. */
