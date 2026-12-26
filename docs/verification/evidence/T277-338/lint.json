@@ -1,6 +1,7 @@
 {
- "head": "b490425eda6b0a5e6b69fc9e03f88f38f90fc67f",
+ "head": "b674f3e031ec43cc501b99f0c2e04d66f333a0ba",
  "screens": {
+  "addressed-task-gone": "검사: FAIL 0 · 경고 6 · 예외 0",
   "connection-help": "검사: FAIL 0 · 경고 4 · 예외 0",
   "excluded-known": "검사: FAIL 0 · 경고 2 · 예외 0",
   "excluded-uncollected": "검사: FAIL 0 · 경고 2 · 예외 0",
