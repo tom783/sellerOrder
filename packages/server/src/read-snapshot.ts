@@ -182,9 +182,9 @@ export class ReadSnapshotRepository {
     await this.coverage(context, root, "products", facts.coverage.products);
     const taskCoverage: Coverage = details.gaps.length || unconfirmed ? { state: "partial", asOf: facts.coverage.tasks.asOf ?? facts.asOf, stale: true } : facts.coverage.tasks;
     await this.coverage(context, root, "tasks", taskCoverage);
-    // R297: one snapshot item set cannot encode two different sets.
+    // R297: 집계는 부분 확인이다. 같은 시각의 다른 발주 결과는 현재 확인한 값이다(R389).
     await this.coverage(context, root, "dispatches", details.retryDeliverySetsDiffer
-      ? { state: "partial", asOf: facts.asOf, stale: true }
+      ? { state: "partial", asOf: facts.asOf, stale: false }
       : { state: "complete", asOf: facts.asOf, stale: false });
     if (facts.failedOrderCheckpointIds?.length) await sql`insert into read_snapshot_coverage
       (seller_id,snapshot_id,dataset,state,observed_as_of,stale,checkpoint_id,scope_id,operation_kind,last_complete_until,last_success_at)

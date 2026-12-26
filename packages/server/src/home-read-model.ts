@@ -15,6 +15,7 @@ export interface HomeDispatchFact {
   mode?: string | null;
   route?: string | null;
   sentToday?: boolean;
+  retryDeliverySetsDiffer?: boolean;
   dispatchAttention?: S["DispatchAttention"];
   orders: readonly { id: string; productId: string | null; productName?: string | null; included: boolean; moved: boolean }[];
 }
@@ -66,11 +67,12 @@ export class HomeReadModel {
   readonly productAttributionIncomplete: boolean;
   /** Same check without batches that were only sent today: they are not in the pending product list. */
   readonly pendingAttributionIncomplete: boolean;
-  readonly dispatchSourceKnown: boolean;
+  /** 현재 원천에서 확인한 발주는 전체 수가 모름이어도 보인다(R389). */
+  readonly dispatchReadable: boolean;
   constructor(input: HomeReadInput) {
     if (input.connectionSummary.asOf !== input.asOf) throw new ApiError("TEMPORARILY_UNAVAILABLE");
     this.input = structuredClone(input);
-    this.dispatchSourceKnown = input.dispatchCoverage === "complete" && !input.dispatchStale && input.dispatchAsOf !== null;
+    this.dispatchReadable = input.dispatchCoverage !== "uncollected" && !input.dispatchStale && input.dispatchAsOf !== null;
     const groups = new Map<string, { row: S["HomeTask"]; affected: Set<string> }>();
     const ids = new Map<string, string>();
     for (const evidence of input.tasks) {
@@ -97,6 +99,7 @@ export class HomeReadModel {
     this.dispatches = input.dispatches.flatMap(fact => {
       const batch = fact.batch, scheduled = kstDate(batch.scheduledAt), route = fact.route === undefined ? batch.channel : fact.route;
       if (route === "self") return [];
+      if (fact.retryDeliverySetsDiffer) { dispatchIncomplete = true; return []; }
       const included = [...new Map(fact.orders.filter(order => order.included && !order.moved).map(order => [order.id, order])).values()];
       const waiting = ["차수열림", "전송전확인", "검토대기", "전달실패"].includes(batch.state) && (batch.deliveredAt === null || batch.state === "전달실패");
       const sentToday = fact.sentToday ?? (batch.deliveredAt !== null && kstDate(batch.deliveredAt) === date);
@@ -136,9 +139,7 @@ export class HomeReadModel {
     if (dispatchIncomplete && this.input.dispatchCoverage === "complete") this.input.dispatchCoverage = "partial";
   }
   /** 보낼 발주를 모두 읽어 수를 낼 수 있는지. */
-  get dispatchKnown(): boolean { return this.input.dispatchCoverage === "complete" && !this.input.dispatchStale && this.input.dispatchAsOf !== null; }
-  /** 읽은 발주를 보여도 되는지. 원천은 읽었고 상품을 모르는 발주서만 남았으면 수는 모름이어도 읽은 것은 보인다(R389). 상품 목록과 발주 요약이 함께 쓴다. */
-  get dispatchReadable(): boolean { return this.dispatchKnown || this.dispatchSourceKnown && this.pendingAttributionIncomplete; }
+  get dispatchKnown(): boolean { return this.dispatchReadable && this.input.dispatchCoverage === "complete"; }
   /** 발주 요약의 줄. 읽지 못한 발주서는 줄이 없다. */
   get readDispatches(): HomeReadModel["dispatches"] { return this.dispatchReadable ? this.dispatches.filter(dispatch => !dispatch.unread) : []; }
   taskRows(filter: "urgent" | "remaining_todos", scope: "all" | "unrelated" = "all", category: S["HomeTaskCategory"] | null = null) {

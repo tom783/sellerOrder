@@ -273,8 +273,10 @@ export class HomeReadRepository {
       const sent = new Set(eligible.filter(line => line.sent_today).map(line => line.order_item_id));
       if (batch.state === "취소됨" && sent.size === 0) return false;
       const waiting = batch.state !== "취소됨" && (batch.delivered_at === null || batch.state === "전달실패");
-      if (batch.state === "전달실패" && sent.size && (sent.size !== remaining.size || [...sent].some(id => !remaining.has(id)))) retryDeliverySetsDiffer = true;
-      const selected = waiting ? remaining : sent;
+      const sentBeforeRetry = batch.state === "전달실패" && sent.size > 0;
+      if (sentBeforeRetry && (sent.size !== remaining.size || [...sent].some(id => !remaining.has(id)))) retryDeliverySetsDiffer = true;
+      // 오늘 보낸 집합을 보관하고 DB가 채우는 remaining으로 다시 보낼 주문을 구분한다(§24.12).
+      const selected = waiting && !sentBeforeRetry ? remaining : sent;
       for (const orderId of selected) {
         const item = itemById.get(orderId), option = item?.sale_option_id ? optionById.get(item.sale_option_id) : undefined;
         included.push({ batch_id: batch.id, order_item_id: orderId, product_id: option?.product_id ?? null, sale_option_id: item?.sale_option_id ?? null });
