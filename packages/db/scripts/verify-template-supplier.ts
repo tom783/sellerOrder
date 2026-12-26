@@ -80,8 +80,8 @@ try {
     const guard = await def("so_read_snapshot_guard"); assert.equal(guard.split(" AND e.line_id=x.id").length, 2); await root.query(guard.replace(" AND e.line_id=x.id", "")); const loose = await outcome(due(app, [elsewhere])); await app.query("ROLLBACK"); await root.query(guard); assert.ifError(loose.error); }
   for (const name of ["so_batch_facts", "so_template_binding_guard", "so_freeze_guard"]) assert(!(await def(name)).includes("po_exclusions"), `${name}은 제외 기록을 읽지 않음`);
   { const readers = (await root.query("SELECT proname FROM pg_proc WHERE pronamespace='public'::regnamespace AND prosrc ~ 'NOT EXISTS\\(SELECT 1 FROM public\\.po_exclusions' ORDER BY 1")).rows.map(r => r.proname as string);
-    assert.deepEqual(readers, ["so_batch_answer_counts", create, "so_freeze_multiplier", "so_handoff_open_items", "so_read_snapshot_guard", "so_self_line_kept", "so_template_snapshot_complete"]); for (const name of readers) assert(/order_item_id=(\w)\.order_item_id AND [ex]\.line_id=\1\.id AND /.test(await def(name)), name); }
-  ok("TS03 파일 판·확인완료의 셈·자체 출고 목록·홈의 보낼 발주도 줄로 읽음. 제외를 읽는 함수는 일곱뿐이고 모두 바뀜");
+    assert.deepEqual(readers, ["so_batch_answer_counts", create, "so_exclusion_revive_guard", "so_freeze_multiplier", "so_handoff_open_items", "so_read_snapshot_guard", "so_self_line_kept", "so_template_snapshot_complete"]); for (const name of readers) assert(/order_item_id=(\w)\.order_item_id AND [ex]\.line_id=\1\.id AND /.test(await def(name)), name); }
+  ok("TS03 파일 판·확인완료의 셈·자체 출고 목록·홈의 보낼 발주도 줄로 읽음. 제외를 읽는 함수는 여덟뿐이고 모두 바뀜");
 
   // TS04 구성 SKU의 공급처. 두 경로(대체 공급처, 상품 공급처 변경) 모두에서 본다.
   const split: h.Rule = { by: create, message: "구성 SKU의 다른 공급처로 분할 발주 불가" };

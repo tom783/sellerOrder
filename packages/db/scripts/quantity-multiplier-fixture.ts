@@ -7,9 +7,9 @@ import { columns, fixture, publish, templateContext } from "./supplier-template-
 // T277-321 연결 배수(DB.md §16.5)의 시험 동작. 서버가 지킬 순서를 흉내 내며 제품 코드가 아니다. 격리 PG17 전용.
 export const one = async (db: pg.Client, sql: string, args: unknown[] = []) => (await db.query(sql, args)).rows[0];
 type Base = Awaited<ReturnType<typeof fixture>>;
-export type Rule = { listing_id: string; mapping_rule_id: string };
+export type Rule = { listing_id: string | null; mapping_rule_id: string };
 export type Method = "direct" | "paste" | "excel" | "form";
-export type Sale = { unit?: string; quantity: number; rule?: Rule | null; option?: string };
+export type Sale = { unit?: string; quantity: number; rule?: Rule | null; option?: string | null };
 export type Item = { item: string; run: string; line: string };
 
 /** 판매 옵션 하나의 구성은 낱개 3개다. 두 수량을 모두 싣고 필수 칸은 없는 양식을 쓴다. */
@@ -24,7 +24,7 @@ export async function rule(db: pg.Client, a: Base, multiplier: unknown, option =
 }
 export const retire = (db: pg.Client, r: Rule) => db.query("UPDATE mapping_rules SET retired_at=clock_timestamp() WHERE id=$1", [r.mapping_rule_id]);
 /** 단위와 연결을 적은 상품주문 한 줄. unit을 주지 않으면 열을 적지 않는다(옛 판). */
-export const orderItem = (db: pg.Client, a: Base, order: string, s: Sale) => insert(db, "order_items", { seller_id: a.seller, order_id: order, sales_source_id: a.source, external_order_item_id: id(), sale_option_id: s.option ?? a.option, ...s.rule, quantity: s.quantity, ...(s.unit === undefined ? {} : { quantity_unit: s.unit }),
+export const orderItem = (db: pg.Client, a: Base, order: string, s: Sale) => insert(db, "order_items", { seller_id: a.seller, order_id: order, sales_source_id: a.source, external_order_item_id: id(), sale_option_id: s.option === undefined ? a.option : s.option, ...s.rule, quantity: s.quantity, ...(s.unit === undefined ? {} : { quantity_unit: s.unit }),
   name_snapshot: "상품", option_snapshot: "옵션", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: new Date() });
 export const intake = (db: pg.Client, a: Base, method: Method) => insert(db, "intakes", { seller_id: a.seller, sales_source_id: a.source, intake_method: method, received_at: new Date(), state: "접수됨" });
 export const orderOf = (db: pg.Client, a: Base, from: string | null) => insert(db, "orders", { seller_id: a.seller, sales_source_id: a.source, intake_id: from, external_order_id: id(), origin: from ? "intake" : "channel", ordered_at: new Date() });
@@ -79,3 +79,7 @@ export async function send(db: pg.Client, a: Base, items: string[], more: Row = 
   await freeze(db, a, batch, bare ? null : await form(db, batch)); await flush(db); return { batch, placed, seen: await read(db, placed, batch) };
 }
 export const as = (db: pg.Client, a: Base, role = "sellerorder_app") => templateContext(db, a, role);
+/** 줄 하나를 발주에서 뺀다. */
+export const leave = (db: pg.Client, a: Base, batch: string, i: Item, more: Row = {}) => insert(db, "po_exclusions", { seller_id: a.seller, batch_id: batch, order_item_id: i.item, line_id: i.line, reason: "연결 확인 필요", checked_at: new Date(), ...more });
+/** 뺀 줄을 판매자가 되살린다. */
+export const revive = (db: pg.Client, a: Base, i: Item) => db.query("UPDATE po_exclusions SET override_by=$2,override_at=clock_timestamp() WHERE line_id=$1", [i.line, a.user]);

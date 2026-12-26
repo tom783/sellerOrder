@@ -2143,14 +2143,33 @@ T277-205의 시험은 `verify-template-supplier.ts`와 `verify-template-supplier
 
 **배수를 읽는 곳.** `so_order_item_multiplier(판매자, 상품주문)` 하나다. 주문이 가리키는 `mapping_rules` 행을 퇴역했어도 그대로 읽는다. 지금 살아 있는 연결을 찾지 않으므로 한 발주서에 같은 옵션의 배수 1과 2가 함께 있을 수 있다. `listing`인데 연결이 없으면 23514(`order_item_multiplier_known`), 곱이 2,147,483,647을 넘으면 22003(`order_item_multiplier_range`)이고 `DETAIL`에 상품주문 ID를 적는다. 1로 보고 보내지 않는다. 양식 고정(`so_create_batch_template_snapshot`), 양식 줄을 넣을 때의 재검사(`so_template_snapshot_guard`), 확정이 모두 이것을 부른다. 앱 역할은 부르지 못한다.
 
+**연결은 세 열이 함께 찬다.** `mapping_rule_id`가 차 있으면 `listing_id`와 `sale_option_id`도 차 있어야 한다(23514, `order_items_mapping_complete`). 연결과 판매 목록·판매 옵션이 맞는지 보는 FK(`fk_277`)는 하나라도 비면 검사하지 않아, 판매 목록만 비운 주문이 다른 옵션의 배수로 나갈 수 있었다. CHECK는 commit까지 미룰 수 없으므로 연결을 풀거나 옮길 때는 세 열을 **한 문장에서 함께** 바꾼다. 연결 없이 판매 목록이나 판매 옵션만 찬 주문은 그대로 저장된다.
+
 **발주할 때의 배수.** `po_lines.mapping_multiplier`다. `frozen_at`이 처음 채워지는 문장에서 `so_freeze_multiplier`가 보낼 줄마다 위 함수로 적는다. 양식의 유무, 직접 전달, 거래 연결, 포털, 자체 출고가 모두 `frozen_at`을 거치므로(§24.11) 양식 고정 함수가 아니라 확정에 두었다. 교환 재발송도 새 줄에 같은 규칙으로 적는다. 앱이 적거나 고치면 23514(`po_lines_mapping_multiplier_owner`)이고, 확정한 뒤에는 `so_freeze_guard`도 막는다. 그 뒤 연결을 바꾸거나 해제해도 바뀌지 않는다. 양식을 만든 뒤 확정하기 전에 연결을 바꾸면 차수의 판이 올라 확정이 40001로 멈춘다(§16.3). 양식에 적힌 주문 수량이 `quantity × 배수`와 다르면 확정을 40001(`order_item_multiplier_form`)로 거부한다. 이 판을 올리기 전에 배수를 곱하지 않고 만들어 둔 양식이 그렇고, 양식을 다시 만들면 된다. 배수가 1인 주문만 든 양식은 그대로 확정된다.
+
+**확정할 때 줄의 수량도 주문과 같아야 한다.** 보낸 수는 뒤에 `po_lines.quantity × mapping_multiplier`로 읽는데 양식은 `order_items.quantity`로 만든다. 보낼 줄 하나라도 `po_lines.quantity`가 `order_items.quantity`와 다르면 확정을 40001(`po_lines_order_quantity`)로 거부하고 `DETAIL`에 상품주문 ID를 적는다. 양식이 없거나 직접 전달, 거래 연결, 자체 출고, 교환 재발송이어도 같다. 제외된 줄과 이미 끝난 줄은 보지 않는다. **같은 요청을 그대로 다시 보내면 또 실패한다.** 서버가 줄의 수량을 고치고, 양식이 있으면 다시 만든 뒤 확정한다.
+
+**확정할 때 빠진 줄은 확정한 뒤에 되살리지 못한다.** 양식 고정본이 없는 차수는 남은 줄을 제외 기록으로 정하므로(§23.1), 확정한 뒤에 되살리면 배수를 모르는 줄이 다시 보낼 줄이 된다. 그 줄의 배수가 NULL이면 제외가 더는 적용되지 않게 하는 UPDATE를 23514(`po_exclusions_revive_frozen`)로 거부한다. 보내려면 줄을 끝내고 다른 차수에 새 줄로 넣는다.
+
+| 확정한 차수에서 제외를 푸는 때 | 결과 |
+| --- | --- |
+| 고정본 없음, 확정할 때 빠진 줄 | 거부 |
+| 고정본 없음, 확정한 뒤에 적은 제외 | 저장된다. 줄에 배수가 있다 |
+| 고정본 있음 | 저장된다. 남은 줄은 고정본이 정하므로 그 줄은 여전히 보내지 않는다 |
+| 이 판 전에 고정본 없이 확정한 차수 | 모두 거부. 배수가 모두 NULL이라 확정한 뒤에 적은 제외인지 가릴 수 없다 |
+
+`zz_exclusion_revive`는 `z_mutation_propagate`가 차수를 잠근 다음에 돈다. 확정이 먼저면 되살리기가 기다린 뒤 거부되고, 되살리기가 먼저면 확정이 기다린 뒤 그 줄에도 배수를 적는다.
 
 | `mapping_multiplier` | 뜻 | 읽는 쪽 |
 | --- | --- | --- |
 | 1 이상 | 이 수를 곱해 발주했다 | `po_lines.quantity × mapping_multiplier` |
 | NULL, 차수가 확정 전 | 아직 발주하지 않았다 | 미리 보기는 위 함수와 같은 식으로 계산한다 |
-| NULL, 제외된 줄이나 확정 전에 끝난 줄 | 이 발주서로 보내지 않았다 | 세지 않는다 |
+| NULL, 제외된 줄 | 이 발주서로 보내지 않았다 | 보낸 수에는 세지 않고, 화면에 보일 때는 주문의 연결로 읽는다(API.md §26) |
+| NULL, 확정하기 전에 끝난 줄(`ended_at`이 `frozen_at`과 같거나 앞) | 이 발주서로 보내지 않았다 | 제외된 줄과 같다 |
+| 1 이상, 확정한 뒤에 제외를 적은 줄(고정본 없는 차수) | 배수가 남아 있어도 보내지 않은 줄이다 | 제외를 먼저 보고 보낸 수에 세지 않는다 |
 | NULL, 확정했고 제외되지 않은 줄 | 이 열이 생기기 전에 확정해 모른다 | 1로 보지 않는다. 양식이 있으면 `batch_template_line_snapshots.order_quantity_text`가 실제로 보낸 수다. 없으면 사람이 확인한다 |
+
+확정은 그 순간 `ended_at`이 비어 있는 줄에 배수를 적고, 읽는 쪽은 `ended_at`과 `frozen_at`을 견준다. 자체 출고는 둘이 어긋나면 DB가 거부한다(§24.4). **외부 차수는 거부하지 않는다.** 서버가 `frozen_at`에 쓸 시각을 잠그기 전에 읽어 두면 그 사이에 끝난 줄의 `ended_at`이 `frozen_at`보다 뒤가 되고, 배수가 NULL이라 확정하고 보낸 줄의 모름으로 읽힌다. 서버는 §23.7의 차례로 잠근 뒤에 읽은 시각을 `frozen_at`에 적는다.
 
 이미 확정한 줄은 채우지 않았다. 앞 판의 양식은 배수를 곱하지 않았으므로 지금 배수로 채우면 틀린다. 1로 채우지도 않았다. 양식 없이 확정한 줄은 무엇을 보냈는지 DB에 남아 있지 않고, 되돌렸다가 다시 올리면 배수를 곱해 보낸 줄까지 1이 되기 때문이다.
 
@@ -2159,6 +2178,9 @@ T277-205의 시험은 `verify-template-supplier.ts`와 `verify-template-supplier
 - 등록할 때 `quantity_unit`을 위 표대로 적는다. 엑셀은 줄마다 정한다(T277-323).
 - 직접 입력의 `mapping_rule_id`는 비운다(R468). DB는 거부하지 않고, 차 있어도 곱하지 않는다.
 - 주문서 링크는 산 줄의 `selected_mapping_rule_id`와 그 `listing_id`를 상품주문에 넣는다.
+- 연결을 풀거나 옮길 때 `listing_id`·`sale_option_id`·`mapping_rule_id`를 한 문장에서 함께 바꾼다. 나눠 쓰면 앞 문장이 `order_items_mapping_complete`로 실패한다.
+- 접수에서 온 주문은 `orders`에 `intake_id`를 넣은 다음 상품주문을 넣는다. 상품주문을 넣은 뒤에는 접수를 붙이거나 바꿀 수 없다.
+- 확정 전에 줄의 수량을 고칠 때도 공급처 → 상품주문 → 발주서를 먼저 잠근다(§23.7). `po_lines`부터 잠그면 확정과 서로 물려 40P01이 난다.
 - `mapping_rule_id`가 있는지로 곱할지를 정하지 않는다. 확정 전에는 `quantity_unit`, 확정한 뒤에는 `mapping_multiplier`를 읽는다(T277-322).
 - 연결이 없는 `listing` 주문은 지금처럼 `MAPPING_INCOMPLETE`로 먼저 제외한다. 제외한 줄은 배수를 묻지 않는다. 배수를 읽지 못한 주문도 그 주문만 빼 매칭 필요로 두고 같은 발주의 다른 주문은 보낸다(R478). DB는 한 건이라도 남아 있으면 그 문장 전체를 거부하므로, 서버가 만들기 전에 가려내거나 `DETAIL`의 상품주문 ID를 제외하고 다시 부른다.
 
@@ -2170,14 +2192,16 @@ T277-205의 시험은 `verify-template-supplier.ts`와 `verify-template-supplier
 | T277-115 송금할 금액 | 단가 × `quantity × mapping_multiplier`. 취소·반품 조정은 판매처가 센 수면 같은 배수를 곱함 | `po_lines`, `po_line_cost_snapshots`(§19.27.5) |
 | T277-126 재고 빼기·취소 복원 | 빼기는 `quantity × mapping_multiplier`. 복원은 원장의 수를 그대로 쓰고 다시 곱하지 않음 | 나간 이행의 `po_lines`, 원 `dispatch` 원장 줄(§19.18·§19.25.3) |
 | T277-144 반품·교환 | 반품 복원은 내 판매 옵션 단위로 확인한 수. 재발송은 원 주문과 같은 연결의 배수 | 원장 줄, 재발송 이행의 `po_lines` |
-| T277-174 상품 연결 바꾸기 | `quantity_unit`이 `sale_option`인 주문은 옮기지도 멈추지도 않음(R478). `listing`이고 보내지 않은 주문의 `listing_id`·`sale_option_id`·`mapping_rule_id`를 함께 옮기고 `quantity_unit`은 두며, 새 연결의 배수를 따름. 주문서 링크로 산 주문도 같다. 배수만 고쳐 확인할 때는 이미 연결을 따르던 주문을 옮기지 않아 전 배수로 나간다(R475) | `order_items` |
+| T277-174 상품 연결 바꾸기 | `quantity_unit`이 `sale_option`인 주문은 옮기지도 멈추지도 않음(R478). `listing`이고 보내지 않은 주문의 `listing_id`·`sale_option_id`·`mapping_rule_id`를 한 문장에서 함께 옮기고(나눠 쓰면 `order_items_mapping_complete`가 거부) `quantity_unit`은 두며, 새 연결의 배수를 따름. 주문서 링크로 산 주문도 같다. 배수만 고쳐 확인할 때는 이미 연결을 따르던 주문을 옮기지 않아 전 배수로 나간다(R475) | `order_items` |
 | T277-322 이미 만든 서버 | 확정 전은 `quantity_unit`으로 가르고 확정한 뒤는 `mapping_multiplier` | 문구의 개수, 홈과 발주 내역의 수량, 공급가를 곱하는 수량 |
 | T277-323 주문 등록 서버 | 접수마다 `quantity_unit`과 연결을 정함 | `intakes`, `intake_lines`, `order_form_lines` |
 
 **적용할 때.** `20261228050000_quantity_multiplier.sql` 하나다.
 
-1. 먼저 아래 조회로 엑셀 주문이 없는지 본다. 엑셀 주문은 어느 쪽을 센 수인지 남은 값으로 알 수 없어, 한 건이라도 있으면 migration이 건수를 적고 55000으로 전체를 멈춘다. 0이 아니면 멈추고 개발 총괄에게 알린다.
-2. 주문을 넣거나 발주를 확정하는 세션이 없을 때 적용한다. `intakes`, `orders`, `order_items`, `purchase_orders`, `po_lines`를 이 차례로 잠그며 5초 안에 잡지 못하면 아무것도 바꾸지 않고 실패한다. 세고 채우는 사이에 새 주문이 끼지 못한다.
+1. 먼저 아래 조회로 엑셀 주문이 없는지 본다. 엑셀 주문은 어느 쪽을 센 수인지 남은 값으로 알 수 없어, 한 건이라도 있으면 migration이 건수를 적고 55000으로 전체를 멈춘다. 연결만 차고 판매 목록이나 판매 옵션이 빈 주문(`partial_mappings`)도 한 건이라도 있으면 `order_items_mapping_complete` 위반(23514)으로 전체가 멈춘다. 둘 가운데 하나라도 0이 아니면 멈추고 개발 총괄에게 알린다.
+2. 주문을 넣거나 발주를 확정하는 세션이 없을 때 적용한다. `intakes`, `orders`, `order_items`, `purchase_orders`, `po_lines`, `po_exclusions`를 이 차례로 잠근다. 세고 채우는 사이에 새 주문이 끼지 못한다. `order_items`와 `po_lines`에는 읽기도 막는 잠금(ACCESS EXCLUSIVE)을 건다. **적용하는 동안 홈과 주문 읽기가 최대 약 10초 기다릴 수 있다**(검수에서 3.6초를 재현했다). `lock_timeout`은 5초이고 잠금마다 따로 센다. `order_items`를 5초 가까이 기다린 뒤 `po_lines`를 또 5초 가까이 기다리면 약 10초다. 서로 다른 세션이 나머지 표까지 잇달아 붙들면 더 길어질 수 있으니 한가한 때 적용한다. 실패하면 적용된 것 없이 통째로 되돌아가므로 다시 실행한다.
+   - 55P03: 5초 안에 잠금을 얻지 못했다.
+   - 40P01: 이 표들을 다른 차례로 쓰거나 읽는 요청과 서로 물렸다. migration 대신 그 요청이 실패하고 migration은 적용될 수도 있다.
 3. 옛 주문은 표대로 채운다. 수집과 주문서 링크는 행을 다시 쓰지 않는다. 직접 입력과 문구는 행 trigger 없이 고쳐 주문의 판, `updated_at`, 이미 만든 양식이 그대로다. 확정하지 않은 양식 가운데 배수가 2 이상인 주문이 든 것만 다시 만든다(확정할 때 40001).
 4. 적용한 뒤에는 `quantity_unit`을 적지 않는 서버의 주문 등록이 23502로 실패한다. 서버를 함께 올린다.
 
@@ -2186,10 +2210,11 @@ BEGIN TRANSACTION READ ONLY;
 SET LOCAL ROLE sellerorder_owner;
 SELECT count(*) AS excel_orders FROM public.orders o JOIN public.intakes i ON i.seller_id=o.seller_id AND i.id=o.intake_id
 WHERE i.intake_method='excel' AND EXISTS(SELECT 1 FROM public.order_items x WHERE x.seller_id=o.seller_id AND x.order_id=o.id);
+SELECT count(*) AS partial_mappings FROM public.order_items WHERE mapping_rule_id IS NOT NULL AND (listing_id IS NULL OR sale_option_id IS NULL);
 ROLLBACK;
 ```
 
-**되돌릴 때.** 언제나 된다. 주문의 단위와 발주할 때의 배수를 잃고, 양식은 다시 배수를 곱하지 않는다. 이미 만든 양식의 수량은 그대로 남는다. 다시 올리면 옛 주문은 표대로 채워지고 이미 확정한 줄의 배수는 NULL(모름)이다. 그 사이나 앞서 엑셀 주문이 생겼으면 다시 올리지 못한다.
+**되돌릴 때.** `quantity_unit`과 `mapping_multiplier`를 쓰는 서버를 먼저 되돌린 다음 down을 한다. 서버가 남아 있으면 주문 등록과 조회가 없는 열(42703)로 실패한다. down을 막는 데이터는 없고, 잠금과 기다림은 적용할 때와 같다. 주문의 단위와 발주할 때의 배수를 잃고, 양식은 다시 배수를 곱하지 않으며, 줄의 수량·되살리기·세 열의 검사도 없어진다. 이미 만든 양식의 수량은 그대로 남는다. 다시 올리면 옛 주문은 표대로 채워지고 이미 확정한 줄의 배수는 NULL(모름)이다. 그 사이나 앞서 엑셀 주문이 생겼으면 다시 올리지 못한다.
 
 ## 17. T277-79 표시줄 승인과 listing별 적용 — 제안·검토 대기
 
@@ -5618,7 +5643,7 @@ HT07과 SD10은 앞 판에 고정된 시험이라 새 열이 없다. 문서의 �
 | --- | --- |
 | 판 | 판매자에게 내려준 발주 파일 하나. `batch_handoff_files` 한 행 |
 | 현재 판 | 대체되지 않은 판. 발주서마다 0개 또는 1개 |
-| 남은 발주 줄 | 그 차수의 `po_lines` 가운데 `ended_at`이 NULL이고 확정할 때 제외되지 않은 줄. 양식 snapshot이 있으면 `batch_template_line_snapshots`에 없는 줄이 제외된 줄이다. 없으면 `line_id`가 그 줄인 `po_exclusions` 행 가운데 `override_by IS NULL OR reason='양식 필수 칸 비어 있음'`인 것이 있는 줄이 제외된 줄이다(`so_create_batch_template_snapshot`과 같은 조건). 같은 상품주문의 다른 줄에 붙은 제외는 보지 않는다. 그래서 옛 제외가 남은 채 같은 차수로 돌아온 주문은 남은 줄이다(T277-205, §16.2). 판매자가 되살린 줄은 `po_exclusions`에 행이 있어도 제외가 아니다. 확정한 뒤 `po_exclusions`를 더하거나 고치는 것은 자체 출고 차수에서만 DB가 막는다(§24.4). 외부 차수에서 제외만 남겨도 되는 때는 이렇다. **양식 고정본(snapshot)이 있으면 고정본을 만들기 전까지**다. 만든 뒤의 제외는 고정본을 바꾸지 않으므로 그 줄은 여전히 남은 줄이다. **고정본이 없으면 처음 보내기를 시작할 때까지**다. 그 뒤에 빠지는 주문은 제외만 적지 않고 줄을 끝낸다(§31.8). 제외만 적고 보내면 DB가 거부한다(§31.4) |
+| 남은 발주 줄 | 그 차수의 `po_lines` 가운데 `ended_at`이 NULL이고 확정할 때 제외되지 않은 줄. 양식 snapshot이 있으면 `batch_template_line_snapshots`에 없는 줄이 제외된 줄이다. 없으면 `line_id`가 그 줄인 `po_exclusions` 행 가운데 `override_by IS NULL OR reason='양식 필수 칸 비어 있음'`인 것이 있는 줄이 제외된 줄이다(`so_create_batch_template_snapshot`과 같은 조건). 같은 상품주문의 다른 줄에 붙은 제외는 보지 않는다. 그래서 옛 제외가 남은 채 같은 차수로 돌아온 주문은 남은 줄이다(T277-205, §16.2). 판매자가 되살린 줄은 `po_exclusions`에 행이 있어도 제외가 아니다. 확정한 뒤 `po_exclusions`를 더하거나 고치는 것은 자체 출고 차수에서는 DB가 모두 막는다(§24.4). 외부 차수에서는 고정본 없이 확정할 때 빠진 줄을 되살리는 것만 막는다(§16.5). 외부 차수에서 제외만 남겨도 되는 때는 이렇다. **양식 고정본(snapshot)이 있으면 고정본을 만들기 전까지**다. 만든 뒤의 제외는 고정본을 바꾸지 않으므로 그 줄은 여전히 남은 줄이다. **고정본이 없으면 처음 보내기를 시작할 때까지**다. 그 뒤에 빠지는 주문은 제외만 적지 않고 줄을 끝낸다(§31.8). 제외만 적고 보내면 DB가 거부한다(§31.4) |
 | 빠진 주문 | 직전 판에는 들었고 남은 발주 줄에는 없는 상품주문 |
 
 ### 23.2 새 표와 열
@@ -6457,7 +6482,7 @@ migration은 `20261224090000_dispatch_freeze_guard.sql`이다. 표, 열, 색인�
 | 경로 | 지금 |
 | --- | --- |
 | TRN-PO-15로 닫을 때 남은 줄과 배정 | 저장된다. DB로 막지 않기로 했다. 재확인에서 보낼 주문이 0건인 차수라, 보류되거나 필수 칸이 빈 주문이 남는 것이 정상이다(SCN-PO-18). 배정은 서버가 닫을 때나 보류를 풀 때 위 방법으로 옮긴다. 새로 넣는 것은 막힌다 |
-| 취소된 차수의 제외 기록을 되돌리기(`override_by`) | 외부 차수는 저장되고, 제외했던 줄이 끝나지 않았으면 남은 줄(§23.1)이 다시 생긴다. 배정은 못 넣으므로 그 주문은 다른 차수에 넣을 수 있다. 끝난 줄을 되살리는 길은 T277-194가 막았다(§24.12) |
+| 취소된 차수의 제외 기록을 되돌리기(`override_by`) | 확정하지 않고 취소된 외부 차수는 저장되고, 제외했던 줄이 끝나지 않았으면 남은 줄(§23.1)이 다시 생긴다. 고정본 없이 확정한 뒤 취소된 차수에서 확정할 때 빠진 줄을 되살리는 것은 T277-321부터 거부한다(§16.5). 배정은 못 넣으므로 그 주문은 다른 차수에 넣을 수 있다. 끝난 줄을 되살리는 길은 T277-194가 막았다(§24.12) |
 | 양식 고정본이 있는 차수의 줄 옮기기 | 이 판 전부터 `batch_template_line_snapshots`의 FK가 23503으로 막는다. 이 판은 고정본이 없는 차수까지 막는다 |
 
 제외 기록만 지우거나 다른 차수로 옮기는 것은 저장되지 않는다. 앱 역할에는 `po_exclusions`의 DELETE 권한이 없다(42501). `batch_id`를 바꾸면 그 차수에 그 줄이 없어 commit에서 23503(`po_exclusions_line`)이고, `line_id`까지 바꾸면 23514("제외한 줄 변경 금지")다. 옮기기는 T277-205 앞의 판에서는 저장됐다. 확정하지 않은 차수에서 줄, 배정, 제외의 `batch_id`를 한 transaction에서 모두 바꾸면 저장되지만 서버는 쓰지 않는다. 줄이 없던 옛 행(`line_id`가 NULL)은 FK가 보지 않지만 아무 줄도 빼지 않는다.

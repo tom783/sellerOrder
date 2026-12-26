@@ -3,11 +3,12 @@ SET LOCAL ROLE sellerorder_owner;
 SET LOCAL lock_timeout='5s';
 SET LOCAL statement_timeout='60s';
 
--- 앱이 쓰는 차례(접수, 주문, 상품주문, 차수, 줄)로 한 번에 잠근다. 옛 주문을 세고 채우는 사이에 새 주문이 끼지 못한다.
+-- 앱이 쓰는 차례(접수, 주문, 상품주문, 차수, 줄, 제외)로 한 번에 잠근다. 옛 주문을 세고 채우는 사이에 새 주문이 끼지 못한다.
 LOCK TABLE public.intakes,public.orders IN SHARE ROW EXCLUSIVE MODE;
 LOCK TABLE public.order_items IN ACCESS EXCLUSIVE MODE;
 LOCK TABLE public.purchase_orders IN SHARE ROW EXCLUSIVE MODE;
 LOCK TABLE public.po_lines IN ACCESS EXCLUSIVE MODE;
+LOCK TABLE public.po_exclusions IN SHARE ROW EXCLUSIVE MODE;
 
 -- T277-321(R466·R474): 연결의 수량 배수를 발주 수량에 곱하고, 발주할 때의 배수를 발주 줄에 남긴다. 의미는 DB.md §16.5.
 -- 1. 주문 수량이 판매처가 센 것(listing)인지 내 판매 옵션을 센 것(sale_option)인지. 곱할지는 이 열로만 가른다.
@@ -18,8 +19,10 @@ DO $$ DECLARE n bigint; BEGIN
  IF n>0 THEN RAISE EXCEPTION '엑셀로 등록한 주문 %건의 수량 단위를 알 수 없어 멈춤',n USING ERRCODE='55000',HINT='주문마다 단위를 정한 뒤 채우는 migration이 먼저 필요하다(DB.md §16.5).'; END IF;
 END $$;
 -- 수집과 주문서 링크는 listing이라 행을 다시 쓰지 않고 열만 더한다. 기본값은 옛 주문을 채우는 데만 쓰고 바로 없앤다.
+-- 연결의 FK(fk_277)는 세 열이 모두 차야 본다. 하나라도 비면 다른 옵션의 배수를 곱할 수 있어, 연결이 차 있으면 나머지도 차게 한다. 어긋난 옛 행이 있으면 여기서 멈춘다.
 ALTER TABLE public.order_items ADD COLUMN quantity_unit text NOT NULL DEFAULT 'listing',
- ADD CONSTRAINT order_items_quantity_unit CHECK (quantity_unit IN ('listing','sale_option'));
+ ADD CONSTRAINT order_items_quantity_unit CHECK (quantity_unit IN ('listing','sale_option')),
+ ADD CONSTRAINT order_items_mapping_complete CHECK (mapping_rule_id IS NULL OR (listing_id IS NOT NULL AND sale_option_id IS NOT NULL));
 ALTER TABLE public.order_items ALTER COLUMN quantity_unit DROP DEFAULT;
 -- 이미 있는 사실에 이름을 붙일 뿐이다. 주문의 판, 고친 시각, 이미 만든 양식을 바꾸지 않게 행 trigger 없이 채운다.
 ALTER TABLE public.order_items DISABLE TRIGGER USER;
@@ -89,10 +92,14 @@ CREATE FUNCTION public.so_freeze_multiplier() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
-BEGIN
+DECLARE wrong uuid; BEGIN
  UPDATE public.po_lines l SET mapping_multiplier=public.so_order_item_multiplier(l.seller_id,l.order_item_id)
  WHERE l.seller_id=NEW.seller_id AND l.batch_id=NEW.id AND l.ended_at IS NULL AND NOT EXISTS(SELECT 1 FROM public.po_exclusions e
   WHERE e.seller_id=l.seller_id AND e.batch_id=l.batch_id AND e.order_item_id=l.order_item_id AND e.line_id=l.id AND (e.override_by IS NULL OR e.reason='양식 필수 칸 비어 있음'));
+ -- 보낸 수는 뒤에 줄의 수량 × 배수로 읽는다. 양식과 배수는 주문의 수량으로 정하므로 줄이 다르면 확정하지 않는다. 배수를 적은 줄이 보낼 줄이다.
+ SELECT l.order_item_id INTO wrong FROM public.po_lines l JOIN public.order_items i ON i.seller_id=l.seller_id AND i.id=l.order_item_id
+  WHERE l.seller_id=NEW.seller_id AND l.batch_id=NEW.id AND l.mapping_multiplier IS NOT NULL AND l.quantity<>i.quantity ORDER BY l.order_item_id LIMIT 1;
+ IF FOUND THEN RAISE EXCEPTION '발주 줄의 수량이 주문과 다름: 줄의 수량을 고치고 양식을 다시 만들어야 함' USING ERRCODE='40001',CONSTRAINT='po_lines_order_quantity',DETAIL='order_item_id='||wrong; END IF;
  -- 양식에 적힌 수와 줄에 남기는 배수가 어긋나면 확정하지 않는다. 앞 판이 배수를 곱하지 않고 만들어 둔 양식이 그렇다. 다시 만들면 된다.
  IF NEW.template_snapshot_id IS NOT NULL AND EXISTS(SELECT 1 FROM public.batch_template_line_snapshots s JOIN public.po_lines l ON l.seller_id=s.seller_id AND l.id=s.line_id
    JOIN public.order_items i ON i.seller_id=l.seller_id AND i.id=l.order_item_id
@@ -113,6 +120,22 @@ CREATE FUNCTION public.so_line_multiplier_guard() RETURNS trigger
 END $$;
 CREATE TRIGGER po_line_multiplier_insert BEFORE INSERT ON public.po_lines FOR EACH ROW WHEN (new.mapping_multiplier IS NOT NULL) EXECUTE FUNCTION public.so_line_multiplier_guard();
 CREATE TRIGGER po_line_multiplier_update BEFORE UPDATE ON public.po_lines FOR EACH ROW WHEN (old.mapping_multiplier IS DISTINCT FROM new.mapping_multiplier) EXECUTE FUNCTION public.so_line_multiplier_guard();
+
+-- 확정할 때 빠져 배수가 없는 줄은 뒤에 되살려도 보낼 수를 모른다. 확정한 뒤에 적은 제외는 줄에 배수가 있어 풀 수 있고, 양식 고정본이 있으면 남은 줄을 고정본이 정하므로 보지 않는다.
+CREATE FUNCTION public.so_exclusion_revive_guard() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ -- 빠졌는지는 so_handoff_open_items와 같은 조건으로 본다.
+ IF EXISTS(SELECT 1 FROM public.purchase_orders p JOIN public.po_lines l ON l.seller_id=p.seller_id AND l.batch_id=p.id
+   WHERE p.seller_id=OLD.seller_id AND p.id=OLD.batch_id AND p.frozen_at IS NOT NULL AND p.template_snapshot_id IS NULL
+    AND l.id=OLD.line_id AND l.order_item_id=OLD.order_item_id AND l.mapping_multiplier IS NULL
+    AND NOT EXISTS(SELECT 1 FROM public.po_exclusions x WHERE x.seller_id=l.seller_id AND x.batch_id=l.batch_id AND x.order_item_id=l.order_item_id AND x.line_id=l.id AND (x.override_by IS NULL OR x.reason='양식 필수 칸 비어 있음'))) THEN
+  RAISE EXCEPTION '확정할 때 빠진 발주 줄은 되살릴 수 없음' USING ERRCODE='23514',CONSTRAINT='po_exclusions_revive_frozen',DETAIL='order_item_id='||OLD.order_item_id; END IF;
+ RETURN NULL;
+END $$;
+-- 이름 차례로 z_mutation_propagate가 차수를 잠근 다음에 돈다. 확정과 서로 기다린 뒤에 본다.
+CREATE TRIGGER zz_exclusion_revive AFTER UPDATE ON public.po_exclusions FOR EACH ROW WHEN (old.override_by IS NULL OR old.reason='양식 필수 칸 비어 있음') EXECUTE FUNCTION public.so_exclusion_revive_guard();
 
 -- 6. 양식의 두 수량에 배수를 곱한다. 나머지는 앞 판의 본문과 같다.
 CREATE OR REPLACE FUNCTION public.so_create_batch_template_snapshot(p_batch uuid, p_expected bigint) RETURNS uuid
@@ -210,11 +233,12 @@ SET LOCAL ROLE sellerorder_owner;
 SET LOCAL lock_timeout='5s';
 SET LOCAL statement_timeout='60s';
 
--- 앱이 쓰는 차례(접수, 주문, 상품주문, 차수, 줄)로 한 번에 잠근다. 옛 주문을 세고 채우는 사이에 새 주문이 끼지 못한다.
+-- 앱이 쓰는 차례(접수, 주문, 상품주문, 차수, 줄, 제외)로 한 번에 잠근다. 옛 주문을 세고 채우는 사이에 새 주문이 끼지 못한다.
 LOCK TABLE public.intakes,public.orders IN SHARE ROW EXCLUSIVE MODE;
 LOCK TABLE public.order_items IN ACCESS EXCLUSIVE MODE;
 LOCK TABLE public.purchase_orders IN SHARE ROW EXCLUSIVE MODE;
 LOCK TABLE public.po_lines IN ACCESS EXCLUSIVE MODE;
+LOCK TABLE public.po_exclusions IN SHARE ROW EXCLUSIVE MODE;
 
 -- 주문의 단위와 발주할 때의 배수를 잃는다. 양식은 다시 배수를 곱하지 않는다. 이미 만든 양식의 수량은 그대로 남는다.
 CREATE OR REPLACE FUNCTION public.so_create_batch_template_snapshot(p_batch uuid, p_expected bigint) RETURNS uuid
@@ -303,6 +327,7 @@ DECLARE b public.purchase_orders; t public.supplier_template_versions; s public.
  END IF;
  RETURN NEW;
 END $$;
+DROP TRIGGER zz_exclusion_revive ON public.po_exclusions;
 DROP TRIGGER template_batch_multiplier ON public.purchase_orders;
 DROP TRIGGER po_line_multiplier_insert ON public.po_lines;
 DROP TRIGGER po_line_multiplier_update ON public.po_lines;
@@ -310,9 +335,10 @@ DROP TRIGGER quantity_unit_insert ON public.order_items;
 DROP TRIGGER quantity_unit_update ON public.order_items;
 DROP TRIGGER quantity_unit_intake ON public.orders;
 DROP TRIGGER quantity_unit_method ON public.intakes;
+DROP FUNCTION public.so_exclusion_revive_guard();
 DROP FUNCTION public.so_freeze_multiplier();
 DROP FUNCTION public.so_line_multiplier_guard();
 DROP FUNCTION public.so_order_item_multiplier(uuid,uuid);
 DROP FUNCTION public.so_quantity_unit_guard();
 ALTER TABLE public.po_lines DROP CONSTRAINT po_lines_mapping_multiplier,DROP COLUMN mapping_multiplier;
-ALTER TABLE public.order_items DROP CONSTRAINT order_items_quantity_unit,DROP COLUMN quantity_unit;
+ALTER TABLE public.order_items DROP CONSTRAINT order_items_mapping_complete,DROP CONSTRAINT order_items_quantity_unit,DROP COLUMN quantity_unit;

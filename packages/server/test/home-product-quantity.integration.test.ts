@@ -198,7 +198,7 @@ it("동결된 발주 줄 수량은 DB가 변경을 거부하고 같은 snapshot 
 it("판매 옵션을 확인할 수 없으면 R203에 따라 없는 상품별 줄을 만들지 않는다", async () => {
   const owner = await pg.owner("옵션 미확인 합성 판매자"), data = await seedReadProvider(pg, owner, 1);
   const { batch } = await seedTodayDispatch(pg, owner, data);
-  await pg.setup.query("UPDATE order_items SET sale_option_id=NULL WHERE id=(SELECT order_item_id FROM po_lines WHERE batch_id=$1 LIMIT 1)", [batch]);
+  await pg.setup.query("UPDATE order_items SET sale_option_id=NULL,mapping_rule_id=NULL WHERE id=(SELECT order_item_id FROM po_lines WHERE batch_id=$1 LIMIT 1)", [batch]);
   const summary = await (await http.get("/home/summary", owner.token)).json();
   expect(summary.pendingDispatch.state).toBe("uncollected");
   const response = await http.get(`/home/products/${data.productIds[0]}/dispatches?homeSnapshot=${summary.snapshot}`, owner.token);
@@ -233,7 +233,7 @@ it.each(["sent", "retry", "sent-unknown"] as const)("밀린 발주·자동 발�
     await pg.setup.query("UPDATE purchase_orders SET delivered_at=$2,delivery_attempt_id=$3,delivery_evidence_event_id=$4 WHERE id=$1", [delivered.batch, at, attempt.rows[0].id, eventId]);
     await pg.setup.query("UPDATE po_lines SET ended_at=clock_timestamp() WHERE id=$1", [lines[0].id]);
     if (scenario === "retry") { await move(delivered.batch, "TRN-PO-12"); await move(delivered.batch, "TRN-PO-14"); await move(delivered.batch, "TRN-PO-07"); }
-    if (scenario === "sent-unknown") await pg.setup.query("UPDATE order_items SET sale_option_id=NULL WHERE id=$1", [lines[0].order_item_id]);
+    if (scenario === "sent-unknown") await pg.setup.query("UPDATE order_items SET sale_option_id=NULL,mapping_rule_id=NULL WHERE id=$1", [lines[0].order_item_id]);
     await pg.setup.query("COMMIT");
   } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
   const summary = await (await http.get("/home/summary", owner.token)).json();
@@ -263,7 +263,7 @@ it("경로 미확인 발주의 상품 귀속 미확인은 확인된 상품 줄�
   await seedTodayDispatch(pg, owner, data);
   const unknown = await seedTodayDispatch(pg, owner, data);
   await pg.setup.query("UPDATE purchase_orders SET channel_snapshot='unknown_legacy' WHERE id=$1", [unknown.batch]);
-  await pg.setup.query("UPDATE order_items SET sale_option_id=NULL WHERE id=(SELECT order_item_id FROM po_lines WHERE batch_id=$1 LIMIT 1)", [unknown.batch]);
+  await pg.setup.query("UPDATE order_items SET sale_option_id=NULL,mapping_rule_id=NULL WHERE id=(SELECT order_item_id FROM po_lines WHERE batch_id=$1 LIMIT 1)", [unknown.batch]);
   const summary = await (await http.get("/home/summary", owner.token)).json();
   const detail = await http.get(`/home/products/${data.productIds[0]}/dispatches?homeSnapshot=${summary.snapshot}`, owner.token);
   expect(detail.status).toBe(200); const result = await detail.json();
@@ -276,7 +276,7 @@ it("오늘 발주의 상품 귀속 미확인도 확인된 상품 줄을 보존�
   const owner = await pg.owner("오늘 발주 미확인 합성 판매자"), data = await seedReadProvider(pg, owner, 1);
   await seedTodayDispatch(pg, owner, data);
   const unknown = await seedTodayDispatch(pg, owner, data);
-  await pg.setup.query("UPDATE order_items SET sale_option_id=NULL WHERE id=(SELECT order_item_id FROM po_lines WHERE batch_id=$1 LIMIT 1)", [unknown.batch]);
+  await pg.setup.query("UPDATE order_items SET sale_option_id=NULL,mapping_rule_id=NULL WHERE id=(SELECT order_item_id FROM po_lines WHERE batch_id=$1 LIMIT 1)", [unknown.batch]);
   const summary = await (await http.get("/home/summary", owner.token)).json();
   expect(summary.pendingDispatch.state).toBe("uncollected");
   const response = await http.get(`/home/products/${data.productIds[0]}/dispatches?homeSnapshot=${summary.snapshot}`, owner.token);

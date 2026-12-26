@@ -1836,6 +1836,24 @@ END $$;
 
 
 --
+-- Name: so_exclusion_revive_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_exclusion_revive_guard() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ -- 빠졌는지는 so_handoff_open_items와 같은 조건으로 본다.
+ IF EXISTS(SELECT 1 FROM public.purchase_orders p JOIN public.po_lines l ON l.seller_id=p.seller_id AND l.batch_id=p.id
+   WHERE p.seller_id=OLD.seller_id AND p.id=OLD.batch_id AND p.frozen_at IS NOT NULL AND p.template_snapshot_id IS NULL
+    AND l.id=OLD.line_id AND l.order_item_id=OLD.order_item_id AND l.mapping_multiplier IS NULL
+    AND NOT EXISTS(SELECT 1 FROM public.po_exclusions x WHERE x.seller_id=l.seller_id AND x.batch_id=l.batch_id AND x.order_item_id=l.order_item_id AND x.line_id=l.id AND (x.override_by IS NULL OR x.reason='양식 필수 칸 비어 있음'))) THEN
+  RAISE EXCEPTION '확정할 때 빠진 발주 줄은 되살릴 수 없음' USING ERRCODE='23514',CONSTRAINT='po_exclusions_revive_frozen',DETAIL='order_item_id='||OLD.order_item_id; END IF;
+ RETURN NULL;
+END $$;
+
+
+--
 -- Name: so_file_inspection_consistent(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -2099,10 +2117,14 @@ CREATE FUNCTION public.so_freeze_multiplier() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
-BEGIN
+DECLARE wrong uuid; BEGIN
  UPDATE public.po_lines l SET mapping_multiplier=public.so_order_item_multiplier(l.seller_id,l.order_item_id)
  WHERE l.seller_id=NEW.seller_id AND l.batch_id=NEW.id AND l.ended_at IS NULL AND NOT EXISTS(SELECT 1 FROM public.po_exclusions e
   WHERE e.seller_id=l.seller_id AND e.batch_id=l.batch_id AND e.order_item_id=l.order_item_id AND e.line_id=l.id AND (e.override_by IS NULL OR e.reason='양식 필수 칸 비어 있음'));
+ -- 보낸 수는 뒤에 줄의 수량 × 배수로 읽는다. 양식과 배수는 주문의 수량으로 정하므로 줄이 다르면 확정하지 않는다. 배수를 적은 줄이 보낼 줄이다.
+ SELECT l.order_item_id INTO wrong FROM public.po_lines l JOIN public.order_items i ON i.seller_id=l.seller_id AND i.id=l.order_item_id
+  WHERE l.seller_id=NEW.seller_id AND l.batch_id=NEW.id AND l.mapping_multiplier IS NOT NULL AND l.quantity<>i.quantity ORDER BY l.order_item_id LIMIT 1;
+ IF FOUND THEN RAISE EXCEPTION '발주 줄의 수량이 주문과 다름: 줄의 수량을 고치고 양식을 다시 만들어야 함' USING ERRCODE='40001',CONSTRAINT='po_lines_order_quantity',DETAIL='order_item_id='||wrong; END IF;
  -- 양식에 적힌 수와 줄에 남기는 배수가 어긋나면 확정하지 않는다. 앞 판이 배수를 곱하지 않고 만들어 둔 양식이 그렇다. 다시 만들면 된다.
  IF NEW.template_snapshot_id IS NOT NULL AND EXISTS(SELECT 1 FROM public.batch_template_line_snapshots s JOIN public.po_lines l ON l.seller_id=s.seller_id AND l.id=s.line_id
    JOIN public.order_items i ON i.seller_id=l.seller_id AND i.id=l.order_item_id
@@ -8185,6 +8207,7 @@ CREATE TABLE public.order_items (
     CONSTRAINT order_items_discount_line_krw_check CHECK ((discount_line_krw >= 0)),
     CONSTRAINT order_items_dispatch_wait CHECK (isfinite(dispatch_wait_chosen_at)),
     CONSTRAINT order_items_gross_line_krw_check CHECK ((gross_line_krw >= 0)),
+    CONSTRAINT order_items_mapping_complete CHECK (((mapping_rule_id IS NULL) OR ((listing_id IS NOT NULL) AND (sale_option_id IS NOT NULL)))),
     CONSTRAINT order_items_mutation_revision_check CHECK (((mutation_revision >= 0) AND (mutation_revision <= '9007199254740991'::bigint))),
     CONSTRAINT order_items_quantity_check CHECK ((quantity > 0)),
     CONSTRAINT order_items_quantity_unit CHECK ((quantity_unit = ANY (ARRAY['listing'::text, 'sale_option'::text]))),
@@ -17218,6 +17241,13 @@ CREATE TRIGGER zz_auth_account_admission BEFORE INSERT ON public.runner_commands
 --
 
 CREATE TRIGGER zz_claim_retention AFTER INSERT OR UPDATE ON public.claims FOR EACH ROW EXECUTE FUNCTION public.so_retention_refresh_trigger();
+
+
+--
+-- Name: po_exclusions zz_exclusion_revive; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER zz_exclusion_revive AFTER UPDATE ON public.po_exclusions FOR EACH ROW WHEN (((old.override_by IS NULL) OR (old.reason = '양식 필수 칸 비어 있음'::text))) EXECUTE FUNCTION public.so_exclusion_revive_guard();
 
 
 --

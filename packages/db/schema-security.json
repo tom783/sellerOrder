@@ -202,7 +202,7 @@
     },
     {
       "file": "20261228050000_quantity_multiplier.sql",
-      "sha256": "2a26424340a1d95edc20f2c2a7d92a0b338028bf83f72fceaf4fbeef95f34f16"
+      "sha256": "f7a7dbeaa0db88720be5b292a575ac722ed8ba09721a214b947e4a5f011bc734"
     }
   ],
   "schema": [
@@ -2532,6 +2532,14 @@
     {
       "proname": "so_exchange_unheld",
       "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_exclusion_revive_guard",
+      "prosecdef": true,
       "owner": "sellerorder_owner",
       "acl": [
         "sellerorder_owner=X/sellerorder_owner"

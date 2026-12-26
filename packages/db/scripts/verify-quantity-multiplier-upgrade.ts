@@ -42,7 +42,14 @@ try {
   const up = (await readFile(new URL(MINE, source), "utf8")).split("-- migrate:down")[0]!, guess = async (from: string, to: string) => { assert.equal(up.split(from).length, 2, `변이 위치 하나 필요: ${from}`); await db.query("BEGIN"); await db.query(up.replace(from, () => to)); const seen = await units(); await db.query("ROLLBACK"); return seen; };
   const NO_STOP = ["IF n>0 THEN", "IF false THEN"] as const, loose = await guess(...NO_STOP); assert.deepEqual([loose["엑셀 1"], loose["엑셀 2"]], ["listing", "listing"]);
   ok("MU01 엑셀 주문 2건이 있으면 건수를 적은 55000으로 멈추고 구조와 행이 그대로. 멈춤을 뺀 변이는 두 주문을 listing으로 적음");
-  await db.query("BEGIN; SET LOCAL session_replication_role=replica"); await db.query("UPDATE intakes SET intake_method='paste' WHERE intake_method='excel'"); await db.query("COMMIT"); const clean = await rows();
+  await db.query("BEGIN; SET LOCAL session_replication_role=replica"); await db.query("UPDATE intakes SET intake_method='paste' WHERE intake_method='excel'"); await db.query("COMMIT");
+  // 연결만 차 있고 판매 목록이 빈 옛 주문도 적용 전 조회에 나오고 전체를 멈춘다.
+  const place = async (sql: string, args: unknown[]) => { await db.query("BEGIN; SET LOCAL session_replication_role=replica"); await db.query(sql, args); await db.query("COMMIT"); };
+  const partial = async () => (await h.one(db, "SELECT count(*)::int n FROM order_items WHERE mapping_rule_id IS NOT NULL AND (listing_id IS NULL OR sale_option_id IS NULL)")).n as number;
+  await place("UPDATE order_items SET listing_id=NULL WHERE id=$1", [kept["수집"]]); assert.equal(await partial(), 1); const torn = await rows(), halted = await upgrade();
+  assert(halted.includes("order_items_mapping_complete"), halted); assert.equal(await dump(e.target), schema); assert.deepEqual(await rows(), torn);
+  await place("UPDATE order_items SET listing_id=$2 WHERE id=$1", [kept["수집"], two.listing_id]); assert.equal(await partial(), 0); const clean = await rows();
+  ok("MU01b 연결만 차고 판매 목록이 빈 주문이 있으면 order_items_mapping_complete로 멈추고 구조와 행이 그대로");
 
   // MU02 주문을 넣는 중이면 5초 뒤 실패하고 남는 것이 없다. 끝난 뒤에 올리면 그 주문까지 채워진다.
   await slow.query("BEGIN"); await h.as(slow, a, "sellerorder_owner"); const late = await h.register(slow, a, await h.intake(slow, a, "direct"), [{ quantity: 2, rule: null }]);
