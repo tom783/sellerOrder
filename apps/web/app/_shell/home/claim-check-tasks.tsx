@@ -83,6 +83,6 @@ export function ClaimCheck(props: TaskBodyProps) {
     </TaskReason>
     <TaskRows rows={[...claimRows(props), ...(replacement === "shipped" ? supplierRows(task) : []),
       marketplaceStateRow(order, now), (exchange ? claimDueRow : cancelDueRow)("처리 기한", task, now)]} />
-    <ReadRecheck reads={reads} />
+    <ReadRecheck target="order" reads={reads} />
   </>;
 }

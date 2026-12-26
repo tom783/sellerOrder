@@ -222,7 +222,7 @@ for (const [state, taskCheckState, text] of [["확인 중", "checking", "보낼 
   await expect(middle).toContainText(text);
   if (taskCheckState === "checking") return;
   read = true;
-  await middle.getByRole("button", { name: "다시 확인하기", exact: true }).click();
+  await middle.getByRole("button", { name: /다시 확인하기$/ }).click();
   await expect(section(page, "보낼 발주")).toContainText("63장");
   await openSent(page);
   await expect(dispatchLines(page)).toHaveCount(100);
@@ -274,7 +274,7 @@ test("요약을 읽지 못하면 확인 못 함으로 두고 다시 시도하면
   await expect(cell(page, "먼저 확인할 일")).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("region", { name: "판매처 상태" })).toBeVisible();
   failing = false;
-  await page.locator(".task-unchecked").getByRole("button", { name: "다시 확인하기", exact: true }).click();
+  await page.locator(".task-unchecked").getByRole("button", { name: /다시 확인하기$/ }).click();
   await expect(page.locator(".metric-value")).toHaveText(["255", "127", "63", "128"]);
   await expect(list(page)).toContainText("급한 사과 1");
 });

@@ -64,6 +64,18 @@ describe("확정 그림이 없는 종류의 상세(T277-257)", () => {
     expect(rows({ ...data.emptyInventory, recommendation: null })).toMatchObject({ "추천 발주": "아직 알 수 없어요", "추천 근거": unknown });
     expect(soldOutStockRows(unread, unread).map(row => row && row[1])).toEqual([unknown, unknown, unknown, unknown, unknown]);
   });
+  it("재고 품절에 안전재고 없이 목표만 정했으면 안전재고 줄만 없고 추천은 그대로 적는다", () => {
+    const only = { ...data.emptyInventory, safetyStock: null, targetStock: 30 }, labels = (inventory: typeof only) => soldOutStockRows({ status: "ready", data: inventory }, unread).map(row => row && row[0]);
+    expect(labels(only)).toEqual(["지금 재고", false, "추천 발주", "추천 근거", "최근 30일 판매"]);
+    // 목표는 있는데 추천을 받지 못했으면 줄을 없애지 않고 모른다고 적는다.
+    expect(labels({ ...only, recommendation: null })).toEqual(["지금 재고", false, "추천 발주", "추천 근거", "최근 30일 판매"]);
+  });
+  it("재고 품절의 추천이 없으면 추천 발주는 아직 알 수 없고 근거는 확인하지 못한 것이다", () => {
+    for (const patch of [{}, { safetyStock: null, targetStock: 30 }, { targetStock: null }]) {
+      const rows = soldOutStockRows({ status: "ready", data: { ...data.emptyInventory, recommendation: null, ...patch } }, unread);
+      expect(rows.slice(2, 4), JSON.stringify(patch)).toEqual([["추천 발주", "아직 알 수 없어요"], ["추천 근거", unknown]]);
+    }
+  });
   it("재고 품절의 판매 옵션은 옵션이 둘 이상인 상품에만 있다", () => {
     const labels = (optionCount: number) => shown(read(data.stockSoldOut), true, { status: "ready", data: { optionCount } }).rows.map(([label]) => label);
     expect([labels(1)[0], labels(2)[0]]).toEqual(["지금 재고", "판매 옵션"]);
@@ -117,7 +129,7 @@ describe("확정 그림이 없는 종류의 상세(T277-257)", () => {
   });
   it("다시 확인하기는 다시 읽을 수 있는 실패가 있을 때만 하나이고, 읽을 주소를 모르거나 권한이 없으면 없다", () => {
     const failed = (retryable: boolean, seconds = 0) => ({ value: unread, error: new ReadFailure("읽지 못함", retryable, seconds), retry: () => {} }), ready = { value: { status: "ready", data: 1 } as const, retry: () => {} };
-    const buttons = (...reads: Parameters<typeof ReadRecheck>[0]["reads"]) => [...renderToStaticMarkup(createElement(ReadRecheck, { reads })).matchAll(/<button.*?>(.*?)<\/button>/g)].map(match => match[1]);
+    const buttons = (...reads: Parameters<typeof ReadRecheck>[0]["reads"]) => [...renderToStaticMarkup(createElement(ReadRecheck, { target: "stock", reads })).matchAll(/<button.*?>(.*?)<\/button>/g)].map(match => match[1]);
     expect([buttons(failed(true)), buttons(failed(true), failed(true), ready), buttons(failed(false)), buttons({ value: unread, retry: () => {} }), buttons(ready)]).toEqual([["다시 확인하기"], ["다시 확인하기"], [], [], []]);
     // 서버가 기다리라고 한 시간은 가장 긴 것을 따른다.
     expect(buttons(failed(true, 5), failed(true, 30))).toEqual(["30초 뒤 다시 확인"]);

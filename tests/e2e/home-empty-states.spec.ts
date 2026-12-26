@@ -58,7 +58,7 @@ test.describe("할 일 0건", () => {
 
   test("보낸 기록을 하나도 못 읽으면 이름과 한 줄만, 일부만 읽으면 읽은 줄까지 보이고 전체 수는 다 읽은 뒤에만 적는다", async ({ page }) => {
     const { scene } = await quietApi(page, { dispatch: "fail" }); await page.goto("/");
-    const record = list(page).locator(".all-clear-sent"), again = record.getByRole("button", { name: "다시 확인하기", exact: true });
+    const record = list(page).locator(".all-clear-sent"), again = record.getByRole("button", { name: /다시 확인하기$/ });
     await expect(record).toHaveText("오늘 보낸 발주발주를 다 확인하지 못했어요다시 확인하기"); await expect(list(page)).toContainText("발주서 2장(주문 8건)은 저절로 나가요");
     scene.dispatch = "part"; scene.snapshot = "part-snapshot"; await again.click();
     await expect(record.locator(".dispatch-sent")).toHaveText(["이천예시상회오늘 10:00주문 9건", "경북예시과수오늘 09:00주문 11건", "동해예시수산오늘 09:00주문 10건"]);
@@ -79,7 +79,7 @@ test.describe("할 일 0건", () => {
 test("저절로 연 마지막 할 일이 없어져 0건이 되면 그 상세 대신 판매처 상태와 판매 현황을 보인다", async ({ page }) => {
   const { scene } = await quietApi(page, { items: [timeMissingRow], tasks: [timeMissing], unknownRow: true }); await page.goto("/");
   await expect(page.locator(".home-product-detail .task-reason")).toHaveText("발주 시각이 없어 주문 17건이 기다려요"); await expect(page.locator(".home-status")).toHaveCount(0);
-  Object.assign(scene, { items: [], tasks: [], unknownRow: false, snapshot: "snapshot-done" }); await list(page).getByRole("button", { name: "다시 확인하기", exact: true }).click();
+  Object.assign(scene, { items: [], tasks: [], unknownRow: false, snapshot: "snapshot-done" }); await list(page).getByRole("button", { name: /다시 확인하기$/ }).click();
   await expect(title(page, "지금 할 일이 없어요")).toBeVisible(); await expect(shops(page)).toBeVisible(); await expect(sales(page)).toBeVisible(); await expect(page.locator(".home-product-detail")).toHaveCount(0);
 });
 
@@ -132,7 +132,7 @@ test.describe("확인 중과 확인 못 함", () => {
     // 보낼 발주를 이번에 확인했으면 나갔는지 모른다고 하지 않는다.
     await expect(list(page)).not.toContainText("발주가 나갔는지도"); scene.partial = false; scene.summary = "fail"; await page.reload();
     await expect(list(page).getByRole("alert").locator("p")).toHaveText(unknownDispatch);
-    scene.summary = "ok"; await list(page).getByRole("button", { name: "다시 확인하기", exact: true }).click();
+    scene.summary = "ok"; await list(page).getByRole("button", { name: /다시 확인하기$/ }).click();
     await expect(title(page, "지금 할 일이 없어요")).toBeVisible(); await expect(sales(page).locator("header p")).toContainText("판매 금액 많은 순 · 50개 상품");
   });
 
@@ -143,14 +143,14 @@ test.describe("확인 중과 확인 못 함", () => {
     await context.setOffline(true); await expect(title(page, "인터넷에 연결되지 않아 할 일을 확인하지 못했어요")).toBeVisible();
     await context.setOffline(false); await expect(title(page, "할 일을 확인하지 못했어요")).toBeVisible();
     Object.assign(scene, { summary: "ok", sales: salesRows(), shops: [] });
-    const again = list(page).getByRole("button", { name: "다시 확인하기", exact: true }); await again.focus(); await page.keyboard.press("Enter");
+    const again = list(page).getByRole("button", { name: /다시 확인하기$/ }); await again.focus(); await page.keyboard.press("Enter");
     await expect(title(page, "지금 할 일이 없어요")).toBeVisible(); await expect(sales(page)).toBeVisible(); await expect(shops(page)).toContainText("연결된 판매처가 없어요");
   });
 
   test("0건인 날 읽지 못한 쪽은 이름과 한 줄로 말하고 다시 확인하면 그쪽만 다시 읽는다", async ({ page }) => {
     const { scene, asked } = await quietApi(page, { sales: "fail", shops: "fail" }); await page.goto("/");
     await expect(shops(page)).toHaveText("판매처 상태판매처 상태를 확인하지 못했어요다시 확인하기"); await expect(sales(page)).toHaveText("상품별 판매 현황판매 현황을 확인하지 못했어요다시 확인하기");
-    const again = (side: Locator) => side.getByRole("button", { name: "다시 확인하기", exact: true }), counts = () => [asked.summary, asked.dashboard, asked.sales.length];
+    const again = (side: Locator) => side.getByRole("button", { name: /다시 확인하기$/ }), counts = () => [asked.summary, asked.dashboard, asked.sales.length];
     const [summary, dashboard, rows] = counts(); let release!: () => void; const gate = new Promise<void>(resolve => { release = resolve; });
     scene.sales = salesRows(); await page.route("**/v1/home/product-sales?*", async route => { await gate; await route.fallback(); }, { times: 1 });
     // 읽는 동안 다른 쪽은 그대로이고, 키보드로 누른 자리를 잃지 않는다.
@@ -191,7 +191,7 @@ test("할 일을 읽었어도 보낼 발주를 확인하지 못해 그 칸을 �
   for (const width of [1440, 768, 390]) {
     await page.setViewportSize({ width, height: 900 });
     for (const name of ["전체 할 일", "먼저 확인할 일", "남은 할 일"]) {
-      await cell(page, name).click(); await expect(title(page, "할 일을 다 확인하지 못했어요")).toBeVisible(); await expect(list(page).getByRole("button", { name: "다시 확인하기", exact: true })).toBeVisible();
+      await cell(page, name).click(); await expect(title(page, "할 일을 다 확인하지 못했어요")).toBeVisible(); await expect(list(page).getByRole("button", { name: /다시 확인하기$/ })).toBeVisible();
       if (width < 960 && name !== "전체 할 일") await expect(right(page).getByRole("heading", { level: 2 })).toHaveText(`${name} 확인하지 못함`);
       await expect(surface(page)).not.toContainText(nothing); await expect(page.locator(".home-status")).toHaveCount(0);
     }

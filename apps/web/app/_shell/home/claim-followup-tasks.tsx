@@ -35,7 +35,7 @@ function Collection({ props, parts, note }: { props: TaskBodyProps; parts: strin
     <TaskReason urgent={task.urgent} icon="sales"><Sentences parts={parts} /></TaskReason>
     {note}
     <TaskRows rows={[...claimRows(props), ...supplierRows(task), collectionRow(claim.value), claimDueRow("처리 기한", task, now)]} />
-    <ReadRecheck reads={[claim]} />
+    <ReadRecheck target="collection" reads={[claim]} />
     <TaskNotices texts={[priorReturnText(task)]} />
   </>;
 }
