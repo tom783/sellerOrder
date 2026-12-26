@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, type ReactNode } from "react";
+import { Button, controlClass } from "./controls/button.tsx";
 import type { HomeFilter, IndexPage, IndexProduct, ReadFailure } from "./api.ts";
 import { ReadStatus } from "./read-status.tsx";
 import type { ReadState } from "./use-api-read.ts";
@@ -12,7 +13,7 @@ export function ProductPhoto({ url, detail = false }: { url: string | null; deta
 }
 
 export function ProductIndexRow({ product, selected, href }: { product: IndexProduct; selected: boolean; href: string }) {
-  return <Link className="product-index-row" href={href} scroll={false} aria-current={selected ? "true" : undefined}>
+  return <Link className={controlClass("row", "product-index-row")} href={href} scroll={false} aria-current={selected ? "true" : undefined}>
     <ProductPhoto url={product.thumbnailUrl} />
     <span className="product-text"><strong>{product.name}</strong><span>{product.optionCount}개 옵션{product.todoCount > 0 ? ` · 할 일 ${product.todoCount}개` : ""}</span>
       <RevenueSummary label="표시 기간 판매 금액" revenue={product.revenue} />
@@ -65,7 +66,7 @@ export function ProductIndexContent(props: ProductIndexProps) {
     <div className="product-results" ref={scroll} tabIndex={0} aria-label="상품 목록 스크롤" onScroll={() => { if (scroll.current && props.visible) positions.current.set(`${props.query}|${props.homeFilter ?? ""}`, scroll.current.scrollTop); }}>
       {props.homeFilter && props.homeFilter !== "today_dispatch" && props.state.status === "ready" && props.state.data.homeSelection?.unrelatedTodos && (() => {
         const count = props.state.data.homeSelection.unrelatedTodos;
-        return count.state === "known" && count.value === 0 ? null : <button type="button" className="unrelated-tasks" onClick={props.onUnrelated}>상품과 무관한 할 일 {count.state === "known" ? `${count.value}건` : "확인 중"}</button>;
+        return count.state === "known" && count.value === 0 ? null : <Button kind="row" className="unrelated-tasks" onClick={props.onUnrelated}>상품과 무관한 할 일 {count.state === "known" ? `${count.value}건` : "확인 중"}</Button>;
       })()}
       {props.state.status === "loading" && <ReadStatus label="상품 목록" />}
       {props.state.status === "error" && <ReadStatus label="상품 목록" error={props.state.error} onRetry={props.onRetry} />}

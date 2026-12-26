@@ -854,10 +854,13 @@ export interface components {
             salesOptionId: string | null;
             productName: string;
             optionName: string;
+            /** @description 저장한 수 그대로다. 판매처 주문 수량인지 내 판매 옵션 수량인지 이 칸만으로는 모른다(T277-322). 화면은 optionQuantity를 쓰고, 그 칸이 없을 때만 이 값을 보인다. */
             quantity: number;
+            /** @description 이 발주 줄의 내 판매 옵션 수량(R466, T277-322). 발주를 확정한 뒤 배수나 연결을 바꿔도 그대로다. 확정 전 줄과 확정할 때 제외된 줄은 주문의 연결로 읽는다(x-quantity-unit-contract.reading.lineCases). null은 확정한 줄에 남긴 배수가 없거나 주문의 연결에서 배수를 읽지 못한 것이며 1을 곱한 수로 채우지 않는다. 화면은 "수량 확인 못 함"을 보인다(R478). 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이다. */
+            optionQuantity?: number | null;
             included: boolean;
-            /** @description 공개 제외 사유의 닫힌 enum. DB reason 원문·화면 문구와 구별한다. 양식 필수 누락은 TEMPLATE_REQUIRED_EMPTY와 templateMissingColumns로 투영하며 표시 문장은 목록의 header/binding에서 조립한다. SHIP_CHECK_REQUIRED는 이미 보냈는지 확인해야 하는 주문, RECIPIENT_UNAVAILABLE은 받는 사람 정보를 가져오지 못했거나 가져오는 중인 주문이다(T277-276). 홈의 빠진 까닭 ship_check, recipient_unavailable과 같은 사실이다. 새 값/알 수 없는 사유를 안전하게 처리하는 소비자 전환 검증 전 새 값 실제 발행 금지. */
-            exclusionReason: ("CLAIM_OPEN" | "ORDER_CANCELED" | "MAPPING_INCOMPLETE" | "PREFLIGHT_FAILED" | "EXCHANGE_DUPLICATE_SUSPECTED" | "TEMPLATE_REQUIRED_EMPTY" | "SHIP_CHECK_REQUIRED" | "RECIPIENT_UNAVAILABLE") | null;
+            /** @description 공개 제외 사유의 닫힌 enum. DB reason 원문·화면 문구와 구별한다. 양식 필수 누락은 TEMPLATE_REQUIRED_EMPTY와 templateMissingColumns로 투영하며 표시 문장은 목록의 header/binding에서 조립한다. SHIP_CHECK_REQUIRED는 이미 보냈는지 확인해야 하는 주문, RECIPIENT_UNAVAILABLE은 받는 사람 정보를 가져오지 못했거나 가져오는 중인 주문이다(T277-276). 홈의 빠진 까닭 ship_check, recipient_unavailable과 같은 사실이다. QUANTITY_UNKNOWN은 상품은 연결됐는데 연결한 수량을 확인하지 못한 주문이고 홈의 quantity_unknown과 같은 사실이다(R478). 새 값/알 수 없는 사유를 안전하게 처리하는 소비자 전환 검증 전 새 값 실제 발행 금지. */
+            exclusionReason: ("CLAIM_OPEN" | "ORDER_CANCELED" | "MAPPING_INCOMPLETE" | "PREFLIGHT_FAILED" | "EXCHANGE_DUPLICATE_SUSPECTED" | "TEMPLATE_REQUIRED_EMPTY" | "SHIP_CHECK_REQUIRED" | "RECIPIENT_UNAVAILABLE" | "QUANTITY_UNKNOWN") | null;
             /** @description purchase_orders의 독립 쓰기 root 판. 상태 version·집계/MAX·강한 GET ETag와 다르다. */
             revision: components["schemas"]["Revision"];
             /** @description TEMPLATE_REQUIRED_EMPTY에서 필수·최소1개인 빠진 칸 목록. 포함 행/다른 제외 사유는 없거나[]다. 기존 enum을 자유 문자열로 바꾸지 않는다. 화면은 header/binding으로 문구를 조립하며 원문 수취인 값은 없다. */
@@ -1345,7 +1348,7 @@ export interface components {
             previousConnection?: components["schemas"]["MappingLinePreviousConnection"];
             /** @description 다시 확인할 까닭과 바뀐 것. 홈의 HomeTaskDetail.connectionCheck와 같은 값이고 같은 규칙이다. 재확인필요가 있을 때만 주고, null은 까닭을 모르거나 지금 값을 읽지 못한 것이다. */
             connectionCheck?: components["schemas"]["HomeTaskConnectionCheck"] | null;
-            /** @description 연결을 확인하거나 연결하면 다음 발주에 들어갈 기다리는 주문 수. 홈의 HomeTaskDetail.waitingOrderCount와 같은 집합이다. 취소가 열린 주문, 반품·교환이 들어온 원 주문, 이미 보냈는지 묻는 주문은 뺀다. 취소가 열린 주문은 세지 않지만 새 연결을 따른다(R476). ListingConnectionRow.waitingOrderCount와는 세는 범위가 다르다. */
+            /** @description 연결을 확인하거나 연결하면 다음 발주에 들어갈 기다리는 주문 수. 홈의 HomeTaskDetail.waitingOrderCount와 같은 집합이다. 취소가 열린 주문, 반품·교환이 들어온 원 주문, 이미 보냈는지 묻는 주문, 판매자가 내 상품을 직접 고른 주문(R478)은 뺀다. 연결한 수량을 확인하지 못해 매칭 필요가 된 주문은 센다. 취소가 열린 주문은 세지 않지만 새 연결을 따른다(R476). ListingConnectionRow.waitingOrderCount와는 세는 범위가 다르다. */
             joiningOrderCount: number;
             /** @description 이 줄에서 할 수 있는 일. confirm은 연결이 맞아요, connect는 상품에 연결(다른 상품에 연결 포함), unlink는 해제다. 화면은 없는 버튼을 그리지 않는다. 보내는 중인지는 여기에 담지 않고 누를 때 409로 알린다. */
             actions: ("confirm" | "connect" | "unlink")[];
@@ -1517,7 +1520,7 @@ export interface components {
             from: components["schemas"]["MappingLineConnection"][];
             /** @description 새 연결. 해제면 null이다. */
             to: components["schemas"]["MappingLineConnection"] | null;
-            /** @description 이 줄에서 팔렸고 판매 옵션이 그 저장 행의 지금 연결과 같은, 아직 발주 안 된 상품주문 수(R467). 배수는 견주지 않으므로 전 배수로 남은 주문도 센다. 연결이 바뀐 뒤 대체 공급처를 정해 돌아온 옛 상품의 주문은 판매 옵션이 달라 세지 않는다. 지금 연결이 둘 이상이고 그 가운데 한 옵션을 고르면, 이미 그 옵션인 주문은 옮기지 않고 전 배수 그대로이며 세지 않는다. 같은 판매 옵션을 쓰는 다른 줄의 주문은 세지 않고, 옵션 글이 바뀌어 다른 줄로 옮겨 간 판매의 주문은 옮겨 간 줄에서 센다. 해제면 매칭 필요로 돌아갈 수, 연결이면 새 연결로 옮길 수다. 발주대기와 발주보류를 센다. 이미 매칭 필요인 주문은 joiningOrderCount로 따로 주고, 보냈거나 파일을 받은 발주서의 주문, 공급처가 받았는지 모르는 주문, 교환 재발송, 출고할 목록이 된(TRN-PO-30) 자체 출고 주문도 세지 않는다. 받은 파일을 아직 안 전했다고 답했고 새 파일을 받기 전이면 센다. */
+            /** @description 이 줄에서 팔렸고 판매 옵션이 그 저장 행의 지금 연결과 같은, 아직 발주 안 된 상품주문 수(R467). 판매자가 내 상품을 직접 고른 주문(직접 입력, 대화 붙여넣기, 엑셀에서 바로 고른 줄)은 연결을 따르지 않으므로 옮기지도 돌리지도 세지도 않는다(R478). 배수는 견주지 않으므로 전 배수로 남은 주문도 센다. 연결이 바뀐 뒤 대체 공급처를 정해 돌아온 옛 상품의 주문은 판매 옵션이 달라 세지 않는다. 지금 연결이 둘 이상이고 그 가운데 한 옵션을 고르면, 이미 그 옵션인 주문은 옮기지 않고 전 배수 그대로이며 세지 않는다. 같은 판매 옵션을 쓰는 다른 줄의 주문은 세지 않고, 옵션 글이 바뀌어 다른 줄로 옮겨 간 판매의 주문은 옮겨 간 줄에서 센다. 해제면 매칭 필요로 돌아갈 수, 연결이면 새 연결로 옮길 수다. 발주대기와 발주보류를 센다. 이미 매칭 필요인 주문은 joiningOrderCount로 따로 주고, 보냈거나 파일을 받은 발주서의 주문, 공급처가 받았는지 모르는 주문, 교환 재발송, 출고할 목록이 된(TRN-PO-30) 자체 출고 주문도 세지 않는다. 받은 파일을 아직 안 전했다고 답했고 새 파일을 받기 전이면 센다. */
             affectedOrderCount: number;
             /** @description 연결하면 새로 다음 발주에 들어갈 기다리는 주문 수. MappingLine.joiningOrderCount와 같은 집합이고 affectedOrderCount와 겹치지 않는다. 취소가 열린 주문은 세지 않지만 새 연결을 따른다(R476). 화면은 0이 아니면 따로 보인다. 해제면 0이다. */
             joiningOrderCount: number;

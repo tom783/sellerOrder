@@ -1,0 +1,83 @@
+# product-back.css의 고침과 globals.css의 검색 칸 z-index를 뺀 빌드에서 tests/e2e/controls.spec.ts를 돌린 기록(색 코드와 폴더 경로만 지움)
+Running 21 tests using 4 workers
+  ✓   1 [chromium] › tests/e2e/controls.spec.ts:192:46 › 고른 상품의 발주에서 누르는 것이 상태 판의 모습이다 (986ms)
+  ✓   4 [chromium] › tests/e2e/controls.spec.ts:192:46 › 좁은 상품별 판매 현황에서 누르는 것이 상태 판의 모습이다 (1.1s)
+  ✓   3 [chromium] › tests/e2e/controls.spec.ts:192:46 › 발주 요약에서 누르는 것이 상태 판의 모습이다 (1.4s)
+  ✓   2 [chromium] › tests/e2e/controls.spec.ts:192:46 › 할 일 목록에서 누르는 것이 상태 판의 모습이다 (1.4s)
+  ✓   5 [chromium] › tests/e2e/controls.spec.ts:192:46 › 할 일 상세에서 누르는 것이 상태 판의 모습이다 (498ms)
+  ✓   6 [chromium] › tests/e2e/controls.spec.ts:192:46 › 한 칸으로 쌓은 할 일 상세에서 누르는 것이 상태 판의 모습이다 (799ms)
+  ✓   7 [chromium] › tests/e2e/controls.spec.ts:192:46 › 발주 확인이 없는 할 일에서 누르는 것이 상태 판의 모습이다 (618ms)
+  ✓   8 [chromium] › tests/e2e/controls.spec.ts:192:46 › 읽지 못한 할 일에서 누르는 것이 상태 판의 모습이다 (701ms)
+  ✓   9 [chromium] › tests/e2e/controls.spec.ts:192:46 › 다 확인하지 못한 할 일에서 누르는 것이 상태 판의 모습이다 (742ms)
+  ✓  11 [chromium] › tests/e2e/controls.spec.ts:192:46 › 상품 화면에서 누르는 것이 상태 판의 모습이다 (648ms)
+  ✓  13 [chromium] › tests/e2e/controls.spec.ts:233:1 › 홈의 검색 칸은 가리키면 붙어 있는 검색 버튼까지 한 테두리로 짙어진다 (615ms)
+  ✓  12 [chromium] › tests/e2e/controls.spec.ts:217:1 › 상품별 판매 현황의 표는 줄 어디를 가리키거나 눌러도 그 줄 전체가 바뀌고 초점 선이 줄을 두른다 (870ms)
+  ✘  14 [chromium] › tests/e2e/controls.spec.ts:245:1 › 검색 칸의 초점 선은 붙어 있는 검색 버튼 위로 온다 (625ms)
+  ✓  17 [chromium] › tests/e2e/controls.spec.ts:95:3 › 부품 › 누른 뒤 못 누르게 된 버튼에도 키보드 초점과 초점 선이 남고, 다시 눌러도 눌리지 않는다 (504ms)
+  ✓  16 [chromium] › tests/e2e/controls.spec.ts:57:3 › 부품 › 버튼·글자 버튼·줄·스위치는 가리킴·누름·초점이 상태 판의 토큰이고 자리가 움직이지 않는다 (1.6s)
+  ✓  18 [chromium] › tests/e2e/controls.spec.ts:107:3 › 부품 › 스위치는 44×28에 손잡이 20이고, 누르는 자리는 44이며 마우스와 키보드로 켜고 끈다 (299ms)
+  ✓  15 [chromium] › tests/e2e/controls.spec.ts:260:1 › 터치에서는 누르는 동안에만 누름이 보이고, 가리킴은 걸려도 보이지 않는다 (2.2s)
+  ✓  20 [chromium] › tests/e2e/controls.spec.ts:121:3 › 부품 › 입력 칸과 눌러서 여는 칸은 면을 두고 테두리만 바뀌며, 글을 넣는 동안은 초점의 모양이고 잘못 적은 칸의 테두리는 남는다 (564ms)
+  ✓  19 [chromium] › tests/e2e/controls.spec.ts:65:3 › 부품 › 못 누르는 것은 가리키거나 눌러도 그대로이고 눌리지 않는다 (794ms)
+  ✓  21 [chromium] › tests/e2e/controls.spec.ts:139:3 › 부품 › 글자 버튼의 면은 글 양옆으로 8, 상세의 줄은 12 넓고 글의 자리는 그대로다 (225ms)
+  ✘  10 [chromium] › tests/e2e/controls.spec.ts:192:46 › 좁은 상품 상세에서 누르는 것이 상태 판의 모습이다 (8.9s)
+  1) [chromium] › tests/e2e/controls.spec.ts:192:46 › 좁은 상품 상세에서 누르는 것이 상태 판의 모습이다 ─────────────────
+    Error: 768
+    768
+    expect(received).toEqual(expected) // deep equality
+    - Expected  - 1
+    + Received  + 8
+    - Array []
+    + Array [
+    +   Object {
+    +     "inside": false,
+    +     "left": 8,
+    +     "name": "상품",
+    +     "right": 692,
+    +   },
+    + ]
+    Call Log:
+    - Timeout 8000ms exceeded while waiting on the predicate
+      209 |       return { name: item.textContent, left: Math.round(text.left - box.left), right: Math.round(box.right - text.right), inside: box.left >= card.left && box.right <= card.right };
+      210 |     }));
+    > 211 |     await expect.poll(async () => (await read()).filter(({ left, right, inside }) => left !== 8 || right !== 8 || !inside), { message: `${width}` }).toEqual([]);
+          |                                                                                                                                                      ^
+      212 |     seen += (await read()).length;
+      213 |   }
+      214 |   expect(seen).toBeGreaterThan(0);
+        at tests/e2e/controls.spec.ts:211:150
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    .e2e-output/results-local/controls-좁은-상품-상세에서-누르는-것이-상태-판의-모습이다-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+    Error Context: .e2e-output/results-local/controls-좁은-상품-상세에서-누르는-것이-상태-판의-모습이다-chromium/error-context.md
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    .e2e-output/results-local/controls-좁은-상품-상세에서-누르는-것이-상태-판의-모습이다-chromium/trace.zip
+    Usage:
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+  2) [chromium] › tests/e2e/controls.spec.ts:245:1 › 검색 칸의 초점 선은 붙어 있는 검색 버튼 위로 온다 ─────────────────
+    Error: expect(received).toContain(expected) // indexOf
+    Expected value: "rgb(35, 100, 215)"
+    Received array: ["rgb(255, 255, 255)", "rgb(255, 255, 255)", "rgb(255, 255, 255)", "rgb(255, 255, 255)", "rgb(255, 255, 255)", "rgb(255, 255, 255)"]
+      255 |     return Array.from({ length: image.width }, (_, x) => `rgb(${[...drawing.getImageData(x, 0, 1, 1).data.slice(0, 3)].join(", ")})`);
+      256 |   }, shot.toString("base64"));
+    > 257 |   expect(colors).toContain(await token(page, "--color-border-focus"));
+          |                  ^
+      258 | });
+      259 |
+      260 | test("터치에서는 누르는 동안에만 누름이 보이고, 가리킴은 걸려도 보이지 않는다", async ({ browser }) => {
+        at tests/e2e/controls.spec.ts:257:18
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    .e2e-output/results-local/controls-검색-칸의-초점-선은-붙어-있는-검색-버튼-위로-온다-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+    attachment #2: screenshot (image/png) ──────────────────────────────────────────────────────────
+    .e2e-output/results-local/controls-검색-칸의-초점-선은-붙어-있는-검색-버튼-위로-온다-chromium/test-failed-2.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+    Error Context: .e2e-output/results-local/controls-검색-칸의-초점-선은-붙어-있는-검색-버튼-위로-온다-chromium/error-context.md
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    .e2e-output/results-local/controls-검색-칸의-초점-선은-붙어-있는-검색-버튼-위로-온다-chromium/trace.zip
+    Usage:
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+  2 failed
+    [chromium] › tests/e2e/controls.spec.ts:192:46 › 좁은 상품 상세에서 누르는 것이 상태 판의 모습이다 ──────────────────
+    [chromium] › tests/e2e/controls.spec.ts:245:1 › 검색 칸의 초점 선은 붙어 있는 검색 버튼 위로 온다 ──────────────────
+  19 passed (11.6s)

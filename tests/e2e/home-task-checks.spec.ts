@@ -65,8 +65,8 @@ test("재고나 클레임만 읽지 못하면 줄 아래에 다시 확인하기 
   await page.goto(home);
   await expect(again).toHaveCount(1);
   expect((await rows(page)).find(([label]) => label === "지금 재고")).toEqual(["지금 재고", "확인 못 함"]);
-  // 마지막 줄 바로 아래 왼쪽이고, 높이는 넓은 화면 36, 휴대폰 44다.
-  const place = () => again.evaluate(button => { const box = button.getBoundingClientRect(), rows = button.closest(".home-product-detail")!.querySelector(".task-rows")!.getBoundingClientRect(); return [box.left - rows.left, box.top - rows.bottom, box.height].map(Math.round); });
+  // 글이 마지막 줄 바로 아래 왼쪽이고(면은 글 양옆으로 8 넓다), 높이는 넓은 화면 36, 휴대폰 44다.
+  const place = () => again.evaluate(button => { const box = button.getBoundingClientRect(), rows = button.closest(".home-product-detail")!.querySelector(".task-rows")!.getBoundingClientRect(); return [box.left + parseFloat(getComputedStyle(button).paddingLeft) - rows.left, box.top - rows.bottom, box.height].map(Math.round); });
   expect(await place()).toEqual([0, 8, 36]);
   await page.setViewportSize(phone);
   expect(await place()).toEqual([0, 8, 44]);

@@ -338,6 +338,35 @@ describe("전달함", () => {
   });
 });
 
+describe("getClaim과 전달함은 같은 Claim을 낸다", () => {
+  const look = async (claim: string) => { const result = await read(await fetch(`${base}/v1/claims/${claim}`, { headers: { cookie: `so_session=${seller.owner.token}` } })); expect(schemaErrors("Claim", result.body)).toEqual([]); return result; };
+  /** 받은 접수 없이 회신의 줄만 심는다. 이 판단에는 줄의 값만 쓴다. */
+  const later = async (work: () => Promise<unknown>) => { await pg.setup.query("BEGIN; SET LOCAL session_replication_role=replica"); await work(); await pg.setup.query("COMMIT"); };
+  const reply = (o: Order, kind: string, result: string, photo: string | null = null) => pg.setup.query("INSERT INTO supplier_replies(seller_id,claim_id,order_item_id,receipt_id,reply_kind,reply_source,client_request_uuid,request_digest,occurred_at,result,reason,photo_asset_id) VALUES($1,$2,$3,$4,$5,'합성',$6,'합성',$7,$8,'고객이쓴사유',$9)",
+    [seller.who.seller, o.claim, o.item, randomUUID(), kind, randomUUID(), day(6), result, photo]);
+  const synthetic = async () => { const o = await sentOrder(); o.claim = await save(c => b.claim(c, seller.who, o, day(2), { external_claim_key: `order-state-cancel:${o.item}` })); await save(walk(o, "ORD-12", "CAN-23")); return o; };
+  it.each<[string, () => Promise<Order>, string]>([["취소", () => asking(), "CANCEL"], ["기한이 지난 취소", () => asking("CAN-27"), "CANCEL"], ["주문 상태로 안 취소", synthetic, "ORDER_CANCELED"], ["반품", () => returned("return", "RET-17"), "RETURN"], ["교환", () => returned("exchange", "RET-17"), "EXCHANGE"]])("%s: 읽은 판으로 전달함이 되고, 직후의 두 응답이 같다", async (_name, make, kind) => {
+    const o = await make(), first = await look(o.claim); expect(first).toMatchObject({ status: 200, body: { kind, orderItemId: o.item } });
+    const done = await press(o.claim, "manual-delivered", first.body.revision); expect(done).toMatchObject({ status: 200, body: { revision: first.body.revision + 1 } });
+    expect((await look(o.claim)).body).toEqual(done.body);
+    // 앞에서 읽은 판은 이제 낡았다. 기한이 지난 취소는 두 번 누를 수 없다는 사유가 먼저다.
+    expect([409, 412]).toContain((await press(o.claim, "manual-delivered", first.body.revision)).status);
+  });
+  it("전달함 뒤에 회신, 검수, 사진, 재발송이 생겨도 같은 키의 재생은 처음 결과이고 getClaim은 지금 값이다", async () => {
+    const stop = await asking(), back = await returned("exchange", "RET-17"), photo = randomUUID();
+    const marks = [] as { o: Order; key: string; at: number; done: Awaited<ReturnType<typeof press>> }[];
+    for (const o of [stop, back]) { const key = randomUUID(), at = await version(o.claim); marks.push({ o, key, at, done: await press(o.claim, "manual-delivered", at, { key }) }); }
+    // 회신만 오고 클레임의 판은 그대로일 때도 섞이지 않는다.
+    await later(() => reply(stop, "stop", "중지함")); await later(() => reply(back, "arrival", "도착", photo));
+    for (const { o, key, at, done } of marks) { expect(await version(o.claim)).toBe(at + 1); expect(await press(o.claim, "manual-delivered", at, { key })).toEqual({ ...done, replayed: "true" }); }
+    await save(walk(stop, "ORD-14", "CAN-04")); await save(walk(back, "RET-19"));
+    await later(async () => { await reply(back, "inspection", "정상"); await pg.setup.query("UPDATE claims SET replacement_run_id=$2 WHERE id=$1", [back.claim, back.run]); });
+    for (const { o, key, at, done } of marks) expect(await press(o.claim, "manual-delivered", at, { key })).toEqual({ ...done, replayed: "true" });
+    expect((await look(stop.claim)).body).toMatchObject({ cancelState: "판매처처리가능", supplierResponse: "중지함", supplierRespondedAt: day(6).toISOString() });
+    expect((await look(back.claim)).body).toMatchObject({ returnState: "판매처처리대기", supplierResponse: "정상", inspection: "정상", photoFileIds: [photo], replacementOrderItemId: back.item });
+  });
+});
+
 describe("클레임이 끝난 뒤의 할 일", () => {
   const cases: [Action, Kind, (...steps: string[]) => Promise<{ o: Order; task: string }>][] = [["resume-delivered", "shipment_resume_notice", resumed], ["sent-back", "send_back_to_customer", goingBack]];
   describe.each(cases)("%s", (action, kind, make) => {

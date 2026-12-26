@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { controlClass } from "../controls/button.tsx";
 import { workHref } from "../navigation.ts";
 import { useWorkData } from "../work-data.tsx";
 import type { DetailTask } from "./product-tasks.ts";
@@ -56,7 +57,7 @@ export function ConnectionRequired({ task, productId, product, single, now }: Ta
 }
 export function ConnectProduct() {
   const search = useSearchParams(), { home, setConnectionSnapshot } = useWorkData();
-  return <Link className="primary-action" href={workHref("/products/mapping", new URLSearchParams(search), null)} scroll={false}
+  return <Link className={controlClass("primary")} href={workHref("/products/mapping", new URLSearchParams(search), null)} scroll={false}
     onClick={() => setConnectionSnapshot(home.state.status === "ready" ? home.state.data.connectionSummary.snapshot : undefined)}>상품 연결하기</Link>;
 }
 

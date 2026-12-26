@@ -18,6 +18,7 @@ import { inspectWorkbook } from "./supplier-template-inspect.ts";
 import { readTemplateUpload, withInspection } from "./supplier-template-upload.ts";
 import { TemplateDraftTooLargeError, TemplateValidationError, templateIssues, templateProblemResponse } from "./supplier-template-errors.ts";
 import { claimManualMessage, claimTarget, completeFollowup, deliveredClaim, followupResult, lockClaim, manualDeliveryError, markDelivered, type FollowupKind } from "./manual-delivery.ts";
+import { claimQuery, readClaim } from "./claim-view.ts";
 import { openHome, countAway, readAway, confirmAway } from "./away-notice.ts";
 
 const awayCountsRunning = new Set<string>();
@@ -351,6 +352,14 @@ export class OwnerApi {
         return { supplierId, supplierRevision: reference.resultRevision, version, preview: preview(checkDraft(version.definition)) };
       },
     });
+  }
+
+  async getClaim(request: Request, claimId: string): Promise<Response> {
+    const traceId = requestId();
+    try {
+      const value = await this.authenticated(request, ownerCredential(request), false, context => readClaim(context, claimTarget(claimId), claimQuery(request)));
+      return jsonResponse(value, traceId);
+    } catch (error) { return problemResponse(error, traceId); }
   }
 
   async getClaimManualMessage(request: Request, claimId: string): Promise<Response> {
