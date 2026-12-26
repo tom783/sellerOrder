@@ -2638,7 +2638,7 @@ SCR-01 "할 일의 상세" 표의 정보 줄마다 어디서 읽는지 적는다
 | 취소 확인: 발주를 보내는 중에 온 취소 | 주문번호, 공급처, 연락처, 취소 처리 기한(모르면 발송 기한, 둘 다 모르면 줄을 숨김). 버튼은 없다(R400, R404) | **`detail.claimTask=cancel_while_sending`**, 기존 `detail.orderNumber`, `detail.supplier`, `deadline`. 연락처는 기존 `Supplier` 값이다 |
 | 회수 안내, 회수 지연 | 회수 송장 | 기존 `getClaim.collectionTracking` |
 | 클레임 확인 필요 | 판매처 상태와 확인한 시각 | 기존 `getOrder`의 `rawState`, `lastCheckedAt`. 주문 번호는 `target`이 `order_item`이면 그 `id`, `claim`이면 `getClaim.orderItemId`다 |
-| 클레임 확인 필요(교환) | 재발송을 멈췄는지 이미 보냈는지, 보냈으면 공급처 | **`detail.replacement`**, `detail.supplier` |
+| 클레임 확인 필요(교환) | 재발송을 멈췄는지 이미 보냈는지, 보냈으면 공급처 | **`detail.replacement`**, `detail.supplier`. 연결되지 않은 주문이면 보냈어도 공급처가 없다(§23) |
 | 다시 보내 달라고 알리기, 돌려보내기 | 주문번호, 공급처, 발송 기한 | 기존 `detail.orderNumber`, `detail.supplier`, `deadline`. 여닫는 조건은 §23(T277-168) |
 | 다시 보내 달라고 알리기 | 공급처에 전할 글 | 기존 `getClaimManualMessage`. 경로는 `detail.claimId` |
 | 돌려보내기 | 받는 사람 정보를 가렸다는 글 | **`detail.recipientMasked`**(T277-168). true일 때만 버튼 바로 위에 보인다 |
@@ -2724,7 +2724,7 @@ R376에 따라 할 일의 `relation`과 줄의 `kind`에 `unlinked_claim`을 더
 
 - 줄 이름은 판매처 상품명, `optionName`은 판매처 옵션이다. `sortRevenue=null`, `representativeProductId=null`, `productCount=0`이다. 판매 금액을 0원으로 적지 않고 상품 ID를 짐작하지 않는다.
 - 같은 연결 줄(판매처·상품 ID·옵션)의 클레임은 한 줄에 모아 센다. 줄의 `listing`과 할 일의 `listing`이 같으면 그 줄에 모인 할 일이다. 연결 필요 할 일의 `target`과도 같은 값이라 서로 찾을 수 있다. 두 줄은 따로 센다.
-- 할 일의 `target`은 늘 그 클레임(`kind=claim`)이다. 상품주문이나 연결 줄은 받지 않는다. 취소는 `detail.claimTask`마다 다르다. 나가기 전의 취소는 발주 전이라 `supplierAnswer.state=before_order`다. 연결하기 전에 판매처에서 이미 발송된 주문(TRN-ORD-49·50)의 취소는 이미 출고됨이나 취소된 주문 출고이고(TRN-CAN-42), 이미 출고됨이면 물은 적이 없으므로 `not_asked`다. 취소로 끝난 주문(TRN-ORD-34)에 취소가 다시 읽히면 클레임 확인 필요다(TRN-CAN-44). 취소된 주문 출고와 클레임 확인 필요에는 `supplierAnswer`를 주지 않는다. 반품과 교환은 물어볼 공급처를 모르므로 `supplierAnswer`와 `inspection`을 주지 않는다.
+- 할 일의 `target`은 늘 그 클레임(`kind=claim`)이다. 상품주문이나 연결 줄은 받지 않는다. 취소는 `detail.claimTask`마다 다르다. 나가기 전의 취소는 발주 전이라 `supplierAnswer.state=before_order`다. 연결하기 전에 판매처에서 이미 발송된 주문(TRN-ORD-49·50)의 취소는 이미 출고됨이나 취소된 주문 출고이고(TRN-CAN-42), 이미 출고됨이면 물은 적이 없으므로 `not_asked`다. 취소로 끝난 주문(TRN-ORD-34)에 취소가 다시 읽히면 클레임 확인 필요다(TRN-CAN-44). 취소된 주문 출고와 클레임 확인 필요에는 `supplierAnswer`를 주지 않는다. 반품과 교환은 물어볼 공급처를 모르므로 `supplierAnswer`와 `inspection`을 주지 않는다. 교환의 재발송을 이미 보냈으면(`detail.replacement=shipped`) 그대로 알리되 `detail.supplier`는 주지 않는다(§23).
 - 연결을 마치면 클레임은 그 상품의 줄로 옮긴다. 재확인필요처럼 기존 연결이 남아 있으면 처음부터 그 상품의 줄이다(`relation=product`).
 - 이 줄에 필요한 전이는 TRN-ORD-48과 TRN-RET-27이고 저장은 DB 계약이 정한다.
 
@@ -3419,6 +3419,27 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 
 - `detail.claimTask=claim_check`, `detail.claimState=재발송대기`다.
 - 까닭 아래의 한 줄은 `detail.replacement`로 고른다. `shipped`면 "재발송을 이미 보냈어요. 공급처에 직접 확인해 주세요", `stopped`면 "재발송을 멈췄어요", `none`과 null이면 보이지 않는다. 공급처(`detail.supplier`)는 `shipped`일 때만 준다.
+- 상품과 연결되지 않은 주문(`relation=unlinked_claim`)이면 `shipped`여도 `detail.supplier`를 주지 않는다(T277-334). 재발송이 나간 것은 그대로 말하고 공급처만 뺀다. 전에는 이 경우에 맞는 값이 없었다.
+
+| `detail.replacement` | 연결된 주문의 `detail.supplier` | 연결되지 않은 주문의 `detail.supplier` |
+| --- | --- | --- |
+| `none` | 필드 없음 | 필드 없음 |
+| `stopped` | 필드 없음 | 필드 없음 |
+| `shipped` | 꼭 있음. 공급처를 모르면 null | 필드 없음 |
+| null | 필드 없음 | 필드 없음 |
+
+"필드 없음"에는 null도 주지 않는다. 화면은 `shipped`일 때 `detail.supplier` 하나로 가른다(R484). `relation`은 보지 않아도 된다.
+
+| `shipped`일 때의 `detail.supplier` | 뜻 | 둘째 줄 | 공급처 줄 | 연락처 줄 |
+| --- | --- | --- | --- | --- |
+| 필드 없음 | 물어볼 공급처를 모름 | 재발송을 이미 보냈어요 | 숨김 | 숨김 |
+| null | 보낸 공급처가 있는데 읽지 못함 | 재발송을 이미 보냈어요. 공급처에 직접 확인해 주세요 | 확인 못 함 | 숨김 |
+| 값 | 보낸 공급처 | 재발송을 이미 보냈어요. 공급처에 직접 확인해 주세요 | 이름 | 보임. "적어 둔 연락처 없음"은 없다는 것을 확인했을 때만 |
+
+- **발주한 뒤에 상품 연결을 해제한 주문은 `unlinked_claim`이 아니다.** 이미 발주한 주문에는 옛 판매 옵션이 남고(DB.md §30.3), 서버는 주문의 판매 옵션이 비었을 때만 `unlinked_claim`으로 낸다(`read-home.ts`의 클레임 할 일). 그래서 이 주문은 상품의 줄(`relation=product`)이고 보낸 공급처와 지금 글을 그대로 준다.
+- **직접 출고로 재발송한 것은 `replacement`를 null(모름)로 준다.** 송장을 넣기 전이면 아직 보내지 않았을 수 있어 "이미 보냈어요"가 틀린 말이 된다. 보냈는지 가르는 값은 아직 없다. 지금 서버는 이때 `shipped`와 `supplier=null`을 내므로 스키마가 거부하지는 않는다. 서버를 고치기 전의 null에는 직접 출고가 섞여 있다.
+- 켜는 순서: 이 계약 → 직접 출고를 null로 내는 서버 → 위 표의 글과 줄을 보이는 웹. 서버와 웹은 앞뒤가 바뀌어도 거부하거나 줄을 숨기지 않는다. 연결되지 않은 주문의 값은 서버가 이미 이렇게 낸다.
+
 - **판매자가 닫는 버튼은 없다.** 판매처 값이 교환 승인으로 돌아오면 닫히고 멈춘 재발송은 다시 발주대기가 된다(TRN-ORD-06). 교환 완료인데 송장이 없던 것은 늦게 온 재배송 송장이 검증을 통과해도 닫힌다(TRN-RET-07, TRN-ORD-45).
 - 받은 발주 파일에 든 재발송 건은 파일을 전했는지 답한 뒤에만 이 할 일을 보인다(TRN-RET-26).
 

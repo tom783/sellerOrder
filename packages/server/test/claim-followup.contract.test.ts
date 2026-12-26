@@ -8,6 +8,8 @@ import type { components } from "../../../apps/web/app/_shell/api.generated.ts";
 import type { components as trade } from "../../../apps/web/app/_shell/trade-api.generated.ts";
 import { plannedScenarios as scenarios, plannedTransitions as planned } from "./fixtures/claim-followup-planning.ts";
 import { followupProduct as product, followupSupplier as supplier, resumeNotice, sendBack } from "./fixtures/claim-followup.ts";
+import { taskPage } from "./fixtures/home-filter.ts";
+import { schemaErrors, webErrors } from "./fixtures/openapi-schema.ts";
 import { order } from "./fixtures/work-read.ts";
 
 // T277-168·T277-285 클레임이 끝난 뒤의 할 일의 계약 시험. 명세 구조만 본다. 서버·DB·화면을 실행하지 않는다.
@@ -525,6 +527,38 @@ describe("교환을 승인한 뒤 정하지 않은 결과", () => {
     expect(guide).toContain("**판매자가 닫는 버튼은 없다.** 판매처 값이 교환 승인으로 돌아오면 닫히고");
     expect(planned.get("TRN-ORD-06")!.to).toBe("발주대기");
     expect(planned.get("TRN-RET-07")!.effects).toContain("“클레임 확인 필요”가 있으면 닫고");
+  });
+  it("이미 보냈을 때의 글과 줄은 공급처의 세 모양으로 갈리고, 직접 출고는 가르는 값이 생길 때까지 모름이다 (R484)", () => {
+    const { whenShipped, selfShip } = contract.exchangeCheck.supplier, rows = { absent: "필드 없음", unread: "null", named: "값" };
+    expect(Object.keys(whenShipped)).toEqual(Object.keys(rows));
+    for (const [name, first] of Object.entries(rows)) {
+      const row = guide.split("\n").find(line => line.startsWith(`| ${first} |`) && line.includes("재발송을 이미 보냈어요"))!.split("|").map(cell => cell.trim());
+      expect(row[3], name).toBe(whenShipped[name].line);
+      expect([row[4] === "숨김", row[5] === "숨김"], name).toEqual([whenShipped[name].supplierRow === "hidden", whenShipped[name].contactRow === "hidden"]);
+    }
+    expect(whenShipped.named.line).toBe(contract.exchangeCheck.replacement.shipped);
+    expect(selfShip.replacement).toBeNull();
+    expect(schemas.HomeTaskDetail.properties.replacement.description).toContain("직접 출고로 재발송한 것도 보냈는지 가르는 값이 생기기 전까지 null이다");
+    expect(guide).toContain("**직접 출고로 재발송한 것은 `replacement`를 null(모름)로 준다.**");
+    expect(guide).toContain("**발주한 뒤에 상품 연결을 해제한 주문은 `unlinked_claim`이 아니다.**");
+  });
+  const listing: S["HomeTaskListing"] = { salesSourceId: "source-1", productName: "제주 감귤", optionName: "3kg", listingIdentity: { kind: "external_product_id", externalProductId: "sale-1", productNameRaw: null, optionText: "3kg" } };
+  const relations = { linked: exchange, unlinked: { ...exchange, relation: "unlinked_claim", products: [], listing } as S["HomeTask"] };
+  const replacements = { none: "none", stopped: "stopped", shipped: "shipped", unknown: null }, suppliers = { absent: undefined, unread: null, named: supplier };
+  // T277-334. 칸마다 공급처의 세 모양 가운데 받는 것. 연결되지 않은 주문의 shipped에는 전에 받는 값이 없었다.
+  it.each([
+    ["linked", "none", ["absent"]], ["linked", "stopped", ["absent"]], ["linked", "shipped", ["unread", "named"]], ["linked", "unknown", ["absent"]],
+    ["unlinked", "none", ["absent"]], ["unlinked", "stopped", ["absent"]], ["unlinked", "shipped", ["absent"]], ["unlinked", "unknown", ["absent"]],
+  ] as const)("%s × %s이면 공급처는 %j만 맞고 지금 웹도 읽는다", (relation, replacement, allowed) => {
+    const page = (value: unknown) => JSON.parse(JSON.stringify({ ...taskPage("all"), items: [value], nextCursor: null, hasMore: false })) as unknown;
+    for (const [name, value] of Object.entries(suppliers)) {
+      const task = set(relations[relation], { replacement: replacements[replacement], supplier: value }), valid = (allowed as readonly string[]).includes(name);
+      check("HomeTask", task, valid, name);
+      if (valid) expect([...schemaErrors("HomeTaskPage", page(task)), ...webErrors("HomeTaskPage", page(task))], name).toEqual([]);
+    }
+    expect(contract.exchangeCheck.supplier[relation][replacement]).toBe(allowed[0] === "absent" ? "absent" : "required");
+    const words = { absent: "필드 없음", required: "꼭 있음. 공급처를 모르면 null" } as Record<string, string>, cell = (side: string) => words[contract.exchangeCheck.supplier[side][replacement]];
+    expect(guide).toContain(`| ${replacement === "unknown" ? "null" : `\`${replacement}\``} | ${cell("linked")} | ${cell("unlinked")} |`);
   });
 });
 
