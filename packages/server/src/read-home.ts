@@ -457,9 +457,15 @@ export class HomeReadRepository {
       return known;
     };
     const claimFacts = new Map([...claimByTask].map(([task, claim]) => [task, claimValues(claim, task.relation === "unlinked_claim")]));
-    for (const task of claimByTask.keys()) {
+    const claimDeadlineOf = (claim: ClaimRow, due: Date | null) => claimDeadline(due, claim, shippingDue(claim.order_item_id), latestRunByItem.get(claim.order_item_id));
+    for (const [task, claim] of claimByTask) {
       const kind = task.kind === "claim" ? claimFacts.get(task)!.claimTask : task.action === "canceled_shipment" ? "canceled_shipment" : null;
       if (kind === "canceled_shipment") task.dueAt = null;
+      // 보내는 중에 온 취소는 기한과 그 종류가 둘 다 있거나 둘 다 없다(API.md §21). 예외의 기한이 어느 원천과도 다르면 원천의 기한을 쓰고, 그것도 종류나 날짜만인지를 모르면 기한 전체가 모름이다.
+      if (kind === "cancel_while_sending") {
+        const own = finiteDate(claimDue(claim, shippingDue(claim.order_item_id), latestRunByItem.get(claim.order_item_id)));
+        task.dueAt = [task.dueAt, own].find(due => { const { deadlineKind, dueDateOnly } = claimDeadlineOf(claim, due); return deadlineKind !== null && dueDateOnly !== null; }) ?? null;
+      }
       const states = task.exceptions.map(id => exceptionById.get(id)?.state);
       // 생길 때부터 급한 할 일이다. 회수 지연은 맡거나 미룬 동안만 급하지 않다. 기한을 모르는 종류는 급하다고 하지 않는다(API.md §21).
       if (kind === "canceled_shipment" || urgentFromStart.has(kind) && !states.includes("담당중") && !states.every(state => state === "미룸")) task.urgent = true;
@@ -485,7 +491,7 @@ export class HomeReadRepository {
         return { ...values, ...(orders.length ? { deadlineKind: "shipping", dueDateOnly: isDateOnly(due!) } : due && source.options.some(id => isDispatchTime(id, null, due)) ? dispatchSchedule(due) : {}) };
       }
       const claim = claimByTask.get(task);
-      if (task.kind === "claim") return claim ? { ...values, ...claimFacts.get(task), ...claimDeadline(due, claim, shippingDue(claim.order_item_id), latestRunByItem.get(claim.order_item_id)) } : values;
+      if (task.kind === "claim") return claim ? { ...values, ...claimFacts.get(task), ...claimDeadlineOf(claim, due) } : values;
       if (task.kind === "order_item" && task.target) {
         values.orderedAt = orderedById.get(task.target) ?? null;
         const run = activeRunByItem.get(task.target), known = claimFacts.get(task);

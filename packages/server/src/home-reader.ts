@@ -223,7 +223,8 @@ export class HomeReader {
     const items = visible.map(({ task, row }): S["HomeTask"] => {
       const extra = details.get(row.id)!;
       // 회수 지연은 생길 때부터 급하고 맡거나 미룬 동안만 급하지 않다. 그 뒤에 근거가 바뀌었으면 지금 어느 종류인지 말하지 않는다.
-      if (row.claim_task === "collection_delayed" && task.state === "열림" && extra.detail) extra.detail.claimTask = null;
+      // 앞 물건은 회수 할 일에만 있는 값이라 함께 뺀다. 주문번호, 클레임, 공급처는 종류와 상관없이 맞다.
+      if (row.claim_task === "collection_delayed" && task.state === "열림" && extra.detail) { extra.detail.claimTask = null; delete extra.detail.priorReturn; }
       return { ...task, ...extra };
     });
     return { snapshot: selection.token, asOf: model.input.asOf, coverage: coverage.state, filter, scope, category, total: observed(all.length, coverage), items, hasMore,
