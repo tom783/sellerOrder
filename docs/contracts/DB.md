@@ -464,7 +464,7 @@ draft.6의 보존 추가 저장 요구(아래 DB-INVARIANT-19~21)는 **후속 mi
 | TRN-ORD-32 | fulfillment_runs.state | 발송처리완료 → 수취인가림 | 발송처리 뒤 가림 기간 경과(30일, DEC-024 확정). BR-009 열린 클레임이 없음. 열린 클레임이 있으면 종결 뒤 같은 기간 경과 후 | 2절 CAS/허용전이·tenant + order_recipients PII 제거·masked_at·자산 정리. 직전 이행 상태는 비민감 이력 보존 |
 | TRN-ORD-33 | fulfillment_runs.state | 이행중단 → 수취인가림 | 이행중단 뒤 가림 기간 경과(30일, DEC-024 확정). BR-009 열린 클레임이 없음 | 2절 CAS/허용전이·tenant + order_recipients PII 제거·masked_at·자산 정리 |
 | TRN-ORD-34 | fulfillment_runs.state | 매칭필요 → 이행중단 | 시스템: 상품 연결 전 판매처 취소 완료 확인. 판매처 상태=취소 완료 AND 발주 전송 전 | §12.8·TRN-CAN-01과 동일 transaction/원 시각·현재 유효 run, 같은 seller/item의 어느 run에도 전송/전달/발송 이력 없음(자체 출고 목록에 오른 이력 포함, §24.5). 매칭필요 잔여0의 EXC04/07/11/12 자동 해소 실행은 BE |
-| TRN-ORD-35 | fulfillment_runs.state | 발주대기 → 매칭필요 | 상품 연결 해제(TRN-MAP-07). BR-007 아직 보내지 않은 주문 | 2절 CAS/허용전이·tenant + `supplier_id`를 비움·남은 줄과 배정 0건·보내는 중이거나 파일을 받은 차수에서 빼는 것 금지(§27.6.1) |
+| TRN-ORD-35 | fulfillment_runs.state | 발주대기 → 매칭필요 | 판매자의 상품 연결 해제(TRN-MAP-07), 또는 시스템이 새 차수에서 연결 배수 미상을 확인함(R478·SCN-MAP-11, §16.5.1). BR-007 아직 보내지 않은 주문 | 2절 CAS/허용전이·tenant + `supplier_id`를 비움·남은 줄과 배정 0건·보내는 중이거나 파일을 받은 차수에서 빼는 것 금지(§27.6.1) |
 | TRN-ORD-36 | fulfillment_runs.state | 발주보류 → 매칭필요 | 위와 같음. 보류 중인 주문 | 위와 같음 |
 | TRN-ORD-37 | fulfillment_runs.state | 발주대기 → 공급사확인 | 자체 출고 차수가 출고할 목록이 됨(TRN-PO-30). BR-005 재확인 통과, BR-008 이번 차수 포함 | 2절 CAS/허용전이·tenant + 지금 배정된 차수가 출고할 목록이 된(TRN-PO-30) `self`이고 확정할 때 남은 줄(§24.4). 줄이 지금도 끝나지 않음 |
 | TRN-ORD-38 | fulfillment_runs.state | 출고중지요청 → 공급사확인 | 자체 출고 주문에서 판매자가 답하기 전에 고객이 취소 요청 철회 또는 판매처의 거부 확정. BR-004 열린 클레임 없음 | 2절 CAS/허용전이·tenant + 지금 배정된 차수가 출고할 목록이 된(TRN-PO-30) `self`이고 확정할 때 남은 줄(§24.4) |
@@ -496,7 +496,7 @@ draft.6의 보존 추가 저장 요구(아래 DB-INVARIANT-19~21)는 **후속 mi
 | TRN-PO-12 | purchase_orders.state | 전달됨 → 무응답 | 확인 기한 경과. BR-014 기본값은 DEC-010 | 2절 CAS/허용전이·tenant + 기다리는 줄의 확인 기한(§27.7)·공급사 재알림1회·원인 도메인=발주 |
 | TRN-PO-13 | purchase_orders.state | 무응답 → 확인완료 | 늦은 확인. 확인 주체·시각 기록 | 2절 CAS/허용전이·tenant + po_lines/assignments/exclusions와 delivery_attempts |
 | TRN-PO-14 | purchase_orders.state | 무응답 → 전송중 | 다른 채널로 재전송. BR-009 등록된 다른 채널 | 2절 CAS/허용전이·tenant + po_lines/assignments/exclusions와 delivery_attempts. `frozen_at` 필수(§24.11) |
-| TRN-PO-15 | purchase_orders.state | 전송전확인 → 취소됨 | 재확인 결과 보낼 상품주문 0건. BR-005 전부 클레임 보류 | 2절 CAS/허용전이·tenant + po_lines/assignments/exclusions와 delivery_attempts |
+| TRN-PO-15 | purchase_orders.state | 전송전확인 → 취소됨 | 재확인 결과 보낼 상품주문 0건. 연결 배수 미상으로 전부 제외된 차수에도 적용(R478·§16.5.1) | 2절 CAS/허용전이·tenant + po_lines/assignments/exclusions와 delivery_attempts |
 | TRN-PO-16 | purchase_orders.state | 사람확인대기 → 전달실패 | 사람 확인 대기 초과. BR-002 | 2절 CAS/허용전이·tenant + po_lines/assignments/exclusions와 delivery_attempts |
 | TRN-PO-17 | purchase_orders.state | 전달실패 → 전달됨 | 발주서 파일을 내려받아 직접 전달 후 “전달함” 표시. 파일 내려받기 기록 존재 | 2절 CAS/허용전이·tenant + 현재 파일 판과 그 받은 기록(`batch_handoff_files`·`batch_handoff_downloads`)·`delivery_attempts` 전달함 기록 필수(§23, 계약만) |
 | TRN-PO-18 | purchase_orders.state | 전송중 → 판매자발송대기 | 포털 게시 완료. DEC-023 공급처 채널이 카카오톡 공유(판매자 발송) | 2절 CAS/허용전이·tenant + po_lines/assignments/exclusions와 delivery_attempts |
@@ -2182,7 +2182,7 @@ T277-205의 시험은 `verify-template-supplier.ts`와 `verify-template-supplier
 - 접수에서 온 주문은 `orders`에 `intake_id`를 넣은 다음 상품주문을 넣는다. 상품주문을 넣은 뒤에는 접수를 붙이거나 바꿀 수 없다.
 - 확정 전에 줄의 수량을 고칠 때도 공급처 → 상품주문 → 발주서를 먼저 잠근다(§23.7). `po_lines`부터 잠그면 확정과 서로 물려 40P01이 난다.
 - `mapping_rule_id`가 있는지로 곱할지를 정하지 않는다. 확정 전에는 `quantity_unit`, 확정한 뒤에는 `mapping_multiplier`를 읽는다(T277-322).
-- 연결이 없는 `listing` 주문은 지금처럼 `MAPPING_INCOMPLETE`로 먼저 제외한다. 제외한 줄은 배수를 묻지 않는다. 배수를 읽지 못한 주문도 그 주문만 빼 매칭 필요로 두고 같은 발주의 다른 주문은 보낸다(R478). DB는 한 건이라도 남아 있으면 그 문장 전체를 거부하므로, 서버가 만들기 전에 가려내거나 `DETAIL`의 상품주문 ID를 제외하고 다시 부른다.
+- 판매 옵션을 정하지 못한 `listing` 주문은 `MAPPING_INCOMPLETE`로 먼저 제외한다. 판매 옵션은 정했지만 연결 배수를 모르는 주문은 전송전확인에 들어가기 전에 §16.5.1의 DB 함수로 뺀다. 제외한 줄은 배수를 묻지 않는다.
 
 **남은 것.** 카드마다 쓸 식과 읽을 열이다. 이 판은 글만 고쳤고 거래 연결·송금·재고의 저장은 만들지 않았다.
 
@@ -2215,6 +2215,22 @@ ROLLBACK;
 ```
 
 **되돌릴 때.** `quantity_unit`과 `mapping_multiplier`를 쓰는 서버를 먼저 되돌린 다음 down을 한다. 서버가 남아 있으면 주문 등록과 조회가 없는 열(42703)로 실패한다. down을 막는 데이터는 없고, 잠금과 기다림은 적용할 때와 같다. 주문의 단위와 발주할 때의 배수를 잃고, 양식은 다시 배수를 곱하지 않으며, 줄의 수량·되살리기·세 열의 검사도 없어진다. 이미 만든 양식의 수량은 그대로 남는다. 다시 올리면 옛 주문은 표대로 채워지고 이미 확정한 줄의 배수는 NULL(모름)이다. 그 사이나 앞서 엑셀 주문이 생겼으면 다시 올리지 못한다.
+
+### 16.5.1 배수를 읽지 못한 주문의 발주 제외(T277-336)
+
+[R478 기획 답](https://github.com/tom783/sellerOrder/pull/357)과 SCN-MAP-11에 따라 판매 옵션은 정했지만 배수를 읽을 수 없는 주문만 뺀다. 현재 제약 아래 이 조건은 `order_items.quantity_unit='listing' AND sale_option_id IS NOT NULL AND mapping_rule_id IS NULL`이다. 같은 판매자의 연결을 가리키는 행은 복합 FK와 양수 배수 제약을 통과하므로 퇴역했어도 배수를 읽는다. 직접 입력·대화 붙여넣기·엑셀에서 옵션을 직접 고른 `sale_option` 주문에는 배수 1을 적용한다. 곱셈 범위 초과는 §16.5의 `order_item_multiplier_range`로 거부한다.
+
+**쓰기 계약.** 발주 서버는 같은 transaction에서 아래 순서로 쓴다.
+
+1. `차수열림`에서 `so_exclude_unknown_order_quantities(batch_id, 예상 mutation_revision, 정책판, 요청 correlation_id)`를 한 번 부른다. 서버는 이 호출 전에 차수 행을 먼저 잠그지 않는다. 함수가 공급처·상품·옵션·상품주문·관련 차수 순으로 잠그고 예상 판과 열린 상태를 다시 검사한다. 그 사이 연결·상태가 바뀌거나 이미 확정된 차수이면 40001로 전체를 다시 읽는다. 다른 판매자의 차수는 42501이다.
+2. 보낼 목록에 남은 발주대기 줄 가운데 해당 주문만 끝내고 배정이 있으면 푼다. 같은 줄에 `po_exclusions.reason='quantity_unknown'`을 쓰고, 이행의 공급처를 비우면서 `TRN-ORD-35`로 매칭필요에 둔다. 사건에는 `actor_type='system'`과 `reason_code='quantity_unknown'`을 적는다. 옵션, 판매처 줄, 판매처 주문 수량은 현재 값을 보존한다. 이미 다른 까닭으로 제외된 줄과 이미 나갔을 수 있는 이행은 대상에서 뺀다.
+3. 결과는 `excluded_order_item_ids`, `remaining_count`, 변경 뒤 차수 `mutation_revision`이다. `remaining_count`는 같은 차수에 지금 남은 상품주문 수다. 하나라도 남으면 기존 TRN-PO-01과 클레임 재조회·양식 고정·확정 순서를 따른다. 전부 빠졌으면 같은 transaction에서 TRN-PO-01 다음 TRN-PO-15로 `취소됨`을 기록한다. 결과는 “이번 차수 보낼 주문 없음”이며 양식과 전송 시도를 만들지 않는다. TRN-PO-01의 사건 시각은 함수를 부른 뒤에 기록한다.
+
+양식 고정 함수와 양식 줄 검사, 양식 없는 차수의 배수 확정은 §16.5의 엄격한 수량 검사를 계속 쓴다. `so_line_left_out`은 배수 미상 제외·같은 시각의 줄 종료와 시스템 TRN-ORD-35·첫 TRN-PO-01의 기록 순서를 함께 확인해 같은 transaction에서 먼저 빼고 전송전확인으로 들어갈 수 있게 한다. 실패하면 줄, 배정, 제외, 이행, 사건이 함께 되돌아간다. 결과가 이미 저장됐다면 옛 판으로 재호출한 요청은 40001을 받는다. 차수가 아직 열려 있고 최신 판으로 다시 호출하면 끝난 줄은 제외를 더 만들지 않는다.
+
+**읽기 계약.** 발주 이력은 `po_exclusions`를 같은 `line_id`로 읽어 `QUANTITY_UNKNOWN`으로, 홈은 현재 제외와 할 일 조건을 대조해 `quantity_unknown`으로 바꾼다. 할 일은 활성 이행이 `매칭필요`이고 해당 시스템 사건과 현재 주문의 미상 조건이 맞을 때에만 `detail.connectionIssue='quantity_unknown'`을 사용한다. 재확인필요인 연결 줄은 API.md §26의 우선순위를 따른다. 연결 해제에서 `sale_option_id`와 `mapping_rule_id`를 함께 비우면 일반 매칭 필요가 된다. 재연결은 `listing_id`, `sale_option_id`, `mapping_rule_id`를 새 연결에 맞춰 함께 적고 TRN-ORD-03으로 발주대기에 돌린다. 다음 차수의 새 줄이 새 배수를 사용하며 옛 제외는 옛 줄에 남는다. 이미 발주한 주문의 고정 배수 미상은 수량 표시에만 쓴다.
+
+**적용·되돌리기.** 직전 판 `20261228060000`에 `20261228070000_exclude_unknown_order_quantities.sql`을 적용한다. 기존 주문·발주 데이터를 이관하거나 다시 쓰지 않는다. 신규 함수 호출은 제외와 할 일 표시를 이해하는 서버·화면을 준비한 뒤 시작한다. down 전에는 먼저 호출을 중지한다. down은 새 함수를 제거하고 이전 `so_line_left_out`을 복원한다. 이미 적은 제외·이행·사건은 기존 열에 있으므로 남는다. 격리 PG17에서 `verify-unknown-order-quantities.ts`와 `verify-unknown-order-quantities-upgrade.ts`로 동작과 이관을 대조한다.
 
 ## 17. T277-79 표시줄 승인과 listing별 적용 — 제안·검토 대기
 

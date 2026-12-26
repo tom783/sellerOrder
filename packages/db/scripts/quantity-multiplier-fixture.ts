@@ -9,7 +9,7 @@ export const one = async (db: pg.Client, sql: string, args: unknown[] = []) => (
 type Base = Awaited<ReturnType<typeof fixture>>;
 export type Rule = { listing_id: string | null; mapping_rule_id: string };
 export type Method = "direct" | "paste" | "excel" | "form";
-export type Sale = { unit?: string; quantity: number; rule?: Rule | null; option?: string | null };
+export type Sale = { unit?: string; quantity: number; rule?: { listing_id: string | null; mapping_rule_id: string | null } | null; option?: string | null };
 export type Item = { item: string; run: string; line: string };
 
 /** 판매 옵션 하나의 구성은 낱개 3개다. 두 수량을 모두 싣고 필수 칸은 없는 양식을 쓴다. */
