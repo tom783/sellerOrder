@@ -92,7 +92,7 @@ const walk = (o: Order, ...names: string[]) => async (c: pgDriver.Client) => {
     const event = randomUUID(), who = seller.who;
     await b.move(c, who, o.claim, name, day(6), {}, { id: event, actor_type: "owner", actor_id: who.user });
     await c.query("INSERT INTO delivery_attempts(seller_id,claim_id,channel,confirmation_kind,confirmed_by,confirmed_at,mark_event_id) VALUES($1,$2,'manual','seller_mark',$3,$4,$5)", [who.seller, o.claim, who.user, day(6), event]);
-  } else await b.move(c, seller.who, name.startsWith("ORD") ? o.run : o.claim, name, day(6), ["RET-09", "RET-15", "RET-16"].includes(name) ? { closed_at: day(6) } : {});
+  } else await b.move(c, seller.who, name.startsWith("ORD") ? o.run : o.claim, name, day(6), ["RET-09", "RET-24", "RET-25"].includes(name) ? { closed_at: day(6) } : {});
 };
 async function sentOrder(): Promise<Order> {
   const o = await b.make(seller.who, "manual", "발주전송됨");
@@ -127,7 +127,7 @@ async function task(o: Order, kind: Kind, ...steps: string[]) {
 /** 철회로 끝난 취소와 다시 보내 달라고 알리기. */
 async function resumed(...steps: string[]) { const o = await asking("CAN-24", "ORD-30", "CAN-19"); return { o, task: await task(o, "shipment_resume_notice", ...steps) }; }
 /** 도착한 뒤 철회된 반품과 돌려보내기. */
-async function goingBack(...steps: string[]) { const o = await returned("return", "RET-17", "RET-18", "RET-16"); return { o, task: await task(o, "send_back_to_customer", ...steps) }; }
+async function goingBack(...steps: string[]) { const o = await returned("return", "RET-17", "RET-18", "RET-02", "RET-24"); return { o, task: await task(o, "send_back_to_customer", ...steps) }; }
 const version = async (claim: string) => Number((await pg.setup.query("SELECT version FROM claims WHERE id=$1", [claim])).rows[0].version);
 const events = async (column: "claim_id" | "exception_id", id: string) => (await pg.setup.query(`SELECT transition_id FROM state_events WHERE ${column}=$1 ORDER BY aggregate_version`, [id])).rows.map(row => (row.transition_id as string).slice(4));
 const marks = async (claim: string) => (await pg.setup.query("SELECT d.channel,d.confirmation_kind,d.confirmed_by,d.confirmed_at=e.occurred_at same,e.actor_type,e.actor_id,e.transition_id,abs(extract(epoch FROM e.recorded_at-e.occurred_at))<5 recorded FROM delivery_attempts d JOIN state_events e ON e.id=d.mark_event_id WHERE d.claim_id=$1", [claim])).rows;
@@ -289,7 +289,7 @@ describe("클레임이 끝난 뒤의 할 일", () => {
   });
 });
 
-it.each([["판매처가 거부함(RET-09)", ["RET-17", "RET-18", "RET-19", "RET-09"]], ["회수 안내 전에 철회(RET-15)", ["RET-15"]]] as const)("돌려보냈어요: %s도 닫는다", async (_name, steps) => {
+it.each([["판매처가 거부함(RET-09)", ["RET-17", "RET-18", "RET-19", "RET-09"]], ["검수한 뒤 철회(RET-25)", ["RET-17", "RET-18", "RET-02", "RET-03", "RET-25"]]] as const)("돌려보냈어요: %s도 닫는다", async (_name, steps) => {
   const o = await returned("exchange", ...steps), id = await task(o, "send_back_to_customer");
   expect((await press(o.claim, "sent-back", await version(o.claim))).status).toBe(200); expect(await events("exception_id", id)).toEqual(["EXC-01", "EXC-02"]);
 });
