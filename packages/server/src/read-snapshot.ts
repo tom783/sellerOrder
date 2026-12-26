@@ -5,6 +5,7 @@ import type { TenantContext } from "./transaction.ts";
 import { ApiError } from "./problem.ts";
 import { ReadSourceRepository, type SourceFacts } from "./read-source.ts";
 import { HomeReadRepository, type HomeFacts } from "./read-home.ts";
+import { earliestNextDispatch } from "./home-next-dispatch.ts";
 import { kstPeriod, readFingerprint, scalarCompare, type ProductSort, type ReadQuery } from "./read-request.ts";
 import { countsRemaining, currentSources, documented, onSaleSql, preparationSql, readyProductsSql, stoppedStatuses, type TaskSources } from "./home-catalog-sql.ts";
 import { stockUnconfirmed, unknownValues, type TaskValues } from "./home-task-facts.ts";
@@ -17,6 +18,10 @@ export interface ReadRoot {
   display_from: Date | null; display_to: Date | null; connection_token_id: string | null; connection_row_count: string | null;
   /** 이번 발주에서 빠진 주문의 수. null은 확인하지 못함이고 0은 확인된 0건이다. */
   excluded_order_count: string | null;
+  /** DB.md §30.7. 상태가 null이면 다음 발주를 기록하기 전에 만든 root다. */
+  next_dispatch_state: S["NextDispatch"]["state"] | null;
+  next_dispatch_at: Date | null;
+  next_dispatch_reason: NonNullable<S["NextDispatch"]["reason"]> | null;
   request_fingerprint_salt: Buffer; request_fingerprint_version: number;
 }
 interface CursorBinding {
@@ -61,12 +66,16 @@ export class ReadSnapshotRepository {
   readonly sources: TaskSources;
   constructor(source = new ReadSourceRepository(), homeSource = new HomeReadRepository(), sources = currentSources) { this.source = source; this.homeSource = homeSource; this.sources = sources; }
 
-  async createRoot(context: TenantContext, facts: SourceFacts, kind: ReadRoot["kind"], connectionToken: string | null = null, period?: S["Period"], excludedCount: number | null = null): Promise<ReadRoot> {
+  async createRoot(context: TenantContext, facts: SourceFacts, kind: ReadRoot["kind"], connectionToken: string | null = null, period?: S["Period"], home?: {
+    excludedCount: number | null; nextDispatch: S["NextDispatch"];
+  }): Promise<ReadRoot> {
     // T277-94 v2: independently generated once for every root, including SCR-05.
     const salt = randomBytes(32);
-    return (await sql<ReadRoot>`insert into read_snapshots(seller_id,actor_user_id,kind,visibility_digest,connection_token_id,display_from,display_to,request_fingerprint_salt,excluded_order_count)
+    return (await sql<ReadRoot>`insert into read_snapshots(seller_id,actor_user_id,kind,visibility_digest,connection_token_id,display_from,display_to,request_fingerprint_salt,excluded_order_count,
+      next_dispatch_state,next_dispatch_at,next_dispatch_reason)
       values(${context.sellerId}::uuid,${context.actor.id}::uuid,${kind},${facts.visibility},${connectionToken}::uuid,
-        ${kind === "sales" || kind === "products" ? period?.from ?? null : null}::timestamptz,${kind === "sales" || kind === "products" ? period?.to ?? null : null}::timestamptz,${salt},${excludedCount === null ? null : String(excludedCount)}::bigint) returning *`.execute(context.tx)).rows[0]!;
+        ${kind === "sales" || kind === "products" ? period?.from ?? null : null}::timestamptz,${kind === "sales" || kind === "products" ? period?.to ?? null : null}::timestamptz,${salt},${home?.excludedCount ?? null}::bigint,
+        ${home?.nextDispatch.state ?? null},${home?.nextDispatch.at ?? null}::timestamptz,${home?.nextDispatch.reason ?? null}) returning *`.execute(context.tx)).rows[0]!;
   }
 
   async coverage(context: TenantContext, root: ReadRoot, dataset: Dataset, coverage: Coverage): Promise<void> {
@@ -138,8 +147,9 @@ export class ReadSnapshotRepository {
     const relevantArchived = new Set([...details.tasks.flatMap(task => task.products), ...details.items.flatMap(item => item.product_id ? [item.product_id] : []), ...(excluded ?? []).flatMap(order => order.productId ?? [])]);
     facts.archivedProducts = (facts.archivedProducts ?? []).filter(product => relevantArchived.has(product.id));
     const connection = await this.connectionRows(context, facts);
-    // root는 뒤에 고칠 수 없어 빠진 주문을 먼저 판정한 수와 함께 만든다(DB.md §30.7).
-    const root = await this.createRoot(context, facts, "home", connection.token, undefined, excluded?.length ?? null);
+    // facts.asOf와 root.as_of 모두 이 REPEATABLE READ의 transaction_timestamp()다(DB.md §30.7).
+    const nextDispatch = await earliestNextDispatch(context, new Date(facts.asOf));
+    const root = await this.createRoot(context, facts, "home", connection.token, undefined, { excludedCount: excluded?.length ?? null, nextDispatch });
     await this.source.workRevenue(context, facts, undefined, true);
     // 구하지 않았으면 두 값을 넣지 않아 NULL로 남는다. 나중에 조건이 열려도 이 스냅샷의 나머지 N은 모름이다(§22.7).
     await this.products(context, root, facts, undefined, countsRemaining(this.sources) ? await this.selling(context) : undefined);

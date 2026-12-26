@@ -53,7 +53,7 @@ const orderNumber = (order: Pick<Order, "kind" | "number">) => order.kind === "m
  * 한 쪽에 보일 할 일의 상세(API.md §21, DB.md §30). 판정은 스냅샷에 고정한 열로 하고, 이름과 송장처럼 읽을 때의 값만 여기서 묶어 읽는다.
  * 이 값들을 모르는 서버가 만든 행(facts_version이 NULL)에는 상세를 주지 않는다.
  */
-export async function homeTaskDetails(context: TenantContext, facts: SourceFacts, rows: readonly Task[], asOf: Date): Promise<Map<string, Extra>> {
+export async function homeTaskDetails(context: TenantContext, facts: SourceFacts, rows: readonly Task[]): Promise<Map<string, Extra>> {
   const seller = context.sellerId, known = rows.filter(row => row.facts_version !== null), ids = (values: readonly (string | null)[]) => [...new Set(values.flatMap(value => value ?? []))];
   const claimTargets = ids(rows.map(row => row.target_kind === "claim" ? row.target_id : null));
   const claimItems = new Map(claimTargets.length ? (await context.tx.selectFrom("claims").select(["id", "order_item_id"]).where(sql<boolean>`id = any(${claimTargets}::uuid[])`).execute()).map(row => [row.id, row.order_item_id]) : []);
@@ -80,7 +80,7 @@ export async function homeTaskDetails(context: TenantContext, facts: SourceFacts
     if (row.action_key !== "template_input") return [];
     const own = new Set(row.exception_ids.map(id => exceptionSupplier.get(id) ?? null));
     return [{ key: row.id, item: row.target_id!, supplier: own.size === 1 ? [...own][0]! : null }];
-  }), asOf);
+  }), new Date(facts.asOf));
   const sourceIds = ids(rows.map(row => row.target_kind === "mapping_group" ? row.listing_source_id : ["collection_scope", "operation_scope", "connection"].includes(row.target_kind) ? connectionSource.get(row.target_id!) ?? null : null));
   const sourceNames = new Map(sourceIds.length ? (await context.tx.selectFrom("sales_sources").select(["id", "label"]).where(sql<boolean>`id = any(${sourceIds}::uuid[])`).execute()).map(row => [row.id, row.label]) : []);
   const selling = new Map([...facts.products, ...(facts.archivedProducts ?? [])].map(product => [product.id, product.sellingSources]));

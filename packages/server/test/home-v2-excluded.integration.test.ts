@@ -23,8 +23,8 @@ let pg: Awaited<ReturnType<typeof fixture>>, http: Http;
 beforeAll(async () => { pg = await fixture(); http = await readProviderHttp(pg); });
 afterAll(async () => { await http?.close(); await pg?.close(); });
 
-async function get<T>(schema: string, path: string, token: string): Promise<T> {
-  const response = await http.get(path, token), body = await response.json();
+async function get<T>(schema: string, path: string, token: string, client = http): Promise<T> {
+  const response = await client.get(path, token), body = await response.json();
   expect(response.status, JSON.stringify(body)).toBe(200);
   expect([...schemaErrors(schema, body), ...webErrors(schema, body)], path).toEqual([]);
   return body as T;
@@ -363,6 +363,86 @@ describe("줄로 묶기", () => {
 
 describe("다음 발주", () => {
   const kst = (at: string) => new Date(Date.parse(at) + 9 * 3_600_000).toISOString();
+  it.each(["/home/dispatches", "/home/summary", "/home/tasks", "/products?homeFilter=today_dispatch"])("최초 요청 %s에서 발급한 홈 토큰은 일정을 바꿔도 그대로다", async firstPath => {
+    const o = await pg.owner(`다음 발주 고정 ${firstPath}`), v = homeValues(pg, o);
+    const timetable = await v.build(async () => {
+      await v.source();
+      const farm = await v.supplier("과수원"), { option } = await v.product("발주 상품", withSupplier(farm));
+      for (const day of [-1, 0]) await v.batch(farm, [await v.order(option, "발주대기")], onDay(day));
+      return scheduled(v, farm, "08:00");
+    });
+    const path = "/home/dispatches?limit=1";
+    const initial = firstPath.startsWith("/products")
+      ? { snapshot: (await get<S["ProductPage"]>("ProductPage", firstPath, o.token)).homeSelection!.snapshot }
+      : firstPath === "/home/dispatches" ? null : await get<{ snapshot: string }>(firstPath === "/home/summary" ? "HomeSummary" : "HomeTaskPage", firstPath, o.token);
+    // 발주 요약을 처음 읽기 전에도 이미 설정이 바뀔 수 있다.
+    const change = (to: string) => v.build(async () => {
+      await pg.setup.query("DELETE FROM schedule_slots WHERE schedule_id=$1", [timetable]);
+      await v.put("schedule_slots", { schedule_id: timetable, local_time: to, weekdays: 127 });
+    });
+    if (initial) await change("11:00");
+    const first = await get<Page>("HomeDispatchPage", `${path}${initial ? `&homeSnapshot=${initial.snapshot}` : ""}`, o.token);
+    expect(first.nextCursor).not.toBeNull();
+    if (!initial) await change("11:00");
+    const next = await get<Page>("HomeDispatchPage", `${path}&homeSnapshot=${first.snapshot}&cursor=${encodeURIComponent(first.nextCursor!)}`, o.token);
+    const fresh = await get<Page>("HomeDispatchPage", path, o.token);
+    expect(next.asOf).toBe(first.asOf);
+    expect(next.snapshot).toBe(first.snapshot);
+    expect(fresh.snapshot).not.toBe(first.snapshot);
+    expect(next.items[0]?.id).not.toBe(first.items[0]?.id);
+    expect(kst(fresh.nextDispatch!.at!).slice(11, 16)).toBe("11:00");
+    expect(first.nextDispatch).toMatchObject({ state: "scheduled", asOf: first.asOf });
+    expect(kst(first.nextDispatch!.at!).slice(11, 16)).toBe("08:00");
+    expect(next.nextDispatch).toEqual(first.nextDispatch);
+    const persisted = await pg.setup.query("SELECT r.as_of,r.next_dispatch_state,r.next_dispatch_at,r.next_dispatch_reason FROM read_snapshot_tokens t JOIN read_snapshots r ON r.id=t.snapshot_id WHERE t.id=$1", [first.snapshot]);
+    expect(persisted.rows).toEqual([{ as_of: new Date(first.asOf), next_dispatch_state: "scheduled", next_dispatch_at: new Date(first.nextDispatch!.at!), next_dispatch_reason: null }]);
+  });
+  it("기존 토큰의 미기록은 생략하고 새 토큰의 미확인은 unknown으로 저장한다", async () => {
+    const o = await pg.owner("옛 홈 토큰과 새 미확인"), v = homeValues(pg, o);
+    await v.build(async () => {
+      await v.source();
+      const farm = await v.supplier("과수원");
+      await v.product("일정을 잃은 상품", { ...withSupplier(farm), default_schedule_id: randomUUID() });
+    });
+    const legacySnapshots = new class extends ReadSnapshotRepository {
+      override createRoot(...[context, facts, kind, connectionToken, period]: Parameters<ReadSnapshotRepository["createRoot"]>) {
+        return super.createRoot(context, facts, kind, connectionToken, period);
+      }
+    }();
+    const legacy = await readProviderHttp(pg, new ReadProvider(legacySnapshots.source, legacySnapshots.homeSource, legacySnapshots));
+    try {
+      const old = await get<S["HomeSummary"]>("HomeSummary", "/home/summary", o.token, legacy);
+      const missing = await get<Page>("HomeDispatchPage", `/home/dispatches?homeSnapshot=${old.snapshot}`, o.token);
+      expect(missing.asOf).toBe(old.asOf);
+      expect(missing).not.toHaveProperty("nextDispatch");
+      const fresh = await get<Page>("HomeDispatchPage", "/home/dispatches", o.token);
+      expect(fresh.nextDispatch).toEqual({ state: "unknown", at: null, asOf: fresh.asOf });
+      const stored = await pg.setup.query("SELECT t.id,r.next_dispatch_state,r.next_dispatch_at,r.next_dispatch_reason FROM read_snapshot_tokens t JOIN read_snapshots r ON r.id=t.snapshot_id WHERE t.id=ANY($1::uuid[])", [[old.snapshot, fresh.snapshot]]);
+      expect(stored.rows).toHaveLength(2);
+      expect(stored.rows).toEqual(expect.arrayContaining([
+        { id: old.snapshot, next_dispatch_state: null, next_dispatch_at: null, next_dispatch_reason: null },
+        { id: fresh.snapshot, next_dispatch_state: "unknown", next_dispatch_at: null, next_dispatch_reason: null },
+      ]));
+    } finally { await legacy.close(); }
+  });
+  it("같은 토큰에서 예정 시각이 지나도 아직 유효한 스냅샷의 일정을 준다", async () => {
+    const seen = await read("예정 시각이 지난 홈", async v => {
+      const farm = await v.supplier("과수원");
+      await scheduled(v, farm);
+      await v.product("발주 상품", withSupplier(farm));
+    });
+    // 다음 날까지 기다리지 않고 예정 시각만 지나고 토큰은 아직 유효한 홈의 시각을 심는다.
+    const aged = await seen.v.build(async () => (await pg.setup.query(`UPDATE read_snapshots r SET
+      as_of=transaction_timestamp()-interval '3 minutes',expires_at=transaction_timestamp()+interval '12 minutes',
+      forget_at=transaction_timestamp()+interval '1 day 12 minutes',next_dispatch_at=date_trunc('minute',transaction_timestamp())-interval '1 minute'
+      FROM read_snapshot_tokens t WHERE t.snapshot_id=r.id AND t.id=$1 AND r.next_dispatch_state='scheduled'
+      RETURNING r.as_of,r.next_dispatch_at`, [seen.summary.snapshot])).rows[0]);
+    const old = await get<Page>("HomeDispatchPage", `/home/dispatches?homeSnapshot=${seen.summary.snapshot}`, seen.o.token);
+    const fresh = await get<Page>("HomeDispatchPage", "/home/dispatches", seen.o.token);
+    expect(old.nextDispatch).toEqual({ state: "scheduled", at: aged.next_dispatch_at.toISOString(), asOf: aged.as_of.toISOString() });
+    expect(Date.parse(old.nextDispatch!.at!)).toBeLessThan(Date.parse(fresh.asOf));
+    expect(Date.parse(fresh.nextDispatch!.at!)).toBeGreaterThan(Date.parse(fresh.asOf));
+  });
   it("공급처 전체에서 가장 이른 시각을 주고 쉬는 날과 꺼진 시각, 보관한 상품은 뺀다", async () => {
     const seen = await read("가장 이른 발주", async v => {
       const late = await v.supplier("늦은"), early = await v.supplier("이른"), off = await v.supplier("꺼진"), closed = await v.supplier("쉬는"), retired = await v.supplier("보관된");
@@ -404,14 +484,20 @@ describe("다음 발주", () => {
       await pg.setup.query("UPDATE fulfillment_runs f SET created_at='infinity' FROM order_items i,sale_options s,products p WHERE i.id=f.order_item_id AND s.id=i.sale_option_id AND p.id=s.product_id AND p.name='주문이 온 때를 모름'");
       await pg.setup.query("UPDATE suppliers SET current_template_version_id=$2 WHERE id=$1", [named, await templateOf(v, named, ["품목명"], ["supplier_item_name"])]); await sheet("품목명이 빠짐", named);
     });
-    const detail = (name: string, from = seen) => from.tasks.find(task => task.products[0]?.productName === name)!.detail!.nextDispatch, asOf = seen.page.asOf;
-    const own = detail("빈칸")!; expect(own).toMatchObject({ state: "scheduled", asOf }); expect(kst(own.at!).slice(11, 16)).toBe("09:00"); expect(own.at).not.toBe(seen.page.nextDispatch!.at);
+    const detail = (name: string, from = seen) => from.tasks.find(task => task.products[0]?.productName === name)!.detail!.nextDispatch;
+    const own = detail("빈칸")!, asOf = own.asOf;
+    expect(Date.parse(asOf)).toBeGreaterThan(Date.parse(seen.page.asOf));
+    expect(own.state).toBe("scheduled"); expect(kst(own.at!).slice(11, 16)).toBe("09:00"); expect(own.at).not.toBe(seen.page.nextDispatch!.at);
     expect(detail("시각이 없음")).toEqual({ state: "none", at: null, asOf, reason: "no_enabled_time" }); expect(detail("품목명이 빠짐")).toEqual({ state: "none", at: null, asOf });
     for (const name of ["공급처를 모름", "주문이 온 때를 모름"]) expect(detail(name), name).toEqual({ state: "unknown", at: null, asOf });
     // 이미 보낸 발주서의 시각에는 그 주문을 실을 수 없다. 열린 발주서에는 싣는다.
     const farm = (await pg.setup.query("SELECT id FROM suppliers WHERE seller_id=$1 AND name='과수원'", [seen.o.sellerId])).rows[0].id;
-    await seen.v.build(async () => { await seen.v.batch(farm, [], new Date(own.at!), "전달됨", sent()); }); const moved = await again(seen.o);
-    expect(Date.parse(detail("빈칸", moved as never)!.at!) - Date.parse(own.at!)).toBe(24 * 3_600_000);
+    await seen.v.build(async () => { await seen.v.batch(farm, [], new Date(own.at!), "전달됨", sent()); });
+    const same = await get<S["HomeTaskPage"]>("HomeTaskPage", `/home/tasks?homeSnapshot=${seen.summary.snapshot}&limit=100`, seen.o.token);
+    const moved = same.items.find(task => task.products[0]?.productName === "빈칸")!.detail!.nextDispatch!;
+    expect(Date.parse(moved.at!) - Date.parse(own.at!)).toBe(24 * 3_600_000);
+    expect(Date.parse(moved.asOf)).toBeGreaterThan(Date.parse(asOf));
+    expect((await get<Page>("HomeDispatchPage", `/home/dispatches?homeSnapshot=${seen.summary.snapshot}`, seen.o.token)).nextDispatch).toEqual(seen.page.nextDispatch);
   });
 });
 

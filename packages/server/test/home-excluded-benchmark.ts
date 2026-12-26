@@ -34,7 +34,7 @@ try {
     await run("INSERT INTO supplier_closed_days(seller_id,name,scope,day_rule) VALUES($1,'말일','all_suppliers','month_last_day')", [seller]);
   } else {
     await run("CREATE TEMP TABLE bench_items AS SELECT n,gen_random_uuid() id,gen_random_uuid() run,gen_random_uuid() exc,gen_random_uuid() claim,gen_random_uuid() shipment,$1 OR n>5000 AS held FROM generate_series(1,10000) n", [scenario === "held"]);
-    await run("INSERT INTO order_items(id,seller_id,order_id,sales_source_id,external_order_item_id,sale_option_id,quantity,name_snapshot,option_snapshot,external_status_raw,external_order_type,external_observed_at) SELECT i.id,$1,$2,$3,i.n::text,p.opt,1,'합성','옵션','합성','SALE',now() FROM bench_items i JOIN bench_products p ON p.n=1+(i.n-1)%5000", [seller, order, source]);
+    await run("INSERT INTO order_items(id,seller_id,order_id,sales_source_id,external_order_item_id,sale_option_id,quantity,quantity_unit,name_snapshot,option_snapshot,external_status_raw,external_order_type,external_observed_at) SELECT i.id,$1,$2,$3,i.n::text,p.opt,1,'listing','합성','옵션','합성','SALE',now() FROM bench_items i JOIN bench_products p ON p.n=1+(i.n-1)%5000", [seller, order, source]);
     await run("INSERT INTO fulfillment_runs(id,seller_id,order_item_id,kind,supplier_id,option_snapshot,components_snapshot,state,current_shipment_id) SELECT run,$1,id,'primary',$2,'{}','[]',CASE WHEN held THEN '발주보류' ELSE '송장오류' END,CASE WHEN NOT held THEN shipment END FROM bench_items", [seller, farm]);
     await run("INSERT INTO shipments(id,seller_id,fulfillment_id,revision,carrier_code,tracking_number_raw,tracking_number_key,validation_result,submitted_by,source,observed_at) SELECT shipment,$1,run,1,'CJGLS',n::text,n::text,'{}',$2,'seller',now() FROM bench_items WHERE NOT held", [seller, owner.userId]);
     await run("INSERT INTO claims(id,seller_id,order_item_id,sales_source_id,external_claim_key,origin,kind,external_status_raw,observed_at,cancel_state,deadline_at,deadline_date_only) SELECT claim,$1,id,$2,n::text,'manual','cancel','합성',now(),'판매처처리가능',date_trunc('second',now())+n*interval '1 second',false FROM bench_items WHERE held", [seller, source]);
@@ -49,9 +49,12 @@ try {
   try {
     console.log(JSON.stringify({ scenario, statistics, rounds, load: loadavg().map(value => Math.round(value * 10) / 10) }));
     for (let round = 1; round <= rounds; round++) for (const [name, http] of round % 2 ? servers : [...servers].reverse()) {
-      let start = performance.now(); const response = await http.get("/home/summary", owner.token), summary = await response.json(), create = performance.now() - start;
-      start = performance.now(); const page = await (await http.get(`/home/dispatches?homeSnapshot=${summary.snapshot}`, owner.token)).json(), dispatches = performance.now() - start;
-      console.log(JSON.stringify({ round, name, status: response.status, createMs: Math.round(create), dispatchesMs: Math.round(dispatches), excluded: page.excludedOrders?.orderCount, lines: page.excludedOrders?.items?.length, next: page.nextDispatch?.state, load: Math.round(loadavg()[0]! * 10) / 10 }));
+      const load = Math.round(loadavg()[0]! * 10) / 10;
+      const firstStart = performance.now(), first = await http.get("/home/summary", owner.token), summary = await first.json(), create = performance.now() - firstStart;
+      const followUpStart = performance.now(), followUp = first.ok ? await http.get(`/home/dispatches?homeSnapshot=${summary.snapshot}`, owner.token) : null;
+      const page = await followUp?.json(), dispatches = followUp ? Math.round(performance.now() - followUpStart) : null;
+      console.log(JSON.stringify({ round, name, status: first.status, createMs: Math.round(create), dispatchesStatus: followUp?.status ?? null, dispatchesMs: dispatches,
+        excluded: page?.excludedOrders?.orderCount, lines: page?.excludedOrders?.items?.length, next: page?.nextDispatch?.state, nextReason: page?.nextDispatch?.reason, load }));
     }
   } finally { for (const [, http] of servers) await http.close(); }
 } finally { await pg.close(); }
