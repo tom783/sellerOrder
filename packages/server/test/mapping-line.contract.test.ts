@@ -49,7 +49,7 @@ const recheck: Line = { ...base, states: ["재확인필요"], names: [...names(t
   connectionCheck: { reason: "first_seen", productName: { before: "감귤3kg", now: "제주 감귤 3kg" } }, actions: ["confirm", "connect"] };
 const mixed: Line = { ...recheck, states: ["연결됨", "재확인필요"], actions: ["confirm", "connect", "unlink"] };
 const removed: Line = { ...recheck, connections: [{ ...x, removed: true }], connectionCheck: { reason: "product_removed", previousProduct: { productName: "감귤", optionName: "3kg" } }, actions: ["connect"] };
-const target: S["MappingLineTarget"] = { saleOptionId: "option-y", sku: "SKU-Y", supplierId: "supplier-1", scheduleTimes: ["16:00"], quantityMultiplier: 1 };
+const target: S["MappingLineTarget"] = { saleOptionId: "option-y", quantityMultiplier: 1 };
 const change: Preview = { action: "connect", revision: 7, asOf: "2026-12-26T01:00:00Z", confirmationRequired: true, impactToken: "token-1", from: [x], to: y, affectedOrderCount: 5, joiningOrderCount: 3, reroutedOrderCount: 1 };
 const unlink: Preview = { ...change, action: "unlink", to: null, joiningOrderCount: 0 };
 const first: Preview = { ...change, confirmationRequired: false, impactToken: null, from: [], affectedOrderCount: 0, reroutedOrderCount: 0 };
@@ -86,7 +86,20 @@ function changedCode(before: Impact, now: Impact): string | null {
   const a = token(before), b = token(now), connection = a.connection !== b.connection, orders = a.orders !== b.orders;
   return connection && orders ? contract.impact.changedCode.both : connection ? contract.impact.changedCode.connection : orders ? contract.impact.changedCode.orders : null;
 }
-type Failure = "authorization" | "line_404" | "replay" | "multiple_409" | "connection_409" | "state_409" | "sending_409" | "names_409" | "orders_409" | "revision_412";
+type Failure = "authorization" | "line_404" | "replay" | "multiple_409" | "connection_409" | "state_409" | "setup_409" | "incomplete_422" | "sending_409" | "names_409" | "orders_409" | "revision_412";
+type Setup = Partial<Record<"sku" | "supplierId", string | null>> & { scheduleTimes?: string[] | null; effectiveTime?: boolean };
+/** 옵션의 지금 값(null은 빔)에 보낸 값을 더함. 다른 칸이 있으면 그 칸들만 준다. scheduleTimes의 []는 공급처와 같게다. */
+function setup(current: Setup, sent: Omit<Setup, "effectiveTime">) {
+  const rule = contract.target, conflicts: string[] = [], saved: string[] = [];
+  for (const field of rule.setup as ("sku" | "supplierId" | "scheduleTimes")[]) {
+    if (sent[field] === undefined) continue;
+    const now = current[field], text = (value: unknown) => JSON.stringify(Array.isArray(value) ? [...value].sort() : value);
+    const empty = field === "scheduleTimes" && rule.scheduleEmptyWhen === "no_effective_time" ? !current.effectiveTime : now == null;
+    if (empty && rule.setupAccepted.includes("was_empty")) saved.push(field);
+    else if (!(rule.setupAccepted.includes("same_as_current") && text(now) === text(sent[field]))) conflicts.push(`/target/${field}`);
+  }
+  return conflicts.length ? { code: rule.setupRejected as string, conflicts } : { saved };
+}
 /** 여러 사유가 함께 걸렸을 때 먼저 주는 것. */
 const outcome = (name: Write, failures: Failure[]) => (contract.checkOrder[name] as Failure[]).find(step => failures.includes(step)) ?? "saved";
 /** 화면에 보인 이름으로 확인했을 때 저장되는 이름. 다르면 저장하지 않는다. */
@@ -171,12 +184,16 @@ describe("다른 상품에 연결과 해제 (완료 기준 ③)", () => {
   it("미발주 수는 옮기는 발주서의 발주대기와 발주보류만 세고 보낸 것과 파일을 받은 것은 두지 않는다", () => {
     const order = (id: string, batch: string, state: Order["state"] = "발주대기", redelivery = false): Order => ({ id, batch, state, redelivery });
     const five = [order("1", "open_including_elapsed"), order("2", "review_pending"), order("3", "failed_confirmed_not_received"), order("4", "unassigned"), order("5", "claim_held", "발주보류")];
-    const kept = [order("6", "sent"), order("7", "file_received"), order("8", "unassigned", "매칭필요"), order("11", "self_ship_opened")];
+    const kept = [order("6", "sent"), order("7", "file_received"), order("8", "unassigned", "매칭필요"), order("11", "self_ship_listed"), order("12", "failed_unknown_received"), order("13", "left_possibly_sent_batch"), order("14", "left_possibly_sent_batch", "발주보류"), order("15", "exchange_resend"), order("16", "supplier_unavailable_undecided")];
     expect((affected([...five, ...kept]) as Order[]).map(row => row.id)).toEqual(["1", "2", "3", "4", "5"]);
     expect((affected([order("9", "file_received", "발주대기", true)]) as Order[]).length, "아직 안 전했어요").toBe(1);
     for (const batch of ["pre_dispatch_check", "dispatching"]) expect(affected([...five, order("10", batch)]), batch).toBe("sending");
     const supplier = api["x-dispatch-supplier-change-contract"], own = contract.impact.affected;
-    expect(own.retained, "직접 출고할 차례가 된 자체 출고").toEqual([...supplier.retained, "self_ship_opened"]);
+    expect(own.retained).toEqual([...supplier.retained, "failed_unknown_received", "left_possibly_sent_batch", "exchange_resend", "supplier_unavailable_undecided", "self_ship_listed"]);
+    expect(supplier.exchangeResend).toBe("retain_original_unless_disconnected");
+    expect(own.moves, "거래처 상품 연결이 끊긴 교환 재발송").toContain("stopped_disconnected");
+    expect(own.orders).toBe("members_of_this_line");
+    expect(section).toContain("시각만 지났고 아직 열린 발주서면 세고, 재확인 중이면 409다");
     expect([own.moves, own.fileException, contract.impact.blocked.states, contract.impact.blocked.reason]).toEqual([supplier.moves, supplier.fileException, supplier.blockedStates, supplier.blockedReasonCode]);
     for (const name of contract.impact.blocked.operations) expect(conflictSchemas(name), name).toContain("DispatchInProgressProblem");
     expect(contract.impact.blocked.operations).toEqual(["previewMappingLineChange", "connectMappingLine", "unlinkMappingLine"]);
@@ -204,17 +221,37 @@ describe("다른 상품에 연결과 해제 (완료 기준 ③)", () => {
     expect(operation("connectMappingLine").description).toContain("다른 공급처로 정해 둔 주문도 새 상품의 공급처로 간다");
     expect(operation("unlinkMappingLine").description).toContain("다시 연결하면 연결한 상품의 공급처로 간다");
     expect(contract.storage.mustReconcile).toContain("connectMappingLine을 켜지 않는다");
-    expect(section).toContain("풀기 전에는 `connectMappingLine`을 켜지 않는다");
+    expect(section).toContain("표를 나누고 시험하기 전에는 `connectMappingLine`을 켜지 않는다");
   });
   it("연결은 이름과 확인값을 늘 보내고 applyFuture를 받지 않으며, 해제는 확인값이 있어야 한다", () => {
     const connect = { line: key, shownNames: ["감귤3kg"], target, impactToken: "token-1" };
     accept("MappingLineConnect", [["바꾸기", connect], ["첫 연결", { ...connect, impactToken: null }]]);
-    reject("MappingLineConnect", [["확인값을 생략함", without(connect, "impactToken")], ["이름을 보내지 않음", without(connect, "shownNames")], ["이번만 연결", { ...connect, target: { ...target, applyFuture: false } }], ["공급처가 빔", { ...connect, target: without(target, "supplierId") }]]);
+    reject("MappingLineConnect", [["확인값을 생략함", without(connect, "impactToken")], ["이름을 보내지 않음", without(connect, "shownNames")], ["이번만 연결", { ...connect, target: { ...target, applyFuture: false } }], ["배수가 없음", { ...connect, target: without(target, "quantityMultiplier") }], ["배수가 저장 범위를 넘음", { ...connect, target: { ...target, quantityMultiplier: 2147483648 } }], ["공급처가 빈 글", { ...connect, target: { ...target, supplierId: "" } }], ["시각이 아님", { ...connect, target: { ...target, scheduleTimes: ["24:00"] } }]]);
+    accept("MappingLineConnect", [["비어 있던 값을 함께 정함", { ...connect, target: { ...target, sku: "SKU-Y", supplierId: "supplier-1", scheduleTimes: ["16:00"] } }], ["공급처와 같게", { ...connect, target: { ...target, scheduleTimes: [] } }], ["배수의 끝", { ...connect, target: { ...target, quantityMultiplier: 2147483647 } }]]);
     accept("MappingLineUnlink", [["확인함", { line: key, impactToken: "token-1" }]]);
     reject("MappingLineUnlink", [["확인하지 않음", { line: key }], ["확인하지 않음", { line: key, impactToken: null }]]);
-    const old = api.paths["/listings/{listingId}/mapping"].put.requestBody.content["application/json"].schema, now = schemas.MappingLineTarget;
-    expect([...now.required, "applyFuture"]).toEqual(old.required);
-    for (const field of now.required) for (const rule of ["type", "minimum", "minItems", "maxItems", "minLength", "maxLength"]) expect(now.properties[field][rule], `${field}.${rule}`).toEqual(old.properties[field][rule]);
+    expect(schemas.MappingLineTarget.required).toEqual(contract.target.required);
+    expect(Object.keys(schemas.MappingLineTarget.properties).sort()).toEqual([...contract.target.required, ...contract.target.setup].sort());
+    for (const name of ["MappingLineTarget", "MappingLineConnection"]) expect(schemas[name].properties.quantityMultiplier.maximum, name).toBe(2147483647);
+    expect(schemas.MappingLineConfirm.properties.shownConnection.properties.quantityMultiplier.maximum).toBe(2147483647);
+  });
+  it("SKU, 공급처, 발주 시각은 비어 있던 값만 정하고, 있는 값과 다르면 다른 칸을 모두 준다 (R462)", () => {
+    const empty: Setup = { sku: null, supplierId: null, scheduleTimes: null, effectiveTime: false }, full: Setup = { sku: "S", supplierId: "A", scheduleTimes: ["10:00", "16:00"], effectiveTime: true };
+    expect(setup(empty, { sku: "S", supplierId: "A", scheduleTimes: [] })).toEqual({ saved: ["sku", "supplierId", "scheduleTimes"] });
+    expect(setup(full, {}), "보내지 않으면 그대로").toEqual({ saved: [] });
+    expect(setup(full, { sku: "S", supplierId: "A", scheduleTimes: ["16:00", "10:00"] }), "같은 값").toEqual({ saved: [] });
+    expect(setup(full, { sku: "S", supplierId: "B", scheduleTimes: [] })).toEqual({ code: "OPTION_SETUP_ALREADY_SET", conflicts: ["/target/supplierId", "/target/scheduleTimes"] });
+    const follows: Setup = { ...full, scheduleTimes: [] };
+    expect(setup(follows, { scheduleTimes: [] }), "이미 공급처와 같게").toEqual({ saved: [] });
+    expect(setup(follows, { scheduleTimes: ["16:00"] }), "공급처의 시각으로 나가는 옵션을 따로 정하지 않음").toEqual({ code: "OPTION_SETUP_ALREADY_SET", conflicts: ["/target/scheduleTimes"] });
+    expect(setup({ ...follows, effectiveTime: false }, { scheduleTimes: ["16:00"] }), "공급처에도 켜진 시각이 없음").toEqual({ saved: ["scheduleTimes"] });
+    const row = (path: string) => ({ path, code: "OPTION_SETUP_ALREADY_SET", message: "합성" }), conflict = problem("OPTION_SETUP_ALREADY_SET", "/target/supplierId");
+    accept("MappingLineSetupConflict", [["한 칸", conflict], ["세 칸", { ...conflict, errors: contract.target.setup.map((field: string) => row(`/target/${field}`)) }]]);
+    reject("MappingLineSetupConflict", [["어느 칸인지 없음", { ...conflict, errors: [] }], ["모르는 칸", { ...conflict, errors: [row("/target")] }], ["다른 사유", problem("STATE_NOT_ELIGIBLE", "/target/supplierId")]]);
+    for (const name of ["previewMappingLineChange", "connectMappingLine"] as const) expect(conflictSchemas(name), name).toContain("MappingLineSetupConflict");
+    for (const name of ["confirmMappingLine", "unlinkMappingLine"] as const) expect(conflictSchemas(name), name).not.toContain("MappingLineSetupConflict");
+    expect(contract.target.otherLines).toContain("세 수와 결과의 수와 확인값에 넣지 않는다");
+    expect(section).toContain("이미 발주서에 든 주문을 옮기는 일은 없다");
   });
   it("결과는 줄 전체이고 옮긴 수와 새로 들어간 수를 따로 주며 바꾼 뒤의 글은 둘을 더한다 (SCN-MAP-06)", () => {
     const line = { ...connected, connections: [y] }, result = { line, change: "changed", movedOrderCount: 5, joinedOrderCount: 2 };
@@ -248,11 +285,16 @@ describe("판, 같은 요청, 남의 줄 (완료 기준 ④)", () => {
     expect(outcome("confirmMappingLine", ["multiple_409", "connection_409", "state_409"]), "연결이 둘 이상").toBe("multiple_409");
     for (const name of writes) expect(outcome(name, ["connection_409", "state_409", "sending_409", "names_409", "orders_409", "revision_412"]), `${name} 연결이 먼저`).toBe("connection_409");
     expect(outcome("connectMappingLine", ["sending_409", "names_409", "orders_409", "revision_412"])).toBe("sending_409");
+    expect(outcome("connectMappingLine", ["setup_409", "incomplete_422", "sending_409"]), "있는 값과 다름").toBe("setup_409");
+    expect(outcome("connectMappingLine", ["state_409", "setup_409"])).toBe("state_409");
+    expect(outcome("connectMappingLine", ["incomplete_422", "orders_409"])).toBe("incomplete_422");
     expect(outcome("connectMappingLine", ["orders_409", "names_409"])).toBe("names_409");
     for (const name of ["connectMappingLine", "unlinkMappingLine"] as const) expect(outcome(name, ["orders_409", "revision_412"])).toBe("orders_409");
   });
   it("줄의 판은 이름과 연결이 바뀌면 오르고 주문이 들어온 것만으로는 오르지 않는다", () => {
-    expect(contract.revision).toEqual({ read: "MappingLine.revision", write: "X-Expected-Revision", monotonic: true, risesOn: ["member_added", "member_removed", "name", "state", "connection", "confirmed_name"], notOn: ["order_arrived"] });
+    expect(contract.revision).toEqual({ read: ["MappingLine.revision", "MappingLineChangePreview.revision"], write: "X-Expected-Revision", monotonic: true, step: "at_least_1", risesOn: ["member_added", "member_removed", "name", "state", "connection", "confirmed_name"], notOn: ["order_arrived_without_new_member"] });
+    expect(contract.confirmNames).toMatchObject({ revisionRestartsOn: "new_connection", nullWhen: ["no_connection", "connected_before_names_were_kept", "option_text_changed_into_new_line"] });
+    for (const [name, words] of [["MappingLine", ["2 이상 오를 수 있으므로", "새 저장 행이 생기면 오른다"]], ["MappingLineConfirmedNames", ["새로 시작하므로 앞의 값보다 작을 수 있다"]]] as const) for (const word of words) expect(schemas[name].properties.revision.description, name).toContain(word);
     for (const name of ["MappingLine", "MappingLineChangePreview"]) expect(schemas[name].properties.revision.$ref, name).toBe("#/components/schemas/Revision");
   });
   it("읽기 둘은 바꾸지 않고, 모두 대표만 쓰며 주문 ID나 받는 사람 정보를 주지 않는다", () => {
@@ -275,17 +317,18 @@ describe("여는 조건과 옛 쓰기 (완료 기준 ⑤)", () => {
       for (const text of ["T277-318", "T277-319", "비개방"]) expect(operation(name)["x-contract-availability"], name).toContain(text);
       expect(operation(name)["x-db-status"], name).toContain("수렴 필요");
     }
-    expect(contract.storage).toMatchObject({ documentOnly: { mapping_approvals: "T277-318", mapping_approval_names: "T277-318" }, missingTransitions: { "TRN-MAP-08": "T277-174", "TRN-ORD-48": "T277-174", "TRN-MAP-09": expect.stringContaining("정해야") }, lastConfirmedValues: "T277-272" });
+    expect(contract.storage).toMatchObject({ documentOnly: { mapping_approvals: "T277-318", mapping_approval_names: "T277-318" }, missingTransitions: { "TRN-MAP-08": "T277-174", "TRN-ORD-48": "T277-174", "TRN-MAP-09": "T277-174" }, lastConfirmedValues: "T277-272" });
     expect(contract.storage.beforeReady).toContain("404");
     expect(contract.enableOrder).toEqual(["contract", "storage", "server_read", "web", "server_writes"]);
     expect(section).toContain("저장이 준비되기 전에는 다섯을 모두 켜지 않는다(404)");
   });
-  it("저장의 답만 기다리고 기획의 답은 확정이다 (R462, R463)", () => {
-    expect(contract.pendingStorage.question).toBe("R462");
-    expect(contract.pendingPlanning).toBeUndefined();
-    for (const word of ["R463의 답", "추천안"]) { expect(section).not.toContain(word); for (const name of all) expect(JSON.stringify(operation(name)), name).not.toContain(word); }
-    expect(section).toContain("저장 질문 R462의 답을 기다린다");
-    for (const word of ["기획 PR 345", "R463"]) expect(contract.planning).toContain(word);
+  it("R466을 기다리는 둘만 확정이 아니라고 적고, 답을 받은 것은 확정으로 적는다 (R462, R463, R464)", () => {
+    expect(contract.pendingStorage).toBeUndefined();
+    expect(contract.pendingPlanning).toEqual({ question: "R466", provisional: { exchangeResendWithOwnSupplier: expect.stringContaining("그대로 둔다"), multiplierOnlyChange: "STATE_NOT_ELIGIBLE" }, open: expect.any(String) });
+    for (const word of ["R462의 답을", "R463의 답을", "추천안"]) { expect(section).not.toContain(word); for (const name of all) expect(JSON.stringify(operation(name)), name).not.toContain(word); }
+    expect(section).toContain("공급처를 따로 정한 교환 재발송도 그대로 둔다(R466의 답을 기다린다)");
+    for (const name of ["previewMappingLineChange", "connectMappingLine"] as const) expect(operation(name).description, name).toMatch(/배수만[^.]*R466의 답을 기다린다/);
+    for (const word of ["기획 PR 345", "R462", "R463", "R464"]) expect(contract.planning).toContain(word);
   });
   it("옛 쓰기 셋은 요청을 그대로 두고 갈 곳을 적는다", () => {
     for (const [path, method, name] of replacedOperations) {
@@ -310,7 +353,7 @@ describe("기획과 문서", () => {
       const row = operation(name), body = row.requestBody?.content["application/json"].schema.$ref.split("/").at(-1) ?? "없음", result = row.responses["200"].content["application/json"].schema.$ref.split("/").at(-1);
       expect(guide.split("\n"), name).toContain(`| ${name} | ${row.requestBody ? "POST" : "GET"} ${mappingLinePaths[name]} | owner | ${body} | 200:${result} |`);
     }
-    for (const code of ["STATE_NOT_ELIGIBLE", "MAPPED_PRODUCT_REMOVED", "MULTIPLE_CONNECTIONS", "DISPATCH_IN_PROGRESS", "LINE_NAMES_CHANGED", "LINE_CONNECTION_CHANGED", "LINE_ORDERS_CHANGED"]) expect(section.split("\n").some(line => line.startsWith(`| \`${code}\` |`) && line.includes(messages[code] ?? "")), code).toBe(true);
+    for (const code of ["STATE_NOT_ELIGIBLE", "MAPPED_PRODUCT_REMOVED", "MULTIPLE_CONNECTIONS", "OPTION_SETUP_ALREADY_SET", "DISPATCH_IN_PROGRESS", "LINE_NAMES_CHANGED", "LINE_CONNECTION_CHANGED", "LINE_ORDERS_CHANGED"]) expect(section.split("\n").some(line => line.startsWith(`| \`${code}\` |`) && line.includes(messages[code] ?? "")), code).toBe(true);
     expect(guide.split("\n").some(line => line.startsWith("| 연결이 맞아요 | **`confirmMappingLine`**"))).toBe(true);
   });
 });
