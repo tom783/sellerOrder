@@ -112,7 +112,7 @@ test("파는 판매처가 없다고 확인된 상품은 정보 없음과 나누�
   // 열 이름이 없는 휴대폰과 좁은 칸
   for (const viewport of [phone, { width: 1024, height: 800 }]) {
     await page.setViewportSize(viewport); await expect(sales(page)).toHaveAttribute("data-shape", "list");
-    await expect(sales(page).locator("li").nth(0)).toHaveText("횡성 한우 국거리 300g파는 판매처 없음 · 옵션 2 · 취소·반품 33,222,000원"); await expect(sales(page).locator("li").nth(1)).toHaveText("제주 은갈치 손질 4토막정보 없음 · 옵션 2 · 취소·반품 03,162,000원");
+    await expect(sales(page).locator("li").nth(0)).toHaveText("횡성 한우 국거리 300g파는 판매처 없음 · 옵션 2 · 취소·반품 33,222,000원"); await expect(sales(page).locator("li").nth(1)).toHaveText("제주 은갈치 손질 4토막파는 판매처 정보 없음 · 옵션 2 · 취소·반품 03,162,000원");
   }
 });
 

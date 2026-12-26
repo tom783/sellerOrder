@@ -6,7 +6,8 @@ type Row<K extends keyof Database> = Selectable<Database[K]>;
 export type Claim = Pick<Row<"claims">, "id" | "order_item_id" | "kind" | "cancel_state" | "deadline_at" | "deadline_date_only">;
 export type Run = Pick<Row<"fulfillment_runs">, "kind" | "state">;
 export type DeadlineKind = S["HomeTaskDeadline"]["kind"];
-export type BadgeKind = S["HomeTaskBadgeKind"];
+/** 발송 확인(ship_check)은 저장이 받을 때(T277-242)까지 스냅샷에 넣지 않는다. */
+export type BadgeKind = Exclude<S["HomeTaskBadgeKind"], "ship_check">;
 
 /** 스냅샷에 고정하는 할 일의 값(DB.md §30.3). null은 없음이 아니라 확인하지 못함이다. */
 export interface TaskValues {
@@ -16,9 +17,9 @@ export interface TaskValues {
 export const unknownValues = (): TaskValues => ({ badgeKind: null, deadlineKind: null, dueDateOnly: null, orderedAt: null, claimType: null, claimShipped: null });
 
 /** SCR-01 "줄의 배지"의 순서(API.md §21). 급함과 기한이 같을 때 앞선 것을 고른다. */
-export const badgeOrder: readonly BadgeKind[] = ["out_of_stock", "cancel_block", "cancel_check", "return_check", "exchange_check", "connection_required", "connection_check",
+export const badgeOrder: readonly S["HomeTaskBadgeKind"][] = ["out_of_stock", "cancel_block", "cancel_check", "return_check", "exchange_check", "connection_required", "connection_check",
   "missing_supplier", "missing_order_time", "missing_item_name", "missing_sku", "supply_connection_removed", "supply_product_changed", "low_stock", "stock_discrepancy", "stock_check",
-  "tracking_check", "tracking_input", "tracking_apply_check", "order_sheet_blank", "supplier_no_response"];
+  "tracking_check", "tracking_input", "tracking_apply_check", "ship_check", "order_sheet_blank", "supplier_no_response"];
 
 const local = (at: Date) => new Date(at.getTime() + 9 * 60 * 60_000).toISOString();
 /** 날짜만 아는 기한은 한국 시간 그날의 끝(23:59:59.999)으로 저장한다(DB.md §27.8). */

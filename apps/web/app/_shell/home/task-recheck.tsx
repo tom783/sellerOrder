@@ -12,9 +12,9 @@ export function TaskUnchecked({ error, dispatchKnown, onRetry }: { error?: ReadF
 }
 /** 로그인이나 권한이 없으면 다시 확인해도 소용없으므로 그 까닭을 그대로 말한다. */
 const fixedReason = (error?: ReadFailure) => error && !error.retryable && !error.restartList ? error.message : null;
-/** 할 일을 다 확인하지 못했다는 말과 "다시 확인하기". */
-export function TaskRecheck({ time, onRetry }: { time: string; onRetry: () => void }) {
+/** 할 일을 다 확인하지 못했다는 말과 "다시 확인하기". time은 이번에 확인한 줄을 함께 보일 때만 적는다. */
+export function TaskRecheck({ time, onRetry }: { time?: string; onRetry: () => void }) {
   return <div className="task-list-recheck"><div role="status"><h2>할 일을 다 확인하지 못했어요</h2></div>
     <DispatchRecheck onRetry={onRetry} />
-    <p>{time}</p></div>;
+    {time && <p>{time}</p>}</div>;
 }

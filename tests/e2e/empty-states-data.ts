@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import type { components } from "../../apps/web/app/_shell/api.generated.ts";
 import { automatic, counts, row as batch } from "./dispatch-fixture.ts";
 import { dashboard, homeSummary, products, problem } from "./fixtures.ts";
-import { id, listApi, now, type ListScene } from "./task-list-data.ts";
+import { counted, id, listApi, now, type ListScene } from "./task-list-data.ts";
 
 type S = components["schemas"];
 type Batch = S["HomeDispatchPage"]["items"][number];
@@ -31,9 +31,9 @@ export async function quietApi(page: Page, patch: Partial<QuietScene> = {}) {
     if (scene.summary === "offline") return route.abort("internetdisconnected");
     if (scene.summary === "fail") return route.fulfill({ status: 503, json: problem("TEMPORARILY_UNAVAILABLE", 503, true) });
     if (scene.items.length || scene.partial || scene.unrelated.some(Boolean)) return route.fallback();
-    const none = known(0);
+    const none = counted(scene.stale)(0);
     return route.fulfill({ json: { ...homeSummary, snapshot: scene.snapshot, asOf: now, taskCheckState: "complete", taskCoverage: "complete", dispatchCoverage: scene.count.state === "known" ? "complete" : "partial", urgent: none, remainingTodos: none, unrelatedUrgent: none, unrelatedRemaining: none,
-      remainingByCategory: { preparation: none, tracking: none, connection: none, claim: none }, automaticProductCount: known(scene.automatic), todoBreakdown: undefined, remainingTodoBreakdown: undefined, pendingDispatch: scene.count, connectionSummary: { ...homeSummary.connectionSummary, asOf: now } } });
+      remainingByCategory: { preparation: none, tracking: none, connection: none, claim: none }, automaticProductCount: counted(scene.stale)(scene.automatic), todoBreakdown: undefined, remainingTodoBreakdown: undefined, pendingDispatch: scene.count, connectionSummary: { ...homeSummary.connectionSummary, asOf: now } } });
   });
   await page.route("**/v1/home/dispatches?*", route => scene.dispatch === "fail" || scene.dispatch === "part" && route.request().url().includes("cursor=") ? route.fulfill({ status: 503, json: problem("TEMPORARILY_UNAVAILABLE", 503, true) })
     : scene.items.length || scene.partial ? route.fallback()
@@ -42,7 +42,7 @@ export async function quietApi(page: Page, patch: Partial<QuietScene> = {}) {
   await page.route("**/v1/home/tasks?*", route => {
     const params = new URL(route.request().url()).searchParams, filter = params.get("filter");
     if (params.get("view") === "rows" || params.get("scope") !== "all" || !filter || scene.items.length && !scene.partial) return route.fallback();
-    return route.fulfill({ json: { items: [], nextCursor: null, hasMore: false, asOf: now, snapshot: params.get("homeSnapshot")!, filter: filter as "urgent" | "remaining_todos", scope: "all", category: null, coverage: scene.partial ? "partial" : "complete", total: scene.partial ? { value: null, state: "uncollected", asOf: null, stale: true } : known(0) } satisfies S["HomeTaskPage"] });
+    return route.fulfill({ json: { items: [], nextCursor: null, hasMore: false, asOf: now, snapshot: params.get("homeSnapshot")!, filter: filter as "urgent" | "remaining_todos", scope: "all", category: null, coverage: scene.partial ? "partial" : "complete", total: scene.partial ? { value: null, state: "uncollected", asOf: null, stale: true } : counted(scene.stale)(0) } satisfies S["HomeTaskPage"] });
   });
   // 보낼 발주 칸의 목록. 0건인 날에는 담을 상품이 없다.
   await page.route("**/v1/products?*", route => {

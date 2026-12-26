@@ -671,7 +671,7 @@ export interface paths {
         put?: never;
         /**
          * 받은 파일 속 취소·이미 발송된 주문의 전달 여부 답변
-         * @description 받은 파일에 취소된 주문이나 판매처에서 이미 발송된 주문이 있을 때 파일을 이미 전했는지에 대한 답이다. 둘 다 있어도 물음과 답은 한 번이고 답은 그 파일 전체에 적용한다(TRN-ORD-61, T277-241). 이미 발송된 주문은 already_delivered면 PO-17·ORD-08 뒤 ORD-53으로, not_delivered면 현재 판을 대체하며 취소된 주문과 같이 빼고 ORD-51로 끝낸다. 같은 transaction으로 확정하며 답하는 사이에 더 발송된 주문도 잠근 뒤 다시 읽어 같은 답을 쓴다. 취소가 열린 주문은 이미 발송됐어도 취소 쪽을 따른다. 아래의 취소 물음 규칙은 이미 발송된 주문의 물음에도 같다. 전달실패·전달 이력 없음·현재 파일 판·그 판 안의 취소 감지됨·해당 주문 발주대기인 경우에만 묻는다. 과거 전달 후 ORD-18로 발주대기에 돌아간 주문은 예전 파일 판에 있어도 다시 묻지 않는다. 공급처→상품주문 UUID 순→발주서 순으로 잠그고 현재 판과 revision을 재확인한다. already_delivered는 PO-17 뒤 파일의 모든 주문 ORD-08, 취소 주문 ORD-12·CAN-23을 한 transaction으로 확정한다. not_delivered는 현재 판 대체, 취소 주문 ORD-05·CAN-02 또는 이미 취소 완료면 ORD-05·CAN-01·ORD-07, 줄 종료·배정 해제 후 PO-33을 확정한다. 남은 주문 0건이면 PO-34로 취소하고 빈 파일은 만들지 않는다. 새 주문은 편입하지 않는다. 새 판을 받기 전에는 전달함이 불가하다. 같은 키·같은 입력은 현재 권한 확인 뒤 revision 검사보다 먼저 결과 재생, 같은 키·다른 입력은 409 IDEMPOTENCY_KEY_REUSED다. 다른 키로 동시에 진 요청은 DB 40001을 412 VERSION_CONFLICT로 바꾸며 업무 기록은 한 번이다. 대체 판은 409 INVALID_TRANSITION, 보관 기한 경과 판은 410 FILE_EXPIRED다.
+         * @description 받은 파일에 취소된 주문이나 판매처에서 이미 발송된 주문이 있을 때 파일을 이미 전했는지에 대한 답이다. 멈춰야 할 재발송(TRN-RET-26)과 이미 보냈는지 확인할 주문(TRN-ORD-70, T277-276)도 같은 물음과 같은 답이다. 이미 보냈는지 확인할 주문은 already_delivered면 발주한 것으로 보고 발송 확인을 묻지 않으며, not_delivered면 새 파일에서 빼고 발주대기에 둔 채 "발송 확인"으로 묻는다. 둘 다 있어도 물음과 답은 한 번이고 답은 그 파일 전체에 적용한다(TRN-ORD-61, T277-241). 이미 발송된 주문은 already_delivered면 PO-17·ORD-08 뒤 ORD-53으로, not_delivered면 현재 판을 대체하며 취소된 주문과 같이 빼고 ORD-51로 끝낸다. 같은 transaction으로 확정하며 답하는 사이에 더 발송된 주문도 잠근 뒤 다시 읽어 같은 답을 쓴다. 취소가 열린 주문은 이미 발송됐어도 취소 쪽을 따른다. 아래의 취소 물음 규칙은 이미 발송된 주문의 물음에도 같다. 전달실패·전달 이력 없음·현재 파일 판·그 판 안의 취소 감지됨·해당 주문 발주대기인 경우에만 묻는다. 과거 전달 후 ORD-18로 발주대기에 돌아간 주문은 예전 파일 판에 있어도 다시 묻지 않는다. 공급처→상품주문 UUID 순→발주서 순으로 잠그고 현재 판과 revision을 재확인한다. already_delivered는 PO-17 뒤 파일의 모든 주문 ORD-08, 취소 주문 ORD-12·CAN-23을 한 transaction으로 확정한다. not_delivered는 현재 판 대체, 취소 주문 ORD-05·CAN-02 또는 이미 취소 완료면 ORD-05·CAN-01·ORD-07, 줄 종료·배정 해제 후 PO-33을 확정한다. 남은 주문 0건이면 PO-34로 취소하고 빈 파일은 만들지 않는다. 새 주문은 편입하지 않는다. 새 판을 받기 전에는 전달함이 불가하다. 같은 키·같은 입력은 현재 권한 확인 뒤 revision 검사보다 먼저 결과 재생, 같은 키·다른 입력은 409 IDEMPOTENCY_KEY_REUSED다. 다른 키로 동시에 진 요청은 DB 40001을 412 VERSION_CONFLICT로 바꾸며 업무 기록은 한 번이다. 대체 판은 409 INVALID_TRANSITION, 보관 기한 경과 판은 410 FILE_EXPIRED다.
          */
         post: operations["resolveBatchHandoffCancellation"];
         delete?: never;
@@ -1396,7 +1396,7 @@ export interface components {
             quantity: number;
             /** @description 공급 B 전용. DB can_confirm_not_shipped의 읽기 시점 값이며 명령에서 다시 검사한다. */
             canConfirmNotShipped: boolean;
-            /** @description true면 공급처가 송장을 넣기 전에 판매자가 판매처에 송장을 넣어 끝난 줄이다(TRN-ORD-53·54·56, T277-241). 화면은 "판매자가 판매처에 송장을 넣었어요. 직접 보낸 주문이 아니면 보내지 마세요"를 보인다. 판매처의 송장번호와 발송 시각, 판매자가 누른 표시는 공급처에 주지 않는다. 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이다. null은 쓰지 않는다. */
+            /** @description true면 공급처가 송장을 넣기 전에 판매자가 판매처에 송장을 넣어 끝난 줄이다(TRN-ORD-53·54·56, T277-241). 끝날 때 살아 있는 거래 연결로 올린 발주의 줄에만 준다(BR-024, T277-289). 파일로 전했거나 끊긴 옛 연결로 올린 발주는 지금 연결된 공급처라도 받은 발주에 없으므로 보일 줄이 없다. 파일로 전한 발주를 나중에 연결로 다시 올릴 때 이미 끝난 줄은 올리지 않으므로 그 줄도 받은 발주에 없다. 화면은 "판매자가 판매처에 송장을 넣었어요. 직접 보낸 주문이 아니면 보내지 마세요"를 보인다. 판매처의 송장번호와 발송 시각, 판매자가 누른 표시는 공급처에 주지 않는다. 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이다. null은 쓰지 않는다. */
             sellerShippedOnMarketplace?: boolean;
             recipient: components["schemas"]["TradeOrderRecipient"];
             /** @description 해당 발주 줄 이행의 판. 유효하지 않거나 다른 공급처로 넘어간 줄은 null이며 숫자가 회신 가능함을 보장하지 않는다. */
@@ -1763,7 +1763,7 @@ export interface components {
         CancelState: "감지됨" | "판매자전달대기" | "출고확인중" | "판매자확인필요" | "판매처처리가능" | "출고됨" | "취소완료" | "취소거부됨" | "고객철회됨" | "출고후취소확인";
         /** @enum {string} */
         ReturnState: "접수감지" | "판매자회수안내대기" | "회수진행" | "검수대기" | "판매처처리대기" | "재발송대기" | "처리완료" | "거부완료" | "고객철회됨";
-        /** @description source=marketplace면 판매처에 이미 들어가 있는 값이라 겹치거나 형식이 달라도 멈추지 않는다(BR-010). 우리가 올린 송장으로 끝난 주문도 판매처에 다른 송장이 들어 있으면 판매처의 것이 지금 송장이고 우리 것은 이력이다(TRN-ORD-24·27). 검사 결과는 늘 미검증이고 오류는 없으며, receivedAt은 우리가 읽은 시각, confirmedAt은 판매처에서 발송을 확인한 시각이다. 택배사와 송장번호를 둘 다 읽었을 때만 만들고 하나라도 모르면 만들지 않는다. 그 밖의 송장은 공백/하이픈 정규화 뒤 같은 송장번호가 다른 상품주문에 있으면 차단. 택배사가 달라도 중복 검사를 건너뛰지 않는다(DEC-016). */
+        /** @description source=marketplace면 판매처에 이미 들어가 있는 값이라 겹치거나 형식이 달라도 멈추지 않는다(BR-010). 우리가 올린 송장으로 끝난 주문도 판매처에 다른 송장이 들어 있으면 판매처의 것이 지금 송장이고 우리 것은 이력이다(TRN-ORD-24·27). 검사 결과는 늘 미검증이고 오류는 없으며, receivedAt은 우리가 읽은 시각, confirmedAt은 판매처에서 발송을 확인한 시각이다. 판매자가 "이미 보냈어요"라고 답해 끝난 주문은 발송을 확인한 것이 아니므로 confirmedAt이 null이다(T277-276). 택배사와 송장번호를 둘 다 읽었을 때만 만들고 하나라도 모르면 만들지 않는다. 그 밖의 송장은 공백/하이픈 정규화 뒤 같은 송장번호가 다른 상품주문에 있으면 차단. 택배사가 달라도 중복 검사를 건너뛰지 않는다(DEC-016). */
         Tracking: {
             carrierCode: string;
             trackingNumber: string;
@@ -1875,7 +1875,7 @@ export interface components {
              * @enum {string}
              */
             deliveryPresentation?: "file_delivery_required" | "delivery_failed";
-            /** @description 직접 전달 상태의 계산 결과. 받은 파일에 취소된 주문이나 판매처에서 이미 발송된 주문이 있으면 파일을 이미 전했는지 한 번만 묻는다(TRN-CAN-31, TRN-ORD-61). 이미 발송된 주문의 물음도 취소 물음과 같은 때에만 계산한다. 취소 물음은 전달실패·전달 이력 없음·현재 판에 든 주문의 취소 감지됨·발주대기에서만 계산한다. 과거 전달 뒤 ORD-18로 발주대기에 돌아간 주문은 물음 대상이 아니다. */
+            /** @description 직접 전달 상태의 계산 결과. 받은 파일에 취소된 주문, 판매처에서 이미 발송된 주문, 멈춰야 할 재발송, 이미 보냈는지 확인할 주문이 있으면 파일을 이미 전했는지 한 번만 묻는다(TRN-CAN-31, TRN-ORD-61, TRN-RET-26, TRN-ORD-70). 이미 발송된 주문의 물음도 취소 물음과 같은 때에만 계산한다. 취소 물음은 전달실패·전달 이력 없음·현재 판에 든 주문의 취소 감지됨·발주대기에서만 계산한다. 과거 전달 뒤 ORD-18로 발주대기에 돌아간 주문은 물음 대상이 아니다. */
             manualHandoff?: {
                 /**
                  * @description 미가입 공급처 및 연결이 끊긴 차수의 직접 전달 대기이며 실제 게시 실패와 구별하는 보낼 발주의 한 종류다.
@@ -1896,10 +1896,29 @@ export interface components {
                 cancelledOrderCount: number;
                 /** @description 받은 현재 파일 안에서 판매처가 이미 발송한 주문 수(TRN-ORD-61, T277-241). 아직 발주하기 전이므로 반품이나 교환만 들어온 주문도 센다. 취소가 열린 주문은 이미 발송됐어도 cancelledOrderCount에만 센다. 두 수에 함께 드는 주문은 없다. 0은 확인된 0건이다. 필드가 없으면 옛 서버이거나 아직 세지 않는 것이다. 1 이상이면 requiresDecision=true다. */
                 marketplaceShippedOrderCount?: number;
-                /** @description 취소된 주문이나 이미 발송된 주문이 하나라도 있으면 true다. 둘 다 있어도 물음은 하나이고 답도 resolveBatchHandoffCancellation 한 번이다. */
+                /** @description 받은 현재 파일 안에서 멈춰야 할 교환 재발송 건수(TRN-RET-26, T277-276). 우리가 만든 재발송의 교환이 거부, 반품 전환, 철회로 끝난 것이다. 0은 확인된 0건이고 필드가 없으면 옛 서버이거나 아직 세지 않는 것이다. 1 이상이면 requiresDecision=true다. */
+                heldReplacementOrderCount?: number;
+                /** @description 받은 현재 파일 안에서 이미 보냈는지 확인할 주문 수(TRN-ORD-70, T277-276). 판매처에 송장만 있거나, 판매처가 만든 교환 재발송에 반품·교환이 있는 주문이다. 같은 송장과 같은 반품·교환에 이미 답한 주문은 세지 않는다. 취소가 열렸거나 이미 발송된 주문은 그쪽에만 센다. 0은 확인된 0건이고 필드가 없으면 옛 서버이거나 아직 세지 않는 것이다. 1 이상이면 requiresDecision=true이고 그 주문의 "발송 확인"은 아직 없다. */
+                shipCheckOrderCount?: number;
+                /** @description "아직 안 전했어요"로 뺀 주문의 종류별 수(TRN-PO-33, T277-276). 1 이상인 수가 하나면 그 종류의 말을, 둘 이상이면 합계의 말을 보인다. 새 파일을 받기 전까지만 준다. 남는 주문이 없어 발주서를 취소했으면(TRN-PO-34) 주지 않는다. 필드가 없으면 옛 서버이거나 뺀 주문이 없는 것이고, 화면은 물음의 수를 뺀 수로 바꿔 적지 않는다. */
+                removedByAnswer?: {
+                    canceled: number;
+                    marketplaceShipped: number;
+                    heldReplacement: number;
+                    shipCheck: number;
+                } | {
+                    canceled?: unknown;
+                } | {
+                    marketplaceShipped?: unknown;
+                } | {
+                    heldReplacement?: unknown;
+                } | {
+                    shipCheck?: unknown;
+                };
+                /** @description 취소된 주문, 이미 발송된 주문, 멈춰야 할 재발송, 이미 보냈는지 확인할 주문이 하나라도 있으면 true다. 여럿이 함께 있어도 물음은 하나이고 답도 resolveBatchHandoffCancellation 한 번이다. */
                 requiresDecision: boolean;
                 canMarkDelivered: boolean;
-            } & (unknown & unknown & unknown);
+            } & (unknown & unknown & unknown & unknown & unknown);
             /** @description 사용 가능하고 현재 batch revision에 맞는 미리보기만 ID 반환, 없거나 stale이면null. 참조 생성은 batch 판 증가 없음. */
             previewFileId: string | null;
             deliveryEvidence: ("channel_receipt" | "external_requery" | "kakao_callback" | "seller_mark") | null;
@@ -1969,8 +1988,8 @@ export interface components {
             optionName: string;
             quantity: number;
             included: boolean;
-            /** @description 공개 제외 사유의 닫힌 enum. DB reason 원문·화면 문구와 구별한다. 양식 필수 누락은 TEMPLATE_REQUIRED_EMPTY와 templateMissingColumns로 투영하며 표시 문장은 목록의 header/binding에서 조립한다. 새 값/알 수 없는 사유를 안전하게 처리하는 소비자 전환 검증 전 새 값 실제 발행 금지. */
-            exclusionReason: ("CLAIM_OPEN" | "ORDER_CANCELED" | "MAPPING_INCOMPLETE" | "PREFLIGHT_FAILED" | "EXCHANGE_DUPLICATE_SUSPECTED" | "TEMPLATE_REQUIRED_EMPTY") | null;
+            /** @description 공개 제외 사유의 닫힌 enum. DB reason 원문·화면 문구와 구별한다. 양식 필수 누락은 TEMPLATE_REQUIRED_EMPTY와 templateMissingColumns로 투영하며 표시 문장은 목록의 header/binding에서 조립한다. SHIP_CHECK_REQUIRED는 이미 보냈는지 확인해야 하는 주문, RECIPIENT_UNAVAILABLE은 받는 사람 정보를 가져오지 못했거나 가져오는 중인 주문이다(T277-276). 홈의 빠진 까닭 ship_check, recipient_unavailable과 같은 사실이다. 새 값/알 수 없는 사유를 안전하게 처리하는 소비자 전환 검증 전 새 값 실제 발행 금지. */
+            exclusionReason: ("CLAIM_OPEN" | "ORDER_CANCELED" | "MAPPING_INCOMPLETE" | "PREFLIGHT_FAILED" | "EXCHANGE_DUPLICATE_SUSPECTED" | "TEMPLATE_REQUIRED_EMPTY" | "SHIP_CHECK_REQUIRED" | "RECIPIENT_UNAVAILABLE") | null;
             /** @description purchase_orders의 독립 쓰기 root 판. 상태 version·집계/MAX·강한 GET ETag와 다르다. */
             revision: components["schemas"]["Revision"];
             /** @description TEMPLATE_REQUIRED_EMPTY에서 필수·최소1개인 빠진 칸 목록. 포함 행/다른 제외 사유는 없거나[]다. 기존 enum을 자유 문자열로 바꾸지 않는다. 화면은 header/binding으로 문구를 조립하며 원문 수취인 값은 없다. */
@@ -2188,7 +2207,12 @@ export interface components {
             recordedAt: string | null;
             /** @description 이 출고 뒤에 수량을 다시 센 기록이 있는지(T277-251, R360). kind=dispatch인 줄에만 준다. true면 화면이 "나가지 않았어요" 위에 다시 센 수량에 이미 들어 있을 수 있다고 알린다. 판매자와 거래처가 각자 자기 원장에서 같은 뜻으로 읽는다. 필드가 없으면 옛 서버이거나 출고 줄이 아니고 null은 모르는 것이다. */
             recountedAfterDispatch?: boolean | null;
-        } & (unknown & unknown & unknown);
+            /**
+             * @description 되돌린 까닭(TRN-ORD-60·62, T277-276). kind=reversal인 줄에만 준다. supplier_did_not_ship이면 화면은 "보내지 않은 주문이라 되돌림"으로 적는다. 연결된 공급처가 자기 재고 이력에서 보며, 원인은 그 공급처가 받은 발주 줄(trade_inbound_line)이다. 필드가 없으면 그 밖의 되돌림이거나 옛 서버다. 판매자 이름, 금액, 누른 사람은 이 이력에 없다.
+             * @enum {string}
+             */
+            reversalReason?: "supplier_did_not_ship";
+        } & (unknown & unknown & unknown & unknown);
         InventoryValidationProblem: {
             /** Format: uri */
             type: string;
