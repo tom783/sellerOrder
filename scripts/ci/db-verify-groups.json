@@ -235,6 +235,10 @@
     ],
     [
       "node",
+      "scripts/verify-ready-count.ts"
+    ],
+    [
+      "node",
       "scripts/verify-return-exchange.ts"
     ]
   ],
