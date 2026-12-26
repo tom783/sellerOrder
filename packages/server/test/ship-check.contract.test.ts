@@ -105,9 +105,11 @@ function receive({ given, answeredAs = "none", ...seen }: Pressed) {
 function decide(asked: Seen, reread: Now | null, given: Given, before: Seen = asked) {
   const now = reread ?? {}, past = now.answered ?? { trackings: [], claims: [] };
   const known: Answered = { trackings: [...past.trackings, ...(asked.tracking ? [asked.tracking] : [])], claims: [...past.claims, ...(asked.claims ?? [])] };
-  const lost = (from: Seen, to: Seen) => !!from.tracking && !to.tracking || (from.claims ?? []).some(old => !(to.claims ?? []).some(item => sameClaim(old, item)));
+  // 예전에 답한 다른 송장으로 바뀐 것도 물을 때 보인 송장은 사라진 것이다.
+  const has = (seen: Seen, tracking: Tracking) => !!seen.tracking && sameTracking(seen.tracking, tracking);
+  const lost = (from: Seen, to: Seen) => !!from.tracking && !has(to, from.tracking) || (from.claims ?? []).some(old => !(to.claims ?? []).some(item => sameClaim(old, item)));
   // 다시 물을 때 이미 사라져 있던 것은 세지 않고, 그것이 다시 나타났으면 물을 때와 다르다.
-  const back = !before.tracking && !!asked.tracking && !!now.tracking || (asked.claims ?? []).some(old => !(before.claims ?? []).some(item => sameClaim(old, item)) && (now.claims ?? []).some(item => sameClaim(old, item)));
+  const back = !!asked.tracking && !has(before, asked.tracking) && has(now, asked.tracking) || (asked.claims ?? []).some(old => !(before.claims ?? []).some(item => sameClaim(old, item)) && (now.claims ?? []).some(item => sameClaim(old, item)));
   const gone = lost(before, now) || back;
   return firstRow(decides, { ordered: false, sending: false, inReceivedFile: false, selfShip: false, ...now, answer: given, read: reread ? "ok" : "failed", judgement: judge({ ...now, unsavedShipped: false }).result, evidence: unanswered({ ...now, answered: known }) ? "new" : gone ? "gone" : "same" }).result;
 }
@@ -401,14 +403,14 @@ describe("③ 두 답", () => {
     for (const text of ["`already_shipped`를 접수한 때부터 그 주문은 발주서에 넣지 않고", "정기 수집이 까닭이 사라진 것을 보아도 할 일을 닫지 않는다", "저장하지 못했으면"]) expect(section).toContain(text);
   });
   const nothing: Answered = { trackings: [], claims: [] }, one = mark("1"), c1 = claim("c1"), remade = { replacement: "marketplace" } as const;
-  // [경우, 물을 때, 지금 값, 보일 까닭, 보일 송장, 지금은 없는지, 이때 "아직 안 보냈어요"의 결과]
-  const againCases: [string, Seen, Seen, Shown["reason"], Tracking | null, boolean, string][] = [
-    ["송장만 있다가 사라짐", { tracking: one }, {}, "shipped_answer_unsaved", one, true, "closed"], ["재발송, 반품·교환만 사라지고 송장이 남음", { ...remade, tracking: one, claims: [c1] }, { ...remade, tracking: one }, "shipped_answer_unsaved", one, false, "answered_not_shipped"],
-    ["재발송, 송장만 사라지고 반품·교환이 남음", { ...remade, tracking: one, claims: [c1] }, { ...remade, claims: [c1] }, "exchange_replacement_claim", one, true, "answered_not_shipped"], ["재발송, 처음부터 송장이 없고 반품·교환이 사라짐", { ...remade, claims: [c1] }, { ...remade }, "shipped_answer_unsaved", null, false, "closed"],
-    ["재발송, 둘 다 사라짐", { ...remade, tracking: one, claims: [c1] }, { ...remade }, "shipped_answer_unsaved", one, true, "closed"],
-    ["송장이 그대로", { tracking: one }, { tracking: one }, "tracking_only", one, false, "answered_not_shipped"], ["택배사를 새로 앎", { tracking: mark("1", null) }, { tracking: one }, "tracking_only", one, false, "answered_not_shipped"], ["재발송, 둘 다 그대로", { ...remade, tracking: one, claims: [c1] }, { ...remade, tracking: one, claims: [c1] }, "exchange_replacement_claim", one, false, "answered_not_shipped"],
-    ["재발송, 교환이 끝나고 송장은 없었음", { ...remade, claims: [c1] }, { ...remade, claims: [{ ...c1, ended: "completed" }] }, "exchange_replacement_claim", null, false, "answered_not_shipped"], ["재발송, 교환 둘 가운데 하나만 사라짐", { ...remade, claims: [c1, claim("c2")] }, { ...remade, claims: [claim("c2")] }, "exchange_replacement_claim", null, false, "answered_not_shipped"],
-    ["다른 송장이 보임", { tracking: one }, { tracking: mark("2") }, "tracking_only", mark("2"), false, "answered_not_shipped"], ["재발송, 송장이 사라지고 새 교환이 보임", { ...remade, tracking: one }, { ...remade, claims: [c1] }, "exchange_replacement_claim", null, false, "answered_not_shipped"], ["재발송, 교환이 사라지고 다른 송장이 보임", { ...remade, claims: [c1] }, { ...remade, tracking: mark("2") }, "tracking_only", mark("2"), false, "answered_not_shipped"],
+  // [경우, 물을 때, 지금 값, 보일 까닭, 보일 송장, 지금은 없는지]
+  const againCases: [string, Seen, Seen, Shown["reason"], Tracking | null, boolean][] = [
+    ["송장만 있다가 사라짐", { tracking: one }, {}, "shipped_answer_unsaved", one, true], ["재발송, 반품·교환만 사라지고 송장이 남음", { ...remade, tracking: one, claims: [c1] }, { ...remade, tracking: one }, "shipped_answer_unsaved", one, false],
+    ["재발송, 송장만 사라지고 반품·교환이 남음", { ...remade, tracking: one, claims: [c1] }, { ...remade, claims: [c1] }, "exchange_replacement_claim", one, true], ["재발송, 처음부터 송장이 없고 반품·교환이 사라짐", { ...remade, claims: [c1] }, { ...remade }, "shipped_answer_unsaved", null, false],
+    ["재발송, 둘 다 사라짐", { ...remade, tracking: one, claims: [c1] }, { ...remade }, "shipped_answer_unsaved", one, true],
+    ["송장이 그대로", { tracking: one }, { tracking: one }, "tracking_only", one, false], ["택배사를 새로 앎", { tracking: mark("1", null) }, { tracking: one }, "tracking_only", one, false], ["재발송, 둘 다 그대로", { ...remade, tracking: one, claims: [c1] }, { ...remade, tracking: one, claims: [c1] }, "exchange_replacement_claim", one, false],
+    ["재발송, 교환이 끝나고 송장은 없었음", { ...remade, claims: [c1] }, { ...remade, claims: [{ ...c1, ended: "completed" }] }, "exchange_replacement_claim", null, false], ["재발송, 교환 둘 가운데 하나만 사라짐", { ...remade, claims: [c1, claim("c2")] }, { ...remade, claims: [claim("c2")] }, "exchange_replacement_claim", null, false],
+    ["다른 송장이 보임", { tracking: one }, { tracking: mark("2") }, "tracking_only", mark("2"), false], ["재발송, 송장이 사라지고 새 교환이 보임", { ...remade, tracking: one }, { ...remade, claims: [c1] }, "exchange_replacement_claim", null, false], ["재발송, 교환이 사라지고 다른 송장이 보임", { ...remade, claims: [c1] }, { ...remade, tracking: mark("2") }, "tracking_only", mark("2"), false],
   ];
   it("저장하지 못한 \"이미 보냈어요\"로 다시 물을 때 까닭과 사라진 송장을 따로 정한다", () => {
     for (const [label, asked, now, why, tracking, gone] of againCases) {
@@ -428,13 +430,39 @@ describe("③ 두 답", () => {
     expect(unsaved.ask).toContain("새 송장이나 새 반품·교환이 보이면 그 새 값으로 보통처럼 묻고, 없으면 askedAgain을 따른다");
   });
   it("다시 물은 할 일에 \"아직 안 보냈어요\"를 누르면 보통대로 발주하고 \"이미 보냈어요\"면 저장한다", () => {
-    for (const [label, asked, now, , , , notShipped] of againCases) {
-      const fresh = unanswered({ ...now, answered: counted({ asked }) }), basis = fresh ? now : asked;
-      expect(decide(basis, now, "not_shipped", now), label).toBe(notShipped);
-      expect(decide(basis, now, "already_shipped", now), label).toBe("answered_shipped");
-      // 규칙이 풀리고 답이 남으면 다음 발주로 간다.
-      expect(judge({ ...now, answered: notShipped === "closed" ? nothing : counted({ asked: now }) }).result, label).toBe("continue");
+    let nothingLeft = 0;
+    for (const [label, asked, now] of againCases) {
+      const fresh = unanswered({ ...now, answered: counted({ asked }) }), basis = fresh ? now : asked, press = (patch: Now | null, given: Given = "not_shipped") => decide(basis, patch && { ...now, ...patch }, given, now);
+      expect(press({}), label).toBe("answered_not_shipped");
+      expect(press({}, "already_shipped"), label).toBe("answered_shipped");
+      // 답한 것으로 쌓은 값은 물을 때 보인 것이다. 다음 발주로 가고, 사라졌던 것이 다시 나타나도 묻지 않는다.
+      const answered = counted({ asked: basis });
+      expect([judge({ ...now, answered }).result, judge({ ...basis, ...remade, answered }).result], label).toEqual(["continue", "continue"]);
+      if (judge(now).result === "continue") nothingLeft++;
+      // 취소, 발송 확인, 보내는 중, 이미 발주함, 받은 파일, 읽지 못함은 저장보다 먼저 걸린다.
+      const blocked: [Now | null, string][] = [[{ cancel: "open" }, "closed"], [{ cancel: "done" }, "closed"], [{ dispatched: true }, "dispatched"], [{ sending: true }, "closed"], [{ ordered: true }, "closed"], [{ ordered: true, selfShip: true }, "closed"], [{ ordered: true, dispatched: true }, "dispatched"], [{ inReceivedFile: true }, "closed"], [{ replacement: "ours" }, "closed"], [{ unknownState: true }, "unconfirmed"], [null, "unconfirmed"]];
+      for (const [patch, expected] of blocked) { expect(press(patch), `${label} ${JSON.stringify(patch)}`).toBe(expected); expect(results.get(expected)!.saved).toBe(false); }
     }
+    expect(nothingLeft).toBe(3);
+    // 보통 물음에서는 판정이 묻는 것일 때만 저장한다. 누르는 순간 까닭이 모두 사라졌으면 닫는다.
+    let vanished = 0;
+    const evidences: Seen[] = [null, one, mark("2")].flatMap(tracking => [[], [c1], [claim("c2")], [c1, claim("c2")]].flatMap(claims => (["none", "marketplace"] as const).map(replacement => ({ replacement, tracking, claims }))));
+    for (const answered of [nothing, answeredWith(one), answeredWith(null, c1)]) for (const asked of evidences) if (judge({ ...asked, answered }).result === "ask") for (const later of evidences) if (later.replacement === asked.replacement) for (const extra of [{}, { ordered: true }, { inReceivedFile: true }, { sending: true }]) {
+      const seen = { ...later, ...extra, answered }, result = decide(asked, seen, "not_shipped"), label = JSON.stringify([asked, seen]);
+      if (judge(seen).result !== "ask") expect(results.get(result)!.saved, label).toBe(false);
+      if (judge(seen).result === "continue") { expect(result, label).toBe("closed"); vanished++; }
+    }
+    expect(vanished).toBeGreaterThan(0);
+    expect(decide({ tracking: one }, {}, "not_shipped")).toBe("closed");
+    // 저장한 답에는 next가 있고, 받는 사람 정보를 모르면 가져오기로 이어진다.
+    check("Command", finish("answered_not_shipped"));
+    check("Command", command({ result: "answered_not_shipped", checkedAt, next: next.blocked }), true, "받는 사람 정보를 모름");
+    check("Command", command({ result: "answered_not_shipped", checkedAt }), false, "next가 없음");
+    expect(contract.answers.not_shipped.record).toBe("물을 때 보인 송장과 반품·교환을 답한 것으로 쌓는다. 다시 물을 때 이미 사라져 있던 것도 들어서 다시 나타나도 묻지 않는다");
+    for (const text of ["저장하고 next를 준다(R452)", "이미 발주했거나 받은 파일에 들었으면 continue여도 저장하지 않는다"]) expect(contract.answers.not_shipped.askedWithNothingLeft).toContain(text);
+    expect(operation("answerShipCheck").description).toContain("까닭이 모두 사라진 채 다시 물은 주문도 저장하고 next를 준다(R452)");
+    for (const text of ["answered_not_shipped는 답을 저장함(까닭이 모두 사라진 채 다시 물은 주문도 같음)", "closed는 취소가 들어오거나 물은 뒤 까닭이 모두 사라지는 등"]) expect(schemas.ShipCheckResult.properties.result.description).toContain(text);
+    for (const text of ["| 물은 뒤 까닭이 모두 사라짐 | **저장**(`answered_shipped`) | `closed`. 보통 흐름으로 간다 |", "| 물을 때와 같음. 까닭이 모두 사라진 채 다시 물은 주문도 든다 | **저장**(`answered_shipped`) | **저장**(`answered_not_shipped`) |", "까닭이 남았든 모두 사라졌든 \"아직 안 보냈어요\"를 `answered_not_shipped`로 저장하고 `next`를 준다", "그때 이미 사라져 있던 것도 들어서 다시 나타나도 묻지 않는다", "답을 남겼다. 까닭이 모두 사라진 채 다시 물은 주문도 같다. `next`가 있다", "취소가 들어오거나 물은 뒤 까닭이 모두 사라지는 등 그 밖의 까닭으로 닫혔다"]) expect(section).toContain(text);
     // 사라졌다고 보인 송장이나 반품·교환이 다시 나타나면 물을 때와 다르다.
     expect(decide({ tracking: one }, { tracking: one }, "not_shipped", {})).toBe("changed");
     expect(decide({ ...remade, tracking: one, claims: [c1] }, { ...remade, tracking: one, claims: [c1] }, "not_shipped", { ...remade, tracking: one })).toBe("changed");

@@ -7677,7 +7677,7 @@ paths:
     post:
       operationId: answerShipCheck
       summary: 발송 확인에 답하기
-      description: '"발송 확인"에서 이미 보냈어요(already_shipped, TRN-ORD-66·67)나 아직 안 보냈어요(not_shipped, TRN-ORD-68·69)를 누른다(T277-276). 저장하기 직전에 그 상품주문을 판매처에서 다시 읽고, 주문을 잠근 뒤 저장할지 정한다. 그래서 202로 접수하고 결과는 getCommand의 shipCheck로 준다. not_shipped는 송장과 반품·교환이 물을 때와 같을 때만 저장한다. already_shipped는 새 송장이나 새 반품·교환이 없으면 저장한다. 물을 때 보인 송장이나 반품·교환 표시가 사라졌어도 저장한다(R450). 보낸 것은 판매자가 아는 사실이고, 저장하지 않으면 이미 보낸 주문이 다시 발주되기 때문이다. 정기 수집이 먼저 할 일을 닫았어도 주문이 아직 발주하기 전이면 판이 달라도 접수한다. 이미 보낸 발주서나 받은 발주 파일에 들어갔으면 저장하지 않고 SHIP_CHECK_ALREADY_ORDERED(접수 전)나 already_ordered(접수 뒤)와 공급처 이름을 주고, 보내는 중이면 BATCH_SENDING이나 batch_sending이다. already_shipped를 접수한 때부터 그 주문은 발주서에 넣거나 보내지 않고, 저장하지 못했으면 다시 답할 때까지 묻는다. 저장하지 못한 not_shipped는 남기지 않는다. already_shipped면 발주하지 않고 발송처리완료로 끝낸다. 발송 시각은 모름으로 남기고 송금할 금액에 넣지 않으며, 공급처에 알리지 않는다. not_shipped면 할 일을 닫고 상태를 그대로 둔 채 다음 발주나 이어지는 할 일로 간다. 받는 사람 정보를 모르면 읽을 때까지 발주하지 않는다. 송장이 다른 것으로 바뀌었거나 새 반품·교환이 있으면 답을 저장하지 않고 다시 묻는다. 다시 읽지 못했거나 모르는 판매처 상태가 읽혔으면 아무것도 저장하지 않는다(unconfirmed). 순서는 현재 권한, 같은 요청의 재생(멱등), 받아들일 수 없는 사유(409), 판(412)이다. 사유의 우선순위는 이미 답함, 판매처를 읽는 중, 보내는 중, 이미 발주함, 닫힘, 대상 아님이다. 접수하고 60초가 지나도 끝나지 않은 명령은 unconfirmed로 끝내고 그 뒤에는 저장하지 않으며, 새 요청을 막지 않는다. 같은 키의 재전송은 처음 접수한 명령을 재생하고 판매처를 다시 읽지 않는다. 다른 키로 겹친 요청은 하나만 접수한다. syncClaim·syncOrder와 합친 60초 하한은 적용하지 않는다. 남의 주문과 없는 주문은 모두 404다. 저장이 준비되기 전에는 서버를 켜지 않고 이 할 일도 만들지 않는다.'
+      description: '"발송 확인"에서 이미 보냈어요(already_shipped, TRN-ORD-66·67)나 아직 안 보냈어요(not_shipped, TRN-ORD-68·69)를 누른다(T277-276). 저장하기 직전에 그 상품주문을 판매처에서 다시 읽고, 주문을 잠근 뒤 저장할지 정한다. 그래서 202로 접수하고 결과는 getCommand의 shipCheck로 준다. not_shipped는 송장과 반품·교환이 물을 때와 같을 때만 저장한다. 저장하지 못한 already_shipped로 다시 물을 때 이미 사라져 있던 것은 바뀐 것으로 세지 않으므로, 까닭이 모두 사라진 채 다시 물은 주문도 저장하고 next를 준다(R452). already_shipped는 새 송장이나 새 반품·교환이 없으면 저장한다. 물을 때 보인 송장이나 반품·교환 표시가 사라졌어도 저장한다(R450). 보낸 것은 판매자가 아는 사실이고, 저장하지 않으면 이미 보낸 주문이 다시 발주되기 때문이다. 정기 수집이 먼저 할 일을 닫았어도 주문이 아직 발주하기 전이면 판이 달라도 접수한다. 이미 보낸 발주서나 받은 발주 파일에 들어갔으면 저장하지 않고 SHIP_CHECK_ALREADY_ORDERED(접수 전)나 already_ordered(접수 뒤)와 공급처 이름을 주고, 보내는 중이면 BATCH_SENDING이나 batch_sending이다. already_shipped를 접수한 때부터 그 주문은 발주서에 넣거나 보내지 않고, 저장하지 못했으면 다시 답할 때까지 묻는다. 저장하지 못한 not_shipped는 남기지 않는다. already_shipped면 발주하지 않고 발송처리완료로 끝낸다. 발송 시각은 모름으로 남기고 송금할 금액에 넣지 않으며, 공급처에 알리지 않는다. not_shipped면 할 일을 닫고 상태를 그대로 둔 채 다음 발주나 이어지는 할 일로 간다. 받는 사람 정보를 모르면 읽을 때까지 발주하지 않는다. 송장이 다른 것으로 바뀌었거나 새 반품·교환이 있으면 답을 저장하지 않고 다시 묻는다. 다시 읽지 못했거나 모르는 판매처 상태가 읽혔으면 아무것도 저장하지 않는다(unconfirmed). 순서는 현재 권한, 같은 요청의 재생(멱등), 받아들일 수 없는 사유(409), 판(412)이다. 사유의 우선순위는 이미 답함, 판매처를 읽는 중, 보내는 중, 이미 발주함, 닫힘, 대상 아님이다. 접수하고 60초가 지나도 끝나지 않은 명령은 unconfirmed로 끝내고 그 뒤에는 저장하지 않으며, 새 요청을 막지 않는다. 같은 키의 재전송은 처음 접수한 명령을 재생하고 판매처를 다시 읽지 않는다. 다른 키로 겹친 요청은 하나만 접수한다. syncClaim·syncOrder와 합친 60초 하한은 적용하지 않는다. 남의 주문과 없는 주문은 모두 404다. 저장이 준비되기 전에는 서버를 켜지 않고 이 할 일도 만들지 않는다.'
       tags: [owner]
       security: [{SellerSession: [], SellerCsrf: []}]
       x-fr-ids: [FR-003, FR-006]
@@ -28365,7 +28365,7 @@ components:
       additionalProperties: false
       required: [result, checkedAt]
       properties:
-        result: {type: string, enum: [answered_shipped, answered_not_shipped, recipient_fetched, changed, dispatched, already_ordered, batch_sending, closed, unconfirmed], description: 'answered_shipped는 답을 저장하고 주문을 끝냄, answered_not_shipped는 답을 저장함, recipient_fetched는 받는 사람 정보를 가져옴(판매처가 빈칸으로 답한 것 포함), changed는 판매처의 송장이나 반품·교환이 바뀌어 아직 물어야 함, dispatched는 발송된 것이 확인되어 끝남(TRN-ORD-50·51), already_ordered는 그사이 이미 보낸 발주서나 받은 발주 파일에 들어감, batch_sending은 그 주문이 든 발주를 보내는 중, closed는 취소가 들어오는 등 그 밖의 까닭으로 닫힘, unconfirmed는 판매처를 읽지 못했거나 모르는 상태가 읽혔거나 60초 안에 끝나지 않음이다. 뒤의 여섯은 답을 저장하지 않았다. already_ordered와 batch_sending은 already_shipped의 결과로만 온다.'}
+        result: {type: string, enum: [answered_shipped, answered_not_shipped, recipient_fetched, changed, dispatched, already_ordered, batch_sending, closed, unconfirmed], description: 'answered_shipped는 답을 저장하고 주문을 끝냄, answered_not_shipped는 답을 저장함(까닭이 모두 사라진 채 다시 물은 주문도 같음), recipient_fetched는 받는 사람 정보를 가져옴(판매처가 빈칸으로 답한 것 포함), changed는 판매처의 송장이나 반품·교환이 바뀌어 아직 물어야 함, dispatched는 발송된 것이 확인되어 끝남(TRN-ORD-50·51), already_ordered는 그사이 이미 보낸 발주서나 받은 발주 파일에 들어감, batch_sending은 그 주문이 든 발주를 보내는 중, closed는 취소가 들어오거나 물은 뒤 까닭이 모두 사라지는 등 그 밖의 까닭으로 닫힘, unconfirmed는 판매처를 읽지 못했거나 모르는 상태가 읽혔거나 60초 안에 끝나지 않음이다. 뒤의 여섯은 답을 저장하지 않았다. already_ordered와 batch_sending은 already_shipped의 결과로만 온다.'}
         checkedAt: {type: [string, 'null'], format: date-time, pattern: 'Z$', description: '판매처에서 다시 읽은 시각. unconfirmed이면 null이다.'}
         next: {$ref: '#/components/schemas/ShipCheckNext', description: 'answered_not_shipped와 recipient_fetched에서만 필수다.'}
         supplier: {$ref: '#/components/schemas/HomeTaskSupplier', description: 'already_ordered에서만 필수다. 그 주문이 들어간 발주의 공급처이며 화면은 이 이름으로 "그사이 {공급처} 발주에 들어갔어요"를 적는다.'}
@@ -42144,7 +42144,7 @@ x-ship-check-contract:
     operation: answerShipCheck
     checkOrder: [authorization, replay, reason_409, revision_412, marketplace_reread, evidence_compare, save]
     already_shipped: {transitions: {매칭필요: TRN-ORD-66, 발주대기: TRN-ORD-67}, state: 발송처리완료, dispatchedAt: null, payout: false, supplierNotice: false, excludedOrders: false, record: OrderItem.closedByShipCheck}
-    not_shipped: {transitions: {매칭필요: TRN-ORD-69, 발주대기: TRN-ORD-68}, state: 그대로, next: ShipCheckNext}
+    not_shipped: {transitions: {매칭필요: TRN-ORD-69, 발주대기: TRN-ORD-68}, state: 그대로, next: ShipCheckNext, record: 물을 때 보인 송장과 반품·교환을 답한 것으로 쌓는다. 다시 물을 때 이미 사라져 있던 것도 들어서 다시 나타나도 묻지 않는다, askedWithNothingLeft: 저장하지 못한 already_shipped로 까닭이 모두 사라진 채 다시 물은 주문은 그때와 값이 같으면 저장하고 next를 준다(R452). 판정이 continue인데 물을 때와 같은 것은 이때뿐이다. 이미 발주했거나 받은 파일에 들었으면 continue여도 저장하지 않는다}
     stock: {appliesTo: already_shipped, deduct: 직접 출고하는 상품만 한 번, when: 마지막으로 발송 전(발송 시각도 송장도 없음)이라고 확인한 시각이 수량을 센 시각보다 뒤일 때만, otherwise: 빼지 않는다, afterEvidenceGone: 송장이나 반품·교환 표시가 사라진 것을 본 읽기는 발송 전이라고 확인한 시각으로 치지 않는다. 처음 보기 전의 확인 시각을 그대로 쓴다}
     accept:
       rule: 요청을 받은 때의 저장된 값으로 위에서부터 처음 맞는 줄을 따른다. when에 적지 않은 값은 보지 않는다. 권한과 같은 요청의 재생이 먼저다.
@@ -42192,6 +42192,7 @@ x-ship-check-contract:
       - {when: {answer: already_shipped}, result: answered_shipped}
       - {when: {judgement: ask, evidence: same}, result: answered_not_shipped}
       - {when: {judgement: ask}, result: changed}
+      - {when: {judgement: continue, evidence: same, ordered: false, inReceivedFile: false}, result: answered_not_shipped}
       - {when: {}, result: closed}
     unsavedShipped:
       why: 판매자가 이미 보냈다고 누른 주문이 저장되지 않은 채 다시 발주되지 않게 한다.

@@ -3602,8 +3602,8 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 | 발송이 확인됨 | `dispatched` | `dispatched` |
 | 새 송장이나 새 반품·교환이 있음(송장이 다른 것으로 바뀐 것 포함) | `changed` | `changed` |
 | 물을 때 보인 것이 일부 사라졌고 아직 물어야 함 | **저장**(`answered_shipped`) | `changed` |
-| 까닭이 모두 사라짐 | **저장**(`answered_shipped`) | `closed`. 보통 흐름으로 간다 |
-| 물을 때와 같음 | **저장**(`answered_shipped`) | **저장**(`answered_not_shipped`) |
+| 물은 뒤 까닭이 모두 사라짐 | **저장**(`answered_shipped`) | `closed`. 보통 흐름으로 간다 |
+| 물을 때와 같음. 까닭이 모두 사라진 채 다시 물은 주문도 든다 | **저장**(`answered_shipped`) | **저장**(`answered_not_shipped`) |
 
 같은 반품·교환의 진행 상태가 바뀐 것은 같은 것이다. 직접 출고하는 발주에 들어갔으면 알릴 공급처가 없으므로 `already_ordered` 대신 `closed`다. "직접 출고 · 송장 입력 필요"가 이어서 보인다.
 
@@ -3628,18 +3628,19 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 
 - `shipped_answer_unsaved`의 글은 "이미 보냈다고 답했는데 저장하지 못했어요. 이미 보낸 주문인지 다시 알려 주세요"다.
 - `trackingGone=true`면 송장 줄을 "{택배사} {송장번호} · 지금은 판매처에 없어요"로 적는다. 사라진 반품·교환은 화면에 따로 적지 않고 알리는 값도 없다.
-- 다시 물을 때 이미 사라져 있던 것은 "물을 때와 같음"을 가릴 때 세지 않는다. 그래서 남은 까닭에 "아직 안 보냈어요"를 누르면 저장한다. 까닭이 모두 사라진 채 누르면 `closed`이고 보통대로 발주한다.
+- 다시 물을 때 이미 사라져 있던 것은 "물을 때와 같음"을 가릴 때 세지 않는다. 그래서 그때와 값이 같으면 까닭이 남았든 모두 사라졌든 "아직 안 보냈어요"를 `answered_not_shipped`로 저장하고 `next`를 준다. 받는 사람 정보를 모르면 보통 답처럼 가져오기로 이어진다. 물은 뒤 까닭이 모두 사라졌으면 `closed`다.
+- "아직 안 보냈어요"를 저장하면 물을 때 보인 송장과 반품·교환을 답한 것으로 쌓는다. 그때 이미 사라져 있던 것도 들어서 다시 나타나도 묻지 않는다.
 
 | `shipCheck.result` | `Command.state` | 저장 | 할 일 | 뜻 |
 | --- | --- | --- | --- | --- |
 | `answered_shipped` | `succeeded` | 함 | 닫힘 | 발주하지 않고 끝냈다 |
-| `answered_not_shipped` | `succeeded` | 함 | `next`에 따름 | 답을 남겼다. `next`가 있다. 받는 사람 정보를 모르면 남고 그 밖에는 닫힌다 |
+| `answered_not_shipped` | `succeeded` | 함 | `next`에 따름 | 답을 남겼다. 까닭이 모두 사라진 채 다시 물은 주문도 같다. `next`가 있다. 받는 사람 정보를 모르면 남고 그 밖에는 닫힌다 |
 | `recipient_fetched` | `succeeded` | 함 | 닫힘 | 받는 사람 정보를 가져왔다. `next`가 있다. 다시 가져오기에서만 온다 |
 | `changed` | `succeeded` | 안 함 | 묻는 중 | 판매처의 값이 바뀌었고 아직 물어야 한다 |
 | `dispatched` | `succeeded` | 안 함 | 닫힘 | 발송된 것이 확인되어 끝났다(TRN-ORD-50·51) |
 | `already_ordered` | `succeeded` | 안 함 | 닫힘 | 이미 보낸 발주서나 받은 발주 파일에 들어갔다. `supplier`가 있다. 이미 보냈어요에서만 온다 |
 | `batch_sending` | `succeeded` | 안 함 | 닫힘 | 이 주문이 든 발주를 보내는 중이다. 보내지 못했으면 다시 묻는다. 이미 보냈어요에서만 온다 |
-| `closed` | `succeeded` | 안 함 | 닫힘 | 취소가 들어오는 등 그 밖의 까닭으로 닫혔다 |
+| `closed` | `succeeded` | 안 함 | 닫힘 | 취소가 들어오거나 물은 뒤 까닭이 모두 사라지는 등 그 밖의 까닭으로 닫혔다 |
 | `unconfirmed` | `failed` | 안 함 | 그대로 | 판매처를 읽지 못했거나, 모르는 상태가 읽혔거나, 60초 안에 끝나지 않았다. `checkedAt`은 null이다. 먼저 닫힌 할 일에 "이미 보냈어요"를 눌렀으면 다시 연다 |
 
 - `accepted`와 `running`에는 `shipCheck`가 없다. 끝났는데 `failed`이고 `shipCheck`가 없으면 그 밖의 저장 실패다.
