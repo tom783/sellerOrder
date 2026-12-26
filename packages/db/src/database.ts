@@ -281,6 +281,16 @@ export interface ChannelConnectionsTable {
   mutation_revision: ColumnType<string, undefined, never>;
 }
 
+export interface ClaimExchangeOutcomesTable {
+  id: Generated<string>;
+  seller_id: string;
+  claim_id: string;
+  outcome: string | null;
+  outcome_at: Date | null;
+  recorded_at: Generated<Date>;
+  transaction_id: Generated<string>;
+}
+
 export interface ClaimsTable {
   id: Generated<string>;
   seller_id: string;
@@ -307,6 +317,8 @@ export interface ClaimsTable {
   updated_at: Generated<Date>;
   claim_round: Generated<number>;
   deadline_date_only: boolean | null;
+  exchange_outcome: string | null;
+  exchange_outcome_at: Date | null;
 }
 
 export interface CollectionCheckpointsTable {
@@ -1952,6 +1964,7 @@ export interface Database {
   batch_template_snapshots: BatchTemplateSnapshotsTable;
   browser_budget_windows: BrowserBudgetWindowsTable;
   channel_connections: ChannelConnectionsTable;
+  claim_exchange_outcomes: ClaimExchangeOutcomesTable;
   claims: ClaimsTable;
   collection_checkpoints: CollectionCheckpointsTable;
   command_receipts: CommandReceiptsTable;
