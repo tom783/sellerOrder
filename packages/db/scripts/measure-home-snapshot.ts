@@ -11,7 +11,7 @@ import { fixture } from "./supplier-template-test.ts";
 // T277-140 홈 snapshot 저장 시간(DB.md §24.7). 격리 PG17 전용이며 db:verify에는 넣지 않는다.
 // 실행: node scripts/measure-home-snapshot.ts [마지막 migration 파일 이름의 앞부분]
 // MEASURE_ONLY=batch이면 발주 할 일(차수 MEASURE_BATCHES개, 기본 1000)의 저장 시간과 그 자료에서의 나머지 N만 잰다.
-// MEASURE_ONLY=remaining이면 저장 시간은 재지 않고 나머지 N개의 식(DB.md §22.7)만 잰다. 준비됨을 고정하는 열(20261228040000)이 있는 판에서만 된다.
+// MEASURE_ONLY=remaining이면 저장 시간은 재지 않고 나머지 N개의 식(DB.md §22.7)만 잰다. 준비됨을 고정하는 열(20261228040000)이 있는 판에서만 된다. MEASURE_BASE에 견줄 DB.md의 경로를 주면 그 식과 번갈아 돌린다.
 // MEASURE_ONLY=facts이면 새 홈 조회 값(DB.md §30)을 채운 할 일과 빠진 주문의 저장 시간을 재고, 규칙을 하나씩 뺀 시간과 견준다.
 // MEASURE_RUNS는 종류마다 재는 횟수다(기본 3). 앞뒤를 번갈아 여러 번 부를 때 줄인다.
 // 앞뒤 비교는 같은 자료에서 마지막 migration만 바꿔 두 번 실행한다.
@@ -98,7 +98,8 @@ try {
   process.stdout.write(`마지막 migration ${files.at(-1)} · 상품 ${products.length} · 옵션 ${facts.length} · 할 일 ${facts.length} · 차수 ${batches} · 앱 역할(RLS 적용) · ${chunk}줄씩\n`);
   if (only === "remaining" || only === "batch") {
     const contract = await readFile(new URL("../../../docs/contracts/DB.md", import.meta.url), "utf8");
-    const sql = contract.split("<!-- sql:remaining -->\n```sql\n")[1]!.split("\n```")[0]!.replaceAll(":seller", "$1").replaceAll(":snapshot", "$2");
+    const take = (doc: string) => doc.split("<!-- sql:remaining -->\n```sql\n")[1]!.split("\n```")[0]!.replaceAll(":seller", "$1").replaceAll(":snapshot", "$2");
+    const base = process.env.MEASURE_BASE, sources: [string, string][] = [...(base ? [["견줄 식", take(await readFile(base, "utf8"))] as [string, string]] : []), ["나머지 N", take(contract)]];
     await db.query("ALTER TABLE read_snapshot_products SET (autovacuum_enabled=false); ALTER TABLE read_snapshot_tasks SET (autovacuum_enabled=false); ALTER TABLE read_snapshot_dispatches SET (autovacuum_enabled=false); ALTER TABLE read_snapshot_dispatch_items SET (autovacuum_enabled=false)");
     const members = new Map<string, Set<string>>(); for (const x of facts) members.set(x.batch, (members.get(x.batch) ?? new Set()).add(x.product));
     const sending: Row[] = only === "batch" ? [...members].map(([batch, owned]) => ({ action_key: "send_batch", target_kind: "batch", target_id: batch, category: "발주·상품", relation: "product", urgent: false, product_ids: [...owned], exception_ids: [], listing_ids: [], derived_on_read: true })) : [];
@@ -110,7 +111,7 @@ try {
     const root = (await db.query("SELECT id FROM read_snapshots WHERE kind='home'")).rows[0].id;
     await app.query("BEGIN; SET LOCAL ROLE sellerorder_app"); await app.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [a.seller, a.user]);
     for (const label of ["통계 없음", "통계 있음"]) {
-      for (let n = 1; n <= 3; n++) { const at = performance.now(); const { rows } = await app.query(sql, [a.seller, root]); show(`나머지 N, ${label} #${n} ${JSON.stringify(rows[0])}`, { 조회: performance.now() - at }); }
+      for (let n = 1; n <= repeat; n++) for (const [name, sql] of sources) { const at = performance.now(); const { rows } = await app.query(sql, [a.seller, root]); show(`${name}, ${label} #${n} ${JSON.stringify(rows[0])}`, { 조회: performance.now() - at }); }
       await db.query("ANALYZE read_snapshot_products; ANALYZE read_snapshot_tasks; ANALYZE read_snapshot_dispatches; ANALYZE read_snapshot_dispatch_items");
     }
     await app.query("ROLLBACK"); runs.length = 0;
