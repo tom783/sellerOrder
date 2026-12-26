@@ -1,7 +1,7 @@
 .product-back { display: none; }
 @media (width < 960px) {
   /* 면은 글 양옆으로 space.related 넓고, 글의 자리는 줄 안쪽 여백에 맞춘다. */
-  .product-back { display: flex; align-self: flex-start; gap: var(--space-tight); margin-left: calc(var(--space-row-inner) - var(--space-related)); color: var(--color-text-secondary); font-size: var(--typography-item-font-size); font-weight: var(--typography-item-font-weight); line-height: var(--typography-item-line-height); }
+  .product-back { display: flex; width: fit-content; gap: var(--space-tight); margin-left: calc(var(--space-row-inner) - var(--space-related)); color: var(--color-text-secondary); font-size: var(--typography-item-font-size); font-weight: var(--typography-item-font-weight); line-height: var(--typography-item-line-height); }
   .work-head:has(+ .work-main > .product-back) { margin-bottom: 0; }
   .work-surface[data-narrow=detail] .work-list, .work-surface[data-narrow=list] .work-area { display: none; }
 }

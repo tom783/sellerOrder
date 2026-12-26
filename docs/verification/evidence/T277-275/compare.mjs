@@ -2,26 +2,17 @@
 // 색 차이(delta)는 0~255다. 같은 빌드끼리도 글자와 모서리의 몇 픽셀은 달라질 수 있어, SELF=1이면 고치기 전 빌드끼리 비교해 그 잡음을 잰다.
 // ① 아무것도 가리키지 않은 화면이 같은지(폭 여섯) ② 요약 칸의 기본·가리킴·누름·초점·고른 칸이 픽셀과 계산값까지 같은지.
 import { chromium } from "@playwright/test";
-import { execFileSync, spawn } from "node:child_process";
-import { once } from "node:events";
+import { execFileSync } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { createServer } from "node:net";
 import { join, resolve } from "node:path";
 import { startSmokeWeb } from "../../../../apps/web/smoke-server.ts";
+import { startBefore } from "./before.mjs";
 import { scenes } from "./scenes.mjs";
 
 const [before, output] = process.argv.slice(2);
 if (!before || !output) throw new Error("고치기 전 폴더와 출력 폴더가 필요합니다.");
 await mkdir(output, { recursive: true });
-async function startBefore() {
-  const reservation = createServer(); reservation.listen({ host: "127.0.0.1", port: 0, exclusive: true }); await once(reservation, "listening");
-  const { port } = reservation.address(); await new Promise(done => reservation.close(done));
-  const child = spawn(process.execPath, [resolve(before, "apps/web/server.js")], { env: { ...process.env, NODE_ENV: "production", EXTERNAL_SERVICES_MODE: "mock", HOSTNAME: "127.0.0.1", PORT: String(port) }, stdio: "ignore" });
-  const url = `http://127.0.0.1:${port}`;
-  for (let count = 0; count < 150; count++) { try { if ((await fetch(`${url}/health`)).ok) return { url, close: async () => { child.kill("SIGTERM"); await once(child, "exit"); } }; } catch { /* 아직 뜨는 중 */ } await new Promise(done => setTimeout(done, 100)); }
-  child.kill("SIGTERM"); throw new Error("고치기 전 서버가 뜨지 않았습니다.");
-}
-const webs = [await startBefore(), await (process.env.SELF ? startBefore() : startSmokeWeb())], browser = await chromium.launch();
+const webs = [await startBefore(before), await (process.env.SELF ? startBefore(before) : startSmokeWeb())], browser = await chromium.launch();
 const sizes = [[1440, 900], [1024, 768], [768, 1024], [390, 844], [360, 780], [320, 568]];
 const only = process.env.ONLY?.split(",");
 async function openPage(web, { api, path, open }, [width, height]) {

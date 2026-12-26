@@ -182,6 +182,9 @@ const screens: Screen[] = [
   { name: "다 확인하지 못한 할 일", open: async page => { await kindApi(page, { tasks: [lowStock], coverage: "partial" }); await page.goto("/?product=product-1"); }, spots: [
     { name: "다시 확인하기", kind: "primary", find: page => page.locator(".work-area .task-recheck button") },
   ] },
+  { name: "좁은 상품 상세", open: async page => { await page.setViewportSize({ width: 390, height: 844 }); await fixtureApi(page); await page.goto("/products/product-1"); }, spots: [
+    { name: "‹ 상품", kind: "text", find: page => page.getByRole("link", { name: "상품", exact: true }).and(page.locator(".product-back")) },
+  ] },
   { name: "상품 화면", open: async page => { await fixtureApi(page); await page.goto("/products"); }, spots: [
     { name: "상품 줄", kind: "row", find: page => page.locator(".product-index-row:not([aria-current])").nth(1) },
   ] },
@@ -193,6 +196,17 @@ for (const { name, open, spots } of screens) test(`${name}에서 누르는 것�
     await expect(target, spot.name).toBeVisible();
     await page.evaluate(() => Promise.allSettled(document.getAnimations().map(item => item.finished)));
     await checkLook(page, target, looks[spot.kind], spot.name, spot.rest ?? (looks[spot.kind] as Look).rest);
+  }
+  if (!spots.some(({ kind }) => kind === "text")) return;
+  // 폭이 바뀌어도 글자 버튼의 면은 글 양옆으로 8만 넓고 담은 칸을 넘지 않는다.
+  for (const width of [1440, 1024, 768, 390, 360, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    const wide = () => page.locator(".control-text:visible").evaluateAll(items => items.map(item => {
+      const range = document.createRange(); range.selectNodeContents(item);
+      const box = item.getBoundingClientRect(), text = range.getBoundingClientRect(), card = item.closest(".work-surface, .work-main")!.getBoundingClientRect();
+      return { name: item.textContent, left: Math.round(text.left - box.left), right: Math.round(box.right - text.right), inside: box.left >= card.left && box.right <= card.right };
+    }).filter(({ left, right, inside }) => left !== 8 || right !== 8 || !inside));
+    await expect.poll(wide, { message: `${width}` }).toEqual([]);
   }
 });
 
@@ -222,6 +236,21 @@ test("홈의 검색 칸은 가리키면 붙어 있는 검색 버튼까지 한 �
   await input.hover(); expect(await borders()).toEqual([hover, hover]);
   await input.click(); expect(await borders()).toEqual([rest, rest]);
   expect(await css(input, "outline-style")).toBe("solid");
+});
+
+test("검색 칸의 초점 선은 붙어 있는 검색 버튼 위로 온다", async ({ page, context }) => {
+  await listApi(page); await page.goto("/");
+  const input = page.getByRole("searchbox");
+  await expect(input).toBeVisible(); await input.click();
+  // 선은 칸 밖 2에서 두께 2로 그려져 오른쪽 변이 버튼 위에 온다. 가려졌는지는 그려진 색으로만 알 수 있다.
+  const box = (await input.boundingBox())!, shot = await page.screenshot({ clip: { x: Math.floor(box.x + box.width), y: Math.round(box.y + box.height / 2), width: 6, height: 1 } });
+  const canvas = await context.newPage();
+  const colors = await canvas.evaluate(async data => {
+    const image = new Image(); image.src = `data:image/png;base64,${data}`; await image.decode();
+    const drawing = Object.assign(document.createElement("canvas"), { width: image.width, height: 1 }).getContext("2d")!; drawing.drawImage(image, 0, 0);
+    return Array.from({ length: image.width }, (_, x) => `rgb(${[...drawing.getImageData(x, 0, 1, 1).data.slice(0, 3)].join(", ")})`);
+  }, shot.toString("base64"));
+  expect(colors).toContain(await token(page, "--color-border-focus"));
 });
 
 test("터치에서는 누르는 동안에만 누름이 보이고, 가리킴은 걸려도 보이지 않는다", async ({ browser }) => {
