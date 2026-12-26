@@ -569,7 +569,7 @@ export interface paths {
         };
         /**
          * 공급처에 직접 전할 취소·반품 안내 조회
-         * @description 서버가 판매자전달대기의 출고 중지 문구는 상점명·주문번호·상품·판매 옵션·수량·공급처 품목명, 판매자회수안내대기의 회수 문구는 상점명·주문번호·상품·판매 옵션·수량·공급처 품목명·사유·회수 송장으로 만든다. 세 문구의 이름과 문장은 함께 이 규칙을 따른다(R457~R460, 글의 원본은 COPY). ① 사업자명을 아직 넣지 않았으면 첫 문장 "{상점명}입니다."만 빼고 문구를 준다. ② {상품}과 {판매 옵션}은 판매자가 정한 지금 이름이고, 상품이 연결되지 않은 주문이면 판매처의 상품명만 쓰고 판매 옵션과 품목명은 적지 않는다. {n}개는 내 판매 옵션 수량(판매처 주문 수량 × 상품 연결의 수량 배수), 연결되지 않은 주문이면 판매처 주문 수량이다(R466). 배수는 그 주문이 따르는 연결의 것이라 발주 뒤에 바뀐 배수를 쓰지 않는다. 적어 둔 공급처 품목명이 있고 앞의 이름과 다르면 "주문 {주문번호}"가 든 첫 문장 바로 뒤에 "품목명은 {공급처 품목명}입니다."를 붙이고, 적어 두지 않았거나 같으면 붙이지 않는다. 품목명은 상품에 지금 정해진 공급처가 아니라 그 발주를 받은 공급처의 것이다. ③ 판매처 조회로 취소가 끝난 것이 확인됐을 때만 "{n}개에 취소 요청이 왔습니다" 대신 "{n}개는 취소됐습니다"로 쓴다. ④ 다시 보내 달라는 문구에도 {판매 옵션}을 적는다. ⑤ 판매 옵션이 상품명과 같은 말이면 적지 않는다. 판매자확인필요는 전하지 않은 채 기한이 지나 들어온 때(TRN-CAN-27)에만 판매자전달대기와 같은 출고 중지 문구로 답하고, 전한 뒤 기한이 지난 때(TRN-CAN-06), 기한이 지난 뒤 전달함을 누른 때(TRN-CAN-47), 직접 출고(TRN-CAN-28)는 409 INVALID_TRANSITION이다. 어느 쪽인지는 그 클레임이 판매자확인필요로 들어온 마지막 상태 전이 사건으로 가린다(T277-168). 사유는 허용된 정형 사유만 사용하며 고객이 쓴 자유 글 사유 원문을 넣지 않는다. 고객철회됨이나 취소거부됨으로 끝난 취소는 그 취소로 생긴 다시 보내 달라고 알리기(shipment_resume_notice)가 열려 있을 때만 다시 보내 달라는 문구를 상점명·주문번호·상품·판매 옵션·수량·공급처 품목명으로 만든다(T277-168). 그 할 일이 닫혔으면 409 INVALID_TRANSITION이다. 돌려보내기에는 전할 문구가 없어 409다. 수취인 이름·연락처·주소를 넣지 않는다. 공급처 연락처는 저장할 자리(supplier_contacts)가 있지만 암호화와 읽는 worker(T277-63)가 아직 없어 null과 이유를 반환한다. 위에 적은 때가 모두 아니면 409 INVALID_TRANSITION이다. 읽기만 하며 클레임 상태를 바꾸거나 전달 여부를 기록하거나 공유 시도를 만들지 않는다.
+         * @description 서버가 판매자전달대기의 출고 중지 문구는 상점명·주문번호·상품·판매 옵션·수량·공급처 품목명, 판매자회수안내대기의 회수 문구는 상점명·주문번호·상품·판매 옵션·수량·공급처 품목명·사유·회수 송장으로 만든다. 세 문구의 이름과 문장은 함께 이 규칙을 따른다(R457~R460, 글의 원본은 COPY). ① 사업자명을 아직 넣지 않았으면 첫 문장 "{상점명}입니다."만 빼고 문구를 준다. ② {상품}과 {판매 옵션}은 판매자가 정한 지금 이름이고, 상품이 연결되지 않은 주문이면 판매처의 상품명만 쓰고 판매 옵션과 품목명은 적지 않는다. {n}개는 내 판매 옵션 수량(판매처 주문 수량 × 상품 연결의 수량 배수), 연결되지 않은 주문이면 판매처 주문 수량이다(R466). 배수는 그 발주를 받은 공급처의 줄에 남긴 것이라 발주 뒤에 바뀐 배수를 쓰지 않는다(§26 읽는 차례). 적어 둔 공급처 품목명이 있고 앞의 이름과 다르면 "주문 {주문번호}"가 든 첫 문장 바로 뒤에 "품목명은 {공급처 품목명}입니다."를 붙이고, 적어 두지 않았거나 같으면 붙이지 않는다. 품목명은 상품에 지금 정해진 공급처가 아니라 그 발주를 받은 공급처의 것이다. ③ 판매처 조회로 취소가 끝난 것이 확인됐을 때만 "{n}개에 취소 요청이 왔습니다" 대신 "{n}개는 취소됐습니다"로 쓴다. ④ 다시 보내 달라는 문구에도 {판매 옵션}을 적는다. ⑤ 판매 옵션이 상품명과 같은 말이면 적지 않는다. ⑥ 보낸 수량을 모르면(optionQuantity=null) 세 문구 모두 "{n}개" 자리에 "건"을 쓴다(R480). 취소 요청은 "주문 {주문번호} {상품} {판매 옵션} 건에 취소 요청이 왔습니다", 취소가 끝난 것이 확인됐으면 "주문 {주문번호} {상품} {판매 옵션} 건은 취소됐습니다", 회수 안내는 "주문 {주문번호} {상품} {판매 옵션} 건에 반품 요청이 왔습니다"(교환이면 교환), 다시 보내 달라는 글은 "출고 중지를 부탁드린 주문 {주문번호} {상품} {판매 옵션} 건은 취소가 없어졌습니다"다. 판매처 주문 수량은 문구에 넣지 않는다. 나머지 문장과 이름을 쓰는 법은 같다. 판매자확인필요는 전하지 않은 채 기한이 지나 들어온 때(TRN-CAN-27)에만 판매자전달대기와 같은 출고 중지 문구로 답하고, 전한 뒤 기한이 지난 때(TRN-CAN-06), 기한이 지난 뒤 전달함을 누른 때(TRN-CAN-47), 직접 출고(TRN-CAN-28)는 409 INVALID_TRANSITION이다. 어느 쪽인지는 그 클레임이 판매자확인필요로 들어온 마지막 상태 전이 사건으로 가린다(T277-168). 사유는 허용된 정형 사유만 사용하며 고객이 쓴 자유 글 사유 원문을 넣지 않는다. 고객철회됨이나 취소거부됨으로 끝난 취소는 그 취소로 생긴 다시 보내 달라고 알리기(shipment_resume_notice)가 열려 있을 때만 다시 보내 달라는 문구를 상점명·주문번호·상품·판매 옵션·수량·공급처 품목명으로 만든다(T277-168). 그 할 일이 닫혔으면 409 INVALID_TRANSITION이다. 돌려보내기에는 전할 문구가 없어 409다. 수취인 이름·연락처·주소를 넣지 않는다. 공급처 연락처는 저장할 자리(supplier_contacts)가 있지만 암호화와 읽는 worker(T277-63)가 아직 없어 null과 이유를 반환한다. 위에 적은 때가 모두 아니면 409 INVALID_TRANSITION이다. 읽기만 하며 클레임 상태를 바꾸거나 전달 여부를 기록하거나 공유 시도를 만들지 않는다.
          */
         get: operations["getClaimManualMessage"];
         put?: never;
@@ -1699,7 +1699,11 @@ export interface components {
             supplierContact: null;
             /** @constant */
             supplierContactUnavailableReason: "supplier_contact_storage_pending";
-        };
+            /** @description 문구의 "{n}개"에 쓴 수(R466, T277-341). 연결되지 않은 주문이면 판매처 주문 수량과 같고 모름이 아니다. null은 보낸 수량을 모르는 것이고 문구의 그 자리는 "건"이다. 화면은 문구 위에 "수량 확인 못 함(판매처 주문 {listingQuantity}개)"와 "보낸 수량을 확인하지 못해 문구에서 뺐어요. 필요하면 적어서 보내 주세요"를 보인다(R480). 필드가 없으면 모름이 아니라 이 값을 내지 않는 옛 서버이고, 화면은 문구만 보인다. */
+            optionQuantity?: number | null;
+            /** @description 판매처 주문 수량(T277-341). 문구에 넣지 않고 수량을 모를 때 화면에만 보인다. null은 직접 입력처럼 내 판매 옵션으로 적은 주문이라 판매처 주문 수량이 없는 것이다. 필드가 없으면 옛 서버다. */
+            listingQuantity?: number | null;
+        } & (unknown & unknown);
         /** @description 조회·판매자 안내 모델이다. approve/reject/cancel 요청 API는 없다. 환불은 판매처 값만 표시한다. */
         Claim: {
             /** @description 상세 조회에서 includeTradeInspectionReplies=true로 요청한 경우에만 포함. 같은 클레임의 거래 검수 회신을 target_version 오름차순으로 반환한다. 사진은 실제 첨부된 것만 포함한다. 다른 기존 응답과 목록에는 포함하지 않는다. */
@@ -1986,10 +1990,13 @@ export interface components {
             salesOptionId: string | null;
             productName: string;
             optionName: string;
+            /** @description 저장한 수 그대로다. 판매처 주문 수량인지 내 판매 옵션 수량인지 이 칸만으로는 모른다(T277-322). 화면은 optionQuantity를 쓰고, 그 칸이 없을 때만 이 값을 보인다. */
             quantity: number;
+            /** @description 이 발주 줄의 내 판매 옵션 수량(R466, T277-322). 발주를 확정한 뒤 배수나 연결을 바꿔도 그대로다. 확정 전 줄과 확정할 때 제외된 줄은 주문의 연결로 읽는다(x-quantity-unit-contract.reading.lineCases). null은 확정한 줄에 남긴 배수가 없거나 주문의 연결에서 배수를 읽지 못한 것이며 1을 곱한 수로 채우지 않는다. 화면은 "수량 확인 못 함"을 보인다(R478). 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이다. */
+            optionQuantity?: number | null;
             included: boolean;
-            /** @description 공개 제외 사유의 닫힌 enum. DB reason 원문·화면 문구와 구별한다. 양식 필수 누락은 TEMPLATE_REQUIRED_EMPTY와 templateMissingColumns로 투영하며 표시 문장은 목록의 header/binding에서 조립한다. SHIP_CHECK_REQUIRED는 이미 보냈는지 확인해야 하는 주문, RECIPIENT_UNAVAILABLE은 받는 사람 정보를 가져오지 못했거나 가져오는 중인 주문이다(T277-276). 홈의 빠진 까닭 ship_check, recipient_unavailable과 같은 사실이다. 새 값/알 수 없는 사유를 안전하게 처리하는 소비자 전환 검증 전 새 값 실제 발행 금지. */
-            exclusionReason: ("CLAIM_OPEN" | "ORDER_CANCELED" | "MAPPING_INCOMPLETE" | "PREFLIGHT_FAILED" | "EXCHANGE_DUPLICATE_SUSPECTED" | "TEMPLATE_REQUIRED_EMPTY" | "SHIP_CHECK_REQUIRED" | "RECIPIENT_UNAVAILABLE") | null;
+            /** @description 공개 제외 사유의 닫힌 enum. DB reason 원문·화면 문구와 구별한다. 양식 필수 누락은 TEMPLATE_REQUIRED_EMPTY와 templateMissingColumns로 투영하며 표시 문장은 목록의 header/binding에서 조립한다. SHIP_CHECK_REQUIRED는 이미 보냈는지 확인해야 하는 주문, RECIPIENT_UNAVAILABLE은 받는 사람 정보를 가져오지 못했거나 가져오는 중인 주문이다(T277-276). 홈의 빠진 까닭 ship_check, recipient_unavailable과 같은 사실이다. QUANTITY_UNKNOWN은 상품은 연결됐는데 연결한 수량을 확인하지 못한 주문이고 홈의 quantity_unknown과 같은 사실이다(R478). 새 값/알 수 없는 사유를 안전하게 처리하는 소비자 전환 검증 전 새 값 실제 발행 금지. */
+            exclusionReason: ("CLAIM_OPEN" | "ORDER_CANCELED" | "MAPPING_INCOMPLETE" | "PREFLIGHT_FAILED" | "EXCHANGE_DUPLICATE_SUSPECTED" | "TEMPLATE_REQUIRED_EMPTY" | "SHIP_CHECK_REQUIRED" | "RECIPIENT_UNAVAILABLE" | "QUANTITY_UNKNOWN") | null;
             /** @description purchase_orders의 독립 쓰기 root 판. 상태 version·집계/MAX·강한 GET ETag와 다르다. */
             revision: components["schemas"]["Revision"];
             /** @description TEMPLATE_REQUIRED_EMPTY에서 필수·최소1개인 빠진 칸 목록. 포함 행/다른 제외 사유는 없거나[]다. 기존 enum을 자유 문자열로 바꾸지 않는다. 화면은 header/binding으로 문구를 조립하며 원문 수취인 값은 없다. */

@@ -745,10 +745,13 @@ export interface components {
             salesOptionId: string | null;
             productName: string;
             optionName: string;
+            /** @description 저장한 수 그대로다. 판매처 주문 수량인지 내 판매 옵션 수량인지 이 칸만으로는 모른다(T277-322). 화면은 optionQuantity를 쓰고, 그 칸이 없을 때만 이 값을 보인다. */
             quantity: number;
+            /** @description 이 발주 줄의 내 판매 옵션 수량(R466, T277-322). 발주를 확정한 뒤 배수나 연결을 바꿔도 그대로다. 확정 전 줄과 확정할 때 제외된 줄은 주문의 연결로 읽는다(x-quantity-unit-contract.reading.lineCases). null은 확정한 줄에 남긴 배수가 없거나 주문의 연결에서 배수를 읽지 못한 것이며 1을 곱한 수로 채우지 않는다. 화면은 "수량 확인 못 함"을 보인다(R478). 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이다. */
+            optionQuantity?: number | null;
             included: boolean;
-            /** @description 공개 제외 사유의 닫힌 enum. DB reason 원문·화면 문구와 구별한다. 양식 필수 누락은 TEMPLATE_REQUIRED_EMPTY와 templateMissingColumns로 투영하며 표시 문장은 목록의 header/binding에서 조립한다. SHIP_CHECK_REQUIRED는 이미 보냈는지 확인해야 하는 주문, RECIPIENT_UNAVAILABLE은 받는 사람 정보를 가져오지 못했거나 가져오는 중인 주문이다(T277-276). 홈의 빠진 까닭 ship_check, recipient_unavailable과 같은 사실이다. 새 값/알 수 없는 사유를 안전하게 처리하는 소비자 전환 검증 전 새 값 실제 발행 금지. */
-            exclusionReason: ("CLAIM_OPEN" | "ORDER_CANCELED" | "MAPPING_INCOMPLETE" | "PREFLIGHT_FAILED" | "EXCHANGE_DUPLICATE_SUSPECTED" | "TEMPLATE_REQUIRED_EMPTY" | "SHIP_CHECK_REQUIRED" | "RECIPIENT_UNAVAILABLE") | null;
+            /** @description 공개 제외 사유의 닫힌 enum. DB reason 원문·화면 문구와 구별한다. 양식 필수 누락은 TEMPLATE_REQUIRED_EMPTY와 templateMissingColumns로 투영하며 표시 문장은 목록의 header/binding에서 조립한다. SHIP_CHECK_REQUIRED는 이미 보냈는지 확인해야 하는 주문, RECIPIENT_UNAVAILABLE은 받는 사람 정보를 가져오지 못했거나 가져오는 중인 주문이다(T277-276). 홈의 빠진 까닭 ship_check, recipient_unavailable과 같은 사실이다. QUANTITY_UNKNOWN은 상품은 연결됐는데 연결한 수량을 확인하지 못한 주문이고 홈의 quantity_unknown과 같은 사실이다(R478). 새 값/알 수 없는 사유를 안전하게 처리하는 소비자 전환 검증 전 새 값 실제 발행 금지. */
+            exclusionReason: ("CLAIM_OPEN" | "ORDER_CANCELED" | "MAPPING_INCOMPLETE" | "PREFLIGHT_FAILED" | "EXCHANGE_DUPLICATE_SUSPECTED" | "TEMPLATE_REQUIRED_EMPTY" | "SHIP_CHECK_REQUIRED" | "RECIPIENT_UNAVAILABLE" | "QUANTITY_UNKNOWN") | null;
             /** @description purchase_orders의 독립 쓰기 root 판. 상태 version·집계/MAX·강한 GET ETag와 다르다. */
             revision: components["schemas"]["Revision"];
             /** @description TEMPLATE_REQUIRED_EMPTY에서 필수·최소1개인 빠진 칸 목록. 포함 행/다른 제외 사유는 없거나[]다. 기존 enum을 자유 문자열로 바꾸지 않는다. 화면은 header/binding으로 문구를 조립하며 원문 수취인 값은 없다. */
@@ -849,7 +852,12 @@ export interface components {
             stateRecognized: boolean;
             fulfillmentState: components["schemas"]["OrderState"];
             claimIds: string[];
+            /** @description 저장한 수 그대로다. 판매처 주문 수량인지 내 판매 옵션 수량인지 이 칸만으로는 모른다(T277-322). 화면은 optionQuantity와 listingQuantity를 쓰고, 두 칸이 모두 없을 때만 이 값을 보인다. */
             quantity: number;
+            /** @description 내 판매 옵션 수량(R466, T277-322). 연결되지 않은 주문이면 판매처 주문 수량과 같다. null은 읽어야 할 배수를 읽지 못한 것이며 1을 곱한 수로 채우지 않는다. 발주서에 들었지만 확정 전인 주문은 모름이 아니다. 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이다. 읽는 차례와 어느 줄을 볼지는 x-quantity-unit-contract.reading이다. */
+            optionQuantity?: number | null;
+            /** @description 판매처 주문 수량(T277-322). null은 직접 입력처럼 내 판매 옵션으로 적은 주문이라 판매처 주문 수량이 없는 것이고 모름이 아니다. optionQuantity와 다르면 화면은 "{optionQuantity}개(판매처 주문 {listingQuantity}개)"를, 같거나 null이면 "{optionQuantity}개"를 보인다. optionQuantity가 null이면 "수량 확인 못 함(판매처 주문 {listingQuantity}개)"다(R478). 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이다. */
+            listingQuantity?: number | null;
             paidAt: string | null;
             /**
              * Format: date-time
@@ -878,7 +886,7 @@ export interface components {
             claimEndNotice?: components["schemas"]["ClaimEndNotice"] | null;
             /** @description 반품이나 교환이 다시 들어온 주문에 앞 물건이 아직 있을 수 있는지(T277-285, R421). 새 클레임이 열려 있고 그 클레임에 도착이나 검수 기록이 없는 동안만 준다. null은 보일 줄이 없는 것이고 모름이 아니다. 필드가 없으면 옛 서버이거나 이력이나 공급처를 확인하지 못한 것이며 줄을 보이지 않는다. */
             priorReturn?: components["schemas"]["PriorReturn"] | null;
-        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
         /** @enum {string} */
         OrderState: "신규" | "매칭필요" | "발주대기" | "발주보류" | "발주전송됨" | "공급사확인" | "공급사불가" | "출고중지요청" | "출고중지됨" | "송장수령" | "송장오류" | "송장반영중" | "반영확인필요" | "발송처리완료" | "이행중단" | "수취인가림";
         /** @description masked=true면 모든 수취인 원 필드는 null. 마스킹 문자열로 원문 일부를 새지 않는다. 안심번호 우선. masked=false이고 notCollected=true가 아닌데 나머지 칸이 모두 null이면 받는 사람 정보를 모르는 것이다. notCollected 필드가 있는지로 판단하지 않는다. recipient=null로 온 멈춘 주문과, 이미 발송됐지만 취소가 열려 있어 끝내지 못한 주문이 이 모양이다. 모르는 동안에는 발주하지 않는다(T277-241). */
@@ -1291,7 +1299,7 @@ export interface components {
             listing?: components["schemas"]["HomeTaskListing"];
             /** @description 상세 정보 줄의 값. 필드가 없으면 옛 서버이거나 더 줄 값이 없는 할 일이다. */
             detail?: components["schemas"]["HomeTaskDetail"];
-        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
         /** @description 읽기용 처리 대상. listing_connection은 DB §3.2/Q03의 seller/source와 두 원문 정확값 영역을 재사용하며 저장행 UUID·parent 승인 UUID를 그룹 키로 쓰지 않는다. 다른 대상은 기존의 현재 인가된 실체 ID다. connection.id는 범위를 합성하지 않은 기존 연결 ID이며 범위가 필요한 원인에만 scope를 넣고 나머지는 null 대신 생략한다. 처리 action은 안정된 동작 분류이며 scope를 문자열에 붙이지 않는다. 새 영속 테이블이나 쓰기 capability가 아니다. */
         HomeTaskTarget: {
             /** @enum {string} */
@@ -1567,7 +1575,7 @@ export interface components {
             inspection?: components["schemas"]["HomeTaskInspection"] | null;
             /** @description 비어 있는 칸 전부. 적은 순서(공급처, 발주 시각, 품목명, 상품 코드)로만 준다. 첫 칸이 badgeKind와 같다. null은 모르는 것이다. */
             missingFields?: ("supplier" | "order_time" | "item_name" | "sku")[] | null;
-            /** @description 그 할 일을 끝내면 발주될 주문 수. 연결 필요, 연결 확인, 거래처 상품의 할 일(재고 품절, 바뀜, 연결 끊김)에만 준다. 연결 필요는 R376대로 취소가 열린 주문과 반품·교환이 들어온 원 주문은 빼고 교환 재발송 건은 센다. 이미 보냈는지 묻는 주문은 답하기 전에 넣지 않고 "아직 안 보냈어요"라고 답하면 넣는다(T277-276). 0은 확인된 0건이고 그래도 할 일은 남는다. null은 모르는 것이다. */
+            /** @description 그 할 일을 끝내면 발주될 주문 수. 연결 필요, 연결 확인, 거래처 상품의 할 일(재고 품절, 바뀜, 연결 끊김)에만 준다. 연결 필요는 R376대로 취소가 열린 주문과 반품·교환이 들어온 원 주문은 빼고 교환 재발송 건은 센다. 이미 보냈는지 묻는 주문은 답하기 전에 넣지 않고 "아직 안 보냈어요"라고 답하면 넣는다(T277-276). 연결 필요와 연결 확인에서는 판매자가 내 상품을 직접 고른 주문을 넣지 않는다(R478). 0은 확인된 0건이고 그래도 할 일은 남는다. null은 모르는 것이다. */
             waitingOrderCount?: number | null;
             /** @description waitingOrderCount로 센 주문 가운데 가장 이른 발송 기한. null의 뜻은 waitingOrderCount로 갈린다. 0이면 센 주문이 없고, 1 이상이면 아는 기한이 없고, null이면 모른다. */
             earliestShippingDeadline?: components["schemas"]["DispatchDeadline"] | null;
@@ -1600,6 +1608,11 @@ export interface components {
             trackingIssue?: components["schemas"]["HomeTaskTrackingIssue"] | null;
             /** @description 연결 확인의 까닭과 바뀐 것. null은 모르는 것이다. */
             connectionCheck?: components["schemas"]["HomeTaskConnectionCheck"] | null;
+            /**
+             * @description 연결 필요의 까닭이 상품을 연결하지 않은 것이 아닐 때만 준다(R478, T277-322). quantity_unknown은 상품은 연결됐는데 연결한 수량을 확인하지 못한 주문이 기다리는 것이고, 화면은 "연결한 수량을 확인하지 못했어요. 연결을 해제하고 다시 연결해 주세요"를 보인다. 필드가 없으면 보통의 연결 필요이거나 옛 서버다. 줄에 재확인필요가 있으면 연결 확인이 먼저이고 이 필드를 주지 않는다. 연결을 해제한 뒤에는 기다리던 주문의 판매 옵션도 비우므로 보통의 연결 필요이고 이 필드를 주지 않는다.
+             * @enum {string}
+             */
+            connectionIssue?: "quantity_unknown";
             /** @description 거래처 상품 바뀜과 연결 끊김의 상품 연결. null은 모르는 것이고 화면은 그 연결을 고치는 버튼을 쓸 수 없다. */
             supplyLink?: components["schemas"]["HomeTaskSupplyLink"] | null;
             /**
@@ -1974,10 +1987,10 @@ export interface components {
             taskId: string | null;
         } & (unknown & unknown & unknown & unknown & unknown);
         /**
-         * @description 발주에서 빠진 까닭(R381). COPY "빠진 까닭"의 문구 하나와 1대1이다. 적힌 차례가 세는 순서이고 한 주문은 앞의 것 하나로만 센다. 클레임 보류는 취소 요청(cancel_requested)과 교환 재발송의 클레임 확인 필요(exchange_check)로 나눴고 세는 순서는 같다. ship_check는 이미 보냈는지 확인해야 하는 주문, recipient_unavailable은 받는 사람 정보를 가져오지 못했거나 가져오는 중인 주문이다(T277-276). 어느 문구가 어느 값인지는 x-home-v2-contract.excludedOrders가 원본이다. BatchLine.exclusionReason과는 다른 목록이다.
+         * @description 발주에서 빠진 까닭(R381). COPY "빠진 까닭"의 문구 하나와 1대1이다. 적힌 차례가 세는 순서이고 한 주문은 앞의 것 하나로만 센다. 클레임 보류는 취소 요청(cancel_requested)과 교환 재발송의 클레임 확인 필요(exchange_check)로 나눴고 세는 순서는 같다. ship_check는 이미 보냈는지 확인해야 하는 주문, recipient_unavailable은 받는 사람 정보를 가져오지 못했거나 가져오는 중인 주문이다(T277-276). quantity_unknown은 상품은 연결됐는데 연결한 수량을 확인하지 못한 주문이다(R478). mapping_required 다음이고 missing_supplier 앞이다. 연결을 다시 확인해야 하는 줄이면 mapping_required로 센다. 어느 문구가 어느 값인지는 x-home-v2-contract.excludedOrders가 원본이다. BatchLine.exclusionReason과는 다른 목록이다.
          * @enum {string}
          */
-        HomeExcludedReason: "marketplace_canceled" | "marketplace_shipped" | "cancel_requested" | "exchange_check" | "ship_check" | "recipient_unavailable" | "mapping_required" | "missing_supplier" | "supply_connection_removed" | "supply_product_changed" | "supply_out_of_stock" | "template_required_empty" | "recheck_failed";
+        HomeExcludedReason: "marketplace_canceled" | "marketplace_shipped" | "cancel_requested" | "exchange_check" | "ship_check" | "recipient_unavailable" | "mapping_required" | "quantity_unknown" | "missing_supplier" | "supply_connection_removed" | "supply_product_changed" | "supply_out_of_stock" | "template_required_empty" | "recheck_failed";
         /** @description 501줄 이상이면 앞 500줄만 반환하고 partial이다. 부분 확인·R203·R297은 확인할 수 없는 줄이나 수를 만들지 않는다. 합계를 제공하지 않는다. */
         HomeProductDispatches: {
             snapshot: string;
@@ -2012,7 +2025,7 @@ export interface components {
             /** @enum {string} */
             group: "overdue" | "today" | "automatic" | "sent_today" | "unknown_route";
             orderCount: number;
-            /** @description 현재 po_lines.quantity 합. 원본 줄이 하나라도 없으면 null이며 전체 coverage는 partial이다. */
+            /** @description 내 판매 옵션 수량의 합(R466). 더한 주문 가운데 하나라도 수량을 모르면 null이고 화면은 "수량 확인 못 함"을 보인다(R478). 원본 줄이 없거나 수량을 모르는 줄이 든 것이며 전체 coverage는 partial이다. 확정 전 줄과 확정할 때 제외된 줄은 모름이 아니라 주문의 연결로 읽는다(x-quantity-unit-contract.reading.lineCases). 배수를 저장하기 전(T277-321)에는 현재 po_lines.quantity 합이고 그때는 배수가 모두 1이라 같은 수다. */
             quantity: number | null;
         };
         /** @description 페이지 절단 전 동일 상품 집합에서 상품별 Revenue를 계산하고 totals를 집계한다. totals는 현재 페이지 합이 아니며 모든 페이지에서 같다. 처음 표시한 기간의 행·합계와 asOf를 salesSnapshot에 고정하며 후속 페이지도 유지한다. 행/합계 period=페이지 period, Revenue.asOf는 최초 집계 경계이며 homeSnapshot의 현재 표시 매출·수집 시각과 구별한다. 최초 asOf+900초 비연장과 만료 기록 expires_at+24시간의410/그 뒤400 및 같은 필터 첫 페이지 재조회는 ProductSalesSnapshot 설명을 따른다. 금액은 확인된 부분 합·null·0을 보존하며 unknownAmountCount/missingCostSaleCount·coverage/stale를 함께 읽는다. 공급가 차감은 전체 salesAmount에서 일부 비용을 빼지 않고 유효 수치 공급가와 판매 금액이 확인된 같은 판매 부분집합의 차액이다. 미연결 판매/목록 밖 상품을 임의 귀속하지 않아 Dashboard.revenue 전체 총계와 다를 수 있다. q/선택 상품/homeFilter/가운데 페이지는 이 전체 범위를 바꾸지 않는다. */

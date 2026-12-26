@@ -20,6 +20,7 @@
   "b": [
     "test/batch-channel.integration.test.ts",
     "test/business-name.integration.test.ts",
+    "test/claim-read.integration.test.ts",
     "test/home-claim-option.integration.test.ts",
     "test/home-judgment-regression.integration.test.ts",
     "test/home-product-quantity.integration.test.ts",

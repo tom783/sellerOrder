@@ -1,6 +1,7 @@
 import { sql } from "kysely";
 import { z } from "zod";
 import { ApiError, problemResponse } from "./problem.ts";
+import { claimView } from "./claim-view.ts";
 import { StateChanges } from "./state-changes.ts";
 import type { CommandReference } from "./commands.ts";
 import type { TenantContext } from "./transaction.ts";
@@ -236,25 +237,8 @@ export async function followupResult(context: TenantContext, claimId: string, ki
   return { claimId, orderItemId: claim.order_item_id, revision: reference.resultRevision!, taskKind: kind, completedAt: reference.confirmedAt! };
 }
 
-const clip = (value: string, length: number) => [...value].slice(0, length).join("");
-
-/** Claim of the contract right after the mark. No column holds a reason, a collection tracking or a refund yet (KG-06). */
+/** Claim right after the mark, also when the same key comes again later. The same code as getClaim. */
 export async function deliveredClaim(context: TenantContext, claimId: string, reference: CommandReference) {
-  const row = (await sql<{ order_item_id: string; kind: ClaimKind; raw: string; occurred_at: Date; observed_at: Date; deadline_at: Date | null; product: string; option: string; domain: string; to_state: string }>`
-    select c.order_item_id, c.kind, c.external_status_raw raw, coalesce(c.external_created_at, c.observed_at) occurred_at, c.observed_at, c.deadline_at,
-      i.name_snapshot product, i.option_snapshot "option", e.domain, e.to_state
-    from claims c
-    join order_items i on i.seller_id = c.seller_id and i.id = c.order_item_id
-    join state_events e on e.seller_id = c.seller_id and e.claim_id = c.id and e.aggregate_version = ${reference.resultRevision!}::bigint
-    where c.seller_id = ${context.sellerId}::uuid and c.id = ${claimId}::uuid`.execute(context.tx)).rows[0];
-  if (!row) throw new Error("전달함 결과의 클레임이 없습니다.");
-  return {
-    id: claimId, revision: reference.resultRevision!, orderItemId: row.order_item_id,
-    productName: clip(row.product, 200), optionName: clip(row.option, 500),
-    kind: ({ cancel: "CANCEL", return: "RETURN", exchange: "EXCHANGE" } as const)[row.kind], rawState: clip(row.raw, 100),
-    cancelState: row.domain === "cancel" ? row.to_state : null, returnState: row.domain === "return" ? row.to_state : null,
-    reason: "", occurredAt: row.occurred_at.toISOString(), observedAt: row.observed_at.toISOString(), dueAt: row.deadline_at?.toISOString() ?? null,
-    supplierResponse: null, supplierRespondedAt: null, collectionTracking: null, inspection: null, photoFileIds: [],
-    replacementOrderItemId: null, refundRawState: null, refundAmount: null, externalUrl: null,
-  };
+  if (reference.resultRevision === undefined) throw new Error("전달함 결과의 판이 없습니다.");
+  return claimView(context, claimId, reference.resultRevision);
 }
