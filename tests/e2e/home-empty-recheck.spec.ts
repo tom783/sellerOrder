@@ -23,6 +23,8 @@ function gate() { let open!: () => void; const wait = new Promise<void>(resolve 
 /** 다음 요청부터 문을 열 때까지 답을 붙잡아 둔다. */
 async function hold(page: Page, url: string) { const { wait, open } = gate(); await page.route(url, async route => { await wait; await route.fallback(); }); return open; }
 const limited = (seconds: number) => (route: Route) => route.fulfill({ status: 429, json: { ...problem("RATE_LIMITED", 429, true), retryAfterSeconds: seconds } });
+/** 판매처 상태와 판매 현황의 답을 모두 받았다. 읽는 중의 빈 줄에는 글자가 없어 toBeEmpty로는 가려지지 않는다. */
+const answered = (page: Page) => expect(page.locator(".home-status-skeleton")).toHaveCount(0);
 const press = async (button: Locator) => { await button.focus(); await button.page().keyboard.press("Enter"); };
 
 test.describe("홈을 다시 읽으면 판매처 상태와 판매 현황도 함께 새로 읽는다", () => {
@@ -30,13 +32,13 @@ test.describe("홈을 다시 읽으면 판매처 상태와 판매 현황도 함�
   async function open(page: Page) {
     await page.clock.install({ time: night });
     const quiet = await quietApi(page); await page.clock.setFixedTime(night); await page.goto("/");
-    await expect(shops(page)).toContainText("연결됨"); await expect(sales(page).locator("tbody tr")).toHaveCount(50);
+    await expect(shops(page)).toContainText("연결됨"); await expect(sales(page).locator("tbody tr")).toHaveCount(50); await expect(list(page).locator(".dispatch-sent")).toHaveCount(6);
     return { ...quiet, midnight: async () => { await page.clock.setFixedTime(morning); await page.clock.runFor(60_000); } };
   }
   test("자정을 넘겨 모두 읽지 못하면 어제의 값을 지우고, 다시 확인하면 새 값을 보인다", async ({ page }) => {
     const { scene, asked, midnight } = await open(page), counts = [asked.dashboard, asked.sales.length];
     Object.assign(scene, failed); await midnight();
-    await expect(title(page, "할 일을 확인하지 못했어요")).toBeVisible(); await expect(right(page)).toBeEmpty(); await expect(surface(page)).not.toContainText(before);
+    await expect(title(page, "할 일을 확인하지 못했어요")).toBeVisible(); await answered(page); await expect(right(page)).toBeEmpty(); await expect(surface(page)).not.toContainText(before);
     expect(asked.dashboard).toBeGreaterThan(counts[0]!); expect(asked.sales.length).toBeGreaterThan(counts[1]!);
     Object.assign(scene, { sales: salesRows(3), shops: [broken] }); await again(list(page)).click();
     await expect(shops(page)).toContainText("연결 끊김"); await expect(sales(page).locator("tbody tr")).toHaveCount(3); await expect(title(page, "할 일을 확인하지 못했어요")).toBeVisible();
@@ -54,7 +56,7 @@ test.describe("홈을 다시 읽으면 판매처 상태와 판매 현황도 함�
     await page.setViewportSize(viewport); const { scene } = await quietApi(page, { dispatch: "fail" }); await page.goto("/");
     await expect(shops(page)).toContainText("연결됨"); await expect(sales(page)).toContainText("횡성 한우");
     Object.assign(scene, failed); await again(list(page).locator(".all-clear-sent")).click();
-    await expect(title(page, "할 일을 확인하지 못했어요")).toBeVisible(); await expect(surface(page)).not.toContainText(before); await expect(page.locator(".home-status")).toHaveCount(0);
+    await expect(title(page, "할 일을 확인하지 못했어요")).toBeVisible(); await answered(page); await expect(surface(page)).not.toContainText(before); await expect(page.locator(".home-status")).toHaveCount(0);
     Object.assign(scene, { summary: "ok", dispatch: "ok", sales: salesRows(3), shops: [], snapshot: "next-snapshot" }); await again(list(page)).click();
     await expect(shops(page)).toContainText("연결된 판매처가 없어요"); await expect(sales(page)).toContainText("3개 상품");
   });
@@ -110,7 +112,7 @@ test("파는 판매처가 없다고 확인된 상품은 정보 없음과 나누�
   // 열 이름이 없는 휴대폰과 좁은 칸
   for (const viewport of [phone, { width: 1024, height: 800 }]) {
     await page.setViewportSize(viewport); await expect(sales(page)).toHaveAttribute("data-shape", "list");
-    await expect(sales(page).locator("li").nth(0)).toHaveText("횡성 한우 국거리 300g파는 판매처 없음 · 옵션 2 · 취소·반품 33,222,000원"); await expect(sales(page).locator("li").nth(1)).toHaveText("제주 은갈치 손질 4토막정보 없음 · 옵션 2 · 취소·반품 03,162,000원");
+    await expect(sales(page).locator("li").nth(0)).toHaveText("횡성 한우 국거리 300g파는 판매처 없음 · 옵션 2 · 취소·반품 33,222,000원"); await expect(sales(page).locator("li").nth(1)).toHaveText("제주 은갈치 손질 4토막파는 판매처 정보 없음 · 옵션 2 · 취소·반품 03,162,000원");
   }
 });
 
@@ -144,7 +146,7 @@ test.describe("상품을 일부만 읽음(R431)", () => {
   });
 
   test("보이던 상품을 두는 것은 이 버튼으로 읽을 때뿐이고 홈 전체를 다시 읽으면 지운다", async ({ page }) => {
-    const { scene, asked } = await quietApi(page, { salesSize: 20, salesPart: "expired", summary: "fail" }); await page.goto("/"); await expect(rows(page)).toHaveCount(20);
+    const { scene, asked } = await quietApi(page, { salesSize: 20, salesPart: "expired", summary: "fail" }); await page.goto("/"); await expect(rows(page)).toHaveCount(20); await expect(line(page)).toBeVisible();
     // 처음부터 다시 읽지도 못하면 읽었던 상품과 이 줄이 남는다.
     scene.sales = "fail"; await press(again(line(page))); await expect(again(line(page))).toBeEnabled(); await expect(line(page)).toBeVisible(); await expect(rows(page)).toHaveCount(20); await expect(again(line(page))).toBeFocused();
     const read = asked.sales.length; await again(list(page)).click();
@@ -173,8 +175,9 @@ test("보낸 발주 기록의 cursor가 되풀이되면 읽기를 멈추고 다 
 
 test("가운데의 다시 확인하기를 키보드로 눌러도 초점이 목록에 남는다", async ({ page }) => {
   const { scene } = await quietApi(page, { dispatch: "fail" }); await page.goto("/"); const area = list(page).locator(".task-results");
-  // 0건의 발주 기록
-  Object.assign(scene, { dispatch: "ok", snapshot: "read" }); await press(again(list(page).locator(".all-clear-sent"))); await expect(list(page).locator(".dispatch-sent")).toHaveCount(6); await expect(area).toBeFocused();
+  // 0건의 발주 기록. 첫 답이 화면에 나온 뒤에 장면을 바꾼다. 먼저 바꾸면 느린 때에는 처음부터 다 읽혀 누를 버튼이 없다.
+  const record = again(list(page).locator(".all-clear-sent")); await expect(record).toBeVisible();
+  Object.assign(scene, { dispatch: "ok", snapshot: "read" }); await press(record); await expect(list(page).locator(".dispatch-sent")).toHaveCount(6); await expect(area).toBeFocused();
   // 하나도 확인하지 못함. 다시 실패해도 같다.
   scene.summary = "fail"; await page.reload(); await press(again(list(page))); await expect(area).toBeFocused(); await expect(title(page, "할 일을 확인하지 못했어요")).toBeVisible(); await expect(area).toBeFocused();
   await page.keyboard.press("Tab"); await expect(again(list(page))).toBeFocused();

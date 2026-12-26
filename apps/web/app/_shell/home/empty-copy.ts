@@ -24,6 +24,8 @@ export const statusCopy = {
   connectionsUnread: "판매처 상태를 확인하지 못했어요", salesUnread: "판매 현황을 확인하지 못했어요",
   /** 기획 답 R431. 상품을 일부만 읽음, 파는 판매처가 없다고 확인됨(열 이름이 있는 표와 없는 줄). */
   salesPartial: "상품을 다 확인하지 못했어요", noChannels: "없음", noChannelsNamed: "파는 판매처 없음",
+  /** 파는 판매처를 모르는데 열 이름이 없는 줄(COPY "휴대폰의 상품별 판매 현황"). 열 이름이 있는 표는 unknown이다. */
+  unknownChannelsNamed: "파는 판매처 정보 없음",
   /** 모르는 값. 0으로 적지 않는다. */
   unknown: "정보 없음", someUnknown: (count: number) => `미확인 ${number(count)}건 제외`,
 };

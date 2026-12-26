@@ -5,9 +5,11 @@ import { chromium } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { startSmokeWeb } from "../../../../apps/web/smoke-server.ts";
 import { quietApi } from "../../../../tests/e2e/empty-states-data.ts";
-import { scenes } from "./scenes.mjs";
+// SCENES=docs/verification/evidence/T277-305/scenes.mjs처럼 다른 작업의 장면을 쓸 수 있다.
+const { scenes } = await import(process.env.SCENES ? pathToFileURL(process.env.SCENES).href : "./scenes.mjs");
 
 const [label, output, built] = process.argv.slice(2);
 if (!label || !output) throw new Error("이름표와 출력 폴더가 필요합니다.");
@@ -20,13 +22,14 @@ const sizes = [[1440, 840], [1024, 768], [768, 1024], [390, 844], [360, 780], [3
 const only = process.env.ONLY?.split(",");
 const web = await startSmokeWeb(), browser = await chromium.launch(), observations = [], errors = [], focus = [];
 const open = async (name, width, height) => {
-  const { path = "/", midnight, least, ...scene } = scenes[name], page = await browser.newPage({ viewport: { width, height } });
+  const { path = "/", midnight, least, search, ...scene } = scenes[name], page = await browser.newPage({ viewport: { width, height } });
   page.on("pageerror", error => errors.push(`${name} ${width}: ${error}`));
   if (midnight) await page.clock.install({ time: "2026-12-24T14:59:30Z" });
   await quietApi(page, structuredClone(scene));
   if (midnight) await page.clock.setFixedTime("2026-12-24T14:59:30Z");
   await page.goto(web.url + path); await page.waitForLoadState("networkidle");
   if (midnight) { await page.locator(".dispatch-when").first().waitFor(); await page.clock.setFixedTime("2026-12-24T15:01:00Z"); await page.clock.runFor(60_000); await page.waitForLoadState("networkidle"); }
+  if (search) { const input = page.getByRole("searchbox", { name: "상품명 검색", exact: true }).filter({ visible: true }); await input.fill(search); await input.press("Enter"); await page.waitForLoadState("networkidle"); await page.locator(".search-empty").waitFor(); }
   await page.evaluate(() => document.fonts.ready);
   // 화면 밖에 있는 "본문으로 이동"이 창보다 긴 캡처에만 찍히는 것을 막는다.
   await page.addStyleTag({ content: ".skip-link { display: none; }" });
@@ -35,7 +38,7 @@ const open = async (name, width, height) => {
 try {
   const jobs = Object.keys(scenes).filter(name => !only || only.includes(name)).flatMap(name => sizes.filter(([width]) => width >= (scenes[name].least ?? 0)).map(([width, height]) => ({ name, width, height })));
   const order = jobs.map(job => `${job.name}-${job.width}`);
-  if (label === "뒤" && !only) jobs.push(...[["focus-row", 1440, ".home-sales tbody a"], ["focus-row", 390, ".home-sales li > a"], ["focus-more", 390, ".sales-more"], ["focus-scroll", 1440, ".sales-scroll"], ["focus-products", 1440, ".task-normal a"], ["focus-recheck", 390, ".dispatch-recheck", "unread"], ["focus-connections-recheck", 1440, ".home-status-side:first-child .dispatch-recheck", "zero-status-unread"], ["focus-sales-recheck", 390, ".home-status-side:last-child .dispatch-recheck", "zero-status-unread"], ["focus-record-recheck", 390, ".all-clear-sent .dispatch-recheck", "zero-dispatch-part"], ["focus-rest-recheck", 1440, ".recheck-inline", "sales-part"]].map(([shot, width, selector, name = "zero"]) => ({ shot, name, width, height: width === 390 ? 844 : 840, selector })));
+  if (label === "뒤" && !only && !process.env.SCENES) jobs.push(...[["focus-row", 1440, ".home-sales tbody a"], ["focus-row", 390, ".home-sales li > a"], ["focus-more", 390, ".sales-more"], ["focus-scroll", 1440, ".sales-scroll"], ["focus-products", 1440, ".task-normal a"], ["focus-recheck", 390, ".dispatch-recheck", "unread"], ["focus-connections-recheck", 1440, ".home-status-side:first-child .dispatch-recheck", "zero-status-unread"], ["focus-sales-recheck", 390, ".home-status-side:last-child .dispatch-recheck", "zero-status-unread"], ["focus-record-recheck", 390, ".all-clear-sent .dispatch-recheck", "zero-dispatch-part"], ["focus-rest-recheck", 1440, ".recheck-inline", "sales-part"]].map(([shot, width, selector, name = "zero"]) => ({ shot, name, width, height: width === 390 ? 844 : 840, selector })));
   await Promise.all(Array.from({ length: 5 }, async () => { for (let job; (job = jobs.shift());) {
     const { name, width, height, shot, selector } = job, page = await open(name, width, height);
     if (shot) {

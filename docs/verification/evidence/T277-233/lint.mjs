@@ -6,9 +6,11 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { createServer, request } from "node:http";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { startSmokeWeb } from "../../../../apps/web/smoke-server.ts";
 import { quietApi } from "../../../../tests/e2e/empty-states-data.ts";
-import { scenes } from "./scenes.mjs";
+// SCENES=docs/verification/evidence/T277-305/scenes.mjs처럼 다른 작업의 장면을 쓸 수 있다.
+const { scenes } = await import(process.env.SCENES ? pathToFileURL(process.env.SCENES).href : "./scenes.mjs");
 
 const output = process.argv[2];
 if (!output) throw new Error("결과 폴더가 필요합니다.");

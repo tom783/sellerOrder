@@ -7,7 +7,7 @@ import { useStacked } from "./use-stacked.ts";
 
 /**
  * 고른 칸을 열었을 때 목록이 저절로 고른 것(SCR-01, R393). product·batch·task·unrelated는 한 번 정하면 목록이 바뀌어도 그대로 둔다.
- * nothing은 줄은 있지만 홈 안에서 열 것이 없음, none은 고른 칸에만 줄이 없음, empty는 할 일이 정말 0건, unread는 할 일을 하나도 확인하지 못함이다.
+ * nothing은 줄은 있지만 홈 안에서 열 것이 없음, none은 고른 칸에만 줄이 없음, empty는 읽은 할 일이 0건(최근 값이 아닌 때도 같음), unread는 할 일을 하나도 확인하지 못함이다.
  * reading은 목록을 읽는 중, checking은 읽었지만 서버가 아직 확인하고 있어 보일 줄이 없음이다. old는 줄을 주지 않는 옛 서버라 할 일이 있는데도 고를 줄이 없음이다. null이면 목록이 아직 말하지 않았다.
  */
 export type AutoSelection = { kind: "product"; productId: string; row: string } | { kind: "batch"; batchId: string; row: string } | { kind: "task"; key: string } | { kind: "unrelated" } | { kind: "nothing" | "none" | "empty" | "unread" | "reading" | "checking" | "old" };

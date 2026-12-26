@@ -81,21 +81,59 @@ export const commandReceiptSchema = z.strictObject({
   commandId: opaqueIdSchema, state: z.literal("accepted"), resourceId: opaqueIdSchema.nullable(),
   jobIds: z.array(opaqueIdSchema).max(100), acceptedAt: z.iso.datetime(),
 });
+export const observedTrackingSchema = z.strictObject({ carrierCode: z.string().min(1).max(100).nullable(), trackingNumber: z.string().min(1).max(100) });
+export const marketplaceTrackingObservationSchema = z.strictObject({
+  state: z.enum(["absent", "different"]), tracking: observedTrackingSchema.nullable(), checkedAt: z.iso.datetime(),
+}).refine(value => (value.state === "different") === (value.tracking !== null), { message: "다른 송장이 있을 때만 송장을 줍니다." });
 /** 판매처 "지금 확인"의 결과. syncClaim과 syncOrder의 끝난 Command에만 둔다(R380). */
 export const marketplaceCheckSchema = z.strictObject({
   result: z.enum(["confirmed", "not_reflected", "unconfirmed"]), checkedAt: z.iso.datetime().nullable(),
   /** 응답할 때 남은 초. 429 본문의 값과 달리 0이 있다. confirmed에는 두지 않는다. */
   retryAfterSeconds: z.number().int().min(0).optional(),
+  /** 송장 반영 확인에서 판매처에 들어 있는 송장(T277-276). not_reflected에서만 온다. */
+  observedMarketplaceTracking: marketplaceTrackingObservationSchema.optional(),
+});
+/** 답이 저장되거나 받는 사람 정보를 가져온 뒤 그 주문이 가는 곳(T277-276). */
+export const shipCheckNextSchema = z.strictObject({
+  kind: z.enum(["next_dispatch", "self_dispatch", "waiting_dispatch_time", "mapping_required", "blocked"]),
+  supplier: z.strictObject({ supplierId: opaqueIdSchema, name: z.string().min(1).max(200) }).optional(),
+  nextDispatch: z.strictObject({ state: z.enum(["scheduled", "unknown"]), at: z.iso.datetime().nullable(), asOf: z.iso.datetime() })
+    .refine(value => (value.state === "scheduled") === (value.at !== null)).optional(),
+  reason: z.enum(["recipient_unavailable", "mapping_required", "missing_supplier", "supply_connection_removed", "supply_product_changed", "supply_out_of_stock", "template_required_empty"]).optional(),
+  missingColumnNames: z.array(z.string().regex(/\S/)).min(1).refine(names => new Set(names).size === names.length).optional(),
+}).superRefine((next, context) => {
+  const scheduled = next.kind === "next_dispatch" || next.kind === "self_dispatch";
+  if (scheduled !== (next.nextDispatch !== undefined) || next.kind === "next_dispatch" && !next.supplier || next.supplier && next.kind !== "next_dispatch" && next.kind !== "waiting_dispatch_time" ||
+      (next.kind === "blocked") !== (next.reason !== undefined) || (next.reason === "template_required_empty") !== (next.missingColumnNames !== undefined)) {
+    context.addIssue({ code: "custom", message: "가는 곳에 맞는 값만 있어야 합니다." });
+  }
+});
+/** "발송 확인"의 두 답과 받는 사람 정보 다시 가져오기의 결과(T277-276). */
+export const shipCheckResultSchema = z.strictObject({
+  result: z.enum(["answered_shipped", "answered_not_shipped", "recipient_fetched", "changed", "dispatched", "already_ordered", "batch_sending", "closed", "unconfirmed"]),
+  checkedAt: z.iso.datetime().nullable(), next: shipCheckNextSchema.optional(),
+  /** 그 주문이 들어간 발주의 공급처. already_ordered에서만 온다(R450). */
+  supplier: shipCheckNextSchema.shape.supplier,
+}).superRefine((value, context) => {
+  if ((value.checkedAt === null) !== (value.result === "unconfirmed") || (value.result === "answered_not_shipped" || value.result === "recipient_fetched") !== (value.next !== undefined) ||
+      (value.result === "already_ordered") !== (value.supplier !== undefined) || value.result === "recipient_fetched" && value.next?.reason === "recipient_unavailable") {
+    context.addIssue({ code: "custom", message: "결과에 맞는 확인 시각, 가는 곳, 공급처가 있어야 합니다." });
+  }
 });
 export const commandSchema = z.strictObject({
   id: opaqueIdSchema, state: commandStateSchema, resourceId: opaqueIdSchema.nullable(),
   jobIds: z.array(opaqueIdSchema).max(100), acceptedAt: z.iso.datetime(),
   completedAt: z.iso.datetime().nullable(), errors: z.array(fieldErrorSchema).max(100),
-  marketplaceCheck: marketplaceCheckSchema.optional(),
+  marketplaceCheck: marketplaceCheckSchema.optional(), shipCheck: shipCheckResultSchema.optional(),
 }).superRefine((command, context) => {
+  const shipCheck = command.shipCheck;
+  if (shipCheck && (command.state !== (shipCheck.result === "unconfirmed" ? "failed" : "succeeded") || command.completedAt === null || command.marketplaceCheck)) {
+    context.addIssue({ code: "custom", path: ["shipCheck"], message: "발송 확인의 결과는 끝난 명령에만 있고 지금 확인의 결과와 함께 오지 않습니다." });
+  }
   const check = command.marketplaceCheck;
   if (check && (command.state !== (check.result === "unconfirmed" ? "failed" : "succeeded") || command.completedAt === null ||
-      (check.checkedAt === null) !== (check.result === "unconfirmed") || (check.retryAfterSeconds === undefined) !== (check.result === "confirmed"))) {
+      (check.checkedAt === null) !== (check.result === "unconfirmed") || (check.retryAfterSeconds === undefined) !== (check.result === "confirmed") ||
+      check.observedMarketplaceTracking !== undefined && check.result !== "not_reflected")) {
     context.addIssue({ code: "custom", path: ["marketplaceCheck"], message: "지금 확인의 결과는 끝난 상태, 확인한 시각, 남은 초와 맞아야 합니다." });
   }
 });

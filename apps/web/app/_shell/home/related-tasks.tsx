@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { ReadFailure } from "../api.ts";
-import { homeFilters, homeTaskPageSchema, sameHomeSnapshot } from "../home-api.ts";
+import { homeFilters, homeTaskPageSchema, sameHomeSnapshot, staleZero } from "../home-api.ts";
 import { workHref } from "../navigation.ts";
 import { observationLabel } from "../read-format.tsx";
 import { ReadStatus } from "../read-status.tsx";
@@ -42,8 +42,8 @@ export function RelatedTasks() {
   const sameTotal = allValue ? allValue.some(value => value.value === null) ? data.total.state === "uncollected" : data.total.value === allValue[0]!.value! + allValue[1]!.value! : JSON.stringify(data.total) === JSON.stringify(expected);
   if (home.state.status !== "ready" || data.snapshot !== home.state.data.snapshot || data.asOf !== home.state.data.asOf || data.filter !== filter || data.scope !== homeTaskScope || data.category !== null || !sameTotal) return <ReadStatus label={label} error={new ReadFailure("관련 목록의 조회 기준을 확인하지 못했습니다.", true)} onRetry={home.retry} />;
   const supported = data.items.filter(row => !row.unsupported);
-  // 보낼 발주를 확인하지 못했으면 보일 줄이 없을 때 할 일이 없다고 하지 않는다(가운데 목록과 같다). 상품과 무관한 할 일에는 발주가 없다.
-  const unsure = !unrelated && supported.length === 0 && home.state.data.pendingDispatch.state !== "known";
+  // 최근 값이 아닌 0건이거나 보낼 발주를 확인하지 못했으면 보일 줄이 없을 때 할 일이 없다고 하지 않는다(가운데 목록과 같다). 상품과 무관한 할 일에는 발주가 없다.
+  const unsure = supported.length === 0 && (staleZero(home.state.data) || !unrelated && home.state.data.pendingDispatch.state !== "known");
   const incomplete = data.coverage !== "complete" || supported.length !== data.items.length || unsure;
   const href = (row: typeof supported[number]) => {
     if (row.target.kind === "connection") return workHref("/settings/connections", new URLSearchParams(search), null);
