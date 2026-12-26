@@ -22,7 +22,7 @@ type Example = [string, unknown];
 const read = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
 const api = parse(read("docs/contracts/openapi.yaml")), guide = read("docs/contracts/API.md");
 const schemas = api.components.schemas, contract = api["x-ship-check-contract"], handoff = api["x-manual-handoff-contract"], shipped = api["x-marketplace-dispatched-contract"];
-const section = guide.slice(guide.indexOf("## 24. 발송 확인"), guide.indexOf("## 파일 검사 결과 부록")), shippedSection = guide.slice(guide.indexOf("## 22. "), guide.indexOf("## 23. "));
+const section = guide.slice(guide.indexOf("## 24. 발송 확인"), guide.indexOf("## 25. ")), shippedSection = guide.slice(guide.indexOf("## 22. "), guide.indexOf("## 23. "));
 const root = "https://sellerorder.invalid/ship-check";
 const ajv = new Ajv2020({ strict: false, allErrors: true });
 (createRequire(import.meta.url)("ajv-formats") as FormatsPlugin)(ajv);
@@ -844,7 +844,7 @@ describe("⑦ 겹침과 켜는 순서", () => {
     const owned = section.slice(section.indexOf("### 저장에 필요한 변경"));
     expect(owned).toMatch(/\| 받는 사람 정보를 가져오는 중과 가져오지 못함 \| T277-310 \|/);
     expect(owned).not.toContain("맡을 작업 없음");
-    for (const text of ["T277-310", "T277-311", "#338", "R449", "R450", "R452", "T277-242", "T277-243", "T277-277", "T277-304", "T277-115", "#304", "#320", "#322", "#328", "#330", "R438", "R444", "TRN-ORD-66~70"]) expect(section).toContain(text);
+    for (const text of ["T277-310", "T277-311", "#338", "#341", "R456", "R449", "R450", "R452", "T277-242", "T277-243", "T277-277", "T277-304", "T277-115", "#304", "#320", "#322", "#328", "#330", "R438", "R444", "TRN-ORD-66~70"]) expect(section).toContain(text);
     for (const text of [section, JSON.stringify(contract), JSON.stringify(handoff)]) expect(text).not.toMatch(/기획 답 대기|이 계약에 아직 없다/);
     expect(shippedSection).not.toMatch(/고를 값이 없다|이 계약에 없다|이 계약에 아직 없다/);
   });
