@@ -1,16 +1,164 @@
 {
- "head": "07811b3a7e0171d02f6c2d3622f6ee28c9dfd350",
+ "head": "668006caba8e1f1ed20829db23243c4281f002f4",
  "beforeBuild": "hvv02yQF8_jtn4Hq29Kf3",
- "afterBuild": "YJXy8dWOv6x8YQLkJGHbr",
- "observedAt": "2026-12-26T04:47:36.719Z",
+ "afterBuild": "BJLt1GhBMh7NcASYgNMtX",
+ "observedAt": "2026-12-26T06:11:19.660Z",
  "summaryCells": {
   "count": 32,
-  "different": []
+  "different": [
+   {
+    "width": 1440,
+    "name": "고른 칸 1 기본",
+    "style": [],
+    "picture": {
+     "sizes": [
+      "1172x92",
+      "1172x92"
+     ],
+     "pixels": 1,
+     "delta": 1,
+     "box": [
+      1166,
+      4,
+      1166,
+      4
+     ]
+    }
+   },
+   {
+    "width": 1440,
+    "name": "고른 칸 1 가리킴",
+    "style": [],
+    "picture": {
+     "sizes": [
+      "1172x92",
+      "1172x92"
+     ],
+     "pixels": 1,
+     "delta": 1,
+     "box": [
+      1166,
+      4,
+      1166,
+      4
+     ]
+    }
+   },
+   {
+    "width": 1440,
+    "name": "고른 칸 1 누름",
+    "style": [],
+    "picture": {
+     "sizes": [
+      "1172x92",
+      "1172x92"
+     ],
+     "pixels": 1,
+     "delta": 1,
+     "box": [
+      1166,
+      4,
+      1166,
+      4
+     ]
+    }
+   }
+  ]
  },
  "rest": {
-  "count": 78,
-  "same": 52,
+  "count": 84,
+  "same": 53,
   "different": [
+   {
+    "id": "detail-waiting-320",
+    "sizes": [
+     "320x906",
+     "320x906"
+    ],
+    "pixels": 4510,
+    "delta": 80,
+    "box": [
+     28,
+     620,
+     290,
+     869
+    ]
+   },
+   {
+    "id": "detail-waiting-360",
+    "sizes": [
+     "360x906",
+     "360x906"
+    ],
+    "pixels": 4510,
+    "delta": 80,
+    "box": [
+     28,
+     620,
+     330,
+     869
+    ]
+   },
+   {
+    "id": "detail-waiting-390",
+    "sizes": [
+     "390x906",
+     "390x906"
+    ],
+    "pixels": 4510,
+    "delta": 80,
+    "box": [
+     28,
+     620,
+     360,
+     869
+    ]
+   },
+   {
+    "id": "detail-waiting-768",
+    "sizes": [
+     "768x1024",
+     "768x1024"
+    ],
+    "pixels": 4510,
+    "delta": 80,
+    "box": [
+     28,
+     620,
+     738,
+     820
+    ]
+   },
+   {
+    "id": "detail-waiting-1024",
+    "sizes": [
+     "1024x768",
+     "1024x768"
+    ],
+    "pixels": 3383,
+    "delta": 27,
+    "box": [
+     558,
+     84,
+     990,
+     427
+    ]
+   },
+   {
+    "id": "detail-waiting-1440",
+    "sizes": [
+     "1440x900",
+     "1440x900"
+    ],
+    "pixels": 3382,
+    "delta": 27,
+    "box": [
+     245,
+     84,
+     972,
+     427
+    ]
+   },
    {
     "id": "detail-320",
     "sizes": [
@@ -252,17 +400,17 @@
     ]
    },
    {
-    "id": "dispatch-open-1440",
+    "id": "detail-products-1440",
     "sizes": [
      "1440x900",
      "1440x900"
     ],
-    "pixels": 18,
+    "pixels": 19,
     "delta": 1,
     "box": [
      192,
-     86,
-     198,
+     84,
+     1406,
      185
     ]
    },
@@ -282,48 +430,18 @@
     ]
    },
    {
-    "id": "orders-1440",
+    "id": "quiet-1440",
     "sizes": [
      "1440x900",
      "1440x900"
     ],
-    "pixels": 16,
-    "delta": 11,
-    "box": [
-     24,
-     102,
-     43,
-     106
-    ]
-   },
-   {
-    "id": "product-1440",
-    "sizes": [
-     "1440x900",
-     "1440x900"
-    ],
-    "pixels": 16,
-    "delta": 11,
-    "box": [
-     24,
-     102,
-     43,
-     106
-    ]
-   },
-   {
-    "id": "dispatch-sent-1024",
-    "sizes": [
-     "1024x768",
-     "1024x768"
-    ],
-    "pixels": 10,
+    "pixels": 18,
     "delta": 1,
     "box": [
-     745,
+     192,
      86,
-     750,
-     166
+     198,
+     185
     ]
    },
    {
@@ -332,17 +450,17 @@
      "1440x900",
      "1440x900"
     ],
-    "pixels": 9,
+    "pixels": 8,
     "delta": 1,
     "box": [
      872,
-     84,
-     1406,
+     301,
+     1383,
      303
     ]
    },
    {
-    "id": "detail-unread-1024",
+    "id": "dispatch-open-1024",
     "sizes": [
      "1024x768",
      "1024x768"
@@ -350,25 +468,10 @@
     "pixels": 6,
     "delta": 1,
     "box": [
-     33,
-     84,
-     990,
-     167
-    ]
-   },
-   {
-    "id": "detail-1024",
-    "sizes": [
-     "1024x768",
-     "1024x768"
-    ],
-    "pixels": 2,
-    "delta": 1,
-    "box": [
-     763,
-     84,
-     990,
-     167
+     558,
+     332,
+     563,
+     479
     ]
    },
    {
@@ -377,17 +480,47 @@
      "1024x768",
      "1024x768"
     ],
-    "pixels": 1,
+    "pixels": 4,
     "delta": 1,
     "box": [
-     33,
+     745,
      84,
-     33,
-     84
+     990,
+     166
+    ]
+   },
+   {
+    "id": "detail-unread-1024",
+    "sizes": [
+     "1024x768",
+     "1024x768"
+    ],
+    "pixels": 4,
+    "delta": 1,
+    "box": [
+     745,
+     84,
+     990,
+     166
     ]
    },
    {
     "id": "detail-partial-1440",
+    "sizes": [
+     "1440x900",
+     "1440x900"
+    ],
+    "pixels": 1,
+    "delta": 1,
+    "box": [
+     245,
+     84,
+     245,
+     84
+    ]
+   },
+   {
+    "id": "dispatch-product-1440",
     "sizes": [
      "1440x900",
      "1440x900"
