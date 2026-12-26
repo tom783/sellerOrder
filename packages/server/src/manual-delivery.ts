@@ -82,37 +82,40 @@ export interface NoticeFacts {
   productName: string | null; optionName: string | null;
   /** 판매처 상품명. 상품 연결이 없을 때만 쓴다. */
   marketplaceProductName: string;
+  /** 이 문구를 받는 공급처의 품목명. 적어 두지 않았으면 null이다. */
+  supplierItemName: string | null;
 }
 
-/** R457-1: the nickname never stands in for a missing business name, so the greeting is left out. */
+/** R457: the nickname never stands in for a missing business name, so the greeting is left out. */
 export function greeting(facts: Pick<NoticeFacts, "businessName">): string {
   return facts.businessName === null ? "" : `${facts.businessName}입니다. `;
 }
 
-/** R457-2: the only place that decides which names a supplier reads. Never the marketplace option text, which can hold what a customer typed. */
-export function noticeNames(facts: Pick<NoticeFacts, "productName" | "optionName" | "marketplaceProductName">): { product: string; option: string | null } {
-  if (facts.productName === null) return { product: facts.marketplaceProductName, option: null };
-  const word = (value: string) => value.normalize("NFC").replace(/\s+/gu, " ").trim();
-  const option = facts.optionName === null || word(facts.optionName) === "" || word(facts.optionName) === word(facts.productName) ? null : facts.optionName;
-  return { product: facts.productName, option };
+/** R458: the only place that decides which names a supplier reads. Never the marketplace option text, which can hold what a customer typed. */
+export function noticeNames(facts: Pick<NoticeFacts, "productName" | "optionName" | "marketplaceProductName" | "supplierItemName">): { printed: string; itemName: string | null } {
+  if (facts.productName === null) return { printed: facts.marketplaceProductName, itemName: null };
+  const word = (value: string | null) => (value ?? "").normalize("NFC").replace(/\s+/gu, " ").trim();
+  const printed = word(facts.optionName) === "" || word(facts.optionName) === word(facts.productName) ? facts.productName : `${facts.productName} ${facts.optionName}`;
+  return { printed, itemName: word(facts.supplierItemName) === "" || word(facts.supplierItemName) === word(printed) ? null : facts.supplierItemName };
 }
 
-function subject(facts: NoticeFacts, withOption: boolean): string {
-  const { product, option } = noticeNames(facts);
-  return `주문 ${facts.orderNumber} ${product}${withOption && option !== null ? ` ${option}` : ""} ${facts.quantity}개`;
+/** Every notice has the same frame. The supplier's own item name follows the sentence with the order number, so the supplier can find the line. */
+function notice(facts: NoticeFacts, before: string, after: string, rest: string): string {
+  const { printed, itemName } = noticeNames(facts);
+  return `${greeting(facts)}${before}주문 ${facts.orderNumber} ${printed} ${facts.quantity}개${after}. ${itemName === null ? "" : `품목명은 ${itemName}입니다. `}${rest}`;
 }
 
 export function stopNotice(facts: NoticeFacts, cancelConfirmed: boolean): string {
-  return `${greeting(facts)}${subject(facts, true)}에 ${cancelConfirmed ? "취소됐습니다" : "취소 요청이 왔습니다"}. 아직 보내지 않으셨으면 출고를 멈추고 알려 주세요. 이미 보내셨으면 택배사와 송장번호를 알려 주세요`;
+  return notice(facts, "", cancelConfirmed ? "는 취소됐습니다" : "에 취소 요청이 왔습니다", "아직 보내지 않으셨으면 출고를 멈추고 알려 주세요. 이미 보내셨으면 택배사와 송장번호를 알려 주세요");
 }
 
 /** Neither a standard reason nor the collection tracking has a column yet (KG-06), so both sentences are left out as COPY says. */
 export function collectionNotice(facts: NoticeFacts, kind: "return" | "exchange"): string {
-  return `${greeting(facts)}${subject(facts, true)}에 ${kind === "exchange" ? "교환" : "반품"} 요청이 왔습니다. 물건이 도착하면 상태를 확인해 사진과 함께 알려 주세요`;
+  return notice(facts, "", `에 ${kind === "exchange" ? "교환" : "반품"} 요청이 왔습니다`, "물건이 도착하면 상태를 확인해 사진과 함께 알려 주세요");
 }
 
 export function resumeNotice(facts: NoticeFacts): string {
-  return `${greeting(facts)}출고 중지를 부탁드린 ${subject(facts, false)}는 취소가 없어졌습니다. 다시 보내 주세요`;
+  return notice(facts, "출고 중지를 부탁드린 ", "는 취소가 없어졌습니다", "다시 보내 주세요");
 }
 
 /** One statement, so the state, the last transition and the open task are the same moment. Never reads order_recipients. */
@@ -124,7 +127,13 @@ export async function claimManualMessage(context: TenantContext, claimId: string
         where t.seller_id = c.seller_id and t.order_item_id = c.order_item_id and x.kind = 'shipment_resume_notice'
           and x.cause_domain = 'claim' and x.cause_id = c.id and x.state in ('열림', '긴급', '담당중', '미룸')) "resumeOpen",
       s.business_name "businessName", o.external_order_id "orderNumber", i.quantity, i.name_snapshot "marketplaceProductName",
-      i.cancel_confirmed_at is not null "cancelConfirmed", p.name "productName", so.name "optionName"
+      i.cancel_confirmed_at is not null "cancelConfirmed", p.name "productName", so.name "optionName",
+      -- 상품에 지금 정해진 공급처가 아니라 마지막으로 발주를 받은 공급처. 그 공급처의 이름이 없으면 앞 공급처의 이름을 쓰지 않는다.
+      (select n.item_name from po_lines l
+        join purchase_orders b on b.seller_id = l.seller_id and b.id = l.batch_id and b.delivered_at is not null
+        left join sale_option_supplier_items n on n.seller_id = l.seller_id and n.supplier_id = l.supplier_id and n.sale_option_id = i.sale_option_id
+        where l.seller_id = c.seller_id and l.order_item_id = c.order_item_id
+        order by l.created_at desc, l.id desc limit 1) "supplierItemName"
     from claims c
     join sellers s on s.id = c.seller_id
     join order_items i on i.seller_id = c.seller_id and i.id = c.order_item_id

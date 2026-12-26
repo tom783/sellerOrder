@@ -1,30 +1,35 @@
 import { describe, expect, it, vi } from "vitest";
-import { claimTarget, collectionNotice, deliveryTransition, greeting, manualDeliveryError, noticeNames, resumeNotice, stopNotice, type NoticeFacts } from "./manual-delivery.ts";
+import { claimTarget, collectionNotice, deliveryTransition, manualDeliveryError, resumeNotice, stopNotice, type NoticeFacts } from "./manual-delivery.ts";
 
-const facts: NoticeFacts = { businessName: "귤상점", orderNumber: "A-1", quantity: 2, productName: "감귤", optionName: "5kg", marketplaceProductName: "판매처 감귤" };
+const facts: NoticeFacts = { businessName: "귤상점", orderNumber: "A-1", quantity: 2, productName: "감귤", optionName: "5kg", marketplaceProductName: "판매처 감귤", supplierItemName: null };
 const ask = "아직 보내지 않으셨으면 출고를 멈추고 알려 주세요. 이미 보내셨으면 택배사와 송장번호를 알려 주세요";
 const arrive = "물건이 도착하면 상태를 확인해 사진과 함께 알려 주세요";
 
-describe("공급처에 전할 문구(COPY.md 60·73·145행)", () => {
-  it.each<[string, Partial<NoticeFacts>, string, string]>([
-    ["옵션이 다름", {}, "귤상점입니다. ", "감귤 5kg"],
-    ["옵션이 상품명과 같은 말", { optionName: " 감귤 " }, "귤상점입니다. ", "감귤"],
-    ["옵션이 비어 있음", { optionName: " " }, "귤상점입니다. ", "감귤"],
-    ["상점명 없음", { businessName: null }, "", "감귤 5kg"],
-    ["상품 연결 없음", { productName: null, optionName: null }, "귤상점입니다. ", "판매처 감귤"],
-  ])("%s", (_name, change, hello, names) => {
-    const value = { ...facts, ...change }, product = noticeNames(value).product;
+describe("공급처에 전할 문구(COPY.md 60·73·145행, R457~R460)", () => {
+  it.each<[string, Partial<NoticeFacts>, string, string, string]>([
+    ["옵션이 다름", {}, "귤상점입니다. ", "감귤 5kg", ""],
+    ["옵션이 상품명과 같은 말", { optionName: " 감귤 " }, "귤상점입니다. ", "감귤", ""],
+    ["옵션이 비어 있음", { optionName: " " }, "귤상점입니다. ", "감귤", ""],
+    ["상점명 없음", { businessName: null }, "", "감귤 5kg", ""],
+    ["상품 연결 없음", { productName: null, optionName: null, supplierItemName: "귤 x 2" }, "귤상점입니다. ", "판매처 감귤", ""],
+    ["품목명이 다름", { supplierItemName: "귤 x 2" }, "귤상점입니다. ", "감귤 5kg", "품목명은 귤 x 2입니다. "],
+    ["품목명이 찍히는 이름과 같음", { supplierItemName: "감귤  5kg" }, "귤상점입니다. ", "감귤 5kg", ""],
+    ["옵션을 뺀 이름과 품목명이 같음", { optionName: "감귤", supplierItemName: "감귤" }, "귤상점입니다. ", "감귤", ""],
+    ["품목명이 상품명만 같음", { supplierItemName: "감귤" }, "귤상점입니다. ", "감귤 5kg", "품목명은 감귤입니다. "],
+    ["상점명 없이 품목명이 다름", { businessName: null, supplierItemName: "귤 x 2" }, "", "감귤 5kg", "품목명은 귤 x 2입니다. "],
+  ])("%s", (_name, change, hello, names, item) => {
+    const value = { ...facts, ...change };
     expect([stopNotice(value, false), stopNotice(value, true), collectionNotice(value, "return"), collectionNotice(value, "exchange"), resumeNotice(value)]).toEqual([
-      `${hello}주문 A-1 ${names} 2개에 취소 요청이 왔습니다. ${ask}`,
-      `${hello}주문 A-1 ${names} 2개에 취소됐습니다. ${ask}`,
-      `${hello}주문 A-1 ${names} 2개에 반품 요청이 왔습니다. ${arrive}`,
-      `${hello}주문 A-1 ${names} 2개에 교환 요청이 왔습니다. ${arrive}`,
-      `${hello}출고 중지를 부탁드린 주문 A-1 ${product} 2개는 취소가 없어졌습니다. 다시 보내 주세요`,
+      `${hello}주문 A-1 ${names} 2개에 취소 요청이 왔습니다. ${item}${ask}`,
+      `${hello}주문 A-1 ${names} 2개는 취소됐습니다. ${item}${ask}`,
+      `${hello}주문 A-1 ${names} 2개에 반품 요청이 왔습니다. ${item}${arrive}`,
+      `${hello}주문 A-1 ${names} 2개에 교환 요청이 왔습니다. ${item}${arrive}`,
+      `${hello}출고 중지를 부탁드린 주문 A-1 ${names} 2개는 취소가 없어졌습니다. ${item}다시 보내 주세요`,
     ]);
   });
-  it("상점명이 없으면 인사 문장만 빠지고 이름은 바꾸지 않고 그대로 쓴다", () => {
-    expect(greeting({ businessName: null })).toBe("");
-    expect(noticeNames({ productName: "감귤  특대", optionName: "감귤 특대", marketplaceProductName: "" })).toEqual({ product: "감귤  특대", option: null });
+  it("기획이 준 예와 글자까지 같다(R457)", () => {
+    expect(stopNotice({ businessName: "한우상점", orderNumber: "2026-1234", quantity: 1, productName: "국거리", optionName: "500g 2팩", marketplaceProductName: "", supplierItemName: "투쁠국거리 x 2" }, false))
+      .toBe("한우상점입니다. 주문 2026-1234 국거리 500g 2팩 1개에 취소 요청이 왔습니다. 품목명은 투쁠국거리 x 2입니다. 아직 보내지 않으셨으면 출고를 멈추고 알려 주세요. 이미 보내셨으면 택배사와 송장번호를 알려 주세요");
   });
 });
 

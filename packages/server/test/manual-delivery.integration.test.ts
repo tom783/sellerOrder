@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import pgDriver from "pg";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { bench, day, type Order, type Who } from "../../db/scripts/cancel-close-fixture.ts";
 import { blocked } from "../../db/scripts/g11-test-env.ts";
 import { fixture } from "./pg-fixture.ts";
@@ -144,14 +144,14 @@ describe("보낼 문구", () => {
     expect(first).toMatchObject({ status: 200, body: { message: `귤상점입니다. 주문 ${n} 제주 감귤 5kg 1개에 취소 요청이 왔습니다. ${rest}`, supplierContact: null } });
     await save(walk(stop, "CAN-27")); expect((await message(stop.claim)).body.message).toBe(first.body.message);
     await save(c => b.collect(c, stop.item, day(7), true));
-    expect((await message(stop.claim)).body.message).toBe(`귤상점입니다. 주문 ${n} 제주 감귤 5kg 1개에 취소됐습니다. ${rest}`);
+    expect((await message(stop.claim)).body.message).toBe(`귤상점입니다. 주문 ${n} 제주 감귤 5kg 1개는 취소됐습니다. ${rest}`);
     expect(await version(stop.claim)).toBe(before + 1);
     for (const [kind, word] of [["return", "반품"], ["exchange", "교환"]] as const) {
       const back = await returned(kind, "RET-17");
       expect((await message(back.claim)).body.message).toBe(`귤상점입니다. 주문 ${await order(back)} 제주 감귤 5kg 1개에 ${word} 요청이 왔습니다. 물건이 도착하면 상태를 확인해 사진과 함께 알려 주세요`);
     }
     const refused = await asking("CAN-24", "ORD-30", "CAN-34"); await task(refused, "shipment_resume_notice");
-    for (const o of [(await resumed()).o, (await resumed("EXC-08")).o, refused]) expect((await message(o.claim)).body.message).toBe(`귤상점입니다. 출고 중지를 부탁드린 주문 ${await order(o)} 제주 감귤 1개는 취소가 없어졌습니다. 다시 보내 주세요`);
+    for (const o of [(await resumed()).o, (await resumed("EXC-08")).o, refused]) expect((await message(o.claim)).body.message).toBe(`귤상점입니다. 출고 중지를 부탁드린 주문 ${await order(o)} 제주 감귤 5kg 1개는 취소가 없어졌습니다. 다시 보내 주세요`);
   });
   it("상점명이 없으면 인사만 빼고, 상품 연결이 없으면 판매처 상품명만 쓴다", async () => {
     const o = await asking();
@@ -161,6 +161,53 @@ describe("보낼 문구", () => {
     mine.claim = await b.save(other.who, c => b.claim(c, other.who, mine, day(2)));
     await b.save(other.who, async c => { await b.move(c, other.who, mine.run, "ORD-12", day(6)); await b.move(c, other.who, mine.claim, "CAN-23", day(6)); });
     expect((await message(mine.claim, other)).body.message).toMatch(/^주문 \S+ 제주 감귤 5kg 1개에 취소 요청이 왔습니다\./);
+  });
+  describe("품목명은 발주를 받은 공급처의 것이다", () => {
+    let first: string, second: string;
+    const said = async (o: Order) => /품목명은 (.*?)입니다\. /.exec((await message(o.claim)).body.message)?.[1] ?? null;
+    const name = (supplier: string, value: string) => asOwner(seller.owner, () => pg.setup.query("INSERT INTO sale_option_supplier_items(seller_id,sale_option_id,supplier_id,item_name,confirmed_by_user_id) VALUES($1,$2,$3,$4,$5)", [seller.who.seller, seller.who.option, supplier, value, seller.owner.userId]));
+    const forget = () => asOwner(seller.owner, () => pg.setup.query("DELETE FROM sale_option_supplier_items WHERE seller_id=$1", [seller.who.seller]));
+    beforeAll(async () => { await save(async c => { first = await b.supplier(c, seller.who, "manual"); second = await b.supplier(c, seller.who, "manual", "대체"); }); });
+    afterEach(forget);
+    it("출고 중지, 회수, 다시 보내기에 모두 붙고, 상품의 공급처를 바꿔도 받은 공급처의 것이다", async () => {
+      const orders = [await asking(), await returned("return", "RET-17"), await returned("exchange", "RET-17"), (await resumed()).o];
+      await name(first, "투쁠감귤 x 2"); await name(second, "대체 감귤"); await name(seller.who.supplier, "기본 감귤");
+      await asOwner(seller.owner, () => pg.setup.query("UPDATE products SET default_supplier_id=$2 WHERE id=$1", [seller.who.product, second]));
+      for (const o of orders) expect(await said(o)).toBe("투쁠감귤 x 2");
+      expect((await message(orders[0]!.claim)).body.message).toContain("1개에 취소 요청이 왔습니다. 품목명은 투쁠감귤 x 2입니다. 아직 보내지");
+      await asOwner(seller.owner, () => pg.setup.query("UPDATE products SET default_supplier_id=$2 WHERE id=$1", [seller.who.product, seller.who.supplier]));
+    });
+    it("대체 공급처로 보낸 주문은 대체 공급처의 것이고, 그 이름이 없으면 앞 공급처의 것을 쓰지 않는다", async () => {
+      const o = await b.make(seller.who, "manual", "공급사불가");
+      await save(async c => {
+        await b.free(c, o); await b.move(c, seller.who, o.run, "ORD-18", day(2), { supplier_id: second });
+        Object.assign(o, await b.place(c, seller.who, o, "manual", second)); await b.send(c, seller.who, o, "manual", day(3));
+      });
+      o.claim = await save(c => b.claim(c, seller.who, o, day(4))); await save(walk(o, "ORD-12", "CAN-23"));
+      await name(first, "투쁠감귤 x 2"); expect(await said(o)).toBeNull();
+      await name(second, "대체 감귤"); expect(await said(o)).toBe("대체 감귤");
+    });
+    it("다른 공급처에 맡긴 교환 재발송을 아직 보내지 않았으면 물건을 보낸 공급처의 것이다", async () => {
+      const o = await b.make(seller.who, "manual", "발송처리완료");
+      await save(async c => {
+        await b.free(c, o); await c.query("UPDATE fulfillment_runs SET ended_at=clock_timestamp() WHERE id=$1", [o.run]);
+        const swap = await b.claim(c, seller.who, o, day(6), { kind: "exchange", cancel_state: null, return_state: "접수감지" }), run = randomUUID();
+        await c.query("INSERT INTO fulfillment_runs(id,seller_id,order_item_id,supplier_id,kind,replacement_claim_id,prior_run_id,option_snapshot,components_snapshot,state) VALUES($1,$2,$3,$4,'replacement',$5,$6,'{}','[]','신규')", [run, seller.who.seller, o.item, second, swap, o.run]);
+        await b.move(c, seller.who, run, "ORD-01", day(6)); await b.place(c, seller.who, { item: o.item, run }, "manual", second);
+      });
+      o.claim = await save(async c => b.claim(c, seller.who, o, day(7), { kind: "return", cancel_state: null, return_state: "접수감지" })); await save(walk(o, "RET-17"));
+      await name(first, "투쁠감귤 x 2"); await name(second, "대체 감귤"); expect(await said(o)).toBe("투쁠감귤 x 2");
+    });
+    it("교환 재발송을 다른 공급처가 보낸 뒤의 반품은 그 공급처의 것이다", async () => {
+      const o = await b.make(seller.who, "manual", "발송처리완료");
+      const again = await save(c => b.reship(c, seller.who, o, second));
+      again.claim = await save(async c => b.claim(c, seller.who, o, day(7), { kind: "return", cancel_state: null, return_state: "접수감지" })); await save(walk(again, "RET-17"));
+      await name(first, "투쁠감귤 x 2"); await name(second, "대체 감귤"); expect(await said(again)).toBe("대체 감귤");
+    });
+    it("적어 두지 않았거나 찍히는 이름과 같으면 붙이지 않는다", async () => {
+      const o = await asking(); expect(await said(o)).toBeNull();
+      await name(first, "제주 감귤 5kg"); expect(await said(o)).toBeNull();
+    });
   });
   it("전할 때가 아니면 409, 남의·없는 클레임은 404, 세션이 없으면 401", async () => {
     const o = await asking("CAN-24");
