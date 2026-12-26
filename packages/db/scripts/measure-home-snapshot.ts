@@ -13,11 +13,13 @@ import { fixture } from "./supplier-template-test.ts";
 // MEASURE_ONLY=batch이면 발주 할 일(차수 MEASURE_BATCHES개, 기본 1000)의 저장 시간과 그 자료에서의 나머지 N만 잰다.
 // MEASURE_ONLY=remaining이면 저장 시간은 재지 않고 나머지 N개의 식(DB.md §22.7)만 잰다. 준비됨을 고정하는 열(20261228040000)이 있는 판에서만 된다. MEASURE_BASE에 견줄 DB.md의 경로를 주면 그 식과 번갈아 돌린다.
 // MEASURE_ONLY=facts이면 새 홈 조회 값(DB.md §30)을 채운 할 일과 빠진 주문의 저장 시간을 재고, 규칙을 하나씩 뺀 시간과 견준다.
+// MEASURE_ONLY=guard MEASURE_CASE=blank|mixed|held MEASURE_STATISTICS=off|on은 T277-332의 자료 하나를 재고 각 trigger를 나눈다.
 // MEASURE_RUNS는 종류마다 재는 횟수다(기본 3). 앞뒤를 번갈아 여러 번 부를 때 줄인다.
 // 앞뒤 비교는 같은 자료에서 마지막 migration만 바꿔 두 번 실행한다.
 type Row = Record<string, unknown>;
 const through = process.argv[2] ?? "99999999999999", size = Number(process.env.MEASURE_PRODUCTS ?? 5000), chunk = 500, only = process.env.MEASURE_ONLY, batches = Number(process.env.MEASURE_BATCHES ?? (only === "batch" ? 1000 : 50));
 const repeat = Number(process.env.MEASURE_RUNS ?? 3);
+const guard = only === "guard", statistics = process.env.MEASURE_STATISTICS !== "off";
 assert(Number.isInteger(batches) && batches > 0, "MEASURE_BATCHES");
 const e = await environment("homespeed"), directory = await mkdtemp(join(tmpdir(), "sellerorder-home-speed-"));
 const load = () => loadavg().map(x => x.toFixed(1)).join("/");
@@ -50,13 +52,22 @@ try {
     await db.query(sql.replace(/\$(\d)/g, (_, n: string) => `$${used.indexOf(Number(n)) + 1}`), used.map(n => values[n - 1]));
   }
   await db.query("COMMIT");
-  await db.query("ANALYZE");
+  if (!guard) await db.query("ANALYZE");
   const facts = (await db.query("SELECT * FROM measure ORDER BY n")).rows as Record<"product" | "option" | "listing" | "item" | "exception" | "batch", string>[];
   const products = [...new Set(facts.map(x => x.product))], s = { seller_id: a.seller! };
-  async function many(client: pg.Client, table: string, rows: Row[]) {
+  async function many(client: pg.Client, table: string, rows: Row[], profile?: Record<string, number>) {
     for (let at = 0; at < rows.length; at += chunk) {
       const part = rows.slice(at, at + chunk), keys = Object.keys(part[0]!);
-      await client.query(`INSERT INTO ${table}(${keys.join(",")}) VALUES ${part.map((_, i) => `(${keys.map((__, k) => `$${i * keys.length + k + 1}`).join(",")})`).join(",")}`, part.flatMap(row => keys.map(k => row[k])));
+      const explain = profile ? "EXPLAIN (ANALYZE, FORMAT JSON) " : "";
+      const result = await client.query(`${explain}INSERT INTO ${table}(${keys.join(",")}) VALUES ${part.map((_, i) => `(${keys.map((__, k) => `$${i * keys.length + k + 1}`).join(",")})`).join(",")}`, part.flatMap(row => keys.map(k => row[k])));
+      if (profile) {
+        const plan = result.rows[0]["QUERY PLAN"][0];
+        profile["실행"] = (profile["실행"] ?? 0) + plan["Execution Time"];
+        for (const trigger of plan.Triggers) {
+          const name = (trigger["Constraint Name"] ?? trigger["Trigger Name"]) as string;
+          profile[name] = (profile[name] ?? 0) + trigger.Time;
+        }
+      }
     }
   }
   const visibility = createHash("sha256").update("측정").digest();
@@ -70,7 +81,8 @@ try {
   const mixed = Object.values(kinds);
   const runs: [string, (x: typeof facts[number], n: number) => Row][] = [...Object.entries(kinds).map(([k, f]) => [k, f] as [string, typeof f]), ["네 종류 섞음", (x, n) => mixed[n % mixed.length]!(x)]];
   // 작은 판매자가 먼저 쓴 연결을 큰 판매자가 이어 쓰는 경우까지 보려고, 같은 연결에서 작은 snapshot을 먼저 만든다.
-  async function home(client: pg.Client, count: number, make: ((x: typeof facts[number], n: number) => Row) | null, sending: Row[] = [], blocked: Row[] | null = null) {
+  async function home(client: pg.Client, count: number, make: ((x: typeof facts[number], n: number) => Row) | null, sending: Row[] = [], blocked: Row[] | null = null,
+    profiles?: { tasks: Record<string, number>; excluded: Record<string, number> }) {
     const time: Record<string, number> = {}, began = performance.now();
     const step = async (name: string, run: () => Promise<unknown>) => { const at = performance.now(); await run(); time[name] = performance.now() - at; };
     await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ; SET LOCAL ROLE sellerorder_app");
@@ -82,11 +94,15 @@ try {
     const snapshot = await insert(client, "read_snapshots", { ...root, kind: "home", request_fingerprint_salt: randomBytes(32), connection_token_id: token, ...(blocked ? { excluded_order_count: blocked.length } : {}) });
     const chosen = facts.slice(0, count), owned = products.slice(0, Math.ceil(count / 2));
     await step("상품", () => many(client, "read_snapshot_products", owned.map((p, n) => ({ ...s, snapshot_id: snapshot, product_id: p, product_name: "상품", normalized_name: "상품", registered_position: n + 1, urgent_position: n + 1, work_position: n + 1, on_sale: true, ...(readiness ? { dispatch_ready: true } : {}) }))));
-    await step("할 일", () => many(client, "read_snapshot_tasks", make ? chosen.map((x, n) => ({ ...s, snapshot_id: snapshot, position: n + 1, ...make(x, n) })) : []));
+    await step("할 일", () => many(client, "read_snapshot_tasks", make ? chosen.map((x, n) => ({ ...s, snapshot_id: snapshot, position: n + 1, ...make(x, n) })) : [], profiles?.tasks));
     if (sending.length > 0) await step("발주 할 일", () => many(client, "read_snapshot_tasks", sending.map((row, n) => ({ ...s, snapshot_id: snapshot, position: count + n + 1, ...row }))));
     await step("차수", () => client.query("INSERT INTO read_snapshot_dispatches(seller_id,snapshot_id,batch_id,scheduled_at,batch_state,sent) SELECT seller_id,$1,id,scheduled_at,state,false FROM purchase_orders WHERE id=ANY($2)", [snapshot, [...new Set(chosen.map(x => x.batch))]]));
     await step("차수의 상품주문", () => many(client, "read_snapshot_dispatch_items", chosen.map(x => ({ ...s, snapshot_id: snapshot, batch_id: x.batch, order_item_id: x.item, product_id: x.product, sale_option_id: x.option }))));
-    if (blocked) await step("빠진 주문", () => many(client, "read_snapshot_excluded_orders", blocked.map(row => ({ ...s, snapshot_id: snapshot, ...row }))));
+    if (blocked) await step("빠진 주문", () => many(client, "read_snapshot_excluded_orders", blocked.map(row => ({ ...s, snapshot_id: snapshot, ...row })), profiles?.excluded));
+    if (profiles) {
+      const { rows } = await client.query("SELECT calls,total_time FROM pg_stat_xact_user_functions WHERE funcname='so_read_ids_valid'");
+      if (rows[0]) Object.assign(time, { so_read_ids_valid: rows[0].total_time, "so_read_ids_valid 호출": Number(rows[0].calls) });
+    }
     for (const dataset of ["products", "tasks", "dispatches"]) await insert(client, "read_snapshot_coverage", { ...s, snapshot_id: snapshot, dataset, state: "complete", observed_as_of: new Date(), stale: false });
     await insert(client, "read_snapshot_tokens", { ...s, snapshot_id: snapshot, kind: "home" });
     await step("commit", () => client.query("COMMIT"));
@@ -115,6 +131,46 @@ try {
       await db.query("ANALYZE read_snapshot_products; ANALYZE read_snapshot_tasks; ANALYZE read_snapshot_dispatches; ANALYZE read_snapshot_dispatch_items");
     }
     await app.query("ROLLBACK"); runs.length = 0;
+  }
+  if (guard) {
+    const scenario = process.env.MEASURE_CASE;
+    assert(scenario === "blank" || scenario === "mixed" || scenario === "held", "MEASURE_CASE");
+    assert.equal((await db.query("SHOW autovacuum")).rows[0].autovacuum, "off");
+    const cancel = (n: number) => scenario === "held" || scenario === "mixed" && n >= size;
+    await db.query(`BEGIN; SET LOCAL session_replication_role=replica;
+      ALTER TABLE measure ADD claim uuid DEFAULT gen_random_uuid(), ADD shipment uuid DEFAULT gen_random_uuid();
+      UPDATE exceptions e SET kind='synthetic',cause_domain='claim',cause_id=m.claim
+        FROM measure m WHERE e.id=m.exception AND ${scenario === "held" ? "true" : scenario === "mixed" ? `m.n>${size}` : "false"}`);
+    await db.query("INSERT INTO fulfillment_runs(id,seller_id,order_item_id,supplier_id,kind,option_snapshot,components_snapshot,state) SELECT run,$1,item,$2,'primary','{}','[]','신규' FROM measure", [a.seller, a.supplier]);
+    await db.query("INSERT INTO claims(id,seller_id,order_item_id,sales_source_id,external_claim_key,origin,kind,external_status_raw,observed_at,cancel_state) SELECT claim,$1,item,$2,'측정-'||n,'manual','cancel','합성',now(),'판매처처리가능' FROM measure WHERE $3 OR ($4 AND n>$5)", [a.seller, a.source, scenario === "held", scenario === "mixed", size]);
+    await db.query("INSERT INTO shipments(id,seller_id,fulfillment_id,revision,carrier_code,tracking_number_raw,tracking_number_key,validation_result,submitted_by,source,observed_at) SELECT shipment,$1,run,1,'합성',n::text,n::text,'{}',$2,'manual',now() FROM measure WHERE $3 AND n<=$4", [a.seller, a.user, scenario === "mixed", size]);
+    await db.query("UPDATE purchase_orders SET scheduled_at=scheduled_at-interval '1 day' WHERE id IN (SELECT batch FROM measure)");
+    await db.query("COMMIT");
+    const rows = (await db.query("SELECT m.claim,m.shipment,i.mutation_revision FROM measure m JOIN order_items i ON i.id=m.item ORDER BY m.n")).rows;
+    const ids = facts.map(() => randomUUID());
+    const make = (x: typeof facts[number], n: number): Row => {
+      const common = { ...kinds.order_item!(x), id: ids[n], facts_version: 1, claim_type: null, claim_state: null, shipment_id: null, order_revision: null, detail_supplier_id: null };
+      if (cancel(n)) return { ...common, action_key: "cancel_check", target_kind: "claim", target_id: rows[n].claim, category: "클레임", badge_kind: "cancel_block", claim_type: "cancel", claim_state: "판매처처리가능", detail_supplier_id: a.supplier };
+      if (scenario === "mixed") return { ...common, action_key: "tracking_check", category: "송장", badge_kind: "tracking_check", shipment_id: rows[n].shipment, order_revision: rows[n].mutation_revision, detail_supplier_id: a.supplier };
+      return { ...common, badge_kind: "order_sheet_blank" };
+    };
+    const excluded = facts.flatMap<Row>((x, n) => {
+      if (cancel(n)) return [{ order_item_id: x.item, product_id: x.product, reason: "cancel_requested", batch_id: null, missing_columns: null, task_id: ids[n], task_state: "available" }];
+      if (scenario === "blank") return [{ order_item_id: x.item, product_id: x.product, reason: "template_required_empty", batch_id: x.batch, missing_columns: ["받는 곳", "수량"], task_id: ids[n], task_state: "available" }];
+      return [];
+    });
+    if (statistics) {
+      await home(app, facts.length, make, [], excluded);
+      await db.query("ANALYZE");
+      await db.query("TRUNCATE read_snapshots CASCADE");
+    }
+    for (let n = 1; n <= repeat; n++) {
+      const profiles = { tasks: {}, excluded: {} };
+      const timing = await home(app, facts.length, make, [], excluded, profiles);
+      console.log(JSON.stringify({ scenario, statistics, round: n, timing, ...profiles, load: load() }));
+      await db.query("TRUNCATE read_snapshots CASCADE");
+    }
+    runs.length = 0;
   }
   if (only === "facts") {
     // 주문마다 클레임과 송장을 하나씩 둔다. 연결은 판매 줄의 규칙으로 찾게 한다.
