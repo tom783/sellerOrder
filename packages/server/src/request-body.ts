@@ -2,8 +2,22 @@ import { ApiError } from "./problem.ts";
 
 export const bodyLimits: Readonly<{ maxBytes: number; readTimeoutMs: number }> = Object.freeze({ maxBytes: 1024 * 1024, readTimeoutMs: 10_000 });
 
+/** For operations whose contract has no request body: anything sent is a malformed request. */
+export async function readEmptyBody(request: Request, limits = bodyLimits): Promise<null> {
+  if (!request.body) return null;
+  try { await readBytes(request, { ...limits, maxBytes: 0 }); }
+  catch { throw new ApiError("BAD_REQUEST"); }
+  return null;
+}
+
 /** Bound actual bytes and total read time before checking out a database connection. */
 export async function readJsonBody(request: Request, limits = bodyLimits): Promise<unknown> {
+  const bytes = await readBytes(request, limits);
+  try { return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)); }
+  catch { throw new ApiError("BAD_REQUEST"); }
+}
+
+async function readBytes(request: Request, limits: typeof bodyLimits): Promise<Uint8Array> {
   const reader = request.body?.getReader();
   if (!reader) throw new ApiError("BAD_REQUEST");
   let complete = false;
@@ -36,7 +50,7 @@ export async function readJsonBody(request: Request, limits = bodyLimits): Promi
       buffer.set(chunk.value, bytes);
       bytes += chunk.value.byteLength;
     }
-    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(buffer.subarray(0, bytes)));
+    return buffer.subarray(0, bytes);
   } catch (error) {
     if (error instanceof ApiError) throw error;
     throw new ApiError("BAD_REQUEST");

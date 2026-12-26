@@ -28,7 +28,7 @@ class ScopeTest(unittest.TestCase):
                          expected(contract=True))
 
     def test_contract_documents_only_run_contract(self):
-        for path in ('docs/contracts/API.md', 'docs/contracts/DB.md'):
+        for path in ('docs/contracts/API.md', 'docs/contracts/DB.md', 'docs/COPY.md'):
             with self.subTest(path=path):
                 self.assertEqual(classify([path]),
                                  expected(contract=True, db_verify=path == 'docs/contracts/DB.md',
