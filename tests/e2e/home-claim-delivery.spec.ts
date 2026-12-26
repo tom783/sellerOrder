@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import type { components as HomeComponents } from "../../apps/web/app/_shell/api.generated.ts";
 import { taskIdentity } from "../../apps/web/app/_shell/home/task-rows.ts";
 import type { components } from "../../apps/web/app/_shell/trade-api.generated.ts";
 import { schemaErrors } from "../../packages/server/test/fixtures/openapi-schema.ts";
@@ -475,7 +476,7 @@ for (const width of [1440, 390]) test(`유효한 주소의 첫 상세는 유지�
   await page.setViewportSize({ width, height: 900 });
   const live = await scene(page);
   const quantity = { ...connectionRequired, relation: "product", products: cancelUndelivered.products,
-    detail: { ...connectionRequired.detail, connectionIssue: "quantity_unknown" } } satisfies S["HomeTask"];
+    detail: { ...connectionRequired.detail, connectionIssue: "quantity_unknown" } } satisfies HomeComponents["schemas"]["HomeTask"];
   live.tasks = [cancelUndelivered, quantity];
   let requests = 0;
   await page.route("**/v1/claims/claim-1/manual-delivered", route => {
