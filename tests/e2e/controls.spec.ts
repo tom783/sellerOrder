@@ -199,15 +199,19 @@ for (const { name, open, spots } of screens) test(`${name}에서 누르는 것�
   }
   if (!spots.some(({ kind }) => kind === "text")) return;
   // 폭이 바뀌어도 글자 버튼의 면은 글 양옆으로 8만 넓고 담은 칸을 넘지 않는다.
+  let seen = 0;
   for (const width of [1440, 1024, 768, 390, 360, 320]) {
     await page.setViewportSize({ width, height: 900 });
-    const wide = () => page.locator(".control-text:visible").evaluateAll(items => items.map(item => {
+    // 폭이 바뀌면 버튼을 새로 그리는 자리가 있어, 찾기와 재기를 한 번에 한다.
+    const read = () => page.evaluate(() => [...document.querySelectorAll(".control-text")].filter(item => item.checkVisibility()).map(item => {
       const range = document.createRange(); range.selectNodeContents(item);
       const box = item.getBoundingClientRect(), text = range.getBoundingClientRect(), card = item.closest(".work-surface, .work-main")!.getBoundingClientRect();
       return { name: item.textContent, left: Math.round(text.left - box.left), right: Math.round(box.right - text.right), inside: box.left >= card.left && box.right <= card.right };
-    }).filter(({ left, right, inside }) => left !== 8 || right !== 8 || !inside));
-    await expect.poll(wide, { message: `${width}` }).toEqual([]);
+    }));
+    await expect.poll(async () => (await read()).filter(({ left, right, inside }) => left !== 8 || right !== 8 || !inside), { message: `${width}` }).toEqual([]);
+    seen += (await read()).length;
   }
+  expect(seen).toBeGreaterThan(0);
 });
 
 test("상품별 판매 현황의 표는 줄 어디를 가리키거나 눌러도 그 줄 전체가 바뀌고 초점 선이 줄을 두른다", async ({ page }) => {
