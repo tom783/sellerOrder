@@ -78,8 +78,8 @@
   --color-bg-skeleton: var(--primitive-color-gray-200);
   --color-bg-row-hover: var(--primitive-color-gray-100);
   --color-bg-row-pressed: var(--primitive-color-gray-150);
-  --color-bg-summary-cell-hover: var(--primitive-color-gray-50);
-  --color-bg-summary-cell-pressed: var(--primitive-color-gray-150);
+  --color-bg-summary-cell-hover: var(--primitive-color-gray-200);
+  --color-bg-summary-cell-pressed: var(--primitive-color-gray-300);
   --color-text-brand: var(--primitive-color-navy-800);
   --color-text-primary: var(--primitive-color-ink-900);
   --color-text-secondary: var(--primitive-color-gray-700);
