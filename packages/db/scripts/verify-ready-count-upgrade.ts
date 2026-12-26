@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { copyFile, mkdtemp, readdir, rm } from "node:fs/promises";
+import { copyFile, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -34,7 +34,8 @@ try {
   // 홈이 상품을 저장하는 중이면 5초 뒤 실패하고 남는 것이 없다. 뿌리만 저장한 홈은 막지도 막히지도 않는다.
   await t.begin(app, a, "REPEATABLE READ"); const slow = await t.home(app); await product(app, slow, 0, [true]); const busy = (await outcome(t.e.migrate(after))).error as Refused; assert(busy?.stderr?.includes("lock timeout"), busy?.stderr); await app.query("ROLLBACK"); assert.equal(await dump(t.e.target), schema);
   await t.begin(app, a, "REPEATABLE READ"); const open = await t.home(app); await t.e.migrate(after); await product(app, open, 0, [true]); await app.query("COMMIT");
-  await empty.migrate(after); const upgraded = await dump(t.e.target); assert.equal(upgraded, await dump(empty.target), "빈 DB와 upgrade의 구조");
+  await empty.migrate(after); const bare = await empty.client(); await bare.query("SET ROLE sellerorder_owner"); await bare.query(await readFile(new URL("./dispatch-calendar-ref.sql", import.meta.url), "utf8")); // 시험 기반이 심는 참조 함수
+  const upgraded = await dump(t.e.target); assert.equal(upgraded, await dump(empty.target), "빈 DB와 upgrade의 구조");
   assert.deepEqual((await rows()).filter(r => r.r.snapshot_id !== open), kept, "있던 행은 다시 쓰지 않음"); assert.deepEqual(await policies(), rules, "정책·권한·색인·trigger 그대로");
   assert.equal((await db.query("SELECT count(*)::int n FROM read_snapshot_products WHERE dispatch_ready IS NOT NULL")).rows[0].n, 0);
   assert.deepEqual([await count(sold), await count(stopped), await count(unknown), await count(open)], [null, "0", null, null]);

@@ -104,6 +104,22 @@
     [
       "node",
       "scripts/verify-manual-handoff-confirmation.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-exchange-outcome.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-exchange-retention.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-exchange-beside.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-exchange-concurrency.ts"
     ]
   ],
   "b": [
@@ -220,6 +236,10 @@
     [
       "node",
       "scripts/verify-ready-count.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-return-exchange.ts"
     ]
   ],
   "d": [
