@@ -310,7 +310,7 @@ export interface paths {
         };
         /**
          * 연결 줄 하나 읽기
-         * @description 연결 줄 하나의 상품명 원문 전체, 이름마다 확인했는지, 확인한 이름 목록과 그 판, 지금 연결, 다시 확인할 까닭, 할 수 있는 일을 준다(T277-265, BR-007). 줄은 판매처(salesSourceId)와 두 식별 영역의 원문 정확값으로 찾는다. 홈의 연결 필요와 연결 확인은 HomeTask.target의 salesSourceId와 listingIdentity를, 연결 필요 목록은 ListingConnectionRow의 salesSourceId와 identity를 그대로 넣는다. listListings의 저장 행이면 원문으로 같은 값을 만든다. ListingConnectionRow.id와 Listing.id는 넣지 않는다. 연결된 줄과 재확인필요만 있는 줄도 읽는다. names는 자르지 않으며 전부 담지 못하면 503이다. 남의 판매처, 없는 판매처, 살아 있는 저장 행이 없는 줄은 모두 404다. 식별 영역과 맞지 않는 값의 조합은 400이다. 아무것도 바꾸지 않는다.
+         * @description 연결 줄 하나의 상품명 원문 전체, 이름마다 확인했는지, 확인한 이름 목록과 그 판, 지금 연결, 다시 확인할 까닭, 할 수 있는 일을 준다(T277-265, BR-007). 지금 연결이 없는 줄이면 바로 앞 연결의 판매 옵션과 배수도 준다(R475). 줄은 판매처(salesSourceId)와 두 식별 영역의 원문 정확값으로 찾는다. 홈의 연결 필요와 연결 확인은 HomeTask.target의 salesSourceId와 listingIdentity를, 연결 필요 목록은 ListingConnectionRow의 salesSourceId와 identity를 그대로 넣는다. listListings의 저장 행이면 원문으로 같은 값을 만든다. ListingConnectionRow.id와 Listing.id는 넣지 않는다. 연결된 줄과 재확인필요만 있는 줄도 읽는다. names는 자르지 않으며 전부 담지 못하면 503이다. 남의 판매처, 없는 판매처, 살아 있는 저장 행이 없는 줄은 모두 404다. 식별 영역과 맞지 않는 값의 조합은 400이다. 아무것도 바꾸지 않는다.
          */
         get: operations["getMappingLine"];
         put?: never;
@@ -332,7 +332,7 @@ export interface paths {
         put?: never;
         /**
          * 연결이 맞아요
-         * @description 재확인필요인 줄의 지금 연결을 그대로 두고 맞다고 확인한다(TRN-MAP-06). 화면에 보인 이름 전부(shownNames)와 보인 연결(shownConnection)을 보내면 그 이름만 확인한 이름에 더한다. 확인한 이름의 기록이 없던 연결이면 같은 상품으로 새 목록을 만든다. 배수를 고치지 않은 확인이면 전에 확인한 이름은 처음 확인한 때를 그대로 둔다. 읽은 뒤에 새 이름이 들어왔거나 이름이 사라져 줄의 지금 이름과 다르면 아무것도 저장하지 않고 409 LINE_NAMES_CHANGED와 지금 줄을 준다. 연결이 그사이 바뀌었으면 409 LINE_CONNECTION_CHANGED다. 그래서 보이지 않은 이름은 확인한 것이 되지 않는다. 확인하면 줄의 모든 저장 행이 연결됨이 되고(발견됨이 섞였어도 줄 전체가 같은 상품에 연결된다), 기다리던 주문은 발견됨이던 판매의 것까지 발주대기로 간다(TRN-ORD-03). 취소가 열린 주문은 발주보류로 간다(TRN-ORD-48). 반품·교환이 들어온 원 주문과 이미 보냈는지 묻는 주문은 가지 않는다. 연결된 상품과 이미 발주된 주문은 바뀌지 않는다. 판매처가 담는 수량을 바꾼 때는 quantityMultiplier로 배수만 고쳐 확인할 수 있다(R466). 보내지 않으면 지금 배수를 그대로 쓴다. 줄의 연결은 새 배수 하나가 되고 기다리던 주문과 새 주문부터 쓴다. 이미 지금 연결을 따르던 주문은 바뀌기 전 이름으로 팔린 것이라 전 배수 그대로다. 배수를 고치면 확인한 이름 목록은 shownNames만으로 새로 시작하고 확인한 때도 그때가 된다(R467). 그 판매 줄을 고른 주문서는 다시 고를 때까지 409 ORDER_FORM_SELECTION_CHANGED다. 옮기는 주문이 없으므로 확인 창과 impactToken이 없다. 발주서에 든 주문을 옮기지 않으므로 보내는 중이어도 받는다. 연결된 내 상품이 삭제됐으면 MAPPED_PRODUCT_REMOVED, 한 줄에 지금 연결이 둘 이상이면 MULTIPLE_CONNECTIONS, 다시 확인할 것이 없으면 STATE_NOT_ELIGIBLE이다. 순서는 현재 권한, 줄을 찾음(404), 같은 요청의 재생(멱등), 연결이 둘 이상(409), 연결의 바뀜(409), 그 밖의 받아들일 수 없는 사유(409), 이름의 바뀜(409), 판(412)이다. 같은 키의 재전송은 최초 결과를 재생하고 이름을 다시 더하지 않는다. 다른 키로 다시 누르면 이미 연결됨이라 409 STATE_NOT_ELIGIBLE이다.
+         * @description 재확인필요인 줄의 지금 연결을 그대로 두고 맞다고 확인한다(TRN-MAP-06). 화면에 보인 이름 전부(shownNames)와 보인 연결(shownConnection)을 보내면 그 이름만 확인한 이름에 더한다. 그사이 사라진 이름도 화면에 보였으면 더한다(R476). 확인한 이름의 기록이 없던 연결이면 같은 상품으로 새 목록을 만든다. 배수를 고치지 않은 확인이면 전에 확인한 이름은 처음 확인한 때를 그대로 둔다. 읽은 뒤에 화면에 없던 새 이름이 들어왔으면 아무것도 저장하지 않고 409 LINE_NAMES_CHANGED와 지금 줄을 준다. 보인 이름이 사라지기만 했으면 저장한다(R476). 연결이 그사이 바뀌었으면 409 LINE_CONNECTION_CHANGED다. 그래서 보이지 않은 이름은 확인한 것이 되지 않는다. 확인하면 줄의 모든 저장 행이 연결됨이 되고(발견됨이 섞였어도 줄 전체가 같은 상품에 연결된다), 기다리던 주문은 발견됨이던 판매의 것까지 발주대기로 간다(TRN-ORD-03). 취소가 열린 주문은 발주보류로 간다(TRN-ORD-48). 그 주문은 어느 수에도 세지 않지만 이 연결을 따른다(R476). 반품·교환이 들어온 원 주문과 이미 보냈는지 묻는 주문은 가지 않는다. 연결된 상품과 이미 발주된 주문은 바뀌지 않는다. 판매처가 담는 수량을 바꾼 때는 quantityMultiplier로 배수만 고쳐 확인할 수 있다(R466). 보내지 않으면 지금 배수를 그대로 쓴다. 줄의 연결은 새 배수 하나가 되고 기다리던 주문과 새 주문부터 쓴다. 이미 지금 연결을 따르던 주문은 바뀌기 전 이름으로 팔린 것이라 전 배수 그대로다. 배수를 고치면 확인한 이름 목록은 shownNames만으로 새로 시작하고 확인한 때도 그때가 된다(R467). 그 판매 줄을 고른 주문서는 다시 고를 때까지 409 ORDER_FORM_SELECTION_CHANGED다. 옮기는 주문이 없으므로 확인 창과 impactToken이 없다. 발주서에 든 주문을 옮기지 않으므로 보내는 중이어도 받는다. 연결된 내 상품이 삭제됐으면 MAPPED_PRODUCT_REMOVED, 한 줄에 지금 연결이 둘 이상이면 MULTIPLE_CONNECTIONS, 다시 확인할 것이 없으면 STATE_NOT_ELIGIBLE이다. 순서는 현재 권한, 줄을 찾음(404), 같은 요청의 재생(멱등), 연결이 둘 이상(409), 연결의 바뀜(409), 받아들일 수 없는 사유(409), 보이지 않은 새 이름(409), 판(412)이다. 같은 키의 재전송은 최초 결과를 재생하고 이름을 다시 더하지 않는다. 다른 키로 같은 내용을 다시 보내면 배수를 고쳤던 요청은 shownConnection이 지금 연결과 달라 409 LINE_CONNECTION_CHANGED이고, 고치지 않았던 요청은 연결이 그대로이고 다시 확인할 것이 없어 409 STATE_NOT_ELIGIBLE이다.
          */
         post: operations["confirmMappingLine"];
         delete?: never;
@@ -352,7 +352,7 @@ export interface paths {
         put?: never;
         /**
          * 연결을 바꾸거나 해제하기 전 미리보기
-         * @description 다른 상품에 연결하거나 해제하면 무엇이 바뀌는지 먼저 준다(TRN-MAP-07·08, SCN-MAP-06·10). 아무것도 바꾸지 않는다. 지금 연결이 있으면 confirmationRequired=true이고 확인 창에 보일 지금 연결, 새 연결, 아직 발주 안 된 주문 수, 연결을 기다리던 주문 수, 공급처를 따로 정한 주문 수와 확인값(impactToken)을 준다. 대상 주문이 0건이어도 연결이 바뀌므로 확인한다. 지금 연결이 없는 줄의 첫 연결이면 false이고 확인값은 null이다. 확인값은 연결(줄, 하려는 일, 지금 연결, 새 연결)과 주문(화면에 보인 세 수의 주문 집합)을 따로 견줄 수 있게 묶은 것이다. 수가 같아도 주문이 다르면 달라진다. 서버는 확인값을 저장하지 않고 저장할 때 다시 계산해 견준다. 대상 주문이 재확인 중이거나 보내는 중인 발주서에 있으면 409 DISPATCH_IN_PROGRESS다. 지금과 똑같은 연결로 바꾸려 하거나 연결됨이 없는 줄을 해제하려 하면 409 STATE_NOT_ELIGIBLE이다. 옵션은 같고 배수만 다르면 재확인필요가 없는 줄은 409 MULTIPLIER_ONLY_CHANGE이고, 있는 줄은 confirmMappingLine에서 고치므로 409 STATE_NOT_ELIGIBLE이다. 연결할 옵션에 이미 있는 SKU, 공급처, 발주 시각과 다른 값을 보내면 409 OPTION_SETUP_ALREADY_SET이고 다른 칸과 그 옵션의 지금 값 셋(currentSetup)을 준다.
+         * @description 다른 상품에 연결하거나 해제하면 무엇이 바뀌는지 먼저 준다(TRN-MAP-07·08, SCN-MAP-06·10). 아무것도 바꾸지 않는다. 지금 연결이 있으면 confirmationRequired=true이고 확인 창에 보일 지금 연결, 새 연결, 아직 발주 안 된 주문 수, 연결을 기다리던 주문 수, 공급처를 따로 정한 주문 수와 확인값(impactToken)을 준다. 대상 주문이 0건이어도 연결이 바뀌므로 확인한다. 지금 연결이 없는 줄의 첫 연결이면 false이고 확인값은 null이다. 연결됨에 발견됨이나 제안있음이 섞이고 재확인필요가 없는 줄을 지금과 같은 옵션과 배수로 연결할 때도 바뀌는 연결과 옮길 주문이 없어 false이고 확인값은 null이다(R476). 확인값은 연결(줄, 하려는 일, 지금 연결, 새 연결)과 주문(화면에 보인 세 수의 주문 집합)을 따로 견줄 수 있게 묶은 것이다. 수가 같아도 주문이 다르면 달라진다. 서버는 확인값을 저장하지 않고 저장할 때 다시 계산해 견준다. 대상 주문이 재확인 중이거나 보내는 중인 발주서에 있으면 409 DISPATCH_IN_PROGRESS다. 모든 저장 행이 연결됨인 줄을 지금과 똑같은 연결로 바꾸려 하거나 재확인필요가 있는 줄에서 똑같은 연결을 고르거나 연결됨이 없는 줄을 해제하려 하면 409 STATE_NOT_ELIGIBLE이다. 옵션은 같고 배수만 다르면 재확인필요가 없는 줄은 409 MULTIPLIER_ONLY_CHANGE이고, 있는 줄은 confirmMappingLine에서 고치므로 409 STATE_NOT_ELIGIBLE이다. 연결할 옵션에 이미 있는 SKU, 공급처, 발주 시각과 다른 값을 보내면 409 OPTION_SETUP_ALREADY_SET이고 다른 칸과 그 옵션의 지금 값 셋(currentSetup)을 준다. 연결할 판매 옵션이 없거나 남의 것이면 404다. 있지만 그 옵션이나 상품이 삭제되거나 보관됐으면 409 TARGET_PRODUCT_REMOVED다. 정한 뒤에도 상품 코드나 공급처가 비거나 구성 SKU의 공급처가 나뉘면 422 MAPPING_INCOMPLETE다. 발주 시각이 빈 것은 422가 아니다. 순서는 현재 권한, 줄을 찾음(404), 고른 옵션을 찾음(404), 고른 옵션이 삭제되거나 보관됨(409), 받아들일 수 없는 사유(409), 이미 있는 값과 다름(409), 빈 칸(422), 보내는 중(409)이다. 해제에는 고른 옵션과 칸의 검사가 없다.
          */
         post: operations["previewMappingLineChange"];
         delete?: never;
@@ -372,7 +372,7 @@ export interface paths {
         put?: never;
         /**
          * 줄 전체를 상품에 연결
-         * @description 줄 전체를 내 상품의 판매 옵션 하나에 연결한다. 지금 연결이 없으면 첫 연결이고(TRN-MAP-02·03) impactToken=null로 보낸다. 지금 연결이 있으면 바꾸는 것이고(TRN-MAP-08) previewMappingLineChange를 보이고 확인받은 impactToken이 있어야 한다. 저장하는 순간 다시 계산해 연결이 다르면 409 LINE_CONNECTION_CHANGED, 주문이 다르면 409 LINE_ORDERS_CHANGED이고 둘 다 지금 줄과 지금 미리보기를 준다. 첫 연결로 보냈는데 그사이 연결이 생겼으면 연결이 바뀐 것이다. 둘 다 바뀌었으면 연결이 바뀐 것만 준다. 화면은 새 내용으로 다시 확인받고 새 멱등 키로 보낸다. shownNames는 화면에 보인 이름 전부이고 그 이름만 새 연결의 확인한 이름이 된다. 앞 연결의 이름 목록을 물려받지 않는다. 지금 이름과 다르면 409 LINE_NAMES_CHANGED다. 저장하는 것은 판매 옵션과 배수다. SKU, 공급처, 발주 시각은 그 옵션에 비어 있던 값을 처음 정할 때만 함께 저장한다. 이미 있는 값과 같으면 받고, 다르면 아무것도 저장하지 않고 409 OPTION_SETUP_ALREADY_SET과 다른 칸, 그 옵션의 지금 값 셋(currentSetup)을 준다. 있던 값은 상품의 발주 설정에서 바꾼다. 비어 있던 값을 채우면 같은 옵션에 연결된 다른 줄에서 그 값이 없어 기다리던 주문도 발주에 들어갈 수 있다. 상품의 발주 설정에서 채운 것과 같고, 이 줄의 수와 확인값에는 넣지 않는다. 정한 뒤에도 필요한 칸이 비거나 구성 SKU의 공급처가 나뉘면 422 MAPPING_INCOMPLETE다. 옵션은 같고 배수만 다르면 재확인필요가 없는 줄은 409 MULTIPLIER_ONLY_CHANGE이고 해제한 뒤 다시 연결한다. 재확인필요가 있는 줄은 confirmMappingLine에서 고치므로 409 STATE_NOT_ELIGIBLE이다. 지금 연결이 둘 이상이면 그 가운데 하나를 골라 맞출 수 있다. 연결은 늘 앞으로도 적용되므로 applyFuture를 받지 않는다. 바꾸면 그 연결을 따르던 아직 발주 안 된 주문이 새 연결을 따른다(TRN-ORD-46·47). 어느 발주서의 주문을 옮기고 두는지는 x-dispatch-supplier-change-contract의 moves, retained, fileException과 같다. 공급처가 받았는지 모르는 주문, 이미 나갔을 수 있는 발주서에서 빠진 주문, 교환 재발송(공급처를 따로 정한 것도), 품절로 답했고 대체 공급처를 아직 정하지 않은 주문도 둔다. 출고할 목록이 된(TRN-PO-30) 자체 출고 주문은 이미 발주한 것으로 보고 둔다. 시각만 지났고 아직 열린 발주서면 옮긴다. 공급처를 따로 정한 주문만 그 계약과 다르게 옮긴다. 클레임 보류는 그대로다. 판매자가 그 주문만 다른 공급처로 정해 둔 주문도 새 상품의 공급처로 간다. 따로 정한 공급처는 앞 상품을 보고 고른 곳이라 새 상품을 팔지 않을 수 있기 때문이다. 해제했다가 다시 연결할 때도 같다. 보냈거나 파일을 받은 발주서의 주문과 이미 발주된 주문은 바뀌지 않는다. 대상 주문이 재확인 중이거나 보내는 중인 발주서에 있으면 저장하지 않고 409 DISPATCH_IN_PROGRESS다. 비게 된 발주서는 닫는다. 순서는 현재 권한, 줄을 찾음(404), 같은 요청의 재생(멱등), 연결의 바뀜(409), 받아들일 수 없는 사유(409), 이미 있는 값과 다름(409), 빈 칸(422), 보내는 중(409), 이름의 바뀜(409), 주문의 바뀜(409), 판(412)이다. 같은 키의 재전송은 최초 결과를 재생하고 주문을 다시 옮기지 않는다.
+         * @description 줄 전체를 내 상품의 판매 옵션 하나에 연결한다. 지금 연결이 없으면 첫 연결이고(TRN-MAP-02·03) impactToken=null로 보낸다. 지금 연결이 있으면 바꾸는 것이고(TRN-MAP-08) previewMappingLineChange를 보이고 확인받은 impactToken이 있어야 한다. 저장하는 순간 다시 계산해 연결이 다르면 409 LINE_CONNECTION_CHANGED, 주문이 다르면 409 LINE_ORDERS_CHANGED이고 둘 다 지금 줄과 지금 미리보기를 준다. 연결됨에 발견됨이나 제안있음이 섞이고 재확인필요가 없는 줄을 지금과 같은 옵션과 배수로 연결할 때도 impactToken=null로 보낸다(R476). 바뀌는 연결이 없으므로 확인한 이름 목록은 그대로 두고 shownNames를 더한다. impactToken=null인데 그사이 다른 연결이 생겼거나 바뀌었으면 연결이 바뀐 것이다. 지금 연결이 보낸 target과 똑같으면 바뀐 것이 아니고, 옵션은 같고 배수만 다르면 보낸 판이 지금 판과 같을 때만 바뀐 것이 아니다. 둘 다 바뀌었으면 연결이 바뀐 것만 준다. 화면은 새 내용으로 다시 확인받고 새 멱등 키로 보낸다. shownNames는 화면에 보인 이름 전부이고 그 이름만 새 연결의 확인한 이름이 된다. 새 연결은 앞 연결의 이름 목록을 물려받지 않는다. 화면에 없던 새 이름이 들어왔으면 409 LINE_NAMES_CHANGED다. 보인 이름이 사라지기만 했으면 저장한다(R476). 저장하는 것은 판매 옵션과 배수다. SKU, 공급처, 발주 시각은 그 옵션에 비어 있던 값을 처음 정할 때만 함께 저장한다. 이미 있는 값과 같으면 받고, 다르면 아무것도 저장하지 않고 409 OPTION_SETUP_ALREADY_SET과 다른 칸, 그 옵션의 지금 값 셋(currentSetup)을 준다. 있던 값은 상품의 발주 설정에서 바꾼다. 비어 있던 값을 채우면 같은 옵션에 연결된 다른 줄에서 그 값이 없어 기다리던 주문도 발주에 들어갈 수 있다. 상품의 발주 설정에서 채운 것과 같고, 이 줄의 수와 확인값에는 넣지 않는다. 연결할 판매 옵션이 없거나 남의 것이면 404다. 있지만 그 옵션이나 상품이 삭제되거나 보관됐으면 409 TARGET_PRODUCT_REMOVED이고 다른 상품을 고르게 한다(R476). 정한 뒤에도 상품 코드나 공급처가 비거나 구성 SKU의 공급처가 나뉘면 422 MAPPING_INCOMPLETE다. 발주 시각이 빈 것은 422가 아니다. 연결을 저장하고 주문은 발주 시각이 생길 때까지 기다린다(TRN-MAP-02, BR-025). 옵션은 같고 배수만 다르면 재확인필요가 없는 줄은 409 MULTIPLIER_ONLY_CHANGE이고 해제한 뒤 다시 연결한다. 재확인필요가 있는 줄은 confirmMappingLine에서 고치므로 409 STATE_NOT_ELIGIBLE이다. 모든 저장 행이 연결됨인 줄을 똑같은 연결로 보내도 409 STATE_NOT_ELIGIBLE이다. 지금 연결이 둘 이상이면 그 가운데 하나를 골라 맞출 수 있다. 연결은 늘 앞으로도 적용되므로 applyFuture를 받지 않는다. 바꾸면 그 연결을 따르던 아직 발주 안 된 주문이 새 연결을 따른다(TRN-ORD-46·47). 어느 발주서의 주문을 옮기고 두는지는 x-dispatch-supplier-change-contract의 moves, retained, fileException과 같다. 공급처가 받았는지 모르는 주문, 이미 나갔을 수 있는 발주서에서 빠진 주문, 교환 재발송(공급처를 따로 정한 것도), 품절로 답했고 대체 공급처를 아직 정하지 않은 주문도 둔다. 출고할 목록이 된(TRN-PO-30) 자체 출고 주문은 이미 발주한 것으로 보고 둔다. 시각만 지났고 아직 열린 발주서면 옮긴다. 공급처를 따로 정한 주문만 그 계약과 다르게 옮긴다. 클레임 보류는 그대로다. 연결을 기다리던 주문 가운데 취소가 열린 것은 발주보류로 가고(TRN-ORD-48) 어느 수에도 세지 않지만 새 연결을 따른다(R476). 지금 연결을 따르다가 취소 요청으로 보류된 주문은 affectedOrderCount에 센다(R463). 판매자가 그 주문만 다른 공급처로 정해 둔 주문도 새 상품의 공급처로 간다. 따로 정한 공급처는 앞 상품을 보고 고른 곳이라 새 상품을 팔지 않을 수 있기 때문이다. 해제했다가 다시 연결할 때도 같다. 보냈거나 파일을 받은 발주서의 주문과 이미 발주된 주문은 바뀌지 않는다. 대상 주문이 재확인 중이거나 보내는 중인 발주서에 있으면 저장하지 않고 409 DISPATCH_IN_PROGRESS다. 비게 된 발주서는 닫는다. 순서는 현재 권한, 줄을 찾음(404), 같은 요청의 재생(멱등), 고른 옵션을 찾음(404), 연결의 바뀜(409), 고른 옵션이 삭제되거나 보관됨(409), 받아들일 수 없는 사유(409), 이미 있는 값과 다름(409), 빈 칸(422), 보내는 중(409), 보이지 않은 새 이름(409), 주문의 바뀜(409), 판(412)이다. 같은 키의 재전송은 최초 결과를 재생하고 주문을 다시 옮기지 않는다.
          */
         post: operations["connectMappingLine"];
         delete?: never;
@@ -392,7 +392,7 @@ export interface paths {
         put?: never;
         /**
          * 줄 전체의 연결 해제
-         * @description 줄 전체의 연결을 해제한다(TRN-MAP-07). 저장 행 하나만 풀지 않는다. previewMappingLineChange의 돌아갈 주문 수를 보이고 확인받은 impactToken이 있어야 한다. 저장하는 순간 다시 계산해 연결이 다르면 409 LINE_CONNECTION_CHANGED, 주문이 다르면 409 LINE_ORDERS_CHANGED이고 아무것도 저장하지 않는다. 둘 다 바뀌었으면 연결이 바뀐 것만 준다. 해제하면 그 연결을 따르던 아직 발주 안 된 주문이 매칭 필요로 돌아가 발주서에서 빠지고(TRN-ORD-35·36, 제외 사유 매칭 필요) 클레임 보류 표시는 남는다. 받은 파일을 "아직 안 전했어요"라고 답했고 새 파일을 받기 전인 주문도 돌아간다. 보냈거나 파일을 받은 발주서의 주문과 이미 발주된 주문은 그대로다. 대상 주문이 재확인 중이거나 보내는 중인 발주서에 있으면 저장하지 않고 409 DISPATCH_IN_PROGRESS다. 비게 된 발주서는 닫는다. 해제한 뒤 같은 정확값으로 들어오는 판매는 자동으로 연결되지 않는다. 연결됨과 재확인필요가 섞인 줄이면 재확인필요 행도 발견됨이 된다(TRN-MAP-09). 재확인필요만 있는 줄처럼 연결됨인 저장 행이 하나도 없으면 409 STATE_NOT_ELIGIBLE이다. 판매자가 그 주문만 다른 공급처로 정해 둔 주문도 돌아가고, 다시 연결하면 연결한 상품의 공급처로 간다. 출고할 목록이 된(TRN-PO-30) 자체 출고 주문은 그대로다. 두는 주문은 connectMappingLine과 같다. 순서는 현재 권한, 줄을 찾음(404), 같은 요청의 재생(멱등), 연결의 바뀜(409), 받아들일 수 없는 사유(409), 보내는 중(409), 주문의 바뀜(409), 판(412)이다. 같은 키의 재전송은 최초 결과를 재생하고 다시 해제하지 않는다. 다른 키로 다시 누르면 409 STATE_NOT_ELIGIBLE이다.
+         * @description 줄 전체의 연결을 해제한다(TRN-MAP-07). 저장 행 하나만 풀지 않는다. previewMappingLineChange의 돌아갈 주문 수를 보이고 확인받은 impactToken이 있어야 한다. 저장하는 순간 다시 계산해 연결이 다르면 409 LINE_CONNECTION_CHANGED, 주문이 다르면 409 LINE_ORDERS_CHANGED이고 아무것도 저장하지 않는다. 둘 다 바뀌었으면 연결이 바뀐 것만 준다. 해제하면 그 연결을 따르던 아직 발주 안 된 주문이 매칭 필요로 돌아가 발주서에서 빠지고(TRN-ORD-35·36, 제외 사유 매칭 필요) 클레임 보류 표시는 남는다. 받은 파일을 "아직 안 전했어요"라고 답했고 새 파일을 받기 전인 주문도 돌아간다. 보냈거나 파일을 받은 발주서의 주문과 이미 발주된 주문은 그대로다. 대상 주문이 재확인 중이거나 보내는 중인 발주서에 있으면 저장하지 않고 409 DISPATCH_IN_PROGRESS다. 비게 된 발주서는 닫는다. 해제한 뒤 같은 정확값으로 들어오는 판매는 자동으로 연결되지 않는다. 연결됨과 재확인필요가 섞인 줄이면 재확인필요 행도 발견됨이 된다(TRN-MAP-09). 재확인필요만 있는 줄처럼 연결됨인 저장 행이 하나도 없으면 409 STATE_NOT_ELIGIBLE이다. 판매자가 그 주문만 다른 공급처로 정해 둔 주문도 돌아가고, 다시 연결하면 연결한 상품의 공급처로 간다. 출고할 목록이 된(TRN-PO-30) 자체 출고 주문은 그대로다. 두는 주문은 connectMappingLine과 같다. 순서는 현재 권한, 줄을 찾음(404), 같은 요청의 재생(멱등), 연결의 바뀜(409), 받아들일 수 없는 사유(409), 보내는 중(409), 주문의 바뀜(409), 판(412)이다. 같은 키의 재전송은 최초 결과를 재생하고 다시 해제하지 않는다. 다른 키로 다시 누르면 확인받은 연결이 이미 없으므로 409 LINE_CONNECTION_CHANGED다. 이때 current.preview가 null이고 화면은 STATE_NOT_ELIGIBLE의 글을 보인다(R476).
          */
         post: operations["unlinkMappingLine"];
         delete?: never;
@@ -1341,13 +1341,15 @@ export interface components {
             confirmedNames: components["schemas"]["MappingLineConfirmedNames"] | null;
             /** @description 줄의 지금 연결. 빈 배열은 연결이 없는 것이고 보통은 하나다. 옵션 이름이 바뀌어 서로 다른 연결이던 판매가 한 줄에 모이면 둘 이상일 수 있다. 그때는 다른 상품에 연결로 하나로 맞춘다. */
             connections: components["schemas"]["MappingLineConnection"][];
+            /** @description 바로 앞 연결. 지금 연결이 없는 줄에만 있다(R475). */
+            previousConnection?: components["schemas"]["MappingLinePreviousConnection"];
             /** @description 다시 확인할 까닭과 바뀐 것. 홈의 HomeTaskDetail.connectionCheck와 같은 값이고 같은 규칙이다. 재확인필요가 있을 때만 주고, null은 까닭을 모르거나 지금 값을 읽지 못한 것이다. */
             connectionCheck?: components["schemas"]["HomeTaskConnectionCheck"] | null;
-            /** @description 연결을 확인하거나 연결하면 다음 발주에 들어갈 기다리는 주문 수. 홈의 HomeTaskDetail.waitingOrderCount와 같은 집합이다. 취소가 열린 주문, 반품·교환이 들어온 원 주문, 이미 보냈는지 묻는 주문은 뺀다. ListingConnectionRow.waitingOrderCount와는 세는 범위가 다르다. */
+            /** @description 연결을 확인하거나 연결하면 다음 발주에 들어갈 기다리는 주문 수. 홈의 HomeTaskDetail.waitingOrderCount와 같은 집합이다. 취소가 열린 주문, 반품·교환이 들어온 원 주문, 이미 보냈는지 묻는 주문은 뺀다. 취소가 열린 주문은 세지 않지만 새 연결을 따른다(R476). ListingConnectionRow.waitingOrderCount와는 세는 범위가 다르다. */
             joiningOrderCount: number;
             /** @description 이 줄에서 할 수 있는 일. confirm은 연결이 맞아요, connect는 상품에 연결(다른 상품에 연결 포함), unlink는 해제다. 화면은 없는 버튼을 그리지 않는다. 보내는 중인지는 여기에 담지 않고 누를 때 409로 알린다. */
             actions: ("confirm" | "connect" | "unlink")[];
-        } & (unknown & unknown & unknown & unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown);
         /** @description 연결 줄 하나를 가리키는 값(T277-265). 두 값이 같으면 같은 줄이다. 새 ID를 만들지 않는다. 권한이 아니므로 서버는 부를 때마다 현재 판매자의 판매처인지 본다. */
         MappingLineKey: {
             /** @description 현재 판매자의 판매처. HomeTask.target.salesSourceId, ListingConnectionRow.salesSourceId와 같은 값이다. */
@@ -1395,6 +1397,16 @@ export interface components {
             /** @description 내 상품이나 판매 옵션이 삭제됐는지. true면 "연결이 맞아요"를 할 수 없다. */
             removed: boolean;
         };
+        /** @description 지금 연결이 없는 줄의 바로 앞 연결(R475). 화면은 known이고 joiningOrderCount가 0이 아니고 고른 배수가 connection.quantityMultiplier와 다르면 연결하기 전에 "연결을 기다리던 주문 {n}건도 {k}개씩 보내요. 전에는 {전 배수}개씩이었어요"를 보인다. n은 joiningOrderCount, k는 고른 배수다. unknown이면 "전에는" 문장을 쓰지 않는다. 모르는 배수를 1로 채우지 않는다. */
+        MappingLinePreviousConnection: {
+            /**
+             * @description none은 전에 연결된 적이 없음, unknown은 있었지만 하나로 말할 수 없음, known은 앎이다. 저장 행마다 바로 앞 연결의 판매 옵션이나 배수가 다르거나, 앞 연결이 있는 저장 행과 없는 저장 행이 섞였거나, 기록을 읽지 못하면 unknown이다.
+             * @enum {string}
+             */
+            state: "none" | "unknown" | "known";
+            /** @description 바로 앞 연결. 해제하기 직전의 판매 옵션과 배수다. 그 뒤 상품이 삭제됐으면 removed=true다. */
+            connection?: components["schemas"]["MappingLineConnection"];
+        };
         /** @description 연결 확인의 까닭과 바뀐 것(T277-251). */
         HomeTaskConnectionCheck: {
             /**
@@ -1432,7 +1444,7 @@ export interface components {
             /** @description 고친 배수. 보내지 않거나 지금 배수와 같으면 고친 것이 아니다. shownConnection에는 고치기 전의 배수를 넣는다. 기다리던 주문과 새 주문부터 쓰고, 이미 지금 연결을 따르던 주문은 전 배수 그대로다(R466). */
             quantityMultiplier?: number;
         };
-        /** @description 화면에 보인 상품명 원문 전부. MappingLine.names의 name을 그대로 넣는다. 순서는 보지 않는다. 줄의 지금 이름과 하나라도 다르면 409 LINE_NAMES_CHANGED다. */
+        /** @description 화면에 보인 상품명 원문 전부. MappingLine.names의 name을 그대로 넣는다. 순서는 보지 않는다. 줄의 지금 이름 가운데 여기에 없는 것이 하나라도 있으면 409 LINE_NAMES_CHANGED다. 여기에는 있고 지금은 사라진 이름은 막지 않으며 확인한 이름으로 저장한다(R476). */
         MappingLineShownNames: string[];
         /** @description 연결이 맞다고 확인한 결과. */
         MappingLineConfirmResult: {
@@ -1441,14 +1453,14 @@ export interface components {
             /** @description 이번 확인으로 다음 발주에 들어간 주문 수. 0이면 화면은 앞 문장만 보인다. 발주보류로 간 주문은 세지 않는다. */
             nextDispatchOrderCount: number;
         };
-        /** @description 다시 확인받아도 받을 수 없는 사유(T277-265). STATE_NOT_ELIGIBLE은 지금 상태에서 할 수 없는 일(똑같은 연결로 바꾸는 것 포함), MAPPED_PRODUCT_REMOVED는 연결된 내 상품이 삭제됨, MULTIPLE_CONNECTIONS는 지금 연결이 둘 이상이다. 이 둘은 confirmMappingLine에만 있다. MULTIPLIER_ONLY_CHANGE는 다시 확인할 것이 없는 줄에서 같은 옵션의 배수만 바꾸려 한 것이고 previewMappingLineChange와 connectMappingLine에만 있다(R466). 화면은 줄을 다시 읽는다. */
+        /** @description 다시 확인받아도 받을 수 없는 사유(T277-265). STATE_NOT_ELIGIBLE은 지금 상태에서 할 수 없는 일(이을 판매가 없는데 똑같은 연결을 고르는 것 포함), MAPPED_PRODUCT_REMOVED는 연결된 내 상품이 삭제됨, MULTIPLE_CONNECTIONS는 지금 연결이 둘 이상이다. 뒤의 둘은 confirmMappingLine에만 있다. TARGET_PRODUCT_REMOVED는 연결하려고 고른 옵션이나 그 상품이 삭제되거나 보관된 것이고 previewMappingLineChange와 connectMappingLine에만 있다. 연결된 상품이 아니라 고른 상품이므로 화면은 다른 상품을 고르게 한다(R476). MULTIPLIER_ONLY_CHANGE는 다시 확인할 것이 없는 줄에서 같은 옵션의 배수만 바꾸려 한 것이고 previewMappingLineChange와 connectMappingLine에만 있다(R466). 화면은 줄을 다시 읽는다. */
         MappingLineConflict: components["schemas"]["Problem"] & {
             /** @constant */
             status?: 409;
             /** @enum {unknown} */
             code?: "IDEMPOTENCY_KEY_REUSED" | "INVALID_TRANSITION";
         } & unknown;
-        /** @description 화면에 보인 이름, 연결, 주문이 그사이 바뀌어 아무것도 저장하지 않았다(T277-265, R463). errors[0].code로 가르고 current로 지금 값을 보인다. 화면은 창을 닫지 않고 새 값과 글을 보인 뒤 다시 확인받는다. 자동으로 다시 보내지 않는다. */
+        /** @description 화면에 보인 이름, 연결, 주문이 그사이 바뀌어 아무것도 저장하지 않았다(T277-265, R463). errors[0].code로 가르고 current로 지금 값을 보인다. 화면은 창을 닫지 않고 새 값과 글을 보인 뒤 다시 확인받는다. 자동으로 다시 보내지 않는다. LINE_CONNECTION_CHANGED인데 그 일을 더 할 수 없으면 화면은 이 글 대신 STATE_NOT_ELIGIBLE의 글을 보인다(R476). 연결과 해제는 current.preview가 null인 것으로, 연결이 맞아요는 preview가 늘 null이므로 current.line.actions에 confirm이 없는 것으로 가른다. 코드와 message는 그대로다. */
         MappingLineChanged: {
             /** Format: uri */
             type: string;
@@ -1485,7 +1497,7 @@ export interface components {
             })[];
             current: {
                 line: components["schemas"]["MappingLine"];
-                /** @description 같은 변경을 지금 다시 미리 본 값. confirmMappingLine이거나 그 변경을 더는 할 수 없으면 null이다. LINE_ORDERS_CHANGED에는 늘 있다. */
+                /** @description 같은 변경을 지금 다시 미리 본 값. confirmMappingLine이거나 그 변경을 지금 미리 볼 수 없으면 null이다. LINE_ORDERS_CHANGED에는 늘 있다. */
                 preview: components["schemas"]["MappingLineChangePreview"] | null;
             };
         };
@@ -1497,7 +1509,7 @@ export interface components {
             revision: components["schemas"]["Revision"];
             /** Format: date-time */
             asOf: string;
-            /** @description 한 번 더 확인받아야 하는지. 지금 연결이 있으면 true다. 대상 주문이 0건이어도 같다. */
+            /** @description 한 번 더 확인받아야 하는지. 지금 연결을 바꾸거나 해제하면 true다. 대상 주문이 0건이어도 같다. false는 첫 연결(from이 빔)이거나, 바뀌는 것이 없는 연결(from이 to와 같은 하나)이다(R476). */
             confirmationRequired: boolean;
             /** @description 확인받은 뒤 쓰기에 넣는 값. confirmationRequired=false면 null이다. */
             impactToken: components["schemas"]["MappingLineImpactToken"] | null;
@@ -1507,7 +1519,7 @@ export interface components {
             to: components["schemas"]["MappingLineConnection"] | null;
             /** @description 이 줄에서 팔렸고 판매 옵션이 그 저장 행의 지금 연결과 같은, 아직 발주 안 된 상품주문 수(R467). 배수는 견주지 않으므로 전 배수로 남은 주문도 센다. 연결이 바뀐 뒤 대체 공급처를 정해 돌아온 옛 상품의 주문은 판매 옵션이 달라 세지 않는다. 지금 연결이 둘 이상이고 그 가운데 한 옵션을 고르면, 이미 그 옵션인 주문은 옮기지 않고 전 배수 그대로이며 세지 않는다. 같은 판매 옵션을 쓰는 다른 줄의 주문은 세지 않고, 옵션 글이 바뀌어 다른 줄로 옮겨 간 판매의 주문은 옮겨 간 줄에서 센다. 해제면 매칭 필요로 돌아갈 수, 연결이면 새 연결로 옮길 수다. 발주대기와 발주보류를 센다. 이미 매칭 필요인 주문은 joiningOrderCount로 따로 주고, 보냈거나 파일을 받은 발주서의 주문, 공급처가 받았는지 모르는 주문, 교환 재발송, 출고할 목록이 된(TRN-PO-30) 자체 출고 주문도 세지 않는다. 받은 파일을 아직 안 전했다고 답했고 새 파일을 받기 전이면 센다. */
             affectedOrderCount: number;
-            /** @description 연결하면 새로 다음 발주에 들어갈 기다리는 주문 수. MappingLine.joiningOrderCount와 같은 집합이고 affectedOrderCount와 겹치지 않는다. 화면은 0이 아니면 따로 보인다. 해제면 0이다. */
+            /** @description 연결하면 새로 다음 발주에 들어갈 기다리는 주문 수. MappingLine.joiningOrderCount와 같은 집합이고 affectedOrderCount와 겹치지 않는다. 취소가 열린 주문은 세지 않지만 새 연결을 따른다(R476). 화면은 0이 아니면 따로 보인다. 해제면 0이다. */
             joiningOrderCount: number;
             /** @description affectedOrderCount 가운데 판매자가 그 주문만 다른 공급처로 정해 둔 주문 수. 대체 공급처를 정했고(TRN-ORD-18), 그 뒤에 해제나 옮김(TRN-ORD-35·36·46·47)이 없고, 지금 공급처가 바꾸기 전 상품의 공급처와 다른 것이다. 바꾸면 새 상품의 공급처로 가고, 해제하면 다시 연결할 때 연결한 상품의 공급처로 간다. affectedOrderCount보다 클 수 없다. */
             reroutedOrderCount: number;
@@ -1530,7 +1542,7 @@ export interface components {
             sku?: string;
             /** @description 이 옵션에 비어 있던 공급처를 처음 정할 때만 보낸다. */
             supplierId?: string;
-            /** @description 이 옵션에 비어 있던 발주 시각을 처음 정할 때만 보낸다. 빈 배열은 공급처와 같게이고, 시각을 넣어야 따로 정한 것이 된다. 실제로 나가는 시각이 하나라도 있으면 빈 칸이 아니다(R282). 순서는 보지 않는다. */
+            /** @description 이 옵션에 비어 있던 발주 시각을 처음 정할 때만 보낸다. 빈 배열은 공급처와 같게이고, 시각을 넣어야 따로 정한 것이 된다. 요일이 없는 시각이라 매일(월요일부터 일요일까지)로 읽는다. 따로 정한 시각이 저장돼 있거나 공급처에 켜진 시각이 있으면 빈 칸이 아니다(R282). 따로 정한 시각은 공급처의 시각이 모두 꺼져 지금 나가지 않아도 있는 값이다. 시각을 보내면 지금 따로 정한 켜진 시각이 모두 같고 저마다 일곱 요일이 켜져 있을 때만 같은 값이고, 빈 배열은 지금 공급처와 같게일 때만 같은 값이다. 순서는 보지 않는다. */
             scheduleTimes?: string[];
         };
         /** @description 연결할 옵션에 이미 있는 SKU, 공급처, 발주 시각과 다른 값을 보내 아무것도 저장하지 않았다(T277-265). 다른 칸을 모두 errors의 path로 준다. 그 옵션의 지금 값 셋은 currentSetup으로 준다. 화면은 이미 정한 값을 칸이 아니라 값으로 보이므로 이 거절은 그사이 다른 곳에서 값이 정해진 때만 생긴다. 새 값과 글을 보이고 다시 확인받는다. 칸이 둘 이상이어도 글은 하나다(R472). LINE_* 거절의 current와 다른 값이다. */
@@ -1574,7 +1586,7 @@ export interface components {
                  * @enum {string}
                  */
                 mode: "same_as_supplier" | "own";
-                /** @description 켜진 발주 시각. same_as_supplier면 공급처의 시각이다. 빈 배열은 실제로 나가는 시각이 없어 비어 있는 것이다. */
+                /** @description 켜진 발주 시각. same_as_supplier면 공급처의 시각이고, own이면 따로 정해 저장한 시각이다. own은 공급처의 시각이 모두 꺼져 지금 나가지 않아도 준다. 비어 있는 것은 same_as_supplier이고 빈 배열일 때뿐이다. own이고 빈 배열이면 따로 정했지만 모두 꺼 둔 것이다. */
                 slots: components["schemas"]["DispatchTimeSlot"][];
             };
         };
@@ -1583,20 +1595,20 @@ export interface components {
             line: components["schemas"]["MappingLineKey"];
             shownNames: components["schemas"]["MappingLineShownNames"];
             target: components["schemas"]["MappingLineTarget"];
-            /** @description 바꾸는 연결이면 확인받은 미리보기의 값, 첫 연결이면 null이다. 생략하지 않는다. */
+            /** @description 바꾸는 연결이면 확인받은 미리보기의 값이다. 첫 연결이거나 바뀌는 것이 없는 연결(confirmationRequired=false)이면 null이다. 생략하지 않는다. */
             impactToken: components["schemas"]["MappingLineImpactToken"] | null;
         };
         /** @description 연결한 결과. */
         MappingLineConnectResult: {
             line: components["schemas"]["MappingLine"];
             /**
-             * @description first는 첫 연결, changed는 있던 연결을 바꾼 것이다.
+             * @description first는 첫 연결, changed는 있던 연결을 바꾼 것, extended는 있던 연결을 그대로 두고 아직 연결되지 않은 판매까지 이은 것이다(R476). extended의 글은 첫 연결과 같다.
              * @enum {string}
              */
-            change: "first" | "changed";
+            change: "first" | "changed" | "extended";
             /** @description 있던 연결에서 새 연결로 옮긴 주문 수. 확인받은 affectedOrderCount와 같다. 발주보류인 주문도 센다. */
             movedOrderCount: number;
-            /** @description 매칭 필요로 멈춰 있다가 이번 연결로 다음 발주에 들어간 주문 수. movedOrderCount와 겹치지 않는다. 바꾼 뒤의 글은 둘을 더한 수를, 첫 연결의 글은 이 수를 보인다. */
+            /** @description 매칭 필요로 멈춰 있다가 이번 연결로 다음 발주에 들어간 주문 수. movedOrderCount와 겹치지 않는다. 바꾼 뒤의 글은 둘을 더한 수를, 첫 연결과 extended의 글은 이 수를 보인다. */
             joinedOrderCount: number;
         };
         /** @description 줄 전체의 해제. 확인값이 늘 있다. */

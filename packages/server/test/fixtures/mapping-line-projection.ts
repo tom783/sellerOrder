@@ -2,7 +2,7 @@ import { deepStrictEqual } from "node:assert/strict";
 import type { parse } from "yaml";
 
 export const mappingLinePaths = { getMappingLine: "/mapping-line", confirmMappingLine: "/mapping-line/confirm", previewMappingLineChange: "/mapping-line/change-preview", connectMappingLine: "/mapping-line/connect", unlinkMappingLine: "/mapping-line/unlink" };
-export const mappingLineSchemas = ["MappingLineKey", "MappingLineName", "MappingLineConfirmedNames", "MappingLineConnection", "MappingLine", "MappingLineShownNames", "MappingLineConfirm", "MappingLineTarget",
+export const mappingLineSchemas = ["MappingLineKey", "MappingLineName", "MappingLineConfirmedNames", "MappingLineConnection", "MappingLinePreviousConnection", "MappingLine", "MappingLineShownNames", "MappingLineConfirm", "MappingLineTarget",
   "MappingLineImpactToken", "MappingLineChange", "MappingLineChangePreview", "MappingLineConnect", "MappingLineUnlink", "MappingLineConfirmResult", "MappingLineConnectResult", "MappingLineUnlinkResult",
   "MappingLineConflict", "MappingLineOptionSetup", "MappingLineSetupConflict", "MappingLineChanged"];
 export const replacedOperations = [["/listings/{listingId}/mapping", "put", "updateMapping"], ["/listings/{listingId}/mapping", "delete", "unlinkMapping"], ["/mappings/bulk", "post", "savePreparationRows"]] as const;
