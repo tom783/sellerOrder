@@ -13,6 +13,7 @@ import { ApiError } from "./problem.ts";
 import { homeTaskGroup } from "./home-task-group.ts";
 import { countsRemaining, documented, remainingSql } from "./home-catalog-sql.ts";
 import { deadlineWhen, type DeadlineKind } from "./home-task-facts.ts";
+import { homeTaskDetails, taskListing } from "./home-detail-reader.ts";
 import { dispatchAttention, foldHomeDispatchRows, projectHomeTaskRows, type HomeRowFact } from "./home-task-rows.ts";
 
 type Task = Selectable<Database["read_snapshot_tasks"]>;
@@ -28,8 +29,10 @@ const reasons: Record<string, string> = {
   supplier_item_name_missing: "공급처 품목명을 확인해 주세요.", supply_connection_removed: "공급 상품 연결을 확인해 주세요.",
   supply_product_reconfirmation: "공급 상품 연결을 다시 확인해 주세요.", inventory_out_of_stock: "재고 품절을 확인해 주세요.",
   inventory_low_stock: "안전재고를 확인해 주세요.", inventory_discrepancy: "재고 불일치를 확인해 주세요.", inventory_reconfirmation: "재고를 다시 확인해 주세요.",
+  // 클레임이 끝난 뒤의 두 할 일(DB.md §30.11). 읽는 길만 있고 만드는 서버는 아직 없다.
+  shipment_resume_notice: "공급처에 다시 보내 달라고 알려 주세요.", send_back_to_customer: "받은 물건을 고객에게 돌려보내 주세요.",
 };
-const taskKinds = new Set(["order_preparation", "mapping_missing_fields", "supplier_item_name_missing", "supply_connection_removed", "supply_product_reconfirmation"]);
+const taskKinds = new Set(["order_preparation", "mapping_missing_fields", "supplier_item_name_missing", "supply_connection_removed", "supply_product_reconfirmation", "inventory_low_stock"]);
 
 /** Public projections consume the common authorized source and persisted snapshots. */
 export class HomeReader {
@@ -57,12 +60,17 @@ export class HomeReader {
         select 1 from fulfillment_runs f where f.seller_id=i.seller_id and f.order_item_id=i.id and f.created_at<=r.as_of and (f.ended_at is null or f.ended_at>r.as_of)
           and f.state<>'수취인가림' and not (f.state in ('발송처리완료','이행중단') and f.state_changed_at<=r.as_of))
       group by i.listing_id`.execute(context.tx)).rows.map(row => [row.listing_id, row.orders]) : []);
+    // 상품주문이 대상인 클레임 할 일에는 그때 열려 있던 클레임의 기한이 여럿일 수 있다.
+    const claimed = [...new Set(rows.flatMap(row => row.target_kind === "order_item" && row.category === "클레임" && row.urgent && row.due_at !== null && row.due_at <= selection.root.as_of ? [row.target_id!] : []))];
+    const openClaims = new Map(claimed.length ? (await sql<{ item_id: string; claims: number }>`select c.order_item_id as item_id,count(*)::integer as claims
+      from read_snapshots r join claims c on c.seller_id=r.seller_id and c.order_item_id=any(${claimed}::uuid[]) and c.created_at<=r.as_of and (c.closed_at is null or c.closed_at>r.as_of)
+      where r.seller_id=${context.sellerId}::uuid and r.id=${selection.root.id}::uuid group by c.order_item_id`.execute(context.tx)).rows.map(row => [row.item_id, row.claims]) : []);
     const orders = (row: Task): number | null => {
       if (row.target_kind === "batch") return (row.action_key === "send_batch" ? included.get(row.target_id!)?.length : new Set(batches.get(row.target_id!)?.lines.map(line => line.orderItemId)).size) || null;
       if (row.target_kind === "mapping_group") return row.listing_ids.reduce((sum, id) => sum + (waiting.get(id) ?? 0), 0) || null;
       // 품목명 빠짐은 걸린 주문마다 예외가 하나다. 다른 옵션·상품·공급처의 할 일은 걸린 주문 수가 저장돼 있지 않다.
       if (row.target_kind === "sale_option") return row.action_key === "supplier_item_name_missing" ? row.exception_ids.length : null;
-      return row.target_kind === "product" || row.target_kind === "supplier" ? null : 1;
+      return row.target_kind === "product" || row.target_kind === "supplier" ? null : openClaims.get(row.target_id!) ?? 1;
     };
     return new Map(rows.map(row => { const count = orders(row); return [row.id, count === null ? null : Math.max(count, row.exception_ids.length)]; }));
   }
@@ -76,6 +84,9 @@ export class HomeReader {
     const storedRows = await context.tx.selectFrom("read_snapshot_tasks").selectAll().where("snapshot_id", "=", selection.root.id).orderBy("position").execute();
     const unclassified = storedRows.filter(row => homeTaskGroup(row) === undefined || !reasons[row.action_key]
       || row.action_key === "supplier_item_name_missing" && row.due_at === null
+      // 어느 클레임인지 모르면 처리할 곳을 열 수 없다. 확인하지 못한 할 일이다(API.md §21).
+      || row.action_key === "canceled_shipment" && row.facts_version !== null && row.claim_id === null
+      || row.relation === "unlinked_claim" && !taskListing(row)
       || row.target_kind === "mapping_group" && (row.listing_source_id === null
         || row.listing_external_product_id === null && (row.listing_product_name?.length ?? 0) > 200));
     const omitted = new Set(unclassified.map(row => row.id));
@@ -125,6 +136,8 @@ export class HomeReader {
       // 날짜만 아는지 모르면 언제인지 말할 수 없다. 종류를 모르는 기한과 같이 null이다.
       const deadline = row.due_at !== null && row.deadline_kind !== null && row.due_date_only !== null
         ? { kind: row.deadline_kind as DeadlineKind, when: deadlineWhen(row.due_at, row.due_date_only) } : null;
+      const state = row.urgent ? "긴급" as const : evidence.length && evidence.every(e => e.state === "미룸") ? "미룸" as const : evidence.some(e => e.state === "담당중") ? "담당중" as const : "열림" as const;
+      const listing = taskListing(row);
       return { id: row.id, processingAction: row.action_key, target, category: row.category, urgent: row.urgent, relation: row.relation,
         ...(group ? { group } : {}),
         ...(attention ? { dispatchAttention: attention } : {}),
@@ -136,7 +149,9 @@ export class HomeReader {
         ...(taskKinds.has(row.action_key) ? { taskKind: row.action_key as NonNullable<S["HomeTask"]["taskKind"]> } : {}),
         products: row.product_ids.map(id => { const product = productById.get(id); if (!product) throw new ApiError("INVALID_CURSOR"); return { productId: id, productName: product.product_name,
           salesOptionId: row.target_kind === "sale_option" ? row.target_id : null, optionName: row.target_kind === "sale_option" ? row.option_name : null }; }),
-        state: row.urgent ? "긴급" : evidence.length && evidence.every(e => e.state === "미룸") ? "미룸" : evidence.some(e => e.state === "담당중") ? "담당중" : "열림",
+        state, ...(listing ? { listing } : {}),
+        // 추천 수량은 재고를 만드는 T277-126이 저장한다. 그 전에는 모름이다.
+        ...(row.action_key === "inventory_low_stock" ? { recommendedOrderQuantity: null } : {}),
         dueAt: row.due_at?.toISOString() ?? null, reason: reasons[row.action_key]!, affectedCount: affected.size || row.listing_ids.length || 1,
         // A home read offers navigation; it never invents a write capability.
         actions: [] };
@@ -172,7 +187,7 @@ export class HomeReader {
     const rawTaskCoverage = await this.coverage(context, selection, "tasks"), dispatchCoverage = await this.coverage(context, selection, "dispatches");
     const taskCoverage: Coverage = unclassified.length ? { ...rawTaskCoverage, state: "partial", stale: true } : rawTaskCoverage;
     const supplierOf = (row: Task) => { const batch = row.action_key === "send_batch" && row.target_id ? metadataById.get(row.target_id) : undefined; return batch && { id: batch.supplier_id, name: batch.supplier_name }; };
-    const projected = rows.map(row => ({ position: safeInteger(row.position), task: project(row), unlinkedName: row.listing_product_name ?? undefined, supplier: supplierOf(row) }));
+    const projected = rows.map(row => ({ row, position: safeInteger(row.position), task: project(row), unlinkedName: row.listing_product_name ?? undefined, supplier: supplierOf(row) }));
     const automaticProductCount = forSummary ? await this.automaticProductCount(context, selection) : null;
     const model = new HomeReadModel({ automaticProductCount, snapshot: selection.token, asOf: selection.root.as_of.toISOString(), taskCoverage: taskCoverage.state, dispatchCoverage: dispatchCoverage.stale && dispatchCoverage.state === "complete" ? "partial" : dispatchCoverage.state,
       taskAsOf: taskCoverage.asOf, dispatchAsOf: dispatchCoverage.asOf, taskStale: taskCoverage.stale, dispatchStale: dispatchCoverage.stale,
@@ -204,7 +219,15 @@ export class HomeReader {
     const all = tasks.filter(({ task }) => (filter === "all" || task.urgent === (filter === "urgent")) && (scope !== "unrelated" || task.relation === "unrelated") && (!category || task.category === category));
     const page = all.filter(r => r.position > selection.after).slice(0, query.limit + 1), visible = page.slice(0, query.limit), hasMore = page.length > query.limit;
     const coverage = { ...await this.coverage(context, selection, "tasks"), state: model.input.taskCoverage, stale: model.input.taskStale };
-    return { snapshot: selection.token, asOf: model.input.asOf, coverage: coverage.state, filter, scope, category, total: observed(all.length, coverage), items: visible.map(r => r.task), hasMore,
+    const details = await homeTaskDetails(context, facts, visible.map(r => r.row));
+    const items = visible.map(({ task, row }): S["HomeTask"] => {
+      const extra = details.get(row.id)!;
+      // 회수 지연은 생길 때부터 급하고 맡거나 미룬 동안만 급하지 않다. 그 뒤에 근거가 바뀌었으면 지금 어느 종류인지 말하지 않는다.
+      // 앞 물건은 회수 할 일에만 있는 값이라 함께 뺀다. 주문번호, 클레임, 공급처는 종류와 상관없이 맞다.
+      if (row.claim_task === "collection_delayed" && task.state === "열림" && extra.detail) { extra.detail.claimTask = null; delete extra.detail.priorReturn; }
+      return { ...task, ...extra };
+    });
+    return { snapshot: selection.token, asOf: model.input.asOf, coverage: coverage.state, filter, scope, category, total: observed(all.length, coverage), items, hasMore,
       nextCursor: hasMore ? await this.snapshots.cursor(context, selection, query, visible.at(-1)!.position) : null };
   }
   async taskRows(context: TenantContext, facts: SourceFacts, query: ReadQuery, home?: HomeFacts): Promise<S["HomeTaskRowPage"]> {
