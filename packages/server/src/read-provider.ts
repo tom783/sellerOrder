@@ -11,7 +11,7 @@ import type { Selectable } from "kysely";
 import type { Database } from "@sellerorder/db";
 
 type FrozenProduct = Selectable<Database["read_snapshot_products"]> | Selectable<Database["read_snapshot_product_list_items"]>;
-const loggedEvidenceKinds = new Set(["template_required_missing", "collection_delayed", "human_check_timeout", "claim_without_option"]);
+const loggedEvidenceKinds = new Set(["template_required_missing", "collection_delayed", "human_check_timeout", "canceled_shipment_claim"]);
 const loggedCauseDomains = new Set(["listing", "batch", "job", "claim", "fulfillment", "order_item", "connection"]);
 
 /** One composition for the existing owner entry point and future home HTTP handlers. */

@@ -6,7 +6,7 @@ import { OwnerSessions, ownerCredential } from "./auth.ts";
 import { Commands, idempotencyKey, requestFingerprint, type CommandReference } from "./commands.ts";
 import { inTenant, limitTransaction, type TenantContext } from "./transaction.ts";
 import { ApiError, jsonResponse, problemResponse, requestId } from "./problem.ts";
-import { readJsonBody } from "./request-body.ts";
+import { readEmptyBody, readJsonBody } from "./request-body.ts";
 import { expectedRevision } from "./state-changes.ts";
 import { ReadProvider } from "./read-provider.ts";
 import { readHomeProductDispatches } from "./home-product-dispatch.ts";
@@ -17,6 +17,8 @@ import { checkDraft, columnErrors, fromDb, preview, saveSchema, templateDraftJso
 import { inspectWorkbook } from "./supplier-template-inspect.ts";
 import { readTemplateUpload, withInspection } from "./supplier-template-upload.ts";
 import { TemplateDraftTooLargeError, TemplateValidationError, templateIssues, templateProblemResponse } from "./supplier-template-errors.ts";
+import { claimManualMessage, claimTarget, completeFollowup, deliveredClaim, followupResult, lockClaim, manualDeliveryError, markDelivered, type FollowupKind } from "./manual-delivery.ts";
+import { claimQuery, readClaim } from "./claim-view.ts";
 import { openHome, countAway, readAway, confirmAway } from "./away-notice.ts";
 
 const awayCountsRunning = new Set<string>();
@@ -352,9 +354,56 @@ export class OwnerApi {
     });
   }
 
+  async getClaim(request: Request, claimId: string): Promise<Response> {
+    const traceId = requestId();
+    try {
+      const value = await this.authenticated(request, ownerCredential(request), false, context => readClaim(context, claimTarget(claimId), claimQuery(request)));
+      return jsonResponse(value, traceId);
+    } catch (error) { return problemResponse(error, traceId); }
+  }
+
+  async getClaimManualMessage(request: Request, claimId: string): Promise<Response> {
+    const traceId = requestId();
+    try {
+      return jsonResponse(await this.authenticated(request, ownerCredential(request), false, context => claimManualMessage(context, claimTarget(claimId))), traceId);
+    } catch (error) { return problemResponse(error, traceId); }
+  }
+
+  async markClaimManualDelivered(request: Request, claimId: string): Promise<Response> {
+    return this.claimMark(request, claimId, "markClaimManualDelivered", "manual-delivered", markDelivered, deliveredClaim);
+  }
+
+  async markClaimResumeDelivered(request: Request, claimId: string): Promise<Response> {
+    return this.claimFollowup(request, claimId, "markClaimResumeDelivered", "resume-delivered", "shipment_resume_notice");
+  }
+
+  async markClaimItemSentBack(request: Request, claimId: string): Promise<Response> {
+    return this.claimFollowup(request, claimId, "markClaimItemSentBack", "sent-back", "send_back_to_customer");
+  }
+
+  private claimFollowup(request: Request, claimId: string, operationId: string, action: string, kind: FollowupKind): Promise<Response> {
+    return this.claimMark(request, claimId, operationId, action,
+      (context, target, expected, commandId) => completeFollowup(context, target, kind, expected, commandId),
+      (context, target, reference) => followupResult(context, target, kind, reference));
+  }
+
+  /** What the seller did outside the app. No body: the claim and its revision say everything. */
+  private claimMark(request: Request, claimId: string, operationId: string, action: string,
+    mark: (context: TenantContext, claimId: string, expected: string, commandId: string) => ReturnType<typeof markDelivered>,
+    project: (context: TenantContext, claimId: string, reference: CommandReference) => Promise<unknown>): Promise<Response> {
+    const target = claimId.toLowerCase();
+    return this.command(request, {
+      operationId, schema: z.null(), withoutBody: true, fingerprintTarget: `/v1/claims/${target}/${action}`,
+      errorResponse: manualDeliveryError,
+      authorize: context => lockClaim(context, claimTarget(target)),
+      effect: (context, _input, commandId) => mark(context, target, expectedRevision(request.headers.get("x-expected-revision")), commandId),
+      project: (context, reference) => project(context, target, reference),
+    });
+  }
+
   /** Feature routes supply their runtime schema, current authorization and response projection. */
   async command<Input extends JsonValue>(request: Request, operation: {
-    operationId: string; schema: z.ZodType<Input>; semanticQuery?: JsonValue; verifiedUploadIds?: string[]; fingerprintTarget?: string;
+    operationId: string; schema: z.ZodType<Input>; withoutBody?: true; semanticQuery?: JsonValue; verifiedUploadIds?: string[]; fingerprintTarget?: string;
     validationError?: (issues: z.core.$ZodIssue[]) => Error;
     errorResponse?: (error: unknown, traceId: string) => Promise<Response> | Response;
     authorize: (context: TenantContext, input: Input) => Promise<void>;
@@ -367,7 +416,7 @@ export class OwnerApi {
       const key = idempotencyKey(request);
       const header = request.headers.get("x-expected-revision");
       const initialRevision = header === null ? null : expectedRevision(header);
-      const parsed = operation.schema.safeParse(await readJsonBody(request));
+      const parsed = operation.schema.safeParse(operation.withoutBody ? await readEmptyBody(request) : await readJsonBody(request));
       if (!parsed.success) throw operation.validationError?.(parsed.error.issues) ?? new ApiError("VALIDATION_FAILED", { errors: parsed.error.issues.slice(0, 100).map(issue => ({
         path: `/${issue.path.map(part => String(part).replaceAll("~", "~0").replaceAll("/", "~1")).join("/")}`.slice(0, 200),
         code: "VALIDATION_FAILED", message: "입력 형식을 확인해 주세요.",

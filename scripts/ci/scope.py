@@ -4,7 +4,7 @@ import subprocess
 from pathlib import PurePosixPath
 
 # 계약 시험과 웹 API 타입 재현 검사가 읽는 문서 입력. 다른 잡의 범위는 바꾸지 않는다.
-CONTRACT_INPUTS = ('docs/contracts/openapi.yaml', 'docs/contracts/API.md', 'docs/contracts/DB.md')
+CONTRACT_INPUTS = ('docs/contracts/openapi.yaml', 'docs/contracts/API.md', 'docs/contracts/DB.md', 'docs/COPY.md')
 
 # integration의 각 DB 검증이 읽는 문서. 서버 코드 판정과 별도로 필요한 검증만 켠다.
 DB_VERIFY_INPUTS = (

@@ -1,10 +1,11 @@
 {
- "head": "07811b3a7e0171d02f6c2d3622f6ee28c9dfd350",
+ "head": "668006caba8e1f1ed20829db23243c4281f002f4",
  "screens": {
   "detail": "검사: FAIL 0 · 경고 10 · 예외 0",
   "detail-partial": "검사: FAIL 0 · 경고 4 · 예외 0",
   "detail-products": "검사: FAIL 0 · 경고 3 · 예외 0",
   "detail-unread": "검사: FAIL 0 · 경고 4 · 예외 0",
+  "detail-waiting": "검사: FAIL 0 · 경고 4 · 예외 0",
   "dispatch": "검사: FAIL 0 · 경고 2 · 예외 0",
   "dispatch-open": "검사: FAIL 0 · 경고 2 · 예외 0",
   "dispatch-product": "검사: FAIL 0 · 경고 2 · 예외 0",
