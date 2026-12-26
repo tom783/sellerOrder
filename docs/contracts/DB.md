@@ -2139,7 +2139,7 @@ T277-205의 시험은 `verify-template-supplier.ts`와 `verify-template-supplier
 
 `so_quantity_unit_guard`가 표 밖의 값을 23514(`order_items_quantity_unit_intake`)로 거부한다. 등록한 뒤 단위나 소속 주문을 바꾸는 것(`order_items_quantity_unit_fixed`), 상품주문이 있는 주문의 접수를 바꾸는 것, 주문을 등록한 접수의 방법을 바꾸는 것도 거부한다. 뒤의 둘을 열어 두면 표를 지난 값이 뒤에서 어긋난다. 주문은 상품주문보다 먼저 넣는다(없으면 23503).
 
-**주문서 링크는 산 연결로만 등록한다.** 상품주문을 넣을 때 `mapping_rule_id`는 그 접수의 줄이 가리키는 `order_form_lines.selected_mapping_rule_id` 가운데 하나여야 한다(`order_items_form_mapping`). 견주는 것은 살 때의 값이라, 산 뒤에 연결이 퇴역하거나 해제되거나 다른 배수로 다시 연결돼도 등록을 막지 않고 살 때의 배수로 발주한다. 살아 있는 연결로 견주면 산 것과 다른 수를 보낸다. 판매 옵션만으로 짝짓지 않는 것은 한 접수에 같은 옵션의 2개 묶음과 3개 묶음이 함께 있을 수 있기 때문이다. 고른 네 값은 바뀌지 않고(`so_form_selection_guard`) 접수가 가리키는 줄은 지울 수 없다(FK RESTRICT). 이 검사는 INSERT에만 있다. 등록한 뒤 연결을 옮기는 것은 막지 않는다. 해제하고 다시 연결하면 아직 나가지 않은 주문서 주문도 새 배수로 나가기 때문이다(R475). 등록하기 전에 다시 연결된 접수는 살 때의 연결로 넣은 다음 같은 transaction에서 새 연결로 옮겨야 그 답이 지켜진다. 옮기지 않으면 살 때의 배수로 나간다(T277-323·T277-174).
+**주문서 링크는 산 연결로만 등록한다.** 상품주문을 넣을 때 `mapping_rule_id`는 그 접수의 줄이 가리키는 `order_form_lines.selected_mapping_rule_id` 가운데 하나여야 한다(`order_items_form_mapping`). 견주는 것은 살 때의 값이라, 산 뒤에 연결이 퇴역하거나 해제되거나 다른 배수로 다시 연결돼도 등록을 막지 않고 살 때의 배수로 발주한다. 살아 있는 연결로 견주면 산 것과 다른 수를 보낸다. 판매 옵션만으로 짝짓지 않는 것은 한 접수에 같은 옵션의 2개 묶음과 3개 묶음이 함께 있을 수 있기 때문이다. 고른 네 값은 바뀌지 않고(`so_form_selection_guard`) 접수가 가리키는 줄은 지울 수 없다(FK RESTRICT). 이 검사는 INSERT에만 있다. 등록한 뒤 연결을 옮기는 것은 막지 않는다. 해제하고 다시 연결하면 아직 나가지 않은 주문서 주문도 판매처에서 수집한 주문과 똑같이 새 배수로 나가기 때문이다(R475). 재확인필요인 줄에서 배수만 고쳐 확인하면 이미 연결을 따르던 주문은 주문서 링크로 들어온 것도 전 배수 그대로다(R475). 그 주문의 `mapping_rule_id`를 옮기지 않으면 그렇게 된다. 어느 주문을 옮길지는 T277-174가 정한 대로 서버가 하고, 저장은 두 경우에 같다. 등록하기 전에 다시 연결된 접수는 살 때의 연결로 넣은 다음 같은 transaction에서 새 연결로 옮겨야 그 답이 지켜진다. 옮기지 않으면 살 때의 배수로 나간다(T277-323·T277-174).
 
 **배수를 읽는 곳.** `so_order_item_multiplier(판매자, 상품주문)` 하나다. 주문이 가리키는 `mapping_rules` 행을 퇴역했어도 그대로 읽는다. 지금 살아 있는 연결을 찾지 않으므로 한 발주서에 같은 옵션의 배수 1과 2가 함께 있을 수 있다. `listing`인데 연결이 없으면 23514(`order_item_multiplier_known`), 곱이 2,147,483,647을 넘으면 22003(`order_item_multiplier_range`)이고 `DETAIL`에 상품주문 ID를 적는다. 1로 보고 보내지 않는다. 양식 고정(`so_create_batch_template_snapshot`), 양식 줄을 넣을 때의 재검사(`so_template_snapshot_guard`), 확정이 모두 이것을 부른다. 앱 역할은 부르지 못한다.
 
@@ -2170,7 +2170,7 @@ T277-205의 시험은 `verify-template-supplier.ts`와 `verify-template-supplier
 | T277-115 송금할 금액 | 단가 × `quantity × mapping_multiplier`. 취소·반품 조정은 판매처가 센 수면 같은 배수를 곱함 | `po_lines`, `po_line_cost_snapshots`(§19.27.5) |
 | T277-126 재고 빼기·취소 복원 | 빼기는 `quantity × mapping_multiplier`. 복원은 원장의 수를 그대로 쓰고 다시 곱하지 않음 | 나간 이행의 `po_lines`, 원 `dispatch` 원장 줄(§19.18·§19.25.3) |
 | T277-144 반품·교환 | 반품 복원은 내 판매 옵션 단위로 확인한 수. 재발송은 원 주문과 같은 연결의 배수 | 원장 줄, 재발송 이행의 `po_lines` |
-| T277-174 상품 연결 바꾸기 | 보내지 않은 주문의 `listing_id`·`sale_option_id`·`mapping_rule_id`를 함께 옮기고 `quantity_unit`은 두며, 새 연결의 배수를 따름. 주문서 링크로 산 주문도 같다(R475) | `order_items` |
+| T277-174 상품 연결 바꾸기 | 보내지 않은 주문의 `listing_id`·`sale_option_id`·`mapping_rule_id`를 함께 옮기고 `quantity_unit`은 두며, 새 연결의 배수를 따름. 주문서 링크로 산 주문도 같다. 배수만 고쳐 확인할 때는 이미 연결을 따르던 주문을 옮기지 않아 전 배수로 나간다(R475) | `order_items` |
 | T277-322 이미 만든 서버 | 확정 전은 `quantity_unit`으로 가르고 확정한 뒤는 `mapping_multiplier` | 문구의 개수, 홈과 발주 내역의 수량, 공급가를 곱하는 수량 |
 | T277-323 주문 등록 서버 | 접수마다 `quantity_unit`과 연결을 정함 | `intakes`, `intake_lines`, `order_form_lines` |
 
