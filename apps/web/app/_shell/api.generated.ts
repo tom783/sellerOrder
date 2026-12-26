@@ -958,13 +958,15 @@ export interface components {
              */
             stage: "asking" | "fetching_recipient" | "recipient_unavailable";
             /**
-             * @description 묻는 까닭. tracking_only는 반품·교환 없이 판매처에 송장만 있음, exchange_replacement_claim은 판매처가 만든 교환 재발송 주문에 반품이나 교환이 있음이다. asking이면 늘 값이 있다. 뒤의 두 단계에서는 화면이 쓰지 않으며, 그 까닭이 이미 사라졌으면 null이다.
+             * @description 묻는 까닭. tracking_only는 반품·교환 없이 판매처에 송장만 있음, exchange_replacement_claim은 판매처가 만든 교환 재발송 주문에 반품이나 교환이 있음, shipped_answer_unsaved는 "이미 보냈어요"를 접수했지만 저장하지 못했고 물을 때 보인 까닭이 지금은 판매처에서 사라짐이다(R452). 저장하지 못했어도 그 까닭이 아직 있으면 앞의 둘이다. shipped_answer_unsaved는 asking에서만 온다. asking이면 늘 값이 있다. 뒤의 두 단계에서는 화면이 쓰지 않으며, 그 까닭이 이미 사라졌으면 null이다.
              * @enum {string|null}
              */
-            reason: "tracking_only" | "exchange_replacement_claim" | null;
-            /** @description 판매처에 들어 있는 송장. null은 판매처에 송장이 없는 것이고 모름이 아니다. 화면은 줄을 숨긴다. "이미 보냈어요"를 저장하지 못해 남은 할 일인데 그 뒤 송장이 사라졌으면 물을 때 보인 송장이다(x-ship-check-contract.answers.unsavedShipped). */
+            reason: "tracking_only" | "exchange_replacement_claim" | "shipped_answer_unsaved" | null;
+            /** @description 판매처에 들어 있는 송장. null은 판매처에 송장이 없는 것이고 모름이 아니다. 화면은 줄을 숨긴다. "이미 보냈어요"를 저장하지 못해 남은 할 일인데 그 뒤 송장이 사라졌으면 물을 때 보인 송장이고 trackingGone이 true다(x-ship-check-contract.answers.unsavedShipped). */
             tracking: components["schemas"]["ObservedTracking"] | null;
-        } & (unknown & unknown);
+            /** @description 보인 송장이 지금은 판매처에 없는지(R452). reason과 따로 정한다. true면 화면은 송장 줄의 값 뒤에 지금은 판매처에 없다고 붙인다. 저장하지 못한 "이미 보냈어요"로 다시 묻는 때에만 true다. tracking이 null이면 늘 false다. 사라진 반품·교환은 따로 알리지 않는다. */
+            trackingGone: boolean;
+        } & (unknown & unknown & unknown & unknown);
         /** @description 판매처에서 읽었지만 우리 주문의 송장(Tracking)으로 삼지 않은 송장(T277-276). 번호가 있으면 택배사를 몰라도 송장이 있는 것이다. 누가 넣었는지는 모른다. */
         ObservedTracking: {
             /** @description 판매처가 준 택배사. null은 모르는 것이고 번호만 보인다. */
@@ -1648,6 +1650,7 @@ export interface components {
             stage: components["schemas"]["ShipCheckStatus"]["stage"];
             reason: components["schemas"]["ShipCheckStatus"]["reason"];
             tracking: components["schemas"]["ShipCheckStatus"]["tracking"];
+            trackingGone: components["schemas"]["ShipCheckStatus"]["trackingGone"];
             /** @description 판매처가 준 상태 원문(OrderItem.rawState). 화면은 COPY "주문의 판매처 상태"의 말로 적고 원문을 그대로 보이지 않는다. */
             marketplaceState: string;
             /**
@@ -1659,7 +1662,7 @@ export interface components {
             shippingDeadline: components["schemas"]["DispatchDeadline"] | null;
             /** @description 그 상품주문의 판. OrderItem.revision과 같은 값이며 두 요청의 X-Expected-Revision에 넣는다. 화면이 보인 값과 같은 시점의 판이고, 지금 판만 새로 읽어 옛 값과 함께 주지 않는다. */
             orderRevision: components["schemas"]["Revision"];
-        } & (unknown & unknown);
+        } & (unknown & unknown & unknown & unknown);
         /**
          * @description 클레임 할 일의 까닭과 버튼을 가르는 종류(T277-251). cancel_before_shipping은 나가기 전의 취소, cancel_while_sending은 발주를 보냈는지 확인하는 중에 온 취소(TRN-CAN-46)이고 버튼이 없음(R400. 기한은 cancel_claim, 모르면 shipping, 둘 다 모르면 null이고 급하지 않음(R404)), already_shipped는 이미 출고됨, canceled_shipment는 취소된 주문 출고, claim_check는 클레임 확인 필요, collection_notice는 회수 안내, collection_delayed는 회수 지연, marketplace_processing은 판매처에서 처리할 반품·교환이다. shipment_resume_notice는 다시 보내 달라고 알리기, send_back_to_customer는 회수한 물건을 고객에게 돌려보내기이며 둘 다 클레임이 끝난 뒤의 할 일이다(T277-168). 이 둘은 HomeTask.processingAction과 Exception.kind도 같은 문자열이다. 여닫는 조건은 x-claim-followup-contract에 있다.
          * @enum {string}

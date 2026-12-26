@@ -3,6 +3,8 @@
 import type { PlannedTransition } from "./marketplace-dispatch-planning.ts";
 /** TRN-ORD-22. 틀린 송장을 다시 넣어 달라고 요청하는 때. */
 export const wrongTracking: PlannedTransition = { from: "송장수령", to: "송장오류", condition: "BR-010 형식·택배사 불일치·다른 상품주문과 중복(합포장은 1단계에서 지원하지 않음, DEC-016)", feedback: "예외함 “송장 확인 필요(이유)”", effects: "그 발주를 살아 있는 거래 연결로 올린 공급사의 화면에 재입력 요청. 미가입 공급처이거나 그렇게 올리지 않은 발주는(BR-024) 판매자가 고쳐 넣음" };
+/** TRN-ORD-23. 틀린 송장을 고쳐 넣는 때. */
+export const fixedTracking: PlannedTransition = { from: "송장오류", to: "송장수령", condition: "공급사: 송장 수정 입력(또는 판매자 수정). 또는 겹친 다른 주문의 송장이 고쳐져 더는 겹치지 않음(시스템)", feedback: "“송장 수정됨”", effects: "재검증" };
 /** COPY "송장 확인의 상세"의 뒤 문장. */
 export const trackingCheckCopy = "연결된 공급처: 공급처에 다시 넣어 달라고 요청했어요. 직접 고쳐도 돼요 · 미가입 공급처이거나 연결로 보낸 발주가 아니면: 공급처에 확인하고 고쳐 주세요 · 직접 보낸 주문: 확인하고 고쳐 주세요";
 /** COPY "연결됐지만 앱으로 알릴 수 없는 발주"의 자리와 글. */

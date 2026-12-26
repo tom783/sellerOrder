@@ -3,17 +3,17 @@ import { commandSchema } from "@sellerorder/contracts";
 import type { components } from "./api.generated.ts";
 import { homeTaskPageSchema, homeTaskRowPageSchema } from "./home-api.ts";
 import { snapshot, taskPage } from "../../../../packages/server/test/fixtures/home-filter.ts";
-import { checkedAt, observed, shipCheckTask, unlinkedOrderRow, unlinkedShipCheckTask } from "../../../../packages/server/test/fixtures/ship-check.ts";
+import { checkedAt, observed, shipCheckTask, unlinkedOrderRow, unlinkedShipCheckTask, unsavedShipCheckTask } from "../../../../packages/server/test/fixtures/ship-check.ts";
 import { asOf, known } from "../../../../packages/server/test/fixtures/work-read.ts";
 
 type S = components["schemas"];
 // T277-276: 발송 확인을 내는 서버가 먼저 켜져도 지금 홈이 목록을 거부하지 않는지 본다. API.md §24의 "호환" 표가 이 결과다.
 describe("발송 확인을 모르는 지금 홈", () => {
   it("할 일 페이지는 발송 확인의 줄만 숨기고 나머지를 남긴다", () => {
-    const before = taskPage("all"), added = [shipCheckTask, unlinkedShipCheckTask];
-    const parsed = homeTaskPageSchema.parse({ ...before, items: [...added, ...before.items.slice(2)] } satisfies S["HomeTaskPage"]);
-    expect(parsed.items.slice(0, 2)).toEqual(added.map(task => ({ id: task.id, unsupported: true })));
-    expect(parsed.items.slice(2)).toEqual(homeTaskPageSchema.parse(before).items.slice(2));
+    const before = taskPage("all"), added = [shipCheckTask, unlinkedShipCheckTask, unsavedShipCheckTask];
+    const parsed = homeTaskPageSchema.parse({ ...before, items: [...added, ...before.items.slice(3)] } satisfies S["HomeTaskPage"]);
+    expect(parsed.items.slice(0, 3)).toEqual(added.map(task => ({ id: task.id, unsupported: true })));
+    expect(parsed.items.slice(3)).toEqual(homeTaskPageSchema.parse(before).items.slice(3));
   });
   it("송장 반영 확인에 다른 송장이 함께 와도 그 할 일을 그대로 읽는다", () => {
     const before = taskPage("all"), shipment = { carrierCode: "CJ대한통운", trackingNumber: "9", receivedAt: checkedAt, uploadedAt: checkedAt, shipmentRevision: 1, orderRevision: 1 };

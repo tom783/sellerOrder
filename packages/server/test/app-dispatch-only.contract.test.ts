@@ -5,7 +5,7 @@ import type { FormatsPlugin } from "ajv-formats";
 import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
 import type { components } from "../../../apps/web/app/_shell/api.generated.ts";
-import { outsideConnectionCopy, shippedNoticeExpected, trackingCheckCopy, wrongTracking } from "./fixtures/app-dispatch-planning.ts";
+import { fixedTracking, outsideConnectionCopy, shippedNoticeExpected, trackingCheckCopy, wrongTracking } from "./fixtures/app-dispatch-planning.ts";
 import { followupProduct as product, followupSupplier as supplier } from "./fixtures/claim-followup.ts";
 import { plannedTransitions as planned } from "./fixtures/marketplace-dispatch-planning.ts";
 
@@ -31,7 +31,7 @@ const cases = contract.cases as Case[], answers = contract.trackingCheck.answers
 
 /** 저장된 사실. sheets는 전한 차례대로의 발주서이고 마지막이 끝나지 않은 줄의 것이다. link가 null이면 파일로 전했고 undefined면 읽지 못했다. */
 type Link = { posted_at: number; revoked_at: number | null };
-type Facts = { selfShip?: boolean; sheets: (Link | null | undefined)[]; /** 그 공급처에 지금 살아 있는 연결이 있는가 */ connected: boolean };
+type Facts = { selfShip?: boolean; sheets: (Link | null | undefined)[]; /** 그 공급처에 지금 살아 있는 연결이 있는가 */ connected: boolean; /** 그 줄의 TRN-ORD-22가 저장된 시각들. 없으면 EVENT 하나다 */ wrongAt?: number[] };
 const EVENT = 5, live: Link = { posted_at: 1, revoked_at: null };
 const facts: Record<string, Facts> = {
   live: { sheets: [live], connected: true },
@@ -41,6 +41,7 @@ const facts: Record<string, Facts> = {
   reconnected: { sheets: [{ posted_at: 1, revoked_at: 3 }], connected: true },
   file_then_reposted_after: { sheets: [{ posted_at: 4, revoked_at: null }], connected: true },
   file_then_reposted_before: { sheets: [{ posted_at: 6, revoked_at: null }], connected: true },
+  file_then_reposted_fixed_wrong_again: { sheets: [{ posted_at: 6, revoked_at: null }], connected: true, wrongAt: [EVENT, 8] },
   unknown: { sheets: [undefined], connected: true },
   self_ship: { selfShip: true, sheets: [null], connected: false },
   replacement_live: { sheets: [null, live], connected: true },
@@ -90,7 +91,7 @@ describe("경우표", () => {
   it("모든 경우의 답이 저장된 연결과 시각으로 계산한 답과 같다", () => {
     expect(cases.map(row => row.id)).toEqual(Object.keys(facts));
     for (const row of cases) {
-      const fact = facts[row.id]!, answer = tracking(fact), told = notice(fact);
+      const fact = facts[row.id]!, last = fact.wrongAt?.at(-1), answer = tracking(fact, last), told = notice(fact, last);
       expect([row.by, row.sentOutsideConnection], row.id).toEqual([answer.by, answer.sentOutsideConnection]);
       expect(row.sentBy, row.id).toBe(answers.find(item => item.by === row.by)!.sentBy);
       expect(row.shippedNotice, row.id).toBe(shippedAnswers.find(item => item.by === told)?.push ?? false);
@@ -101,7 +102,7 @@ describe("경우표", () => {
     const by = { app: "앱", seller: "판매자", self_ship: "이 표를 쓰지 않음", unknown: "모름" };
     expect(rows.map(row => row.slice(2))).toEqual(cases.map(row => [by[row.by], row.sentBy === null ? "null" : `\`${row.sentBy}\``, row.sentOutsideConnection === "absent" ? "필드 없음" : `${row.sentOutsideConnection}`, row.shippedNotice ? "있음" : "없음"]));
     expect(rows.map(row => row[1])).toEqual(["살아 있는 연결로 올림", "연결하기 전에 파일로 전했고 지금은 연결됨", "미가입 공급처에 파일로 전함", "연결로 올렸는데 그 연결이 끊김", "끊긴 옛 연결로 올렸고 새로 연결됨", "파일로 전한 뒤 같은 차수를 연결로 다시 올림. 사건이 올린 뒤", "파일로 전한 뒤 같은 차수를 연결로 다시 올림. 사건이 올리기 전",
-      "전한 길을 모름", "직접 출고", "대체 공급처로 바뀌었고 새 줄을 살아 있는 연결로 올림", "대체 공급처로 바뀌었고 새 줄을 미가입 공급처에 파일로 전함"]);
+      "파일로 전한 뒤 같은 차수를 연결로 다시 올림. 올린 뒤 공급처가 고쳐 넣은 송장이 또 틀림", "전한 길을 모름", "직접 출고", "대체 공급처로 바뀌었고 새 줄을 살아 있는 연결로 올림", "대체 공급처로 바뀌었고 새 줄을 미가입 공급처에 파일로 전함"]);
   });
   it("T277-285의 표와 겹치는 경우는 답이 같다", () => {
     const earlier = path.cases as { posted: string; now: string; by: string; reasonLine?: boolean }[];
@@ -141,6 +142,19 @@ describe("송장 확인", () => {
     expect(outsideConnectionCopy).toEqual({ where: "취소 차단, 다시 보내 달라고 알리기, 회수 안내, 송장 확인의 상세(지금 연결된 공급처일 때만)", line: path.reasonLine.line });
     expect(contract.trackingCheck.reasonLine.shownWhen).toBe(true);
     expect(whole).toContain(`| 취소 차단, 다시 보내 달라고 알리기, 회수 안내, 송장 확인 | 지금 연결된 공급처인데 앱으로 알릴 수 없는 까닭 |`);
+  });
+  it("올리기 전에 난 틀린 송장은 요청하지 않고, 올린 뒤 고쳐 넣은 송장이 또 틀리면 요청한다", () => {
+    const { sheets, connected, wrongAt } = facts.file_then_reposted_fixed_wrong_again!, [before, after] = wrongAt!;
+    expect([tracking({ sheets, connected }, before), tracking({ sheets, connected }, after)]).toEqual([{ by: "seller", sentOutsideConnection: false }, { by: "app", sentOutsideConnection: false }]);
+    expect(contract.trackingCheck.whichEvent).toBe("그 발주 줄의 마지막 TRN-ORD-22");
+    const fix = contract.trackingCheck.supplierFix;
+    expect(fix.transition).toBe("TRN-ORD-23");
+    expect([fixedTracking.from, fixedTracking.to, fixedTracking.effects]).toEqual(["송장오류", "송장수령", "재검증"]);
+    expect(fixedTracking.condition).toContain("공급사: 송장 수정 입력");
+    expect([fix.valid, fix.wrongAgain]).toEqual(["다시 검사해 맞으면 송장 확인이 닫힌다", "또 틀리면 새 TRN-ORD-22이고 올린 뒤에 난 일이므로 앱이 요청한다"]);
+    expect(fix.who).toContain("연결로 올린 뒤에는 공급처가 받은 발주에서 스스로 송장을 고쳐 넣을 수 있다");
+    expect(contract.trackingCheck.beforePosted).toContain("올리기 전에 난 틀린 송장은 앱이 새로 요청하지 않는다(R453)");
+    for (const text of ["**올리기 전에 난 틀린 송장은 앱이 새로 요청하지 않는다**(R453)", "공급처가 받은 발주에서 스스로 송장을 고쳐 넣을 수 있고, 다시 검사해 맞으면 \"송장 확인\"이 닫힌다(TRN-ORD-23)", "또 틀리면 올린 뒤에 난 일이므로 앱이 요청한다. `sentBy`는 `connected_supplier`, `sentOutsideConnection`은 false다"]) expect(guide).toContain(text);
   });
   it("요청한 뒤 연결이 끊기면 요청했다고 말하지 않는다", () => {
     const cut = (connected: boolean): Facts => ({ sheets: [{ posted_at: 1, revoked_at: 7 }], connected });

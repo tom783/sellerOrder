@@ -7677,7 +7677,7 @@ paths:
     post:
       operationId: answerShipCheck
       summary: 발송 확인에 답하기
-      description: '"발송 확인"에서 이미 보냈어요(already_shipped, TRN-ORD-66·67)나 아직 안 보냈어요(not_shipped, TRN-ORD-68·69)를 누른다(T277-276). 저장하기 직전에 그 상품주문을 판매처에서 다시 읽고, 주문을 잠근 뒤 저장할지 정한다. 그래서 202로 접수하고 결과는 getCommand의 shipCheck로 준다. not_shipped는 송장과 반품·교환이 물을 때와 같을 때만 저장한다. already_shipped는 새 송장이나 새 반품·교환이 없으면 저장한다. 물을 때 보인 송장이나 반품·교환 표시가 사라졌어도 저장한다(R450). 보낸 것은 판매자가 아는 사실이고, 저장하지 않으면 이미 보낸 주문이 다시 발주되기 때문이다. 정기 수집이 먼저 할 일을 닫았어도 주문이 아직 발주하기 전이면 판이 달라도 접수한다. 이미 보낸 발주서나 받은 발주 파일에 들어갔으면 저장하지 않고 SHIP_CHECK_ALREADY_ORDERED(접수 전)나 already_ordered(접수 뒤)와 공급처 이름을 주고, 보내는 중이면 BATCH_SENDING이나 batch_sending이다. already_shipped를 접수한 때부터 그 주문은 발주서에 넣거나 보내지 않고, 저장하지 못했으면 다시 답할 때까지 묻는다. already_shipped면 발주하지 않고 발송처리완료로 끝낸다. 발송 시각은 모름으로 남기고 송금할 금액에 넣지 않으며, 공급처에 알리지 않는다. not_shipped면 할 일을 닫고 상태를 그대로 둔 채 다음 발주나 이어지는 할 일로 간다. 받는 사람 정보를 모르면 읽을 때까지 발주하지 않는다. 송장이 다른 것으로 바뀌었거나 새 반품·교환이 있으면 답을 저장하지 않고 다시 묻는다. 다시 읽지 못했거나 모르는 판매처 상태가 읽혔으면 아무것도 저장하지 않는다(unconfirmed). 순서는 현재 권한, 같은 요청의 재생(멱등), 받아들일 수 없는 사유(409), 판(412)이다. 사유의 우선순위는 이미 답함, 판매처를 읽는 중, 보내는 중, 이미 발주함, 닫힘, 대상 아님이다. 접수하고 60초가 지나도 끝나지 않은 명령은 unconfirmed로 끝내고 그 뒤에는 저장하지 않으며, 새 요청을 막지 않는다. 같은 키의 재전송은 처음 접수한 명령을 재생하고 판매처를 다시 읽지 않는다. 다른 키로 겹친 요청은 하나만 접수한다. syncClaim·syncOrder와 합친 60초 하한은 적용하지 않는다. 남의 주문과 없는 주문은 모두 404다. 저장이 준비되기 전에는 서버를 켜지 않고 이 할 일도 만들지 않는다.'
+      description: '"발송 확인"에서 이미 보냈어요(already_shipped, TRN-ORD-66·67)나 아직 안 보냈어요(not_shipped, TRN-ORD-68·69)를 누른다(T277-276). 저장하기 직전에 그 상품주문을 판매처에서 다시 읽고, 주문을 잠근 뒤 저장할지 정한다. 그래서 202로 접수하고 결과는 getCommand의 shipCheck로 준다. not_shipped는 송장과 반품·교환이 물을 때와 같을 때만 저장한다. already_shipped는 새 송장이나 새 반품·교환이 없으면 저장한다. 물을 때 보인 송장이나 반품·교환 표시가 사라졌어도 저장한다(R450). 보낸 것은 판매자가 아는 사실이고, 저장하지 않으면 이미 보낸 주문이 다시 발주되기 때문이다. 정기 수집이 먼저 할 일을 닫았어도 주문이 아직 발주하기 전이면 판이 달라도 접수한다. 이미 보낸 발주서나 받은 발주 파일에 들어갔으면 저장하지 않고 SHIP_CHECK_ALREADY_ORDERED(접수 전)나 already_ordered(접수 뒤)와 공급처 이름을 주고, 보내는 중이면 BATCH_SENDING이나 batch_sending이다. already_shipped를 접수한 때부터 그 주문은 발주서에 넣거나 보내지 않고, 저장하지 못했으면 다시 답할 때까지 묻는다. 저장하지 못한 not_shipped는 남기지 않는다. already_shipped면 발주하지 않고 발송처리완료로 끝낸다. 발송 시각은 모름으로 남기고 송금할 금액에 넣지 않으며, 공급처에 알리지 않는다. not_shipped면 할 일을 닫고 상태를 그대로 둔 채 다음 발주나 이어지는 할 일로 간다. 받는 사람 정보를 모르면 읽을 때까지 발주하지 않는다. 송장이 다른 것으로 바뀌었거나 새 반품·교환이 있으면 답을 저장하지 않고 다시 묻는다. 다시 읽지 못했거나 모르는 판매처 상태가 읽혔으면 아무것도 저장하지 않는다(unconfirmed). 순서는 현재 권한, 같은 요청의 재생(멱등), 받아들일 수 없는 사유(409), 판(412)이다. 사유의 우선순위는 이미 답함, 판매처를 읽는 중, 보내는 중, 이미 발주함, 닫힘, 대상 아님이다. 접수하고 60초가 지나도 끝나지 않은 명령은 unconfirmed로 끝내고 그 뒤에는 저장하지 않으며, 새 요청을 막지 않는다. 같은 키의 재전송은 처음 접수한 명령을 재생하고 판매처를 다시 읽지 않는다. 다른 키로 겹친 요청은 하나만 접수한다. syncClaim·syncOrder와 합친 60초 하한은 적용하지 않는다. 남의 주문과 없는 주문은 모두 404다. 저장이 준비되기 전에는 서버를 켜지 않고 이 할 일도 만들지 않는다.'
       tags: [owner]
       security: [{SellerSession: [], SellerCsrf: []}]
       x-fr-ids: [FR-003, FR-006]
@@ -28283,25 +28283,31 @@ components:
     ShipCheckStatus:
       type: object
       additionalProperties: false
-      required: [stage, reason, tracking]
+      required: [stage, reason, tracking, trackingGone]
       properties:
         stage: {type: string, enum: [asking, fetching_recipient, recipient_unavailable], description: 'asking은 이미 보냈는지 물음, fetching_recipient는 받는 사람 정보를 가져오는 중, recipient_unavailable은 가져오지 못해 "다시 가져오기"를 보임이다. 뒤의 둘에서는 이미 보냈는지 다시 묻지 않는다.'}
-        reason: {type: [string, 'null'], enum: [tracking_only, exchange_replacement_claim, null], description: '묻는 까닭. tracking_only는 반품·교환 없이 판매처에 송장만 있음, exchange_replacement_claim은 판매처가 만든 교환 재발송 주문에 반품이나 교환이 있음이다. asking이면 늘 값이 있다. 뒤의 두 단계에서는 화면이 쓰지 않으며, 그 까닭이 이미 사라졌으면 null이다.'}
-        tracking: {anyOf: [{$ref: '#/components/schemas/ObservedTracking'}, {type: 'null'}], description: '판매처에 들어 있는 송장. null은 판매처에 송장이 없는 것이고 모름이 아니다. 화면은 줄을 숨긴다. "이미 보냈어요"를 저장하지 못해 남은 할 일인데 그 뒤 송장이 사라졌으면 물을 때 보인 송장이다(x-ship-check-contract.answers.unsavedShipped).'}
+        reason: {type: [string, 'null'], enum: [tracking_only, exchange_replacement_claim, shipped_answer_unsaved, null], description: '묻는 까닭. tracking_only는 반품·교환 없이 판매처에 송장만 있음, exchange_replacement_claim은 판매처가 만든 교환 재발송 주문에 반품이나 교환이 있음, shipped_answer_unsaved는 "이미 보냈어요"를 접수했지만 저장하지 못했고 물을 때 보인 까닭이 지금은 판매처에서 사라짐이다(R452). 저장하지 못했어도 그 까닭이 아직 있으면 앞의 둘이다. shipped_answer_unsaved는 asking에서만 온다. asking이면 늘 값이 있다. 뒤의 두 단계에서는 화면이 쓰지 않으며, 그 까닭이 이미 사라졌으면 null이다.'}
+        tracking: {anyOf: [{$ref: '#/components/schemas/ObservedTracking'}, {type: 'null'}], description: '판매처에 들어 있는 송장. null은 판매처에 송장이 없는 것이고 모름이 아니다. 화면은 줄을 숨긴다. "이미 보냈어요"를 저장하지 못해 남은 할 일인데 그 뒤 송장이 사라졌으면 물을 때 보인 송장이고 trackingGone이 true다(x-ship-check-contract.answers.unsavedShipped).'}
+        trackingGone: {type: boolean, description: '보인 송장이 지금은 판매처에 없는지(R452). reason과 따로 정한다. true면 화면은 송장 줄의 값 뒤에 지금은 판매처에 없다고 붙인다. 저장하지 못한 "이미 보냈어요"로 다시 묻는 때에만 true다. tracking이 null이면 늘 false다. 사라진 반품·교환은 따로 알리지 않는다.'}
       allOf:
       - if: {required: [stage], properties: {stage: {const: asking}}}
         then: {properties: {reason: {type: string}}}
       - if: {required: [reason], properties: {reason: {const: tracking_only}}}
         then: {properties: {tracking: {type: object}}}
+      - if: {required: [reason], properties: {reason: {const: shipped_answer_unsaved}}}
+        then: {properties: {stage: {const: asking}}}
+      - if: {required: [trackingGone], properties: {trackingGone: {const: true}}}
+        then: {properties: {stage: {const: asking}, reason: {enum: [exchange_replacement_claim, shipped_answer_unsaved]}, tracking: {type: object}}}
       description: 주문 상세의 "발송 확인"(T277-276). 새 이행 상태가 아니라 지금 상태에 붙는 까닭이다. 판매처 상태, 확인한 시각, 발송 기한, 판은 OrderItem의 rawState, lastCheckedAt, shipmentDueAt, revision을 쓴다.
     HomeTaskShipCheck:
       type: object
       additionalProperties: false
-      required: [stage, reason, tracking, marketplaceState, marketplaceCheckedAt, shippingDeadline, orderRevision]
+      required: [stage, reason, tracking, trackingGone, marketplaceState, marketplaceCheckedAt, shippingDeadline, orderRevision]
       properties:
         stage: {$ref: '#/components/schemas/ShipCheckStatus/properties/stage'}
         reason: {$ref: '#/components/schemas/ShipCheckStatus/properties/reason'}
         tracking: {$ref: '#/components/schemas/ShipCheckStatus/properties/tracking'}
+        trackingGone: {$ref: '#/components/schemas/ShipCheckStatus/properties/trackingGone'}
         marketplaceState: {type: string, minLength: 1, maxLength: 100, description: '판매처가 준 상태 원문(OrderItem.rawState). 화면은 COPY "주문의 판매처 상태"의 말로 적고 원문을 그대로 보이지 않는다.'}
         marketplaceCheckedAt: {type: string, format: date-time, pattern: 'Z$', description: '그 상태와 송장을 판매처에서 읽은 시각(OrderItem.lastCheckedAt).'}
         shippingDeadline: {anyOf: [{$ref: '#/components/schemas/DispatchDeadline'}, {type: 'null'}], description: '판매처 발송 기한. null은 모르는 것이고 화면은 줄을 숨긴다. 할 일의 deadline은 다음 발주와 이것 가운데 이른 것이라 다를 수 있다.'}
@@ -28311,6 +28317,10 @@ components:
         then: {properties: {reason: {type: string}}}
       - if: {required: [reason], properties: {reason: {const: tracking_only}}}
         then: {properties: {tracking: {type: object}}}
+      - if: {required: [reason], properties: {reason: {const: shipped_answer_unsaved}}}
+        then: {properties: {stage: {const: asking}}}
+      - if: {required: [trackingGone], properties: {trackingGone: {const: true}}}
+        then: {properties: {stage: {const: asking}, reason: {enum: [exchange_replacement_claim, shipped_answer_unsaved]}, tracking: {type: object}}}
       description: 홈 "발송 확인"의 상세(T277-276). 주문번호는 HomeTaskDetail.orderNumber다. 받는 사람 정보를 싣지 않는다.
     ShipCheckClosure:
       type: object
@@ -42052,7 +42062,7 @@ x-marketplace-dispatched-contract:
 
 x-ship-check-contract:
   task: T277-276
-  planning: [TRN-ORD-66~70, SCN-ORD-38~41, TRN-RET-26, BR-005, BR-008, BR-009, BR-014, BR-020, 기획 PR 304, 기획 PR 320, 기획 PR 322, 기획 PR 328, 기획 PR 330, 기획 PR 338, R438, R444, R449, R450]
+  planning: [TRN-ORD-66~70, SCN-ORD-38~41, TRN-RET-26, BR-005, BR-008, BR-009, BR-014, BR-020, 기획 PR 304, 기획 PR 320, 기획 PR 322, 기획 PR 328, 기획 PR 330, 기획 PR 338, R438, R444, R449, R450, R452]
   scope: 공개 계약·생성 타입·계약 시험만. 서버·DB·화면 구현을 뜻하지 않는다.
   taskKind: ship_check
   processingAction: ship_check
@@ -42073,7 +42083,7 @@ x-ship-check-contract:
       sending: 보내는 중인 발주서에 들어 있음. 보냈으면 ordered=true로, 받지 못한 것이 확실하면 ordered=false로 다시 본다. 결과를 모르면 계속 기다린다
       claim: 반품이나 교환이 들어옴. 열려 있든 끝났든 같다
       tracking: 판매처에 송장번호가 있음
-      newEvidence: reask 규칙으로 아직 답하지 않은 송장이나 반품·교환이 있음
+      newEvidence: reask 규칙으로 아직 답하지 않은 송장이나 반품·교환이 있음. unsavedShipped면 물을 때 보인 것(answers.unsavedShipped.asked)도 답한 것으로 친다
       inReceivedFile: 전달함을 누르기 전의 받은 현재 파일에 들어 있음
     rows:
     - {when: {replacement: ours}, result: not_applicable}
@@ -42084,8 +42094,8 @@ x-ship-check-contract:
     - {when: {dispatched: true}, result: dispatched}
     - {when: {ordered: true}, result: continue}
     - {when: {replacement: none, claim: true}, result: dispatched}
-    - {when: {unsavedShipped: true, newEvidence: false, inReceivedFile: true}, result: ask_received_file, reasonFrom: asked}
-    - {when: {unsavedShipped: true, newEvidence: false}, result: ask, reasonFrom: asked}
+    - {when: {unsavedShipped: true, newEvidence: false, inReceivedFile: true}, result: ask_received_file, reasonFrom: answers.unsavedShipped.askedAgain}
+    - {when: {unsavedShipped: true, newEvidence: false}, result: ask, reasonFrom: answers.unsavedShipped.askedAgain}
     - {when: {replacement: marketplace, claim: true, newEvidence: false}, result: continue}
     - {when: {replacement: marketplace, claim: true, inReceivedFile: true}, result: ask_received_file, reason: exchange_replacement_claim}
     - {when: {replacement: marketplace, claim: true}, result: ask, reason: exchange_replacement_claim}
@@ -42167,7 +42177,7 @@ x-ship-check-contract:
         read: {ok: 제한 시각 안에 읽음, failed: 읽지 못했거나 제한 시각을 넘김}
         judgement: 다시 읽은 값으로 본 judgement의 결과. unsavedShipped는 보지 않는다
         selfShip: 직접 출고하는 발주에 들어 있음
-        evidence: {new: 물을 때 보이지 않았고 답한 적도 없는 송장이나 반품·교환이 있음, gone: 새것은 없고 물을 때 보인 것이 하나라도 사라짐, same: 물을 때와 같음. 같은 반품·교환의 진행 상태가 바뀐 것은 같은 것이다}
+        evidence: {new: 물을 때 보이지 않았고 답한 적도 없는 송장이나 반품·교환이 있음, gone: '새것은 없고 물을 때 보인 것이 하나라도 사라짐. 저장하지 못한 답으로 다시 물을 때 이미 사라져 있던 것은 세지 않고, 그것이 다시 나타났으면 여기에 든다', same: 물을 때와 같음. 같은 반품·교환의 진행 상태가 바뀐 것은 같은 것이다}
       rows:
       - {when: {read: failed}, result: unconfirmed}
       - {when: {judgement: stop}, result: unconfirmed}
@@ -42188,7 +42198,20 @@ x-ship-check-contract:
       from: already_shipped를 접수한 때
       blocks: [발주서에 넣기, 보내기 시작과 다시 보내기, condition_gone만으로 할 일 닫기]
       until: [answered_shipped, 판매자가 not_shipped를 누름, 발송이 확인되어 끝남, 취소로 끝남]
-      ask: 저장하지 못했으면 할 일을 묻는 상태로 둔다. 먼저 닫혔으면 다시 연다. 받은 발주 파일에 들었으면 따로 묻지 않고 받은 파일의 물음에 센다. 취소가 열린 동안은 클레임 보류이고 철회나 거부가 확인되면 다시 묻는다. 새 송장이나 새 반품·교환이 없으면 물을 때 보인 까닭과 송장을 보인다.
+      ask: 저장하지 못했으면 할 일을 묻는 상태로 둔다. 먼저 닫혔으면 다시 연다. 받은 발주 파일에 들었으면 따로 묻지 않고 받은 파일의 물음에 센다. 취소가 열린 동안은 클레임 보류이고 철회나 거부가 확인되면 다시 묻는다. 새 송장이나 새 반품·교환이 보이면 그 새 값으로 보통처럼 묻고, 없으면 askedAgain을 따른다.
+      asked: 마지막으로 물은 때의 송장과 반품·교환. 저장하지 못한 답으로 다시 물어도 바꾸지 않고, 새 값으로 물으면 그 값으로 바꾼다.
+      askedAgain:
+        rule: 판매처를 읽을 때마다 asked와 지금 값을 견주어 위에서부터 처음 맞는 줄로 reason, tracking, trackingGone을 정한다(R452). 까닭과 송장은 따로 본다. 사라진 반품·교환을 알리는 값은 없다.
+        inputs:
+          claim: {none: 물을 때 반품·교환이 없었음, present: 물을 때 보인 반품·교환이 하나라도 지금 있음. 끝난 것도 든다, gone: 물을 때 보인 반품·교환이 지금은 모두 없음}
+          tracking: {none: 물을 때 송장이 없었음, present: 물을 때 보인 송장이 지금 있음, gone: 물을 때 보인 송장이 지금은 없음}
+        rows:
+        - {when: {claim: present, tracking: gone}, reason: exchange_replacement_claim, tracking: asked, trackingGone: true}
+        - {when: {claim: present}, reason: exchange_replacement_claim, tracking: current, trackingGone: false}
+        - {when: {tracking: gone}, reason: shipped_answer_unsaved, tracking: asked, trackingGone: true}
+        - {when: {claim: gone}, reason: shipped_answer_unsaved, tracking: current, trackingGone: false}
+        - {when: {tracking: present}, reason: tracking_only, tracking: current, trackingGone: false}
+    unsavedNotShipped: 저장하지 못한 not_shipped는 남기지 않는다(R452). 까닭이 사라지면 할 일을 닫고 보통대로 발주한다. 까닭이 남아 있으면 다시 묻는다. 저장하지 못한 already_shipped로 다시 묻던 할 일에서 눌렀으면 unsavedShipped가 풀렸으므로 이 규칙으로 다시 판정한다.
     tracking: {present: 판매처의 송장을 지금 송장으로 기록한다, gone: 사라진 송장은 지금 송장으로 주지 않고 이력에만 남긴다. OrderItem.tracking은 null이다}
     reasons: [SHIP_CHECK_ANSWERED_SHIPPED, SHIP_CHECK_ANSWERED_NOT_SHIPPED, SHIP_CHECK_IN_PROGRESS, BATCH_SENDING, SHIP_CHECK_ALREADY_ORDERED, SHIP_CHECK_CLOSED, STATE_NOT_ELIGIBLE]
     cooldown: 없음. syncClaim·syncOrder·recheck의 60초에 세지도 막히지도 않는다. 읽는 중인 주문은 SHIP_CHECK_IN_PROGRESS로 막는다
@@ -42455,7 +42478,7 @@ x-claim-followup-contract:
 
 x-app-dispatch-only-contract:
   task: T277-289
-  planning: [BR-024, BR-009, BR-010, TRN-ORD-22·23, TRN-ORD-53·54·56, TRN-ORD-18, TRN-PO-08·14, SCN-ORD-30, R421, R425, 기획 PR 320]
+  planning: [BR-024, BR-009, BR-010, TRN-ORD-22·23, TRN-ORD-53·54·56, TRN-ORD-18, TRN-PO-08·14, SCN-ORD-30, R421, R425, R453, 기획 PR 320]
   scope: 공개 계약·생성 타입·계약 시험만. 서버·DB·화면 구현을 뜻하지 않는다.
   criterion:
     path: x-claim-followup-contract.notifyPath
@@ -42466,6 +42489,8 @@ x-app-dispatch-only-contract:
     event: TRN-ORD-22
     whichEvent: 그 발주 줄의 마지막 TRN-ORD-22
     asked: 앱이 요청했다고 말하려면 둘 다 맞아야 한다. 그 발주서를 올린 연결이 지금 살아 있고(appWhen.linkState), 그 사건이 그 연결로 올린 뒤에 저장됐다(appWhen.pastEvent).
+    beforePosted: 올리기 전에 난 틀린 송장은 앱이 새로 요청하지 않는다(R453). 판매자가 이미 물었을 수 있어 같은 일을 두 번 알리지 않는다.
+    supplierFix: {transition: TRN-ORD-23, who: 연결로 올린 뒤에는 공급처가 받은 발주에서 스스로 송장을 고쳐 넣을 수 있다. 앱이 요청하지 않은 것도 같다, valid: 다시 검사해 맞으면 송장 확인이 닫힌다, wrongAgain: 또 틀리면 새 TRN-ORD-22이고 올린 뒤에 난 일이므로 앱이 요청한다}
     fields: {asked: HomeTaskTrackingIssue.sentBy, reason: HomeTaskDetail.sentOutsideConnection}
     answers:
     - {by: app, sentBy: connected_supplier, line: 공급처에 다시 넣어 달라고 요청했어요. 직접 고쳐도 돼요}
@@ -42499,6 +42524,7 @@ x-app-dispatch-only-contract:
   - {id: reconnected, posted: revoked_connection, now: reconnected, by: seller, sentBy: unregistered_supplier, sentOutsideConnection: true, shippedNotice: false}
   - {id: file_then_reposted_after, posted: file_then_live_connection, now: connected, event: after_posted, by: app, sentBy: connected_supplier, sentOutsideConnection: false, shippedNotice: true}
   - {id: file_then_reposted_before, posted: file_then_live_connection, now: connected, event: before_posted, by: seller, sentBy: unregistered_supplier, sentOutsideConnection: false, shippedNotice: false}
+  - {id: file_then_reposted_fixed_wrong_again, posted: file_then_live_connection, now: connected, event: fixed_after_posted, by: app, sentBy: connected_supplier, sentOutsideConnection: false, shippedNotice: true}
   - {id: unknown, posted: unknown, now: unknown, by: unknown, sentBy: null, sentOutsideConnection: null, shippedNotice: false}
   - {id: self_ship, posted: none, now: none, by: self_ship, sentBy: seller, sentOutsideConnection: absent, shippedNotice: false}
   - {id: replacement_live, posted: replacement_live_connection, now: connected, by: app, sentBy: connected_supplier, sentOutsideConnection: false, shippedNotice: true}
