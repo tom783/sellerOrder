@@ -1420,6 +1420,9 @@ export interface ReadSnapshotsTable {
   forget_at: ColumnType<Date, undefined, never>;
   payload_purged_at: ColumnType<Date | null, undefined, never>;
   excluded_order_count: ColumnType<string | null, string | null | undefined, never>;
+  next_dispatch_state: ColumnType<string | null, string | null | undefined, never>;
+  next_dispatch_at: ColumnType<Date | null, Date | null | undefined, never>;
+  next_dispatch_reason: ColumnType<string | null, string | null | undefined, never>;
 }
 
 export interface ReconsentCommandReceiptsTable {

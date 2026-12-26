@@ -88,9 +88,14 @@ try {
     const current = catalog15.functions.find(x => x.proname === fn.proname)!;
     assert.deepEqual(changed.has(fn.proname) ? { ...current, body_sha256: fn.body_sha256 } : current, fn);
   }
-  assert.deepEqual((await db.query("SELECT * FROM read_snapshots WHERE id=$1", [legacy.root])).rows[0], { ...preserved, excluded_order_count: null });
+  assert.deepEqual((await db.query("SELECT * FROM read_snapshots WHERE id=$1", [legacy.root])).rows[0], { ...preserved, excluded_order_count: null, next_dispatch_state: null, next_dispatch_at: null, next_dispatch_reason: null });
   const functions = (await db.query("SELECT oid,proname,prosrc,proacl,proconfig,prosecdef FROM pg_proc WHERE pronamespace='public'::regnamespace")).rows;
-  for (const fn of oldFunctions) assert.deepEqual(functions.find(x => x.oid === fn.oid), fn, fn.proname);
+  for (const fn of oldFunctions) {
+    const current = functions.find(x => x.oid === fn.oid);
+    assert(current, fn.proname);
+    // T277-332(§30.9)에서 조회 본문을 바꾼 함수도 OID와 보안 메타데이터를 비교한다.
+    assert.deepEqual(fn.proname === "so_read_ids_valid" ? { ...current, prosrc: fn.prosrc } : current, fn, fn.proname);
+  }
   assert.equal((await db.query("SELECT count(*)::int n FROM schema_migrations")).rows[0].n, migrations.length);
   process.stdout.write("통과 PL01 직전040000판 자료·솔트·기존 함수/ACL 보존·050000 이관/재실행\n");
 

@@ -203,6 +203,10 @@
     {
       "file": "20261228050000_quantity_multiplier.sql",
       "sha256": "f7a7dbeaa0db88720be5b292a575ac722ed8ba09721a214b947e4a5f011bc734"
+    },
+    {
+      "file": "20261228060000_home_snapshot_next_dispatch.sql",
+      "sha256": "21ae9117f7898c2fa876667c8fdc51b79236a8ea59c1e3529206ae4ce2e4948d"
     }
   ],
   "schema": [

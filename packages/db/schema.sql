@@ -1032,7 +1032,8 @@ DECLARE n integer:=0; m integer:=0; t timestamptz:=clock_timestamp(); r record; 
   DELETE FROM public.read_snapshot_coverage WHERE seller_id=public.so_seller_id() AND snapshot_id=r.id;
   UPDATE public.read_snapshot_tokens SET after_position=NULL WHERE seller_id=public.so_seller_id() AND snapshot_id=r.id;
   UPDATE public.read_snapshots SET payload_purged_at=t,actor_user_id=NULL,visibility_digest=NULL,work_from=NULL,work_to=NULL,
-   display_from=NULL,display_to=NULL,connection_token_id=NULL,connection_row_count=NULL,build_xid=NULL,mvcc_snapshot=NULL,excluded_order_count=NULL
+   display_from=NULL,display_to=NULL,connection_token_id=NULL,connection_row_count=NULL,build_xid=NULL,mvcc_snapshot=NULL,excluded_order_count=NULL,
+   next_dispatch_state=NULL,next_dispatch_at=NULL,next_dispatch_reason=NULL
    WHERE seller_id=public.so_seller_id() AND id=r.id;
   n:=n+1;
  END LOOP;
@@ -4049,7 +4050,18 @@ CREATE FUNCTION public.so_read_ids_valid(sid uuid, t text, ids uuid[]) RETURNS b
     LANGUAGE plpgsql STABLE
     SET search_path TO 'pg_catalog', 'public'
     AS $_$ DECLARE n bigint; BEGIN
- IF t NOT IN ('products','exceptions','sales_listings','jobs') OR ids IS NULL OR array_position(ids,NULL) IS NOT NULL OR cardinality(ids)<>(SELECT count(DISTINCT x) FROM unnest(ids) x) THEN RETURN false; END IF;
+ IF t NOT IN ('products','exceptions','sales_listings','jobs') OR ids IS NULL OR array_position(ids,NULL) IS NOT NULL
+   OR (cardinality(ids)>1 AND cardinality(ids)<>(SELECT count(DISTINCT x) FROM unnest(ids) x)) THEN RETURN false; END IF;
+ -- 단일 키는 배열 추정 대신 고유 키의 동등 조회를 쓴다.
+ IF cardinality(ids)=1 THEN
+  CASE t
+   WHEN 'products' THEN RETURN EXISTS(SELECT 1 FROM public.products WHERE seller_id=sid AND id=ids[array_lower(ids,1)]);
+   WHEN 'exceptions' THEN RETURN EXISTS(SELECT 1 FROM public.exceptions WHERE seller_id=sid AND id=ids[array_lower(ids,1)]);
+   WHEN 'sales_listings' THEN RETURN EXISTS(SELECT 1 FROM public.sales_listings WHERE seller_id=sid AND id=ids[array_lower(ids,1)]);
+   WHEN 'jobs' THEN RETURN EXISTS(SELECT 1 FROM public.jobs WHERE seller_id=sid AND id=ids[array_lower(ids,1)]);
+   ELSE NULL;
+  END CASE;
+ END IF;
  EXECUTE format('SELECT count(*) FROM public.%I WHERE seller_id=$1 AND id=ANY($2)',t) INTO n USING sid,ids;
  RETURN n=cardinality(ids);
 END $_$;
@@ -4219,7 +4231,7 @@ CREATE FUNCTION public.so_read_snapshot_guard() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'public'
     AS $_$
-DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snapshot_tokens; ex public.exceptions; b public.purchase_orders; cp public.collection_checkpoints; l public.sales_listings; opt public.sale_options; causes uuid[]; member jsonb; ids uuid[]; tbl text; target uuid; BEGIN
+DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snapshot_tokens; ex public.exceptions; b public.purchase_orders; cp public.collection_checkpoints; l public.sales_listings; opt public.sale_options; causes uuid[]; member jsonb; ids uuid[]; tbl text; target uuid; exceptions_cursor refcursor; single_evidence boolean; evidence record; BEGIN
  IF TG_OP='UPDATE' THEN
   IF TG_TABLE_NAME='read_snapshot_tokens' THEN
   IF OLD.expires_at<=clock_timestamp() AND OLD.snapshot_id IS NOT NULL AND NEW.snapshot_id IS NOT DISTINCT FROM OLD.snapshot_id AND NEW.after_position IS NULL
@@ -4232,7 +4244,8 @@ DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snaps
    AND NEW.payload_purged_at IS NOT NULL AND NEW.payload_purged_at>=OLD.expires_at AND NEW.payload_purged_at<=clock_timestamp()
    AND ROW(NEW.id,NEW.seller_id,NEW.kind,NEW.as_of,NEW.expires_at,NEW.forget_at,NEW.request_fingerprint_salt,NEW.request_fingerprint_version)
     IS NOT DISTINCT FROM ROW(OLD.id,OLD.seller_id,OLD.kind,OLD.as_of,OLD.expires_at,OLD.forget_at,OLD.request_fingerprint_salt,OLD.request_fingerprint_version)
-   AND num_nonnulls(NEW.actor_user_id,NEW.visibility_digest,NEW.work_from,NEW.work_to,NEW.display_from,NEW.display_to,NEW.connection_token_id,NEW.connection_row_count,NEW.build_xid,NEW.mvcc_snapshot)=0 THEN RETURN NEW; END IF;
+   AND num_nonnulls(NEW.actor_user_id,NEW.visibility_digest,NEW.work_from,NEW.work_to,NEW.display_from,NEW.display_to,NEW.connection_token_id,NEW.connection_row_count,NEW.build_xid,NEW.mvcc_snapshot,
+      NEW.next_dispatch_state,NEW.next_dispatch_at,NEW.next_dispatch_reason)=0 THEN RETURN NEW; END IF;
   END IF;
   RAISE EXCEPTION '읽기 snapshot 변경 금지' USING ERRCODE='23514';
  END IF;
@@ -4260,7 +4273,24 @@ DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snaps
   END IF;
   RETURN NEW;
  END IF;
- SELECT * INTO s FROM public.read_snapshots WHERE seller_id=NEW.seller_id AND id=NEW.snapshot_id FOR KEY SHARE;
+ IF TG_TABLE_NAME='read_snapshot_tasks' THEN
+  single_evidence:=cardinality(NEW.product_ids)=1 AND array_ndims(NEW.product_ids)=1
+   AND cardinality(NEW.exception_ids)=1 AND array_ndims(NEW.exception_ids)=1
+   AND NEW.target_kind IN ('order_item','claim');
+ END IF;
+ IF single_evidence THEN
+  SELECT r AS root,
+   EXISTS(SELECT 1 FROM public.products p WHERE p.seller_id=NEW.seller_id AND p.id=NEW.product_ids[array_lower(NEW.product_ids,1)]) AS product_exists,
+   (SELECT e FROM public.exceptions e WHERE e.seller_id=NEW.seller_id AND e.id=NEW.exception_ids[array_lower(NEW.exception_ids,1)]) AS origin,
+   CASE NEW.target_kind
+    WHEN 'order_item' THEN (SELECT i.id FROM public.order_items i WHERE i.seller_id=NEW.seller_id AND i.id=NEW.target_id)
+    WHEN 'claim' THEN (SELECT c.id FROM public.claims c WHERE c.seller_id=NEW.seller_id AND c.id=NEW.target_id)
+   END AS target
+  INTO evidence FROM public.read_snapshots r WHERE r.seller_id=NEW.seller_id AND r.id=NEW.snapshot_id FOR KEY SHARE OF r;
+  s:=evidence.root;
+ ELSE
+  SELECT * INTO s FROM public.read_snapshots WHERE seller_id=NEW.seller_id AND id=NEW.snapshot_id FOR KEY SHARE;
+ END IF;
  IF NOT FOUND THEN RAISE EXCEPTION '같은 seller snapshot 필요' USING ERRCODE='23503'; END IF;
  IF s.actor_user_id IS DISTINCT FROM public.so_user_id() THEN RAISE EXCEPTION '현재 읽기 행위자 필요' USING ERRCODE='42501'; END IF;
  IF s.expires_at<=clock_timestamp() THEN RAISE EXCEPTION '읽기 snapshot 만료' USING ERRCODE='P0002'; END IF;
@@ -4289,11 +4319,23 @@ DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snaps
   SELECT p.retired_at IS NOT NULL INTO NEW.archived FROM public.products p WHERE p.seller_id=NEW.seller_id AND p.id=NEW.product_id;
  ELSIF TG_TABLE_NAME='read_snapshot_tasks' THEN
   -- 빈 배열은 확인할 것이 없다. 걸린 상품이 이 snapshot에 있는지는 문장이 끝날 때 so_read_snapshot_task_products가 한 번에 본다.
-  IF s.kind<>'home' OR (cardinality(NEW.product_ids) IS DISTINCT FROM 0 AND NOT public.so_read_ids_valid(NEW.seller_id,'products',NEW.product_ids)) OR (cardinality(NEW.exception_ids) IS DISTINCT FROM 0 AND NOT public.so_read_ids_valid(NEW.seller_id,'exceptions',NEW.exception_ids))
-   OR (cardinality(NEW.listing_ids) IS DISTINCT FROM 0 AND NOT public.so_read_ids_valid(NEW.seller_id,'sales_listings',NEW.listing_ids)) OR (cardinality(NEW.job_ids) IS DISTINCT FROM 0 AND NOT public.so_read_ids_valid(NEW.seller_id,'jobs',NEW.job_ids)) THEN RAISE EXCEPTION '처리 줄 전체 근거/상품 tenant 불일치' USING ERRCODE='23514'; END IF;
+  IF s.kind<>'home' THEN RAISE EXCEPTION '처리 줄 전체 근거/상품 tenant 불일치' USING ERRCODE='23514'; END IF;
+  IF single_evidence THEN
+   ex:=evidence.origin; target:=evidence.target;
+   IF NOT evidence.product_exists OR ex.id IS NULL THEN RAISE EXCEPTION '처리 줄 전체 근거/상품 tenant 불일치' USING ERRCODE='23514'; END IF;
+  ELSE
+   IF (cardinality(NEW.product_ids) IS DISTINCT FROM 0 AND NOT public.so_read_ids_valid(NEW.seller_id,'products',NEW.product_ids))
+    OR (cardinality(NEW.exception_ids) IS DISTINCT FROM 0 AND NOT public.so_read_ids_valid(NEW.seller_id,'exceptions',NEW.exception_ids)) THEN
+    RAISE EXCEPTION '처리 줄 전체 근거/상품 tenant 불일치' USING ERRCODE='23514'; END IF;
+  END IF;
+  IF (cardinality(NEW.listing_ids) IS DISTINCT FROM 0 AND NOT public.so_read_ids_valid(NEW.seller_id,'sales_listings',NEW.listing_ids))
+   OR (cardinality(NEW.job_ids) IS DISTINCT FROM 0 AND NOT public.so_read_ids_valid(NEW.seller_id,'jobs',NEW.job_ids)) THEN
+   RAISE EXCEPTION '처리 줄 전체 근거/상품 tenant 불일치' USING ERRCODE='23514'; END IF;
   IF NEW.target_kind<>'mapping_group' THEN
-   tbl:=CASE NEW.target_kind WHEN 'order_item' THEN 'order_items' WHEN 'batch' THEN 'purchase_orders' WHEN 'claim' THEN 'claims' WHEN 'device' THEN 'runner_devices' WHEN 'product' THEN 'products' WHEN 'sale_option' THEN 'sale_options' WHEN 'supplier' THEN 'suppliers' ELSE 'channel_connections' END;
-   EXECUTE format('SELECT id FROM public.%I WHERE seller_id=$1 AND id=$2',tbl) INTO target USING NEW.seller_id,NEW.target_id;
+   IF single_evidence IS NOT TRUE THEN
+    tbl:=CASE NEW.target_kind WHEN 'order_item' THEN 'order_items' WHEN 'batch' THEN 'purchase_orders' WHEN 'claim' THEN 'claims' WHEN 'device' THEN 'runner_devices' WHEN 'product' THEN 'products' WHEN 'sale_option' THEN 'sale_options' WHEN 'supplier' THEN 'suppliers' ELSE 'channel_connections' END;
+    EXECUTE format('SELECT id FROM public.%I WHERE seller_id=$1 AND id=$2',tbl) INTO target USING NEW.seller_id,NEW.target_id;
+   END IF;
    IF target IS NULL THEN RAISE EXCEPTION '처리 대상 tenant 불일치' USING ERRCODE='23503'; END IF;
    NEW.target_key:=sha256(convert_to(jsonb_build_array(NEW.target_kind,NEW.target_id,NEW.operation_kind)::text,'UTF8'));
    IF NEW.target_kind='product' AND NEW.product_ids IS DISTINCT FROM ARRAY[NEW.target_id] THEN RAISE EXCEPTION '상품 대상과 걸린 상품 불일치' USING ERRCODE='23514'; END IF;
@@ -4341,13 +4383,23 @@ DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snaps
    NEW.listing_source_id:=l.sales_source_id; NEW.listing_external_product_id:=l.external_product_id; NEW.listing_product_name:=l.product_name_raw; NEW.option_name:=l.option_text_raw;
   END IF;
   IF NEW.target_kind IN ('collection_scope','operation_scope') AND cardinality(NEW.exception_ids)=0 THEN RAISE EXCEPTION '연결 종류의 예외 원천 필요' USING ERRCODE='23514'; END IF;
-  FOR ex IN SELECT * FROM public.exceptions WHERE seller_id=NEW.seller_id AND id=ANY(NEW.exception_ids) LOOP
+  -- 단일 근거는 이미 읽었다. 여러 근거는 기존 조회의 행을 차례로 검사한다.
+  IF single_evidence IS NOT TRUE THEN
+   OPEN exceptions_cursor FOR SELECT * FROM public.exceptions WHERE seller_id=NEW.seller_id AND id=ANY(NEW.exception_ids);
+  END IF;
+  LOOP
+   IF single_evidence IS NOT TRUE THEN
+    FETCH exceptions_cursor INTO ex;
+    EXIT WHEN NOT FOUND;
+   END IF;
    IF ex.kind='dispatch_after_due' AND ROW(NEW.target_kind,NEW.target_id,NEW.category,NEW.urgent) IS DISTINCT FROM ROW('batch'::text,ex.cause_id,'발주·상품'::text,true) THEN RAISE EXCEPTION '발송 기한 할 일의 발주서 대상 불일치' USING ERRCODE='23514'; END IF;
    IF ex.kind='dispatch_time_missing' AND ROW(NEW.target_kind,NEW.target_id,NEW.category) IS DISTINCT FROM ROW('supplier'::text,ex.cause_id,'발주·상품'::text) THEN RAISE EXCEPTION '발주 시각이 없는 할 일의 공급처 대상 불일치' USING ERRCODE='23514'; END IF;
    IF ex.kind='collection_delayed' AND (NEW.target_kind<>'collection_scope' OR NEW.target_id IS DISTINCT FROM ex.cause_id OR NEW.operation_kind IS DISTINCT FROM ex.read_operation_kind OR NEW.relation<>'unrelated' OR NEW.category<>'연결·실행기') THEN RAISE EXCEPTION '예외 원본의 읽기 범위 불일치' USING ERRCODE='23514'; END IF;
    IF NEW.target_kind='collection_scope' AND ex.kind<>'collection_delayed' THEN RAISE EXCEPTION '수집 지연의 읽기 원천 필요' USING ERRCODE='23514'; END IF;
    IF NEW.target_kind='operation_scope' AND (ex.cause_domain<>'job' OR NOT ex.cause_id=ANY(NEW.job_ids)) THEN RAISE EXCEPTION '예외에 결박된 작업 원천 필요' USING ERRCODE='23514'; END IF;
+   EXIT WHEN single_evidence;
   END LOOP;
+  IF single_evidence IS NOT TRUE THEN CLOSE exceptions_cursor; END IF;
   -- 품목명 할 일은 공급처와 판매 옵션의 짝마다 한 줄이다. 공급처는 근거 예외에서 읽는다(DB.md §22.4).
   -- 이 열을 모르는 서버가 비워 두면 근거의 공급처가 하나일 때만 채운다. 여럿을 한 줄에 합친 옛 모양은 비워 둔 채 받는다.
   IF NEW.action_key='supplier_item_name_missing' AND NEW.target_kind='sale_option' THEN
@@ -8928,6 +8980,9 @@ CREATE TABLE public.read_snapshots (
     forget_at timestamp with time zone NOT NULL,
     payload_purged_at timestamp with time zone,
     excluded_order_count bigint,
+    next_dispatch_state text,
+    next_dispatch_at timestamp with time zone,
+    next_dispatch_reason text,
     CONSTRAINT read_snapshots_check CHECK ((isfinite(as_of) AND (expires_at = (as_of + '00:15:00'::interval)))),
     CONSTRAINT read_snapshots_check1 CHECK ((work_from < work_to)),
     CONSTRAINT read_snapshots_connection_row_count_check CHECK ((connection_row_count >= 0)),
@@ -8935,6 +8990,15 @@ CREATE TABLE public.read_snapshots (
     CONSTRAINT read_snapshots_fingerprint CHECK ((((request_fingerprint_version = 1) AND (request_fingerprint_salt IS NULL)) OR ((request_fingerprint_version = 2) AND (request_fingerprint_salt IS NOT NULL) AND (octet_length(request_fingerprint_salt) = 32)))),
     CONSTRAINT read_snapshots_forget CHECK ((forget_at = (expires_at + '24:00:00'::interval))),
     CONSTRAINT read_snapshots_kind_check CHECK ((kind = ANY (ARRAY['home'::text, 'sales'::text, 'connection_rows'::text, 'products'::text]))),
+    CONSTRAINT read_snapshots_next_dispatch CHECK ((
+CASE
+    WHEN (next_dispatch_state IS NULL) THEN (num_nonnulls(next_dispatch_at, next_dispatch_reason) = 0)
+    WHEN ((kind <> 'home'::text) OR (payload_purged_at IS NOT NULL)) THEN false
+    WHEN (next_dispatch_state = 'unknown'::text) THEN (num_nonnulls(next_dispatch_at, next_dispatch_reason) = 0)
+    WHEN (next_dispatch_state = 'scheduled'::text) THEN (isfinite(next_dispatch_at) AND (next_dispatch_reason IS NULL))
+    WHEN (next_dispatch_state = 'none'::text) THEN ((next_dispatch_at IS NULL) AND (next_dispatch_reason = ANY (ARRAY['no_enabled_time'::text, 'none_within_year'::text])))
+    ELSE false
+END IS TRUE)),
     CONSTRAINT read_snapshots_payload_boundary CHECK ((((payload_purged_at IS NULL) AND (num_nonnulls(actor_user_id, visibility_digest, work_from, work_to, build_xid, mvcc_snapshot) = 6) AND (((kind = ANY (ARRAY['home'::text, 'connection_rows'::text])) AND (num_nonnulls(display_from, display_to) = 0)) OR ((kind = ANY (ARRAY['sales'::text, 'products'::text])) AND (num_nonnulls(display_from, display_to) = 2) AND (display_from < display_to) AND isfinite(display_from) AND isfinite(display_to))) AND (((kind = ANY (ARRAY['home'::text, 'products'::text])) AND (connection_token_id IS NOT NULL)) OR ((kind <> ALL (ARRAY['home'::text, 'products'::text])) AND (num_nonnulls(connection_token_id, connection_row_count) = 0)))) OR ((payload_purged_at IS NOT NULL) AND isfinite(payload_purged_at) AND (payload_purged_at >= expires_at) AND (num_nonnulls(actor_user_id, visibility_digest, work_from, work_to, display_from, display_to, connection_token_id, connection_row_count, build_xid, mvcc_snapshot) = 0)))),
     CONSTRAINT read_snapshots_visibility_digest_check CHECK ((octet_length(visibility_digest) = 32))
 );
@@ -23293,4 +23357,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261228020100'),
     ('20261228030000'),
     ('20261228040000'),
-    ('20261228050000');
+    ('20261228050000'),
+    ('20261228060000');
