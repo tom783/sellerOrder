@@ -209,7 +209,7 @@ it.each(["sent", "retry", "sent-unknown"] as const)("밀린 발주·자동 발�
   const owner = await pg.owner(`${scenario} 합성 판매자`), data = await seedReadProvider(pg, owner, 2);
   await pg.setup.query("UPDATE sale_options SET product_id=$1 WHERE id=$2", [data.productIds[0], data.optionIds[1]]);
   const overdue = await seedTodayDispatch(pg, owner, data);
-  await seedTodayDispatch(pg, owner, data, { channel: "trade_link", mode: "automatic" });
+  const automatic = await seedTodayDispatch(pg, owner, data, { channel: "trade_link", mode: "automatic" });
   const delivered = await seedTodayDispatch(pg, owner, data);
   await reschedule(pg, [overdue.batch], "scheduled_at-interval '2 days'");
   const lines = (await pg.setup.query("SELECT id,fulfillment_id,order_item_id FROM po_lines WHERE batch_id=$1 ORDER BY id", [delivered.batch])).rows;
@@ -240,7 +240,11 @@ it.each(["sent", "retry", "sent-unknown"] as const)("밀린 발주·자동 발�
   const response = await http.get(`/home/products/${data.productIds[0]}/dispatches?homeSnapshot=${summary.snapshot}`, owner.token);
   expect(response.status, await response.clone().text()).toBe(200); const result = await response.json();
   if (scenario === "retry") {
-    expect(summary.pendingDispatch.state).toBe("uncollected"); expect(result).toMatchObject({ coverage: "partial", items: [] });
+    expect(summary.pendingDispatch.state).toBe("uncollected");
+    expect(result).toMatchObject({ coverage: "partial", items: [
+      { batchId: overdue.batch, group: "overdue" }, { batchId: overdue.batch, group: "overdue" },
+      { batchId: automatic.batch, group: "automatic" }, { batchId: automatic.batch, group: "automatic" },
+    ] });
   } else if (scenario === "sent-unknown") {
     expect(result.coverage).toBe("partial");
     expect(result.items.map((item: { group: string }) => item.group)).toEqual(["overdue", "overdue", "automatic", "automatic", "sent_today"]);

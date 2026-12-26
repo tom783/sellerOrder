@@ -4,6 +4,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import type { FormatsPlugin } from "ajv-formats";
 import { parse } from "yaml";
 import { homeDispatchPageSchema, homeProductSalesPageSchema, homeSummarySchema, homeTaskPageSchema, homeTaskRowPageSchema } from "../../../../apps/web/app/_shell/home-api.ts";
+import { productPageSchema } from "../../../../apps/web/app/_shell/api.ts";
 
 const root = "https://sellerorder.invalid/openapi", ajv = new Ajv2020({ strict: false, allErrors: true });
 (createRequire(import.meta.url)("ajv-formats") as FormatsPlugin)(ajv);
@@ -16,7 +17,7 @@ export function schemaErrors(name: string, value: unknown): string[] {
   return validate(value) ? [] : validate.errors!.map(error => `${error.instancePath} ${error.message}`);
 }
 
-const web = { HomeSummary: homeSummarySchema, HomeTaskPage: homeTaskPageSchema, HomeTaskRowPage: homeTaskRowPageSchema, HomeDispatchPage: homeDispatchPageSchema, HomeProductSalesPage: homeProductSalesPageSchema };
+const web = { HomeSummary: homeSummarySchema, HomeTaskPage: homeTaskPageSchema, HomeTaskRowPage: homeTaskRowPageSchema, HomeDispatchPage: homeDispatchPageSchema, HomeProductSalesPage: homeProductSalesPageSchema, ProductPage: productPageSchema };
 /** 지금 웹이 이 응답을 거부하거나 모르는 줄로 숨기는 까닭. 빈 목록이면 모두 읽는다. */
 export function webErrors(name: string, value: unknown): string[] {
   const schema = web[name as keyof typeof web];

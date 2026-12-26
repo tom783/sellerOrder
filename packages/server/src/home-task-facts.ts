@@ -42,6 +42,12 @@ export const badgeOrder: readonly S["HomeTaskBadgeKind"][] = ["out_of_stock", "c
   "missing_supplier", "missing_order_time", "missing_item_name", "missing_sku", "supply_connection_removed", "supply_product_changed", "low_stock", "stock_discrepancy", "stock_check",
   "tracking_check", "tracking_input", "tracking_apply_check", "ship_check", "order_sheet_blank", "supplier_no_response"];
 
+/** 계약의 길이를 넘는 이름을 자른다. 짝이 되는 글자의 가운데를 자르지 않는다. */
+export const cut = (value: string, length: number) => {
+  if (value.length <= length) return value;
+  const short = value.slice(0, length - 1);
+  return `${/[\uD800-\uDBFF]$/.test(short) ? short.slice(0, -1) : short}…`;
+};
 const local = (at: Date) => new Date(at.getTime() + 9 * 60 * 60_000).toISOString();
 /** 날짜만 아는 기한은 한국 시간 그날의 끝(23:59:59.999)으로 저장한다(DB.md §27.8). */
 export const isDateOnly = (at: Date) => local(at).endsWith("T23:59:59.999Z");
@@ -127,14 +133,17 @@ const missingBadges: Record<MissingField, BadgeKind> = { supplier: "missing_supp
 /** 여러 칸이 빠졌으면 처음 것이 배지다. */
 export const missingBadge = (rows: readonly Missing[]): BadgeKind | null => { const first = missingFieldsOf(rows)?.[0]; return first ? missingBadges[first] : null; };
 
+/** 목록 줄의 순서(급한 것, 기한이 이른 것, 배지 표의 순서). 종류를 모르는 할 일은 같은 급함과 기한이면 앞에 둔다. */
+export const compareListed = (a: { urgent: boolean; dueAt: Date | null; badgeKind: string | null }, b: typeof a) => {
+  const due = (at: Date | null) => at?.getTime() ?? Infinity, rank = (kind: string | null) => badgeOrder.indexOf(kind as S["HomeTaskBadgeKind"]);
+  return Number(b.urgent) - Number(a.urgent) || (due(a.dueAt) === due(b.dueAt) ? 0 : due(a.dueAt) - due(b.dueAt)) || rank(a.badgeKind) - rank(b.badgeKind);
+};
 export type BadgeTask = Pick<S["HomeTask"], "urgent" | "dueAt" | "badgeKind" | "deadline" | "claim" | "recommendedOrderQuantity">;
 /** 한 줄의 할 일(고른 칸에 드는 것만) 가운데 하나를 골라 배지 재료를 만든다(R371). 하나라도 몰라 결과가 달라질 수 있으면 null이다. */
 export function selectBadge(group: S["HomeTaskGroup"], tasks: readonly BadgeTask[]): S["HomeTaskBadge"] | null {
-  // 종류를 모르는 할 일은 같은 급함과 기한이면 앞에 둔다. 골라지면 배지 전체를 모르는 것이다.
-  const rank = (task: BadgeTask) => task.badgeKind ? badgeOrder.indexOf(task.badgeKind) : -1;
-  const due = (task: BadgeTask) => task.dueAt === null ? Infinity : Date.parse(task.dueAt);
-  const compare = (a: BadgeTask, b: BadgeTask) => Number(b.urgent) - Number(a.urgent) || (due(a) === due(b) ? 0 : due(a) - due(b)) || rank(a) - rank(b);
-  const chosen = tasks.reduce((best, task) => compare(task, best) < 0 ? task : best);
+  // 종류를 모르는 할 일이 골라지면 배지 전체를 모르는 것이다.
+  const listed = (task: BadgeTask) => ({ urgent: task.urgent, dueAt: task.dueAt === null ? null : new Date(task.dueAt), badgeKind: task.badgeKind ?? null });
+  const chosen = tasks.reduce((best, task) => compareListed(listed(task), listed(best)) < 0 ? task : best);
   const kind = chosen.badgeKind, deadline = chosen.deadline ?? null, names = new Set(tasks.flatMap(task => task.badgeKind ? [task.badgeKind] : []));
   if (!kind || names.size < 2 && tasks.some(task => !task.badgeKind)) return null;
   if (group === "shipping_deadline" && deadline === null) return null;

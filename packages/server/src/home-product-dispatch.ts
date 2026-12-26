@@ -22,10 +22,9 @@ export async function readHomeProductDispatches(context: TenantContext, query: R
   const { model } = await reads.homePages.model(context, facts, selection);
   const snapshotAsOf = selection.root.as_of.toISOString();
   const known = model.summary().pendingDispatch.state === "known";
-  // A partial population can include a retry with two different order sets.
-  // Without a per-batch distinction no candidate row is safely attributable.
-  const attributable = known || (model.dispatchSourceKnown && model.productAttributionIncomplete);
-  const dispatches = attributable ? model.dispatches.filter(dispatch => dispatch.orders.some(order => order.productId === productId)) : [];
+  // The model omits retries with different order sets. Product attribution can
+  // still be known for individual lines of the other batches.
+  const dispatches = model.dispatchReadable ? model.dispatches.filter(dispatch => dispatch.orders.some(order => order.productId === productId)) : [];
   const today = new Date(selection.root.as_of.getTime() + 9 * 3_600_000).toISOString().slice(0, 10);
   const allowed = dispatches.flatMap(dispatch => {
     const group = dispatch.row.group;

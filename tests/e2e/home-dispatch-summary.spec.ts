@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { allRows, allSent, automatic, counts, dispatchApi, dispatchProducts, file, future, nothingRead, overdue, productDispatches, row, sent, today, unknownCounts } from "./dispatch-fixture.ts";
+import { allRows, allSent, asOf, automatic, counts, dispatchApi, dispatchProducts, file, future, nothingRead, overdue, productDispatches, row, sent, today, unknownCounts } from "./dispatch-fixture.ts";
 import { problem } from "./fixtures.ts";
 
 const path = "/?homeFilter=today_dispatch";
@@ -42,13 +42,14 @@ test("보내기·빼기처럼 아직 할 수 없는 일은 버튼도 까닭도 �
   await expect(detail(page).getByRole("link")).toHaveText(["발주 요약 보기"]);
 });
 
-test("이번 발주에서 빠진 주문이 응답에 있어도 요약은 그대로 읽고 아직 그리지 않는다", async ({ page }) => {
+test("이번 발주에서 빠진 주문과 다음 발주가 응답에 있어도 요약은 그대로 읽고 아직 그리지 않는다", async ({ page }) => {
   const scene = await dispatchApi(page); await page.goto(path);
   await expect(summary(page).getByRole("button", { name: /^여수예시수산/ })).toBeVisible();
   const before = await summary(page).innerText();
   const line = { displayName: "빠진 예시 상품", productId: null, reason: "mapping_required", orderCount: 2, taskState: "uncollected", taskId: null } as const;
-  for (const excluded of [{ state: "known", orderCount: 2, items: [line], omittedOrderCount: 0 }, { state: "uncollected", orderCount: null, items: null, omittedOrderCount: null }] as const) {
-    scene.excluded = excluded as unknown as typeof scene.excluded;
+  const known = { state: "known", orderCount: 2, items: [line], omittedOrderCount: 0 }, unknown = { state: "uncollected", orderCount: null, items: null, omittedOrderCount: null };
+  for (const [excluded, next] of [[known, { state: "scheduled", at: "2026-12-25T00:00:00Z", asOf }], [{ ...known, orderCount: 0, items: [] }, { state: "none", at: null, asOf, reason: "no_enabled_time" }], [unknown, { state: "unknown", at: null, asOf }]] as const) {
+    scene.excluded = excluded as unknown as typeof scene.excluded; scene.next = next;
     await page.goto(path);
     await expect(summary(page).getByRole("button", { name: /^여수예시수산/ })).toBeVisible();
     expect(await summary(page).innerText()).toBe(before);
