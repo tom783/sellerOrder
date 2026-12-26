@@ -157,7 +157,8 @@ describe("들어온 길과 읽는 차례", () => {
     for (const row of rows) { const result = resolve(row.input); expect({ ...result, text: screen(result) }, row.name).toEqual({ optionQuantity: row.optionQuantity, listingQuantity: row.listingQuantity, text: row.text }); }
     expect(table("| 사례 | `quantity` |")).toEqual(rows.map(row => [row.name, String(row.input.quantity), String(row.optionQuantity), String(row.listingQuantity), row.text ?? "수를 지어내지 않음"]));
     expect(table("| 언제 | `optionQuantity` |").map(row => row.slice(1))).toEqual((contract.reading.rows as { times: unknown; listingQuantity: unknown }[]).map(row => [row.times === null ? "null" : row.times === 1 ? "저장한 수" : "저장한 수 × 그 배수", row.listingQuantity === null ? "null" : "저장한 수"]));
-    expect(read("docs/COPY.md")).toContain("{내 판매 옵션 수량}개(판매처 주문 {n}개)");
+    // COPY "상품 연결의 수량 배수"의 글에서 옮겼다.
+    expect(contract.screen.differs.replace("{optionQuantity}", "{내 판매 옵션 수량}").replace("{listingQuantity}", "{n}")).toBe("{내 판매 옵션 수량}개(판매처 주문 {n}개)");
   });
 });
 
