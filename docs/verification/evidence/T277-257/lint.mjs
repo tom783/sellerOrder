@@ -7,7 +7,8 @@ import { createServer, request } from "node:http";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { startSmokeWeb } from "../../../../apps/web/smoke-server.ts";
-import { attach, scenes } from "./scenes.mjs";
+// SCENES=./seven/scenes.mjs로 장면 묶음을 고른다. 없으면 첫 PR의 장면이다.
+const { attach, scenes } = await import(process.env.SCENES ?? "./scenes.mjs");
 
 const output = process.argv[2];
 if (!output) throw new Error("결과 폴더가 필요합니다.");

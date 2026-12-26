@@ -56,7 +56,7 @@ function rowsPage(tasks: { group?: string; urgent?: boolean }[], name: string, a
     total: partial ? { value: null, state: "uncollected", asOf: null, stale: true } : known(items.length), groupCounts: partial ? null : counts };
 }
 
-export type Scene = { /** 가운데 목록에 "다시 확인하기"가 보이는 때. */ partialList?: boolean; tasks?: unknown[]; product?: object | null; inventory?: object | null; coverage?: S["HomeTaskPage"]["coverage"]; failed?: boolean; pageSize?: number };
+export type Scene = { /** 가운데 목록에 "다시 확인하기"가 보이는 때. */ partialList?: boolean; tasks?: unknown[]; product?: object | null; inventory?: object | null; /** 지금 서버처럼 재고를 읽는 길이 없다. */ noInventory?: boolean; coverage?: S["HomeTaskPage"]["coverage"]; failed?: boolean; pageSize?: number };
 /** 장면을 붙인다. 돌려준 객체를 고치면 다음 요청부터 바뀐다. */
 export async function detailApi(page: Page, scene: Scene) {
   await page.clock.setFixedTime(now);
@@ -65,7 +65,7 @@ export async function detailApi(page: Page, scene: Scene) {
   const requests: string[] = [];
   await page.route("**/v1/home/summary", route => route.fulfill({ json: { ...JSON.parse(JSON.stringify(summary).replaceAll(now, live.asOf)), snapshot: live.snapshot } }));
   await page.route("**/v1/products/product-1*", route => route.fulfill(live.product === null ? { status: 503, json: problem("UNAVAILABLE", 503, true) } : { json: live.product ?? detailProduct() }));
-  await page.route("**/v1/sales-options/*/inventory", route => { requests.push(new URL(route.request().url()).pathname); return route.fulfill(live.inventory === null ? { status: 503, json: problem("UNAVAILABLE", 503, true) } : { json: live.inventory ?? inventory }); });
+  await page.route("**/v1/sales-options/*/inventory", route => { requests.push(new URL(route.request().url()).pathname); return route.fulfill(live.inventory === null ? live.noInventory ? { status: 404, json: problem("NOT_FOUND", 404, false) } : { status: 503, json: problem("UNAVAILABLE", 503, true) } : { json: live.inventory ?? inventory }); });
   await page.route("**/v1/home/tasks?*", route => {
     const params = new URL(route.request().url()).searchParams;
     if (params.get("view") === "rows") {

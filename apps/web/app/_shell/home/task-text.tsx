@@ -7,9 +7,9 @@ import { changedWords } from "./changed-words.ts";
 export function Sentences({ parts, apart }: { parts: ReactNode[]; apart?: boolean }) {
   return parts.map((part, index) => <Fragment key={index}>{index > 0 && " "}<span className="task-sentence" data-apart={apart || undefined}>{part}</span></Fragment>);
 }
-/** 바뀐 값의 "전 → 지금". 앞 값을 모르거나 전에 값이 없었으면 화살표 없이 지금 값만 둔다. */
+/** 바뀐 값의 "전 → 지금". 앞 값을 모르거나 전에 값이 없었거나 바뀌지 않았으면 화살표 없이 지금 값만 둔다. */
 export function Changed({ before, now }: TextChange) {
-  if (!before) return now;
+  if (!before || before === now) return now;
   return <span className="task-change"><span className="task-change-before">{before}</span>{" "}<span className="task-change-now">→ {changedWords(before, now).map(({ text, changed }, index) =>
     <Fragment key={index}>{index > 0 && " "}{changed ? <b>{text}</b> : text}</Fragment>)}</span></span>;
 }

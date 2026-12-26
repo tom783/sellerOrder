@@ -1,0 +1,27 @@
+{
+ "head": "2c6150a085784cf5ddcb409b62020b3bd0678aa6",
+ "screens": {
+  "both-sold-out": "검사: FAIL 0 · 경고 4 · 예외 0",
+  "both-sold-out-server": "검사: FAIL 0 · 경고 4 · 예외 0",
+  "claim-check-unread": "검사: FAIL 0 · 경고 4 · 예외 0",
+  "collection-delayed": "검사: FAIL 0 · 경고 4 · 예외 0",
+  "collection-notice": "검사: FAIL 0 · 경고 4 · 예외 0",
+  "collection-notice-again": "검사: FAIL 0 · 경고 4 · 예외 0",
+  "collection-notice-server": "검사: FAIL 0 · 경고 4 · 예외 0",
+  "exchange-none": "검사: FAIL 0 · 경고 4 · 예외 0",
+  "exchange-stopped": "검사: FAIL 0 · 경고 4 · 예외 0",
+  "low-stock-unread": "검사: FAIL 0 · 경고 5 · 예외 0",
+  "option-gone": "검사: FAIL 0 · 경고 5 · 예외 0",
+  "partner-sold-out": "검사: FAIL 0 · 경고 4 · 예외 0",
+  "partner-sold-out-server": "검사: FAIL 0 · 경고 4 · 예외 0",
+  "resume-notice": "검사: FAIL 0 · 경고 4 · 예외 0",
+  "send-back": "검사: FAIL 0 · 경고 4 · 예외 0",
+  "send-back-own": "검사: FAIL 0 · 경고 4 · 예외 0",
+  "several": "검사: FAIL 0 · 경고 6 · 예외 0",
+  "stock-sold-out": "검사: FAIL 0 · 경고 4 · 예외 0",
+  "stock-sold-out-ordered": "검사: FAIL 0 · 경고 4 · 예외 0",
+  "stock-sold-out-server": "검사: FAIL 0 · 경고 4 · 예외 0",
+  "stock-sold-out-unset": "검사: FAIL 0 · 경고 4 · 예외 0",
+  "tracking-outside": "검사: FAIL 0 · 경고 5 · 예외 0"
+ }
+}

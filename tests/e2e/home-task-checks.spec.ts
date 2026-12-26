@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
-import { claimCheckCancel, claimCheckExchange, claimRead, connectionLong, connectionRenamed, minusInventory, pausedInventory, productRemoved, productRemovedRow, stockCheck, stockDiscrepancy, supplyChanged, supplyRemoved, supplyRequested, trackingDuplicate, trackingFormat } from "./task-check-data.ts";
-import { detailProduct } from "./task-detail-data.ts";
+import { claimCheckCancel, claimCheckExchange, claimRead, orderRead, connectionLong, connectionRenamed, minusInventory, pausedInventory, productRemoved, productRemovedRow, stockCheck, stockDiscrepancy, supplyChanged, supplyRemoved, supplyRequested, trackingDuplicate, trackingFormat } from "./task-check-data.ts";
+import { detailProduct, inventory, lowStock } from "./task-detail-data.ts";
+import { bothSoldOut, collecting, collectionNoticeAgain, emptyInventory, emptyOrdered, emptyUnset, sendBackOwn, stockSoldOut } from "./task-followup-data.ts";
 import { batch, kindApi, noResponseSeven } from "./task-kind-data.ts";
 import { cancelRow, deadlineRow, listApi, productRow, tasks, unlinkedSaleRow } from "./task-list-data.ts";
 
@@ -17,7 +18,7 @@ const recheck = (page: Page) => list(page).getByRole("button", { name: "다시 �
 
 test("재고와 판매처 상태는 따로 읽은 값으로 적고, 읽지 못하면 모른다고 한다", async ({ page }) => {
   const live = await kindApi(page, { tasks: [] });
-  const after = async (task: object, patch: object) => { Object.assign(live, { tasks: [task], inventory: null, claim: null, product: detailProduct({ optionCount: 1 }), ...patch }); await page.goto(home); await expect(reason(page)).toBeVisible(); await expect.poll(async () => (await rows(page)).flat()).not.toContain("확인 중"); return [await reason(page).textContent(), ...(await rows(page)).slice(-1)]; };
+  const after = async (task: object, patch: object) => { Object.assign(live, { tasks: [task], inventory: null, claim: null, order: null, product: detailProduct({ optionCount: 1 }), ...patch }); await page.goto(home); await expect(reason(page)).toBeVisible(); await expect.poll(async () => (await rows(page)).flat()).not.toContain("확인 중"); return [await reason(page).textContent(), ...(await rows(page)).slice(-1)]; };
   const kept = "꺼 둔 동안 바뀐 수량이 있을 수 있어요. 지금 수량을 확인해 주세요";
   expect(await after(stockCheck, { inventory: pausedInventory(38) })).toEqual([kept, ["끄기 전 재고", "38개"]]);
   // 재고의 할 일은 처리할 일과 판매채널 줄이 없고, 옵션이 하나인 상품이면 판매 옵션도 없다.
@@ -29,30 +30,112 @@ test("재고와 판매처 상태는 따로 읽은 값으로 적고, 읽지 못�
   expect(await after(stockDiscrepancy, { inventory: minusInventory, product: detailProduct({ optionCount: 2 }) })).toEqual(["재고가 -3개로 맞지 않아요. 빠뜨린 입고를 넣거나 지금 수량을 세어 넣어 주세요", ["지금 재고", "-3개"]]);
   expect((await rows(page))[0]).toEqual(["판매 옵션", "녹차 티백 / 50개입"]);
   expect(await after(stockDiscrepancy, {})).toEqual([stockDiscrepancy.reason, ["지금 재고", "확인 못 함"]]);
-  await after(claimCheckCancel, { claim: claimRead("CLAIM_REQUESTED_CANCEL") });
+  // 거래처와 내 재고가 함께 품절이면 재고의 줄은 둘뿐이고, 목표도 안전재고도 정하지 않았으면 추천이 없다(R447).
+  const due = ["가장 이른 발송 기한", "오늘 17:00"], both = async (inventory: object | null) => { await after(bothSoldOut, { inventory }); return (await rows(page)).slice(4); };
+  expect(await both(emptyInventory)).toEqual([due, ["지금 재고", "0개"], ["추천 발주", "30개"]]);
+  expect(await both(emptyOrdered)).toEqual([due, ["지금 재고", "0개"], ["추천 발주", "발주 진행 중(30개)"]]);
+  expect(await both(emptyUnset)).toEqual([due, ["지금 재고", "0개"]]);
+  expect(await both(null)).toEqual([due, ["지금 재고", "확인 못 함"], ["추천 발주", "확인 못 함"]]);
+  // 판매처 상태는 클레임이 아니라 그 주문의 것이다. 클레임의 rawState(DELIVERING)를 쓰면 "배송 중"이 된다.
+  await after(claimCheckCancel, { claim: claimRead, order: orderRead("CLAIM_REQUESTED_CANCEL") });
   expect((await rows(page)).at(-2)).toEqual(["판매처 상태", "취소 요청 · 오늘 13:50에 확인"]);
-  expect((await after(claimCheckExchange, { claim: claimRead("COMPLETED_EXCHANGE") })).at(-1)).toEqual(["판매처 상태", "교환 완료 · 오늘 13:50에 확인"]);
-  expect((await after(claimCheckExchange, {})).at(-1)).toEqual(["판매처 상태", "확인 못 함"]);
-  // 주문에 묶인 할 일은 서버가 따로 알려 준 클레임을 읽는다.
+  expect(live.requests.filter(path => path.startsWith("/v1/orders/"))).toContain("/v1/orders/order-7");
+  expect((await after(claimCheckExchange, { claim: claimRead, order: orderRead("COMPLETED_EXCHANGE") })).at(-1)).toEqual(["판매처 상태", "교환 완료 · 오늘 13:50에 확인"]);
+  expect(await detail(page).textContent()).not.toContain("합성 받는이");
+  for (const patch of [{}, { claim: claimRead }, { order: orderRead("COMPLETED_EXCHANGE") }]) expect((await after(claimCheckExchange, patch)).at(-1), Object.keys(patch).join()).toEqual(["판매처 상태", "확인 못 함"]);
+  // 판매처에서 읽은 적이 없는 주문이면 모르는 것이 아니라 줄이 없다.
+  expect((await after(claimCheckExchange, { claim: claimRead, order: orderRead("COMPLETED_EXCHANGE", { lastCheckedAt: null }) })).at(-1)).toEqual(["연락처", "확인 못 함"]);
+  // 주문에 묶인 할 일은 클레임을 거치지 않고 그 주문을 읽는다.
   live.requests.length = 0;
-  expect((await after({ ...claimCheckExchange, target: { ...claimCheckExchange.target, kind: "order_item", id: "order-1" }, detail: { ...claimCheckExchange.detail, claimId: "claim-9" } }, { claim: claimRead("COMPLETED_EXCHANGE") })).at(-1)).toEqual(["판매처 상태", "교환 완료 · 오늘 13:50에 확인"]);
-  expect(live.requests.filter(path => path.startsWith("/v1/claims/"))).toContain("/v1/claims/claim-9");
+  expect((await after({ ...claimCheckExchange, target: { ...claimCheckExchange.target, kind: "order_item", id: "order-1" }, detail: { ...claimCheckExchange.detail, claimId: "claim-9" } }, { order: orderRead("COMPLETED_EXCHANGE") })).at(-1)).toEqual(["판매처 상태", "교환 완료 · 오늘 13:50에 확인"]);
+  expect(live.requests.filter(path => /claims|orders/.test(path)).every(path => path === "/v1/orders/order-1")).toBe(true);
+  // 돌려보낼 주문이 받는 사람 정보를 가져오지 않은 주문이면 주소를 판매처에서 보게 한다.
+  const notices = detail(page).locator(".task-notices");
+  await after(sendBackOwn, { order: orderRead("COMPLETED_EXCHANGE") });
+  await expect(notices).toHaveCount(0);
+  await after(sendBackOwn, { order: orderRead("COMPLETED_EXCHANGE", { recipient: { name: null, notCollected: true } }) });
+  await expect(notices).toHaveText("이미 발송된 주문이라 받는 사람 정보를 가져오지 않았어요. 주소는 판매처에서 확인해 주세요");
+  // 재고 품절의 안전재고, 추천, 근거는 재고에서 읽는다.
+  await after(stockSoldOut, { inventory: emptyInventory });
+  expect((await rows(page)).slice(0, 4)).toEqual([["지금 재고", "0개"], ["안전재고", "10개"], ["추천 발주", "30개"], ["추천 근거", "목표 30개 − 지금 재고 0개"]]);
+});
+
+test("재고나 클레임만 읽지 못하면 줄 아래에 다시 확인하기 하나를 두고, 누르면 그 값만 다시 읽는다(R448)", async ({ page }) => {
+  const live = await kindApi(page, { tasks: [lowStock], inventory: null }), again = detail(page).getByRole("button", { name: "다시 확인하기", exact: true });
+  await page.goto(home);
+  await expect(again).toHaveCount(1);
+  expect((await rows(page)).find(([label]) => label === "지금 재고")).toEqual(["지금 재고", "확인 못 함"]);
+  // 마지막 줄 바로 아래 왼쪽이고, 높이는 넓은 화면 36, 휴대폰 44다.
+  const place = () => again.evaluate(button => { const box = button.getBoundingClientRect(), rows = button.closest(".home-product-detail")!.querySelector(".task-rows")!.getBoundingClientRect(); return [box.left - rows.left, box.top - rows.bottom, box.height].map(Math.round); });
+  expect(await place()).toEqual([0, 8, 36]);
+  await page.setViewportSize(phone);
+  expect(await place()).toEqual([0, 8, 44]);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // 누른 동안에는 값이 확인 중이고 버튼은 제자리에서 누를 수 없다.
+  let release = () => {};
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/v1/sales-options/*/inventory", async route => { await gate; return route.fallback(); });
+  live.inventory = inventory; live.requests.length = 0;
+  await again.focus(); await page.keyboard.press("Enter");
+  await expect(again).toHaveAttribute("aria-disabled", "true");
+  await expect(again).toBeFocused();
+  expect((await rows(page)).find(([label]) => label === "지금 재고")).toEqual(["지금 재고", "확인 중"]);
+  expect(await place()).toEqual([0, 8, 36]);
+  await page.keyboard.press("Enter");
+  release();
+  await expect(again).toHaveCount(0);
+  expect((await rows(page)).find(([label]) => label === "지금 재고")).toEqual(["지금 재고", "6개"]);
+  expect(live.requests).toEqual(["/v1/sales-options/option-1/inventory"]);
+  // 버튼이 없어지면 초점은 이 할 일의 내용으로 간다.
+  await expect(detail(page).locator(".task-single")).toBeFocused();
+});
+
+test("상세 맨 위에 다시 확인하기가 있으면 아래에는 두지 않고, 위의 것이 따로 읽는 값도 다시 읽는다(R448)", async ({ page }) => {
+  const live = await kindApi(page, { tasks: [lowStock], inventory: null, coverage: "partial" }), again = detail(page).getByRole("button", { name: "다시 확인하기", exact: true });
+  const stock = async () => (await rows(page)).find(([label]) => label === "지금 재고")?.[1];
+  await page.goto(home);
+  await expect.poll(stock).toBe("확인 못 함");
+  // 할 일을 다 확인하지 못함.
+  await expect(again).toHaveCount(1);
+  await expect(detail(page).locator(".task-recheck").getByRole("button")).toBeVisible();
+  live.inventory = inventory;
+  await again.click();
+  await expect.poll(stock).toBe("6개");
+  // 열어 둔 상세를 새로 읽지 못함.
+  Object.assign(live, { inventory: null, coverage: "complete" });
+  await again.click();
+  await expect(detail(page).locator(".task-recheck")).toHaveCount(0);
+  await expect.poll(stock).toBe("확인 못 함");
+  await expect(again).toHaveCount(1);
+  Object.assign(live, { failed: true, partialList: true });
+  await page.reload();
+  await expect(detail(page).locator(".task-recheck")).toBeVisible();
+  await expect(again).toHaveCount(1);
+  Object.assign(live, { failed: false, inventory });
+  await again.click();
+  await expect.poll(stock).toBe("6개");
 });
 
 test("바뀐 값은 달라진 낱말만 굵고, 문장과 전·지금은 덩어리째 줄을 바꾸며, 어느 폭에서도 가로로 넘치지 않는다", async ({ page }) => {
-  const live = await kindApi(page, { tasks: [connectionRenamed] });
+  const live = await kindApi(page, { tasks: [connectionRenamed], claim: collecting });
   await page.goto(home);
   await expect(detail(page).locator(".task-change b")).toHaveText("반건시");
   // 넓어도 연결 확인의 까닭은 두 줄이다.
   expect(await reason(page).locator(".task-sentence").evaluateAll(items => new Set(items.map(item => Math.round(item.getBoundingClientRect().top))).size)).toBe(2);
   await page.setViewportSize(phone);
-  for (const task of [connectionLong, trackingFormat, trackingDuplicate, supplyRequested, claimCheckExchange]) {
+  for (const task of [connectionLong, trackingFormat, trackingDuplicate, supplyRequested, claimCheckExchange, bothSoldOut,
+    { ...collectionNoticeAgain, detail: { ...collectionNoticeAgain.detail, priorReturn: { claimType: "return", supplier: { supplierId: "supplier-9", name: "띄어쓰기없이아주긴이름의합성공급처농업회사법인강원지점" } } } }]) {
     live.tasks = [task];
     await page.goto(home);
     await expect(reason(page)).toBeVisible();
     for (const width of [390, 360, 320]) {
       await page.setViewportSize({ width, height: 780 });
       expect(await page.evaluate(() => { const area = document.querySelector(".work-area")!; return [document.documentElement.scrollWidth - innerWidth, area.scrollWidth - area.clientWidth]; }), `${task.id} ${width}`).toEqual([0, 0]);
+    }
+    if (task.id === collectionNoticeAgain.id) {
+      // 앱으로 알릴 수 없다는 설명은 까닭의 글자가 시작하는 곳에 맞추고 4px 아래다. 까닭과 줄 사이는 그대로다.
+      const [left, gap] = await reason(page).evaluate(node => { const note = node.nextElementSibling!, range = document.createRange(); range.selectNodeContents(note); return [range.getBoundingClientRect().left - node.querySelector("span:not(.menu-icon)")!.getBoundingClientRect().left, note.getBoundingClientRect().top - node.getBoundingClientRect().bottom].map(Math.round); });
+      expect([left, gap]).toEqual([0, 4]);
     }
     if (task !== trackingDuplicate) continue;
     // 겹친 주문의 안내는 휴대폰에서 값의 오른쪽에, PC에서 왼쪽에 맞춘다.
@@ -78,6 +161,29 @@ test("거래처 상품의 할 일은 상세의 값을 주지 않는 지금 서�
     await expect.poll(async () => (await rows(page)).map(([label]) => label)).toContain("거래처");
     await expect(links).toHaveCount(0);
   }
+});
+
+test("재고 품절은 재고를 읽는 길이 없는 지금 서버에서 까닭과 다음 발주, 바로가기를 그대로 보이고, 잠시 읽지 못한 것이면 다시 확인하게 한다", async ({ page }) => {
+  // 지금 서버는 종류와 원인, 배지까지만 준다.
+  const live = await kindApi(page, { tasks: [stockSoldOut], inventory: null, noInventory: true, partialList: true }), links = detail(page).getByRole("navigation", { name: "이 상품 바로가기" });
+  const again = detail(page).getByRole("button", { name: "다시 확인하기", exact: true });
+  await page.goto(home);
+  await expect(reason(page)).toHaveText(stockSoldOut.reason);
+  await expect.poll(() => rows(page)).toEqual([["처리할 일", "품절 · 1건"], ["다음 발주", "오늘 16:00"]]);
+  await expect(links).toBeVisible();
+  await expect(again).toHaveCount(0);
+  // 다시 읽는 동안에도 모습이 바뀌지 않는다.
+  let release = () => {};
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/v1/sales-options/*/inventory", async route => { await gate; return route.fallback(); });
+  Object.assign(live, { snapshot: "snapshot-again", noInventory: false }); live.requests.length = 0;
+  const asked = page.waitForRequest("**/v1/sales-options/*/inventory");
+  await recheck(page).click(); await asked;
+  await expect(links).toBeVisible();
+  release();
+  await expect(again).toHaveCount(1);
+  await expect(links).toHaveCount(0);
+  await expect(reason(page)).toHaveText("재고가 없어요. 들어온 물건이 있으면 입고를 넣어 주세요");
 });
 
 test("내 상품이 삭제된 연결 확인은 홈에서 열고, 연결 필요는 상품 연결로 간다", async ({ page }) => {
