@@ -108,6 +108,32 @@ test.describe("할 일이 0건인데 최근 값이 아님", () => {
     release(); await expect(list(page).locator(".task-row")).toHaveCount(1); await expect(title(page, "할 일을 확인하고 있어요")).toHaveCount(0); await expect(list(page).locator(".task-results")).toBeFocused();
   });
 
+  test("검색한 채 다시 확인해 새 요약이 먼저 와도, 목록이 오기 전에는 찾는 상품이 없다고 단정하지 않는다", async ({ page }) => {
+    const { scene } = await quietApi(page, { stale: true }), result = list(page).locator(".search-empty-title"), sofar = "확인한 할 일에는 “참외”에 맞는 상품이 없어요"; await page.goto("/");
+    const search = page.getByRole("searchbox", { name: "상품명 검색", exact: true }).filter({ visible: true }); await search.fill("참외"); await search.press("Enter"); await expect(result).toHaveText(sofar);
+    let release!: () => void; Object.assign(scene, { stale: false, items: [soldOutRow], snapshot: "found", hold: new Promise<void>(resolve => { release = resolve; }) });
+    await press(again(list(page))); await expect(band(page)).toHaveText(["1건", "1건", "0장", "0건"]); await expect(result).toHaveText(sofar); await expect(list(page)).not.toContainText("전체 할 일에 없어요");
+    release(); await expect(list(page).locator(".task-row")).toContainText(soldOutRow.displayName); await expect(result).toHaveCount(0);
+    // 새 요약에도 할 일이 하나도 없으면 목록을 기다리지 않고 없다고 한다.
+    Object.assign(scene, { stale: true, items: [], snapshot: "stale-again", hold: undefined }); await page.reload(); await search.fill("참외"); await search.press("Enter"); await expect(result).toHaveText(sofar);
+    Object.assign(scene, { stale: false, snapshot: "none", hold: new Promise<void>(() => {}) }); await press(again(list(page))); await expect(result).toHaveText("“참외”에 맞는 상품이 전체 할 일에 없어요");
+  });
+
+  for (const [filter, name] of [[null, "전체 할 일"], ["urgent", "먼저 확인할 일"], ["remaining_todos", "남은 할 일"]] as const) for (const [check, cells, after] of [["checking", "확인 중", "할 일을 확인하고 있어요"], ["failed", unknown, "할 일을 확인하지 못했어요"]] as const)
+    test(`${name}에서 다시 확인한 새 요약이 "${cells}"이고 목록이 늦으면 가운데를 비우지 않고 확인하고 있다고 한다`, async ({ page }) => {
+      const { scene } = await quietApi(page, { stale: true }); await page.goto(filter ? `/?homeFilter=${filter}` : "/"); await expect(title(page, unchecked)).toBeVisible(); await expect(list(page).locator(".task-results")).toHaveAttribute("aria-busy", "false");
+      let release!: () => void; Object.assign(scene, { stale: false, partial: true, check, snapshot: "next", hold: new Promise<void>(resolve => { release = resolve; }) });
+      await press(again(list(page))); await expect(band(page)).toHaveText([cells, cells, "0장", cells]);
+      await expect(title(page, "할 일을 확인하고 있어요")).toBeVisible(); await expect(list(page).locator(".task-skeleton > div")).toHaveCount(8); await expect(list(page)).not.toContainText(/없어요/); await expect(list(page).locator(".task-results")).toBeFocused();
+      release(); await expect(list(page).locator(".task-results")).toHaveAttribute("aria-busy", "false"); await expect(title(page, filter && check === "failed" ? unchecked : after)).toBeVisible();
+    });
+
+  test("새 요약이 발주까지 확인 중이면 목록이 늦어도 다 확인하지 못했다고 하지 않는다", async ({ page }) => {
+    const { scene } = await quietApi(page, { stale: true }); await page.goto("/"); await expect(title(page, unchecked)).toBeVisible();
+    Object.assign(scene, { stale: false, partial: true, check: "checking", counts: unknownCounts, snapshot: "next", hold: new Promise<void>(() => {}) });
+    await press(again(list(page))); await expect(band(page)).toHaveText(Array<string>(4).fill("확인 중")); await expect(title(page, "할 일을 확인하고 있어요")).toBeVisible(); await expect(title(page, unchecked)).toHaveCount(0);
+  });
+
   test("다른 메뉴에 있을 때도 급한 일이 없는 것처럼 비우지 않는다", async ({ page }) => {
     const { scene } = await quietApi(page, { stale: true }); await page.goto("/settings/connections");
     const home = page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: /^홈/ });

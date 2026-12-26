@@ -59,7 +59,7 @@ export function RelatedTasks() {
   const more = <>{data.hasMore && <Button onClick={read.loadMore} disabled={read.pageStatus.loading}>할 일 더 보기</Button>}
     {read.pageStatus.error && <ReadStatus label="다음 할 일" error={read.pageStatus.error} onRetry={read.pageStatus.error.restartList ? home.retry : read.loadMore} />}</>;
   // 목록이 같은 말을 알렸으면 여기서는 보이기만 한다.
-  const live = listNews === "quiet", notice = incomplete && <p key={String(live)} role={live ? "status" : undefined}>할 일을 다 확인하지 못했어요 <Button aria-label={recheckCopy.name("tasks")} onClick={home.retry}>{recheckCopy.button}</Button></p>;
+  const live = listNews === "quiet", notice = incomplete && <p key={String(live)} role={live ? "status" : undefined}>할 일을 다 확인하지 못했어요 <Button aria-label={recheckCopy.name(unrelated ? "unrelated" : "tasks")} onClick={home.retry}>{recheckCopy.button}</Button></p>;
   // "선택 풀기"는 휴대폰 창의 "닫기"(T277-234)가 들어올 때까지의 임시 자리다.
   if (unrelated) return <UnrelatedTasks tasks={supported} total={incomplete ? null : data.total.value} back={unrelatedClosable && <Button onClick={clearUnrelated}>선택 풀기</Button>}
     notice={notice}>

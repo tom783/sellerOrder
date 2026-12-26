@@ -108,6 +108,6 @@ export function useShownTasks(picked: string) {
   const last = shown.picked === picked ? shown : { picked, check: null, failed: false, round: shown.round };
   const next = check ? { picked, check, failed: false, round: check !== last.check && (last.check || last.failed) ? last.round + 1 : last.round } : failed && !last.failed ? { ...last, failed: true } : last;
   if (next.check !== shown.check || next.failed !== shown.failed || next.picked !== shown.picked) setShown(next);
-  return { check: next.check, failed: next.failed, round: next.round, fresh: check !== null, busy: !check && !failed, retry };
+  return { picked, check: next.check, failed: next.failed, round: next.round, fresh: check !== null, busy: !check && !failed, retry };
 }
 export type ShownTasks = ReturnType<typeof useShownTasks>;

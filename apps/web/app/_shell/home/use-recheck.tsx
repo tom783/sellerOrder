@@ -8,7 +8,7 @@ import { useHomeTaskCheck } from "./task-check.tsx";
 import { checkedLabel } from "./task-format.ts";
 
 /** 할 일 상세의 확인 상태를 알리는 글과 "다시 확인하기". complete가 아니면 못 읽은 할 일이 더 있을 수 있다. */
-export function useRecheck({ check, failed, fresh, busy, retry }: ShownTasks, now: number, complete = check?.complete) {
+export function useRecheck({ picked, check, failed, fresh, busy, retry }: ShownTasks, now: number, complete = check?.complete) {
   // 다시 확인이 끝나 누른 버튼이 없어지면 초점을 상세의 제목에 둔다. 보던 일이 없어져 제목도 없으면 목록에 둔다.
   const panel = useRef<HTMLDivElement>(null), pressed = useRef(false);
   useEffect(() => {
@@ -20,7 +20,7 @@ export function useRecheck({ check, failed, fresh, busy, retry }: ShownTasks, no
     : check && !complete ? "할 일을 다 확인하지 못했어요" : null;
   // 이 버튼은 홈 전체를 다시 읽어 가운데 목록도 함께 실패할 수 있다. 목록이 같은 말을 알렸으면 여기서는 보이기만 한다.
   const { listNews } = useHomeTaskCheck(), live = check !== null || listNews === "quiet";
-  const { ask, voice } = useRecheckVoice({ reading: busy || listNews === "reading", quiet: !check || !message || listNews === "said" });
+  const { ask, voice } = useRecheckVoice({ place: picked, reading: busy || listNews === "reading", quiet: !check || !message || listNews === "said" });
   return { panel, notice: message && <div className="task-recheck"><p key={String(live)} role={live ? "status" : undefined}>{message}</p>
     <Button kind="primary" aria-label={recheckCopy.name("opened")} blocked={busy} onClick={() => { pressed.current = true; ask(); retry(); }}>{recheckCopy.button}</Button>{voice}</div> };
 }

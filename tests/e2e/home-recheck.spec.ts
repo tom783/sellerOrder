@@ -1,13 +1,13 @@
 import { expect, test, type Locator, type Page, type Request, type Route } from "@playwright/test";
-import { dispatchApi, unknownCounts } from "./dispatch-fixture.ts";
-import { quietApi, type QuietScene } from "./empty-states-data.ts";
+import { automatic, dispatchApi, unknownCounts } from "./dispatch-fixture.ts";
+import { quietApi, quietCounts, sentBatches, type QuietScene } from "./empty-states-data.ts";
 import { problem } from "./fixtures.ts";
 import { listen } from "./spoken.ts";
-import { claimCheckExchange, claimRead, orderRead, pausedInventory, stockCheck } from "./task-check-data.ts";
+import { claimCheckExchange, claimRead, minusInventory, orderRead, pausedInventory, stockCheck, stockDiscrepancy } from "./task-check-data.ts";
 import { lowStock } from "./task-detail-data.ts";
-import { bothSoldOut, collecting, collectionNotice, emptyInventory } from "./task-followup-data.ts";
+import { bothSoldOut, collecting, collectionNotice, emptyInventory, stockSoldOut } from "./task-followup-data.ts";
 import { cancelUndelivered, claimMessage, exchangeChecked, kindApi, orderDelay, returnChecked, soldOutTask, type KindScene } from "./task-kind-data.ts";
-import { deadlineRow, listApi, soldOutRow, tasks } from "./task-list-data.ts";
+import { deadlineRow, soldOutRow } from "./task-list-data.ts";
 
 /** "다시 확인하기"의 이름, 기다리는 동안, 또 실패했을 때(T277-275, R470). */
 const detail = (page: Page) => page.locator(".home-product-detail");
@@ -32,6 +32,8 @@ const places: { place: string; task: object; what: string; url: string; label: s
   { place: "교환", task: exchangeChecked, what: "교환 까닭", url: claimUrl, label: "교환 까닭", scene: { claim: { reason: "색이 달라요" } }, value: "색이 달라요" },
   { place: "전하기", task: cancelUndelivered, what: "연락처와 보낼 문구", url: messageUrl, label: "연락처", scene: { message: { ...claimMessage, supplierContact: "010-0000-0000" } }, value: "010-0000-0000" },
   { place: "재고 확인", task: stockCheck, what: "재고", url: stockUrl, label: "끄기 전 재고", scene: { inventory: pausedInventory(38) }, value: "38개" },
+  { place: "재고 불일치", task: stockDiscrepancy, what: "재고", url: stockUrl, label: "지금 재고", scene: { inventory: minusInventory }, value: "-3개" },
+  { place: "재고 품절", task: stockSoldOut, what: "재고", url: stockUrl, label: "지금 재고", scene: { inventory: emptyInventory }, value: "0개" },
   { place: "함께 품절", task: bothSoldOut, what: "재고", url: stockUrl, label: "지금 재고", scene: { inventory: emptyInventory }, value: "0개" },
 ];
 
@@ -71,6 +73,8 @@ test("서버가 기다리라고 한 동안에도 초점과 이름이 그대로�
   await expect(button).toHaveText("다시 확인하기"); expect(asked).toBe(1); await expect(button).toBeFocused(); await expect(button).toHaveAccessibleName("재고 다시 확인하기");
   // 줄어드는 초는 읽지 않고, 언제 다시 누를 수 있는지 한 번만 말한다.
   expect(await spoken.all()).toEqual([`${still}. 3초 뒤에 다시 확인할 수 있어요`]);
+  // 기다림이 끝나면 때가 지난 말을 숨은 글로도 남기지 않는다.
+  await expect(page.getByText(still)).toHaveCount(0);
   await page.unroute(stockUrl, wait); await page.keyboard.press("Enter"); await expect(button).toHaveCount(0); await expect(detail(page).locator(".task-single")).toBeFocused();
 });
 
@@ -78,11 +82,11 @@ test.describe("한 화면에 다시 확인하기가 여럿이면 무엇을 다�
   test("할 일이 0건인 날", async ({ page }) => {
     const { scene } = await quietApi(page, { stale: true, dispatch: "fail", shops: "fail", salesSize: 20, salesPart: "fail" }); await page.goto("/");
     await expect(page.locator(".sales-partial")).toBeVisible(); await expect(page.locator(".status-unread")).toHaveCount(1); await expect(page.locator(".all-clear-recheck")).toBeVisible();
-    expect(await names(page)).toEqual(["할 일 목록", "오늘 보낸 발주", "판매처 상태", "상품별 판매 현황"].map(what => `${what} 다시 확인하기`));
+    expect(await names(page)).toEqual(["할 일 목록", "오늘 보낸 발주와 저절로 나갈 발주", "판매처 상태", "상품별 판매 현황"].map(what => `${what} 다시 확인하기`));
     // 보이는 글은 모두 같다.
     await expect(page.getByRole("button", { name: /다시 확인하기$/ })).toHaveText(Array<string>(4).fill("다시 확인하기"));
     Object.assign(scene, { sales: "fail" } satisfies Partial<QuietScene>); await page.reload(); await expect(page.locator(".status-unread")).toHaveCount(2);
-    expect(await names(page)).toEqual(["할 일 목록", "오늘 보낸 발주", "판매처 상태", "상품별 판매 현황"].map(what => `${what} 다시 확인하기`));
+    expect(await names(page)).toEqual(["할 일 목록", "오늘 보낸 발주와 저절로 나갈 발주", "판매처 상태", "상품별 판매 현황"].map(what => `${what} 다시 확인하기`));
   });
   test("상세를 열어 둔 날", async ({ page }) => {
     const live = await kindApi(page, { tasks: [lowStock], partialList: true, coverage: "partial" }); await page.goto(home);
@@ -94,6 +98,37 @@ test.describe("한 화면에 다시 확인하기가 여럿이면 무엇을 다�
     await dispatchApi(page, { check: "failed", counts: unknownCounts }); await page.goto("/?homeFilter=today_dispatch");
     // 목록과 발주 요약은 같은 것을 다시 읽는다.
     await expect(page.locator(".dispatch-partial")).toHaveCount(2); expect(await names(page)).toEqual(["보낼 발주 다시 확인하기", "보낼 발주 다시 확인하기"]);
+  });
+  test("발주 요약이 앞서 확인한 내용을 보이는 날", async ({ page }) => {
+    const scene = await dispatchApi(page), summary = page.getByRole("region", { name: "발주 요약", exact: true }); await page.goto("/?homeFilter=today_dispatch"); await expect(summary.getByRole("heading", { level: 2 })).toHaveText("보낼 발주 3장");
+    // 상품을 보고 돌아오면 요약을 다시 읽는다.
+    scene.dispatches = "fail"; await dispatches(page).getByRole("link", { name: /통영 건멸치/ }).click(); await right(page).getByRole("link", { name: "발주 요약 보기", exact: true }).click();
+    await expect(summary.getByRole("alert")).toHaveText("14:20에 확인한 내용이에요"); expect(await names(page)).toEqual(["보낼 발주 다시 확인하기"]);
+  });
+  test("상품과 무관한 할 일을 연 날", async ({ page }) => {
+    await kindApi(page, { tasks: [lowStock], partialList: true, unrelated: [orderDelay], unrelatedCoverage: "partial", unrelatedCheck: "failed" }); await page.goto("/"); await list(page).getByRole("button", { name: /^상품과 무관한 할 일/ }).click();
+    await expect(right(page).locator(".unrelated-detail li")).toHaveCount(1); expect(await names(page)).toEqual(["할 일 목록 다시 확인하기", "상품과 무관한 할 일 다시 확인하기"]);
+  });
+  // 이름에는 이번에 읽지 못한 것만 넣는다(R483).
+  for (const [name, scene] of [
+    ["저절로 나갈 발주", { count: { ...quietCounts, sentTodayOrderCount: 0 }, sent: [] }], ["오늘 보낸 발주", { count: { ...quietCounts, automaticBatchCount: 0, automaticOrderCount: 0 }, auto: [] }], ["오늘 보낸 발주와 저절로 나갈 발주", {}],
+    // 보내는 방법을 모르는 발주가 있으면 저절로 나갈 발주를 화면에서 말하지 않으므로 이름에도 넣지 않는다.
+    ["오늘 보낸 발주", { count: { ...quietCounts, unknownRouteBatchCount: 1 } }],
+  ] as [string, Partial<QuietScene>][]) test(`발주 기록에서 ${name}만 읽지 못한 날${scene.count?.unknownRouteBatchCount ? "(보내는 방법을 모르는 발주가 있음)" : ""}`, async ({ page }) => {
+    await quietApi(page, { dispatch: "fail", ...scene }); await page.goto("/");
+    await expect(list(page).locator(".all-clear-recheck")).toHaveText("발주를 다 확인하지 못했어요다시 확인하기"); expect(await names(page)).toEqual([`${name} 다시 확인하기`]);
+  });
+  for (const [left, first, rows] of [["저절로 나갈 발주", sentBatches, 6], ["오늘 보낸 발주", [...sentBatches.slice(0, 2), ...automatic], 2]] as const) test(`발주 기록을 다시 확인해 하나만 읽히면 이름이 남은 ${left}로 바뀌고 초점은 버튼에 남는다`, async ({ page }) => {
+    const spoken = await listen(page), { scene } = await quietApi(page, { dispatch: "fail" }), block = page.locator(".all-clear-recheck"), button = block.getByRole("button"); await page.goto("/");
+    await expect(button).toHaveAccessibleName("오늘 보낸 발주와 저절로 나갈 발주 다시 확인하기"); await page.waitForLoadState("networkidle"); await spoken.forget();
+    let open = await hold(page, "**/v1/home/dispatches?*"); Object.assign(scene, { dispatch: "part", first: [...first], snapshot: "half" }); const asked = page.waitForRequest(/dispatches\?.*half/); await press(button); await asked;
+    // 읽는 동안에도 보던 글과 버튼이 그대로다.
+    await expect(block).toHaveText("발주를 다 확인하지 못했어요다시 확인하기"); await expect(button).toBeFocused(); expect(await spoken.all()).toEqual([]);
+    open(); await expect(button).toHaveAccessibleName(`${left} 다시 확인하기`); await expect(button).toBeFocused(); await expect(list(page).locator(".dispatch-sent")).toHaveCount(rows); await expect.poll(spoken.all).toEqual([still]);
+    // 하나를 읽은 뒤 또 실패해도 읽는 동안 읽은 줄을 지우지 않는다.
+    open = await hold(page, "**/v1/home/dispatches?*"); scene.snapshot = "half-again"; await spoken.forget(); const more = page.waitForRequest(/dispatches\?.*half-again/); await page.keyboard.press("Enter"); await more; await expect(list(page).locator(".dispatch-sent")).toHaveCount(rows); await expect(button).toHaveAccessibleName(`${left} 다시 확인하기`);
+    open(); await expect.poll(spoken.all).toEqual([still]); await expect(button).toBeFocused();
+    Object.assign(scene, { dispatch: "ok", snapshot: "whole" }); await page.keyboard.press("Enter"); await expect(block).toHaveCount(0); await expect(list(page).getByRole("heading", { level: 3 })).toHaveText("오늘 보낸 발주 · 주문 80건"); await expect(list(page).locator(".task-results")).toBeFocused();
   });
 });
 
@@ -126,8 +161,8 @@ test.describe("눌렀는데 또 실패하면 그 자리에서 한 번만 알린�
     expect(await after(page, spoken, again(page, "상품별 판매 현황"))).toEqual([still]); await expect(again(page, "상품별 판매 현황")).toBeFocused();
     await page.route("**/v1/home/product-sales?*", down); await page.reload(); expect(await after(page, spoken, again(page, "상품별 판매 현황"))).toEqual(["판매 현황을 확인하지 못했어요"]);
     // 이 버튼은 홈 전체를 다시 읽는다. 다른 자리는 읽은 날이다.
-    await page.unroute("**/v1/home/product-sales?*", down); const { scene } = await quietApi(page, { dispatch: "fail" }); await page.goto("/"); await expect(again(page, "오늘 보낸 발주")).toBeVisible(); scene.snapshot = "next";
-    expect(await after(page, spoken, again(page, "오늘 보낸 발주"))).toEqual(["발주를 다 확인하지 못했어요"]);
+    await page.unroute("**/v1/home/product-sales?*", down); const { scene } = await quietApi(page, { dispatch: "fail" }); await page.goto("/"); scene.snapshot = "next"; const record = again(page, "오늘 보낸 발주와 저절로 나갈 발주");
+    expect(await after(page, spoken, record)).toEqual([still]); await expect(record).toBeFocused();
   });
 
   for (const slow of ["목록", "상세"] as const) test(`열어 둔 할 일: 목록이 같은 실패를 알리면 상세는 보이기만 한다(${slow}의 답이 늦음)`, async ({ page }) => {
@@ -176,17 +211,48 @@ test.describe("눌렀는데 또 실패하면 그 자리에서 한 번만 알린�
     await list(page).getByRole("button", { name: /^상품과 무관한 할 일 1건/ }).click(); await expect(right(page).getByRole("heading", { level: 2 })).toHaveText("상품과 무관한 할 일 1건");
     expect(await after(page, spoken, again(list(page), "할 일 목록"))).toEqual([still]);
     const live = await kindApi(page, { tasks: [lowStock], partialList: true, unrelated: [orderDelay], unrelatedCoverage: "partial", unrelatedCheck: "failed" }); await page.goto("/"); await list(page).getByRole("button", { name: /^상품과 무관한 할 일/ }).click(); await expect(right(page).locator(".unrelated-detail li")).toHaveCount(1);
-    for (const [index, place] of [right(page), list(page)].entries()) { live.snapshot = `next-${index}`; expect(await after(page, spoken, again(place, "할 일 목록"))).toEqual(["할 일을 다 확인하지 못했어요"]); }
+    for (const [index, place] of [right(page), list(page)].entries()) { live.snapshot = `next-${index}`; expect(await after(page, spoken, again(place, index ? "할 일 목록" : "상품과 무관한 할 일"))).toEqual(["할 일을 다 확인하지 못했어요"]); }
+  });
+
+  test("읽는 동안 다른 상품을 고르면 새 상세의 글만 읽는다", async ({ page }) => {
+    const spoken = await listen(page), live = await kindApi(page, { tasks: [lowStock], coverage: "partial" }), button = again(detail(page), "열어 둔 할 일"); await page.goto(home); await expect(button).toBeVisible(); await page.waitForLoadState("networkidle");
+    const open = await hold(page, tasksUrl); live.snapshot = "next"; const asked = page.waitForRequest(tasksUrl); await press(button); await asked;
+    await list(page).getByRole("link", { name: /성주 참외/ }).click(); await expect(page).toHaveURL(/product-9/); await expect(button).toHaveCount(0); await spoken.forget();
+    open(); await expect(button).toBeVisible(); await page.waitForLoadState("networkidle"); expect(await spoken.failures()).toEqual(["할 일을 다 확인하지 못했어요"]); await expect(page.getByText(still)).toHaveCount(0);
+  });
+  test("또 실패했다고 알린 뒤 다른 상품을 고르면 앞의 말을 숨은 글로도 남기지 않는다", async ({ page }) => {
+    const spoken = await listen(page); await kindApi(page, { tasks: [lowStock], coverage: "partial" }); await page.goto(home); expect(await after(page, spoken, again(detail(page), "열어 둔 할 일"))).toEqual([still]); await expect(page.getByText(still)).toHaveCount(1);
+    await list(page).getByRole("link", { name: /성주 참외/ }).click(); await expect(page).toHaveURL(/product-9/); await expect(again(detail(page), "열어 둔 할 일")).toBeVisible(); await expect(page.getByText(still)).toHaveCount(0);
+  });
+
+  // 빈 알림 자리가 먼저 있고 거기에 글이 들어가야 읽는다. 글을 담은 채 새로 생긴 자리는 읽지 않는 화면 읽기 프로그램이 있다.
+  for (const [name, open, what] of [
+    ["할 일 목록", async (page: Page) => { await quietApi(page, { stale: true }); await page.goto("/"); }, "할 일 목록"],
+    ["열어 둔 할 일", async (page: Page) => { await kindApi(page, { tasks: [lowStock], coverage: "partial" }); await page.goto(home); }, "열어 둔 할 일"],
+    ["따로 읽는 값", async (page: Page) => { await kindApi(page, { tasks: [stockCheck], inventory: null }); await page.goto(home); }, "재고"],
+  ] as const) test(`${name}: 알리는 자리는 누르기 전부터 비어 있고 글은 그 자리에 들어간다`, async ({ page }) => {
+    await open(page); const button = again(page, what), place = button.locator("xpath=following-sibling::*[@role='status']"); await expect(place).toHaveCount(1); await expect(place).toHaveText(""); await page.waitForLoadState("networkidle");
+    const before = await place.elementHandle(); await press(button); await expect(place).toHaveText(still); expect(await place.evaluate((now, before) => now === before, before)).toBe(true);
   });
 });
 
-test("할 일을 다 확인하지 못했다는 제목은 오른쪽 판매처 상태 제목과 같은 높이에 있다", async ({ page }) => {
-  await quietApi(page, { stale: true }); await page.goto("/");
-  const left = list(page).getByRole("heading", { level: 2, name: "할 일을 다 확인하지 못했어요", exact: true }), side = page.getByRole("heading", { level: 2, name: "판매처 상태", exact: true });
-  await expect(left).toBeVisible(); await expect(side).toBeVisible();
-  const middle = async (target: Locator) => { const box = (await target.boundingBox())!; return box.y + box.height / 2; };
-  for (const width of [1440, 1024]) { await page.setViewportSize({ width, height: 900 }); expect(Math.abs(await middle(left) - await middle(side)), `${width}`).toBeLessThanOrEqual(0.5); }
-  // 아래에 줄이 있으면 확정 화면의 자리 그대로다.
-  await page.setViewportSize({ width: 1440, height: 900 }); await listApi(page, { items: [soldOutRow], tasks: [tasks.soldOut(8)], partial: true }); await page.goto("/"); await expect(list(page).locator(".task-row")).toHaveCount(1);
-  const area = (await list(page).locator(".task-results").boundingBox())!; expect((await left.boundingBox())!.y - area.y).toBe(20);
+/** 가운데 제목 넷. phone은 쌓는 폭에서 목록 칸의 위 끝에서 잰 높이로, 이 일로 바뀌지 않는다. */
+const headings: [name: string, title: string, scene: Partial<QuietScene>, phone: number][] = [
+  ["확인하고 있음", "할 일을 확인하고 있어요", { hold: new Promise<void>(() => {}) }, 20], ["하나도 확인하지 못함", "할 일을 확인하지 못했어요", { summary: "fail" }, 20],
+  ["다 확인하지 못했고 줄이 없음", "할 일을 다 확인하지 못했어요", { stale: true }, 20], ["다 확인하지 못했고 줄이 있음", "할 일을 다 확인하지 못했어요", { items: [soldOutRow], unknownRow: true }, 20], ["할 일이 없음", "지금 할 일이 없어요", {}, 24],
+];
+for (const [name, title, scene, phone] of headings) test(`${name}: 가운데 제목은 흰 면의 위 끝에서 28 아래이고 오른쪽 판매처 상태 제목과 같은 높이다`, async ({ page }) => {
+  await quietApi(page, scene); await page.goto("/"); const left = list(page).getByRole("heading", { level: 2, name: title, exact: true }), side = page.getByRole("heading", { level: 2, name: "판매처 상태", exact: true });
+  await expect(left).toBeVisible(); if (!scene.items && !scene.hold) await expect(side).toBeVisible();
+  const top = (target: Locator) => target.evaluate(element => element.getBoundingClientRect().top);
+  for (const width of [1440, 1024, 960]) { await page.setViewportSize({ width, height: 900 }); expect(await top(left) - await top(page.locator(".work-surface")), `${width}`).toBe(28); if (await side.count()) expect(await top(side), `${width}`).toBe(await top(left)); }
+  await page.setViewportSize({ width: 1440, height: 900 }); expect(await top(left)).toBe(212);
+  for (const width of [768, 390]) { await page.setViewportSize({ width, height: 844 }); expect(await top(left) - await top(list(page).locator(".task-results")), `${width}`).toBe(phone); }
+});
+test("제목 위에 상품과 무관한 할 일 줄이 있으면 제목은 지금 자리 그대로다", async ({ page }) => {
+  // 확정 화면이 이 자리를 바꾸지 않아 상태마다 전과 같은 값이다(목록 칸의 위 끝에서).
+  for (const [title, scene, gap] of [["할 일을 확인하고 있어요", { partial: true, check: "checking" }, 42], ["할 일을 다 확인하지 못했어요", { unrelated: [0, 1], unknownRow: true }, 28], ["할 일을 다 확인하지 못했어요", { unrelated: [0, 1], items: [soldOutRow], unknownRow: true }, 20]] as [string, Partial<QuietScene>, number][]) {
+    await quietApi(page, scene); await page.goto("/"); await expect(list(page).getByRole("button", { name: /^상품과 무관한 할 일/ })).toBeVisible(); const left = list(page).getByRole("heading", { level: 2, name: title, exact: true }); await expect(left).toBeVisible();
+    expect((await left.boundingBox())!.y - (await list(page).locator(".task-results").boundingBox())!.y, title).toBe(gap);
+  }
 });
