@@ -101,8 +101,16 @@ describe("경우표", () => {
     const rows = [...part("| 경우 | 알리는 쪽 |", "**송장 확인의 뒤 문장**").matchAll(/^\| (.+?) \| (.+?) \| (.+?) \| (.+?) \| (.+?) \|$/gm)].slice(2);
     const by = { app: "앱", seller: "판매자", self_ship: "이 표를 쓰지 않음", unknown: "모름" };
     expect(rows.map(row => row.slice(2))).toEqual(cases.map(row => [by[row.by], row.sentBy === null ? "null" : `\`${row.sentBy}\``, row.sentOutsideConnection === "absent" ? "필드 없음" : `${row.sentOutsideConnection}`, row.shippedNotice ? "있음" : "없음"]));
-    expect(rows.map(row => row[1])).toEqual(["살아 있는 연결로 올림", "연결하기 전에 파일로 전했고 지금은 연결됨", "미가입 공급처에 파일로 전함", "연결로 올렸는데 그 연결이 끊김", "끊긴 옛 연결로 올렸고 새로 연결됨", "파일로 전한 뒤 같은 차수를 연결로 다시 올림. 사건이 올린 뒤", "파일로 전한 뒤 같은 차수를 연결로 다시 올림. 사건이 올리기 전",
+    expect(rows.map(row => row[1])).toEqual(["살아 있는 연결로 올림", "연결하기 전에 파일로 전했고 지금은 연결됨", "미가입 공급처에 파일로 전함", "연결로 올렸는데 그 연결이 끊김. 사건이 끊긴 뒤", "끊긴 옛 연결로 올렸고 새로 연결됨. 사건이 끊긴 뒤", "파일로 전한 뒤 같은 차수를 연결로 다시 올림. 사건이 올린 뒤", "파일로 전한 뒤 같은 차수를 연결로 다시 올림. 사건이 올리기 전",
       "파일로 전한 뒤 같은 차수를 연결로 다시 올림. 올린 뒤 공급처가 고쳐 넣은 송장이 또 틀림", "전한 길을 모름", "직접 출고", "대체 공급처로 바뀌었고 새 줄을 살아 있는 연결로 올림", "대체 공급처로 바뀌었고 새 줄을 미가입 공급처에 파일로 전함"]);
+  });
+  it("사건의 때를 적은 경우는 그 때가 계산에 쓴 시각과 같고, 끊기기 전의 사건은 이미 발송됨만 답이 다르다", () => {
+    const link = (id: string) => facts[id]!.sheets.at(-1)!, when = (id: string) => facts[id]!.wrongAt?.at(-1) ?? EVENT;
+    const holds: Record<string, (id: string) => boolean> = { after_posted: id => when(id) >= link(id).posted_at, before_posted: id => when(id) < link(id).posted_at, fixed_after_posted: id => facts[id]!.wrongAt!.length > 1 && when(id) >= link(id).posted_at, after_revoked: id => when(id) >= link(id).revoked_at! };
+    expect(Object.fromEntries(cases.flatMap(row => row.event ? [[row.id, row.event]] : []))).toEqual({ disconnected: "after_revoked", reconnected: "after_revoked", file_then_reposted_after: "after_posted", file_then_reposted_before: "before_posted", file_then_reposted_fixed_wrong_again: "fixed_after_posted" });
+    for (const row of cases) if (row.event) expect(holds[row.event]!(row.id), row.id).toBe(true);
+    for (const id of ["disconnected", "reconnected"]) { const row = cases.find(item => item.id === id)!, before = link(id).revoked_at! - 1; expect(tracking(facts[id]!, before)).toEqual({ by: row.by, sentOutsideConnection: row.sentOutsideConnection }); expect([notice(facts[id]!, before), row.shippedNotice]).toEqual(["app", false]); }
+    expect(guide).toContain("사건이 끊기기 전이면 송장 확인의 두 값은 위와 같고(지금 연결이 끊겼으므로), 이미 발송됨은 끝날 때 살아 있는 연결이었으므로 알렸다(§22).");
   });
   it("T277-285의 표와 겹치는 경우는 답이 같다", () => {
     const earlier = path.cases as { posted: string; now: string; by: string; reasonLine?: boolean }[];
@@ -136,9 +144,21 @@ describe("송장 확인", () => {
     for (const row of answers) if (row.line) { expect(sentBy.description, row.by).toContain(`"${row.line}"`); expect(guide, row.by).toMatch(new RegExp(`\\| \`${row.sentBy}\` \\| ${row.line}`)); }
     expect(guide).toContain("| null | 어느 문장도 쓰지 않고 서버가 준 `reason`을 보인다 |");
   });
+  it("sentBy의 connected_supplier와 두 값의 짝을 적은 설명이 경우표와 같다", () => {
+    const { sentBy } = schemas.HomeTaskTrackingIssue.properties, { sentOutsideConnection } = schemas.HomeTaskDetail.properties;
+    // 표에서 앱이 요청한 경우는 모두 지금 살아 있는 연결로 올렸고 올린 뒤의 사건이다. 그 가운데 하나라도 아니면 판매자다.
+    const both = (id: string) => { const { sheets, wrongAt } = facts[id]!, link = sheets.at(-1); return !!link && aliveNow(link) && (wrongAt?.at(-1) ?? EVENT) >= link.posted_at; };
+    for (const row of cases) expect(row.sentBy === "connected_supplier", row.id).toBe(both(row.id));
+    expect(/connected_supplier는 (.+?)이라 앱이 요청한 것이고/.exec(sentBy.description)![1]).toBe("지금 살아 있는 거래 연결로 올린 발주에서 올린 뒤에 틀린 것");
+    expect(sentBy.description).toContain("파일로 전했거나 끊긴 연결로 올린 발주와 연결로 올리기 전에 틀린 것도 들고");
+    const paired = (value: Case["sentOutsideConnection"]) => [...new Set(cases.filter(row => row.sentOutsideConnection === value).map(row => row.sentBy ?? "모름"))].sort();
+    const [, yes, no, unknown, absent] = /trackingIssue\.sentBy와 짝이다\. true면 (.+?), false면 (.+?), null이면 (.+?)이고, (.+?)에는 필드가 없다/.exec(sentOutsideConnection.description)!;
+    expect([yes!.split("나 "), no!.split("나 "), unknown, absent]).toEqual([paired(true), paired(false), "sentBy도 모르는 것", "직접 보낸 주문"]);
+    expect([paired(null), paired("absent")]).toEqual([["모름"], ["seller"]]);
+  });
   it("문장은 기획의 글 그대로다", () => {
     const line = (by: By) => answers.find(row => row.by === by)!.line;
-    expect(trackingCheckCopy).toBe(`연결된 공급처: ${line("app")} · 미가입 공급처이거나 연결로 보낸 발주가 아니면: ${line("seller")} · 직접 보낸 주문: ${line("self_ship")}`);
+    expect(trackingCheckCopy).toBe(`연결된 공급처: ${line("app")} · 미가입 공급처이거나 연결로 보낸 발주가 아니거나 연결로 올리기 전에 틀린 것이면: ${line("seller")} · 직접 보낸 주문: ${line("self_ship")}`);
     expect(outsideConnectionCopy).toEqual({ where: "취소 차단, 다시 보내 달라고 알리기, 회수 안내, 송장 확인의 상세(지금 연결된 공급처일 때만)", line: path.reasonLine.line });
     expect(contract.trackingCheck.reasonLine.shownWhen).toBe(true);
     expect(whole).toContain(`| 취소 차단, 다시 보내 달라고 알리기, 회수 안내, 송장 확인 | 지금 연결된 공급처인데 앱으로 알릴 수 없는 까닭 |`);
@@ -150,7 +170,8 @@ describe("송장 확인", () => {
     const fix = contract.trackingCheck.supplierFix;
     expect(fix.transition).toBe("TRN-ORD-23");
     expect([fixedTracking.from, fixedTracking.to, fixedTracking.effects]).toEqual(["송장오류", "송장수령", "재검증"]);
-    expect(fixedTracking.condition).toContain("공급사: 송장 수정 입력");
+    expect(fixedTracking.event).toContain("송장 수정 입력");
+    expect(wrongTracking.effects).toContain("파일로 전한 발주를 나중에 연결로 다시 올렸으면 올리기 전에 난 것은 요청하지 않음");
     expect([fix.valid, fix.wrongAgain]).toEqual(["다시 검사해 맞으면 송장 확인이 닫힌다", "또 틀리면 새 TRN-ORD-22이고 올린 뒤에 난 일이므로 앱이 요청한다"]);
     expect(fix.who).toContain("연결로 올린 뒤에는 공급처가 받은 발주에서 스스로 송장을 고쳐 넣을 수 있다");
     expect(contract.trackingCheck.beforePosted).toContain("올리기 전에 난 틀린 송장은 앱이 새로 요청하지 않는다(R453)");
@@ -190,8 +211,20 @@ describe("이미 발송됨", () => {
   });
   it("받은 발주 줄과 푸시의 설명이 지금 연결이 아니라 전한 길을 적는다", () => {
     const line = schemas.TradeOrderDetailLine.properties.sellerShippedOnMarketplace.description, push = schemas.TradeMarketplaceShippedPush.description;
-    for (const text of ["끝날 때 살아 있는 거래 연결로 올린 발주의 줄에만 준다", "올리기 전에 끝난 주문에는 true를 주지 않는다"]) expect(line).toContain(text);
+    for (const text of ["끝날 때 살아 있는 거래 연결로 올린 발주의 줄에만 준다", "파일로 전한 발주를 나중에 연결로 다시 올릴 때 이미 끝난 줄은 올리지 않으므로 그 줄도 받은 발주에 없다"]) expect(line).toContain(text);
     for (const text of ["살아 있는 거래 연결로 올린 발주의 공급처에만 보내는 웹 푸시 본문", "파일로 전했거나 끊긴 옛 연결로 올린 발주, 직접 출고에는 보내지 않는다. 지금 연결된 공급처라도 같다"]) expect(push).toContain(text);
+  });
+  it("연결로 다시 올릴 때 이미 끝난 줄은 올리지 않고, 겹치면 주문을 잠근 뒤의 상태로 정한다", () => {
+    const { repost } = contract, storage = contract.storage.needed as { what: string; owner: string }[];
+    expect([repost.transitions, repost.owner]).toEqual([["TRN-PO-08", "TRN-PO-14"], "T277-155"]);
+    expect(repost.endedLine).toContain("연결로 다시 올릴 때 그전에 끝난 줄은 올리지 않는다. 판매처에서 이미 발송되어 끝난 줄(TRN-ORD-53·54·56)도 든다");
+    expect(repost.nothingLeft).toContain("남은 줄이 없으면 발주서도 올리지 않는다");
+    expect(schemas.DispatchNothingResult.properties.reason.enum).toContain("no_orders");
+    expect(repost.race).toContain("받은 발주에 넣는 transaction에서 주문을 잠근 뒤의 상태로 정한다. 끝난 것이 먼저면 그 줄을 올리지 않고, 올린 것이 먼저면 그 뒤에 끝날 때 이미 발송됨을 알린다");
+    // 올린 뒤에 끝난 줄은 알리고, 올리기 전에 끝난 줄은 알리지 않으므로 올리면 표시 없이 보인다.
+    expect([notice(facts.file_then_reposted_after!), notice(facts.file_then_reposted_before!)]).toEqual(["app", "seller"]);
+    expect(storage.find(row => row.what.includes("이미 끝난 줄을 빼고"))!.owner).toBe(repost.owner);
+    for (const text of ["**파일로 전한 발주서를 연결로 다시 올릴 때(TRN-PO-08·14) 그전에 끝난 줄은 올리지 않는다.**", "남은 줄이 없으면 발주서도 올리지 않으며 결과는 지금 있는 `nothing_to_send`의 `no_orders`다", "받은 발주에 넣는 transaction에서 주문을 잠근 뒤의 상태로 정한다. 끝난 것이 먼저면 올리지 않고", "저장과 서버는 T277-155가 맡는다"]) expect(guide).toContain(text);
   });
   it("끊기와 겹치면 먼저 잠근 쪽대로이고, 정한 뒤 끊겨도 판매자에게 돌리지 않는다", () => {
     const cut = (revoked_at: number): Facts => ({ sheets: [{ posted_at: 1, revoked_at }], connected: false });
@@ -207,17 +240,20 @@ describe("이미 발송됨", () => {
 describe("켜는 순서와 저장", () => {
   it("하지 않은 요청을 했다고 말하지 않는 차례다", () => {
     expect(contract.supplierReentry.contract).toBe("T277-314");
-    expect(contract.enableOrder).toEqual(["contract", "storage", "web", "supplier_reentry_screen", "server_read_home", "server_marketplace_close"]);
+    expect(contract.enableOrder).toEqual(["contract", "storage", "web", "server_read_home", "server_marketplace_close", "supplier_reentry_screen", "server_post_to_connection"]);
     const order = part("**송장 확인과 이미 발송됨 알림(T277-289)을 켜는 순서.**", "### 저장에 필요한 변경");
-    const at = ["이 계약을 병합한다", "저장을 준비한다", "웹을 배포한다", `공급처 화면에 재입력 요청을 보인다. 계약은 ${contract.supplierReentry.contract}다`, "홈 서버(T277-228)", "알리는 서버(T277-243)"].map(text => order.indexOf(text));
+    const at = ["이 계약을 병합한다", "저장을 준비한다", "웹을 배포한다", "홈 서버(T277-228)", "알리는 서버(T277-243)", `공급처 화면에 재입력 요청을 보인다. 계약은 ${contract.supplierReentry.contract}다`, `발주를 거래 연결로 올리는 기능(${contract.supplierReentry.before.owner})을 켠다`].map(text => order.indexOf(text));
     expect(at.every((index, step) => index > (step ? at[step - 1]! : -1))).toBe(true);
+    expect(contract.supplierReentry.before).toEqual({ step: "server_post_to_connection", owner: "T277-155" });
+    expect(contract.enableOrder.indexOf("supplier_reentry_screen")).toBeLessThan(contract.enableOrder.indexOf(contract.supplierReentry.before.step));
+    for (const text of [contract.supplierReentry.why, order.replaceAll("`", "")]) expect(text).toContain("그전에는 connected_supplier가 될 발주가 없으므로 이때만 쓰는 값은 만들지 않는다");
     for (const text of [contract.beforeStorage, order.replaceAll("`", "")]) expect(text).toContain("connected_supplier를 내지 않고 이미 발송됨을 공급처에 알리지 않는다");
   });
   it("저장에 필요한 변경과 맡는 작업을 두 문서가 같게 적는다", () => {
     const storage = part("### 저장에 필요한 변경\n\n이 계약은 DB를 고치지 않았다.", "## 24. ");
     for (const { what, owner } of contract.storage.needed as { what: string; owner: string }[]) expect(storage, what).toContain(owner);
     const rows = storage.split("\n").filter(row => row.includes("(T277-289) |")).map(row => row.split(" | ").at(-1));
-    expect(rows).toEqual(["T277-313 |", "T277-313 |", "T277-273 |"]);
+    expect(rows).toEqual(["T277-155 |", "T277-313 |", "T277-313 |", "T277-273 |"]);
     const owner = (text: string) => (contract.storage.needed as { what: string; owner: string }[]).find(row => row.what.includes(text))!.owner;
     expect([owner("sent_outside_connection을 송장 확인에도"), owner("전한 길로 정함"), owner("공급처 알림의 종류")]).toEqual(["T277-313", "T277-313", "T277-273"]);
     for (const text of ["`sent_outside_connection`을 송장 확인에도 받음(T277-289)", "`sentOutsideConnection`과 같은 때의 값으로 줌(T277-289)", "받는 쪽은 살아 있는 연결로 올린 발주의 공급처뿐(T277-289)"]) expect(storage).toContain(text);

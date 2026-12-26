@@ -1718,7 +1718,7 @@ export interface components {
              */
             reason: "format" | "carrier_mismatch" | "duplicate" | null;
             /**
-             * @description 틀린 송장을 다시 넣어 달라고 앱이 공급처에 요청했는지를 가르는 값(TRN-ORD-22, BR-024, T277-289). 지금 연결됐는지가 아니라 그 발주를 전한 길로 정한다(x-app-dispatch-only-contract). connected_supplier는 지금 살아 있는 거래 연결로 올린 발주라 앱이 요청한 것이고, 화면은 "공급처에 다시 넣어 달라고 요청했어요. 직접 고쳐도 돼요"를 보인다. unregistered_supplier는 앱이 요청하지 않은 공급처의 주문이다. 미가입 공급처뿐 아니라 파일로 전했거나 끊긴 연결로 올린 발주도 들고, 지금 연결된 공급처여도 같다. 화면은 "공급처에 확인하고 고쳐 주세요"를 보인다. seller는 직접 보낸 주문이고 화면은 "확인하고 고쳐 주세요"를 보인다. null은 모르는 것이고 화면은 요청했다고 말하지 않는다. 공급처가 가입했는지 알리는 값으로 쓰지 않는다.
+             * @description 틀린 송장을 다시 넣어 달라고 앱이 공급처에 요청했는지를 가르는 값(TRN-ORD-22, BR-024, T277-289). 지금 연결됐는지가 아니라 그 발주를 전한 길로 정한다(x-app-dispatch-only-contract). connected_supplier는 지금 살아 있는 거래 연결로 올린 발주에서 올린 뒤에 틀린 것이라 앱이 요청한 것이고, 화면은 "공급처에 다시 넣어 달라고 요청했어요. 직접 고쳐도 돼요"를 보인다. unregistered_supplier는 앱이 요청하지 않은 공급처의 주문이다. 미가입 공급처뿐 아니라 파일로 전했거나 끊긴 연결로 올린 발주와 연결로 올리기 전에 틀린 것도 들고, 지금 연결된 공급처여도 같다. 화면은 "공급처에 확인하고 고쳐 주세요"를 보인다. seller는 직접 보낸 주문이고 화면은 "확인하고 고쳐 주세요"를 보인다. null은 모르는 것이고 화면은 요청했다고 말하지 않는다. 공급처가 가입했는지 알리는 값으로 쓰지 않는다.
              * @enum {string|null}
              */
             sentBy: "connected_supplier" | "unregistered_supplier" | "seller" | null;

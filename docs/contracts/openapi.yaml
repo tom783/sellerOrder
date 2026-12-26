@@ -7677,7 +7677,7 @@ paths:
     post:
       operationId: answerShipCheck
       summary: 발송 확인에 답하기
-      description: '"발송 확인"에서 이미 보냈어요(already_shipped, TRN-ORD-66·67)나 아직 안 보냈어요(not_shipped, TRN-ORD-68·69)를 누른다(T277-276). 저장하기 직전에 그 상품주문을 판매처에서 다시 읽고, 주문을 잠근 뒤 저장할지 정한다. 그래서 202로 접수하고 결과는 getCommand의 shipCheck로 준다. not_shipped는 송장과 반품·교환이 물을 때와 같을 때만 저장한다. 저장하지 못한 already_shipped로 다시 물을 때 이미 사라져 있던 것은 바뀐 것으로 세지 않으므로, 까닭이 모두 사라진 채 다시 물은 주문도 저장하고 next를 준다(R452). already_shipped는 새 송장이나 새 반품·교환이 없으면 저장한다. 물을 때 보인 송장이나 반품·교환 표시가 사라졌어도 저장한다(R450). 보낸 것은 판매자가 아는 사실이고, 저장하지 않으면 이미 보낸 주문이 다시 발주되기 때문이다. 정기 수집이 먼저 할 일을 닫았어도 주문이 아직 발주하기 전이면 판이 달라도 접수한다. 이미 보낸 발주서나 받은 발주 파일에 들어갔으면 저장하지 않고 SHIP_CHECK_ALREADY_ORDERED(접수 전)나 already_ordered(접수 뒤)와 공급처 이름을 주고, 보내는 중이면 BATCH_SENDING이나 batch_sending이다. already_shipped를 접수한 때부터 그 주문은 발주서에 넣거나 보내지 않고, 저장하지 못했으면 다시 답할 때까지 묻는다. 저장하지 못한 not_shipped는 남기지 않는다. already_shipped면 발주하지 않고 발송처리완료로 끝낸다. 발송 시각은 모름으로 남기고 송금할 금액에 넣지 않으며, 공급처에 알리지 않는다. not_shipped면 할 일을 닫고 상태를 그대로 둔 채 다음 발주나 이어지는 할 일로 간다. 받는 사람 정보를 모르면 읽을 때까지 발주하지 않는다. 송장이 다른 것으로 바뀌었거나 새 반품·교환이 있으면 답을 저장하지 않고 다시 묻는다. 다시 읽지 못했거나 모르는 판매처 상태가 읽혔으면 아무것도 저장하지 않는다(unconfirmed). 순서는 현재 권한, 같은 요청의 재생(멱등), 받아들일 수 없는 사유(409), 판(412)이다. 사유의 우선순위는 이미 답함, 판매처를 읽는 중, 보내는 중, 이미 발주함, 닫힘, 대상 아님이다. 접수하고 60초가 지나도 끝나지 않은 명령은 unconfirmed로 끝내고 그 뒤에는 저장하지 않으며, 새 요청을 막지 않는다. 같은 키의 재전송은 처음 접수한 명령을 재생하고 판매처를 다시 읽지 않는다. 다른 키로 겹친 요청은 하나만 접수한다. syncClaim·syncOrder와 합친 60초 하한은 적용하지 않는다. 남의 주문과 없는 주문은 모두 404다. 저장이 준비되기 전에는 서버를 켜지 않고 이 할 일도 만들지 않는다.'
+      description: '"발송 확인"에서 이미 보냈어요(already_shipped, TRN-ORD-66·67)나 아직 안 보냈어요(not_shipped, TRN-ORD-68·69)를 누른다(T277-276). 저장하기 직전에 그 상품주문을 판매처에서 다시 읽고, 주문을 잠근 뒤 저장할지 정한다. 그래서 202로 접수하고 결과는 getCommand의 shipCheck로 준다. not_shipped는 송장과 반품·교환이 물을 때와 같을 때만 저장한다. 저장하지 못한 already_shipped로 다시 물을 때 이미 사라져 있던 것은 바뀐 것으로 세지 않으므로, 까닭이 모두 사라진 채 다시 물은 주문도 저장하고 next를 준다(R452). already_shipped는 새 송장이나 새 반품·교환이 없으면 저장한다. 물을 때 보인 송장이나 반품·교환 표시가 사라졌어도 저장한다(R450). 보낸 것은 판매자가 아는 사실이고, 저장하지 않으면 이미 보낸 주문이 다시 발주되기 때문이다. 정기 수집이 먼저 할 일을 닫았어도 주문이 아직 발주하기 전이면 판이 달라도 접수한다. 이미 보낸 발주서나 받은 발주 파일에 들어갔으면 저장하지 않고 SHIP_CHECK_ALREADY_ORDERED(접수 전)나 already_ordered(접수 뒤)와 공급처 이름을 주고, 보내는 중이면 BATCH_SENDING이나 batch_sending이다. already_shipped를 접수한 때부터 그 주문은 발주서에 넣거나 보내지 않고, 저장하지 못했으면 다시 답할 때까지 묻는다. 저장하지 못한 not_shipped는 남기지 않는다. already_shipped면 발주하지 않고 발송처리완료로 끝낸다. 발송 시각은 모름으로 남기고 송금할 금액에 넣지 않으며, 공급처에 알리지 않는다. not_shipped면 할 일을 닫고 상태를 그대로 둔 채 다음 발주나 이어지는 할 일로 간다. 받는 사람 정보를 모르면 읽을 때까지 발주하지 않는다. 송장이 다른 것으로 바뀌었거나 새 반품·교환이 있으면 답을 저장하지 않고 다시 묻는다. 다시 읽지 못했거나 모르는 판매처 상태가 읽혔으면 아무것도 저장하지 않는다(unconfirmed). 까닭이 모두 사라진 채 다시 묻던 주문의 not_shipped는 접수한 뒤 이렇게 끝나도 할 일을 닫고 보통대로 발주한다. 409나 412로 거절된 누름은 발주 막기를 풀지 않는다. 순서는 현재 권한, 같은 요청의 재생(멱등), 받아들일 수 없는 사유(409), 판(412)이다. 사유의 우선순위는 이미 답함, 판매처를 읽는 중, 보내는 중, 이미 발주함, 닫힘, 대상 아님이다. 접수하고 60초가 지나도 끝나지 않은 명령은 unconfirmed로 끝내고 그 뒤에는 저장하지 않으며, 새 요청을 막지 않는다. 같은 키의 재전송은 처음 접수한 명령을 재생하고 판매처를 다시 읽지 않는다. 다른 키로 겹친 요청은 하나만 접수한다. syncClaim·syncOrder와 합친 60초 하한은 적용하지 않는다. 남의 주문과 없는 주문은 모두 404다. 저장이 준비되기 전에는 서버를 켜지 않고 이 할 일도 만들지 않는다.'
       tags: [owner]
       security: [{SellerSession: [], SellerCsrf: []}]
       x-fr-ids: [FR-003, FR-006]
@@ -27438,7 +27438,7 @@ components:
         optionName: {type: string}
         quantity: {type: integer, minimum: 1, description: BR-021·R180. 게시 시 고정된 B 판매 옵션 단위 수량이며 A 수량 × 적용 배수로 한 번 산출하고 송장·출고·부분 취소/반품에서 A 주문 수량이나 배수를 다시 적용하지 않는다.}
         canConfirmNotShipped: {type: boolean, description: 공급 B 전용. DB can_confirm_not_shipped의 읽기 시점 값이며 명령에서 다시 검사한다.}
-        sellerShippedOnMarketplace: {type: boolean, description: 'true면 공급처가 송장을 넣기 전에 판매자가 판매처에 송장을 넣어 끝난 줄이다(TRN-ORD-53·54·56, T277-241). 끝날 때 살아 있는 거래 연결로 올린 발주의 줄에만 준다(BR-024, T277-289). 파일로 전했거나 끊긴 옛 연결로 올린 발주는 지금 연결된 공급처라도 받은 발주에 없으므로 보일 줄이 없다. 파일로 전한 발주를 나중에 연결로 다시 올렸어도 올리기 전에 끝난 주문에는 true를 주지 않는다. 화면은 "판매자가 판매처에 송장을 넣었어요. 직접 보낸 주문이 아니면 보내지 마세요"를 보인다. 판매처의 송장번호와 발송 시각, 판매자가 누른 표시는 공급처에 주지 않는다. 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이다. null은 쓰지 않는다.'}
+        sellerShippedOnMarketplace: {type: boolean, description: 'true면 공급처가 송장을 넣기 전에 판매자가 판매처에 송장을 넣어 끝난 줄이다(TRN-ORD-53·54·56, T277-241). 끝날 때 살아 있는 거래 연결로 올린 발주의 줄에만 준다(BR-024, T277-289). 파일로 전했거나 끊긴 옛 연결로 올린 발주는 지금 연결된 공급처라도 받은 발주에 없으므로 보일 줄이 없다. 파일로 전한 발주를 나중에 연결로 다시 올릴 때 이미 끝난 줄은 올리지 않으므로 그 줄도 받은 발주에 없다. 화면은 "판매자가 판매처에 송장을 넣었어요. 직접 보낸 주문이 아니면 보내지 마세요"를 보인다. 판매처의 송장번호와 발송 시각, 판매자가 누른 표시는 공급처에 주지 않는다. 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이다. null은 쓰지 않는다.'}
         recipient:
           $ref: "#/components/schemas/TradeOrderRecipient"
         revision:
@@ -37924,7 +37924,7 @@ components:
       required: [reason, sentBy, duplicates]
       properties:
         reason: {type: [string, 'null'], enum: [format, carrier_mismatch, duplicate, null], description: 'format은 자릿수나 글자가 맞지 않음, carrier_mismatch는 고른 택배사의 번호가 아닌 것으로 보임, duplicate는 같은 송장번호가 다른 주문에도 있음. null은 까닭을 모르는 것이다.'}
-        sentBy: {type: [string, 'null'], enum: [connected_supplier, unregistered_supplier, seller, null], description: '틀린 송장을 다시 넣어 달라고 앱이 공급처에 요청했는지를 가르는 값(TRN-ORD-22, BR-024, T277-289). 지금 연결됐는지가 아니라 그 발주를 전한 길로 정한다(x-app-dispatch-only-contract). connected_supplier는 지금 살아 있는 거래 연결로 올린 발주라 앱이 요청한 것이고, 화면은 "공급처에 다시 넣어 달라고 요청했어요. 직접 고쳐도 돼요"를 보인다. unregistered_supplier는 앱이 요청하지 않은 공급처의 주문이다. 미가입 공급처뿐 아니라 파일로 전했거나 끊긴 연결로 올린 발주도 들고, 지금 연결된 공급처여도 같다. 화면은 "공급처에 확인하고 고쳐 주세요"를 보인다. seller는 직접 보낸 주문이고 화면은 "확인하고 고쳐 주세요"를 보인다. null은 모르는 것이고 화면은 요청했다고 말하지 않는다. 공급처가 가입했는지 알리는 값으로 쓰지 않는다.'}
+        sentBy: {type: [string, 'null'], enum: [connected_supplier, unregistered_supplier, seller, null], description: '틀린 송장을 다시 넣어 달라고 앱이 공급처에 요청했는지를 가르는 값(TRN-ORD-22, BR-024, T277-289). 지금 연결됐는지가 아니라 그 발주를 전한 길로 정한다(x-app-dispatch-only-contract). connected_supplier는 지금 살아 있는 거래 연결로 올린 발주에서 올린 뒤에 틀린 것이라 앱이 요청한 것이고, 화면은 "공급처에 다시 넣어 달라고 요청했어요. 직접 고쳐도 돼요"를 보인다. unregistered_supplier는 앱이 요청하지 않은 공급처의 주문이다. 미가입 공급처뿐 아니라 파일로 전했거나 끊긴 연결로 올린 발주와 연결로 올리기 전에 틀린 것도 들고, 지금 연결된 공급처여도 같다. 화면은 "공급처에 확인하고 고쳐 주세요"를 보인다. seller는 직접 보낸 주문이고 화면은 "확인하고 고쳐 주세요"를 보인다. null은 모르는 것이고 화면은 요청했다고 말하지 않는다. 공급처가 가입했는지 알리는 값으로 쓰지 않는다.'}
         duplicates:
           type: [array, 'null']
           maxItems: 100
@@ -42062,7 +42062,7 @@ x-marketplace-dispatched-contract:
 
 x-ship-check-contract:
   task: T277-276
-  planning: [TRN-ORD-66~70, SCN-ORD-38~41, TRN-RET-26, BR-005, BR-008, BR-009, BR-014, BR-020, 기획 PR 304, 기획 PR 320, 기획 PR 322, 기획 PR 328, 기획 PR 330, 기획 PR 338, R438, R444, R449, R450, R452]
+  planning: [TRN-ORD-66~70, SCN-ORD-38~41, TRN-RET-26, BR-005, BR-008, BR-009, BR-014, BR-020, 기획 PR 304, 기획 PR 320, 기획 PR 322, 기획 PR 328, 기획 PR 330, 기획 PR 338, 기획 PR 340, R438, R444, R449, R450, R452]
   scope: 공개 계약·생성 타입·계약 시험만. 서버·DB·화면 구현을 뜻하지 않는다.
   taskKind: ship_check
   processingAction: ship_check
@@ -42075,7 +42075,7 @@ x-ship-check-contract:
     rule: 위에서부터 처음 맞는 줄을 따른다. when에 적지 않은 값은 보지 않는다. 발송 판정(x-marketplace-dispatched-contract.dispatchedState)과 같은 입력을 쓴다.
     inputs:
       unknownState: rawState가 x-marketplace-dispatched-contract.dispatchedState.states 어디에도 없음
-      unsavedShipped: '"이미 보냈어요"를 접수했지만 저장하지 못했고 그 뒤 다시 답하지 않음(answers.unsavedShipped)'
+      unsavedShipped: '"이미 보냈어요"를 접수했지만 저장하지 못했고 그 뒤에 접수한 not_shipped가 없음(answers.unsavedShipped)'
       replacement: {none: 보통 주문, ours: 활성 이행의 fulfillment_runs.kind=replacement, marketplace: NormalizedOrder.orderType=EXCHANGE_REPLACEMENT}
       cancel: {none: 없거나 철회·거부가 확인됨, open: 열린 취소, done: 판매처에서 취소가 끝남}
       dispatched: rawState가 shipped이거나 dispatchedAt이 있음
@@ -42198,8 +42198,9 @@ x-ship-check-contract:
       why: 판매자가 이미 보냈다고 누른 주문이 저장되지 않은 채 다시 발주되지 않게 한다.
       from: already_shipped를 접수한 때
       blocks: [발주서에 넣기, 보내기 시작과 다시 보내기, condition_gone만으로 할 일 닫기]
-      until: [answered_shipped, 판매자가 not_shipped를 누름, 발송이 확인되어 끝남, 취소로 끝남]
+      until: [answered_shipped, not_shipped를 접수함, 발송이 확인되어 끝남, 취소로 끝남]
       ask: 저장하지 못했으면 할 일을 묻는 상태로 둔다. 먼저 닫혔으면 다시 연다. 받은 발주 파일에 들었으면 따로 묻지 않고 받은 파일의 물음에 센다. 취소가 열린 동안은 클레임 보류이고 철회나 거부가 확인되면 다시 묻는다. 새 송장이나 새 반품·교환이 보이면 그 새 값으로 보통처럼 묻고, 없으면 askedAgain을 따른다.
+      release: {answer: not_shipped, when: accepted, rejected: 409나 412로 거절된 누름은 접수가 아니므로 발주 막기를 풀지 않는다, unconfirmed: 접수한 뒤 unconfirmed로 끝나도 풀린다}
       asked: 마지막으로 물은 때의 송장과 반품·교환. 저장하지 못한 답으로 다시 물어도 바꾸지 않고, 새 값으로 물으면 그 값으로 바꾼다.
       askedAgain:
         rule: 판매처를 읽을 때마다 asked와 지금 값을 견주어 위에서부터 처음 맞는 줄로 reason, tracking, trackingGone을 정한다(R452). 까닭과 송장은 따로 본다. 사라진 반품·교환을 알리는 값은 없다.
@@ -42212,7 +42213,7 @@ x-ship-check-contract:
         - {when: {tracking: gone}, reason: shipped_answer_unsaved, tracking: asked, trackingGone: true}
         - {when: {claim: gone}, reason: shipped_answer_unsaved, tracking: current, trackingGone: false}
         - {when: {tracking: present}, reason: tracking_only, tracking: current, trackingGone: false}
-    unsavedNotShipped: 저장하지 못한 not_shipped는 남기지 않는다(R452). 까닭이 사라지면 할 일을 닫고 보통대로 발주한다. 까닭이 남아 있으면 다시 묻는다. 저장하지 못한 already_shipped로 다시 묻던 할 일에서 눌렀으면 unsavedShipped가 풀렸으므로 이 규칙으로 다시 판정한다.
+    unsavedNotShipped: 저장하지 못한 not_shipped는 남기지 않는다(R452). 까닭이 사라지면 할 일을 닫고 보통대로 발주한다. 까닭이 남아 있으면 다시 묻는다. 저장하지 못한 already_shipped로 다시 묻던 할 일에서 접수했으면 unsavedShipped가 풀렸으므로 저장된 값으로 다시 판정한다. 까닭이 모두 사라졌으면 unconfirmed로 끝나도 닫고 보통대로 발주한다. 모르는 판매처 상태로 저장돼 있으면 판정이 stop이라 할 일을 그대로 두고 발주하지 않는다.
     tracking: {present: 판매처의 송장을 지금 송장으로 기록한다, gone: 사라진 송장은 지금 송장으로 주지 않고 이력에만 남긴다. OrderItem.tracking은 null이다}
     reasons: [SHIP_CHECK_ANSWERED_SHIPPED, SHIP_CHECK_ANSWERED_NOT_SHIPPED, SHIP_CHECK_IN_PROGRESS, BATCH_SENDING, SHIP_CHECK_ALREADY_ORDERED, SHIP_CHECK_CLOSED, STATE_NOT_ELIGIBLE]
     cooldown: 없음. syncClaim·syncOrder·recheck의 60초에 세지도 막히지도 않는다. 읽는 중인 주문은 SHIP_CHECK_IN_PROGRESS로 막는다
@@ -42238,7 +42239,7 @@ x-ship-check-contract:
   - {result: already_ordered, commandState: succeeded, saved: false, taskAfter: closed, operations: [answerShipCheck]}
   - {result: batch_sending, commandState: succeeded, saved: false, taskAfter: closed, operations: [answerShipCheck]}
   - {result: closed, commandState: succeeded, saved: false, taskAfter: closed, operations: [answerShipCheck, refetchOrderRecipient]}
-  - {result: unconfirmed, commandState: failed, saved: false, taskAfter: unchanged, operations: [answerShipCheck, refetchOrderRecipient]}
+  - {result: unconfirmed, commandState: failed, saved: false, taskAfter: unchanged, exception: {answer: not_shipped, when: 까닭이 모두 사라진 채 다시 묻던 할 일, taskAfter: closed}, operations: [answerShipCheck, refetchOrderRecipient]}
   otherFailure: Command가 failed인데 shipCheck가 없거나 접수 전 5xx면 그 밖의 저장 실패다.
   revisionConflict: 412면 화면은 다시 읽는다. 아직 물어야 하면 changed와 같은 말, 닫혔으면 SHIP_CHECK_CLOSED와 같은 말을 쓴다. 다만 already_shipped였고 닫혔는데 주문이 아직 매칭필요나 발주대기면 changed와 같은 말을 쓰고 단추를 남겨 다시 누르게 한다. 자동으로 다시 보내지 않는다.
   orderRevision: 판매처의 송장, 반품·교환, 상태나 이 할 일의 단계가 바뀌면 OrderItem.revision이 올라야 한다. 오르지 않으면 보지 못한 값에 답하게 된다. 저장은 T277-310이다.
@@ -42479,7 +42480,7 @@ x-claim-followup-contract:
 
 x-app-dispatch-only-contract:
   task: T277-289
-  planning: [BR-024, BR-009, BR-010, TRN-ORD-22·23, TRN-ORD-53·54·56, TRN-ORD-18, TRN-PO-08·14, SCN-ORD-30, R421, R425, R453, 기획 PR 320]
+  planning: [BR-024, BR-009, BR-010, TRN-ORD-22·23, TRN-ORD-53·54·56, TRN-ORD-18, TRN-PO-08·14, SCN-ORD-30, R421, R425, R453, 기획 PR 320, 기획 PR 340]
   scope: 공개 계약·생성 타입·계약 시험만. 서버·DB·화면 구현을 뜻하지 않는다.
   criterion:
     path: x-claim-followup-contract.notifyPath
@@ -42517,12 +42518,19 @@ x-app-dispatch-only-contract:
     judgedIn: 주문을 끝내는 transaction에서 그 발주서의 연결을 잠그고 정한다. 끊기가 먼저면 알리지 않고 나중이면 알린다. 시각을 적는 법은 x-claim-followup-contract.serverRules.connectionRace와 같다.
     unknownPath: 연결을 읽지 못하면 그 transaction을 저장하지 않는다. 주문을 끝내지 않았으므로 알림도 없고 다음 확인에서 다시 정한다. 모른 채 끝내고 알림만 빠뜨리지 않는다.
     beforeSend: 알리기로 정했어도 보내기 직전에 활성 연결을 다시 본다(x-t277-105-policy-boundaries.push). 그사이 끊겼으면 보내지 않고 판매자에게도 알리지 않는다.
+  repost:
+    transitions: [TRN-PO-08, TRN-PO-14]
+    endedLine: 파일로 전한 발주서를 연결로 다시 올릴 때 그전에 끝난 줄은 올리지 않는다. 판매처에서 이미 발송되어 끝난 줄(TRN-ORD-53·54·56)도 든다. 공급처가 표시 없는 줄을 보고 또 보내지 않게 한다. 연결 전에 끝난 발주는 보이지 않는다는 규칙(BR-024)을 줄에도 쓴 것이다.
+    nothingLeft: 남은 줄이 없으면 발주서도 올리지 않는다. 새 결과 값은 없다. 다시 보낼 수 있는 상태인데 남은 줄이 없으면 nothing_to_send의 no_orders다.
+    race: 받은 발주에 넣는 transaction에서 주문을 잠근 뒤의 상태로 정한다. 끝난 것이 먼저면 그 줄을 올리지 않고, 올린 것이 먼저면 그 뒤에 끝날 때 이미 발송됨을 알린다(marketplaceShipped).
+    samePosting: 같은 차수의 같은 줄을 다시 보내는 것이다. 차수 ID와 남은 줄의 발주 내용은 바뀌지 않고 새 줄도 아니다.
+    owner: T277-155
   cases:
   - {id: live, posted: live_connection, now: connected, by: app, sentBy: connected_supplier, sentOutsideConnection: false, shippedNotice: true}
   - {id: file_then_connected, posted: file, now: connected, by: seller, sentBy: unregistered_supplier, sentOutsideConnection: true, shippedNotice: false}
   - {id: unregistered, posted: file, now: unregistered, by: seller, sentBy: unregistered_supplier, sentOutsideConnection: false, shippedNotice: false}
-  - {id: disconnected, posted: live_connection, now: disconnected, by: seller, sentBy: unregistered_supplier, sentOutsideConnection: false, shippedNotice: false}
-  - {id: reconnected, posted: revoked_connection, now: reconnected, by: seller, sentBy: unregistered_supplier, sentOutsideConnection: true, shippedNotice: false}
+  - {id: disconnected, posted: live_connection, now: disconnected, event: after_revoked, by: seller, sentBy: unregistered_supplier, sentOutsideConnection: false, shippedNotice: false}
+  - {id: reconnected, posted: revoked_connection, now: reconnected, event: after_revoked, by: seller, sentBy: unregistered_supplier, sentOutsideConnection: true, shippedNotice: false}
   - {id: file_then_reposted_after, posted: file_then_live_connection, now: connected, event: after_posted, by: app, sentBy: connected_supplier, sentOutsideConnection: false, shippedNotice: true}
   - {id: file_then_reposted_before, posted: file_then_live_connection, now: connected, event: before_posted, by: seller, sentBy: unregistered_supplier, sentOutsideConnection: false, shippedNotice: false}
   - {id: file_then_reposted_fixed_wrong_again, posted: file_then_live_connection, now: connected, event: fixed_after_posted, by: app, sentBy: connected_supplier, sentOutsideConnection: false, shippedNotice: true}
@@ -42531,13 +42539,14 @@ x-app-dispatch-only-contract:
   - {id: replacement_live, posted: replacement_live_connection, now: connected, by: app, sentBy: connected_supplier, sentOutsideConnection: false, shippedNotice: true}
   - {id: replacement_file, posted: replacement_file, now: unregistered, by: seller, sentBy: unregistered_supplier, sentOutsideConnection: false, shippedNotice: false}
   compatibility: sentBy의 값은 늘리지 않고 뜻만 전한 길로 바꿨다. 지금 웹은 새 뜻의 값으로 맞는 글을 보이고 까닭 한 줄만 빠진다. 지금 sentBy를 내는 서버는 없다.
-  enableOrder: [contract, storage, web, supplier_reentry_screen, server_read_home, server_marketplace_close]
-  supplierReentry: {contract: T277-314, why: 공급처의 받은 발주에 틀린 송장의 재입력 요청을 보이는 값이 아직 없다. 이것이 없는데 connected_supplier를 내면 하지 않은 요청을 했다고 말한다}
-  beforeStorage: trade_link_batches가 생기기 전(T277-144)에는 연결로 올린 발주가 없다. 서버는 connected_supplier를 내지 않고 이미 발송됨을 공급처에 알리지 않는다.
+  enableOrder: [contract, storage, web, server_read_home, server_marketplace_close, supplier_reentry_screen, server_post_to_connection]
+  supplierReentry: {contract: T277-314, before: {step: server_post_to_connection, owner: T277-155}, why: 공급처의 받은 발주에 틀린 송장의 재입력 요청을 보이는 값이 아직 없다. 이것이 없는데 발주를 연결로 올리면 connected_supplier가 되어 하지 않은 요청을 했다고 말한다. 그래서 발주를 거래 연결로 올리는 기능은 공급처 화면이 재입력 요청을 보인 뒤에 켠다. 그전에는 connected_supplier가 될 발주가 없으므로 이때만 쓰는 값은 만들지 않는다}
+  beforeStorage: trade_link_batches가 생기고(T277-144) 발주를 연결로 올리는 기능(T277-155)을 켜기 전에는 연결로 올린 발주가 없다. 서버는 connected_supplier를 내지 않고 이미 발송됨을 공급처에 알리지 않는다.
   storage:
     needed:
     - {what: 그 발주서를 올린 연결과 올린 시각·끊긴 시각을 읽음, where: trade_link_batches·trade_links, owner: T277-144}
     - {what: 파일로 전한 차수를 연결로 다시 올린 시각을 적음, where: trade_link_batches.posted_at과 DB.md §23.8(아직 정하지 않음), owner: T277-155}
+    - {what: 연결로 다시 올릴 때 이미 끝난 줄을 빼고 남은 줄이 없으면 올리지 않음, where: 'so_trade_post_batch가 보는 남은 발주 줄(DB.md §19.7·§23.1). 지금 정의는 po_lines.ended_at만 보므로, 판매처에서 발송되어 끝난 주문의 줄이 빠지는지 함께 본다', owner: T277-155}
     - {what: 홈 snapshot의 sent_outside_connection을 송장 확인에도 받음, where: 'read_snapshot_tasks의 종류별 CHECK와 DB.md §30.11(지금은 클레임 할 일 셋만 받음)', owner: T277-313}
     - {what: sentBy를 거래 연결이 있는지가 아니라 전한 길로 정함, where: 'DB.md §30.1·§30.7(지금 글은 공급처의 지금 연결로 정함). sentBy를 읽을 때 정하고 sentOutsideConnection만 고정하면 둘의 짝이 어긋날 수 있으므로 같은 때의 값으로 준다', owner: T277-313}
     - {what: 공급처 알림의 종류와 대상, where: notifications, owner: T277-273}

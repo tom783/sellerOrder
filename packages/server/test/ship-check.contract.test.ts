@@ -399,7 +399,7 @@ describe("③ 두 답", () => {
       looked++;
     }
     expect(looked).toBe(2 * 3 * 2 * 2 * 2 * 2 * 3 * 3 * 4);
-    expect(contract.answers.unsavedShipped).toMatchObject({ from: "already_shipped를 접수한 때", blocks: ["발주서에 넣기", "보내기 시작과 다시 보내기", "condition_gone만으로 할 일 닫기"], until: ["answered_shipped", "판매자가 not_shipped를 누름", "발송이 확인되어 끝남", "취소로 끝남"] });
+    expect(contract.answers.unsavedShipped).toMatchObject({ from: "already_shipped를 접수한 때", blocks: ["발주서에 넣기", "보내기 시작과 다시 보내기", "condition_gone만으로 할 일 닫기"], until: ["answered_shipped", "not_shipped를 접수함", "발송이 확인되어 끝남", "취소로 끝남"] });
     for (const text of ["`already_shipped`를 접수한 때부터 그 주문은 발주서에 넣지 않고", "정기 수집이 까닭이 사라진 것을 보아도 할 일을 닫지 않는다", "저장하지 못했으면"]) expect(section).toContain(text);
   });
   const nothing: Answered = { trackings: [], claims: [] }, one = mark("1"), c1 = claim("c1"), remade = { replacement: "marketplace" } as const;
@@ -476,10 +476,36 @@ describe("③ 두 답", () => {
     expect(judge({}).result).toBe("continue");
     expect(show({ tracking: one })).toEqual({ reason: "tracking_only", tracking: one, trackingGone: false });
     expect(contract.homeTask.closes).toContain("condition_gone");
-    expect([unsaved.from, unsaved.until.includes("판매자가 not_shipped를 누름")]).toEqual(["already_shipped를 접수한 때", true]);
-    for (const text of ["저장하지 못한 not_shipped는 남기지 않는다", "까닭이 사라지면 할 일을 닫고 보통대로 발주한다", "까닭이 남아 있으면 다시 묻는다", "unsavedShipped가 풀렸으므로 이 규칙으로 다시 판정한다"]) expect(contract.answers.unsavedNotShipped).toContain(text);
+    expect([unsaved.from, unsaved.until.includes("not_shipped를 접수함")]).toEqual(["already_shipped를 접수한 때", true]);
+    for (const text of ["저장하지 못한 not_shipped는 남기지 않는다", "까닭이 사라지면 할 일을 닫고 보통대로 발주한다", "까닭이 남아 있으면 다시 묻는다", "unsavedShipped가 풀렸으므로 저장된 값으로 다시 판정한다"]) expect(contract.answers.unsavedNotShipped).toContain(text);
     expect(operation("answerShipCheck").description).toContain("저장하지 못한 not_shipped는 남기지 않는다");
     expect(section).toContain("저장하지 못한 \"아직 안 보냈어요\"는 남기지 않는다(R452). 까닭이 사라지면 할 일을 닫고 보통대로 발주하고, 남아 있으면 다시 묻는다.");
+  });
+  it("접수한 \"아직 안 보냈어요\"는 unconfirmed로 끝나도 발주 막기를 풀고, 거절된 누름은 풀지 않는다", () => {
+    const { release } = unsaved, unconfirmed = results.get("unconfirmed")! as unknown as { taskAfter: string; exception: { answer: Given; when: string; taskAfter: string } };
+    /** 저장하지 못한 "이미 보냈어요"로 다시 묻던 할 일에서 누르고, 판매처를 읽지 못해 끝난 뒤의 판정. */
+    const after = (asked: Seen, now: Seen, pressed: Omit<Pressed, "given">, given: Given = "not_shipped") => {
+      const why = receive({ ...now, ...pressed, given }), accepted = why === null;
+      if (accepted) expect(decide(asked, null, given, now)).toBe("unconfirmed");
+      const released = given === release.answer && (release.when === "accepted" ? accepted : true);
+      return [why, judge({ ...now, asked, unsavedShipped: !released }).result];
+    };
+    let closed = 0;
+    for (const [label, asked, now] of againCases) {
+      const left = judge(now).result;
+      expect(after(asked, now, {}), label).toEqual([null, left]);
+      expect(after(asked, now, {}, "already_shipped"), label).toEqual([null, "ask"]);
+      for (const [pressed, why] of [[{ staleRevision: true }, "VERSION_CONFLICT"], [{ inProgress: true }, "SHIP_CHECK_IN_PROGRESS"], [{ task: "closed" }, "SHIP_CHECK_CLOSED"]] as const) expect(after(asked, now, pressed), `${label} ${why}`).toEqual([why, "ask"]);
+      if (left === "continue") closed++; else expect(left, label).toBe("ask");
+    }
+    expect(closed).toBe(3);
+    // 까닭이 모두 사라진 주문만 "그대로"의 예외다. 모르는 판매처 상태면 풀려도 발주하지 않는다.
+    expect([unconfirmed.taskAfter, unconfirmed.exception]).toEqual(["unchanged", { answer: "not_shipped", when: "까닭이 모두 사라진 채 다시 묻던 할 일", taskAfter: "closed" }]);
+    expect(judge({ unknownState: true }).result).toBe("stop");
+    expect(contract.answers.unsavedNotShipped).toContain("까닭이 모두 사라졌으면 unconfirmed로 끝나도 닫고 보통대로 발주한다. 모르는 판매처 상태로 저장돼 있으면 판정이 stop이라 할 일을 그대로 두고 발주하지 않는다");
+    expect([release.rejected, release.unconfirmed]).toEqual(["409나 412로 거절된 누름은 접수가 아니므로 발주 막기를 풀지 않는다", "접수한 뒤 unconfirmed로 끝나도 풀린다"]);
+    for (const text of ["접수한 뒤 이렇게 끝나도 할 일을 닫고 보통대로 발주한다", "409나 412로 거절된 누름은 발주 막기를 풀지 않는다"]) expect(operation("answerShipCheck").description).toContain(text);
+    for (const text of ["\"아직 안 보냈어요\"를 접수하면 이 규칙을 푼다. 409나 412로 거절된 누름은 풀지 않는다", "까닭이 모두 사라졌으면 `unconfirmed`로 끝나도 닫고 보통대로 발주한다", "**예외:** 까닭이 모두 사라진 채 다시 묻던 할 일에 \"아직 안 보냈어요\"를 접수했으면 닫고 보통대로 발주한다 |"]) expect(section).toContain(text);
   });
   it("API.md의 다시 묻는 표가 등록부와 같고 화면의 글을 적는다", () => {
     const start = section.indexOf("| 물을 때 보인 반품·교환 |"), rows = [...section.slice(start, section.indexOf("- `shipped_answer_unsaved`의 글은")).matchAll(/^\| (.+?) \| (.+?) \| `(\w+)` \| (.+?) \| (true|false) \|$/gm)];
