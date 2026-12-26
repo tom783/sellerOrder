@@ -139,7 +139,7 @@ test.describe("눌렀는데 또 실패하면 그 자리에서 한 번만 알린�
     const settled = () => expect.poll(() => waiting.size === 0 && Date.now() - last > 250, { intervals: [50] }).toBe(true);
     const sent = (request: Request) => { if (request.url().includes("/v1/")) { waiting.add(request); last = Date.now(); } }, done = (request: Request) => { waiting.delete(request); last = Date.now(); };
     page.on("request", sent); page.on("requestfinished", done); page.on("requestfailed", done);
-    await expect(button).toBeVisible(); await settled(); await spoken.forget();
+    await expect(button).toBeVisible(); await expect(page.locator("[aria-busy=true]")).toHaveCount(0); await settled(); await spoken.forget();
     const answered = page.waitForResponse(/\/v1\//); await press(button); await answered; await settled(); await expect(page.locator("[aria-busy=true]")).toHaveCount(0);
     page.off("request", sent); page.off("requestfinished", done); page.off("requestfailed", done);
     return spoken.failures();
@@ -171,7 +171,9 @@ test.describe("눌렀는데 또 실패하면 그 자리에서 한 번만 알린�
     // 늦은 쪽은 먼저 온 쪽의 답이 화면에 나온 뒤에 온다.
     await page.route(slow === "목록" ? rowsUrl : tasksUrl, async route => { await new Promise(resolve => setTimeout(resolve, 400)); await route.fallback(); });
     // 목록은 읽었고 상세만 읽지 못함.
-    Object.assign(live, { failed: true, snapshot: "first" }); await again(list(page), "할 일 목록").click(); await expect(button).toBeVisible(); Object.assign(live, { partialList: false, snapshot: "second" });
+    Object.assign(live, { failed: true, snapshot: "first" }); const listed = page.waitForResponse(rowsUrl); await again(list(page), "할 일 목록").click(); await expect(button).toBeVisible();
+    // 목록의 늦은 답까지 화면에 나온 뒤에 장면을 바꾼다. 먼저 바꾸면 그 답의 기준이 어긋나 목록도 읽지 못한 것이 된다.
+    await listed; await expect(list(page).locator(".task-results")).toHaveAttribute("aria-busy", "false"); Object.assign(live, { partialList: false, snapshot: "second" });
     expect(await after(page, spoken, button)).toEqual([still]); await expect(button).toBeFocused();
     // 목록도 읽지 못함.
     await page.route(rowsUrl, async route => { if (slow === "목록") await new Promise(resolve => setTimeout(resolve, 400)); await down(route); }); live.snapshot = "third";
