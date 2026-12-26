@@ -430,7 +430,7 @@ describe("공급처에 전할 글을 주는 때", () => {
       expect(judge(state).status).toBe(409); expect(judge(state, undefined, kinds[1]).status).toBe(409);
     }
     for (const state of ["감지됨", "출고확인중", "판매처처리가능", "출고됨", "취소완료", "출고후취소확인", "거부완료", "처리완료"]) expect(judge(state).status, state).toBe(409);
-    for (const row of message.answers.filter(item => item.status === 200)) expect(content[row.fields!], row.fields).toEqual(expect.arrayContaining(["store_name", "order_number", "product", "quantity"]));
+    for (const row of message.answers.filter(item => item.status === 200)) expect(content[row.fields!], row.fields).toEqual(expect.arrayContaining(["store_name", "order_number", "product", "sale_option", "supplier_item_name", "quantity"]));
     expect(content.resumeFields).toEqual(content.cancellationFields);
     expect(content.excluded).toEqual(["recipient_name", "recipient_contact", "recipient_address", "customer_free_text_reason"]);
     const table = guide.slice(guide.indexOf("### 공급처에 전할 글을 주는 때"), guide.indexOf("### 회수한 물건을 고객에게"));
