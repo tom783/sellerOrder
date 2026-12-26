@@ -207,6 +207,10 @@
     {
       "file": "20261228060000_home_snapshot_next_dispatch.sql",
       "sha256": "21ae9117f7898c2fa876667c8fdc51b79236a8ea59c1e3529206ae4ce2e4948d"
+    },
+    {
+      "file": "20261228070000_exclude_unknown_order_quantities.sql",
+      "sha256": "dbec677918fb8dbdf959043dd2cccd7f2fd04fd5453af6e048ab57c1f9aefb7c"
     }
   ],
   "schema": [
@@ -2538,6 +2542,15 @@
       "prosecdef": false,
       "owner": "sellerorder_owner",
       "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_exclude_unknown_order_quantities",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_app=X/sellerorder_owner",
         "sellerorder_owner=X/sellerorder_owner"
       ]
     },
