@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { components } from "../../apps/web/app/_shell/trade-api.generated.ts";
 import { schemaErrors } from "../../packages/server/test/fixtures/openapi-schema.ts";
 import { problem } from "./fixtures.ts";
-import { detailProduct, now, others } from "./task-detail-data.ts";
+import { detailProduct, now } from "./task-detail-data.ts";
 import { collectionNotice, resumeNotice, sendBackOwn } from "./task-followup-data.ts";
 import { cancelUndelivered, cancelUndeliveredLate, cancelUnanswered, kindApi } from "./task-kind-data.ts";
 
@@ -12,10 +12,14 @@ const csrf = "synthetic-owner-csrf-for-home";
 const delivered = "전달했다고 표시했어요";
 const sentBack = "돌려보냈다고 표시했어요";
 const failed = "저장하지 못했어요. 다시 눌러 주세요";
+const nextProduct = "성주 참외 가정용 2kg";
 const qty = "수량 확인 못 함(판매처 주문 2개)";
 const qtyNote = "보낸 수량을 확인하지 못해 문구에서 뺐어요. 필요하면 적어서 보내 주세요";
-const manual = { message: "합성 상점입니다. 주문 TEST-27 제주 감귤 건에 요청이 왔습니다.\n공급처에서 확인해 주세요.", supplierContact: null,
-  supplierContactUnavailableReason: "supplier_contact_storage_pending" } satisfies S["ClaimManualMessage"];
+const manualFor = (task: typeof cancelUndelivered) => ({
+  message: `합성 상점입니다. 주문 ${task.detail!.orderNumber} ${task.products[0]!.productName} 건에 요청이 왔습니다.\n공급처에서 확인해 주세요.`,
+  supplierContact: null, supplierContactUnavailableReason: "supplier_contact_storage_pending",
+}) satisfies S["ClaimManualMessage"];
+const manual = manualFor(cancelUndelivered);
 const claim = (patch: Partial<S["Claim"]> = {}): S["Claim"] => ({
   id: "claim-1", revision: 19, orderItemId: "order-1", productName: "제주 감귤", optionName: "3kg",
   kind: "CANCEL", rawState: "TEST", cancelState: "판매자전달대기", returnState: null, reason: "합성 사유",
@@ -33,8 +37,9 @@ async function scene(page: Page, task = cancelUndelivered, incoming = claim()) {
   expect(schemaErrors("Session", session)).toEqual([]);
   expect(schemaErrors("Claim", incoming)).toEqual([]);
   expect(schemaErrors("ClaimManualMessage", manual)).toEqual([]);
-  const live = await kindApi(page, { tasks: [task, others], product: detailProduct({ name: task.products[0]!.productName }), claim: incoming, message: manual, order: null });
+  const live = await kindApi(page, { tasks: [task], product: detailProduct({ name: task.products[0]!.productName }), claim: incoming, message: manualFor(task), order: null });
   await page.route("**/v1/session", route => route.fulfill({ json: session }));
+  await page.route("**/v1/products/product-9*", route => route.fulfill({ json: detailProduct({ id: "product-9", name: nextProduct, thumbnailUrl: null }) }));
   return live;
 }
 
@@ -251,12 +256,17 @@ for (const outcome of [
     return route.fulfill({ status: 409, json: body });
   });
   await page.goto(home);
-  await save(page).click();
+  await save(page).focus();
+  await page.keyboard.press("Enter");
   const list = page.getByRole("region", { name: "할 일 표시줄", exact: true });
   await expect(list.getByText(outcome.text, { exact: true })).toBeVisible();
   await expect(list.getByText("보던 할 일은 처리됐거나 없어졌어요", { exact: true })).toHaveCount(0);
   await expect(list.getByRole("link", { name: /성주 참외/ })).toBeFocused();
-  if (process.env.T277320_CAPTURE && outcome.label === "자동 종료") await page.screenshot({ path: info.outputPath("자동-종료-목록.png") });
+  if (process.env.T277320_CAPTURE && outcome.label === "자동 종료") {
+    await expect(list.getByRole("link", { name: /성주 참외/ })).toHaveAttribute("aria-current", "true");
+    await expect(details(page).getByRole("heading", { level: 1, name: nextProduct })).toBeVisible();
+    await page.screenshot({ path: info.outputPath("자동-종료-목록.png") });
+  }
 });
 
 for (const outcome of [
@@ -309,10 +319,11 @@ test("다른 줄로 옮긴 뒤에 도착한 앞 요청은 그 줄에 결과를 �
   await page.getByRole("link", { name: /성주 참외/ }).click();
   await expect(page).toHaveURL(/product=product-9/);
   const done = page.waitForResponse(response => response.url().endsWith("/manual-delivered"));
-  live.tasks = [others];
+  live.tasks = [];
+  live.snapshot += "-saved";
   answer.release();
   await done;
-  await expect(page.getByRole("heading", { level: 1, name: "부여 방울토마토" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: nextProduct })).toBeVisible();
   await expect(page.getByText(delivered, { exact: true })).toHaveCount(0);
 });
 
