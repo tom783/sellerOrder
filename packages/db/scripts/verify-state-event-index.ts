@@ -36,7 +36,10 @@ async function pins(c: pg.Client = db): Promise<string[]> {
   // 행마다, 고친 뒤에, commit까지 미루고, WHEN도 열 목록도 없이, 켜져 있는 모양까지 본다.
   const actual = (await c.query("SELECT t.tgname||' '||pg_get_triggerdef(t.oid)||' '||t.tgenabled::text d FROM pg_trigger t WHERE t.tgfoid=$1::regproc AND NOT t.tgisinternal ORDER BY 1", [NAME])).rows.map(r => r.d as string);
   see("trigger", () => assert.deepEqual(actual, triggers.map(t => `${t.name} CREATE CONSTRAINT TRIGGER ${t.name} AFTER UPDATE ON public.${t.table} DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION ${NAME}('${t.column}', '${t.domain}', '${t.key}') O`).sort()));
-  const uuids = (await c.query("SELECT attname n FROM pg_attribute WHERE attrelid='state_events'::regclass AND attnum>0 AND NOT attisdropped AND atttypid='uuid'::regtype AND attname<>ALL(ARRAY['id','seller_id','actor_id','correlation_id']) ORDER BY attnum")).rows.map(r => r.n);
+  const uuids = (await c.query(`SELECT attname n FROM pg_attribute
+    WHERE attrelid='state_events'::regclass AND attnum>0 AND NOT attisdropped AND atttypid='uuid'::regtype
+      AND attname<>ALL(ARRAY['id','seller_id','actor_id','correlation_id','stop_delivery_event_id'])
+    ORDER BY attnum`)).rows.map(r => r.n);
   see("표의 열", () => assert.deepEqual(uuids, COLUMNS)); return bad;
 }
 
