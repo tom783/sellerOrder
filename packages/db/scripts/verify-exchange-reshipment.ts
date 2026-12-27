@@ -187,6 +187,12 @@ try {
 
   const prepare = async (kind: Order["kind"], sent: boolean, recovered: boolean) => {
     const original = await b.make(a, kind, "발송처리완료");
+    if (!recovered) {
+      await b.save(a, async c => {
+        const previous = await create(c, original, "exchange", id());
+        for (const step of ["RET-01", "RET-02", "RET-24"]) await b.move(c, a, previous, step, day(4));
+      });
+    }
     return b.save(a, c => b.reship(c, a, original, original.supplier, day(6), sent, recovered));
   };
   type Exchange = Awaited<ReturnType<typeof prepare>>;
@@ -233,6 +239,16 @@ try {
     assert.equal(await b.attempt(a, complete(o, key, wrong, "RET-28", "ORD-07"), () => without(db,
       "so_replacement_cancel_end_guard", "IF had_arrival=(e.transition_id=ANY(return_to_sender)) THEN", "IF false THEN")), undefined);
     const finish = complete(o, key, can, "RET-28", "ORD-07");
+    if (recovered) {
+      const missingExchange: Run = async c => {
+        const at = await confirm(c, key);
+        await b.move(c, a, key, can, at);
+        await b.move(c, a, o.run, "ORD-07", at);
+      };
+      assertRejected(await b.attempt(a, missingExchange), "replacement_cancel_triplet");
+      assert.equal(await b.attempt(a, missingExchange, () => without(db, "so_replacement_cancel_end_guard",
+        "OR k.id IS NULL OR r.stopped_at", "OR r.stopped_at")), undefined);
+    }
     for (const [, missing] of [["취소만", "RET-28"], ["교환과 취소만", "ORD-07"]] as const) {
       const partial: Run = async c => {
         const at = await confirm(c, key);
@@ -369,6 +385,36 @@ try {
   await b.save(a, c => b.move(c, a, afterTracking, "CAN-42", day(9)));
   assert.equal((await fact(shipped, afterTracking)).cancel_replacement_run_id, null);
   process.stdout.write("통과 XR06 연결·미가입·자체 출고의 중지 확인, 취소 철회·거부 뒤 재개, 송장 수령 뒤 CAN-42\n");
+
+  const unmatched = await prepare("manual", false, true);
+  await b.save(a, async c => {
+    await b.free(c, unmatched);
+    await b.move(c, a, unmatched.run, "ORD-35", day(8), { supplier_id: null }, { actor_type: "owner", actor_id: a.user });
+  });
+  const unmatchedCancel = await detect(unmatched);
+  await b.save(a, complete(unmatched, unmatchedCancel, "CAN-01", "RET-28", "ORD-34"));
+  doc(await fact(unmatched, unmatchedCancel), true);
+
+  const aged = await prepare("manual", false, false), agedCancel = await detect(aged);
+  await b.save(a, async c => {
+    await b.move(c, a, aged.run, "ORD-05", day(8));
+    await confirm(c, agedCancel);
+    await b.move(c, a, agedCancel, "CAN-48", day(10));
+    await b.move(c, a, aged.swap, "RET-28", day(10));
+    await b.move(c, a, aged.run, "ORD-07", day(10));
+  });
+  const holding = await fact(aged, agedCancel);
+  doc(holding, false);
+  assert(holding.record_purge_due_at < new Date());
+  await b.mask(a, aged.item);
+  assert.equal((await b.facts(aged)).named, false);
+  assert.equal((await b.purge(a, aged.item))?.code, "55000");
+  await b.save(a, c => b.move(c, a, agedCancel, "CAN-22", day(11)));
+  const afterReturn = await fact(aged, agedCancel);
+  assert.deepEqual(afterReturn.retention_base_at, holding.retention_base_at);
+  assert.deepEqual(afterReturn.record_purge_due_at, holding.record_purge_due_at);
+  assert.equal(await b.purge(a, aged.item), undefined);
+  process.stdout.write("통과 XR07 매칭 전 재발송 종결과 30일 가림, 열린 반송 처리의 5년 파기 보류, 반송 뒤 같은 기한으로 파기\n");
 } finally {
   await e.close();
   const control = await import("pg").then(({ default: pg }) => new pg.Client({ connectionString: process.env.DB_VERIFY_DATABASE_URL }));

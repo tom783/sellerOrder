@@ -124,7 +124,7 @@ try {
     "같은 번호의 새 반품·교환은 바로 앞 회차가 철회나 거부로 끝났을 때만 가능");
   await no("0회차", nth(x, 0), notYet);
   await no("앞 회차 없는 0회차: CHECK", nth(x, 0), notYet, [[round, "before_state IS NULL OR before_state NOT IN ('고객철회됨','취소거부됨')", "false"]], check);
-  await yes("반품의 1회차", nth(x, 1, back)); await no("다른 상품주문의 앞 회차", c => b.claim(c, a, y.o, day(9), { external_claim_key: x.key, claim_round: 2 }), notYet, [[round, "AND c.order_item_id=NEW.order_item_id ", ""]]);
+  await yes("반품의 1회차", nth(x, 1, back)); await no("다른 상품주문의 앞 회차", c => b.claim(c, a, y.o, day(9), { external_claim_key: x.key, claim_round: 2 }), notYet, [[round, "AND c.order_item_id=NEW.order_item_id", ""]]);
   for (const [column, value] of [["external_claim_key", "다른 번호"], ["claim_round", 2], ["kind", "return"]] as const) await no(`${column}를 나중에 바꿈`, c => c.query(`UPDATE claims SET ${column}=$2 WHERE id=$1`, [y.k, value]), fixed);
   assert.equal(said(await b.attempt(a, c => c.query("UPDATE claims SET external_claim_key='다른 번호' WHERE id=$1", [y.k]), () => db.query("DROP TRIGGER ab_claim_identity ON claims"))), "저장됨"); killed(1);
   await no("상품주문을 나중에 바꿈", c => c.query("UPDATE claims SET order_item_id=$2 WHERE id=$1", [y.k, x.o.item]), "보관 대상 부모 변경 금지"); await yes("그 밖의 열", c => c.query("UPDATE claims SET external_status_raw='다시 읽음' WHERE id=$1", [y.k]));

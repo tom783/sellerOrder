@@ -8,6 +8,8 @@ import pg from "pg";
 import { bench, day } from "./cancel-close-fixture.ts";
 import { id, insert } from "./g11-fixture.ts";
 import { environment, outcome } from "./g11-test-env.ts";
+import { download, move, now, type Batch } from "./manual-handoff-fixture.ts";
+import { sender } from "./send-result-fixture.ts";
 import { fixture } from "./supplier-template-test.ts";
 
 const migration = "20261228080000_exchange_reshipment.sql";
@@ -51,7 +53,8 @@ try {
     JOIN order_recipients r ON r.seller_id=i.seller_id AND r.order_item_id=i.id WHERE c.id=$1`, [first])).rows;
 
   const originalFacts = await facts();
-  const rollback = () => execute("dbmate", ["--migrations-dir", "migrations", "--no-dump-schema", "rollback"], { env: upgraded.env });
+  const rollback = (target = upgraded) => execute("dbmate", ["--migrations-dir", "migrations", "--no-dump-schema", "rollback"],
+    { env: target.env });
   await upgraded.migrate();
   assert.equal(await dump(upgraded.target), fresh);
   assert.deepEqual(await facts(), originalFacts);
@@ -68,10 +71,39 @@ try {
     ...row, claim_round: 2, observed_at: day(9), return_observed_state: "received",
   }));
   const blocked = await outcome(rollback());
-  assert.match(blocked.error?.message ?? "", /반품·교환 관측이나 새 회차가 저장되어 되돌릴 수 없음/);
+  assert.match(blocked.error?.message ?? "", /반품·교환 관측·새 회차 또는 재발송 취소가 저장되어 되돌릴 수 없음/);
   assert.equal(await dump(upgraded.target), fresh);
   assert.equal((await db.query("SELECT claim_round FROM claims WHERE id=$1", [reopened])).rows[0].claim_round, 2);
   process.stdout.write("통과 XRU02 새 반품 회차가 들어온 뒤 down을 거부하고 회차와 권한·스키마를 보존\n");
+
+  const freshDb = await empty.client(), freshApp = await empty.client("sellerorder_app");
+  await freshDb.query("BEGIN");
+  const anotherSeller = await fixture(freshDb);
+  await freshDb.query("COMMIT");
+  const files = bench(freshDb, freshApp);
+  await files.load();
+  const originalOrder = await files.make(anotherSeller, "manual", "발송처리완료");
+  const exchange = await files.save(anotherSeller, c => files.reship(c, anotherSeller,
+    originalOrder, originalOrder.supplier, day(6), false));
+  const batch = { ...anotherSeller, batch: exchange.batch, supplier: exchange.supplier, items: [exchange] } as unknown as Batch;
+  const send = sender(freshDb, files, anotherSeller);
+  await files.save(anotherSeller, send.play(exchange, "PO-01", "PO-03", "PO-07:post_failed"));
+  const file = await files.save(anotherSeller, c => download(c, batch));
+  await files.save(anotherSeller, c => c.query("UPDATE claims SET exchange_outcome='rejected',exchange_outcome_at=$2 WHERE id=$1",
+    [exchange.swap, day(8)]));
+  await files.save(anotherSeller, async c => {
+    const answer = id();
+    await c.query("UPDATE batch_handoff_files SET superseded_event_id=$2 WHERE id=$1", [file, answer]);
+    await move(c, anotherSeller.seller, "PO-34", batch.batch, { owner: anotherSeller.user, eventId: answer });
+    const at = await now(c);
+    await move(c, anotherSeller.seller, "ORD-05", exchange.run, { at });
+    await c.query("UPDATE po_lines SET ended_at=$2 WHERE id=$1", [exchange.line, at]);
+    await c.query("SELECT so_release_ended_assignment($1,$2)", [batch.batch, exchange.item]);
+  });
+  const fileDown = await outcome(rollback(empty));
+  assert.match(fileDown.error?.message ?? "", /교환 재발송을 뺀 받은 파일의 답이 저장되어 되돌릴 수 없음/);
+  assert.equal(await dump(empty.target), fresh);
+  process.stdout.write("통과 XRU03 교환 재발송만 뺀 파일의 답을 저장한 뒤 down을 거부\n");
 } finally {
   await upgraded.close();
   await empty.close();

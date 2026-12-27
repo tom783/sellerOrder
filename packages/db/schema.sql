@@ -831,10 +831,11 @@ BEGIN
       AND NEW.replacement_cancel_confirmed_at IS DISTINCT FROM OLD.replacement_cancel_confirmed_at THEN
    RAISE EXCEPTION '취소 회차의 재발송과 처음 확인한 완료 시각 변경 금지' USING ERRCODE='23514',CONSTRAINT='replacement_cancel_identity';
   END IF;
- ELSIF NEW.kind='cancel' THEN
+ ELSIF NEW.kind='cancel' AND (TG_OP='INSERT' OR OLD.closed_at IS NULL) THEN
   -- aa_claim_retention_lock에서 같은 상품주문을 먼저 잠근다.
   SELECT r.id INTO candidate FROM public.fulfillment_runs r
   WHERE r.seller_id=NEW.seller_id AND r.order_item_id=NEW.order_item_id AND r.kind='replacement'
+    AND r.created_at<=NEW.created_at
     AND (r.ended_at IS NULL AND r.state IN ('신규','매칭필요','발주대기','발주보류','발주전송됨','공급사확인','공급사불가','출고중지요청','출고중지됨')
       OR EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=r.seller_id AND e.fulfillment_id=r.id
        AND e.transaction_id=pg_current_xact_id() AND e.transition_id IN ('TRN-ORD-07','TRN-ORD-19','TRN-ORD-28','TRN-ORD-34')))
@@ -843,6 +844,8 @@ BEGIN
    RAISE EXCEPTION '취소의 대상은 송장을 받기 전의 해당 재발송이어야 함' USING ERRCODE='23514',CONSTRAINT='replacement_cancel_identity';
   END IF;
   NEW.cancel_replacement_run_id:=candidate;
+ ELSIF NEW.cancel_replacement_run_id IS NOT NULL THEN
+  RAISE EXCEPTION '이미 끝난 취소의 재발송 귀속 변경 금지' USING ERRCODE='23514',CONSTRAINT='replacement_cancel_identity';
  END IF;
  IF NEW.replacement_cancel_confirmed_at>clock_timestamp() THEN
   RAISE EXCEPTION '판매처 취소 완료를 확인한 시각은 앞날일 수 없음' USING ERRCODE='23514',CONSTRAINT='replacement_cancel_confirmation';
@@ -5183,8 +5186,10 @@ CREATE FUNCTION public.so_replacement_cancel_stock_exit(p_seller uuid, p_cancel 
  JOIN public.state_events k ON k.seller_id=r.seller_id AND k.claim_id=r.replacement_claim_id
   AND k.transaction_id=o.transaction_id AND k.occurred_at=o.occurred_at AND k.transition_id IN ('TRN-RET-05','TRN-RET-09','TRN-RET-25')
  WHERE r.seller_id=p_seller AND r.id=p_run AND r.stopped_at=o.occurred_at
-  AND EXISTS(SELECT 1 FROM public.state_events a WHERE a.seller_id=p_seller AND a.claim_id=p_cancel
-   AND a.transition_id='TRN-CAN-39' AND a.recorded_at<o.recorded_at)
+  AND EXISTS(SELECT 1 FROM (
+   SELECT e.transition_id FROM public.state_events e WHERE e.seller_id=p_seller AND e.claim_id=p_cancel
+    AND e.recorded_at<o.recorded_at ORDER BY e.aggregate_version DESC LIMIT 1
+  ) a WHERE a.transition_id='TRN-CAN-39')
  $$;
 
 

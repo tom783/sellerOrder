@@ -23,7 +23,7 @@ try {
   // CC01: 이번에 더하거나 넓힌 전이. 표를 읽어 만들지 않고 직접 적는다.
   const planned: [string, string, string][] = [["TRN-CAN-38", "출고됨", "고객철회됨"], ["TRN-CAN-39", "감지됨", "판매처처리가능"], ["TRN-CAN-40", "감지됨", "취소완료"], ["TRN-CAN-42", "감지됨", "출고됨"], ["TRN-CAN-43", "감지됨", "취소완료"], ["TRN-CAN-44", "감지됨", "감지됨"], ["TRN-ORD-19", "공급사불가", "이행중단"], ["TRN-ORD-43", "반영확인필요", "이행중단"], ["TRN-ORD-44", "송장오류", "이행중단"]];
   for (const [t, from, to] of planned) { const r = b.rules.get(t)!; assert.deepEqual([r?.from_state, r?.to_state, r?.domain], [from, to, t.startsWith("TRN-CAN") ? "cancel" : "fulfillment"], t); }
-  for (const t of ["TRN-CAN-31", "TRN-CAN-41", "TRN-CAN-45", "TRN-ORD-40", "TRN-ORD-41", "TRN-ORD-48", "TRN-RET-20", "TRN-RET-27"]) assert.equal(b.rules.get(t), undefined, `${t}: 다른 작업의 전이`);
+  for (const t of ["TRN-CAN-31", "TRN-CAN-41", "TRN-ORD-40", "TRN-ORD-41", "TRN-ORD-48", "TRN-RET-20", "TRN-RET-27"]) assert.equal(b.rules.get(t), undefined, `${t}: 다른 작업의 전이`);
   process.stdout.write(`통과 CC01 새 취소 전이 6개와 이행중단 전이 3개, 범위 밖 전이 8개는 아직 없음\n`);
 
   // CC02: 공급처 종류 × 이행 상태 × 취소가 갈 길. 저장되는 칸을 직접 적고 나머지는 이유까지 본다.
