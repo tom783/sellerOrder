@@ -376,6 +376,36 @@ try {
     });
     assert.equal((await fact(o, key)).state, "발주대기");
   }
+  for (const marked of [true, false]) {
+    const exchange = await prepare("manual", true, false), key = await detect(exchange);
+    await b.save(a, async c => {
+      await b.move(c, a, exchange.run, "ORD-12", day(8));
+      await b.move(c, a, key, "CAN-23", day(8));
+      await b.move(c, a, key, "CAN-27", day(9));
+    });
+    if (marked) {
+      await b.save(a, async c => {
+        const at = await now(c), eventId = id();
+        await insert(c, "delivery_attempts", { seller_id: a.seller, claim_id: key, channel: "manual",
+          confirmation_kind: "seller_mark", confirmed_by: a.user, confirmed_at: at, mark_event_id: eventId });
+        await move(c, a.seller, "CAN-47", key, { owner: a.user, at, eventId });
+      });
+    }
+    const waiting = await fact(exchange, key);
+    assert.equal(waiting.state, "출고중지요청");
+    assert.equal(waiting.cancel_state, "판매자확인필요");
+    const premature = await b.attempt(a, async c => {
+      const at = await confirm(c, key);
+      await b.move(c, a, key, "CAN-51", at);
+      await b.move(c, a, exchange.swap, "RET-28", at);
+      await c.query("UPDATE fulfillment_runs SET state='이행중단',version=version+1,stopped_at=$2 WHERE id=$1",
+        [exchange.run, at]);
+    });
+    assert.equal(premature?.code, "23514");
+    assert.match(premature.message, /허용 전이/);
+    await b.save(a, complete(exchange, key, "CAN-51", "RET-28", "ORD-28", true));
+    doc(await fact(exchange, key), false);
+  }
   const shipped = await prepare("manual", true, true);
   await b.save(a, async c => {
     await b.ship(c, a, shipped.run, day(8));
@@ -384,7 +414,7 @@ try {
   const afterTracking = await detect(shipped);
   await b.save(a, c => b.move(c, a, afterTracking, "CAN-42", day(9)));
   assert.equal((await fact(shipped, afterTracking)).cancel_replacement_run_id, null);
-  process.stdout.write("통과 XR06 연결·미가입·자체 출고의 중지 확인, 취소 철회·거부 뒤 재개, 송장 수령 뒤 CAN-42\n");
+  process.stdout.write("통과 XR06 연결·미가입·자체 출고의 중지 확인, CAN-47과 실제 회신 구분, 취소 철회·거부 뒤 재개, 송장 수령 뒤 CAN-42\n");
 
   const unmatched = await prepare("manual", false, true);
   await b.save(a, async c => {
