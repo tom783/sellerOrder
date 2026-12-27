@@ -1074,8 +1074,12 @@ BEGIN
     USING ERRCODE='23514',CONSTRAINT='return_claim_round_predecessor';
   END IF;
   IF (NEW.return_observed_state IN ('received','processing','completed')) IS NOT TRUE
-   OR NEW.observed_at<=before_observed_at OR NEW.replacement_run_id IS NOT NULL THEN
-   RAISE EXCEPTION '같은 번호의 새 반품·교환은 앞 회차보다 최신인 접수·처리 중·완료 관측으로 회수 기록 없이 시작'
+   OR NEW.replacement_run_id IS NOT NULL THEN
+   RAISE EXCEPTION '같은 번호의 새 반품·교환은 접수·처리 중·완료 관측으로 회수 기록 없이 시작'
+    USING ERRCODE='23514',CONSTRAINT='return_claim_round_observation';
+  END IF;
+  IF NEW.observed_at<=before_observed_at THEN
+   RAISE EXCEPTION '같은 번호의 새 반품·교환은 앞 회차의 마지막 관측보다 늦어야 함'
     USING ERRCODE='23514',CONSTRAINT='return_claim_round_observation';
   END IF;
  END IF;
