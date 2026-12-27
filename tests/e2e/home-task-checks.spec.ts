@@ -53,7 +53,7 @@ test("재고와 판매처 상태는 따로 읽은 값으로 적고, 읽지 못�
   const notices = detail(page).locator(".task-notices");
   await after(sendBackOwn, { order: orderRead("COMPLETED_EXCHANGE") });
   await expect(notices).toHaveCount(0);
-  await after(sendBackOwn, { order: orderRead("COMPLETED_EXCHANGE", { recipient: { name: null, notCollected: true } }) });
+  await after(sendBackOwn, { order: orderRead("COMPLETED_EXCHANGE", { recipient: { name: null, notCollected: true, masked: false } }) });
   await expect(notices).toHaveText("이미 발송된 주문이라 받는 사람 정보를 가져오지 않았어요. 주소는 판매처에서 확인해 주세요");
   // 재고 품절의 안전재고, 추천, 근거는 재고에서 읽는다.
   await after(stockSoldOut, { inventory: emptyInventory });

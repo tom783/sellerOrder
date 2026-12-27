@@ -1,8 +1,10 @@
 "use client";
 import { z } from "zod";
+import { deliveryClaimSchema, deliveryMessageSchema } from "./claim-delivery-api.ts";
+import { ClaimDeliveryControls, ClaimLateResult, ClaimMessage } from "./claim-delivery-controls.tsx";
 import type { DetailTask } from "./product-tasks.ts";
 import { ReadRecheck } from "./read-recheck.tsx";
-import { TaskMessage, TaskReason, TaskRows } from "./task-detail.tsx";
+import { TaskReason, TaskRows } from "./task-detail.tsx";
 import { whenLabel } from "./task-format.ts";
 import type { TaskBodyProps } from "./task-kinds.tsx";
 import { cancelDueRow, channelRow, claimDueRow, optionRow, orderRow, supplierName, taskRow, unknown } from "./task-values.ts";
@@ -12,7 +14,6 @@ import { useCheckedRead, valueText, type CheckedRead } from "./use-checked-read.
 /** 취소·반품·교환의 할 일 상세. 까닭은 클레임의 지금 상태와 공급처의 답으로 고르고, 정한 글이 없는 상태는 서버가 준 까닭을 보인다. */
 
 const claimSchema = z.object({ reason: z.string() });
-const messageSchema = z.object({ message: z.string().min(1), supplierContact: z.string().min(1).nullable() });
 /** 주문에 묶인 할 일은 서버가 클레임을 따로 알려 준다. */
 export const claimIdOf = ({ target, detail }: DetailTask) => (target?.kind === "claim" ? target.id : detail?.claimId) ?? null;
 /** 클레임 하나를 따로 읽는다. 어느 클레임인지 모르면 확인하지 못한 것이다. */
@@ -23,8 +24,10 @@ export function useClaimRead<T>(task: DetailTask, path: string, schema: z.ZodTyp
 }
 
 /** 미가입 공급처에 아직 전하지 않은 취소. 전하지 않은 채 기한이 지나도 같은 글이다(R406). 연락처와 보낼 문구는 개인정보라 홈의 할 일이 아니라 따로 읽는다. */
-export function CancelUndelivered({ task, productId, product, single, now, round }: TaskBodyProps) {
-  const manual = useClaimRead(task, "/manual-message", messageSchema, round);
+export function CancelUndelivered(props: TaskBodyProps) {
+  const { task, productId, product, single, now, round } = props;
+  const manual = useClaimRead(task, "/manual-message", deliveryMessageSchema, round);
+  const claim = useClaimRead(task, "", deliveryClaimSchema, round);
   return <>
     <TaskReason urgent={task.urgent} icon="sales">공급처에 출고 중지를 요청해 주세요</TaskReason>
     <OutsideConnection task={task} />
@@ -32,7 +35,8 @@ export function CancelUndelivered({ task, productId, product, single, now, round
     <TaskRows rows={[single && taskRow(task), optionRow(task, productId), channelRow(task, product), orderRow(task),
       ["공급처", supplierName(task)], ["연락처", valueText(manual.value, data => data.supplierContact)], cancelDueRow("취소 처리 기한", task, now)]} />
     <ReadRecheck target="contact" reads={[manual]} />
-    <TaskMessage text={valueText(manual.value, data => data.message)} />
+    <ClaimMessage read={manual} />
+    <ClaimDeliveryControls action="manual" props={props} claimId={claimIdOf(task)} claim={claim} manual={manual} />
   </>;
 }
 
@@ -58,6 +62,7 @@ export function CancelBlock({ task, productId, product, single, now }: TaskBodyP
     <TaskRows rows={[single && taskRow(task), optionRow(task, productId), channelRow(task, product), orderRow(task),
       asked && (answer?.result === "stopped" ? ["공급처 답", `${supplierName(task)} · ${at}출고 중지`] : ["공급처", supplierName(task)]),
       unanswered && ["연락처", unknown], cancelDueRow("취소 처리 기한", task, now)]} />
+    {unanswered && <ClaimLateResult task={task} />}
   </>;
 }
 
