@@ -24,13 +24,14 @@ CREATE OR REPLACE FUNCTION public.so_claim_round_guard() RETURNS trigger
  LANGUAGE plpgsql SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public', 'pg_temp'
  AS $$
-DECLARE before_state text;
+DECLARE before_state text; before_observed_at timestamptz;
 BEGIN
  IF TG_OP='UPDATE' THEN
   RAISE EXCEPTION '클레임의 판매처 번호·상품주문·종류·회차 변경 금지' USING ERRCODE='23514';
  END IF;
  PERFORM 1 FROM public.order_items i WHERE i.seller_id=NEW.seller_id AND i.id=NEW.order_item_id FOR UPDATE;
- SELECT CASE WHEN NEW.kind='cancel' THEN c.cancel_state ELSE c.return_state END INTO before_state
+ SELECT CASE WHEN NEW.kind='cancel' THEN c.cancel_state ELSE c.return_state END,c.observed_at
+ INTO before_state,before_observed_at
  FROM public.claims c WHERE c.seller_id=NEW.seller_id AND c.sales_source_id=NEW.sales_source_id
   AND c.external_claim_key=NEW.external_claim_key AND c.order_item_id=NEW.order_item_id
   AND c.kind=NEW.kind AND c.claim_round=NEW.claim_round-1;
@@ -44,8 +45,9 @@ BEGIN
    RAISE EXCEPTION '같은 번호의 새 반품·교환은 바로 앞 회차가 철회나 거부로 끝났을 때만 가능'
     USING ERRCODE='23514',CONSTRAINT='return_claim_round_predecessor';
   END IF;
-  IF (NEW.return_observed_state IN ('received','processing','completed')) IS NOT TRUE OR NEW.replacement_run_id IS NOT NULL THEN
-   RAISE EXCEPTION '같은 번호의 새 반품·교환은 접수·처리 중·완료 관측으로 회수 기록 없이 시작'
+  IF (NEW.return_observed_state IN ('received','processing','completed')) IS NOT TRUE
+   OR NEW.observed_at<=before_observed_at OR NEW.replacement_run_id IS NOT NULL THEN
+   RAISE EXCEPTION '같은 번호의 새 반품·교환은 앞 회차보다 최신인 접수·처리 중·완료 관측으로 회수 기록 없이 시작'
     USING ERRCODE='23514',CONSTRAINT='return_claim_round_observation';
   END IF;
  END IF;
@@ -56,8 +58,8 @@ CREATE FUNCTION public.so_return_observation_guard() RETURNS trigger
  LANGUAGE plpgsql SET search_path TO 'pg_catalog', 'public', 'pg_temp'
  AS $$
 BEGIN
- IF OLD.return_observed_state IS NOT NULL AND
-    (NEW.return_observed_state IS NULL OR NEW.observed_at<OLD.observed_at) THEN
+ IF NEW.kind IN ('return','exchange') AND
+    (NEW.observed_at<OLD.observed_at OR (OLD.return_observed_state IS NOT NULL AND NEW.return_observed_state IS NULL)) THEN
   RAISE EXCEPTION '반품·교환의 마지막으로 읽은 상태를 지우거나 앞선 관측으로 돌릴 수 없음'
    USING ERRCODE='23514',CONSTRAINT='return_claim_observation_order';
  END IF;
@@ -196,13 +198,17 @@ DECLARE s uuid:=NEW.seller_id; t text:=NEW.transition_id; b public.purchase_orde
   IF EXISTS(SELECT 1 FROM unnest(items) x(item) WHERE x.item<>ALL(remaining) AND NOT public.so_handoff_removed_by_cancel(s,NEW.batch_id,x.item,h.created_at,pg_current_xact_id())
     AND NOT public.so_handoff_removed_by_exchange(s,NEW.batch_id,x.item,h.created_at,pg_current_xact_id())) THEN
    RAISE EXCEPTION '받은 파일 뒤에 줄을 끝낸 취소가 없는 주문은 뺄 수 없음' USING ERRCODE='23514'; END IF;
-  IF EXISTS(SELECT 1 FROM public.claims c JOIN public.fulfillment_runs f ON f.seller_id=c.seller_id AND f.order_item_id=c.order_item_id AND f.state='발주대기' WHERE c.seller_id=s AND c.order_item_id=ANY(remaining) AND c.kind='cancel' AND c.cancel_state='감지됨') THEN
+  IF EXISTS(SELECT 1 FROM public.claims c
+   WHERE c.seller_id=s AND c.kind='cancel' AND c.cancel_state='감지됨'
+    AND (c.order_item_id=ANY(items) AND c.order_item_id<>ALL(remaining)
+     OR c.order_item_id=ANY(remaining) AND EXISTS(SELECT 1 FROM public.fulfillment_runs f
+     WHERE f.seller_id=c.seller_id AND f.order_item_id=c.order_item_id AND f.state='발주대기'))) THEN
    RAISE EXCEPTION '취소가 감지된 주문을 모두 빼야 함' USING ERRCODE='23514'; END IF;
+  -- 뺀 줄은 위에서 취소를 먼저 확인했다. 여기서는 멈출 재발송이 남았는지만 본다.
   IF EXISTS(SELECT 1 FROM public.po_lines l
    JOIN public.fulfillment_runs r ON r.seller_id=l.seller_id AND r.id=l.fulfillment_id AND r.kind='replacement'
-   WHERE l.seller_id=s AND l.batch_id=NEW.batch_id AND l.order_item_id=ANY(items)
-    AND public.so_handoff_exchange_outcome_before(s,r.replacement_claim_id,NEW.recorded_at)
-    AND NOT public.so_handoff_removed_by_exchange(s,NEW.batch_id,l.order_item_id,h.created_at,pg_current_xact_id())) THEN
+   WHERE l.seller_id=s AND l.batch_id=NEW.batch_id AND l.order_item_id=ANY(items) AND l.order_item_id=ANY(remaining)
+    AND public.so_handoff_exchange_outcome_before(s,r.replacement_claim_id,NEW.recorded_at)) THEN
    RAISE EXCEPTION '받은 파일의 멈춰야 할 재발송을 모두 보류하고 빼야 함' USING ERRCODE='23514'; END IF;
   IF EXISTS(SELECT 1 FROM public.po_assignments a JOIN public.po_lines l ON l.seller_id=a.seller_id AND l.id=a.line_id WHERE a.seller_id=s AND a.batch_id=NEW.batch_id AND l.ended_at IS NOT NULL) THEN
    RAISE EXCEPTION '끝난 줄의 배정이 남아 있음' USING ERRCODE='23514'; END IF;
@@ -356,6 +362,19 @@ CREATE FUNCTION public.so_replacement_cancel_retention_fixed(p_seller uuid,p_cla
  $$;
 REVOKE ALL ON FUNCTION public.so_replacement_cancel_retention_fixed(uuid,uuid) FROM PUBLIC;
 
+CREATE FUNCTION public.so_cancel_used_connected_delivery(p_seller uuid,p_run uuid) RETURNS boolean
+ LANGUAGE sql STABLE SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+ AS $$
+ SELECT coalesce((
+  SELECT p.channel_snapshot='trade_link' AND d.confirmation_kind<>'seller_mark' AND d.provider_event_id IS NOT NULL
+  FROM public.po_lines l JOIN public.purchase_orders p ON p.seller_id=l.seller_id AND p.id=l.batch_id
+  JOIN public.delivery_attempts d ON d.seller_id=p.seller_id AND d.id=p.delivery_attempt_id
+  WHERE l.seller_id=p_seller AND l.fulfillment_id=p_run AND p.delivered_at IS NOT NULL
+  ORDER BY p.delivered_at DESC,l.created_at DESC,l.id LIMIT 1
+ ),false)
+ $$;
+REVOKE ALL ON FUNCTION public.so_cancel_used_connected_delivery(uuid,uuid) FROM PUBLIC;
+
 CREATE FUNCTION public.so_replacement_cancel_end_guard() RETURNS trigger
  LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp'
  AS $$
@@ -379,8 +398,25 @@ BEGIN
  IF NEW.domain='cancel' THEN
   SELECT * INTO c FROM public.claims q WHERE q.seller_id=s AND q.id=NEW.claim_id;
   IF c.cancel_replacement_run_id IS NULL THEN
-   IF t=ANY(return_to_sender||'TRN-CAN-45'::text) THEN
+   IF t=ANY(return_to_sender) THEN
     RAISE EXCEPTION '취소 완료 원천이 되는 재발송 이행 필요' USING ERRCODE='23514',CONSTRAINT='replacement_cancel_identity';
+   END IF;
+   IF t='TRN-CAN-45' THEN
+    SELECT * INTO r FROM public.so_original_run(s,c.order_item_id);
+    IF NEW.actor_type<>'owner' OR c.origin<>'channel' OR public.so_cancel_used_connected_delivery(s,r.id)
+     OR NOT EXISTS(
+      SELECT 1 FROM public.state_events mark
+      JOIN public.state_events stop ON stop.seller_id=mark.seller_id AND stop.fulfillment_id=r.id
+       AND stop.transaction_id=x AND stop.transition_id='TRN-ORD-28' AND stop.occurred_at=NEW.occurred_at
+      JOIN public.state_events reply ON reply.seller_id=stop.seller_id AND reply.fulfillment_id=stop.fulfillment_id
+       AND reply.aggregate_version=stop.aggregate_version-1 AND reply.transition_id='TRN-ORD-14'
+       AND reply.recorded_at>=mark.recorded_at
+      WHERE mark.seller_id=s AND mark.claim_id=c.id AND mark.aggregate_version=NEW.aggregate_version-1
+       AND mark.transition_id='TRN-CAN-24'
+     ) THEN
+     RAISE EXCEPTION '직접 전한 일반 발주의 취소 완료에는 해당 이행의 출고 중지 회신과 종결 필요'
+      USING ERRCODE='23514',CONSTRAINT='cancel_manual_stop_basis';
+    END IF;
    END IF;
    RETURN NULL;
   END IF;
@@ -475,13 +511,7 @@ BEGIN
     USING ERRCODE='23514',CONSTRAINT='replacement_cancel_stop_basis';
   END IF;
   IF e.transition_id IN ('TRN-CAN-21','TRN-CAN-45','TRN-CAN-50') THEN
-   SELECT coalesce((
-    SELECT p.channel_snapshot='trade_link' AND d.confirmation_kind<>'seller_mark' AND d.provider_event_id IS NOT NULL
-    FROM public.po_lines l JOIN public.purchase_orders p ON p.seller_id=l.seller_id AND p.id=l.batch_id
-    JOIN public.delivery_attempts d ON d.seller_id=p.seller_id AND d.id=p.delivery_attempt_id
-    WHERE l.seller_id=s AND l.fulfillment_id=r.id AND p.delivered_at IS NOT NULL
-    ORDER BY p.delivered_at DESC,l.created_at DESC,l.id LIMIT 1
-   ),false) INTO connected_delivery;
+   connected_delivery:=public.so_cancel_used_connected_delivery(s,r.id);
   END IF;
   IF (e.transition_id='TRN-CAN-45' AND (prior IS DISTINCT FROM 'TRN-CAN-24' OR e.actor_type<>'owner' OR connected_delivery))
     OR (e.transition_id='TRN-CAN-21' AND (prior IS NULL OR prior NOT IN ('TRN-CAN-03','TRN-CAN-20') OR NOT connected_delivery))
@@ -1940,6 +1970,7 @@ END $$;
 
 DROP TRIGGER replacement_cancel_end ON public.state_events;
 DROP FUNCTION public.so_replacement_cancel_end_guard();
+DROP FUNCTION public.so_cancel_used_connected_delivery(uuid,uuid);
 DROP FUNCTION public.so_replacement_cancel_retention_fixed(uuid,uuid);
 DROP FUNCTION public.so_replacement_cancel_stock_exit(uuid,uuid,uuid);
 DROP TRIGGER ac_bind_replacement_cancel ON public.claims;

@@ -5,7 +5,7 @@ import {
 import { id, insert } from "./g11-fixture.ts";
 import { blocked, environment, outcome } from "./g11-test-env.ts";
 import {
-  assign, download, drop, mark, move, now, one, type Batch,
+  assign, download, drop, mark, move, notYet, now, one, type Batch,
 } from "./manual-handoff-fixture.ts";
 import { sender } from "./send-result-fixture.ts";
 import { fixture } from "./supplier-template-test.ts";
@@ -25,15 +25,16 @@ try {
   })();
   const { no, killed } = judge(db, b, a);
   const assertRejected = (error: Awaited<ReturnType<typeof b.attempt>>, constraint: string) => {
-    assert.equal(error?.code, "23514", error?.message);
-    assert.equal((error as { constraint?: string } | undefined)?.constraint, constraint);
+    assert.equal(error?.code, "23514", error?.message ?? `${constraint}: 거부되지 않음`);
+    assert.equal((error as { constraint?: string } | undefined)?.constraint, constraint, error?.message);
   };
 
-  const create = (c: C, o: Order, kind: "return" | "exchange", key: string, round = 1, observedState: string | null = "received") =>
+  const create = (c: C, o: Order, kind: "return" | "exchange", key: string, round = 1,
+    observedState: string | null = "received", at = day(round === 1 ? 8 : 10)) =>
     insert(c, "claims", {
       seller_id: a.seller, order_item_id: o.item, sales_source_id: a.source, external_claim_key: key,
       origin: "channel", kind, return_state: "접수감지", claim_round: round,
-      external_status_raw: observedState ?? "모름", observed_at: day(8), return_observed_state: observedState,
+      external_status_raw: observedState ?? "모름", observed_at: at, return_observed_state: observedState,
     });
   const observe = (c: C, claim: string, state: string, at = day(9)) =>
     c.query("UPDATE claims SET external_status_raw=$2,return_observed_state=$2,observed_at=$3 WHERE id=$1", [claim, state, at]);
@@ -71,6 +72,10 @@ try {
           "(NEW.return_observed_state IN ('received','processing','completed')) IS NOT TRUE", "false")), undefined);
       }
       assertRejected(await b.attempt(a, c => create(c, o, kind, key, 3)), "return_claim_round_predecessor");
+      for (const at of [day(7), day(9)]) {
+        assertRejected(await b.attempt(a, c => create(c, o, kind, key, 2, "received", at)),
+          "return_claim_round_observation");
+      }
       for (const observed of ["received", "processing", "completed"]) {
         assert.equal(await b.attempt(a, c => create(c, o, kind, key, 2, observed)), undefined);
       }
@@ -95,7 +100,7 @@ try {
 
   const send = sender(db, b, a);
   const supplier = await b.save(a, c => b.supplier(c, a, "manual"));
-  async function received(withOthers = false) {
+  async function received(withOthers = false, withAnotherExchange = false) {
     const original = await b.make(a, "manual", "발송처리완료");
     const exchange = await b.save(a, c => b.reship(c, a, original, supplier, day(6), false));
     const batch = { ...a, batch: exchange.batch, supplier, items: [exchange] } as unknown as Batch;
@@ -110,9 +115,20 @@ try {
         }
       });
     }
+    let second;
+    if (withAnotherExchange) {
+      const original = await b.make(a, "manual", "발송처리완료");
+      second = await b.save(a, async c => {
+        const replacement = await b.reship(c, a, original, supplier, day(6), false);
+        await b.free(c, replacement);
+        const line = await assign(c, batch, replacement, batch.batch, supplier);
+        return { ...replacement, line };
+      });
+      batch.items.push(second);
+    }
     await b.save(a, send.play(exchange, "PO-01", "PO-03", "PO-07:post_failed"));
     const file = await b.save(a, c => download(c, batch));
-    return { batch, exchange, file };
+    return { batch, exchange, file, second };
   }
   const record = (c: C, swap: string, value: string | null) =>
     c.query("UPDATE claims SET exchange_outcome=$2,exchange_outcome_at=$3 WHERE id=$1", [swap, value, value ? day(8) : null]);
@@ -183,7 +199,43 @@ try {
   await b.save(a, c => b.move(c, a, cancel, "CAN-17", day(9)));
   assert.deepEqual(await reasons(a), []);
   assert.equal(await b.save(a, c => download(c, completed.batch)), completed.file);
-  process.stdout.write("통과 XR03 검증된 송장이 없는 교환 완료, 같은 주문의 사유 우선순위, 교환 승인 복귀 때 취소 사유 유지\n");
+  for (const otherOrders of [false, true]) {
+    const { batch, exchange, file, second } = await received(otherOrders, otherOrders);
+    const cancel = await b.save(a, async c => {
+      await record(c, exchange.swap, "done");
+      if (second) await record(c, second.swap, "rejected");
+      return b.claim(c, a, exchange, day(8));
+    });
+    assert.deepEqual((await reasons(a)).map(row => row.reason), second ? ["cancelled", "held_replacement"] : ["cancelled"]);
+    const answerTransition = otherOrders ? "PO-33" : "PO-34";
+    assert.equal((await b.attempt(a, c => notYet(c, batch, {
+      name: otherOrders ? "PO-34" : "PO-33",
+    })))?.code, "23514");
+    assert.equal((await b.attempt(a, c => notYet(c, batch, { name: answerTransition, dropping: row =>
+      drop(c, batch, row, { ended: null }),
+    })))?.code, "23514");
+    if (second) {
+      assert.match((await b.attempt(a, c => notYet(c, batch)))?.message ?? "",
+        /재발송을 모두 보류하고 빼야 함|재발송 건은 발주보류로 멈춰야 함/);
+    }
+    await b.save(a, async c => {
+      await notYet(c, batch);
+      if (second) {
+        const at = await now(c);
+        await move(c, a.seller, "ORD-05", second.run, { at });
+        await c.query("UPDATE po_lines SET ended_at=$2 WHERE id=$1", [second.line, at]);
+        await c.query("SELECT so_release_ended_assignment($1,$2)", [batch.batch, second.item]);
+      }
+    });
+    assert.deepEqual(await reasons(a), []);
+    assert.equal((await one(db, "SELECT cancel_state FROM claims WHERE id=$1", [cancel])).cancel_state, "판매처처리가능");
+    await assert.rejects(b.save(a, c => notYet(c, batch)), { code: "NOT_ASKING" });
+    assert.deepEqual((await db.query(`SELECT e.transition_id FROM batch_handoff_files h
+      JOIN state_events e ON e.seller_id=h.seller_id AND e.batch_id=h.batch_id
+      WHERE h.id=$1 AND e.transition_id IN ('TRN-PO-33','TRN-PO-34') AND e.id=h.superseded_event_id`, [file])).rows,
+    [{ transition_id: `TRN-${answerTransition}` }]);
+  }
+  process.stdout.write("통과 XR03 검증된 송장이 없는 교환 완료, 같은 주문의 사유 우선순위, 기존 순서의 PO-33·34와 한 답, 교환 승인 복귀 때 취소 사유 유지\n");
 
   const prepare = async (kind: Order["kind"], sent: boolean, recovered: boolean) => {
     const original = await b.make(a, kind, "발송처리완료");
@@ -334,6 +386,38 @@ try {
   }
   process.stdout.write("통과 XR05 품절 직접·CAN-39 뒤 종결, 교환이 먼저 끝난 6가지에서 그 취소만 완료, 기한과 이행 이력 보존\n");
 
+  const ordinary = await b.make(a, "manual", "발주전송됨");
+  const ordinaryCancel = await b.save(a, c => b.claim(c, a, ordinary, day(8), { external_status_raw: "취소완료" }));
+  await b.save(a, async c => {
+    await b.move(c, a, ordinary.run, "ORD-12", day(8));
+    await b.move(c, a, ordinaryCancel, "CAN-23", day(8));
+    const at = await now(c), eventId = id();
+    await insert(c, "delivery_attempts", { seller_id: a.seller, claim_id: ordinaryCancel, channel: "manual",
+      confirmation_kind: "seller_mark", confirmed_by: a.user, confirmed_at: at, mark_event_id: eventId });
+    await move(c, a.seller, "CAN-24", ordinaryCancel, { owner: a.user, at, eventId });
+  });
+  assertRejected(await b.attempt(a, c => c.query(
+    "UPDATE claims SET cancel_replacement_run_id=$2 WHERE id=$1", [ordinaryCancel, ordinary.run],
+  )), "replacement_cancel_identity");
+  const finishOrdinary = (reply: boolean, stop: boolean, owner: boolean): Run => async c => {
+    const at = day(9);
+    await b.collect(c, ordinary.item, at, true);
+    await c.query("UPDATE claims SET observed_at=$2 WHERE id=$1", [ordinaryCancel, at]);
+    if (reply) await b.move(c, a, ordinary.run, "ORD-14", at);
+    await b.move(c, a, ordinaryCancel, "CAN-45", at, {}, owner ? { actor_type: "owner", actor_id: a.user } : {});
+    if (stop) await b.move(c, a, ordinary.run, "ORD-28", at);
+  };
+  for (const reply of [false, true]) {
+    assert.equal((await b.attempt(a, finishOrdinary(reply, false, true)))?.code, "23514");
+  }
+  assertRejected(await b.attempt(a, finishOrdinary(true, true, false)), "cancel_manual_stop_basis");
+  await b.save(a, finishOrdinary(true, true, true));
+  assert.deepEqual(await one(db, `SELECT c.cancel_state,c.cancel_replacement_run_id,c.replacement_cancel_confirmed_at,r.state
+    FROM claims c JOIN fulfillment_runs r ON r.seller_id=c.seller_id AND r.order_item_id=c.order_item_id
+    WHERE c.id=$1 AND r.id=$2`, [ordinaryCancel, ordinary.run]), {
+    cancel_state: "취소완료", cancel_replacement_run_id: null, replacement_cancel_confirmed_at: null, state: "이행중단",
+  });
+
   for (const recovered of [true, false]) {
     for (const [kind, ask, yes, no] of [
       ["trade_link", "CAN-03", "CAN-21", "CAN-50"],
@@ -347,6 +431,9 @@ try {
       });
       const close = complete(o, key, recovered ? yes : no, "RET-28", "ORD-28", true, kind === "manual");
       if (kind === "manual") {
+        assertRejected(await b.attempt(a, c => c.query(
+          "UPDATE claims SET cancel_replacement_run_id=NULL WHERE id=$1", [key],
+        )), "replacement_cancel_identity");
         const noReply = await b.attempt(a, c => c.query(
           "UPDATE claims SET cancel_state=$2,version=version+1 WHERE id=$1",
           [key, recovered ? "취소완료" : "출고됨"],
@@ -358,6 +445,14 @@ try {
             confirmation_kind: "seller_mark", confirmed_by: a.user, confirmed_at: at, mark_event_id: eventId });
           await move(c, a.seller, "CAN-24", key, { owner: a.user, at, eventId });
         });
+        if (recovered) {
+          assertRejected(await b.attempt(a, async c => {
+            const at = await confirm(c, key);
+            await b.move(c, a, o.run, "ORD-14", at);
+            await b.move(c, a, key, "CAN-45", at, {}, { actor_type: "owner", actor_id: a.user });
+            await b.move(c, a, o.run, "ORD-28", at);
+          }), "replacement_cancel_triplet");
+        }
       }
       await b.save(a, close);
       doc(await fact(o, key), recovered);
@@ -414,7 +509,7 @@ try {
   const afterTracking = await detect(shipped);
   await b.save(a, c => b.move(c, a, afterTracking, "CAN-42", day(9)));
   assert.equal((await fact(shipped, afterTracking)).cancel_replacement_run_id, null);
-  process.stdout.write("통과 XR06 연결·미가입·자체 출고의 중지 확인, CAN-47과 실제 회신 구분, 취소 철회·거부 뒤 재개, 송장 수령 뒤 CAN-42\n");
+  process.stdout.write("통과 XR06 일반 발주와 재발송의 CAN-45, 연결·직접 전달·자체 출고의 중지 확인, CAN-47과 실제 회신 구분, 취소 철회·거부 뒤 재개, 송장 수령 뒤 CAN-42\n");
 
   const unmatched = await prepare("manual", false, true);
   await b.save(a, async c => {

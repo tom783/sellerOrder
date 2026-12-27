@@ -214,7 +214,7 @@
     },
     {
       "file": "20261228080000_exchange_reshipment.sql",
-      "sha256": "61f9eeadffa720f7fe65713e624868059fb7be10a513668a251807213d4e9812"
+      "sha256": "613155fab64430e61071207299322b6f5e1705809a6571f7b9d829bf56270798"
     }
   ],
   "schema": [
@@ -2242,6 +2242,14 @@
     {
       "proname": "so_cancel_fulfillment_guard",
       "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_cancel_used_connected_delivery",
+      "prosecdef": false,
       "owner": "sellerorder_owner",
       "acl": [
         "sellerorder_owner=X/sellerorder_owner"

@@ -67,6 +67,17 @@ try {
   assert.deepEqual(await facts(), originalFacts);
   process.stdout.write("통과 XRU01 빈 DB·직전 판 이관 일치, 기존 행·회수 사건·가림 기한 보존, down/up 구조·권한 동일\n");
 
+  const oldObservation = await b.attempt(seller, c => c.query(`UPDATE claims
+    SET external_status_raw='늦게 받은 접수',return_observed_state='received',observed_at=$2 WHERE id=$1`, [first, day(7)]));
+  assert.equal(oldObservation?.code, "23514");
+  assert.deepEqual((await db.query("SELECT external_status_raw,return_observed_state,observed_at FROM claims WHERE id=$1", [first])).rows,
+    [{ external_status_raw: row.external_status_raw, return_observed_state: null, observed_at: row.observed_at }]);
+  for (const observedAt of [day(7), day(8)]) {
+    const stale = await b.attempt(seller, c => insert(c, "claims", {
+      ...row, claim_round: 2, observed_at: observedAt, return_observed_state: "received",
+    }));
+    assert.equal(stale?.code, "23514");
+  }
   const reopened = await b.save(seller, c => insert(c, "claims", {
     ...row, claim_round: 2, observed_at: day(9), return_observed_state: "received",
   }));
