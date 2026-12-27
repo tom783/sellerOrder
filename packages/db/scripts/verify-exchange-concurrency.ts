@@ -58,13 +58,16 @@ try {
   }
   process.stdout.write(`통과 XC01 짝 ${pairs.length}개를 먼저 저장하는 쪽과 격리 수준을 바꿔 ${ran}번. 어긋난 모습 0건, 먼저 잠가 40P01 0건, REPEATABLE READ의 나중 쪽은 40001\n`);
 
-  // XC05: 취소 감지와 재발송만 끝내기(DB.md §32.6). 취소가 먼저면 재발송만 끝낼 수 없다. 재발송이 먼저면 그 취소는 끝난 뒤에 읽힌 취소라 저장된다. 먼저 잠그지 않아도 같다.
+  // XC05: 취소 감지와 재발송의 단독 종결이 엇갈려도 단독 종결은 실패한다.
   let alone = 0; for (const k of ["manual", "trade_link"] as const) for (const iso of isos) for (const claimFirst of [true, false]) for (const root of [true, false]) {
     const o = await lay(k, { name: "", base: ["ORD-12", "ORD-14"], sent: true, left: say(), right: say(), want: [ok, ok] }), wrap = (r: Run) => root ? locked(o, r) : r, seen = wrap(t.play(o, "감지")), stop = wrap(t.play(o, "확인", "ORD-28")), label = `취소 감지와 재발송만 끝내기 / ${k} / ${iso} / ${claimFirst ? "취소" : "재발송"} 먼저 / 잠금 ${root}`;
-    const got = await race(iso, claimFirst ? seen : stop, claimFirst ? stop : seen); assert.deepEqual(got, [ok, iso === "REPEATABLE READ" ? serial : claimFirst ? no("이행중단과 함께 처리하지 않은 취소가 남음") : ok], label);
-    const f = (await db.query("SELECT (SELECT state FROM fulfillment_runs WHERE id=$1) run,(SELECT count(*)::int FROM claims WHERE order_item_id=$2 AND kind='cancel') cancels", [o.run, o.item])).rows[0]; assert.deepEqual(f, claimFirst ? { run: "출고중지됨", cancels: 1 } : { run: "이행중단", cancels: iso === "REPEATABLE READ" ? 0 : 1 }, label); alone++;
+    const got = await race(iso, claimFirst ? seen : stop, claimFirst ? stop : seen); const missing = no("같은 취소 회차가 판매처에서 완료된 관측 필요");
+    assert.deepEqual(got, claimFirst
+      ? [ok, iso === "REPEATABLE READ" ? serial : no("이행중단과 함께 처리하지 않은 취소가 남음")]
+      : [missing, ok], label);
+    const f = (await db.query("SELECT (SELECT state FROM fulfillment_runs WHERE id=$1) run,(SELECT count(*)::int FROM claims WHERE order_item_id=$2 AND kind='cancel') cancels", [o.run, o.item])).rows[0]; assert.deepEqual(f, { run: "출고중지됨", cancels: 1 }, label); alone++;
   }
-  process.stdout.write(`통과 XC05 취소 감지와 재발송만 끝내기를 ${alone}번: 취소가 먼저면 끝내기를 거부, 재발송이 먼저면 둘 다 저장, REPEATABLE READ의 나중 쪽은 40001\n`);
+  process.stdout.write(`통과 XC05 취소 감지와 재발송만 끝내기를 ${alone}번: 두 순서 모두 재발송만 끝내기를 거부하고 취소 감지는 한 건 저장\n`);
 
   // XC02: 취소 감지와 회수 종결. 둘 다 저장되고, 취소가 열려 있으므로 기한은 비어 있다. 같은 클레임을 두 수집이 함께 읽으면 한 줄만 남는다.
   let both = 0; for (const kind of ["return", "exchange"] as const) for (const iso of isos) for (const claimFirst of [true, false]) {

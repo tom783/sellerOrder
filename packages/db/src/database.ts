@@ -208,6 +208,14 @@ export interface BatchHandoffFilesTable {
   superseded_event_id: string | null;
 }
 
+export interface BatchHandoffQuestionReasonsTable {
+  seller_id: ColumnType<string | null, never, never>;
+  batch_id: ColumnType<string | null, never, never>;
+  file_id: ColumnType<string | null, never, never>;
+  order_item_id: ColumnType<string | null, never, never>;
+  reason: ColumnType<string | null, never, never>;
+}
+
 export interface BatchPreviewAssetsTable {
   id: ColumnType<string, string | undefined, never>;
   seller_id: ColumnType<string, string, never>;
@@ -319,6 +327,9 @@ export interface ClaimsTable {
   deadline_date_only: boolean | null;
   exchange_outcome: string | null;
   exchange_outcome_at: Date | null;
+  return_observed_state: "received" | "processing" | "completed" | "withdrawn" | "rejected" | "unknown" | null;
+  cancel_replacement_run_id: string | null;
+  replacement_cancel_confirmed_at: Date | null;
 }
 
 export interface CollectionCheckpointsTable {
@@ -1965,6 +1976,7 @@ export interface Database {
   auth_local_test_gate: AuthLocalTestGateTable;
   batch_handoff_downloads: BatchHandoffDownloadsTable;
   batch_handoff_files: BatchHandoffFilesTable;
+  batch_handoff_question_reasons: BatchHandoffQuestionReasonsTable;
   batch_preview_assets: BatchPreviewAssetsTable;
   batch_template_line_snapshots: BatchTemplateLineSnapshotsTable;
   batch_template_snapshots: BatchTemplateSnapshotsTable;
