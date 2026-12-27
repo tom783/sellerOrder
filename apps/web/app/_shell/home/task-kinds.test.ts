@@ -92,7 +92,7 @@ describe("종류별 상세(T277-252, T277-257)", () => {
     const reason = (claimState: string | null) => {
       const task = read({ ...source, reason: server, detail: { ...source.detail, claimState } });
       expect(opens(task)).toBe("CancelBlock");
-      return /class="task-reason".*?<span>(.*?)<\/span>/.exec(renderToStaticMarkup(createElement(CancelBlock, { task, productId: "product-1", product, recent: product, single: true, now, round: 0 })))?.[1];
+      return /class="task-reason".*?<span>(.*?)<\/span>/.exec(renderToStaticMarkup(createElement(CancelBlock, { task, productId: "product-1", product, recent: product, single: true, now, round: 0, fresh: false })))?.[1];
     };
     expect(reason("판매처처리가능")).toContain("판매처에서 취소를 승인할 수 있어요");
     for (const state of [null, "감지됨", "판매자전달대기", "출고확인중", "출고됨", "고객철회됨", ...more]) expect(reason(state), String(state)).toBe(server);

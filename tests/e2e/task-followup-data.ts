@@ -43,4 +43,4 @@ export const exchangeStopped = task("exchange-stopped", { ...claimCheckExchange,
 export const exchangeNone = task("exchange-none", { ...exchangeStopped, id: "exchange-none", detail: { ...exchangeStopped.detail, replacement: "none" } });
 
 /** 계약의 Claim 가운데 회수에서 읽는 값. */
-export const collecting = { collectionTracking: { carrierCode: "예시택배", trackingNumber: "123456789057", validationState: "통과", validationErrors: [], source: "seller", receivedAt: kst(24, "09:20"), confirmedAt: null } satisfies S["Tracking"] };
+export const collecting = { revision: 2, orderItemId: "order-1", collectionTracking: { carrierCode: "예시택배", trackingNumber: "123456789057", validationState: "통과", validationErrors: [], source: "seller", receivedAt: kst(24, "09:20"), confirmedAt: null } satisfies S["Tracking"] };
