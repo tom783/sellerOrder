@@ -24,7 +24,7 @@ try {
   const planned: [string, string, string][] = [["TRN-CAN-38", "출고됨", "고객철회됨"], ["TRN-CAN-39", "감지됨", "판매처처리가능"], ["TRN-CAN-40", "감지됨", "취소완료"], ["TRN-CAN-42", "감지됨", "출고됨"], ["TRN-CAN-43", "감지됨", "취소완료"], ["TRN-CAN-44", "감지됨", "감지됨"], ["TRN-ORD-19", "공급사불가", "이행중단"], ["TRN-ORD-43", "반영확인필요", "이행중단"], ["TRN-ORD-44", "송장오류", "이행중단"]];
   for (const [t, from, to] of planned) { const r = b.rules.get(t)!; assert.deepEqual([r?.from_state, r?.to_state, r?.domain], [from, to, t.startsWith("TRN-CAN") ? "cancel" : "fulfillment"], t); }
   for (const t of ["TRN-CAN-31", "TRN-CAN-41", "TRN-ORD-40", "TRN-ORD-41", "TRN-ORD-48", "TRN-RET-20", "TRN-RET-27"]) assert.equal(b.rules.get(t), undefined, `${t}: 다른 작업의 전이`);
-  process.stdout.write(`통과 CC01 새 취소 전이 6개와 이행중단 전이 3개, 범위 밖 전이 8개는 아직 없음\n`);
+  process.stdout.write(`통과 CC01 새 취소 전이 6개와 이행중단 전이 3개, 별도 카드의 전이 7개 조회\n`);
 
   // CC02: 공급처 종류 × 이행 상태 × 취소가 갈 길. 저장되는 칸을 직접 적고 나머지는 이유까지 본다.
   const orders = new Map<string, Order>(); for (const k of kinds) for (const s of states) orders.set(k + s, await b.make(a, k, s));
@@ -76,7 +76,7 @@ try {
   for (const t of ["CAN-43", "CAN-44"]) await no(`이행중단과 같은 transaction의 ${t}`, async c => { const o = O("공급사불가"), k = await cancel(c, o); await b.collect(c, o.item, at, true); await b.move(c, a, o.run, "ORD-19", at); await b.move(c, a, k, t, at); }, t === "CAN-44" ? left : notNew, [drop("IF f.stopped_at IS NULL OR stop.id IS NOT NULL THEN", "IF f.stopped_at IS NULL THEN"), ...(t === "CAN-44" ? [checkLeft] : [])]);
   await no("발송 뒤 가린 주문의 CAN-44", play(O("발송 뒤 가림"), "CAN-44"), notNew, [drop("IF f.stopped_at IS NULL OR stop.id IS NOT NULL THEN", "IF stop.id IS NOT NULL THEN")]);
   await no("이행중단 주문의 CAN-17", play(O("이행중단"), "CAN-17"), onlyNew, [drop("IF leaves AND f.stopped_at IS NOT NULL", "IF false AND f.stopped_at IS NOT NULL")]);
-  await no("품절이 아닌 주문의 CAN-39", play(O("공급사확인"), "CAN-39"), "품절로 답한 주문만 바로 판매처 처리로 갈 수 있음", [drop("IF (f.state='공급사불가') IS NOT TRUE", "IF false")]);
+  await no("품절이 아닌 주문의 CAN-39", play(O("공급사확인"), "CAN-39"), "품절로 답한 주문만 바로 판매처 처리로 갈 수 있음", [drop("IF (reached='공급사불가') IS NOT TRUE", "IF false")]);
   for (const t of ["CAN-03", "CAN-20", "CAN-23"]) { await no(`배정 없는 주문의 ${t}`, play(O("발주보류"), t), notSent, [drop("t IN ('TRN-CAN-03','TRN-CAN-20','TRN-CAN-23')", `t IN (${["CAN-03", "CAN-20", "CAN-23"].map(x => x === t ? "'없음'" : `'TRN-${x}'`).join(",")})`)]); await no(`차수에만 넣은 주문의 ${t}`, play(O("발주대기"), t), notSent, [drop("'매칭필요','발주대기','발주보류')) IS NOT FALSE THEN\n   IF", "'매칭필요','발주보류')) IS NOT FALSE THEN\n   IF")]); }
   // 품절이거나 송장을 받은 뒤에는 공급처에 묻지 않는다. 상태를 하나씩 뺀 변이, 한 transaction에 이행까지 옮기는 길, 검사를 당기는 길.
   const lateOnly = (x: string): Change => { const all = ["공급사불가", "송장수령", "송장오류", "송장반영중", "반영확인필요", "발송처리완료"], list = (v: string[]) => `late constant text[]:=ARRAY[${v.map(y => `'${y}'`).join(",")}]`; return drop(list(all), list(all.filter(y => y !== x))); };
