@@ -48,10 +48,18 @@ export function MissingSetup({ task, productId, product, recent, single }: TaskB
   </>;
 }
 
+/** 연결 필요의 까닭. 이 웹이 모르는 까닭이면 연결되지 않았다고 하지 않고 서버의 까닭을 보인다. */
+function connectionReason({ detail, reason }: DetailTask) {
+  switch (detail?.connectionIssue) {
+    case undefined: return "판매처 상품이 내 상품과 연결되지 않아 발주할 수 없어요";
+    case "quantity_unknown": return "연결한 수량을 확인하지 못했어요. 연결을 해제하고 다시 연결해 주세요";
+    default: return reason;
+  }
+}
 /** 연결 필요. 가장 이른 발송 기한은 모르면 줄이 없다. */
 export function ConnectionRequired({ task, productId, product, single, now }: TaskBodyProps) {
   return <>
-    <TaskReason urgent={task.urgent} icon="products">판매처 상품이 내 상품과 연결되지 않아 발주할 수 없어요</TaskReason>
+    <TaskReason urgent={task.urgent} icon="products">{connectionReason(task)}</TaskReason>
     <TaskRows rows={[single && taskRow(task), optionRow(task, productId), channelRow(task, product), ...waitingRows(task, now)]} />
   </>;
 }

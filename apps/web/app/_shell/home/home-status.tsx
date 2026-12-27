@@ -5,6 +5,7 @@ import type { ReadFailure } from "../api.ts";
 import { useWorkData } from "../work-data.tsx";
 import { ConnectionStatus, linked } from "./connection-status.tsx";
 import { DispatchRecheck } from "./dispatch-recheck.tsx";
+import type { RecheckTarget } from "./recheck-copy.ts";
 import { shownRead, statusCopy } from "./empty-copy.ts";
 import { ProductSales } from "./product-sales.tsx";
 
@@ -22,17 +23,17 @@ export function HomeStatus({ zero }: { zero: boolean }) {
   if (waiting && !(shown === round && zero)) return <StatusSkeleton />;
   if (left === "hide" && right === "hide") return null;
   return <div className="home-status">
-    {left !== "hide" && <Side name="connection-status" title={statusCopy.connections} unread={statusCopy.connectionsUnread} error={shops.status === "error" ? shops.error : undefined} onRetry={retry}>
+    {left !== "hide" && <Side name="connection-status" target="shops" title={statusCopy.connections} unread={statusCopy.connectionsUnread} error={shops.status === "error" ? shops.error : undefined} onRetry={retry}>
       {shops.status === "ready" && <ConnectionStatus connections={shops.data.connections} />}</Side>}
-    {right !== "hide" && <Side name="home-sales" title={statusCopy.sales} unread={statusCopy.salesUnread} error={sales.state.status === "error" ? sales.state.error : undefined} onRetry={sales.retry}>
+    {right !== "hide" && <Side name="home-sales" target="sales" title={statusCopy.sales} unread={statusCopy.salesUnread} error={sales.state.status === "error" ? sales.state.error : undefined} onRetry={sales.retry}>
       {sales.state.status === "ready" && <ProductSales rest={sales.rest} data={sales.state.data} zero={zero} linked={shops.status === "ready" ? linked(shops.data.connections) : null} />}</Side>}
   </div>;
 }
 /** 한쪽의 자리. 읽은 것이 없으면 이름 아래에 읽지 못했다는 한 줄이나 읽는 중의 빈 줄을 둔다. */
-function Side({ name, title, unread, error, onRetry, children }: { name: string; title: string; unread: string; error?: ReadFailure; onRetry: () => void; children: ReactNode }) {
+function Side({ name, target, title, unread, error, onRetry, children }: { name: string; target: RecheckTarget; title: string; unread: string; error?: ReadFailure; onRetry: () => void; children: ReactNode }) {
   // 누른 버튼은 읽는 동안 없어지고 초점은 이 자리로 온다(DispatchRecheck).
   return <div className="home-status-side" tabIndex={-1}>{children || <section className={name} aria-labelledby={`${name}-title`}><h2 id={`${name}-title`}>{title}</h2>
-    {error ? <div className="status-unread"><p role="status">{unread}</p><DispatchRecheck error={error} onRetry={onRetry} /></div> : <StatusSkeleton />}</section>}</div>;
+    {error ? <div className="status-unread"><p role="status">{unread}</p><DispatchRecheck target={target} error={error} onRetry={onRetry} /></div> : <StatusSkeleton />}</section>}</div>;
 }
 /** 상세 자리가 정해지기 전의 빈 줄(782:7233). */
 export function StatusSkeleton() {

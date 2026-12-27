@@ -1,0 +1,18 @@
+export const claimDeliveryCopy = {
+  copy: "문구 복사", copied: "복사했어요",
+  copyFailed: "복사하지 못했어요. 문구를 직접 골라 복사해 주세요",
+  delivered: "전달함", sentBack: "돌려보냈어요", saving: "저장하는 중",
+  deliveredResult: "전달했다고 표시했어요", sentBackResult: "돌려보냈다고 표시했어요",
+  alreadyDelivered: "이미 전달했다고 표시했어요", alreadySentBack: "이미 돌려보냈다고 표시했어요",
+  autoClosed: "그사이 주문이 바뀌어 이 할 일은 닫혔어요. 지금 할 일을 확인해 주세요",
+  gone: "보던 할 일은 처리됐거나 없어졌어요",
+  missing: "지금은 없는 할 일이에요. 지금 할 일을 확인해 주세요",
+  changed: "그사이 주문이 바뀌었어요. 확인하고 다시 눌러 주세요",
+  failed: "저장하지 못했어요. 다시 눌러 주세요",
+  loginRequired: "sellerOrder 로그인이 풀려 저장하지 못했어요. 다시 로그인해 주세요",
+  login: "다시 로그인하기",
+  forbidden: "이 계정으로는 저장할 수 없어요. 로그인한 계정을 확인해 주세요",
+  recipient: "받는 사람 정보",
+  quantity: (amount: number) => `수량 확인 못 함(판매처 주문 ${amount}개)`,
+  quantityNote: "보낸 수량을 확인하지 못해 문구에서 뺐어요. 필요하면 적어서 보내 주세요",
+};

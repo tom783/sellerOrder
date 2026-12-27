@@ -4,6 +4,7 @@ import { costSubject } from "./cost-test-fixture.ts";
 import { id, insert, flush } from "./g11-fixture.ts";
 import { outcome } from "./g11-test-env.ts";
 import { usableFile } from "./file-asset-test.ts";
+import { linked } from "./order-link-fixture.ts";
 
 export const layout = { header_height_pt: 24, body_height_pt: 18 };
 export const style = {
@@ -39,7 +40,7 @@ export async function fixture(db: pg.Client) {
   await insert(db, "option_components", { seller_id: who.seller, sale_option_id: who.option, sku_id: sku, units: 2 });
   const source = await insert(db, "sales_sources", { seller_id: who.seller, kind: "manual", label: "양식 합성" });
   const order = await insert(db, "orders", { seller_id: who.seller, sales_source_id: source, external_order_id: id(), origin: "manual", ordered_at: new Date() });
-  const item = await insert(db, "order_items", { seller_id: who.seller, order_id: order, sales_source_id: source, external_order_item_id: "000" + id(), sale_option_id: who.option, quantity: 1, name_snapshot: "상품", option_snapshot: "옵션", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: new Date() });
+  const item = await insert(db, "order_items", { seller_id: who.seller, order_id: order, sales_source_id: source, external_order_item_id: "000" + id(), sale_option_id: who.option, ...await linked(db, who.seller, source, who.option), quantity: 1, name_snapshot: "상품", option_snapshot: "옵션", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: new Date() });
   const fulfillment = await insert(db, "fulfillment_runs", { seller_id: who.seller, order_item_id: item, supplier_id: supplier, kind: "primary", option_snapshot: {}, components_snapshot: [], state: "신규" });
   const batch = await insert(db, "purchase_orders", { seller_id: who.seller, supplier_id: supplier, scheduled_at: "2026-12-14T15:00:00Z", channel_snapshot: "manual", mode_snapshot: "manual", template_revision: 0, send_idempotency_key: id(), state: "차수열림" });
   const line = await insert(db, "po_lines", { seller_id: who.seller, batch_id: batch, fulfillment_id: fulfillment, order_item_id: item, product_snapshot: "상품", option_snapshot: "옵션", sku_snapshot: [], quantity: 1, supplier_id: supplier });
@@ -50,7 +51,7 @@ export type TemplateSubject = Awaited<ReturnType<typeof fixture>>;
 export async function additionalLine(db: pg.Client, a: TemplateSubject) {
   const option = await insert(db, "sale_options", { seller_id: a.seller, product_id: a.product, name: "혼합 차수 정상 옵션" });
   await insert(db, "option_components", { seller_id: a.seller, sale_option_id: option, sku_id: a.sku, units: 1 });
-  const item = await insert(db, "order_items", { seller_id: a.seller, order_id: a.order, sales_source_id: a.source, external_order_item_id: id(), sale_option_id: option, quantity: 1, name_snapshot: "정상 상품", option_snapshot: "정상 옵션", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: new Date() });
+  const item = await insert(db, "order_items", { seller_id: a.seller, order_id: a.order, sales_source_id: a.source, external_order_item_id: id(), sale_option_id: option, ...await linked(db, a.seller, a.source, option), quantity: 1, name_snapshot: "정상 상품", option_snapshot: "정상 옵션", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: new Date() });
   const fulfillment = await insert(db, "fulfillment_runs", { seller_id: a.seller, order_item_id: item, supplier_id: a.supplier, kind: "primary", option_snapshot: {}, components_snapshot: [], state: "신규" });
   const line = await insert(db, "po_lines", { seller_id: a.seller, batch_id: a.batch, fulfillment_id: fulfillment, order_item_id: item, product_snapshot: "정상 상품", option_snapshot: "정상 옵션", sku_snapshot: [], quantity: 1, supplier_id: a.supplier });
   return { ...a, option, item, fulfillment, line };

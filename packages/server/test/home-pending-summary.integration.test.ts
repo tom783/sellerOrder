@@ -36,7 +36,7 @@ it("발주 줄 상품을 확인하지 못하면 부분 확인이며 확인된 0�
   const owner = await pg.owner("상품 미확인 발주 판매자"), data = await seedReadProvider(pg, owner);
   const { batch } = await seedTodayDispatch(pg, owner, data);
   const item = (await pg.setup.query("SELECT order_item_id FROM po_lines WHERE batch_id=$1", [batch])).rows[0].order_item_id;
-  await pg.setup.query("UPDATE order_items SET sale_option_id=NULL WHERE id=$1", [item]);
+  await pg.setup.query("UPDATE order_items SET sale_option_id=NULL,mapping_rule_id=NULL WHERE id=$1", [item]);
   const response = await http.get("/home/summary", owner.token);
   expect(response.status, await response.clone().text()).toBe(200);
   expect(await response.json()).toMatchObject({ taskCoverage: "partial", taskCheckState: "failed", urgent: { state: "uncollected", value: null },

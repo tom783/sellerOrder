@@ -2,16 +2,22 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../controls/button.tsx";
 import type { ReadFailure } from "../api.ts";
+import { recheckCopy, type RecheckTarget } from "./recheck-copy.ts";
+import { useRecheckVoice } from "./recheck-voice.tsx";
 
 const left = (error?: ReadFailure) => error ? Math.max(0, Math.ceil((error.at - performance.now()) / 1000 + error.retryAfterSeconds)) : 0;
+type Props = { /** 무엇을 다시 읽는지. 한 화면에 여럿이어도 이름으로 가려진다. */ target: RecheckTarget; error?: ReadFailure; /** 글과 같은 줄에 둔다. */ inline?: boolean;
+  /** 답을 기다리는 중이라 누를 수 없다. */ busy?: boolean; /** 답을 기다리지만 다시 누를 수 있다. */ reading?: boolean; onRetry: () => void };
 /**
- * "다시 확인하기". 서버가 기다리라고 한 동안에는 누를 수 없다. 자리가 다시 열려도 남은 시간부터 센다.
- * 1초마다 바뀌는 숫자를 읽어 주지 않게 role=status나 alert 밖에 둔다. busy이면 누른 채로 남아 답을 기다린다.
+ * "다시 확인하기". 서버가 기다리라고 한 동안에는 누를 수 없지만 키보드 초점은 그 자리에 남는다. 자리가 다시 열려도 남은 시간부터 센다.
+ * 1초마다 바뀌는 숫자를 읽어 주지 않게 role=status나 alert 밖에 두고, 이름에도 넣지 않는다. busy이면 누른 채로 남아 답을 기다린다.
  */
-export function DispatchRecheck({ error, inline = false, busy = false, onRetry }: { error?: ReadFailure; /** 글과 같은 줄에 둔다. */ inline?: boolean; busy?: boolean; onRetry: () => void }) {
-  const [state, setState] = useState(() => ({ error, remaining: left(error) })), button = useRef<HTMLButtonElement>(null);
-  if (state.error !== error) setState({ error, remaining: left(error) });
-  const { remaining } = state;
+export function DispatchRecheck({ target, error, inline = false, busy = false, reading = busy, onRetry }: Props) {
+  const [last, setState] = useState(() => ({ error, remaining: left(error) })), button = useRef<HTMLButtonElement>(null);
+  // 또 실패했다고 알리는 말에 새 답의 남은 시간이 들어가게, 바뀐 그 자리에서 바로 쓴다.
+  const state = last.error === error ? last : { error, remaining: left(error) };
+  if (state !== last) setState(state);
+  const { remaining } = state, { ask, voice } = useRecheckVoice({ reading, seconds: remaining });
   useEffect(() => {
     if (remaining <= 0) return;
     const timer = setTimeout(() => setState(value => ({ ...value, remaining: left(value.error) })), 1000);
@@ -22,5 +28,6 @@ export function DispatchRecheck({ error, inline = false, busy = false, onRetry }
     const element = button.current!;
     return () => { if (document.activeElement === element) element.parentElement!.closest<HTMLElement>("[tabindex]")?.focus({ preventScroll: true }); };
   }, []);
-  return <Button ref={button} kind={inline ? "text" : "primary"} className={inline ? undefined : "dispatch-recheck"} disabled={remaining > 0} blocked={busy} onClick={onRetry}>{remaining > 0 ? `${remaining}초 뒤 다시 확인` : "다시 확인하기"}</Button>;
+  return <><Button ref={button} kind={inline ? "text" : "primary"} className={inline ? undefined : "dispatch-recheck"} aria-label={recheckCopy.name(target)} blocked={busy || remaining > 0}
+    onClick={() => { ask(); onRetry(); }}>{remaining > 0 ? recheckCopy.wait(remaining) : recheckCopy.button}</Button>{voice}</>;
 }

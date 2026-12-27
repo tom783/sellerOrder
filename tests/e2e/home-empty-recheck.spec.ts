@@ -12,7 +12,7 @@ const shops = (page: Page) => page.getByRole("region", { name: "판매처 상태
 const sales = (page: Page) => page.getByRole("region", { name: "상품별 판매 현황", exact: true });
 const cell = (page: Page, name: string) => page.getByRole("button", { name: `${name}로 상품 거르기`, exact: true });
 const title = (page: Page, name: string) => list(page).getByRole("heading", { level: 2, name, exact: true });
-const again = (place: Locator) => place.getByRole("button", { name: "다시 확인하기", exact: true });
+const again = (place: Locator) => place.getByRole("button", { name: /다시 확인하기$/ });
 const pc = { width: 1440, height: 900 }, phone = { width: 390, height: 844 };
 const failed: Partial<QuietScene> = { summary: "fail", sales: "fail", shops: "fail" };
 /** 앞서 읽은 값. 새로 읽지 못했으면 하나도 남지 않아야 한다. */
@@ -187,7 +187,7 @@ test("가운데의 다시 확인하기를 키보드로 눌러도 초점이 목�
 });
 
 test("기다리라는 시간의 숫자는 읽어 주는 영역 밖에서 센다", async ({ page }) => {
-  await quietApi(page, { salesSize: 20 }); const live = surface(page).locator("[role=status], [role=alert]"), counting = surface(page).getByRole("button", { name: /초 뒤 다시 확인/ });
+  await quietApi(page, { salesSize: 20 }); const live = surface(page).locator("[role=status], [role=alert]"), counting = surface(page).getByRole("button", { name: /다시 확인하기$/ }).filter({ hasText: /초 뒤 다시 확인$/ });
   const outside = async (count: number) => {
     await expect(counting).toHaveCount(count); expect((await live.allTextContents()).filter(text => /\d초/.test(text))).toEqual([]);
     for (const button of await counting.all()) await expect(button).toBeDisabled();

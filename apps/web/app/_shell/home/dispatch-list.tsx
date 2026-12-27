@@ -13,6 +13,7 @@ import { DispatchRecheck } from "./dispatch-recheck.tsx";
 import { pendingCheck, useDispatchState, useOffline, useStacked } from "./dispatch-state.tsx";
 import { DispatchSummary } from "./dispatch-summary.tsx";
 import { SearchEmpty } from "./search-empty.tsx";
+import { useListNews } from "./task-check.tsx";
 
 const groups = [["overdue", "밀린 발주"], ["today", "오늘 보낼 발주"], ["automatic", "저절로 나갈 발주"]] as const;
 
@@ -42,6 +43,7 @@ export function DispatchList(props: ProductIndexProps) {
     : state.status === "ready" && (check === "failed" && confirmed !== null || check === "old" && query !== "");
   // 발주 요약의 답에 따라 실패 화면이 될 수 있으면 그 답까지 기다린다.
   const broken = state.status === "error" && (check !== "failed" || confirmed !== null) ? state.error : null;
+  useListNews(failed || partial && check !== "checking" ? "said" : state.status === "loading" ? "reading" : "quiet");
   const unmatched = !!query && answer?.items.length === 0 && (data === live || failed || partial);
   const count = home.state.status === "ready" ? home.state.data.pendingDispatch : null;
   const rows = (group?: string) => data?.items.filter(item => item.pendingDispatch?.group === group) ?? [];
@@ -54,7 +56,7 @@ export function DispatchList(props: ProductIndexProps) {
       <div className="product-results" ref={scroll} tabIndex={0} aria-label="상품 목록 스크롤" onScroll={() => { if (scroll.current && visible) positions.current.set(query, scroll.current.scrollTop); }}>
         {failed && <div className="dispatch-unchecked"><div role="alert"><h2>{offline ? "인터넷에 연결되지 않아 보낼 발주를 확인하지 못했어요" : "보낼 발주를 확인하지 못했어요"}</h2>
           <p><span>발주가 나갔는지도 지금은 알 수 없어요. </span><span>두 번 나가지 않게 다시 확인한 뒤 보내 주세요</span></p></div>
-          <DispatchRecheck error={home.state.status === "error" ? home.state.error : undefined} onRetry={home.retry} /></div>}
+          <DispatchRecheck target="dispatch" error={home.state.status === "error" ? home.state.error : undefined} onRetry={home.retry} /></div>}
         {partial && <DispatchPartial heading asOf={home.state.status === "ready" ? home.state.data.asOf : undefined} />}
         {unmatched && <SearchEmpty incomplete={partial || check !== null} />}
         {!data && !failed && !partial && (broken ? <ReadStatus label="상품 목록" error={broken} onRetry={props.onRetry} /> : <Skeleton rows={8} />)}

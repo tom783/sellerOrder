@@ -9,6 +9,7 @@ import type pg from "pg";
 import { id, insert } from "./g11-fixture.ts";
 import { blocked, environment, outcome } from "./g11-test-env.ts";
 import { columns, fixture, publish } from "./supplier-template-test.ts";
+import { linked } from "./order-link-fixture.ts";
 
 // T277-159 자체 출고 차수가 보내기와 공급사 취소 확인으로 새는 길(DB.md §24). 격리 PG17 전용.
 // 앞 판의 규칙은 verify-self-dispatch.ts가 그 판에 고정해 본다. 여기서는 새 판만 본다.
@@ -48,7 +49,7 @@ try {
   const addLine = (client: pg.Client, to: { batch: string; supplier: string }, item: string, run: string, who: Who = a, more: Row = {}) => insert(client, "po_lines", { ...more, seller_id: who.seller, batch_id: to.batch, fulfillment_id: run, order_item_id: item, product_snapshot: "합성", option_snapshot: "합성", sku_snapshot: [], quantity: 1, supplier_id: to.supplier });
   async function order(client: pg.Client, to: { batch: string; supplier: string }, more: { assign?: boolean; option?: string; who?: Who } = {}) {
     const who = more.who ?? a, own = { seller_id: who.seller };
-    const item = await insert(client, "order_items", { ...own, order_id: who.order, sales_source_id: who.source, external_order_item_id: id(), sale_option_id: more.option ?? who.option, quantity: 1, name_snapshot: "합성", option_snapshot: "합성", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: new Date() });
+    const item = await insert(client, "order_items", { ...own, order_id: who.order, sales_source_id: who.source, external_order_item_id: id(), sale_option_id: more.option ?? who.option, ...await linked(client, who.seller, who.source, more.option ?? who.option), quantity: 1, name_snapshot: "합성", option_snapshot: "합성", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: new Date() });
     const run = await insert(client, "fulfillment_runs", { ...own, order_item_id: item, supplier_id: to.supplier, kind: "primary", option_snapshot: {}, components_snapshot: [], state: "신규" }); await move(client, run, "TRN-ORD-01", {}, {}, who);
     const line = await addLine(client, to, item, run, who); if (more.assign !== false) await insert(client, "po_assignments", { ...own, order_item_id: item, fulfillment_id: run, batch_id: to.batch, line_id: line });
     return { item, run, line };

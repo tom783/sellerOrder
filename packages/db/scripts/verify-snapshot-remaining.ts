@@ -72,14 +72,15 @@ try {
     // 제외한 줄이 떠났다가 새 줄로 돌아온 주문. 제외는 줄마다라(T277-205, §16.2) 새 줄은 남은 줄이다.
     await run(x, async db => { await exclude(db, x, back); await h.release(db, x, back); await h.assign(db, x, back, x.batch, x.supplier); });
     if (frozen) await h.tx(root, x, async () => { await templateContext(root, x, "sellerorder_owner"); const now = await h.now(root); await h.move(root, x.seller, "PO-01", x.batch); await h.move(root, x.seller, "PO-03", x.batch, { set: { frozen_at: now, ...(template ? { template_snapshot_id: await snapshot(root, x), template_revision: 1 } : {}) } }); await h.fail(root, x); });
-    // 확정한 뒤 제외를 되살린 주문. 양식 고정본이 있으면 확정할 때 빠진 그대로 남지 않은 주문이고, 없으면 제외 기록을 보므로 남은 주문이다.
-    await run(x, async db => assert.equal((await db.query("UPDATE po_exclusions SET override_by=$3,override_at=clock_timestamp() WHERE batch_id=$1 AND order_item_id=$2", [x.batch, after.item, x.user])).rowCount, 1, label));
+    // 확정한 뒤 제외를 되살린 주문. 양식 고정본이 있으면 확정할 때 빠진 그대로 남지 않은 주문이다. 고정본 없이 확정했으면 되살리지 못하고(T277-321, §16.5), 확정 전이면 남은 주문이 된다.
+    const stuck = !template && frozen, revival = await outcome(run(x, async db => assert.equal((await db.query("UPDATE po_exclusions SET override_by=$3,override_at=clock_timestamp() WHERE batch_id=$1 AND order_item_id=$2", [x.batch, after.item, x.user])).rowCount, 1, label)));
+    assert.equal((revival.error as { constraint?: string } | undefined)?.constraint, stuck ? "po_exclusions_revive_frozen" : undefined, `${label}: ${revival.error?.message}`);
     assert.equal(await count("po_lines WHERE batch_id=$1 AND order_item_id=$2", [x.batch, twice.item]), 2, label);
     const s = await run2(x, true); compared += await agrees(label, s.home); assert.deepEqual(s.stored, s.source, label);
-    const kept = (await root.query("SELECT order_item_id i FROM read_snapshot_dispatch_items WHERE snapshot_id=$1 AND remaining", [s.home])).rows.map(v => v.i); assert.deepEqual(kept.sort(), [plain, revived, twice, back, ...(template ? [] : [after])].map(i => i.item).sort(), `${label}: 남은 주문`);
+    const kept = (await root.query("SELECT order_item_id i FROM read_snapshot_dispatch_items WHERE snapshot_id=$1 AND remaining", [s.home])).rows.map(v => v.i); assert.deepEqual(kept.sort(), [plain, revived, twice, back, ...(template || stuck ? [] : [after])].map(i => i.item).sort(), `${label}: 남은 주문`);
   }
   assert.equal(compared, 24);
-  ok("SR03 제외한 줄·필수 칸이 빈 줄·끝난 줄은 false, 되살린 주문, 끝난 줄 옆의 새 줄, 제외한 줄이 떠난 뒤 돌아온 새 줄은 true. 확정한 뒤 되살린 주문은 양식 고정본이 있으면 false. 양식 고정본이 있든 없든 so_handoff_open_items와 같음");
+  ok("SR03 제외한 줄·필수 칸이 빈 줄·끝난 줄은 false, 되살린 주문, 끝난 줄 옆의 새 줄, 제외한 줄이 떠난 뒤 돌아온 새 줄은 true. 확정한 뒤 되살린 주문은 양식 고정본이 있으면 false, 없으면 되살리기를 거부. 양식 고정본이 있든 없든 so_handoff_open_items와 같음");
 
   // SR04 취소된 차수
   { const x = await open(3); await deliver(x, await at(0.2), night); await run(x, async db => r.end(db, x.items[0]!, await at(0.3))); await again(x, await at(0.4), "실패"); await run(x, async db => { for (const i of x.items) await h.release(db, x, i); await act(x, "PO-36")(db); }); assert.equal(await state(x), "취소됨"); await check("오늘 전달된 뒤 PO-36", x, only(x, 0, 3)); }

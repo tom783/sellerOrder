@@ -6,7 +6,7 @@ import { hasNewName, homeTaskRowPageSchema, homeTaskSchema, newNames, sameHomeSn
 import { useWorkData } from "../work-data.tsx";
 import { useHomeTaskCheck } from "./task-check.tsx";
 import { byBadgeOrder } from "./task-format.ts";
-import { inFilter, isSupplierKey, rowKey, taskInRow, taskKey } from "./task-rows.ts";
+import { inFilter, isSupplierKey, rowKey, taskInRow, taskKey, unlinkedTaskDetailKey } from "./task-rows.ts";
 
 const { products, urgent, dueAt, reason, badgeKind, deadline } = homeTaskSchema.shape;
 /** 이 화면이 아직 모르는 종류. 버리지 않고 이름과 까닭만 받아 "아직 만들지 않은 종류"로 보인다. */
@@ -68,7 +68,8 @@ export function tasksOf(check: TaskCheck, productId: string, filter: HomeFilter 
   return tasks.sort(byFilter(filter, first));
 }
 /** 제 줄로 여는 할 일. 한 연결 줄의 취소·반품은 여럿일 수 있고 상품의 할 일과 같은 순서로 보인다. */
-export const tasksOfKey = (check: TaskCheck, key: string, filter: HomeFilter | null = null) => check.items.filter(task => taskKey(task) === key).sort(byBadgeOrder).sort(byFilter(filter));
+export const tasksOfKey = (check: TaskCheck, key: string, filter: HomeFilter | null = null) => check.items
+  .filter(task => taskKey(task) === key || task.relation === "unlinked_sale" && unlinkedTaskDetailKey(task) === key).sort(byBadgeOrder).sort(byFilter(filter));
 
 /** 이번 홈 요약과 같은 기준으로 읽은 할 일. supplier는 함께 읽을 공급처의 할 일이다. */
 function useTaskCheck(supplier: string | null) {
@@ -108,6 +109,6 @@ export function useShownTasks(picked: string) {
   const last = shown.picked === picked ? shown : { picked, check: null, failed: false, round: shown.round };
   const next = check ? { picked, check, failed: false, round: check !== last.check && (last.check || last.failed) ? last.round + 1 : last.round } : failed && !last.failed ? { ...last, failed: true } : last;
   if (next.check !== shown.check || next.failed !== shown.failed || next.picked !== shown.picked) setShown(next);
-  return { check: next.check, failed: next.failed, round: next.round, fresh: check !== null, busy: !check && !failed, retry };
+  return { picked, check: next.check, failed: next.failed, round: next.round, fresh: check !== null, busy: !check && !failed, retry };
 }
 export type ShownTasks = ReturnType<typeof useShownTasks>;

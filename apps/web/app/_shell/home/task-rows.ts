@@ -40,6 +40,9 @@ export const listedName = ({ listing, target }: Pick<DetailTask, "listing" | "ta
 export const taskIdentity = ({ id, processingAction, target }: Pick<DetailTask, "id" | "processingAction" | "target">) => !processingAction || !target ? id
   : JSON.stringify([processingAction, target.kind, target.id ?? null, target.salesSourceId && target.listingIdentity ? listingKey({ salesSourceId: target.salesSourceId, listingIdentity: target.listingIdentity }) : null]);
 
+/** 발주 요약에서 연결되지 않은 판매의 할 일 하나를 상세로 연다. */
+export const unlinkedTaskDetailKey = (task: DetailTask) => `unlinked-task:${taskIdentity(task)}`;
+
 /**
  * 줄을 누르면 갈 곳(R393). 홈 안에서 열 수 있는 줄인지를 정하는 한 곳이다.
  * "product"는 상품의 할 일을, "batch"는 발주 요약의 그 발주서를, "task"는 그 할 일을 홈에서 열고 "away"는 다른 화면으로 간다. PC에서 저절로 여는 첫 줄은 "away"인 줄을 건너뛴다.
@@ -69,6 +72,26 @@ export function rowKey(row: TaskRow) {
   const opens = rowOpens(row);
   return opens.in === "task" ? opens.key : row.group;
 }
+
+/** 목록의 줄을 새 조회에서도 가린다. 주소의 row는 상품이나 발주서와 함께 쓰는 값이다. */
+export function listRowIdentity(row: TaskRow) {
+  switch (row.kind) {
+    case "product": return JSON.stringify([row.kind, row.group, row.representativeProductId]);
+    case "dispatch": return JSON.stringify([row.kind, row.group, row.dispatch!.id]);
+    case "unlinked_claim": return JSON.stringify([row.kind, row.group, claimKey(row.listing!)]);
+    default: return JSON.stringify([row.kind, row.group, taskIdentity(row)]);
+  }
+}
+
+/** 저장한 할 일이 속한 줄. 주소가 상세를 직접 열 때에도 같은 값이다. */
+export function claimListRowIdentity(task: DetailTask, productId: string | null) {
+  if (task.relation === "unlinked_claim" && task.listing) return JSON.stringify(["unlinked_claim", task.group, claimKey(task.listing)]);
+  if (productId === null || !task.group) return null;
+  return new Set(task.products.map(product => product.productId)).size > 1
+    ? JSON.stringify(["shared", task.group, taskIdentity(task)])
+    : JSON.stringify(["product", task.group, productId]);
+}
+
 /** 그 할 일이 고른 줄에 모인 것인가. 상품 줄은 그 상품만의 일을 센다. */
 export function taskInRow(task: DetailTask, key: string) {
   if (task.target && task.processingAction && targetKey(task.processingAction, { kind: task.target.kind as HomeTaskTarget["kind"], id: task.target.id ?? null }) === key) return true;

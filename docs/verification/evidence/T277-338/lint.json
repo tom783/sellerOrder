@@ -1,0 +1,10 @@
+{
+ "head": "013c1f9ad2dfc0ccd2532e7e2778c610a0796728",
+ "screens": {
+  "addressed-task-gone": "검사: FAIL 0 · 경고 6 · 예외 0",
+  "connection-help": "검사: FAIL 0 · 경고 4 · 예외 0",
+  "excluded-known": "검사: FAIL 0 · 경고 2 · 예외 0",
+  "excluded-uncollected": "검사: FAIL 0 · 경고 2 · 예외 0",
+  "product-quantity": "검사: FAIL 0 · 경고 2 · 예외 0"
+ }
+}

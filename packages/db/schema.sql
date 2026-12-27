@@ -1032,7 +1032,8 @@ DECLARE n integer:=0; m integer:=0; t timestamptz:=clock_timestamp(); r record; 
   DELETE FROM public.read_snapshot_coverage WHERE seller_id=public.so_seller_id() AND snapshot_id=r.id;
   UPDATE public.read_snapshot_tokens SET after_position=NULL WHERE seller_id=public.so_seller_id() AND snapshot_id=r.id;
   UPDATE public.read_snapshots SET payload_purged_at=t,actor_user_id=NULL,visibility_digest=NULL,work_from=NULL,work_to=NULL,
-   display_from=NULL,display_to=NULL,connection_token_id=NULL,connection_row_count=NULL,build_xid=NULL,mvcc_snapshot=NULL,excluded_order_count=NULL
+   display_from=NULL,display_to=NULL,connection_token_id=NULL,connection_row_count=NULL,build_xid=NULL,mvcc_snapshot=NULL,excluded_order_count=NULL,
+   next_dispatch_state=NULL,next_dispatch_at=NULL,next_dispatch_reason=NULL
    WHERE seller_id=public.so_seller_id() AND id=r.id;
   n:=n+1;
  END LOOP;
@@ -1356,7 +1357,7 @@ CREATE FUNCTION public.so_create_batch_template_snapshot(p_batch uuid, p_expecte
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
 DECLARE b public.purchase_orders; t public.supplier_template_versions; sid uuid:=public.so_seller_id(); result uuid;
- root_tables text[]; root_ids uuid[]; check_tables text[]; check_ids uuid[]; line_fact record; need_units boolean:=false; need_units_required boolean:=false; need_name boolean:=false; units numeric; component_count integer; sku_suppliers integer;
+ root_tables text[]; root_ids uuid[]; check_tables text[]; check_ids uuid[]; line_fact record; need_units boolean:=false; need_units_required boolean:=false; need_name boolean:=false; units numeric; ordered bigint; component_count integer; sku_suppliers integer;
 BEGIN
  SELECT * INTO b FROM public.purchase_orders WHERE seller_id=sid AND id=p_batch;
  IF b.id IS NULL THEN RAISE EXCEPTION '차수 범위 밖' USING ERRCODE='42501'; END IF;
@@ -1397,15 +1398,17 @@ BEGIN
   IF sku_suppliers>1 THEN
    RAISE EXCEPTION '구성 SKU의 다른 공급처로 분할 발주 불가' USING ERRCODE='23514'; END IF;
   IF need_name AND line_fact.item_name IS NULL THEN RAISE EXCEPTION '양식 필수 공급처 품목명 누락: 먼저 제외/예외 원자 저장 필요' USING ERRCODE='23514'; END IF;
+  -- 내 판매 옵션 수량 = 주문 수량 × 연결 배수. 배수는 주문이 따르는 연결에서 읽고, 확정할 때 줄에 남기는 값과 같은 함수를 쓴다(DB.md §16.5).
+  ordered:=line_fact.quantity::bigint*public.so_order_item_multiplier(sid,line_fact.order_item_id);
   units:=NULL;
   IF need_units THEN
    IF component_count=1 THEN
-    SELECT c.units::numeric*line_fact.quantity INTO units FROM public.option_components c WHERE c.seller_id=sid AND c.sale_option_id=line_fact.sale_option_id;
+    SELECT c.units::numeric*ordered INTO units FROM public.option_components c WHERE c.seller_id=sid AND c.sale_option_id=line_fact.sale_option_id;
    ELSE units:=NULL; END IF;
    IF need_units_required AND units IS NULL THEN RAISE EXCEPTION '필수 낱개 수량 미정: 해당 주문 제외/예외 원자 저장 필요' USING ERRCODE='23514'; END IF;
   END IF;
   INSERT INTO public.batch_template_line_snapshots(seller_id,batch_id,snapshot_id,line_id,order_item_id,sale_option_id,option_revision,supplier_item_name_text,order_quantity_text,unit_quantity_text)
-  VALUES(sid,b.id,result,line_fact.line_id,line_fact.order_item_id,line_fact.sale_option_id,line_fact.mutation_revision,line_fact.item_name,line_fact.quantity::text,units::text);
+  VALUES(sid,b.id,result,line_fact.line_id,line_fact.order_item_id,line_fact.sale_option_id,line_fact.mutation_revision,line_fact.item_name,ordered::text,units::text);
  END LOOP;
  RETURN result;
 END $$;
@@ -1834,6 +1837,133 @@ END $$;
 
 
 --
+-- Name: so_exclude_unknown_order_quantities(uuid, bigint, text, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_exclude_unknown_order_quantities(p_batch uuid, p_expected bigint, p_policy_revision text, p_correlation_id uuid) RETURNS TABLE(excluded_order_item_ids uuid[], remaining_count integer, mutation_revision bigint)
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE
+ sid uuid:=public.so_seller_id();
+ batch public.purchase_orders;
+ root_tables text[];
+ root_ids uuid[];
+ candidate record;
+ safe_line_ids uuid[];
+ open_line_ids uuid[];
+ included_line_ids uuid[];
+ checked timestamptz;
+ run_version bigint;
+BEGIN
+ IF nullif(btrim(p_policy_revision),'') IS NULL OR p_correlation_id IS NULL THEN
+  RAISE EXCEPTION '제외 사건의 정책판과 요청 ID 필요' USING ERRCODE='23514';
+ END IF;
+ SELECT b.* INTO batch FROM public.purchase_orders b WHERE b.seller_id=sid AND b.id=p_batch;
+ IF NOT FOUND THEN RAISE EXCEPTION '차수 범위 밖' USING ERRCODE='42501'; END IF;
+
+ -- 주문에 딸린 다른 차수까지 잠근다. 줄 추가·이동도 같은 주문과 차수의 판을 올린다.
+ -- 바로 이어지는 양식 고정에 필요한 상품과 옵션도 차수보다 먼저 잠근다.
+ SELECT array_agg(root_table ORDER BY public.so_mutation_rank(root_table),root_id),
+        array_agg(root_id ORDER BY public.so_mutation_rank(root_table),root_id)
+ INTO root_tables,root_ids FROM (
+  SELECT * FROM public.so_mutation_targets('purchase_orders',to_jsonb(batch),ARRAY[]::text[])
+  UNION SELECT 'suppliers',batch.supplier_id
+  UNION
+  SELECT r.root_table,r.root_id
+   FROM public.po_lines l JOIN public.order_items i ON (i.seller_id,i.id)=(l.seller_id,l.order_item_id)
+   JOIN public.sale_options o ON (o.seller_id,o.id)=(i.seller_id,i.sale_option_id)
+   CROSS JOIN LATERAL (VALUES ('sale_options',o.id),('products',o.product_id)) r(root_table,root_id)
+   WHERE l.seller_id=sid AND l.batch_id=p_batch AND l.ended_at IS NULL
+ ) roots;
+ PERFORM public.so_lock_mutation_roots(root_tables,root_ids);
+
+ SELECT b.* INTO batch FROM public.purchase_orders b WHERE b.seller_id=sid AND b.id=p_batch;
+ IF batch.mutation_revision IS DISTINCT FROM p_expected OR batch.state IS DISTINCT FROM '차수열림'
+   OR num_nonnulls(batch.frozen_at,batch.delivered_at,batch.template_snapshot_id)>0 THEN
+  RAISE EXCEPTION '열린 차수의 수량 확인 전제 판이 바뀜'
+   USING ERRCODE='40001', CONSTRAINT='batch_quantity_check_revision';
+ END IF;
+
+ excluded_order_item_ids:='{}';
+ FOR candidate IN
+  SELECT DISTINCT i.id AS item_id,f.id AS run_id,f.version
+  FROM public.po_lines l
+  JOIN public.order_items i ON (i.seller_id,i.id)=(l.seller_id,l.order_item_id)
+  JOIN public.fulfillment_runs f ON (f.seller_id,f.id)=(l.seller_id,l.fulfillment_id)
+  WHERE l.seller_id=sid AND l.batch_id=p_batch AND l.ended_at IS NULL
+   AND f.ended_at IS NULL AND f.state='발주대기'
+   AND i.quantity_unit='listing' AND i.sale_option_id IS NOT NULL AND i.mapping_rule_id IS NULL
+   AND public.so_self_line_kept(sid,l.id)
+   AND NOT public.so_batch_maybe_sent(sid,p_batch,i.id,'infinity')
+   AND NOT public.so_run_left_sent(sid,f.id)
+  ORDER BY i.id
+ LOOP
+  -- 활성 배정은 하나지만, 한 이행의 끝나지 않은 줄은 여러 차수에 있을 수 있다.
+  -- 배수는 이행이 따르는 주문의 값이므로 아직 열린 차수의 해당 이행 줄을 함께 끝낸다.
+  SELECT array_agg(l.id),
+         array_agg(l.id) FILTER (WHERE l.ended_at IS NULL),
+         array_agg(l.id) FILTER (WHERE l.ended_at IS NULL AND public.so_self_line_kept(sid,l.id))
+  INTO safe_line_ids,open_line_ids,included_line_ids
+  FROM public.po_lines l
+  JOIN public.purchase_orders b ON (b.seller_id,b.id)=(l.seller_id,l.batch_id)
+  WHERE l.seller_id=sid AND l.fulfillment_id=candidate.run_id
+   AND b.state='차수열림' AND num_nonnulls(b.frozen_at,b.delivered_at,b.template_snapshot_id)=0
+   AND NOT public.so_batch_maybe_sent(sid,b.id,l.order_item_id,'infinity');
+
+  checked:=clock_timestamp();
+  UPDATE public.po_lines SET ended_at=checked,updated_at=checked
+   WHERE seller_id=sid AND id=ANY(open_line_ids);
+  DELETE FROM public.po_assignments a
+   WHERE a.seller_id=sid AND a.fulfillment_id=candidate.run_id AND a.line_id=ANY(safe_line_ids);
+  INSERT INTO public.po_exclusions(seller_id,batch_id,order_item_id,line_id,reason,checked_at)
+   SELECT sid,l.batch_id,l.order_item_id,l.id,'quantity_unknown',checked
+   FROM public.po_lines l WHERE l.seller_id=sid AND l.id=ANY(included_line_ids)
+   ON CONFLICT ON CONSTRAINT po_exclusions_line_once DO UPDATE
+   SET reason=excluded.reason,checked_at=excluded.checked_at,override_by=NULL,override_at=NULL,updated_at=checked;
+
+  excluded_order_item_ids:=array_append(excluded_order_item_ids,candidate.item_id);
+  -- 준비를 시작했거나 확정한 다른 차수의 줄과 배정은 그 차수에서 처리한다.
+  IF EXISTS(SELECT 1 FROM public.po_lines l WHERE l.seller_id=sid AND l.fulfillment_id=candidate.run_id AND l.ended_at IS NULL)
+    OR EXISTS(SELECT 1 FROM public.po_assignments a WHERE a.seller_id=sid AND a.fulfillment_id=candidate.run_id) THEN
+   CONTINUE;
+  END IF;
+
+  UPDATE public.fulfillment_runs f SET state='매칭필요',supplier_id=NULL,version=f.version+1,updated_at=checked
+   WHERE f.seller_id=sid AND f.id=candidate.run_id AND f.version=candidate.version AND f.state='발주대기'
+   RETURNING f.version INTO run_version;
+  IF NOT FOUND THEN RAISE EXCEPTION '발주 수량 확인 중 이행이 바뀜' USING ERRCODE='40001'; END IF;
+  INSERT INTO public.state_events(seller_id,domain,fulfillment_id,transition_id,from_state,to_state,actor_type,
+   reason_code,occurred_at,policy_revision,correlation_id,aggregate_version)
+   VALUES(sid,'fulfillment',candidate.run_id,'TRN-ORD-35','발주대기','매칭필요','system',
+    'quantity_unknown',checked,p_policy_revision,p_correlation_id,run_version);
+ END LOOP;
+
+ remaining_count:=cardinality(public.so_handoff_open_items(sid,p_batch));
+ SELECT b.mutation_revision INTO mutation_revision FROM public.purchase_orders b WHERE b.seller_id=sid AND b.id=p_batch;
+ RETURN NEXT;
+END $$;
+
+
+--
+-- Name: so_exclusion_revive_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_exclusion_revive_guard() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ -- 빠졌는지는 so_handoff_open_items와 같은 조건으로 본다.
+ IF EXISTS(SELECT 1 FROM public.purchase_orders p JOIN public.po_lines l ON l.seller_id=p.seller_id AND l.batch_id=p.id
+   WHERE p.seller_id=OLD.seller_id AND p.id=OLD.batch_id AND p.frozen_at IS NOT NULL AND p.template_snapshot_id IS NULL
+    AND l.id=OLD.line_id AND l.order_item_id=OLD.order_item_id AND l.mapping_multiplier IS NULL
+    AND NOT EXISTS(SELECT 1 FROM public.po_exclusions x WHERE x.seller_id=l.seller_id AND x.batch_id=l.batch_id AND x.order_item_id=l.order_item_id AND x.line_id=l.id AND (x.override_by IS NULL OR x.reason='양식 필수 칸 비어 있음'))) THEN
+  RAISE EXCEPTION '확정할 때 빠진 발주 줄은 되살릴 수 없음' USING ERRCODE='23514',CONSTRAINT='po_exclusions_revive_frozen',DETAIL='order_item_id='||OLD.order_item_id; END IF;
+ RETURN NULL;
+END $$;
+
+
+--
 -- Name: so_file_inspection_consistent(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -2086,6 +2216,31 @@ BEGIN
   IF frozen AND (TG_OP<>'UPDATE' OR (to_jsonb(NEW)-'ended_at'-'updated_at') IS DISTINCT FROM (to_jsonb(OLD)-'ended_at'-'updated_at')) THEN
     RAISE EXCEPTION '전송 확정 차수의 포함 목록 수정 금지' USING ERRCODE='23514'; END IF;
   IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;
+END $$;
+
+
+--
+-- Name: so_freeze_multiplier(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_freeze_multiplier() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE wrong uuid; BEGIN
+ UPDATE public.po_lines l SET mapping_multiplier=public.so_order_item_multiplier(l.seller_id,l.order_item_id)
+ WHERE l.seller_id=NEW.seller_id AND l.batch_id=NEW.id AND l.ended_at IS NULL AND NOT EXISTS(SELECT 1 FROM public.po_exclusions e
+  WHERE e.seller_id=l.seller_id AND e.batch_id=l.batch_id AND e.order_item_id=l.order_item_id AND e.line_id=l.id AND (e.override_by IS NULL OR e.reason='양식 필수 칸 비어 있음'));
+ -- 보낸 수는 뒤에 줄의 수량 × 배수로 읽는다. 양식과 배수는 주문의 수량으로 정하므로 줄이 다르면 확정하지 않는다. 배수를 적은 줄이 보낼 줄이다.
+ SELECT l.order_item_id INTO wrong FROM public.po_lines l JOIN public.order_items i ON i.seller_id=l.seller_id AND i.id=l.order_item_id
+  WHERE l.seller_id=NEW.seller_id AND l.batch_id=NEW.id AND l.mapping_multiplier IS NOT NULL AND l.quantity<>i.quantity ORDER BY l.order_item_id LIMIT 1;
+ IF FOUND THEN RAISE EXCEPTION '발주 줄의 수량이 주문과 다름: 줄의 수량을 고치고 양식을 다시 만들어야 함' USING ERRCODE='40001',CONSTRAINT='po_lines_order_quantity',DETAIL='order_item_id='||wrong; END IF;
+ -- 양식에 적힌 수와 줄에 남기는 배수가 어긋나면 확정하지 않는다. 앞 판이 배수를 곱하지 않고 만들어 둔 양식이 그렇다. 다시 만들면 된다.
+ IF NEW.template_snapshot_id IS NOT NULL AND EXISTS(SELECT 1 FROM public.batch_template_line_snapshots s JOIN public.po_lines l ON l.seller_id=s.seller_id AND l.id=s.line_id
+   JOIN public.order_items i ON i.seller_id=l.seller_id AND i.id=l.order_item_id
+   WHERE s.seller_id=NEW.seller_id AND s.snapshot_id=NEW.template_snapshot_id AND s.order_quantity_text IS DISTINCT FROM (i.quantity::bigint*l.mapping_multiplier)::text) THEN
+  RAISE EXCEPTION '양식의 수량이 연결 배수와 다름: 양식을 다시 만들어야 함' USING ERRCODE='40001',CONSTRAINT='order_item_multiplier_form'; END IF;
+ RETURN NEW;
 END $$;
 
 
@@ -2717,7 +2872,26 @@ CREATE FUNCTION public.so_line_left_out(p_seller uuid, p_line uuid) RETURNS bool
   AND CASE WHEN p.template_snapshot_id IS NOT NULL THEN NOT EXISTS(SELECT 1 FROM public.batch_template_line_snapshots t WHERE t.seller_id=l.seller_id AND t.snapshot_id=p.template_snapshot_id AND t.line_id=l.id)
    ELSE EXISTS(SELECT 1 FROM public.po_exclusions x WHERE x.seller_id=l.seller_id AND x.line_id=l.id AND (x.override_by IS NULL OR x.reason='양식 필수 칸 비어 있음')
     -- 보내기를 시작한 뒤나 옮기면서 적은 제외는 근거가 되지 않는다.
-    AND x.created_at<coalesce((SELECT min(e.recorded_at) FROM public.state_events e WHERE e.seller_id=p.seller_id AND e.batch_id=p.id AND e.to_state IN ('전송중','확인완료')),transaction_timestamp())) END);
+    AND (x.created_at<coalesce((SELECT min(e.recorded_at) FROM public.state_events e WHERE e.seller_id=p.seller_id AND e.batch_id=p.id AND e.to_state IN ('전송중','확인완료')),transaction_timestamp())
+    -- 같은 transaction의 전송전확인보다 먼저 배수 미상으로 끝낸 줄은 발주에서 빠진 근거다.
+    OR (greatest(l.ended_at,x.created_at)<(SELECT min(e.recorded_at) FROM public.state_events e
+      WHERE e.seller_id=p_seller AND e.batch_id=l.batch_id AND e.transition_id='TRN-PO-01')
+     AND EXISTS(SELECT 1 FROM public.state_events e
+      WHERE e.seller_id=p_seller AND e.fulfillment_id=l.fulfillment_id AND e.transition_id='TRN-ORD-35'
+       AND e.actor_type='system' AND e.reason_code='quantity_unknown' AND e.occurred_at=l.ended_at)))) END);
+END $$;
+
+
+--
+-- Name: so_line_multiplier_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_line_multiplier_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ IF TG_OP='UPDATE' AND current_user='sellerorder_owner' AND pg_trigger_depth()>1 THEN RETURN NEW; END IF;
+ RAISE EXCEPTION '발주 줄의 연결 배수는 확정할 때 DB가 적음' USING ERRCODE='23514',CONSTRAINT='po_lines_mapping_multiplier_owner';
 END $$;
 
 
@@ -3272,6 +3446,23 @@ DECLARE c record; BEGIN
  END IF;
  NEW.cost_contract_revision:='SUPPLY-COST-1';
  RETURN NEW;
+END $$;
+
+
+--
+-- Name: so_order_item_multiplier(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_order_item_multiplier(p_seller uuid, p_item uuid) RETURNS integer
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE i record; BEGIN
+ SELECT x.quantity,CASE x.quantity_unit WHEN 'sale_option' THEN 1 WHEN 'listing' THEN m.quantity_multiplier END multiplier INTO i
+ FROM public.order_items x LEFT JOIN public.mapping_rules m ON m.seller_id=x.seller_id AND m.id=x.mapping_rule_id WHERE x.seller_id=p_seller AND x.id=p_item;
+ IF i.multiplier IS NULL THEN RAISE EXCEPTION '연결이 없어 발주 수량을 정할 수 없는 주문' USING ERRCODE='23514',CONSTRAINT='order_item_multiplier_known',DETAIL='order_item_id='||p_item; END IF;
+ IF i.quantity::bigint*i.multiplier>2147483647 THEN RAISE EXCEPTION '연결 배수를 곱한 수량이 범위를 넘음' USING ERRCODE='22003',CONSTRAINT='order_item_multiplier_range',DETAIL='order_item_id='||p_item; END IF;
+ RETURN i.multiplier;
 END $$;
 
 
@@ -3875,6 +4066,44 @@ COMMENT ON FUNCTION public.so_purge_record_primitive(p_kind text, p_id uuid) IS 
 
 
 --
+-- Name: so_quantity_unit_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_quantity_unit_guard() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE method text; intake uuid; BEGIN
+ IF TG_TABLE_NAME='intakes' THEN
+  IF EXISTS(SELECT 1 FROM public.orders o WHERE o.seller_id=NEW.seller_id AND o.intake_id=NEW.id) THEN
+   RAISE EXCEPTION '주문을 등록한 접수의 방법 변경 금지' USING ERRCODE='23514',CONSTRAINT='order_items_quantity_unit_intake'; END IF;
+  RETURN NEW;
+ ELSIF TG_TABLE_NAME='orders' THEN
+  IF EXISTS(SELECT 1 FROM public.order_items x WHERE x.seller_id=NEW.seller_id AND x.order_id=NEW.id) THEN
+   RAISE EXCEPTION '상품주문이 있는 주문의 접수 변경 금지' USING ERRCODE='23514',CONSTRAINT='order_items_quantity_unit_intake'; END IF;
+  RETURN NEW;
+ END IF;
+ IF TG_OP='UPDATE' THEN
+  IF (NEW.quantity_unit,NEW.order_id) IS DISTINCT FROM (OLD.quantity_unit,OLD.order_id) THEN
+   RAISE EXCEPTION '등록한 주문의 수량 단위 변경 금지' USING ERRCODE='23514',CONSTRAINT='order_items_quantity_unit_fixed'; END IF;
+  RETURN NEW;
+ END IF;
+ IF NEW.quantity_unit IS NULL THEN RETURN NEW; END IF; -- NOT NULL이 거부한다.
+ SELECT i.intake_method,o.intake_id INTO method,intake FROM public.orders o LEFT JOIN public.intakes i ON i.seller_id=o.seller_id AND i.id=o.intake_id
+  WHERE o.seller_id=NEW.seller_id AND o.id=NEW.order_id FOR KEY SHARE OF o;
+ IF NOT FOUND THEN RAISE EXCEPTION '주문이 먼저 있어야 수량 단위를 정할 수 있음' USING ERRCODE='23503',CONSTRAINT='order_items_quantity_unit_intake'; END IF;
+ IF NOT coalesce(CASE WHEN intake IS NULL THEN NEW.quantity_unit='listing' WHEN method='form' THEN NEW.quantity_unit='listing'
+   WHEN method IN ('direct','paste') THEN NEW.quantity_unit='sale_option' WHEN method='excel' THEN true END,false) THEN
+  RAISE EXCEPTION '접수 방법과 맞지 않는 수량 단위' USING ERRCODE='23514',CONSTRAINT='order_items_quantity_unit_intake'; END IF;
+ -- 견주는 것은 살 때 고른 연결이다. 그 뒤에 퇴역했거나 다른 상품으로 연결했어도 등록을 막지 않는다.
+ IF method='form' AND NOT EXISTS(SELECT 1 FROM public.intake_lines l JOIN public.order_form_lines f ON f.seller_id=l.seller_id AND f.id=l.source_form_line_id
+   WHERE l.seller_id=NEW.seller_id AND l.intake_id=intake AND f.selected_mapping_rule_id=NEW.mapping_rule_id) THEN
+  RAISE EXCEPTION '주문서에서 산 연결이 아님' USING ERRCODE='23514',CONSTRAINT='order_items_form_mapping'; END IF;
+ RETURN NEW;
+END $$;
+
+
+--
 -- Name: so_read_cursor_binding(uuid, text, bytea); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -3936,7 +4165,18 @@ CREATE FUNCTION public.so_read_ids_valid(sid uuid, t text, ids uuid[]) RETURNS b
     LANGUAGE plpgsql STABLE
     SET search_path TO 'pg_catalog', 'public'
     AS $_$ DECLARE n bigint; BEGIN
- IF t NOT IN ('products','exceptions','sales_listings','jobs') OR ids IS NULL OR array_position(ids,NULL) IS NOT NULL OR cardinality(ids)<>(SELECT count(DISTINCT x) FROM unnest(ids) x) THEN RETURN false; END IF;
+ IF t NOT IN ('products','exceptions','sales_listings','jobs') OR ids IS NULL OR array_position(ids,NULL) IS NOT NULL
+   OR (cardinality(ids)>1 AND cardinality(ids)<>(SELECT count(DISTINCT x) FROM unnest(ids) x)) THEN RETURN false; END IF;
+ -- 단일 키는 배열 추정 대신 고유 키의 동등 조회를 쓴다.
+ IF cardinality(ids)=1 THEN
+  CASE t
+   WHEN 'products' THEN RETURN EXISTS(SELECT 1 FROM public.products WHERE seller_id=sid AND id=ids[array_lower(ids,1)]);
+   WHEN 'exceptions' THEN RETURN EXISTS(SELECT 1 FROM public.exceptions WHERE seller_id=sid AND id=ids[array_lower(ids,1)]);
+   WHEN 'sales_listings' THEN RETURN EXISTS(SELECT 1 FROM public.sales_listings WHERE seller_id=sid AND id=ids[array_lower(ids,1)]);
+   WHEN 'jobs' THEN RETURN EXISTS(SELECT 1 FROM public.jobs WHERE seller_id=sid AND id=ids[array_lower(ids,1)]);
+   ELSE NULL;
+  END CASE;
+ END IF;
  EXECUTE format('SELECT count(*) FROM public.%I WHERE seller_id=$1 AND id=ANY($2)',t) INTO n USING sid,ids;
  RETURN n=cardinality(ids);
 END $_$;
@@ -4106,7 +4346,7 @@ CREATE FUNCTION public.so_read_snapshot_guard() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'public'
     AS $_$
-DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snapshot_tokens; ex public.exceptions; b public.purchase_orders; cp public.collection_checkpoints; l public.sales_listings; opt public.sale_options; causes uuid[]; member jsonb; ids uuid[]; tbl text; target uuid; BEGIN
+DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snapshot_tokens; ex public.exceptions; b public.purchase_orders; cp public.collection_checkpoints; l public.sales_listings; opt public.sale_options; causes uuid[]; member jsonb; ids uuid[]; tbl text; target uuid; exceptions_cursor refcursor; single_evidence boolean; evidence record; BEGIN
  IF TG_OP='UPDATE' THEN
   IF TG_TABLE_NAME='read_snapshot_tokens' THEN
   IF OLD.expires_at<=clock_timestamp() AND OLD.snapshot_id IS NOT NULL AND NEW.snapshot_id IS NOT DISTINCT FROM OLD.snapshot_id AND NEW.after_position IS NULL
@@ -4119,7 +4359,8 @@ DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snaps
    AND NEW.payload_purged_at IS NOT NULL AND NEW.payload_purged_at>=OLD.expires_at AND NEW.payload_purged_at<=clock_timestamp()
    AND ROW(NEW.id,NEW.seller_id,NEW.kind,NEW.as_of,NEW.expires_at,NEW.forget_at,NEW.request_fingerprint_salt,NEW.request_fingerprint_version)
     IS NOT DISTINCT FROM ROW(OLD.id,OLD.seller_id,OLD.kind,OLD.as_of,OLD.expires_at,OLD.forget_at,OLD.request_fingerprint_salt,OLD.request_fingerprint_version)
-   AND num_nonnulls(NEW.actor_user_id,NEW.visibility_digest,NEW.work_from,NEW.work_to,NEW.display_from,NEW.display_to,NEW.connection_token_id,NEW.connection_row_count,NEW.build_xid,NEW.mvcc_snapshot)=0 THEN RETURN NEW; END IF;
+   AND num_nonnulls(NEW.actor_user_id,NEW.visibility_digest,NEW.work_from,NEW.work_to,NEW.display_from,NEW.display_to,NEW.connection_token_id,NEW.connection_row_count,NEW.build_xid,NEW.mvcc_snapshot,
+      NEW.next_dispatch_state,NEW.next_dispatch_at,NEW.next_dispatch_reason)=0 THEN RETURN NEW; END IF;
   END IF;
   RAISE EXCEPTION '읽기 snapshot 변경 금지' USING ERRCODE='23514';
  END IF;
@@ -4147,7 +4388,24 @@ DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snaps
   END IF;
   RETURN NEW;
  END IF;
- SELECT * INTO s FROM public.read_snapshots WHERE seller_id=NEW.seller_id AND id=NEW.snapshot_id FOR KEY SHARE;
+ IF TG_TABLE_NAME='read_snapshot_tasks' THEN
+  single_evidence:=cardinality(NEW.product_ids)=1 AND array_ndims(NEW.product_ids)=1
+   AND cardinality(NEW.exception_ids)=1 AND array_ndims(NEW.exception_ids)=1
+   AND NEW.target_kind IN ('order_item','claim');
+ END IF;
+ IF single_evidence THEN
+  SELECT r AS root,
+   EXISTS(SELECT 1 FROM public.products p WHERE p.seller_id=NEW.seller_id AND p.id=NEW.product_ids[array_lower(NEW.product_ids,1)]) AS product_exists,
+   (SELECT e FROM public.exceptions e WHERE e.seller_id=NEW.seller_id AND e.id=NEW.exception_ids[array_lower(NEW.exception_ids,1)]) AS origin,
+   CASE NEW.target_kind
+    WHEN 'order_item' THEN (SELECT i.id FROM public.order_items i WHERE i.seller_id=NEW.seller_id AND i.id=NEW.target_id)
+    WHEN 'claim' THEN (SELECT c.id FROM public.claims c WHERE c.seller_id=NEW.seller_id AND c.id=NEW.target_id)
+   END AS target
+  INTO evidence FROM public.read_snapshots r WHERE r.seller_id=NEW.seller_id AND r.id=NEW.snapshot_id FOR KEY SHARE OF r;
+  s:=evidence.root;
+ ELSE
+  SELECT * INTO s FROM public.read_snapshots WHERE seller_id=NEW.seller_id AND id=NEW.snapshot_id FOR KEY SHARE;
+ END IF;
  IF NOT FOUND THEN RAISE EXCEPTION '같은 seller snapshot 필요' USING ERRCODE='23503'; END IF;
  IF s.actor_user_id IS DISTINCT FROM public.so_user_id() THEN RAISE EXCEPTION '현재 읽기 행위자 필요' USING ERRCODE='42501'; END IF;
  IF s.expires_at<=clock_timestamp() THEN RAISE EXCEPTION '읽기 snapshot 만료' USING ERRCODE='P0002'; END IF;
@@ -4176,11 +4434,23 @@ DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snaps
   SELECT p.retired_at IS NOT NULL INTO NEW.archived FROM public.products p WHERE p.seller_id=NEW.seller_id AND p.id=NEW.product_id;
  ELSIF TG_TABLE_NAME='read_snapshot_tasks' THEN
   -- 빈 배열은 확인할 것이 없다. 걸린 상품이 이 snapshot에 있는지는 문장이 끝날 때 so_read_snapshot_task_products가 한 번에 본다.
-  IF s.kind<>'home' OR (cardinality(NEW.product_ids) IS DISTINCT FROM 0 AND NOT public.so_read_ids_valid(NEW.seller_id,'products',NEW.product_ids)) OR (cardinality(NEW.exception_ids) IS DISTINCT FROM 0 AND NOT public.so_read_ids_valid(NEW.seller_id,'exceptions',NEW.exception_ids))
-   OR (cardinality(NEW.listing_ids) IS DISTINCT FROM 0 AND NOT public.so_read_ids_valid(NEW.seller_id,'sales_listings',NEW.listing_ids)) OR (cardinality(NEW.job_ids) IS DISTINCT FROM 0 AND NOT public.so_read_ids_valid(NEW.seller_id,'jobs',NEW.job_ids)) THEN RAISE EXCEPTION '처리 줄 전체 근거/상품 tenant 불일치' USING ERRCODE='23514'; END IF;
+  IF s.kind<>'home' THEN RAISE EXCEPTION '처리 줄 전체 근거/상품 tenant 불일치' USING ERRCODE='23514'; END IF;
+  IF single_evidence THEN
+   ex:=evidence.origin; target:=evidence.target;
+   IF NOT evidence.product_exists OR ex.id IS NULL THEN RAISE EXCEPTION '처리 줄 전체 근거/상품 tenant 불일치' USING ERRCODE='23514'; END IF;
+  ELSE
+   IF (cardinality(NEW.product_ids) IS DISTINCT FROM 0 AND NOT public.so_read_ids_valid(NEW.seller_id,'products',NEW.product_ids))
+    OR (cardinality(NEW.exception_ids) IS DISTINCT FROM 0 AND NOT public.so_read_ids_valid(NEW.seller_id,'exceptions',NEW.exception_ids)) THEN
+    RAISE EXCEPTION '처리 줄 전체 근거/상품 tenant 불일치' USING ERRCODE='23514'; END IF;
+  END IF;
+  IF (cardinality(NEW.listing_ids) IS DISTINCT FROM 0 AND NOT public.so_read_ids_valid(NEW.seller_id,'sales_listings',NEW.listing_ids))
+   OR (cardinality(NEW.job_ids) IS DISTINCT FROM 0 AND NOT public.so_read_ids_valid(NEW.seller_id,'jobs',NEW.job_ids)) THEN
+   RAISE EXCEPTION '처리 줄 전체 근거/상품 tenant 불일치' USING ERRCODE='23514'; END IF;
   IF NEW.target_kind<>'mapping_group' THEN
-   tbl:=CASE NEW.target_kind WHEN 'order_item' THEN 'order_items' WHEN 'batch' THEN 'purchase_orders' WHEN 'claim' THEN 'claims' WHEN 'device' THEN 'runner_devices' WHEN 'product' THEN 'products' WHEN 'sale_option' THEN 'sale_options' WHEN 'supplier' THEN 'suppliers' ELSE 'channel_connections' END;
-   EXECUTE format('SELECT id FROM public.%I WHERE seller_id=$1 AND id=$2',tbl) INTO target USING NEW.seller_id,NEW.target_id;
+   IF single_evidence IS NOT TRUE THEN
+    tbl:=CASE NEW.target_kind WHEN 'order_item' THEN 'order_items' WHEN 'batch' THEN 'purchase_orders' WHEN 'claim' THEN 'claims' WHEN 'device' THEN 'runner_devices' WHEN 'product' THEN 'products' WHEN 'sale_option' THEN 'sale_options' WHEN 'supplier' THEN 'suppliers' ELSE 'channel_connections' END;
+    EXECUTE format('SELECT id FROM public.%I WHERE seller_id=$1 AND id=$2',tbl) INTO target USING NEW.seller_id,NEW.target_id;
+   END IF;
    IF target IS NULL THEN RAISE EXCEPTION '처리 대상 tenant 불일치' USING ERRCODE='23503'; END IF;
    NEW.target_key:=sha256(convert_to(jsonb_build_array(NEW.target_kind,NEW.target_id,NEW.operation_kind)::text,'UTF8'));
    IF NEW.target_kind='product' AND NEW.product_ids IS DISTINCT FROM ARRAY[NEW.target_id] THEN RAISE EXCEPTION '상품 대상과 걸린 상품 불일치' USING ERRCODE='23514'; END IF;
@@ -4228,13 +4498,23 @@ DECLARE s public.read_snapshots; sc public.read_snapshots; tok public.read_snaps
    NEW.listing_source_id:=l.sales_source_id; NEW.listing_external_product_id:=l.external_product_id; NEW.listing_product_name:=l.product_name_raw; NEW.option_name:=l.option_text_raw;
   END IF;
   IF NEW.target_kind IN ('collection_scope','operation_scope') AND cardinality(NEW.exception_ids)=0 THEN RAISE EXCEPTION '연결 종류의 예외 원천 필요' USING ERRCODE='23514'; END IF;
-  FOR ex IN SELECT * FROM public.exceptions WHERE seller_id=NEW.seller_id AND id=ANY(NEW.exception_ids) LOOP
+  -- 단일 근거는 이미 읽었다. 여러 근거는 기존 조회의 행을 차례로 검사한다.
+  IF single_evidence IS NOT TRUE THEN
+   OPEN exceptions_cursor FOR SELECT * FROM public.exceptions WHERE seller_id=NEW.seller_id AND id=ANY(NEW.exception_ids);
+  END IF;
+  LOOP
+   IF single_evidence IS NOT TRUE THEN
+    FETCH exceptions_cursor INTO ex;
+    EXIT WHEN NOT FOUND;
+   END IF;
    IF ex.kind='dispatch_after_due' AND ROW(NEW.target_kind,NEW.target_id,NEW.category,NEW.urgent) IS DISTINCT FROM ROW('batch'::text,ex.cause_id,'발주·상품'::text,true) THEN RAISE EXCEPTION '발송 기한 할 일의 발주서 대상 불일치' USING ERRCODE='23514'; END IF;
    IF ex.kind='dispatch_time_missing' AND ROW(NEW.target_kind,NEW.target_id,NEW.category) IS DISTINCT FROM ROW('supplier'::text,ex.cause_id,'발주·상품'::text) THEN RAISE EXCEPTION '발주 시각이 없는 할 일의 공급처 대상 불일치' USING ERRCODE='23514'; END IF;
    IF ex.kind='collection_delayed' AND (NEW.target_kind<>'collection_scope' OR NEW.target_id IS DISTINCT FROM ex.cause_id OR NEW.operation_kind IS DISTINCT FROM ex.read_operation_kind OR NEW.relation<>'unrelated' OR NEW.category<>'연결·실행기') THEN RAISE EXCEPTION '예외 원본의 읽기 범위 불일치' USING ERRCODE='23514'; END IF;
    IF NEW.target_kind='collection_scope' AND ex.kind<>'collection_delayed' THEN RAISE EXCEPTION '수집 지연의 읽기 원천 필요' USING ERRCODE='23514'; END IF;
    IF NEW.target_kind='operation_scope' AND (ex.cause_domain<>'job' OR NOT ex.cause_id=ANY(NEW.job_ids)) THEN RAISE EXCEPTION '예외에 결박된 작업 원천 필요' USING ERRCODE='23514'; END IF;
+   EXIT WHEN single_evidence;
   END LOOP;
+  IF single_evidence IS NOT TRUE THEN CLOSE exceptions_cursor; END IF;
   -- 품목명 할 일은 공급처와 판매 옵션의 짝마다 한 줄이다. 공급처는 근거 예외에서 읽는다(DB.md §22.4).
   -- 이 열을 모르는 서버가 비워 두면 근거의 공급처가 하나일 때만 채운다. 여럿을 한 줄에 합친 옛 모양은 비워 둔 채 받는다.
   IF NEW.action_key='supplier_item_name_missing' AND NEW.target_kind='sale_option' THEN
@@ -5933,7 +6213,7 @@ DECLARE b public.purchase_orders; t public.supplier_template_versions; s public.
    LEFT JOIN public.sale_option_supplier_items n ON n.seller_id=i.seller_id AND n.sale_option_id=i.sale_option_id AND n.supplier_id=s.supplier_id
    WHERE l.seller_id=NEW.seller_id AND l.batch_id=NEW.batch_id AND l.id=NEW.line_id AND l.order_item_id=NEW.order_item_id
    AND (NEW.sale_option_id,NEW.option_revision,NEW.supplier_item_name_text,NEW.order_quantity_text)
-   IS NOT DISTINCT FROM (i.sale_option_id,o.mutation_revision,n.item_name,i.quantity::text)) THEN
+   IS NOT DISTINCT FROM (i.sale_option_id,o.mutation_revision,n.item_name,(i.quantity::bigint*public.so_order_item_multiplier(i.seller_id,i.id))::text)) THEN
    RAISE EXCEPTION '같은 생성 transaction의 원 행/옵션/품목명/수량 snapshot 필요' USING ERRCODE='23514'; END IF;
  END IF;
  RETURN NEW;
@@ -8089,12 +8369,15 @@ CREATE TABLE public.order_items (
     retention_policy_revision text DEFAULT public.so_retention_policy() NOT NULL,
     mutation_revision bigint DEFAULT 0 NOT NULL,
     dispatch_wait_chosen_at timestamp with time zone,
+    quantity_unit text NOT NULL,
     CONSTRAINT order_item_dispatch_due CHECK (((dispatch_due_at IS NULL) OR (isfinite(dispatch_due_at) AND ((date_trunc('second'::text, (dispatch_due_at AT TIME ZONE 'Asia/Seoul'::text)) = (dispatch_due_at AT TIME ZONE 'Asia/Seoul'::text)) OR (((dispatch_due_at AT TIME ZONE 'Asia/Seoul'::text))::time without time zone = '23:59:59.999'::time without time zone))))),
     CONSTRAINT order_items_discount_line_krw_check CHECK ((discount_line_krw >= 0)),
     CONSTRAINT order_items_dispatch_wait CHECK (isfinite(dispatch_wait_chosen_at)),
     CONSTRAINT order_items_gross_line_krw_check CHECK ((gross_line_krw >= 0)),
+    CONSTRAINT order_items_mapping_complete CHECK (((mapping_rule_id IS NULL) OR ((listing_id IS NOT NULL) AND (sale_option_id IS NOT NULL)))),
     CONSTRAINT order_items_mutation_revision_check CHECK (((mutation_revision >= 0) AND (mutation_revision <= '9007199254740991'::bigint))),
     CONSTRAINT order_items_quantity_check CHECK ((quantity > 0)),
+    CONSTRAINT order_items_quantity_unit CHECK ((quantity_unit = ANY (ARRAY['listing'::text, 'sale_option'::text]))),
     CONSTRAINT retention_order_clock CHECK (((retention_policy_revision = public.so_retention_policy()) AND ((num_nonnulls(retention_base_at, record_purge_due_at, retention_basis) = 0) OR ((num_nonnulls(retention_base_at, record_purge_due_at, retention_basis) = 3) AND (record_purge_due_at = public.so_retention_five_years(retention_base_at))) OR ((retention_fixed_at IS NOT NULL) AND (num_nonnulls(retention_base_at, retention_basis) = 2) AND (retention_basis @> '[{"kind": "exchange_outcome"}]'::jsonb) AND ((record_purge_due_at IS NULL) OR isfinite(record_purge_due_at)))) AND ((retention_fixed_at IS NULL) OR ((retention_base_at IS NOT NULL) AND (retention_fixed_at >= retention_base_at)))))
 );
 
@@ -8106,6 +8389,13 @@ ALTER TABLE ONLY public.order_items FORCE ROW LEVEL SECURITY;
 --
 
 COMMENT ON COLUMN public.order_items.cancel_confirmed_at IS '상품주문 전체의 취소 완료를 처음 확인한 수집의 시각. 판매처가 준 완료 시각이 아니다. DB.md §26';
+
+
+--
+-- Name: COLUMN order_items.quantity_unit; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.order_items.quantity_unit IS '주문 수량이 센 것. listing은 판매처가 센 수라 연결 배수를 곱하고, sale_option은 내 판매 옵션을 센 수라 곱하지 않는다. DB.md §16.5';
 
 
 --
@@ -8275,10 +8565,19 @@ CREATE TABLE public.po_lines (
     ended_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    mapping_multiplier integer,
+    CONSTRAINT po_lines_mapping_multiplier CHECK ((mapping_multiplier > 0)),
     CONSTRAINT po_lines_quantity_check CHECK ((quantity > 0))
 );
 
 ALTER TABLE ONLY public.po_lines FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: COLUMN po_lines.mapping_multiplier; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.po_lines.mapping_multiplier IS '발주를 확정할 때 주문 수량에 곱한 연결 배수. 단위가 sale_option이면 1. NULL은 확정 전, 제외됨, 이 열이 생기기 전에 확정함. DB.md §16.5';
 
 
 --
@@ -8796,6 +9095,9 @@ CREATE TABLE public.read_snapshots (
     forget_at timestamp with time zone NOT NULL,
     payload_purged_at timestamp with time zone,
     excluded_order_count bigint,
+    next_dispatch_state text,
+    next_dispatch_at timestamp with time zone,
+    next_dispatch_reason text,
     CONSTRAINT read_snapshots_check CHECK ((isfinite(as_of) AND (expires_at = (as_of + '00:15:00'::interval)))),
     CONSTRAINT read_snapshots_check1 CHECK ((work_from < work_to)),
     CONSTRAINT read_snapshots_connection_row_count_check CHECK ((connection_row_count >= 0)),
@@ -8803,6 +9105,15 @@ CREATE TABLE public.read_snapshots (
     CONSTRAINT read_snapshots_fingerprint CHECK ((((request_fingerprint_version = 1) AND (request_fingerprint_salt IS NULL)) OR ((request_fingerprint_version = 2) AND (request_fingerprint_salt IS NOT NULL) AND (octet_length(request_fingerprint_salt) = 32)))),
     CONSTRAINT read_snapshots_forget CHECK ((forget_at = (expires_at + '24:00:00'::interval))),
     CONSTRAINT read_snapshots_kind_check CHECK ((kind = ANY (ARRAY['home'::text, 'sales'::text, 'connection_rows'::text, 'products'::text]))),
+    CONSTRAINT read_snapshots_next_dispatch CHECK ((
+CASE
+    WHEN (next_dispatch_state IS NULL) THEN (num_nonnulls(next_dispatch_at, next_dispatch_reason) = 0)
+    WHEN ((kind <> 'home'::text) OR (payload_purged_at IS NOT NULL)) THEN false
+    WHEN (next_dispatch_state = 'unknown'::text) THEN (num_nonnulls(next_dispatch_at, next_dispatch_reason) = 0)
+    WHEN (next_dispatch_state = 'scheduled'::text) THEN (isfinite(next_dispatch_at) AND (next_dispatch_reason IS NULL))
+    WHEN (next_dispatch_state = 'none'::text) THEN ((next_dispatch_at IS NULL) AND (next_dispatch_reason = ANY (ARRAY['no_enabled_time'::text, 'none_within_year'::text])))
+    ELSE false
+END IS TRUE)),
     CONSTRAINT read_snapshots_payload_boundary CHECK ((((payload_purged_at IS NULL) AND (num_nonnulls(actor_user_id, visibility_digest, work_from, work_to, build_xid, mvcc_snapshot) = 6) AND (((kind = ANY (ARRAY['home'::text, 'connection_rows'::text])) AND (num_nonnulls(display_from, display_to) = 0)) OR ((kind = ANY (ARRAY['sales'::text, 'products'::text])) AND (num_nonnulls(display_from, display_to) = 2) AND (display_from < display_to) AND isfinite(display_from) AND isfinite(display_to))) AND (((kind = ANY (ARRAY['home'::text, 'products'::text])) AND (connection_token_id IS NOT NULL)) OR ((kind <> ALL (ARRAY['home'::text, 'products'::text])) AND (num_nonnulls(connection_token_id, connection_row_count) = 0)))) OR ((payload_purged_at IS NOT NULL) AND isfinite(payload_purged_at) AND (payload_purged_at >= expires_at) AND (num_nonnulls(actor_user_id, visibility_digest, work_from, work_to, display_from, display_to, connection_token_id, connection_row_count, build_xid, mvcc_snapshot) = 0)))),
     CONSTRAINT read_snapshots_visibility_digest_check CHECK ((octet_length(visibility_digest) = 32))
 );
@@ -16083,6 +16394,20 @@ CREATE TRIGGER po_line_freeze BEFORE INSERT OR DELETE OR UPDATE ON public.po_lin
 
 
 --
+-- Name: po_lines po_line_multiplier_insert; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER po_line_multiplier_insert BEFORE INSERT ON public.po_lines FOR EACH ROW WHEN ((new.mapping_multiplier IS NOT NULL)) EXECUTE FUNCTION public.so_line_multiplier_guard();
+
+
+--
+-- Name: po_lines po_line_multiplier_update; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER po_line_multiplier_update BEFORE UPDATE ON public.po_lines FOR EACH ROW WHEN ((old.mapping_multiplier IS DISTINCT FROM new.mapping_multiplier)) EXECUTE FUNCTION public.so_line_multiplier_guard();
+
+
+--
 -- Name: batch_preview_assets preview_valid; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -16136,6 +16461,34 @@ CREATE TRIGGER public_receipt_source BEFORE INSERT OR DELETE OR UPDATE ON public
 --
 
 CREATE TRIGGER purchase_orders_immutable_snapshot BEFORE UPDATE ON public.purchase_orders FOR EACH ROW EXECUTE FUNCTION public.so_snapshot_immutable();
+
+
+--
+-- Name: order_items quantity_unit_insert; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER quantity_unit_insert BEFORE INSERT ON public.order_items FOR EACH ROW EXECUTE FUNCTION public.so_quantity_unit_guard();
+
+
+--
+-- Name: orders quantity_unit_intake; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER quantity_unit_intake BEFORE UPDATE ON public.orders FOR EACH ROW WHEN ((old.intake_id IS DISTINCT FROM new.intake_id)) EXECUTE FUNCTION public.so_quantity_unit_guard();
+
+
+--
+-- Name: intakes quantity_unit_method; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER quantity_unit_method BEFORE UPDATE ON public.intakes FOR EACH ROW WHEN ((old.intake_method IS DISTINCT FROM new.intake_method)) EXECUTE FUNCTION public.so_quantity_unit_guard();
+
+
+--
+-- Name: order_items quantity_unit_update; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER quantity_unit_update BEFORE UPDATE ON public.order_items FOR EACH ROW WHEN (((old.quantity_unit IS DISTINCT FROM new.quantity_unit) OR (old.order_id IS DISTINCT FROM new.order_id))) EXECUTE FUNCTION public.so_quantity_unit_guard();
 
 
 --
@@ -16486,6 +16839,13 @@ CREATE CONSTRAINT TRIGGER switch_leave AFTER INSERT ON public.state_events DEFER
 --
 
 CREATE TRIGGER template_batch_binding BEFORE INSERT OR UPDATE ON public.purchase_orders FOR EACH ROW EXECUTE FUNCTION public.so_template_binding_guard();
+
+
+--
+-- Name: purchase_orders template_batch_multiplier; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER template_batch_multiplier BEFORE UPDATE ON public.purchase_orders FOR EACH ROW WHEN (((old.frozen_at IS NULL) AND (new.frozen_at IS NOT NULL))) EXECUTE FUNCTION public.so_freeze_multiplier();
 
 
 --
@@ -17060,6 +17420,13 @@ CREATE TRIGGER zz_auth_account_admission BEFORE INSERT ON public.runner_commands
 --
 
 CREATE TRIGGER zz_claim_retention AFTER INSERT OR UPDATE ON public.claims FOR EACH ROW EXECUTE FUNCTION public.so_retention_refresh_trigger();
+
+
+--
+-- Name: po_exclusions zz_exclusion_revive; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER zz_exclusion_revive AFTER UPDATE ON public.po_exclusions FOR EACH ROW WHEN (((old.override_by IS NULL) OR (old.reason = '양식 필수 칸 비어 있음'::text))) EXECUTE FUNCTION public.so_exclusion_revive_guard();
 
 
 --
@@ -23104,4 +23471,7 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261228020000'),
     ('20261228020100'),
     ('20261228030000'),
-    ('20261228040000');
+    ('20261228040000'),
+    ('20261228050000'),
+    ('20261228060000'),
+    ('20261228070000');

@@ -1,0 +1,101 @@
+# 고치기 전 코드에서 tests/e2e/home-stale-zero.spec.ts의 새 시험 셋을 돌린 기록(색 코드만 지움)
+  ✘  1 [chromium] › tests/e2e/home-stale-zero.spec.ts:101:203 › 할 일이 0건인데 최근 값이 아님 › 전체 할 일에서 다시 확인해 1건이 됐는데 목록이 늦으면 할 일이 없다고 하지 않는다 (8.7s)
+  ✘  2 [chromium] › tests/e2e/home-stale-zero.spec.ts:101:203 › 할 일이 0건인데 최근 값이 아님 › 먼저 확인할 일에서 다시 확인해 1건이 됐는데 목록이 늦으면 할 일이 없다고 하지 않는다 (8.8s)
+  ✘  3 [chromium] › tests/e2e/home-stale-zero.spec.ts:101:203 › 할 일이 0건인데 최근 값이 아님 › 남은 할 일에서 다시 확인해 1건이 됐는데 목록이 늦으면 할 일이 없다고 하지 않는다 (8.8s)
+    Error: expect(locator).not.toContainText(expected) failed
+    .e2e-output/results-local/home-stale-zero-할-일이-0건인데--2f042-됐는데-목록이-늦으면-할-일이-없다고-하지-않는다-chromium/test-failed-1.png
+    Error: expect(locator).not.toContainText(expected) failed
+    .e2e-output/results-local/home-stale-zero-할-일이-0건인데--1936b-됐는데-목록이-늦으면-할-일이-없다고-하지-않는다-chromium/test-failed-1.png
+    Error: expect(locator).toBeVisible() failed
+    .e2e-output/results-local/home-stale-zero-할-일이-0건인데--f67db-됐는데-목록이-늦으면-할-일이-없다고-하지-않는다-chromium/test-failed-1.png
+  3 failed
+    Error: expect(locator).not.toContainText(expected) failed
+
+    Locator: getByRole('region', { name: '할 일 표시줄', exact: true })
+    Expected pattern: not /할 일이 없어요/
+    Received string: "검색먼저 확인할 일이 없어요"
+    Timeout: 8000ms
+
+    Call log:
+      - Expect "not toContainText" getByRole('region', { name: '할 일 표시줄', exact: true }) with timeout 8000ms
+      - waiting for getByRole('region', { name: '할 일 표시줄', exact: true })
+        20 × locator resolved to <section aria-label="할 일 표시줄" class="product-index">…</section>
+           - unexpected value "검색먼저 확인할 일이 없어요"
+
+
+      105 |     let release!: () => void; Object.assign(scene, { stale: false, items: [item], snapshot: "found", hold: new Promise<void>(resolve => { release = resolve; }) });
+--
+    Error Context: .e2e-output/results-local/home-stale-zero-할-일이-0건인데--2f042-됐는데-목록이-늦으면-할-일이-없다고-하지-않는다-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    .e2e-output/results-local/home-stale-zero-할-일이-0건인데--2f042-됐는데-목록이-늦으면-할-일이-없다고-하지-않는다-chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace .e2e-output/results-local/home-stale-zero-할-일이-0건인데--2f042-됐는데-목록이-늦으면-할-일이-없다고-하지-않는다-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [chromium] › tests/e2e/home-stale-zero.spec.ts:101:203 › 할 일이 0건인데 최근 값이 아님 › 남은 할 일에서 다시 확인해 1건이 됐는데 목록이 늦으면 할 일이 없다고 하지 않는다 
+
+    Error: expect(locator).not.toContainText(expected) failed
+
+    Locator: getByRole('region', { name: '할 일 표시줄', exact: true })
+    Expected pattern: not /할 일이 없어요/
+    Received string: "검색남은 할 일이 없어요"
+    Timeout: 8000ms
+
+    Call log:
+      - Expect "not toContainText" getByRole('region', { name: '할 일 표시줄', exact: true }) with timeout 8000ms
+      - waiting for getByRole('region', { name: '할 일 표시줄', exact: true })
+        20 × locator resolved to <section aria-label="할 일 표시줄" class="product-index">…</section>
+           - unexpected value "검색남은 할 일이 없어요"
+
+
+      105 |     let release!: () => void; Object.assign(scene, { stale: false, items: [item], snapshot: "found", hold: new Promise<void>(resolve => { release = resolve; }) });
+--
+    Error Context: .e2e-output/results-local/home-stale-zero-할-일이-0건인데--1936b-됐는데-목록이-늦으면-할-일이-없다고-하지-않는다-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    .e2e-output/results-local/home-stale-zero-할-일이-0건인데--1936b-됐는데-목록이-늦으면-할-일이-없다고-하지-않는다-chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace .e2e-output/results-local/home-stale-zero-할-일이-0건인데--1936b-됐는데-목록이-늦으면-할-일이-없다고-하지-않는다-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) [chromium] › tests/e2e/home-stale-zero.spec.ts:101:203 › 할 일이 0건인데 최근 값이 아님 › 전체 할 일에서 다시 확인해 1건이 됐는데 목록이 늦으면 할 일이 없다고 하지 않는다 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('region', { name: '할 일 표시줄', exact: true }).getByRole('heading', { name: '할 일을 확인하고 있어요', exact: true, level: 2 })
+    Expected: visible
+    Timeout: 8000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('region', { name: '할 일 표시줄', exact: true }).getByRole('heading', { name: '할 일을 확인하고 있어요', exact: true, level: 2 }) with timeout 8000ms
+      - waiting for getByRole('region', { name: '할 일 표시줄', exact: true }).getByRole('heading', { name: '할 일을 확인하고 있어요', exact: true, level: 2 })
+
+
+      105 |     let release!: () => void; Object.assign(scene, { stale: false, items: [item], snapshot: "found", hold: new Promise<void>(resolve => { release = resolve; }) });
+      106 |     await press(again(list(page))); await expect(band(page)).toHaveText([...numbers]);
+    > 107 |     await expect(list(page)).not.toContainText(/할 일이 없어요/); await expect(title(page, "할 일을 확인하고 있어요")).toBeVisible(); await expect(list(page).locator(".task-results")).toBeFocused();
+          |                                                                                                        ^
+      108 |     release(); await expect(list(page).locator(".task-row")).toHaveCount(1); await expect(title(page, "할 일을 확인하고 있어요")).toHaveCount(0); await expect(list(page).locator(".task-results")).toBeFocused();
+      109 |   });
+      110 |
+        at tests/e2e/home-stale-zero.spec.ts:107:104
+--
+    Error Context: .e2e-output/results-local/home-stale-zero-할-일이-0건인데--f67db-됐는데-목록이-늦으면-할-일이-없다고-하지-않는다-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    .e2e-output/results-local/home-stale-zero-할-일이-0건인데--f67db-됐는데-목록이-늦으면-할-일이-없다고-하지-않는다-chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace .e2e-output/results-local/home-stale-zero-할-일이-0건인데--f67db-됐는데-목록이-늦으면-할-일이-없다고-하지-않는다-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3 failed
+    [chromium] › tests/e2e/home-stale-zero.spec.ts:101:203 › 할 일이 0건인데 최근 값이 아님 › 먼저 확인할 일에서 다시 확인해 1건이 됐는데 목록이 늦으면 할 일이 없다고 하지 않는다 
+    [chromium] › tests/e2e/home-stale-zero.spec.ts:101:203 › 할 일이 0건인데 최근 값이 아님 › 남은 할 일에서 다시 확인해 1건이 됐는데 목록이 늦으면 할 일이 없다고 하지 않는다 

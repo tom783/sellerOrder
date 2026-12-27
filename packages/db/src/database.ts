@@ -1025,6 +1025,7 @@ export interface OrderItemsTable {
   retention_policy_revision: Generated<string>;
   mutation_revision: ColumnType<string, undefined, never>;
   dispatch_wait_chosen_at: Date | null;
+  quantity_unit: "listing" | "sale_option";
 }
 
 export interface OrderRecipientsTable {
@@ -1135,6 +1136,7 @@ export interface PoLinesTable {
   ended_at: Date | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  mapping_multiplier: number | null;
 }
 
 export interface PortalGrantsTable {
@@ -1418,6 +1420,9 @@ export interface ReadSnapshotsTable {
   forget_at: ColumnType<Date, undefined, never>;
   payload_purged_at: ColumnType<Date | null, undefined, never>;
   excluded_order_count: ColumnType<string | null, string | null | undefined, never>;
+  next_dispatch_state: ColumnType<string | null, string | null | undefined, never>;
+  next_dispatch_at: ColumnType<Date | null, Date | null | undefined, never>;
+  next_dispatch_reason: ColumnType<string | null, string | null | undefined, never>;
 }
 
 export interface ReconsentCommandReceiptsTable {

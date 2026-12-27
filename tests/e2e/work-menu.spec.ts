@@ -244,7 +244,7 @@ test("못 누르는 버튼은 한 가지 색이고 확인하지 못한 요약 �
   await expect(cell).toBeEnabled();
   await cell.hover();
   expect(await style(cell, "background-color")).toBe(await token(page, "--color-bg-summary-cell-hover"));
-  const button = page.getByRole("button", { name: /초 뒤 다시 확인/ }).first();
+  const button = page.getByRole("button", { name: /다시 확인하기$/ }).filter({ hasText: /초 뒤 다시 확인$/ }).first();
   await expect(button).toBeDisabled();
   await button.hover({ force: true });
   expect(await style(button, "background-color")).toBe(await token(page, "--color-action-disabled-bg"));

@@ -83,7 +83,7 @@ export const claimMessage = { message: "가나다상회입니다. 주문 TS-1002
   supplierContact: null, supplierContactUnavailableReason: "supplier_contact_storage_pending" };
 export const batch = { deliveredAt: kst(24, "09:00"), includedCount: 17, confirmationDueAt: kst(24, "11:00") } satisfies Pick<S["Batch"], "deliveredAt" | "includedCount" | "confirmationDueAt">;
 
-export type KindScene = Scene & { claim?: object | null; order?: object | null; message?: object | null; batch?: object | null; /** 상품과 무관한 할 일. */ unrelated?: Task[]; unrelatedCoverage?: S["HomeCoverage"] };
+export type KindScene = Scene & { claim?: object | null; order?: object | null; message?: object | null; batch?: object | null; /** 상품과 무관한 할 일. */ unrelated?: Task[]; unrelatedCoverage?: S["HomeCoverage"]; /** 다 확인하지 못한 까닭. 정하지 않으면 확인하는 중이다. */ unrelatedCheck?: "failed" };
 /** 장면을 붙인다. claim·order·message·batch가 없거나 null이면 지금 서버처럼 그 읽기가 없다. 돌려준 객체를 고치면 다음 요청부터 바뀐다. */
 export async function kindApi(page: Page, scene: KindScene) {
   const live: Awaited<ReturnType<typeof detailApi>> & KindScene = await detailApi(page, scene);
@@ -100,13 +100,13 @@ export async function kindApi(page: Page, scene: KindScene) {
     const known = (value: number) => ({ value, state: "known" as const, asOf: now, stale: false });
     const count = scene.unrelated.length, unread = { value: null, state: "uncollected" as const, asOf: null, stale: true };
     // 할 일을 다 확인하지 못했으면 요약도 할 일의 수를 모두 모른다.
-    const unchecked = { taskCoverage: "partial", taskCheckState: "checking", urgent: unread, remainingTodos: unread, unrelatedUrgent: unread, unrelatedRemaining: unread, remainingByCategory: { preparation: unread, tracking: unread, connection: unread, claim: unread }, todoBreakdown: undefined, remainingTodoBreakdown: undefined, automaticProductCount: undefined };
-    await page.route("**/v1/home/summary", route => route.fulfill({ json: { ...summary, ...(live.unrelatedCoverage === "partial" ? unchecked : { unrelatedUrgent: known(0), unrelatedRemaining: known(count) }) } }));
+    const unchecked = () => ({ taskCoverage: "partial", taskCheckState: live.unrelatedCheck ?? "checking", urgent: unread, remainingTodos: unread, unrelatedUrgent: unread, unrelatedRemaining: unread, remainingByCategory: { preparation: unread, tracking: unread, connection: unread, claim: unread }, todoBreakdown: undefined, remainingTodoBreakdown: undefined, automaticProductCount: undefined });
+    await page.route("**/v1/home/summary", route => route.fulfill({ json: { ...summary, snapshot: live.snapshot, ...(live.unrelatedCoverage === "partial" ? unchecked() : { unrelatedUrgent: known(0), unrelatedRemaining: known(count) }) } }));
     await page.route("**/v1/home/tasks?*", route => {
       const params = new URL(route.request().url()).searchParams;
       if (params.get("scope") !== "unrelated") return route.fallback();
       const coverage = live.unrelatedCoverage ?? "complete";
-      return route.fulfill({ json: { items: live.unrelated, nextCursor: null, hasMore: false, asOf: now, snapshot: summary.snapshot, filter: params.get("filter") ?? "all", scope: "unrelated", category: null, coverage, total: coverage === "complete" ? known(count) : unread } });
+      return route.fulfill({ json: { items: live.unrelated, nextCursor: null, hasMore: false, asOf: now, snapshot: live.snapshot, filter: params.get("filter") ?? "all", scope: "unrelated", category: null, coverage, total: coverage === "complete" ? known(count) : unread } });
     });
   }
   return live;

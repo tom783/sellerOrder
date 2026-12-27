@@ -116,7 +116,7 @@ describe("옵션이 없는 주문의 클레임", () => {
       await exception(o, "template_required_missing", "order_item", lines[1]!.order_item_id, "발주", { item: lines[1]!.order_item_id });
       const listing = (await pg.setup.query("INSERT INTO sales_listings(seller_id,sales_source_id,source_listing_key,external_product_id,product_name_raw,option_text_raw,mapping_state) VALUES($1,$2,'claim-unlinked','claim-unlinked','비밀 판매 이름','','발견됨') RETURNING id", [o.sellerId, data.sourceId])).rows[0].id;
       await pg.setup.query("INSERT INTO orders(id,seller_id,sales_source_id,external_order_id,origin,ordered_at) VALUES($1::uuid,$2,$3,$1::text,'manual',clock_timestamp())", [order, o.sellerId, data.sourceId]);
-      await pg.setup.query("INSERT INTO order_items(id,seller_id,order_id,sales_source_id,external_order_item_id,listing_id,quantity,name_snapshot,option_snapshot,external_status_raw,external_order_type,external_observed_at) VALUES($1::uuid,$2,$3,$4,$1::text,$5,1,'비밀 판매 이름','','합성','SALE',clock_timestamp())", [item, o.sellerId, order, data.sourceId, listing]);
+      await pg.setup.query("INSERT INTO order_items(id,seller_id,order_id,sales_source_id,external_order_item_id,listing_id,quantity,quantity_unit,name_snapshot,option_snapshot,external_status_raw,external_order_type,external_observed_at) VALUES($1::uuid,$2,$3,$4,$1::text,$5,1,'listing','비밀 판매 이름','','합성','SALE',clock_timestamp())", [item, o.sellerId, order, data.sourceId, listing]);
       await pg.setup.query("INSERT INTO fulfillment_runs(id,seller_id,order_item_id,kind,option_snapshot,components_snapshot,state) VALUES($1,$2,$3,'primary','{}','[]','신규')", [run, o.sellerId, item]);
       await move(o, run, "TRN-ORD-02");
     });

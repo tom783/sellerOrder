@@ -37,7 +37,7 @@ describe("승인 토큰과 읽기 계약", () => {
       "color-action-primary-bg": "#2364D7", "color-action-primary-fg": "#FFFFFF", "color-status-urgent-fg": "#C13035", "color-status-caution-fg": "#8B5312", "color-status-ok": "#217353",
       // PR #260: 확정 화면의 값과 가정값(가리킴·누름·초점·못 누름)
       "color-bg-scrim": "color-mix(in srgb, #202837 24%, transparent)", "color-bg-skeleton": "#E4E8ED", "color-bg-row-hover": "#ECEFF3", "color-bg-row-pressed": "#E9ECF1",
-      "color-bg-summary-cell-hover": "#F6F7F9", "color-bg-summary-cell-pressed": "#E9ECF1", "color-border-focus": "#2364D7", "border-width-focus": "2px", "border-offset-focus": "2px",
+      "color-bg-summary-cell-hover": "#E4E8ED", "color-bg-summary-cell-pressed": "#D9DFE7", "color-border-focus": "#2364D7", "border-width-focus": "2px", "border-offset-focus": "2px",
       "color-action-primary-bg-hover": "#1D55B8", "color-action-primary-bg-pressed": "#184797",
       "color-action-secondary-bg": "#ECEFF3", "color-action-secondary-fg": "#202837", "color-action-secondary-bg-hover": "#E4E8ED", "color-action-secondary-bg-pressed": "#D9DFE7",
       "color-action-quiet-bg": "#F6F7F9", "color-action-quiet-fg": "#215FC7", "color-action-quiet-bg-hover": "#ECEFF3", "color-action-quiet-bg-pressed": "#E4E8ED",

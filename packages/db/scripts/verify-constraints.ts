@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { completeFile, registerFile } from "./file-asset-test.ts";
 import { activate, login, subject, submit } from "./g11-fixture.ts";
+import { relink, withUnit } from "./order-link-fixture.ts";
 
 // 업무 fixture/seed가 아닌 DB 직접 제약 시험이다. 모든 검증 데이터는 마지막에 rollback한다.
 const url = process.env.DB_VERIFY_DATABASE_URL;
@@ -19,8 +20,9 @@ const now = new Date();
 const later = new Date(now.getTime() + 60_000);
 const far = new Date(now.getTime() + 3_600_000);
 type Row = Record<string, unknown>;
-async function insert(table: string, values: Row): Promise<string> {
+async function insert(table: string, given: Row): Promise<string> {
   assert.match(table, /^[a-z_]+$/);
+  const values = await withUnit(client, table, given);
   const keys = Object.keys(values);
   const result = await client.query<{ id: string }>(`INSERT INTO ${table}(${keys.join(",")}) VALUES(${keys.map((_, i) => `$${i + 1}`).join(",")}) RETURNING id`, Object.values(values));
   return result.rows[0]!.id;
@@ -355,6 +357,8 @@ try {
   await test("V02 활성 assignment 1개·freeze 뒤 포함 행/차수 snapshot 수정 거부", async () => {
     await insert("po_assignments", { seller_id: a.seller, order_item_id: item1, fulfillment_id: fulfillment, batch_id: batch, line_id: line1 });
     await rejects("23505", () => insert("po_assignments", { seller_id: a.seller, order_item_id: item1, fulfillment_id: fulfillment, batch_id: batch, line_id: line1 }));
+    const sold = await insert("products", { seller_id: a.seller, name: "감귤" });
+    await relink(client, [item1, item2], await insert("sale_options", { seller_id: a.seller, product_id: sold, name: "3kg" }));
     await client.query("UPDATE purchase_orders SET frozen_at=clock_timestamp() WHERE id=$1", [batch]);
     await rejects("23514", () => client.query("UPDATE po_lines SET quantity=2 WHERE id=$1", [line1]));
     await rejects("23514", () => client.query("UPDATE purchase_orders SET template_revision=2 WHERE id=$1", [batch]));

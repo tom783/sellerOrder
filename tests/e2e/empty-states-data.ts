@@ -20,7 +20,7 @@ export function salesRows(size = 50): SalesRow[] {
     return { productId: products[index]?.id ?? `product-${index + 1}`, productName: names[index] ?? `합성 상품 ${index + 1}`, coverage: "complete", revenue, workSortRevenue: revenue, lastCheckedAt: now, salesOptionCount: 2, salesChannels: [{ salesSourceId: "source-1", name: "토스쇼핑" }] };
   });
 }
-export type QuietScene = ListScene & { sales: SalesRow[] | "fail"; /** 한 쪽에 담는 상품 수 */ salesSize: number; /** 판매 현황의 둘째 쪽부터 읽지 못한다(fail). 만료되거나(expired) 자기 자신을 다음 쪽이라고 한다(loop). */ salesPart?: "fail" | "expired" | "loop"; count: S["HomePendingDispatchSummary"]; sent: Batch[]; auto: Batch[]; summary: "ok" | "fail" | "offline"; /** part는 보낸 발주 세 장만 주고 다음 쪽에서 실패한다. loop는 다음 쪽이 자기 자신을 다음 쪽이라고 한다. */ dispatch: "ok" | "fail" | "part" | "loop"; shops: S["Connection"][] | "fail" };
+export type QuietScene = ListScene & { sales: SalesRow[] | "fail"; /** 한 쪽에 담는 상품 수 */ salesSize: number; /** 판매 현황의 둘째 쪽부터 읽지 못한다(fail). 만료되거나(expired) 자기 자신을 다음 쪽이라고 한다(loop). */ salesPart?: "fail" | "expired" | "loop"; count: S["HomePendingDispatchSummary"]; sent: Batch[]; auto: Batch[]; summary: "ok" | "fail" | "offline"; /** part는 보낸 발주 세 장만 주고 다음 쪽에서 실패한다. loop는 다음 쪽이 자기 자신을 다음 쪽이라고 한다. */ /** part의 첫 쪽에 담는 발주. 정하지 않으면 보낸 발주 세 장이다. */ first?: Batch[]; dispatch: "ok" | "fail" | "part" | "loop"; shops: S["Connection"][] | "fail" };
 /** 할 일이 0건인 날(2026-12-24 목 14:20). 돌려준 장면을 고치면 다음 요청부터 바뀐다. items와 unrelated를 넣으면 할 일이 있는 날이다. */
 export async function quietApi(page: Page, patch: Partial<QuietScene> = {}) {
   const scene = Object.assign(await listApi(page, { items: [], unrelated: [0, 0], automatic: 50, ...patch }), { sales: salesRows(), salesSize: 100, count: quietCounts, sent: sentBatches, auto: automatic, summary: "ok", dispatch: "ok",
@@ -37,7 +37,7 @@ export async function quietApi(page: Page, patch: Partial<QuietScene> = {}) {
   });
   await page.route("**/v1/home/dispatches?*", route => scene.dispatch === "fail" || scene.dispatch === "part" && route.request().url().includes("cursor=") ? route.fulfill({ status: 503, json: problem("TEMPORARILY_UNAVAILABLE", 503, true) })
     : scene.items.length || scene.partial ? route.fallback()
-      : route.fulfill({ json: { ...scene.dispatch === "part" || scene.dispatch === "loop" ? { items: route.request().url().includes("cursor=") ? scene.sent.slice(3, 5) : scene.sent.slice(0, 3), nextCursor: "rest", hasMore: true } : { items: [...scene.sent, ...scene.auto], nextCursor: null, hasMore: false }, asOf: now, snapshot: scene.snapshot, coverage: scene.count.state === "known" ? "complete" : "partial", pendingDispatch: scene.count } }));
+      : route.fulfill({ json: { ...scene.dispatch === "part" || scene.dispatch === "loop" ? { items: route.request().url().includes("cursor=") ? scene.sent.slice(3, 5) : scene.first ?? scene.sent.slice(0, 3), nextCursor: "rest", hasMore: true } : { items: [...scene.sent, ...scene.auto], nextCursor: null, hasMore: false }, asOf: now, snapshot: scene.snapshot, coverage: scene.count.state === "known" ? "complete" : "partial", pendingDispatch: scene.count } }));
   // 쌓는 폭에서 고른 칸의 목록. 0건이거나 다 확인하지 못한 날에는 이 칸에 넣을 할 일이 없다.
   await page.route("**/v1/home/tasks?*", route => {
     const params = new URL(route.request().url()).searchParams, filter = params.get("filter");

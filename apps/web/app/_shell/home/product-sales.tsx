@@ -50,7 +50,7 @@ export function ProductSales({ rest: unread, data, zero, linked }: { rest: Sales
   // 상품을 일부만 읽었고 그 상품이 여섯 개보다 적으면 더 펼칠 것이 없다.
   const more = stacked && rest > 0 && !(unread && data.items.length < firstRows) && <Button kind="row" className="sales-more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "접기" : `나머지 ${number(rest)}개 상품 보기`}</Button>;
   // 여섯 개만 보이는 동안에는 숨긴다(R431).
-  const partial = unread && (!more || open) && <div className="sales-partial"><p role="status">{statusCopy.salesPartial}</p><span aria-hidden="true"> · </span><DispatchRecheck inline error={unread.error} busy={unread.busy} onRetry={unread.again} /></div>;
+  const partial = unread && (!more || open) && <div className="sales-partial"><p role="status">{statusCopy.salesPartial}</p><span aria-hidden="true"> · </span><DispatchRecheck target="sales" inline error={unread.error} busy={unread.busy} onRetry={unread.again} /></div>;
   return <section className="home-sales" ref={element} aria-labelledby="home-sales-title" data-shape={table ? "table" : "list"}>
     <header><h2 id="home-sales-title">{statusCopy.sales}</h2>{note && <p>{note}</p>}</header>
     {data.items.length === 0 ? partial || <p role="status">{noProducts(total, linked)}</p> : <>

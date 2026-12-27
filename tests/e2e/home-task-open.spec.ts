@@ -14,7 +14,7 @@ const search = (page: Page) => page.getByRole("searchbox", { name: "상품명 �
 const task = (page: Page) => new URL(page.url()).searchParams.get("task");
 const phone = { width: 390, height: 844 };
 const all = { items: [deadlineRow, unlinkedClaimRow, cancelRow, unlinkedSaleRow, timeMissingRow], tasks: [tasks.deadline, tasks.soldOut(3), unlinkedCancel, timeMissing] };
-const recheck = (page: Page, place = list(page)) => place.getByRole("button", { name: "다시 확인하기", exact: true });
+const recheck = (page: Page, place = list(page)) => place.getByRole("button", { name: /다시 확인하기$/ });
 
 const supplierOpen = async (page: Page) => {
   await expect(opened(page)).toHaveCount(1); await expect(opened(page)).toHaveText(/^강원예시식품 · 발주 시각이 없어 주문 17건이 기다려요/);
@@ -155,7 +155,7 @@ test.describe("고른 건이 없어짐", () => {
 
   test("목록 줄의 값을 찾지 못한 공급처의 일은 없어졌다고 보지 않고 다시 확인하게 한다", async ({ page }) => {
     const live = await listApi(page, { ...all, items: [cancelRow] }); await page.goto("/?task=supplier:supplier-6");
-    await expect(detail(page).getByRole("status")).toHaveText("할 일을 다 확인하지 못했어요"); await expect(title(page)).toHaveCount(0); await expect(detail(page).locator(".task-reason")).toHaveCount(0); expect(task(page)).toBe("supplier:supplier-6");
+    await expect(detail(page).getByRole("status").filter({ hasText: /./ })).toHaveText("할 일을 다 확인하지 못했어요"); await expect(title(page)).toHaveCount(0); await expect(detail(page).locator(".task-reason")).toHaveCount(0); expect(task(page)).toBe("supplier:supplier-6");
     live.items = [cancelRow, timeMissingRow]; await recheck(page, detail(page)).click(); await supplierOpen(page);
   });
 
@@ -164,7 +164,7 @@ test.describe("고른 건이 없어짐", () => {
     // 첫 줄은 누르기 전에도 열려 있어, 누른 것이 주소에 적힐 때까지 기다린다.
     await expect(page).toHaveURL(/[?&]task=/); const url = page.url(); if (key) expect(task(page)).toBe(key);
     Object.assign(live, { items: [cancelRow], tasks: [tasks.soldOut(3), { ...found, taskKind: "brand_new_kind", relation: "brand_new_relation" }] }); await page.goto(url);
-    await expect(detail(page).getByRole("status")).toHaveText("할 일을 다 확인하지 못했어요"); await expect(title(page)).toHaveCount(0); await page.waitForLoadState("networkidle"); expect(page.url()).toBe(url);
+    await expect(detail(page).getByRole("status").filter({ hasText: /./ })).toHaveText("할 일을 다 확인하지 못했어요"); await expect(title(page)).toHaveCount(0); await page.waitForLoadState("networkidle"); expect(page.url()).toBe(url);
   });
 
   test("다 확인하지 못했거나 읽지 못했으면 없어졌다고 보지 않고 다시 확인하게 하며, 다시 확인하면 열린다", async ({ page }) => {
@@ -175,7 +175,7 @@ test.describe("고른 건이 없어짐", () => {
       return route.fulfill({ json: { items: [], nextCursor: null, hasMore: false, asOf: "2026-12-24T05:20:00Z", snapshot: live.snapshot ?? new URL(route.request().url()).searchParams.get("homeSnapshot"), filter: "all", scope: "all", category: null, coverage: "partial", total: { value: null, state: "uncollected", asOf: null, stale: true } } });
     });
     for (const [next, text] of [["partial", "할 일을 다 확인하지 못했어요"], ["failed", "할 일을 확인하지 못했어요"]] as const) {
-      mode = next; await page.goto("/?task=supplier:supplier-6"); await expect(detail(page).getByRole("status")).toHaveText(text); expect(task(page)).toBe("supplier:supplier-6");
+      mode = next; await page.goto("/?task=supplier:supplier-6"); await expect(detail(page).getByRole("status").filter({ hasText: /./ })).toHaveText(text); expect(task(page)).toBe("supplier:supplier-6");
       mode = "ok"; await recheck(page, detail(page)).press("Enter"); await supplierOpen(page); await expect(title(page)).toBeFocused();
     }
   });

@@ -109,7 +109,7 @@ test("홈 선택 상세는 홈 요약 실패와 독립이고 세 숫자 자리�
   await expect(page.locator(".metric-unknown")).toHaveText(["확인 못 함", "확인 못 함", "확인 못 함", "확인 못 함"]);
   await expect(page.locator(".task-unchecked")).toContainText("할 일을 확인하지 못했어요");
   await page.route("**/v1/home/summary", route => route.fulfill({ json: homeSummary }));
-  await page.locator(".task-unchecked").getByRole("button", { name: "다시 확인하기", exact: true }).click();
+  await page.locator(".task-unchecked").getByRole("button", { name: /다시 확인하기$/ }).click();
   await expect(page.locator(".metric-value")).toHaveText(["255", "127", "63", "128"]);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(products[0]!.name);
 });

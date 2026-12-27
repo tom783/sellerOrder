@@ -43,6 +43,8 @@
 .task-fold-note[data-urgent] { color: var(--color-status-urgent-fg); }
 
 .task-list-recheck { padding: 0 var(--space-row-inner); }
+/* 제목 위에 상품과 무관한 할 일 줄이나 안내가 있고 아래에 줄이 없을 때. */
+.task-list-recheck:not(:has(~ .task-group)) { margin-top: var(--space-related); }
 .task-unchecked { margin-top: 22px; padding: 0 var(--space-row-inner); }
 .task-unchecked p { margin-top: var(--space-stack); color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
 .task-unchecked p > span { display: block; }
@@ -50,6 +52,8 @@
 /* 하나도 확인하지 못했고 오른쪽에도 읽은 것이 없으면 카드 하나로 보인다(652:1191). */
 .work-list:has(.task-unchecked):has(+ .work-area > .work-content:empty) { border-right-color: transparent; }
 .task-list-loading { margin: 22px 0 36px; padding: 0 var(--space-row-inner); }
+/* 위에 다른 것이 없는 제목은 모두 "지금 할 일이 없어요"처럼 흰 면의 위 끝에서 28 아래이고 오른쪽 판매처 상태와 높이가 같다. */
+.task-list-top:empty ~ .task-results > :is(.task-list-loading, .task-unchecked, .task-list-recheck):first-child { margin-top: var(--space-related); }
 .task-list-recheck .primary-action { margin-top: var(--space-group-detail); }
 .task-list-recheck p { margin-top: var(--space-group); color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
 .task-results .search-empty { padding: var(--space-related) var(--space-row-inner) 0; }
@@ -80,7 +84,7 @@
   .task-amount { grid-column: 3; }
   .task-row .menu-icon + .task-amount { margin-left: 0; }
   .task-list-recheck .primary-action { min-height: var(--size-control-button-mobile); margin-top: var(--space-group-mobile); }
-  .task-unchecked { margin-top: 0; }
+  .task-unchecked, .task-list-recheck:not(:has(~ .task-group)), .task-list-top:empty ~ .task-results > :is(.task-list-loading, .task-unchecked, .task-list-recheck):first-child { margin-top: 0; }
   .task-unchecked :is(p, .dispatch-recheck) { margin-top: var(--space-group-mobile); }
   .task-list-loading { margin: 0 0 var(--space-related); }
   .task-list-more { justify-content: center; width: 100%; min-height: var(--size-control-button-mobile); }

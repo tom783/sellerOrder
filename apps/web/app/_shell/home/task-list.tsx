@@ -1,7 +1,7 @@
 "use client";
 import "./task-list.css";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { z } from "zod";
 import { Button, controlClass } from "../controls/button.tsx";
@@ -14,15 +14,16 @@ import { useWorkData } from "../work-data.tsx";
 import { workHref } from "../navigation.ts";
 import { MenuIcon } from "../menu-icon.tsx";
 import { AllClear, NoneHere } from "./all-clear.tsx";
+import { restoreClaimFocus, useClaimDelivery } from "./claim-delivery-state.tsx";
 import { useDispatchState } from "./dispatch-state.tsx";
 import { useHomeFilter } from "./filter-state.ts";
 import { SearchEmpty } from "./search-empty.tsx";
 import { useHomeSelection } from "./selection-state.tsx";
-import { useHomeTaskCheck } from "./task-check.tsx";
+import { useHomeTaskCheck, useListNews } from "./task-check.tsx";
 import { useShownTasks } from "./product-tasks.ts";
 import { confirmedLabel } from "./task-format.ts";
 import { TaskRecheck, TaskUnchecked } from "./task-recheck.tsx";
-import { foldText, rowKey, rowName, rowNote, rowOpens, taskGroups } from "./task-rows.ts";
+import { foldText, listRowIdentity, rowKey, rowName, rowNote, rowOpens, taskGroups } from "./task-rows.ts";
 import { useNow } from "./use-now.ts";
 import { useReturned } from "./use-viewed.ts";
 
@@ -37,8 +38,9 @@ const batchIds = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
 export function TaskList({ products }: { products: ProductIndexProps }) {
   const { home, productQuery: query } = useWorkData();
   const { homeFilter } = useHomeFilter();
-  const { productId, batchId, taskKey, row: opened, settleRow, unrelated: unrelatedOpen, selectUnrelated, clearUnrelated, undecided, suggest, expanded, setExpanded, missed } = useHomeSelection();
+  const { productId, batchId, taskKey, addressedTask, row: opened, settleRow, unrelated: unrelatedOpen, selectUnrelated, clearUnrelated, undecided, suggest, expanded, setExpanded, missed, returnedFromDetail, awaitingTaskChoice } = useHomeSelection();
   const { reportTasks } = useHomeTaskCheck();
+  const { entry } = useClaimDelivery();
   const now = useNow();
   const summary = home.state.status === "ready" ? home.state.data : null;
   const filter = homeFilter === "urgent" || homeFilter === "remaining_todos" ? homeFilter : "all";
@@ -75,8 +77,9 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
   const sum = [summary?.unrelatedUrgent.value ?? null, summary?.unrelatedRemaining.value ?? null];
   const unrelated = filter === "urgent" ? sum[0]! : filter === "remaining_todos" ? sum[1]! : sum[0] === null || sum[1] === null ? null : sum[0]! + sum[1]!;
 
-  // 줄을 적지 않은 주소이거나 그 줄이 없어졌으면 같은 상품이나 발주서의 첫 줄을 고른 것으로 보고, 상세도 그 줄의 일을 펴게 알린다. 적힌 줄이 아직 읽지 않은 쪽에 있을 수 있으면 정하지 않는다.
-  const selected = own.find(row => rowKey(row) === opened) ?? (opened === null || !data?.hasMore ? own[0] : undefined), selectedKey = selected ? rowKey(selected) : null;
+  // 주소가 할 일을 지정했거나 사라진 할 일에서 돌아왔으면 같은 상품의 다른 줄을 저절로 고르지 않는다(R493).
+  const fallback = addressedTask === null && (opened === null || !data?.hasMore) ? own[0] : undefined;
+  const selected = returnedFromDetail ? undefined : own.find(row => rowKey(row) === opened) ?? fallback, selectedKey = selected ? rowKey(selected) : null;
   useEffect(() => { if (selectedKey !== null && selectedKey !== opened) settleRow(selectedKey); }, [selectedKey, opened, settleRow]);
 
   // 처음 연 상세. 홈 안에서 열 수 있는 첫 줄, 없으면 상품과 무관한 할 일이다(R393).
@@ -84,11 +87,13 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
   const target = first && rowOpens(first), firstProduct = target?.in === "product" ? target.productId : null, firstBatch = target?.in === "batch" ? target.batchId : null, firstTask = target?.in === "task" ? target.key : null, firstKey = first ? rowKey(first) : null;
   const settled = Boolean(live) || old || failed, any = rows.length > 0, snapshot = live?.snapshot ?? null;
   // 요약 띠와 같은 판정을 쓴다. 확인 상태를 주지 않는 옛 응답은 정말 확인하고 있는지 알 수 없어 나머지를 확인하고 있다고 말하지 않는다.
-  const checking = data !== null && data.coverage !== "complete" && (!summary ? !data.unsupported : summary.taskCheckState !== undefined && taskCheck(summary, data.unsupported) === "checking");
+  // 새 목록이 오기 전에는 앞의 목록만 보고 확인하지 못했다고 하지 않는다.
+  const checking = data !== null && data.coverage !== "complete" && (!summary || !live ? !data.unsupported : summary.taskCheckState !== undefined && taskCheck(summary, data.unsupported) === "checking");
   // 목록이 앞의 기준이면 그 기준의 요약으로 본다.
   const basis = summary ?? (data && kept?.page === data ? kept.summary : null);
   // 할 일을 다 읽었어도 보낼 발주를 확인하지 못했으면 보일 줄이 없을 때 할 일이 없다고 하지 않는다.
-  const unsure = !any && basis !== null && basis.pendingDispatch.state !== "known";
+  // 새 요약이 아직 확인하는 중이면 목록이 오기 전에 다 확인하지 못했다고도 하지 않는다.
+  const unsure = !any && basis !== null && basis.pendingDispatch.state !== "known" && (live !== null || summary?.taskCheckState !== "checking");
   const partial = data !== null && (data.coverage !== "complete" || data.unsupported || unsure) && !checking;
   // 읽은 할 일이 0건인가. 검색 결과가 없거나 고른 칸만 빈 것은 할 일이 없는 것이 아니다(R393).
   const zero = basis !== null && !data?.unsupported && basis.pendingDispatch.state === "known" && basis.urgent.value === 0 && basis.remainingTodos.value === 0;
@@ -96,7 +101,6 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
   const stale = zero && staleZero(basis);
   // 이번에 확인한 할 일이 하나도 없다. 다른 칸이나 검색어에 가려진 할 일이 있을 수 있으면 하나도 없다고 하지 않는다.
   const blankPage = partial && data.coverage !== "complete" && !any && !data.hasMore && !unrelated && !homeFilter && !query && !data.unsupported && !data.dispatchFold?.foldedBatchCount && !basis?.pendingDispatch.pendingBatchCount;
-  if (blankPage && !live) setKept(null);
   const listed = failed && !old || blankPage ? "unread" : zero ? "empty" : old ? "old" : any || query ? "nothing" : checking ? "checking" : partial ? "nothing" : "none";
   useEffect(() => {
     if (!settled) { if (!data) suggest({ kind: "reading" }, null); return; }
@@ -106,20 +110,40 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
     else suggest({ kind: !old && !failed && unrelated ? "unrelated" : listed }, snapshot);
   }, [settled, snapshot, undecided, data, firstProduct, firstBatch, firstTask, firstKey, old, failed, unrelated, listed, suggest]);
 
+  // 고른 칸의 요약 값. 새 요약이 먼저 와서 할 일이 있다고 하거나 수를 모르면, 앞서 비어 있던 목록을 보고 비었다고 하지 않는다.
+  const here = !basis ? null : filter === "urgent" ? basis.urgent.value : filter === "remaining_todos" ? basis.remainingTodos.value : basis.urgent.value === null || basis.remainingTodos.value === null ? null : basis.urgent.value + basis.remainingTodos.value;
+  const late = !live && summary !== null && (here === null || unrelated === null || here > unrelated);
+  // 할 일을 다 읽지 못한 목록은 다시 읽는 동안 "확인하고 있어요"로 바뀌었다가 확인하지 못했다는 글이 새로 나와 읽힌다. 글이 그대로 남는 자리는 여기서 눌렀을 때만 따로 알린다.
+  const [asked, setAsked] = useState<number | null>(null), again = partial && data.coverage !== "complete" && !data.unsupported || (partial || stale) && asked === home.round;
+  useListNews(!settled ? "reading" : failed && !old || blankPage || again ? "said" : "quiet");
+
   const scroll = useRef<HTMLDivElement>(null);
   useEffect(() => { if (scroll.current) scroll.current.scrollTop = 0; }, [place]);
 
-  if (old) return <IndexFrame {...productFrame(products)}><ProductIndexContent {...products} /></IndexFrame>;
 
-  const incomplete = checking || partial || stale;
+  // 새 요약이 온 뒤로는 앞의 목록에서 찾은 결과가 지금 것이 아니다. 새 요약에도 할 일이 하나도 없을 때만 없다고 한다. 요약까지 읽는 중이면 보던 말을 바꾸지 않는다.
+  const incomplete = checking || partial || stale || !live && summary !== null && !zero;
   const unrelatedSelected = unrelatedOpen && productId === null && batchId === null;
   const count = (group: typeof taskGroups[number][0]) => data!.groupCounts?.[group]?.value
     // 다 확인하기 전에는 다 읽은 묶음만 건수를 적는다. 보낼 발주는 홈 요약이 따로 확인한다.
     ?? (group === "pending_dispatch" && filter === "all" && !query ? summary?.pendingDispatch.pendingBatchCount ?? null : null);
   const automatic = !homeFilter && !query && !stale && data?.coverage === "complete" && !data.unsupported ? basis?.automaticProductCount?.value : null;
   const unchecked = (error?: ReadFailure) => <TaskUnchecked error={error} dispatchKnown={summary?.pendingDispatch.state === "known"} onRetry={home.retry} />;
+  const outcome = entry?.phase.kind === "list" ? entry : null;
+  const focused = useRef<typeof outcome>(null);
+  useLayoutEffect(() => {
+    if (!outcome || !live || focused.current === outcome) return;
+    focused.current = outcome;
+    const list = scroll.current, rows = [...(list?.querySelectorAll<HTMLElement>("[data-claim-list-key]") ?? [])];
+    const next = outcome.focus?.nextRows.map(key => rows.find(row => row.dataset.claimListKey === key)).find(Boolean);
+    const target = next ?? rows[0] ?? list?.querySelector<HTMLElement>(".all-clear h2") ?? list;
+    if (target && target.tagName === "H2") target.tabIndex = -1;
+    restoreClaimFocus(outcome, target);
+  }, [outcome, live]);
+  if (old) return <IndexFrame {...productFrame(products)}><ProductIndexContent {...products} /></IndexFrame>;
   return <IndexFrame label="할 일 표시줄" search={products.search} top={<div className="task-list-top">
-    {missed !== null && <p className="task-list-checking" role="status">보던 할 일은 처리됐거나 없어졌어요</p>}
+    {outcome?.phase.kind === "list" && <p className="task-list-checking" role="status">{outcome.phase.text}</p>}
+    {!outcome && (missed !== null || awaitingTaskChoice) && <p className="task-list-checking" role="status">보던 할 일은 처리됐거나 없어졌어요</p>}
     {missed !== null && (homeFilter === "today_dispatch" || productId === null && taskKey === null) && <ReturnCheck />}
     {checking && (any || query) && <p className="task-list-checking" role="status">확인한 할 일부터 보여 드려요. 나머지는 확인하고 있어요</p>}
     {data && summary && unrelated !== 0 && !blankPage && <Button kind="row" className="task-unrelated" aria-current={unrelatedSelected || undefined} onClick={selectUnrelated}>
@@ -129,14 +153,14 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
       {home.notice && <p className="task-list-note" role="status">{home.notice}</p>}
       {!data ? failed ? unchecked(home.state.status === "error" ? home.state.error : read.state.status === "error" ? read.state.error : undefined)
         : <><Checking /><Skeleton rows={8} /></> : blankPage ? unchecked() : <>
-        {(partial || stale) && <TaskRecheck time={partial ? confirmedLabel(data.asOf, now) : undefined} onRetry={home.retry} />}
+        {(partial || stale) && <TaskRecheck time={partial ? confirmedLabel(data.asOf, now) : undefined} reading={!settled} onRetry={() => { setAsked(home.round + 1); home.retry(); }} />}
         {!any && !data.hasMore && (query ? <SearchEmpty incomplete={incomplete} /> : checking || partial ? checking && <Checking />
-          : zero ? <AllClear summary={basis!} stale={stale}>{Boolean(automatic) && <Normal count={automatic!} />}</AllClear> : homeFilter && unrelated === 0 && <NoneHere filter={homeFilter} />)}
+          : zero ? <AllClear summary={basis!} stale={stale}>{Boolean(automatic) && <Normal count={automatic!} />}</AllClear> : late ? <><Checking /><Skeleton rows={8} /></> : homeFilter && unrelated === 0 && here === 0 && <NoneHere filter={homeFilter} />)}
         {taskGroups.map(([group, label, unit]) => {
           const items = rows.filter(row => row.group === group), fold = group === "pending_dispatch" ? data.dispatchFold : null, number = count(group);
           if (!items.length && !fold?.foldedBatchCount) return null;
           return <section key={group} className="task-group"><h2>{label}{number ? ` ${number.toLocaleString("ko-KR")}${unit}` : ""}</h2>
-            <ul>{items.map(row => <li key={row.id}><Row row={row} now={now} selected={row === selected} onOpen={clearUnrelated} /></li>)}</ul>
+            <ul>{items.map(row => <li key={listRowIdentity(row)}><Row row={row} now={now} selected={row === selected} onOpen={clearUnrelated} /></li>)}</ul>
             {fold !== null && fold.foldedBatchCount > 0 && <Fold fold={fold} expanded={expanded} now={now} onToggle={toggleFold} />}
           </section>;
         })}
@@ -162,7 +186,7 @@ function Row({ row, now, selected, onOpen }: { row: TaskRow; now: number; select
   const href = opens.in === "away" ? workHref(opens.path, params, null) : opens.in === "task" ? workHref("/", params, null, { taskKey: opens.key })
     : workHref("/", params, opens.in === "product" ? opens.productId : null, { row: rowKey(row), batchId: opens.in === "batch" ? opens.batchId : undefined });
   const open = () => { onOpen(); if (opens.in === "batch") unfold(); };
-  return <Link className={controlClass("row", "task-row")} data-kind={row.kind} href={href} scroll={false} aria-current={selected || undefined} onClick={opens.in === "away" ? undefined : open}>
+  return <Link className={controlClass("row", "task-row")} data-kind={row.kind} data-claim-list-key={listRowIdentity(row)} href={href} scroll={false} aria-current={selected || undefined} onClick={opens.in === "away" ? undefined : open}>
     <span className="task-row-text"><strong>{name}{extra && <span> {extra}</span>}</strong>
       {note && <span className="task-note" data-shape={note.shape} data-urgent={row.urgent || undefined}>{note.text}</span>}</span>
     {selected && <MenuIcon name="check" />}

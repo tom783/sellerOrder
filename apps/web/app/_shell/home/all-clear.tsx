@@ -29,24 +29,29 @@ export function AllClear({ summary, stale, children }: { summary: HomeSummary; s
   const automatic = count.automaticBatchCount ?? 0, sentOrders = count.sentTodayOrderCount;
   // 보내는 방법을 확인하지 못한 발주가 있으면 저절로 나간다고 말하지 않는다.
   const promise = automatic > 0 && count.unknownRouteBatchCount === 0;
-  const read = usePagedRead(promise || sentOrders !== 0 ? `/v1/home/dispatches?${new URLSearchParams({ homeSnapshot: snapshot })}` : null, homeDispatchPageSchema,
+  const needed = promise || sentOrders !== 0;
+  const read = usePagedRead(needed ? `/v1/home/dispatches?${new URLSearchParams({ homeSnapshot: snapshot })}` : null, homeDispatchPageSchema,
     (a, b) => sameHomeSnapshot(a, b) && samePendingDispatch(a.pendingDispatch, b.pendingDispatch), home.expire);
   const { state, pageStatus } = read, page = state.status === "ready" ? state.data : null;
   const matches = page !== null && sameHomeSnapshot(page, summary) && samePendingDispatch(page.pendingDispatch, count);
   // 보낸 시각의 순서와 남은 장 수는 끝까지 읽어야 안다.
   const repeated = useAllPages(matches ? page : null, read);
   const done = matches && !page.hasMore ? page : null;
-  // 다시 읽는 동안에는 보던 기록을 둔다. 한 번 읽지 못했으면 새로 읽을 때까지 앞의 기록을 되살리지 않고, 날이 바뀌었으면 어제 보낸 기록을 오늘 것으로 보이지 않는다.
-  const [kept, setKept] = useState<DispatchPage | null>(null);
-  if (done && kept !== done) setKept(done);
-  const failed = state.status === "error" || page !== null && !matches || matches && page.hasMore && (pageStatus.error !== undefined || repeated);
-  if (failed && kept) setKept(null);
+  const broken = state.status === "error" || page !== null && !matches || matches && page.hasMore && (pageStatus.error !== undefined || repeated);
   // 끝까지 읽지 못했어도 읽은 줄은 보인다. 다른 기준의 줄은 섞지 않는다.
-  const data = done ?? (failed ? matches ? page : null : kept?.pendingDispatch.date === count.date ? kept : null), sentRows = data?.items.filter(row => row.group === "sent_today") ?? [];
+  const now = done || broken ? { data: done ?? (matches ? page : null), failed: broken, error: state.status === "error" ? state.error : pageStatus.error } : null;
+  // 다시 읽는 동안에는 보던 기록이나 읽지 못했다는 말과 버튼을 그대로 둔다. 한 번 읽지 못했으면 그 앞의 기록은 되살리지 않고, 날이 바뀌었으면 어제 보낸 기록을 오늘 것으로 보이지 않는다.
+  const [kept, setKept] = useState(now);
+  if (now && (kept?.data !== now.data || kept.failed !== now.failed || kept.error !== now.error)) setKept(now);
+  const shown = now ?? (needed ? kept : null), failed = shown?.failed ?? false;
+  const data = now || shown?.data?.pendingDispatch.date === count.date ? shown!.data : null, sentRows = data?.items.filter(row => row.group === "sent_today") ?? [];
   // 보낸 주문이 있다는데 줄이 없으면 다 읽은 것이 아니다.
   const whole = !failed && data?.coverage === "complete" && !(sentOrders && !sentRows.length);
+  // 버튼의 이름에는 이번에 읽지 못한 것만 넣는다(R483). 한 주문이 두 번 나가면 줄의 합이 더 크므로, 합이 꼭 같을 때만 끝까지 읽지 않았어도 보낸 발주를 다 읽은 것으로 본다.
+  const automaticLeft = promise && automaticRows(data).length !== automatic, sentLeft = sentOrders !== 0 && sentRows.reduce((sum, row) => sum + row.includedOrderCount, 0) !== sentOrders;
+  const target = automaticLeft ? sentLeft ? "sentAutomatic" : "automatic" : sentOrders !== 0 ? "sent" : "automatic";
   const recheck = (failed || data && !whole) && <div className="all-clear-recheck"><p role="status">발주를 다 확인하지 못했어요</p>
-    <DispatchRecheck error={state.status === "error" ? state.error : pageStatus.error} onRetry={home.retry} /></div>;
+    <DispatchRecheck target={target} error={shown?.error} reading={home.state.status === "loading" || !now} onRetry={home.retry} /></div>;
   return <div className="all-clear all-clear-done">
     {!stale && <div role="status"><h2>{noTasks(null)}</h2></div>}
     {promise && (data || failed) && <Automatic count={count} data={data} />}
@@ -55,9 +60,10 @@ export function AllClear({ summary, stale, children }: { summary: HomeSummary; s
   </div>;
 }
 
+const automaticRows = (data: DispatchPage | null) => data?.items.filter(row => row.group === "automatic") ?? [];
 /** 저절로 나갈 발주. 나가는 시각마다 한 줄이고, 시각을 다 알지 못하면 시각 없이 적는다. */
 function Automatic({ count, data }: { count: HomeSummary["pendingDispatch"]; data: DispatchPage | null }) {
-  const rows = data?.items.filter(row => row.group === "automatic") ?? [];
+  const rows = automaticRows(data);
   if (rows.length !== count.automaticBatchCount) return <div className="all-clear-automatic"><p>발주서 {orders(count.automaticBatchCount!)}장(주문 {orders(count.automaticOrderCount!)}건)은 저절로 나가요</p></div>;
   const times = Object.entries(Object.groupBy(rows, row => row.scheduledAt)).sort(([a], [b]) => Date.parse(a) - Date.parse(b)), day = dayOf(count.date);
   return <div className="all-clear-automatic">{times.map(([at, batches]) => <p key={at}>발주서 {orders(batches!.length)}장(주문 {orders(batches!.reduce((sum, row) => sum + row.includedOrderCount, 0))}건)은 <time dateTime={at}>{dayTime(at, day)}</time>에 저절로 나가요</p>)}</div>;

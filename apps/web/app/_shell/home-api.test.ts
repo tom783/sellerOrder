@@ -55,6 +55,12 @@ describe("홈 읽기 projection과 확인 상태", () => {
     expect([zero, fresh, old(summary)].map(value => taskCheck(value, false))).toEqual(["failed", "known", "known"]);
     expect(homeMetrics(zero).map(({ value, status, note }) => ({ value, status, note }))).toEqual([
       { value: null, status: "failed", note: [] }, { value: null, status: "failed", note: [] }, { value: 0, status: "known", note: ["보낼 발주 없음"] }, { value: null, status: "failed", note: [] }]);
+    // 둘 다 0건이고 한쪽만 최근 값이 아니어도 새 할 일이 와 있을 수 있다.
+    for (const name of ["urgent", "remainingTodos"] as const) {
+      const half = homeSummarySchema.parse({ ...zeroSummary, [name]: { ...zeroSummary[name], stale: true } });
+      expect([staleZero(half), taskCheck(half, false)], name).toEqual([true, "failed"]);
+      expect(homeMetrics(half).map(({ value, status }) => [value, status]), name).toEqual([[null, "failed"], [null, "failed"], [0, "known"], [null, "failed"]]);
+    }
     // 먼저와 남은 가운데 하나만 0이면 할 일이 있는 것이다.
     expect(staleZero({ urgent: zero.urgent, remainingTodos: old(summary).remainingTodos })).toBe(false);
     expect(staleZero({ urgent: old(summary).urgent, remainingTodos: zero.remainingTodos })).toBe(false);

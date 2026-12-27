@@ -20,7 +20,7 @@ export function LowStock({ task, productId, product, recent, round }: TaskBodyPr
       ["추천 근거", valueText(value, basisText)],
       recentSalesRow(recent),
     ]} />
-    <ReadRecheck reads={[read]} />
+    <ReadRecheck target="stock" reads={[read]} />
   </>;
 }
 
