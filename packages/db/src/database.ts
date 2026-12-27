@@ -1797,6 +1797,7 @@ export interface StateEventsTable {
   aggregate_version: ColumnType<string | null, string | null | undefined, never>;
   terminal_time_source: ColumnType<"channel" | "collection_confirmation" | "shipment_confirmation" | null, "channel" | "collection_confirmation" | "shipment_confirmation" | null | undefined, never>;
   switch_snapshot: ColumnType<JsonValue | null, JsonValue | null | undefined, never>;
+  stop_delivery_event_id: ColumnType<string | null, string | null | undefined, never>;
 }
 
 export interface SupplierClosedDayTargetsTable {

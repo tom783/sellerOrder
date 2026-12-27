@@ -18,6 +18,7 @@ const work = await mkdtemp(join(tmpdir(), "sellerorder-exchange-reshipment-"));
 const before = join(work, "before");
 const upgraded = await environment("exchangereshipup");
 const empty = await environment("exchangereshipempty");
+const linked = await environment("exchangereshipreply");
 const dump = async (url: URL) => (await execute("pg_dump", ["--schema-only", "-d", url.toString()], { maxBuffer: 16e6 }))
   .stdout.replace(/^\\(un)?restrict .*$/gm, "");
 
@@ -126,13 +127,47 @@ try {
   assert.match(fileDown.error?.message ?? "", /교환 재발송을 뺀 받은 파일의 답이 저장되어 되돌릴 수 없음/);
   assert.equal(await dump(empty.target), fresh);
   process.stdout.write("통과 XRU03 교환 재발송만 뺀 파일의 답을 저장한 뒤 down을 거부\n");
+
+  await linked.migrate(before);
+  const replyDb = await linked.client(), replyApp = await linked.client("sellerorder_app");
+  await replyDb.query("BEGIN");
+  const replySeller = await fixture(replyDb);
+  await replyDb.query("COMMIT");
+  const replies = bench(replyDb, replyApp);
+  await replies.load();
+  const oldOrder = await replies.make(replySeller, "manual", "출고중지됨");
+  await linked.migrate();
+  assert.deepEqual((await replyDb.query(`SELECT stop_delivery_event_id FROM state_events
+    WHERE fulfillment_id=$1 AND transition_id='TRN-ORD-14'`, [oldOrder.run])).rows, [{ stop_delivery_event_id: null }]);
+  const order = await replies.make(replySeller, "manual", "발주전송됨");
+  const mark = await replies.save(replySeller, async c => {
+    const key = await replies.claim(c, replySeller, order, day(8));
+    await replies.move(c, replySeller, order.run, "ORD-12", day(8));
+    await replies.move(c, replySeller, key, "CAN-23", day(8));
+    const at = await now(c), eventId = id();
+    await insert(c, "delivery_attempts", { seller_id: replySeller.seller, claim_id: key, channel: "manual",
+      confirmation_kind: "seller_mark", confirmed_by: replySeller.user, confirmed_at: at, mark_event_id: eventId });
+    await move(c, replySeller.seller, "CAN-24", key, { at, owner: replySeller.user, eventId });
+    return eventId;
+  });
+  await replies.save(replySeller, c => replies.move(c, replySeller, order.run, "ORD-14", day(9), {},
+    { stop_delivery_event_id: mark }));
+  const savedEvents = () => replyDb.query("SELECT * FROM state_events WHERE fulfillment_id=$1 ORDER BY aggregate_version", [order.run]);
+  const saved = (await savedEvents()).rows;
+  const replyDown = await outcome(rollback(linked));
+  assert.match(replyDown.error?.message ?? "", /취소 회차에 연결한 출고 중지 회신이 있어 되돌릴 수 없음.*55000/);
+  assert.equal(await dump(linked.target), fresh);
+  assert.deepEqual((await savedEvents()).rows, saved);
+  assert.equal((await replyDb.query("SELECT 1 FROM schema_migrations WHERE version=$1", [migration.slice(0, 14)])).rowCount, 1);
+  process.stdout.write("통과 XRU04 과거 회신은 귀속 없이 보존, 새 회신 연결만 저장해도 down 55000과 자료·권한·이력 보존\n");
 } finally {
   await upgraded.close();
   await empty.close();
+  await linked.close();
   const control = new pg.Client({ connectionString: process.env.DB_VERIFY_DATABASE_URL });
   await control.connect();
   try {
-    for (const database of [upgraded, empty]) await control.query(`DROP DATABASE ${database.target.pathname.slice(1)}`);
+    for (const database of [upgraded, empty, linked]) await control.query(`DROP DATABASE ${database.target.pathname.slice(1)}`);
   } finally {
     await control.end();
     await rm(work, { recursive: true });

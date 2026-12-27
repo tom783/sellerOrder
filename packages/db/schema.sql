@@ -1003,7 +1003,7 @@ CREATE FUNCTION public.so_cancel_manual_stop_reply(p_seller uuid, p_claim uuid, 
   SELECT 1 FROM public.state_events mark
   JOIN public.state_events reply ON reply.seller_id=mark.seller_id AND reply.fulfillment_id=p_run
    AND reply.aggregate_version=p_stop_version-1 AND reply.transition_id='TRN-ORD-14'
-   AND reply.recorded_at>mark.recorded_at
+   AND reply.stop_delivery_event_id=mark.id
   WHERE mark.seller_id=p_seller AND mark.claim_id=p_claim
    AND mark.aggregate_version=p_cancel_version-1 AND mark.transition_id='TRN-CAN-24'
  )
@@ -6183,6 +6183,35 @@ END $$;
 
 
 --
+-- Name: so_stop_delivery_reply_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_stop_delivery_reply_guard() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+BEGIN
+ -- 이행과 취소가 공유하는 상품주문을 잠근 상태에서 현재 판을 확인한다.
+ PERFORM 1 FROM public.order_items i JOIN public.fulfillment_runs r
+  ON r.seller_id=i.seller_id AND r.order_item_id=i.id
+ WHERE r.seller_id=NEW.seller_id AND r.id=NEW.fulfillment_id FOR UPDATE OF i;
+ IF NOT EXISTS(
+  SELECT 1 FROM public.state_events mark
+  JOIN public.claims c ON c.seller_id=mark.seller_id AND c.id=mark.claim_id
+  JOIN public.fulfillment_runs r ON r.seller_id=c.seller_id AND r.order_item_id=c.order_item_id
+  WHERE mark.seller_id=NEW.seller_id AND mark.id=NEW.stop_delivery_event_id AND mark.transition_id='TRN-CAN-24'
+   AND c.kind='cancel' AND c.cancel_state='출고확인중' AND c.closed_at IS NULL AND c.version=mark.aggregate_version
+   AND r.id=NEW.fulfillment_id AND r.state='출고중지됨' AND r.version=NEW.aggregate_version
+   AND r.id=coalesce(c.cancel_replacement_run_id,(SELECT f.id FROM public.so_original_run(c.seller_id,c.order_item_id) f))
+ ) THEN
+  RAISE EXCEPTION '출고 중지 회신에는 현재 취소 회차와 해당 이행의 전달 사건 필요'
+   USING ERRCODE='23514',CONSTRAINT='stop_delivery_reply_scope';
+ END IF;
+ RETURN NEW;
+END $$;
+
+
+--
 -- Name: so_supplier_calendar_lock(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -10181,10 +10210,12 @@ CREATE TABLE public.state_events (
     aggregate_version bigint,
     terminal_time_source text,
     switch_snapshot jsonb,
+    stop_delivery_event_id uuid,
     CONSTRAINT state_events_aggregate_version_check CHECK ((aggregate_version > 0)),
     CONSTRAINT state_events_check CHECK ((num_nonnulls(connection_id, job_id, fulfillment_id, batch_id, claim_id, exception_id, intake_id, listing_id, ai_task_id, device_id, registration_id, sale_option_id) = 1)),
     CONSTRAINT state_events_check1 CHECK ((recorded_at >= occurred_at)),
     CONSTRAINT state_events_check2 CHECK ((((actor_type = 'system'::text) AND (actor_id IS NULL)) OR ((actor_type = ANY (ARRAY['owner'::text, 'portal_grant'::text, 'runner_device'::text, 'public_form'::text])) AND (actor_id IS NOT NULL)))),
+    CONSTRAINT state_events_stop_delivery_kind CHECK (((stop_delivery_event_id IS NULL) OR ((domain = 'fulfillment'::text) AND (transition_id = 'TRN-ORD-14'::text)))),
     CONSTRAINT state_events_switch_closed CHECK (((transition_id <> 'TRN-PO-42'::text) OR ((actor_type = 'owner'::text) AND (reason_code IS NOT NULL) AND (reason_code = ANY (ARRAY['supplier_changed'::text, 'mapping_changed'::text, 'mapping_required'::text]))))),
     CONSTRAINT state_events_switch_snapshot CHECK (
 CASE
@@ -10195,6 +10226,13 @@ END),
 );
 
 ALTER TABLE ONLY public.state_events FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: COLUMN state_events.stop_delivery_event_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.state_events.stop_delivery_event_id IS '직접 전달한 출고 중지 요청의 TRN-CAN-24 사건. 이 요청에 실제로 온 TRN-ORD-14 회신에만 쓴다.';
 
 
 --
@@ -15554,6 +15592,13 @@ CREATE INDEX state_events_home_away ON public.state_events USING btree (seller_i
 
 
 --
+-- Name: state_events_stop_delivery_once; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX state_events_stop_delivery_once ON public.state_events USING btree (seller_id, stop_delivery_event_id) WHERE (stop_delivery_event_id IS NOT NULL);
+
+
+--
 -- Name: supplier_closed_day_targets_by_day; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -17308,6 +17353,13 @@ CREATE CONSTRAINT TRIGGER state_event_valid AFTER INSERT ON public.state_events 
 --
 
 CREATE TRIGGER state_events_immutable BEFORE DELETE OR UPDATE ON public.state_events FOR EACH ROW EXECUTE FUNCTION public.so_immutable_guard();
+
+
+--
+-- Name: state_events stop_delivery_reply; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER stop_delivery_reply BEFORE INSERT ON public.state_events FOR EACH ROW WHEN ((new.stop_delivery_event_id IS NOT NULL)) EXECUTE FUNCTION public.so_stop_delivery_reply_guard();
 
 
 --
@@ -21453,6 +21505,14 @@ ALTER TABLE ONLY public.seller_sessions
 
 ALTER TABLE ONLY public.signup_command_receipts
     ADD CONSTRAINT signup_command_receipts_policy_snapshot_id_fkey FOREIGN KEY (policy_snapshot_id) REFERENCES public.auth_consent_snapshots(id);
+
+
+--
+-- Name: state_events state_events_stop_delivery_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.state_events
+    ADD CONSTRAINT state_events_stop_delivery_fk FOREIGN KEY (seller_id, stop_delivery_event_id) REFERENCES public.state_events(seller_id, id) DEFERRABLE INITIALLY DEFERRED;
 
 
 --

@@ -6,7 +6,19 @@ SET LOCAL statement_timeout='60s';
 LOCK TABLE public.order_items IN ACCESS EXCLUSIVE MODE;
 LOCK TABLE public.fulfillment_runs IN SHARE ROW EXCLUSIVE MODE;
 LOCK TABLE public.claims IN ACCESS EXCLUSIVE MODE;
-LOCK TABLE public.state_events IN SHARE ROW EXCLUSIVE MODE;
+LOCK TABLE public.state_events IN ACCESS EXCLUSIVE MODE;
+
+ALTER TABLE public.state_events
+ ADD COLUMN stop_delivery_event_id uuid,
+ ADD CONSTRAINT state_events_stop_delivery_kind CHECK (
+  stop_delivery_event_id IS NULL OR (domain='fulfillment' AND transition_id='TRN-ORD-14')
+ ),
+ ADD CONSTRAINT state_events_stop_delivery_fk FOREIGN KEY(seller_id,stop_delivery_event_id)
+  REFERENCES public.state_events(seller_id,id) DEFERRABLE INITIALLY DEFERRED;
+CREATE UNIQUE INDEX state_events_stop_delivery_once ON public.state_events(seller_id,stop_delivery_event_id)
+ WHERE stop_delivery_event_id IS NOT NULL;
+COMMENT ON COLUMN public.state_events.stop_delivery_event_id IS
+ '직접 전달한 출고 중지 요청의 TRN-CAN-24 사건. 이 요청에 실제로 온 TRN-ORD-14 회신에만 쓴다.';
 
 ALTER TABLE public.claims
  DROP CONSTRAINT claims_round,
@@ -385,7 +397,33 @@ CREATE FUNCTION public.so_cancel_used_connected_delivery(p_seller uuid,p_run uui
  $$;
 REVOKE ALL ON FUNCTION public.so_cancel_used_connected_delivery(uuid,uuid) FROM PUBLIC;
 
--- 직접 전달한 취소 회차의 표시 뒤에 남은, 해당 이행의 종결 직전 회신만 근거가 된다.
+CREATE FUNCTION public.so_stop_delivery_reply_guard() RETURNS trigger
+ LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp'
+ AS $$
+BEGIN
+ -- 이행과 취소가 공유하는 상품주문을 잠근 상태에서 현재 판을 확인한다.
+ PERFORM 1 FROM public.order_items i JOIN public.fulfillment_runs r
+  ON r.seller_id=i.seller_id AND r.order_item_id=i.id
+ WHERE r.seller_id=NEW.seller_id AND r.id=NEW.fulfillment_id FOR UPDATE OF i;
+ IF NOT EXISTS(
+  SELECT 1 FROM public.state_events mark
+  JOIN public.claims c ON c.seller_id=mark.seller_id AND c.id=mark.claim_id
+  JOIN public.fulfillment_runs r ON r.seller_id=c.seller_id AND r.order_item_id=c.order_item_id
+  WHERE mark.seller_id=NEW.seller_id AND mark.id=NEW.stop_delivery_event_id AND mark.transition_id='TRN-CAN-24'
+   AND c.kind='cancel' AND c.cancel_state='출고확인중' AND c.closed_at IS NULL AND c.version=mark.aggregate_version
+   AND r.id=NEW.fulfillment_id AND r.state='출고중지됨' AND r.version=NEW.aggregate_version
+   AND r.id=coalesce(c.cancel_replacement_run_id,(SELECT f.id FROM public.so_original_run(c.seller_id,c.order_item_id) f))
+ ) THEN
+  RAISE EXCEPTION '출고 중지 회신에는 현재 취소 회차와 해당 이행의 전달 사건 필요'
+   USING ERRCODE='23514',CONSTRAINT='stop_delivery_reply_scope';
+ END IF;
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.so_stop_delivery_reply_guard() FROM PUBLIC;
+CREATE TRIGGER stop_delivery_reply BEFORE INSERT ON public.state_events
+ FOR EACH ROW WHEN (NEW.stop_delivery_event_id IS NOT NULL) EXECUTE FUNCTION public.so_stop_delivery_reply_guard();
+
+-- 현재 취소의 직접 전달을 참조하는 종결 직전 회신만 근거가 된다.
 CREATE FUNCTION public.so_cancel_manual_stop_reply(p_seller uuid,p_claim uuid,p_run uuid,p_cancel_version bigint,p_stop_version bigint) RETURNS boolean
  LANGUAGE sql STABLE SET search_path TO 'pg_catalog', 'public', 'pg_temp'
  AS $$
@@ -393,7 +431,7 @@ CREATE FUNCTION public.so_cancel_manual_stop_reply(p_seller uuid,p_claim uuid,p_
   SELECT 1 FROM public.state_events mark
   JOIN public.state_events reply ON reply.seller_id=mark.seller_id AND reply.fulfillment_id=p_run
    AND reply.aggregate_version=p_stop_version-1 AND reply.transition_id='TRN-ORD-14'
-   AND reply.recorded_at>mark.recorded_at
+   AND reply.stop_delivery_event_id=mark.id
   WHERE mark.seller_id=p_seller AND mark.claim_id=p_claim
    AND mark.aggregate_version=p_cancel_version-1 AND mark.transition_id='TRN-CAN-24'
  )
@@ -1214,10 +1252,13 @@ SET LOCAL statement_timeout='60s';
 LOCK TABLE public.order_items IN ACCESS EXCLUSIVE MODE;
 LOCK TABLE public.fulfillment_runs IN SHARE ROW EXCLUSIVE MODE;
 LOCK TABLE public.claims IN ACCESS EXCLUSIVE MODE;
-LOCK TABLE public.state_events IN SHARE ROW EXCLUSIVE MODE;
+LOCK TABLE public.state_events IN ACCESS EXCLUSIVE MODE;
 LOCK TABLE public.batch_handoff_files IN ACCESS EXCLUSIVE MODE;
 DO $$
 BEGIN
+ IF EXISTS (SELECT 1 FROM public.state_events WHERE stop_delivery_event_id IS NOT NULL) THEN
+  RAISE EXCEPTION '취소 회차에 연결한 출고 중지 회신이 있어 되돌릴 수 없음' USING ERRCODE='55000';
+ END IF;
  IF EXISTS (SELECT 1 FROM public.claims WHERE return_observed_state IS NOT NULL
      OR (kind<>'cancel' AND claim_round>1) OR cancel_replacement_run_id IS NOT NULL)
   OR EXISTS (SELECT 1 FROM public.state_events WHERE transition_id IN ('TRN-RET-28','TRN-CAN-45','TRN-CAN-48','TRN-CAN-49','TRN-CAN-50','TRN-CAN-51')) THEN
@@ -1990,6 +2031,9 @@ END $$;
 DROP TRIGGER replacement_cancel_end ON public.state_events;
 DROP FUNCTION public.so_replacement_cancel_end_guard();
 DROP FUNCTION public.so_cancel_manual_stop_reply(uuid,uuid,uuid,bigint,bigint);
+DROP TRIGGER stop_delivery_reply ON public.state_events;
+DROP FUNCTION public.so_stop_delivery_reply_guard();
+ALTER TABLE public.state_events DROP COLUMN stop_delivery_event_id;
 DROP FUNCTION public.so_cancel_used_connected_delivery(uuid,uuid);
 DROP FUNCTION public.so_replacement_cancel_retention_fixed(uuid,uuid);
 DROP FUNCTION public.so_replacement_cancel_stock_exit(uuid,uuid,uuid);

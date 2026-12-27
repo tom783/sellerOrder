@@ -280,9 +280,10 @@ try {
        WHERE id=$1 AND replacement_cancel_confirmed_at IS NULL`, [claim, at]);
     return at;
   };
-  const complete = (o: Exchange, claim: string, can: string, ret: string, ord: string, sendStop = false, owner = false): Run => async c => {
+  const complete = (o: Exchange, claim: string, can: string, ret: string, ord: string,
+    sendStop = false, owner = false, deliveryEventId?: string): Run => async c => {
     const at = await confirm(c, claim);
-    if (sendStop) await b.move(c, a, o.run, "ORD-14", at);
+    if (sendStop) await b.move(c, a, o.run, "ORD-14", at, {}, { stop_delivery_event_id: deliveryEventId ?? null });
     await b.move(c, a, claim, can, at, {}, owner ? { actor_type: "owner", actor_id: a.user } : {});
     await b.move(c, a, o.swap, ret, at, { exchange_outcome: null, exchange_outcome_at: null });
     await b.move(c, a, o.run, ord, at);
@@ -412,30 +413,32 @@ try {
     await insert(c, "delivery_attempts", { seller_id: a.seller, claim_id: claim, channel: "manual",
       confirmation_kind: "seller_mark", confirmed_by: a.user, confirmed_at: at, mark_event_id: eventId });
     await move(c, a.seller, "CAN-24", claim, { owner: a.user, at, eventId });
+    return eventId;
+  };
+  const finishOrdinary = (order: Order, claim: string, options: { replyTo?: string; stop?: boolean; owner?: boolean } = {}): Run => async c => {
+    const at = day(9);
+    await b.collect(c, order.item, at, true);
+    await c.query("UPDATE claims SET observed_at=$2 WHERE id=$1", [claim, at]);
+    if (options.replyTo) await b.move(c, a, order.run, "ORD-14", at, {}, { stop_delivery_event_id: options.replyTo });
+    await b.move(c, a, claim, "CAN-45", at, {}, options.owner === false ? {} : { actor_type: "owner", actor_id: a.user });
+    if (options.stop !== false) await b.move(c, a, order.run, "ORD-28", at);
   };
   const ordinary = await b.make(a, "manual", "발주전송됨");
   const ordinaryCancel = await b.save(a, c => b.claim(c, a, ordinary, day(8), { external_status_raw: "취소완료" }));
-  await b.save(a, async c => {
+  const ordinaryMark = await b.save(a, async c => {
     await b.move(c, a, ordinary.run, "ORD-12", day(8));
     await b.move(c, a, ordinaryCancel, "CAN-23", day(8));
-    await markManualStop(c, ordinaryCancel);
+    return markManualStop(c, ordinaryCancel);
   });
   assertRejected(await b.attempt(a, c => c.query(
     "UPDATE claims SET cancel_replacement_run_id=$2 WHERE id=$1", [ordinaryCancel, ordinary.run],
   )), "replacement_cancel_identity");
-  const finishOrdinary = (reply: boolean, stop: boolean, owner: boolean): Run => async c => {
-    const at = day(9);
-    await b.collect(c, ordinary.item, at, true);
-    await c.query("UPDATE claims SET observed_at=$2 WHERE id=$1", [ordinaryCancel, at]);
-    if (reply) await b.move(c, a, ordinary.run, "ORD-14", at);
-    await b.move(c, a, ordinaryCancel, "CAN-45", at, {}, owner ? { actor_type: "owner", actor_id: a.user } : {});
-    if (stop) await b.move(c, a, ordinary.run, "ORD-28", at);
-  };
-  for (const reply of [false, true]) {
-    assert.equal((await b.attempt(a, finishOrdinary(reply, false, true)))?.code, "23514");
+  for (const replyTo of [undefined, ordinaryMark]) {
+    assert.equal((await b.attempt(a, finishOrdinary(ordinary, ordinaryCancel, { replyTo, stop: false })))?.code, "23514");
   }
-  assertRejected(await b.attempt(a, finishOrdinary(true, true, false)), "cancel_manual_stop_basis");
-  await b.save(a, finishOrdinary(true, true, true));
+  assertRejected(await b.attempt(a, finishOrdinary(ordinary, ordinaryCancel, { replyTo: ordinaryMark, owner: false })),
+    "cancel_manual_stop_basis");
+  await b.save(a, finishOrdinary(ordinary, ordinaryCancel, { replyTo: ordinaryMark }));
   assert.deepEqual(await one(db, `SELECT c.cancel_state,c.cancel_replacement_run_id,c.replacement_cancel_confirmed_at,r.state
     FROM claims c JOIN fulfillment_runs r ON r.seller_id=c.seller_id AND r.order_item_id=c.order_item_id
     WHERE c.id=$1 AND r.id=$2`, [ordinaryCancel, ordinary.run]), {
@@ -453,7 +456,7 @@ try {
         await b.move(c, a, o.run, kind === "self" ? "ORD-13" : "ORD-12", day(8));
         await b.move(c, a, key, ask, day(8));
       });
-      const close = complete(o, key, recovered ? yes : no, "RET-28", "ORD-28", true, kind === "manual");
+      let mark: string | undefined;
       if (kind === "manual") {
         assertRejected(await b.attempt(a, c => c.query(
           "UPDATE claims SET cancel_replacement_run_id=NULL WHERE id=$1", [key],
@@ -463,55 +466,92 @@ try {
           [key, recovered ? "취소완료" : "출고됨"],
         ));
         assert.equal(noReply?.code, "23514");
-        await b.save(a, c => markManualStop(c, key));
+        mark = await b.save(a, c => markManualStop(c, key));
         if (recovered) {
           assertRejected(await b.attempt(a, async c => {
             const at = await confirm(c, key);
-            await b.move(c, a, o.run, "ORD-14", at);
+            await b.move(c, a, o.run, "ORD-14", at, {}, { stop_delivery_event_id: mark });
             await b.move(c, a, key, "CAN-45", at, {}, { actor_type: "owner", actor_id: a.user });
             await b.move(c, a, o.run, "ORD-28", at);
           }), "replacement_cancel_triplet");
         }
       }
-      await b.save(a, close);
+      await b.save(a, complete(o, key, recovered ? yes : no, "RET-28", "ORD-28", true, kind === "manual", mark));
       doc(await fact(o, key), recovered);
     }
   }
-  for (const recovered of [true, false]) {
-    const exchange = await prepare("manual", true, recovered), externalKey = id();
+  for (const mode of ["ordinary", "recovered", "unrecovered"] as const) {
+    const recovered = mode === "recovered";
+    const exchange = mode === "ordinary" ? null : await prepare("manual", true, recovered);
+    const order = exchange ?? await b.make(a, "manual", "발주전송됨");
+    const externalKey = id();
     const transition = recovered ? "CAN-45" : "CAN-50";
-    const first = await b.save(a, async c => {
-      const claim = await b.claim(c, a, exchange, day(8), { external_claim_key: externalKey });
-      await b.move(c, a, exchange.run, "ORD-12", day(8));
-      await b.move(c, a, claim, "CAN-23", day(8));
-      await markManualStop(c, claim);
-      await b.move(c, a, exchange.run, "ORD-14", await now(c));
-      await b.move(c, a, claim, "CAN-19", await now(c));
-      return claim;
-    });
-    const openSecond = async (c: C) => {
-      const claim = await b.claim(c, a, exchange, day(9), { external_claim_key: externalKey, claim_round: 2 });
-      await b.move(c, a, claim, "CAN-23", day(9));
-      await markManualStop(c, claim);
-      return claim;
+    const close = (claim: string): Run => exchange ? complete(exchange, claim, transition, "RET-28", "ORD-28", false, true)
+      : finishOrdinary(order, claim);
+    const openCancel = async (c: C, round: number) => {
+      const at = day(7 + round);
+      const claim = await b.claim(c, a, order, at, { external_claim_key: externalKey, claim_round: round });
+      if (round === 1) await b.move(c, a, order.run, "ORD-12", at);
+      await b.move(c, a, claim, "CAN-23", at);
+      return { claim, mark: await markManualStop(c, claim) };
     };
-    const stale = await outcome(b.save(a, async c => {
-      const second = await openSecond(c);
-      await complete(exchange, second, transition, "RET-28", "ORD-28", false, true)(c);
-    }));
-    assert.equal(stale.error?.code, "23514", stale.error?.message ?? "이전 회차 중지 회신을 재사용했습니다");
-    assert.equal((stale.error as { constraint?: string }).constraint, "replacement_cancel_stop_basis", stale.error?.message);
-    assert.equal((await fact(exchange, first)).cancel_state, "고객철회됨");
-    assert.equal((await one(db, "SELECT count(*)::int AS n FROM claims WHERE external_claim_key=$1", [externalKey])).n, 1);
-    const second = await b.save(a, async c => {
-      await b.move(c, a, exchange.run, "ORD-29", day(9));
-      await b.move(c, a, exchange.run, "ORD-12", day(9));
-      return openSecond(c);
+    const first = await b.save(a, async c => {
+      const previous = await openCancel(c, 1);
+      await b.move(c, a, order.run, "ORD-14", day(8), {}, {
+        recorded_at: day(365), stop_delivery_event_id: mode === "ordinary" ? null : previous.mark,
+      });
+      await b.move(c, a, previous.claim, "CAN-19", day(8));
+      return previous;
     });
-    await b.save(a, complete(exchange, second, transition, "RET-28", "ORD-28", true, true));
-    doc(await fact(exchange, second), recovered);
+    const second = await b.save(a, c => openCancel(c, 2));
+    const stale = await outcome(b.save(a, close(second.claim)));
+    assert.equal(stale.error?.code, "23514", stale.error?.message ?? "이전 회차 중지 회신을 재사용했습니다");
+    const closeConstraint = exchange ? "replacement_cancel_stop_basis" : "cancel_manual_stop_basis";
+    assert.equal((stale.error as { constraint?: string }).constraint, closeConstraint, stale.error?.message);
+    await b.save(a, async c => {
+      await b.move(c, a, order.run, "ORD-29", day(9));
+      await b.move(c, a, order.run, "ORD-12", day(9));
+    });
+    assertRejected(await b.attempt(a, c => b.move(c, a, order.run, "ORD-14", day(9), {},
+      { stop_delivery_event_id: first.mark })), "stop_delivery_reply_scope");
+    assertRejected(await b.attempt(a, c => b.move(c, a, order.run, "ORD-14", day(9), {},
+      { stop_delivery_event_id: ordinaryMark })), "stop_delivery_reply_scope");
+    assertRejected(await b.attempt(a, async c => {
+      await b.move(c, a, order.run, "ORD-14", day(9));
+      await close(second.claim)(c);
+    }), closeConstraint);
+    await b.save(a, c => b.move(c, a, order.run, "ORD-14", day(9), {},
+      { recorded_at: day(9), stop_delivery_event_id: second.mark }));
+    await b.save(a, close(second.claim));
+    if (exchange) doc(await fact(exchange, second.claim), recovered);
+    assert.deepEqual((await db.query("SELECT cancel_state FROM claims WHERE external_claim_key=$1 ORDER BY claim_round",
+      [externalKey])).rows, [{ cancel_state: "고객철회됨" }, { cancel_state: mode === "unrecovered" ? "출고됨" : "취소완료" }]);
     assert.equal((await one(db, "SELECT count(*)::int AS n FROM state_events WHERE fulfillment_id=$1 AND transition_id='TRN-ORD-14'",
-      [exchange.run])).n, 2);
+      [order.run])).n, 2);
+  }
+  for (const mode of ["ordinary", "recovered", "unrecovered"] as const) {
+    const exchange = mode === "ordinary" ? null : await prepare("manual", true, mode === "recovered");
+    const order = exchange ?? await b.make(a, "manual", "발주전송됨");
+    const claim = await b.save(a, async c => {
+      const key = await b.claim(c, a, order, day(8));
+      await b.move(c, a, order.run, "ORD-12", day(8));
+      await b.move(c, a, key, "CAN-23", day(8));
+      await markManualStop(c, key);
+      await b.move(c, a, order.run, "ORD-14", day(8));
+      await b.move(c, a, key, "CAN-25", day(8), {}, { actor_type: "owner", actor_id: a.user });
+      return key;
+    });
+    if (exchange) {
+      await b.save(a, complete(exchange, claim, mode === "recovered" ? "CAN-09" : "CAN-49", "RET-28", "ORD-28"));
+      doc(await fact(exchange, claim), mode === "recovered");
+    } else {
+      await b.save(a, async c => {
+        await b.collect(c, order.item, day(9), true);
+        await b.move(c, a, claim, "CAN-09", day(9));
+        await b.move(c, a, order.run, "ORD-28", day(9));
+      });
+      assert.equal((await one(db, "SELECT cancel_state FROM claims WHERE id=$1", [claim])).cancel_state, "취소완료");
+    }
   }
   for (const end of ["CAN-18", "CAN-33"]) {
     const o = await prepare("manual", false, true), key = await detect(o);
@@ -564,7 +604,7 @@ try {
   const afterTracking = await detect(shipped);
   await b.save(a, c => b.move(c, a, afterTracking, "CAN-42", day(9)));
   assert.equal((await fact(shipped, afterTracking)).cancel_replacement_run_id, null);
-  process.stdout.write("통과 XR06 일반 발주와 재발송의 CAN-45, 앞 취소 회차의 중지 회신 재사용 거부, 연결·직접 전달·자체 출고의 중지 확인, CAN-47과 실제 회신 구분, 취소 철회·거부 뒤 재개, 송장 수령 뒤 CAN-42\n");
+  process.stdout.write("통과 XR06 일반·재발송 CAN-45와 직접 CAN-50의 회차별 회신, 출처 없는 회신·이전 회차의 늦은 회신 거부, 기존 CAN-25 뒤 종결, CAN-47과 실제 회신 구분, 송장 수령 뒤 CAN-42\n");
 
   const unmatched = await prepare("manual", false, true);
   await b.save(a, async c => {
