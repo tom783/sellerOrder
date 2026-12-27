@@ -408,11 +408,11 @@ try {
   }
   process.stdout.write("통과 XR05 품절 직접·CAN-39 뒤 종결, 교환이 먼저 끝난 6가지에서 그 취소만 완료, 기한과 이행 이력 보존\n");
 
-  const markManualStop = async (c: C, claim: string) => {
+  const markManualStop = async (c: C, claim: string, seller = a) => {
     const at = await now(c), eventId = id();
-    await insert(c, "delivery_attempts", { seller_id: a.seller, claim_id: claim, channel: "manual",
-      confirmation_kind: "seller_mark", confirmed_by: a.user, confirmed_at: at, mark_event_id: eventId });
-    await move(c, a.seller, "CAN-24", claim, { owner: a.user, at, eventId });
+    await insert(c, "delivery_attempts", { seller_id: seller.seller, claim_id: claim, channel: "manual",
+      confirmation_kind: "seller_mark", confirmed_by: seller.user, confirmed_at: at, mark_event_id: eventId });
+    await move(c, seller.seller, "CAN-24", claim, { owner: seller.user, at, eventId });
     return eventId;
   };
   const finishOrdinary = (order: Order, claim: string, options: { replyTo?: string; stop?: boolean; owner?: boolean } = {}): Run => async c => {
@@ -480,6 +480,16 @@ try {
       doc(await fact(o, key), recovered);
     }
   }
+  const unrelatedMarks = [];
+  for (const seller of [a, other]) {
+    const order = await b.make(seller, "manual", "발주전송됨");
+    unrelatedMarks.push(await b.save(seller, async c => {
+      const claim = await b.claim(c, seller, order, day(8));
+      await b.move(c, seller, order.run, "ORD-12", day(8));
+      await b.move(c, seller, claim, "CAN-23", day(8));
+      return markManualStop(c, claim, seller);
+    }));
+  }
   for (const mode of ["ordinary", "recovered", "unrecovered"] as const) {
     const recovered = mode === "recovered";
     const exchange = mode === "ordinary" ? null : await prepare("manual", true, recovered);
@@ -514,8 +524,10 @@ try {
     });
     assertRejected(await b.attempt(a, c => b.move(c, a, order.run, "ORD-14", day(9), {},
       { stop_delivery_event_id: first.mark })), "stop_delivery_reply_scope");
-    assertRejected(await b.attempt(a, c => b.move(c, a, order.run, "ORD-14", day(9), {},
-      { stop_delivery_event_id: ordinaryMark })), "stop_delivery_reply_scope");
+    for (const unrelatedMark of unrelatedMarks) {
+      assertRejected(await b.attempt(a, c => b.move(c, a, order.run, "ORD-14", day(9), {},
+        { stop_delivery_event_id: unrelatedMark })), "stop_delivery_reply_scope");
+    }
     assertRejected(await b.attempt(a, async c => {
       await b.move(c, a, order.run, "ORD-14", day(9));
       await close(second.claim)(c);
