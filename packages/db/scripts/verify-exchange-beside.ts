@@ -108,7 +108,9 @@ try {
   { const o = await order(), key = `K${o.item}`, k = { external_claim_key: key }, notYet = "같은 번호의 새 취소는 바로 앞 회차가 철회나 거부로 끝났을 때만 가능"; const swap = await b.save(a, c => claim(c, o, "exchange", k)); await no("교환만 있는 번호의 취소 2회차", c => b.claim(c, a, o, at, { ...k, claim_round: 2 }), notYet); const one = await b.save(a, c => b.claim(c, a, o, at, k)); await b.save(a, async c => { await b.move(c, a, one, "CAN-42", at); await b.move(c, a, one, "CAN-38", at); }); await yes("교환이 열린 채 취소 2회차", c => b.claim(c, a, o, at, { ...k, claim_round: 2 })); await on(swap, "RET-15"); await yes("교환 철회 뒤 취소 2회차", c => b.claim(c, a, o, at, { ...k, claim_round: 2 }));
     await no("새 관측이 없는 같은 번호의 교환 2회차", c => claim(c, o, "exchange", { ...k, claim_round: 2 }),
       "같은 번호의 새 반품·교환은 접수·처리 중·완료 관측으로 회수 기록 없이 시작");
-    await yes("철회 뒤 새 접수의 교환 회차", c => claim(c, o, "exchange", { ...k, claim_round: 2, return_observed_state: "received" })); }
+    await yes("철회 뒤 새 접수의 교환 회차", c => claim(c, o, "exchange", {
+      ...k, claim_round: 2, return_observed_state: "received", observed_at: day(9),
+    })); }
   process.stdout.write(`통과 CX02 회수 중과 철회·거부 뒤에 온 취소 ${cells}칸(원 이행 상태 ${table.length}개), 늦게 끝난 쪽부터 30일, 교환과 취소의 회차가 서로 막지 않음\n`);
   // 판매처가 교환을 반품으로 바꿔도 종류를 바꾸지 않는다. TRN-RET-05로 닫는다.
   { const o = await order(), k = await add(o, "exchange", "RET-01", "RET-02", "RET-03"); await no("교환의 종류를 반품으로", c => c.query("UPDATE claims SET kind='return' WHERE id=$1", [k]), "클레임의 판매처 번호·상품주문·종류·회차 변경 금지"); await on(k, "RET-05"); await no("반품으로 바뀌어 처리완료인 교환의 돌려보내기", task(k, [o.item]), msg.state); process.stdout.write("통과 CX03 반품으로 바뀐 교환은 종류를 바꾸지 않고 처리완료로 닫고 돌려보내기를 열지 않음\n"); }
