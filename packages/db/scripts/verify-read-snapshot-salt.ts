@@ -65,7 +65,13 @@ try {
   const afterFunctions = (await db.query(functionsSql)).rows;
   // 뒤 여덟은 T277-140(DB.md §24), T277-142(§25), T277-157(§23), T277-163(§26), T277-205(§16), T277-184(§27), T277-171(§29), T277-321(§16.5)이 본문만 바꿨다.
   const changedFunctions = new Set(["so_read_snapshot_guard", "so_mutation_targets", "so_relational_guard", "so_read_cursor_binding", "so_lock_read_snapshot", "so_cleanup_read_snapshots", "so_read_snapshot_complete", "so_snapshot_immutable", "so_transition_rules", "so_unmatched_cancel_event", "so_finish_asset_purge", "so_refresh_order_retention", "so_retention_source_evidence", "so_purge_pii", "so_terminal_integrity_trigger", "so_batch_facts", "so_read_deadline_event", "so_template_binding_guard", "so_create_batch_template_snapshot", "so_template_snapshot_guard", "so_set_supplier_item_name", "so_template_exclusion_identity", "so_template_exclusion_guard", "so_template_snapshot_complete", "so_state_event_required", "so_recipient_retention_guard", "so_purge_record_primitive"]);
-  for (const fn of beforeFunctions) if (!changedFunctions.has(fn.proname)) assert.deepEqual(afterFunctions.find(x => x.oid === fn.oid), fn, fn.proname);
+  for (const fn of beforeFunctions) {
+    if (changedFunctions.has(fn.proname)) continue;
+    const current = afterFunctions.find(x => x.oid === fn.oid);
+    assert(current, fn.proname);
+    // T277-332(§30.9)의 조회 본문만 빼고 OID와 보안 메타데이터를 계속 비교한다.
+    assert.deepEqual(fn.proname === "so_read_ids_valid" ? { ...current, prosrc: fn.prosrc } : current, fn, fn.proname);
+  }
   assert.deepEqual((await db.query("SELECT expires_at,forget_at,request_digest,scope_digest FROM read_snapshot_tokens WHERE id=ANY($1::uuid[]) ORDER BY id", [[legacy.token, orphan.token]])).rows, before);
   await begin(app, "sellerorder_app");
   assert.deepEqual((await binding(legacy.token)).rows[0].request_fingerprint_salt, null);

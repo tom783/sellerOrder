@@ -10,10 +10,11 @@ import { useHomeSelection } from "./selection-state.tsx";
 export { useStacked } from "./use-stacked.ts";
 
 export type DispatchPage = z.infer<typeof homeDispatchPageSchema>;
+export type ExclusionPage = Pick<DispatchPage, "snapshot" | "asOf" | "excludedOrders">;
 /** confirmed와 seen은 마지막으로 읽은 요약과 목록, nothing은 발주 요약에서 읽은 줄이 하나도 없던 홈 기준이다. */
-type State = { open: Record<string, boolean>; confirmed: DispatchPage | null; seen: { query: string; page: IndexPage } | null; nothing: string | null };
-const empty: State = { open: {}, confirmed: null, seen: null, nothing: null };
-type Store = State & { unfold: () => void; setOpen: (key: string, open: boolean) => void; confirm: (page: DispatchPage) => void; remember: (query: string, page: IndexPage) => void; foundNothing: (snapshot: string) => void; returning: RefObject<boolean> };
+type State = { open: Record<string, boolean>; confirmed: DispatchPage | null; confirmedExclusions: ExclusionPage | null; seen: { query: string; page: IndexPage } | null; nothing: string | null };
+const empty: State = { open: {}, confirmed: null, confirmedExclusions: null, seen: null, nothing: null };
+type Store = State & { unfold: () => void; setOpen: (key: string, open: boolean) => void; confirm: (page: DispatchPage, includeRows: boolean) => void; remember: (query: string, page: IndexPage) => void; foundNothing: (snapshot: string) => void; returning: RefObject<boolean> };
 const DispatchContext = createContext<Store | null>(null);
 
 /** 고른 발주서와 그것이 든 묶음은 저절로 펴져 있다. 직접 접었던 것을 잊어 다시 펴지게 한다. */
@@ -30,7 +31,11 @@ export function DispatchStateProvider({ children }: { children: ReactNode }) {
     else if (batchId !== null) setState(value => ({ ...value, open: unfolded(value.open) }));
   }
   const setOpen = useCallback((key: string, open: boolean) => setState(value => ({ ...value, open: { ...value.open, [key]: open } })), []);
-  const confirm = useCallback((page: DispatchPage) => setState(value => value.confirmed === page ? value : { ...value, confirmed: page }), []);
+  // 발주서 줄을 읽지 못해 예전 줄을 남겨도, 빠진 주문은 이번에 읽은 기준으로 갱신한다(R489).
+  const confirm = useCallback((page: DispatchPage, includeRows: boolean) => setState(value => {
+    const confirmed = includeRows ? page : value.confirmed;
+    return value.confirmed === confirmed && value.confirmedExclusions === page ? value : { ...value, confirmed, confirmedExclusions: page };
+  }), []);
   const remember = useCallback((query: string, page: IndexPage) => setState(value => value.seen?.page === page && value.seen.query === query ? value : { ...value, seen: { query, page } }), []);
   const foundNothing = useCallback((snapshot: string) => setState(value => value.nothing === snapshot ? value : { ...value, nothing: snapshot }), []);
   /** 이미 고른 발주서를 접은 뒤 목록에서 다시 눌러도 펴진다. */

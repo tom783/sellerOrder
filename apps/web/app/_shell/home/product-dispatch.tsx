@@ -17,10 +17,14 @@ import { dayTime } from "./dispatch-time.ts";
 const row = z.object({ batchId: z.string().min(1), salesOptionId: z.string().min(1), salesOptionName: z.string(), supplierId: z.string().min(1), supplierName: z.string(),
   scheduledAt: z.iso.datetime(), deliveredAt: z.iso.datetime().nullable(), mode: z.enum(["review", "automatic"]).nullable(),
   route: z.enum(["trade_link", "manual", "unknown"]), group: z.enum(["overdue", "today", "automatic", "sent_today", "unknown_route"]),
-  orderCount: count.positive(), quantity: count.positive().nullable() });
+  orderCount: count.positive(),
+  /** 내 판매 옵션 수량의 합. 더한 주문 하나라도 수량을 모르면 null이다(R478). 읽을 수 없는 값도 모르는 것으로 읽어 줄을 남긴다. */ quantity: count.positive().nullable().catch(null) });
 const schema = z.object({ snapshot: z.string().min(1), snapshotAsOf: z.iso.datetime(), valueAsOf: z.iso.datetime(), productName: z.string(),
   coverage: z.enum(["complete", "partial", "uncollected"]), items: z.array(row).max(500) });
 type Row = z.infer<typeof row>;
+
+/** 수량을 모를 때 수량 자리에 적는 글(COPY "수량을 확인하지 못함"). */
+export const quantityText = (quantity: number | null) => quantity === null ? "수량 확인 못 함" : `${quantity}개`;
 
 /** 홈과 같은 기준의 상품별 발주. 발주 요약에서 펼친 발주서의 수량도 여기서 읽는다. */
 export function useProductDispatches(productId: string, snapshot: string | null) {
@@ -76,6 +80,6 @@ function Dispatches({ productId, name, items, complete }: { productId: string; n
   </>;
 }
 function amount({ group, orderCount, quantity }: Row) {
-  const orders = `${orderCount}건${quantity === null ? "" : `(${quantity}개)`}`;
-  return group === "automatic" ? `저절로 ${orders}` : group === "sent_today" ? `보냄 ${orders}` : group === "unknown_route" ? `보내는 방법 확인 중 · 주문 ${orders}` : `보낼 주문 ${orders}`;
+  const label = group === "automatic" ? "저절로" : group === "sent_today" ? "보냄" : group === "unknown_route" ? "보내는 방법 확인 중 · 주문" : "보낼 주문";
+  return <>{label} {orderCount}건<span className="product-dispatch-quantity">({quantityText(quantity)})</span></>;
 }

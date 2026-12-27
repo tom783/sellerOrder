@@ -37,7 +37,7 @@ const batchIds = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
 export function TaskList({ products }: { products: ProductIndexProps }) {
   const { home, productQuery: query } = useWorkData();
   const { homeFilter } = useHomeFilter();
-  const { productId, batchId, taskKey, row: opened, settleRow, unrelated: unrelatedOpen, selectUnrelated, clearUnrelated, undecided, suggest, expanded, setExpanded, missed } = useHomeSelection();
+  const { productId, batchId, taskKey, addressedTask, row: opened, settleRow, unrelated: unrelatedOpen, selectUnrelated, clearUnrelated, undecided, suggest, expanded, setExpanded, missed, returnedFromDetail, awaitingTaskChoice } = useHomeSelection();
   const { reportTasks } = useHomeTaskCheck();
   const now = useNow();
   const summary = home.state.status === "ready" ? home.state.data : null;
@@ -75,8 +75,9 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
   const sum = [summary?.unrelatedUrgent.value ?? null, summary?.unrelatedRemaining.value ?? null];
   const unrelated = filter === "urgent" ? sum[0]! : filter === "remaining_todos" ? sum[1]! : sum[0] === null || sum[1] === null ? null : sum[0]! + sum[1]!;
 
-  // 줄을 적지 않은 주소이거나 그 줄이 없어졌으면 같은 상품이나 발주서의 첫 줄을 고른 것으로 보고, 상세도 그 줄의 일을 펴게 알린다. 적힌 줄이 아직 읽지 않은 쪽에 있을 수 있으면 정하지 않는다.
-  const selected = own.find(row => rowKey(row) === opened) ?? (opened === null || !data?.hasMore ? own[0] : undefined), selectedKey = selected ? rowKey(selected) : null;
+  // 주소가 할 일을 지정했거나 사라진 할 일에서 돌아왔으면 같은 상품의 다른 줄을 저절로 고르지 않는다(R493).
+  const fallback = addressedTask === null && (opened === null || !data?.hasMore) ? own[0] : undefined;
+  const selected = returnedFromDetail ? undefined : own.find(row => rowKey(row) === opened) ?? fallback, selectedKey = selected ? rowKey(selected) : null;
   useEffect(() => { if (selectedKey !== null && selectedKey !== opened) settleRow(selectedKey); }, [selectedKey, opened, settleRow]);
 
   // 처음 연 상세. 홈 안에서 열 수 있는 첫 줄, 없으면 상품과 무관한 할 일이다(R393).
@@ -128,7 +129,7 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
   const automatic = !homeFilter && !query && !stale && data?.coverage === "complete" && !data.unsupported ? basis?.automaticProductCount?.value : null;
   const unchecked = (error?: ReadFailure) => <TaskUnchecked error={error} dispatchKnown={summary?.pendingDispatch.state === "known"} onRetry={home.retry} />;
   return <IndexFrame label="할 일 표시줄" search={products.search} top={<div className="task-list-top">
-    {missed !== null && <p className="task-list-checking" role="status">보던 할 일은 처리됐거나 없어졌어요</p>}
+    {(missed !== null || awaitingTaskChoice) && <p className="task-list-checking" role="status">보던 할 일은 처리됐거나 없어졌어요</p>}
     {missed !== null && (homeFilter === "today_dispatch" || productId === null && taskKey === null) && <ReturnCheck />}
     {checking && (any || query) && <p className="task-list-checking" role="status">확인한 할 일부터 보여 드려요. 나머지는 확인하고 있어요</p>}
     {data && summary && unrelated !== 0 && !blankPage && <Button kind="row" className="task-unrelated" aria-current={unrelatedSelected || undefined} onClick={selectUnrelated}>
