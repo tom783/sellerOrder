@@ -72,6 +72,17 @@ try {
   assert.equal(oldObservation?.code, "23514");
   assert.deepEqual((await db.query("SELECT external_status_raw,return_observed_state,observed_at FROM claims WHERE id=$1", [first])).rows,
     [{ external_status_raw: row.external_status_raw, return_observed_state: null, observed_at: row.observed_at }]);
+  assert.equal((await b.attempt(seller, c => c.query(
+    "UPDATE claims SET external_status_raw='같은 시각의 다른 원문' WHERE id=$1", [first],
+  )))?.code, "23514");
+  assert.equal((await b.attempt(seller, c => c.query(
+    "UPDATE claims SET external_status_raw='같은 시각의 다른 원문',return_observed_state='withdrawn' WHERE id=$1", [first],
+  )))?.code, "23514");
+  assert.equal(await b.attempt(seller, async c => {
+    await c.query("UPDATE claims SET return_observed_state='withdrawn' WHERE id=$1", [first]);
+    assert.deepEqual((await c.query("SELECT external_status_raw,return_observed_state,observed_at FROM claims WHERE id=$1", [first])).rows,
+      [{ external_status_raw: row.external_status_raw, return_observed_state: "withdrawn", observed_at: row.observed_at }]);
+  }), undefined);
   for (const observedAt of [day(7), day(8)]) {
     const stale = await b.attempt(seller, c => insert(c, "claims", {
       ...row, claim_round: 2, observed_at: observedAt, return_observed_state: "received",
@@ -85,7 +96,7 @@ try {
   assert.match(blocked.error?.message ?? "", /반품·교환 관측·새 회차 또는 재발송 취소가 저장되어 되돌릴 수 없음/);
   assert.equal(await dump(upgraded.target), fresh);
   assert.equal((await db.query("SELECT claim_round FROM claims WHERE id=$1", [reopened])).rows[0].claim_round, 2);
-  process.stdout.write("통과 XRU02 새 반품 회차가 들어온 뒤 down을 거부하고 회차와 권한·스키마를 보존\n");
+  process.stdout.write("통과 XRU02 기존 행의 원문·시각을 보존한 첫 정규화, 같은 시각의 원문 변경 거부, 새 반품 회차 뒤 down 거부와 회차·권한·스키마 보존\n");
 
   const freshDb = await empty.client(), freshApp = await empty.client("sellerorder_app");
   await freshDb.query("BEGIN");

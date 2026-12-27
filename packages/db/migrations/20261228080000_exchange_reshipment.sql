@@ -67,10 +67,16 @@ BEGIN
   RAISE EXCEPTION '반품·교환의 마지막으로 읽은 상태를 지우거나 앞선 관측으로 돌릴 수 없음'
    USING ERRCODE='23514',CONSTRAINT='return_claim_observation_order';
  END IF;
+ IF NEW.kind IN ('return','exchange') AND NEW.observed_at=OLD.observed_at AND
+    (NEW.external_status_raw IS DISTINCT FROM OLD.external_status_raw OR
+     (OLD.return_observed_state IS NOT NULL AND NEW.return_observed_state IS DISTINCT FROM OLD.return_observed_state)) THEN
+  RAISE EXCEPTION '같은 시각의 반품·교환 관측은 기록된 원문이나 정규화 상태를 바꿀 수 없음'
+   USING ERRCODE='23514',CONSTRAINT='return_claim_observation_order';
+ END IF;
  RETURN NEW;
 END $$;
 REVOKE ALL ON FUNCTION public.so_return_observation_guard() FROM PUBLIC;
-CREATE TRIGGER return_observation BEFORE UPDATE OF return_observed_state,observed_at ON public.claims
+CREATE TRIGGER return_observation BEFORE UPDATE OF external_status_raw,return_observed_state,observed_at ON public.claims
  FOR EACH ROW EXECUTE FUNCTION public.so_return_observation_guard();
 
 CREATE FUNCTION public.so_handoff_exchange_question(p_outcome text) RETURNS boolean
@@ -379,6 +385,21 @@ CREATE FUNCTION public.so_cancel_used_connected_delivery(p_seller uuid,p_run uui
  $$;
 REVOKE ALL ON FUNCTION public.so_cancel_used_connected_delivery(uuid,uuid) FROM PUBLIC;
 
+-- 직접 전달한 취소 회차의 표시 뒤에 남은, 해당 이행의 종결 직전 회신만 근거가 된다.
+CREATE FUNCTION public.so_cancel_manual_stop_reply(p_seller uuid,p_claim uuid,p_run uuid,p_cancel_version bigint,p_stop_version bigint) RETURNS boolean
+ LANGUAGE sql STABLE SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+ AS $$
+ SELECT EXISTS(
+  SELECT 1 FROM public.state_events mark
+  JOIN public.state_events reply ON reply.seller_id=mark.seller_id AND reply.fulfillment_id=p_run
+   AND reply.aggregate_version=p_stop_version-1 AND reply.transition_id='TRN-ORD-14'
+   AND reply.recorded_at>mark.recorded_at
+  WHERE mark.seller_id=p_seller AND mark.claim_id=p_claim
+   AND mark.aggregate_version=p_cancel_version-1 AND mark.transition_id='TRN-CAN-24'
+ )
+ $$;
+REVOKE ALL ON FUNCTION public.so_cancel_manual_stop_reply(uuid,uuid,uuid,bigint,bigint) FROM PUBLIC;
+
 CREATE FUNCTION public.so_replacement_cancel_end_guard() RETURNS trigger
  LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp'
  AS $$
@@ -407,17 +428,10 @@ BEGIN
    END IF;
    IF t='TRN-CAN-45' THEN
     SELECT * INTO r FROM public.so_original_run(s,c.order_item_id);
+    SELECT * INTO o FROM public.state_events v WHERE v.seller_id=s AND v.fulfillment_id=r.id
+     AND v.transaction_id=x AND v.transition_id='TRN-ORD-28' AND v.occurred_at=NEW.occurred_at;
     IF NEW.actor_type<>'owner' OR c.origin<>'channel' OR public.so_cancel_used_connected_delivery(s,r.id)
-     OR NOT EXISTS(
-      SELECT 1 FROM public.state_events mark
-      JOIN public.state_events stop ON stop.seller_id=mark.seller_id AND stop.fulfillment_id=r.id
-       AND stop.transaction_id=x AND stop.transition_id='TRN-ORD-28' AND stop.occurred_at=NEW.occurred_at
-      JOIN public.state_events reply ON reply.seller_id=stop.seller_id AND reply.fulfillment_id=stop.fulfillment_id
-       AND reply.aggregate_version=stop.aggregate_version-1 AND reply.transition_id='TRN-ORD-14'
-       AND reply.recorded_at>=mark.recorded_at
-      WHERE mark.seller_id=s AND mark.claim_id=c.id AND mark.aggregate_version=NEW.aggregate_version-1
-       AND mark.transition_id='TRN-CAN-24'
-     ) THEN
+     OR NOT public.so_cancel_manual_stop_reply(s,c.id,r.id,NEW.aggregate_version,o.aggregate_version) THEN
      RAISE EXCEPTION '직접 전한 일반 발주의 취소 완료에는 해당 이행의 출고 중지 회신과 종결 필요'
       USING ERRCODE='23514',CONSTRAINT='cancel_manual_stop_basis';
     END IF;
@@ -517,10 +531,11 @@ BEGIN
   IF e.transition_id IN ('TRN-CAN-21','TRN-CAN-45','TRN-CAN-50') THEN
    connected_delivery:=public.so_cancel_used_connected_delivery(s,r.id);
   END IF;
-  IF (e.transition_id='TRN-CAN-45' AND (prior IS DISTINCT FROM 'TRN-CAN-24' OR e.actor_type<>'owner' OR connected_delivery))
+  IF (e.transition_id='TRN-CAN-45' AND (e.actor_type<>'owner' OR connected_delivery
+         OR NOT public.so_cancel_manual_stop_reply(s,c.id,r.id,e.aggregate_version,o.aggregate_version)))
     OR (e.transition_id='TRN-CAN-21' AND (prior IS NULL OR prior NOT IN ('TRN-CAN-03','TRN-CAN-20') OR NOT connected_delivery))
     OR (e.transition_id='TRN-CAN-50' AND (CASE WHEN connected_delivery THEN prior IN ('TRN-CAN-03','TRN-CAN-20')
-        ELSE prior='TRN-CAN-24' AND e.actor_type='owner' END) IS NOT TRUE) THEN
+        ELSE e.actor_type='owner' AND public.so_cancel_manual_stop_reply(s,c.id,r.id,e.aggregate_version,o.aggregate_version) END) IS NOT TRUE) THEN
    RAISE EXCEPTION '재발송 출고 중지 확인 경로와 취소 완료 전이가 맞지 않음'
     USING ERRCODE='23514',CONSTRAINT='replacement_cancel_stop_basis';
   END IF;
@@ -1974,6 +1989,7 @@ END $$;
 
 DROP TRIGGER replacement_cancel_end ON public.state_events;
 DROP FUNCTION public.so_replacement_cancel_end_guard();
+DROP FUNCTION public.so_cancel_manual_stop_reply(uuid,uuid,uuid,bigint,bigint);
 DROP FUNCTION public.so_cancel_used_connected_delivery(uuid,uuid);
 DROP FUNCTION public.so_replacement_cancel_retention_fixed(uuid,uuid);
 DROP FUNCTION public.so_replacement_cancel_stock_exit(uuid,uuid,uuid);

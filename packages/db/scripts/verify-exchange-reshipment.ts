@@ -57,6 +57,27 @@ try {
         "반품·교환의 마지막으로 읽은 상태를 지우거나 앞선 관측으로 돌릴 수 없음",
         [["so_return_observation_guard", "NEW.observed_at<OLD.observed_at", "false"]]);
 
+      const readObservation = () => one(db,
+        "SELECT external_status_raw,return_observed_state,observed_at FROM claims WHERE id=$1", [previous]);
+      const before = await readObservation();
+      const changes = [
+        "external_status_raw='다른 원문'",
+        "return_observed_state='processing'",
+        "external_status_raw='다른 원문',return_observed_state='processing'",
+      ];
+      for (const change of changes) {
+        const write: Run = c => c.query(`UPDATE claims SET ${change} WHERE id=$1`, [previous]);
+        assertRejected(await b.attempt(a, write), "return_claim_observation_order");
+        assertRejected(await b.attempt(a, c => c.query(
+          `UPDATE claims SET ${change},observed_at=$2 WHERE id=$1`, [previous, day(8)],
+        )), "return_claim_observation_order");
+        assert.equal(await b.attempt(a, c => c.query(
+          `UPDATE claims SET ${change},observed_at=$2 WHERE id=$1`, [previous, day(10)],
+        )), undefined);
+      }
+      await b.save(a, c => observe(c, previous, state, day(9)));
+      assert.deepEqual(await readObservation(), before);
+
       if (state === "completed") {
         const add: Run = c => create(c, o, kind, key, 2);
         assertRejected(await b.attempt(a, add), "return_claim_round_predecessor");
@@ -96,7 +117,7 @@ try {
       assert.equal(await b.save(other, async c => (await c.query("SELECT id FROM claims WHERE id=ANY($1)", [[previous, fresh.claim]])).rowCount), 0);
     }
   }
-  process.stdout.write(`통과 XR01 반품·교환 회차, 재접수 조건, 두 세션, 판매자 격리, 종전 도착·검수 보존 및 변이 ${killed()}건과 회차 조건 변이\n`);
+  process.stdout.write(`통과 XR01 반품·교환 회차, 과거·동시각의 관측 변경 거부와 동일 자료 재생, 재접수 조건, 두 세션, 판매자 격리, 종전 도착·검수 보존 및 변이 ${killed()}건과 회차 조건 변이\n`);
 
   const send = sender(db, b, a);
   const supplier = await b.save(a, c => b.supplier(c, a, "manual"));
@@ -386,15 +407,18 @@ try {
   }
   process.stdout.write("통과 XR05 품절 직접·CAN-39 뒤 종결, 교환이 먼저 끝난 6가지에서 그 취소만 완료, 기한과 이행 이력 보존\n");
 
+  const markManualStop = async (c: C, claim: string) => {
+    const at = await now(c), eventId = id();
+    await insert(c, "delivery_attempts", { seller_id: a.seller, claim_id: claim, channel: "manual",
+      confirmation_kind: "seller_mark", confirmed_by: a.user, confirmed_at: at, mark_event_id: eventId });
+    await move(c, a.seller, "CAN-24", claim, { owner: a.user, at, eventId });
+  };
   const ordinary = await b.make(a, "manual", "발주전송됨");
   const ordinaryCancel = await b.save(a, c => b.claim(c, a, ordinary, day(8), { external_status_raw: "취소완료" }));
   await b.save(a, async c => {
     await b.move(c, a, ordinary.run, "ORD-12", day(8));
     await b.move(c, a, ordinaryCancel, "CAN-23", day(8));
-    const at = await now(c), eventId = id();
-    await insert(c, "delivery_attempts", { seller_id: a.seller, claim_id: ordinaryCancel, channel: "manual",
-      confirmation_kind: "seller_mark", confirmed_by: a.user, confirmed_at: at, mark_event_id: eventId });
-    await move(c, a.seller, "CAN-24", ordinaryCancel, { owner: a.user, at, eventId });
+    await markManualStop(c, ordinaryCancel);
   });
   assertRejected(await b.attempt(a, c => c.query(
     "UPDATE claims SET cancel_replacement_run_id=$2 WHERE id=$1", [ordinaryCancel, ordinary.run],
@@ -439,12 +463,7 @@ try {
           [key, recovered ? "취소완료" : "출고됨"],
         ));
         assert.equal(noReply?.code, "23514");
-        await b.save(a, async c => {
-          const at = await now(c), eventId = id();
-          await insert(c, "delivery_attempts", { seller_id: a.seller, claim_id: key, channel: "manual",
-            confirmation_kind: "seller_mark", confirmed_by: a.user, confirmed_at: at, mark_event_id: eventId });
-          await move(c, a.seller, "CAN-24", key, { owner: a.user, at, eventId });
-        });
+        await b.save(a, c => markManualStop(c, key));
         if (recovered) {
           assertRejected(await b.attempt(a, async c => {
             const at = await confirm(c, key);
@@ -457,6 +476,42 @@ try {
       await b.save(a, close);
       doc(await fact(o, key), recovered);
     }
+  }
+  for (const recovered of [true, false]) {
+    const exchange = await prepare("manual", true, recovered), externalKey = id();
+    const transition = recovered ? "CAN-45" : "CAN-50";
+    const first = await b.save(a, async c => {
+      const claim = await b.claim(c, a, exchange, day(8), { external_claim_key: externalKey });
+      await b.move(c, a, exchange.run, "ORD-12", day(8));
+      await b.move(c, a, claim, "CAN-23", day(8));
+      await markManualStop(c, claim);
+      await b.move(c, a, exchange.run, "ORD-14", await now(c));
+      await b.move(c, a, claim, "CAN-19", await now(c));
+      return claim;
+    });
+    const openSecond = async (c: C) => {
+      const claim = await b.claim(c, a, exchange, day(9), { external_claim_key: externalKey, claim_round: 2 });
+      await b.move(c, a, claim, "CAN-23", day(9));
+      await markManualStop(c, claim);
+      return claim;
+    };
+    const stale = await outcome(b.save(a, async c => {
+      const second = await openSecond(c);
+      await complete(exchange, second, transition, "RET-28", "ORD-28", false, true)(c);
+    }));
+    assert.equal(stale.error?.code, "23514", stale.error?.message ?? "이전 회차 중지 회신을 재사용했습니다");
+    assert.equal((stale.error as { constraint?: string }).constraint, "replacement_cancel_stop_basis", stale.error?.message);
+    assert.equal((await fact(exchange, first)).cancel_state, "고객철회됨");
+    assert.equal((await one(db, "SELECT count(*)::int AS n FROM claims WHERE external_claim_key=$1", [externalKey])).n, 1);
+    const second = await b.save(a, async c => {
+      await b.move(c, a, exchange.run, "ORD-29", day(9));
+      await b.move(c, a, exchange.run, "ORD-12", day(9));
+      return openSecond(c);
+    });
+    await b.save(a, complete(exchange, second, transition, "RET-28", "ORD-28", true, true));
+    doc(await fact(exchange, second), recovered);
+    assert.equal((await one(db, "SELECT count(*)::int AS n FROM state_events WHERE fulfillment_id=$1 AND transition_id='TRN-ORD-14'",
+      [exchange.run])).n, 2);
   }
   for (const end of ["CAN-18", "CAN-33"]) {
     const o = await prepare("manual", false, true), key = await detect(o);
@@ -509,7 +564,7 @@ try {
   const afterTracking = await detect(shipped);
   await b.save(a, c => b.move(c, a, afterTracking, "CAN-42", day(9)));
   assert.equal((await fact(shipped, afterTracking)).cancel_replacement_run_id, null);
-  process.stdout.write("통과 XR06 일반 발주와 재발송의 CAN-45, 연결·직접 전달·자체 출고의 중지 확인, CAN-47과 실제 회신 구분, 취소 철회·거부 뒤 재개, 송장 수령 뒤 CAN-42\n");
+  process.stdout.write("통과 XR06 일반 발주와 재발송의 CAN-45, 앞 취소 회차의 중지 회신 재사용 거부, 연결·직접 전달·자체 출고의 중지 확인, CAN-47과 실제 회신 구분, 취소 철회·거부 뒤 재개, 송장 수령 뒤 CAN-42\n");
 
   const unmatched = await prepare("manual", false, true);
   await b.save(a, async c => {

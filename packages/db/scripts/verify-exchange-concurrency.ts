@@ -93,7 +93,11 @@ try {
 
   // XC04: 줄을 서지 않고 엇갈리는 차례. A가 재발송 이행을 옮기고, B가 같은 교환을 고치고, A가 그 교환을 옮긴다. 상품주문을 먼저 잠그면 B가 기다리고, 잠그지 않으면 서로 기다려 한쪽이 40P01이다.
   const seen = { first: 0, bare: 0 }; for (const k of ["manual", "trade_link"] as const) for (const [name, move, after] of [["품절", ["ORD-16"], ["RET-08"]], ["정상 종료", ["송장", "ORD-10", "ORD-45"], ["RET-07"]]] as const) for (const touch of ["다시 읽음", "다른 결과"]) for (const root of [true, false]) {
-    const o = await lay(k, { ...pairs[0]!, base: [] }), read: Run = touch === "다시 읽음" ? c => c.query("UPDATE claims SET external_status_raw='다시 읽음' WHERE id=$1", [o.swap]) : steps(o, "=done"), got = await weave(db, one, two, a, steps(o, ...move), steps(o, ...after), read, root ? locked(o, async () => {}) : undefined), label = `${name} ↔ ${touch} / ${k} / ${root ? "먼저 잠금" : "잠그지 않음"}`;
+    const o = await lay(k, { ...pairs[0]!, base: [] });
+    const read: Run = touch === "다시 읽음" ? c => c.query(
+      "UPDATE claims SET external_status_raw='다시 읽음',observed_at=$2 WHERE id=$1", [o.swap, late],
+    ) : steps(o, "=done");
+    const got = await weave(db, one, two, a, steps(o, ...move), steps(o, ...after), read, root ? locked(o, async () => {}) : undefined), label = `${name} ↔ ${touch} / ${k} / ${root ? "먼저 잠금" : "잠그지 않음"}`;
     if (root) { assert.deepEqual(got, [ok, touch === "다시 읽음" ? ok : check], label); seen.first++; } else { assert.equal(got.filter(x => x.startsWith("40P01")).length, 1, `${label}: ${got}`); seen.bare++; } await sound(o, label);
   }
   process.stdout.write(`통과 XC04 이행과 클레임을 엇갈려 쓰면 상품주문을 먼저 잠근 ${seen.first}번은 교착이 없고, 잠그지 않은 ${seen.bare}번은 한쪽이 40P01이며 어긋난 저장은 없음\n`);
