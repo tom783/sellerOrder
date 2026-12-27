@@ -5,7 +5,7 @@ import type { components } from "../../apps/web/app/_shell/trade-api.generated.t
 import { schemaErrors } from "../../packages/server/test/fixtures/openapi-schema.ts";
 import { problem } from "./fixtures.ts";
 import { listen } from "./spoken.ts";
-import { detailProduct, now } from "./task-detail-data.ts";
+import { detailProduct, now, summary } from "./task-detail-data.ts";
 import { collectionNotice, resumeNotice, sendBackOwn } from "./task-followup-data.ts";
 import { cancelUndelivered, cancelUndeliveredLate, cancelUnanswered, connectionRequired, kindApi } from "./task-kind-data.ts";
 
@@ -541,4 +541,78 @@ for (const width of [1440, 390]) test(`사라진 주소에서 판매자가 고�
   await expect(list.getByText(closed, { exact: true })).toHaveCount(1);
   await expect(list.getByRole("link", { name: /성주 참외/ })).toBeFocused();
   expect((await spoken.all()).filter(text => text === missing || text === closed)).toEqual([missing, closed]);
+});
+
+const closeModes = ["유효한 주소", "사라진 주소", "같은 묶음", "앞 행만 남음", "빈 목록", "사용자가 옮긴 초점"] as const;
+for (const width of [1440, 390]) for (const mode of closeModes) test(`자동 닫힘 뒤 목록 초점 순서와 안내(${width}, ${mode})`, async ({ page }) => {
+  await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+  const spoken = await listen(page);
+  const live = await scene(page, resumeNotice, claim({ cancelState: "고객철회됨" }));
+  const answer = gate();
+  const closed = "그사이 주문이 바뀌어 이 할 일은 닫혔어요. 지금 할 일을 확인해 주세요";
+  const missing = "보던 할 일은 처리됐거나 없어졌어요";
+  const previousName = "검수용 앞 상품";
+  const currentName = resumeNotice.products[0]!.productName;
+  const addressed = mode === "유효한 주소" || mode === "사라진 주소";
+  const list = page.getByRole("region", { name: "할 일 표시줄", exact: true });
+  const rowLink = (name: string) => list.getByRole("link", { name, exact: false });
+  const known = (value: number) => ({ value, state: "known" as const, asOf: live.asOf, stale: false });
+  const row = (productId: string, displayName: string, group: HomeComponents["schemas"]["HomeTaskRow"]["group"]) =>
+    ({ id: `${live.snapshot}-${productId}`, kind: "product", group: mode === "같은 묶음" ? "stock_claim" : group, displayName,
+      representativeProductId: productId, productCount: 1, matchedProductName: null, taskCount: 1, urgent: false, sortRevenue: null }) satisfies HomeComponents["schemas"]["HomeTaskRow"];
+  let settled = false;
+  await page.route("**/v1/home/summary", route => {
+    if (mode !== "빈 목록" || !settled) return route.fallback();
+    const zero = known(0);
+    return route.fulfill({ json: { ...summary, snapshot: live.snapshot, urgent: zero, remainingTodos: zero, unrelatedUrgent: zero, unrelatedRemaining: zero,
+      remainingByCategory: { preparation: zero, tracking: zero, connection: zero, claim: zero }, todoBreakdown: undefined, remainingTodoBreakdown: undefined } });
+  });
+  await page.route("**/v1/home/tasks?*", route => {
+    if (new URL(route.request().url()).searchParams.get("view") !== "rows") return route.fallback();
+    const items = [
+      ...mode === "빈 목록" ? [] : [row("product-8", previousName, "shipping_deadline")],
+      ...settled ? [] : [row("product-1", currentName, "stock_claim")],
+      ...mode === "앞 행만 남음" || mode === "빈 목록" ? [] : [row("product-9", nextProduct, "other")],
+    ];
+    const groupCounts = Object.fromEntries(Object.entries(Object.groupBy(items, item => item.group)).map(([group, rows]) => [group, known(rows!.length)]));
+    return route.fulfill({ json: { view: "rows", filter: "all", snapshot: live.snapshot, asOf: live.asOf, coverage: "complete", items, hasMore: false, nextCursor: null, dispatchFold: null,
+      groupCounts, total: known(items.length) } });
+  });
+  await page.route("**/v1/claims/claim-1/resume-delivered", async route => {
+    await answer.promise;
+    settled = true;
+    live.tasks = [];
+    live.snapshot += "-closed";
+    return route.fulfill({ status: 409, json: { ...problem("INVALID_TRANSITION", 409), errors: [{ path: "/claimId", code: "FOLLOWUP_AUTO_CLOSED", message: "합성 오류" }] } });
+  });
+  const target = mode === "사라진 주소" ? "missing-task" : taskIdentity(resumeNotice);
+  await page.goto(addressed ? `${home}&taskDetail=${encodeURIComponent(target)}` : "/");
+  await expect(rowLink(currentName)).toBeVisible();
+  if (mode === "사라진 주소") {
+    await expect(list.getByText(missing, { exact: true })).toBeVisible();
+    const fold = details(page).locator(".task-fold h2").getByRole("button");
+    await expect(fold).toHaveAttribute("aria-expanded", "false");
+    await fold.click();
+    await expect(list.getByText(missing, { exact: true })).toHaveCount(0);
+  } else if (!addressed) {
+    await rowLink(currentName).click();
+    await expect(rowLink(currentName)).toHaveAttribute("aria-current", "true");
+  }
+  if (addressed) await expect(list.locator("a[aria-current=true]")).toHaveCount(0);
+  await expect(save(page)).toBeEnabled();
+  await save(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(save(page, "저장하는 중")).toBeFocused();
+  const previous = rowLink(previousName);
+  if (mode === "사용자가 옮긴 초점") {
+    await previous.focus();
+    await expect(previous).toBeFocused();
+  }
+  answer.release();
+  await expect(list.getByText(closed, { exact: true })).toBeVisible();
+  await expect(rowLink(currentName)).toHaveCount(0);
+  const focus = mode === "빈 목록" ? list.locator(".all-clear h2") : mode === "앞 행만 남음" || mode === "사용자가 옮긴 초점" ? previous : rowLink(nextProduct);
+  await expect(focus).toBeFocused();
+  const messages = await spoken.all();
+  expect(messages.filter(text => text === missing || text === closed)).toEqual(mode === "사라진 주소" ? [missing, closed] : [closed]);
 });

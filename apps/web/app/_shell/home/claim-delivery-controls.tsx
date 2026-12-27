@@ -11,7 +11,7 @@ import type { DetailTask } from "./product-tasks.ts";
 import { useHomeSelection } from "./selection-state.tsx";
 import { TaskActions, TaskMessage, TaskNotices } from "./task-detail.tsx";
 import type { TaskBodyProps } from "./task-kinds.tsx";
-import { listedName, taskIdentity } from "./task-rows.ts";
+import { claimListRowIdentity, listedName, taskIdentity } from "./task-rows.ts";
 import { valueText, type CheckedRead } from "./use-checked-read.ts";
 
 type Message = { message: string; optionQuantity?: number | null; listingQuantity?: number | null };
@@ -85,7 +85,7 @@ function DeliveryButtons({ action, props, claimId, claim, manual, notice }: Cont
         onClick={event => {
           if (claimId && picked && revision !== undefined) start({
             action, claimId, taskKey, picked, name: task.products.find(value => value.productId === productId)?.productName ?? listedName(task),
-            revision, round, focus: claimFocus(event.currentTarget), reload: home.retry,
+            revision, round, focus: claimFocus(event.currentTarget, claimListRowIdentity(task, productId)), reload: home.retry,
           });
         }}>{phase?.kind === "saving" ? copy.saving : label}</Button>
       {inline?.login && <a className={controlClass("text")} href={claimLoginPath}>{copy.login}</a>}

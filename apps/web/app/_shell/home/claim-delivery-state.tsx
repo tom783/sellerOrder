@@ -7,7 +7,7 @@ import { useHomeFilter } from "./filter-state.ts";
 import type { DetailTask, ShownTasks } from "./product-tasks.ts";
 import { taskIdentity } from "./task-rows.ts";
 
-type Focus = { button: HTMLElement; nextRows: string[]; fallback: boolean };
+type Focus = { button: HTMLElement; row: string | null; nextRows: string[]; fallback: boolean };
 type Attempt = { key: string; revision: number };
 type DeliveryTarget = { action: ClaimDeliveryAction; claimId: string; taskKey: string; picked: string };
 const operationKey = (action: ClaimDeliveryAction, claimId: string) => `${action}:${claimId}`;
@@ -49,13 +49,14 @@ export function ClaimDeliveryProvider({ children }: { children: ReactNode }) {
     if (current.current.entry !== before) return;
     const { focus } = before;
     const inDetail = focus?.button.closest(".home-product-detail")?.contains(document.activeElement);
-    replace({ ...before, phase, focus: focus && inDetail ? { ...focus, fallback: true } : focus });
+    const nextRows = focus && phase.kind === "checking" ? neighborRows(focus.row) : null;
+    replace({ ...before, phase, focus: focus && { ...focus, nextRows: nextRows ?? focus.nextRows, fallback: focus.fallback || Boolean(inDetail) } });
   }, [replace]);
   const resume = useCallback(({ action, claimId, picked, taskKey }: DeliveryTarget, round: number, button: HTMLElement | null) => {
     if (!current.current.atHome || current.current.scope !== scope) return;
     const request = pending.current.get(operationKey(action, claimId));
     if (request?.picked === picked && request.taskKey === taskKey && !current.current.entry) {
-      replace({ ...request, round, focus: button ? claimFocus(button) : null });
+      replace({ ...request, round, focus: button ? claimFocus(button, request.focus?.row ?? null) : null });
     }
   }, [replace, scope]);
   const announce = useCallback((entry: Entry) => {
@@ -134,11 +135,15 @@ export function useClaimDeliveryResult(picked: string, { check, failed, fresh, r
   return own;
 }
 
-export function claimFocus(button: HTMLElement): Focus {
+function neighborRows(row: string | null) {
   const rows = [...document.querySelectorAll<HTMLElement>(".task-results [data-claim-list-key]")];
-  const index = rows.findIndex(row => row.getAttribute("aria-current") === "true");
-  const candidates = index < 0 ? rows : [...rows.slice(index + 1), ...rows.slice(0, index).reverse()];
-  return { button, nextRows: candidates.map(row => row.dataset.claimListKey!), fallback: document.activeElement === button };
+  const index = rows.findIndex(element => element.dataset.claimListKey === row);
+  if (index < 0) return null;
+  return [...rows.slice(index + 1), ...rows.slice(0, index).reverse()].map(element => element.dataset.claimListKey!);
+}
+
+export function claimFocus(button: HTMLElement, row: string | null): Focus {
+  return { button, row, nextRows: neighborRows(row) ?? [], fallback: document.activeElement === button };
 }
 
 export function restoreClaimFocus(entry: Entry, target: HTMLElement | null) {

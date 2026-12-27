@@ -23,7 +23,7 @@ import { useHomeTaskCheck, useListNews } from "./task-check.tsx";
 import { useShownTasks } from "./product-tasks.ts";
 import { confirmedLabel } from "./task-format.ts";
 import { TaskRecheck, TaskUnchecked } from "./task-recheck.tsx";
-import { foldText, rowKey, rowName, rowNote, rowOpens, taskGroups } from "./task-rows.ts";
+import { foldText, listRowIdentity, rowKey, rowName, rowNote, rowOpens, taskGroups } from "./task-rows.ts";
 import { useNow } from "./use-now.ts";
 import { useReturned } from "./use-viewed.ts";
 
@@ -160,7 +160,7 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
           const items = rows.filter(row => row.group === group), fold = group === "pending_dispatch" ? data.dispatchFold : null, number = count(group);
           if (!items.length && !fold?.foldedBatchCount) return null;
           return <section key={group} className="task-group"><h2>{label}{number ? ` ${number.toLocaleString("ko-KR")}${unit}` : ""}</h2>
-            <ul>{items.map(row => <li key={row.id}><Row row={row} now={now} selected={row === selected} onOpen={clearUnrelated} /></li>)}</ul>
+            <ul>{items.map(row => <li key={listRowIdentity(row)}><Row row={row} now={now} selected={row === selected} onOpen={clearUnrelated} /></li>)}</ul>
             {fold !== null && fold.foldedBatchCount > 0 && <Fold fold={fold} expanded={expanded} now={now} onToggle={toggleFold} />}
           </section>;
         })}
@@ -186,7 +186,7 @@ function Row({ row, now, selected, onOpen }: { row: TaskRow; now: number; select
   const href = opens.in === "away" ? workHref(opens.path, params, null) : opens.in === "task" ? workHref("/", params, null, { taskKey: opens.key })
     : workHref("/", params, opens.in === "product" ? opens.productId : null, { row: rowKey(row), batchId: opens.in === "batch" ? opens.batchId : undefined });
   const open = () => { onOpen(); if (opens.in === "batch") unfold(); };
-  return <Link className={controlClass("row", "task-row")} data-kind={row.kind} data-claim-list-key={rowKey(row)} href={href} scroll={false} aria-current={selected || undefined} onClick={opens.in === "away" ? undefined : open}>
+  return <Link className={controlClass("row", "task-row")} data-kind={row.kind} data-claim-list-key={listRowIdentity(row)} href={href} scroll={false} aria-current={selected || undefined} onClick={opens.in === "away" ? undefined : open}>
     <span className="task-row-text"><strong>{name}{extra && <span> {extra}</span>}</strong>
       {note && <span className="task-note" data-shape={note.shape} data-urgent={row.urgent || undefined}>{note.text}</span>}</span>
     {selected && <MenuIcon name="check" />}

@@ -72,6 +72,26 @@ export function rowKey(row: TaskRow) {
   const opens = rowOpens(row);
   return opens.in === "task" ? opens.key : row.group;
 }
+
+/** 목록의 줄을 새 조회에서도 가린다. 주소의 row는 상품이나 발주서와 함께 쓰는 값이다. */
+export function listRowIdentity(row: TaskRow) {
+  switch (row.kind) {
+    case "product": return JSON.stringify([row.kind, row.group, row.representativeProductId]);
+    case "dispatch": return JSON.stringify([row.kind, row.group, row.dispatch!.id]);
+    case "unlinked_claim": return JSON.stringify([row.kind, row.group, claimKey(row.listing!)]);
+    default: return JSON.stringify([row.kind, row.group, taskIdentity(row)]);
+  }
+}
+
+/** 저장한 할 일이 속한 줄. 주소가 상세를 직접 열 때에도 같은 값이다. */
+export function claimListRowIdentity(task: DetailTask, productId: string | null) {
+  if (task.relation === "unlinked_claim" && task.listing) return JSON.stringify(["unlinked_claim", task.group, claimKey(task.listing)]);
+  if (productId === null || !task.group) return null;
+  return new Set(task.products.map(product => product.productId)).size > 1
+    ? JSON.stringify(["shared", task.group, taskIdentity(task)])
+    : JSON.stringify(["product", task.group, productId]);
+}
+
 /** 그 할 일이 고른 줄에 모인 것인가. 상품 줄은 그 상품만의 일을 센다. */
 export function taskInRow(task: DetailTask, key: string) {
   if (task.target && task.processingAction && targetKey(task.processingAction, { kind: task.target.kind as HomeTaskTarget["kind"], id: task.target.id ?? null }) === key) return true;
