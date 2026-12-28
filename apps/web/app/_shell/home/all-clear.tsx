@@ -65,8 +65,14 @@ const automaticRows = (data: DispatchPage | null) => data?.items.filter(row => r
 function Automatic({ count, data }: { count: HomeSummary["pendingDispatch"]; data: DispatchPage | null }) {
   const rows = automaticRows(data);
   if (rows.length !== count.automaticBatchCount) return <div className="all-clear-automatic"><p>발주서 {orders(count.automaticBatchCount!)}장(주문 {orders(count.automaticOrderCount!)}건)은 저절로 나가요</p></div>;
-  const times = Object.entries(Object.groupBy(rows, row => row.scheduledAt)).sort(([a], [b]) => Date.parse(a) - Date.parse(b)), day = dayOf(count.date);
-  return <div className="all-clear-automatic">{times.map(([at, batches]) => <p key={at}>발주서 {orders(batches!.length)}장(주문 {orders(batches!.reduce((sum, row) => sum + row.includedOrderCount, 0))}건)은 <time dateTime={at}>{dayTime(at, day)}</time>에 저절로 나가요</p>)}</div>;
+  const byTime = new Map<string, typeof rows>();
+  for (const row of rows) {
+    const batches = byTime.get(row.scheduledAt);
+    if (batches) batches.push(row);
+    else byTime.set(row.scheduledAt, [row]);
+  }
+  const times = [...byTime].sort(([a], [b]) => Date.parse(a) - Date.parse(b)), day = dayOf(count.date);
+  return <div className="all-clear-automatic">{times.map(([at, batches]) => <p key={at}>발주서 {orders(batches.length)}장(주문 {orders(batches.reduce((sum, row) => sum + row.includedOrderCount, 0))}건)은 <time dateTime={at}>{dayTime(at, day)}</time>에 저절로 나가요</p>)}</div>;
 }
 /** 오늘 보낸 발주 기록. 보낸 것이 없다고 확인했을 때만 통째로 숨기고, 다 읽기 전(whole이 아님)에는 전체 수를 적지 않는다(R414). children은 다시 확인하기다. */
 function Sent({ count, rows: read, whole, children }: { count: HomeSummary["pendingDispatch"]; rows: DispatchPage["items"]; whole: boolean; children: ReactNode }) {
