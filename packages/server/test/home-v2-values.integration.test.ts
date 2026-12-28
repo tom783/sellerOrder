@@ -235,10 +235,12 @@ it("상품과 무관한 할 일에는 채운 값이 없고 저장한 행도 빈 
   expect(task.deadline).toBeNull(); for (const field of ["badgeKind", "group", "claim", "orderedAt", "detail", "listing"]) expect(task).not.toHaveProperty(field);
   const stored = (await pg.setup.query("SELECT t.* FROM read_snapshot_tasks t JOIN read_snapshot_tokens k ON k.snapshot_id=t.snapshot_id WHERE k.id=$1 ORDER BY t.relation", [summary.snapshot])).rows;
   expect(stored.map(row => [row.relation, row.facts_version])).toEqual([["product", 1], ["unrelated", null]]);
-  // 읽기 기록이 없는 수집 할 일과 (다)가 채울 열은 비어 있고, 그 값은 응답에 필드로 나가지 않는다. 0이나 없음으로 읽히지 않는다.
+  // 읽기 기록이 없는 수집 할 일은 남기되 이 응답을 부분 확인으로 낮춘다(API.md §21, R471).
+  expect(summary.taskCoverage).toBe("partial");
+  // 채우지 않은 열은 비어 있고, 그 값은 응답에 필드로 나가지 않는다. 0이나 없음으로 읽히지 않는다.
   for (const column of ["missing_fields", "claim_state", "supplier_answer_state", "supplier_answer_result", "supplier_answered_at", "detail_supplier_id", "waiting_order_count", "earliest_shipping_due_at", "last_collected_at", "claim_task", "claim_id",
     "marketplace_dispatched", "replacement_state", "connection_check_reason", "shipment_id", "order_revision", "stock_causes"]) for (const row of stored) expect(row[column], column).toBeNull();
-  expect((await pg.setup.query("SELECT s.excluded_order_count FROM read_snapshots s JOIN read_snapshot_tokens k ON k.snapshot_id=s.id WHERE k.id=$1", [summary.snapshot])).rows[0].excluded_order_count).toBeNull();
+  expect((await pg.setup.query("SELECT s.excluded_order_count FROM read_snapshots s JOIN read_snapshot_tokens k ON k.snapshot_id=s.id WHERE k.id=$1", [summary.snapshot])).rows[0].excluded_order_count).toBe("0");
   // 판매처는 고정한 값이 아니라 읽을 때의 이름이라 값을 확인하지 못한 할 일에도 있다.
   expect(task.salesChannels).toHaveLength(1);
 });

@@ -81,14 +81,15 @@ try {
   await run(["dbmate", "--migrations-dir", "./migrations", "--no-dump-schema", "migrate", "--strict"], goodUrl);
   const after = (await good.query(catalogSql)).rows; const known = new Set(before.map(r => r.transition_id));
   // TRN-ORD-34는 이 판이, 나머지는 T277-140(DB.md §24.4)과 T277-157(§23.2), T277-184·T277-206(§27.6), T277-171(§29.3)가 더했다.
-  assert.deepEqual(after.filter(r => !known.has(r.transition_id)).map(r => r.transition_id).sort(), ["TRN-CAN-28", "TRN-CAN-29", "TRN-CAN-30", "TRN-CAN-32", "TRN-CAN-33", "TRN-CAN-34", "TRN-CAN-35", "TRN-CAN-36", "TRN-CAN-37", "TRN-CAN-38", "TRN-CAN-39", "TRN-CAN-40", "TRN-CAN-42", "TRN-CAN-43", "TRN-CAN-44", "TRN-CAN-47", "TRN-ORD-34", "TRN-ORD-35", "TRN-ORD-36", "TRN-ORD-37", "TRN-ORD-38", "TRN-ORD-39", "TRN-ORD-42", "TRN-ORD-43", "TRN-ORD-44", "TRN-ORD-45", "TRN-ORD-46", "TRN-ORD-47", "TRN-PO-30", "TRN-PO-33", "TRN-PO-34", "TRN-PO-35", "TRN-PO-36", "TRN-PO-37", "TRN-PO-38", "TRN-PO-39", "TRN-PO-40", "TRN-PO-41", "TRN-PO-42", "TRN-RET-21", "TRN-RET-23", "TRN-RET-24", "TRN-RET-25"]);
+  assert.deepEqual(after.filter(r => !known.has(r.transition_id)).map(r => r.transition_id).sort(), ["TRN-CAN-28", "TRN-CAN-29", "TRN-CAN-30", "TRN-CAN-32", "TRN-CAN-33", "TRN-CAN-34", "TRN-CAN-35", "TRN-CAN-36", "TRN-CAN-37", "TRN-CAN-38", "TRN-CAN-39", "TRN-CAN-40", "TRN-CAN-42", "TRN-CAN-43", "TRN-CAN-44", "TRN-CAN-45", "TRN-CAN-47", "TRN-CAN-48", "TRN-CAN-49", "TRN-CAN-50", "TRN-CAN-51", "TRN-ORD-34", "TRN-ORD-35", "TRN-ORD-36", "TRN-ORD-37", "TRN-ORD-38", "TRN-ORD-39", "TRN-ORD-42", "TRN-ORD-43", "TRN-ORD-44", "TRN-ORD-45", "TRN-ORD-46", "TRN-ORD-47", "TRN-PO-30", "TRN-PO-33", "TRN-PO-34", "TRN-PO-35", "TRN-PO-36", "TRN-PO-37", "TRN-PO-38", "TRN-PO-39", "TRN-PO-40", "TRN-PO-41", "TRN-PO-42", "TRN-RET-21", "TRN-RET-23", "TRN-RET-24", "TRN-RET-25", "TRN-RET-28"]);
   assert.deepEqual(after.filter(r => known.has(r.transition_id)), before);
   assert.deepEqual((await good.query(functionSql)).rows[0], functionBefore);
-  assert.deepEqual((await good.query("SELECT to_jsonb(e)-'switch_snapshot' original FROM state_events e ORDER BY id")).rows, eventsBefore);
+  assert.deepEqual((await good.query("SELECT to_jsonb(e)-'switch_snapshot' original FROM state_events e ORDER BY id")).rows,
+    eventsBefore.map(({ original }) => ({ original: { ...original, stop_delivery_event_id: null } })));
   assert.equal((await good.query("SELECT count(*)::int n FROM schema_migrations")).rows[0].n, latestHistory);
   await good.query(preflight); await run(["dbmate", "--migrations-dir", "./migrations", "--no-dump-schema", "migrate", "--strict"], goodUrl);
   await run([process.execPath, "scripts/schema-snapshot.ts"], goodUrl); await run([process.execPath, "scripts/generate-types.ts", "--check"], goodUrl);
-  process.stdout.write(`통과 R58 직전4revision→${latestHistory} upgrade/history/재실행·기존 카탈로그${before.length}행/OID/사건 보존·신규8행·schema/security/types\n`);
+  process.stdout.write(`통과 R58 직전4revision→${latestHistory} upgrade/history/재실행·기존 카탈로그${before.length}행/OID/사건 보존·새 전이 목록·schema/security/types\n`);
   const a = await seed(bad, false); await seed(bad, true);
   assert.equal((await bad.query("SELECT count(*)::int n FROM fulfillment_runs WHERE state='이행중단' AND stopped_at IS NULL")).rows[0].n, 1);
   const checkedTables = ["claims", "fulfillment_runs", "order_items", "state_events", "supplier_connections"];

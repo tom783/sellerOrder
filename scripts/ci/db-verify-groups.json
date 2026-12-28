@@ -294,6 +294,10 @@
     [
       "node",
       "scripts/verify-claim-followup-concurrency.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-exchange-reshipment.ts"
     ]
   ]
 }

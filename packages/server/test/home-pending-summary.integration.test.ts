@@ -4,7 +4,9 @@ import { createRequire } from "node:module";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import type { FormatsPlugin } from "ajv-formats";
 import { parse } from "yaml";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import type { S } from "../src/read-model.ts";
+import { ReadProvider } from "../src/read-provider.ts";
 import { fixture } from "./pg-fixture.ts";
 import { reschedule, seedReadProvider, seedTodayDispatch } from "./fixtures/read-provider.ts";
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
@@ -197,23 +199,51 @@ it("교환 재발송의 기한은 발주 상세의 원 판매 주문 기한과 �
 it("첫 표시줄 뒤 원본 기한과 시각 경계가 바뀌어도 발주 상세는 snapshot 기준을 지킨다", async () => {
   const owner = await pg.owner("발주 상세 페이지 고정 판매자"), data = await seedReadProvider(pg, owner);
   const one = await seedTodayDispatch(pg, owner, data), two = await seedTodayDispatch(pg, owner, data);
-  await reschedule(pg, [one.batch, two.batch], "date_trunc('second',clock_timestamp())+interval '30 minutes 7 seconds'");
+  await reschedule(pg, [one.batch, two.batch], "timestamptz '2026-12-10 23:59:59+09'");
   await pg.setup.query("UPDATE order_items i SET dispatch_due_at=b.scheduled_at+interval '1 day' FROM po_lines l JOIN purchase_orders b ON b.id=l.batch_id WHERE l.order_item_id=i.id AND b.id=ANY($1::uuid[])", [[one.batch, two.batch]]);
-  const initial = await http.get("/home/tasks?view=rows&limit=1", owner.token); expect(initial.status, await initial.clone().text()).toBe(200);
-  const first = await initial.json(); expect(first.hasMore).toBe(true);
-  const path = `/home/tasks?view=rows&homeSnapshot=${first.snapshot}&limit=1&cursor=${first.nextCursor}`;
-  const beforeResponse = await http.get(path, owner.token); expect(beforeResponse.status).toBe(200);
-  const before = await beforeResponse.json(), targetBatch = before.items[0].dispatch.id;
-  expect(before.items[0].dispatch.dispatchAttention).toMatchObject({ lateOrderCount: 0, urgentReason: "none" });
-  await pg.setup.query("UPDATE order_items i SET dispatch_due_at=date_trunc('second',clock_timestamp())-interval '1 day' FROM po_lines l WHERE l.order_item_id=i.id AND l.batch_id=$1", [targetBatch]);
-  await new Promise(resolve => setTimeout(resolve, 8_000));
-  const afterResponse = await http.get(path, owner.token); expect(afterResponse.status).toBe(200);
-  const after = await afterResponse.json();
-  expect(after.items).toEqual(before.items); expect(after.groupCounts).toEqual(first.groupCounts); expect(after.asOf).toBe(first.asOf);
-  const freshResponse = await http.get("/home/tasks?view=rows&expandDispatch=true", owner.token); expect(freshResponse.status).toBe(200);
-  const fresh = await freshResponse.json(), changed = fresh.items.find((row: { dispatch?: { id: string } }) => row.dispatch?.id === targetBatch);
-  expect(changed.dispatch.dispatchAttention).toMatchObject({ lateOrderCount: 1, taskKind: "dispatch_after_due", urgentReason: "shipping_deadline" });
-}, 20_000);
+
+  let readAt = new Date("2026-12-10T23:29:58+09:00");
+  const reads = new ReadProvider(), snapshotTimes = new Map<string, Date>();
+  const load = reads.source.load.bind(reads.source), select = reads.snapshots.select.bind(reads.snapshots);
+  // 업무 시각을 고정하고 실제 DB가 만든 스냅샷 식별자와 원본 asOf에 묶는다.
+  vi.spyOn(reads.source, "load").mockImplementation(async context => ({ ...await load(context), asOf: readAt.toISOString() }));
+  vi.spyOn(reads.snapshots, "select").mockImplementation(async (...args) => {
+    const selection = await select(...args), { root } = selection;
+    const key = `${root.id}/${root.as_of.toISOString()}`;
+    const asOf = snapshotTimes.get(key) ?? readAt;
+    snapshotTimes.set(key, asOf);
+    return { ...selection, root: { ...root, as_of: asOf } };
+  });
+  const timedHttp = await readProviderHttp(pg, reads);
+  try {
+    async function get(path: string): Promise<S["HomeTaskRowPage"]> {
+      const response = await timedHttp.get(path, owner.token);
+      expect(response.status, await response.clone().text()).toBe(200);
+      return response.json();
+    }
+    const first = await get("/home/tasks?view=rows&limit=1");
+    expect(first.hasMore).toBe(true);
+    expect(first.asOf).toBe(readAt.toISOString());
+    const path = `/home/tasks?view=rows&homeSnapshot=${first.snapshot}&limit=1&cursor=${first.nextCursor}`;
+    const before = await get(path);
+    expect(before.items[0]).toMatchObject({ urgent: false, dispatch: { group: "today", dispatchAttention: { lateOrderCount: 0, urgentReason: "none" } } });
+    const targetBatch = before.items[0]!.dispatch!.id;
+    const target = (page: S["HomeTaskRowPage"]) => page.items.find(row => row.dispatch?.id === targetBatch);
+
+    const freshPath = "/home/tasks?view=rows&expandDispatch=true";
+    readAt = new Date("2026-12-10T23:30:00+09:00");
+    const acrossSchedule = await get(freshPath);
+    expect(target(acrossSchedule)).toMatchObject({ urgent: true, dispatch: { dispatchAttention: { lateOrderCount: 0, urgentReason: "dispatch_schedule" } } });
+
+    await pg.setup.query("UPDATE order_items i SET dispatch_due_at=b.scheduled_at-interval '1 day' FROM po_lines l JOIN purchase_orders b ON b.id=l.batch_id WHERE l.order_item_id=i.id AND b.id=$1", [targetBatch]);
+    readAt = new Date("2026-12-11T00:00:01+09:00");
+    const after = await get(path);
+    expect(after.items).toEqual(before.items); expect(after.groupCounts).toEqual(first.groupCounts); expect(after.asOf).toBe(first.asOf);
+    const fresh = await get(freshPath);
+    expect(fresh.asOf).toBe(readAt.toISOString());
+    expect(target(fresh)?.dispatch).toMatchObject({ group: "overdue", dispatchAttention: { lateOrderCount: 1, taskKind: "dispatch_after_due", urgentReason: "shipping_deadline" } });
+  } finally { await timedHttp.close(); }
+});
 
 it("KST 23시 59분 59초와 밀리초 999는 첫 페이지와 뒤 페이지에서 각각 시각과 날짜다", async () => {
   const owner = await pg.owner("발송 기한 정밀도 판매자"), data = await seedReadProvider(pg, owner);
@@ -248,6 +278,8 @@ it("보낼 발주 다섯 장의 접기·펼치기·선택과 검색을 실제 �
 it.each([["오늘 재실패", 0, "retry"], ["어제 재실패", 1, "retry"], ["오늘 전달 후 종료", 0, "delivered"], ["오늘 전달 후 취소", 0, "canceled"]] as const)("%s의 실제 전달일과 발주서 집합을 지킨다", async (_label, daysAgo, scenario) => {
   const owner = await pg.owner(`${_label} 재전송 검증 판매자`);
   const data = await seedReadProvider(pg, owner, 2), { batch } = await seedTodayDispatch(pg, owner, data);
+  const normal = scenario === "retry" && daysAgo === 0 ? await seedReadProvider(pg, owner, 1) : null;
+  const normalBatch = normal ? (await seedTodayDispatch(pg, owner, normal)).batch : null;
   const neverSent = scenario === "canceled" ? (await seedTodayDispatch(pg, owner, data)).batch : null;
   const lines = (await pg.setup.query("SELECT id,fulfillment_id FROM po_lines WHERE batch_id=$1 ORDER BY id", [batch])).rows;
   await reschedule(pg, [batch], "date_trunc('second',scheduled_at)+interval '1 microsecond'");
@@ -296,9 +328,26 @@ it.each([["오늘 재실패", 0, "retry"], ["어제 재실패", 1, "retry"], ["�
     const tasks = await http.get(`/home/tasks?filter=urgent&homeSnapshot=${body.snapshot}`, owner.token);
     expect(tasks.status).toBe(200);
     const rows = (await tasks.json()).items.filter((row: { processingAction: string }) => row.processingAction === "send_batch");
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ target: { kind: "batch", id: batch }, affectedCount: 1, group: "pending_dispatch" });
-    expect(rows[0].dispatchAttention).toMatchObject({ lateOrderCount: 1, taskKind: "dispatch_after_due", urgentReason: "shipping_deadline", canWait: false, urgentAgainAt: null });
+    const retry = rows.find((row: { target: { id: string } }) => row.target.id === batch);
+    expect(retry).toMatchObject({ target: { kind: "batch", id: batch }, affectedCount: 1, group: "pending_dispatch" });
+    expect(retry.dispatchAttention).toMatchObject({ lateOrderCount: 1, taskKind: "dispatch_after_due", urgentReason: "shipping_deadline", canWait: false, urgentAgainAt: null });
+  }
+  if (normal && normalBatch) {
+    const query = `homeSnapshot=${body.snapshot}`;
+    const page = await http.get(`/home/dispatches?${query}`, owner.token);
+    expect(page.status, await page.clone().text()).toBe(200);
+    expect(await page.json()).toMatchObject({ coverage: "partial", items: [{ id: normalBatch }], pendingDispatch: {
+      state: "uncollected", pendingBatchCount: null, pendingOrderCount: null, automaticBatchCount: null, sentTodayOrderCount: null,
+    } });
+    const products = await http.get(`/products?homeFilter=today_dispatch&${query}`, owner.token);
+    expect(products.status, await products.clone().text()).toBe(200);
+    expect(await products.json()).toMatchObject({ items: [{ id: normal.productIds[0] }], homeSelection: { coverage: "partial", total: { state: "uncollected", value: null } },
+      dispatchGroups: { overdue: false, today: false, automatic: false } });
+    for (const [productId, items] of [[normal.productIds[0], [{ batchId: normalBatch, orderCount: 1 }]], [data.productIds[0], []], [data.productIds[1], []]] as const) {
+      const detail = await http.get(`/home/products/${productId}/dispatches?${query}`, owner.token);
+      expect(detail.status, await detail.clone().text()).toBe(200);
+      expect(await detail.json()).toMatchObject({ coverage: "partial", items });
+    }
   }
   if (scenario === "retry" && daysAgo === 0) expect(result).toMatchObject({ state: "uncollected", sentTodayOrderCount: null });
   else if (scenario === "retry") expect(result).toMatchObject({ state: "known", pendingBatchCount: 1, pendingOrderCount: 1, sentTodayOrderCount: 0 });
