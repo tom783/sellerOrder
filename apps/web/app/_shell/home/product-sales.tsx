@@ -56,8 +56,7 @@ export function ProductSales({ rest: unread, data, zero, linked }: { rest: Sales
 
     // 열 이름이나 합계가 여러 줄이면 실제 높이만큼 초점의 스크롤 영역을 줄인다.
     const measure = () => {
-      scroller.style.setProperty("--sales-head-height", `${head.getBoundingClientRect().height}px`);
-      scroller.style.setProperty("--sales-foot-height", `${foot.getBoundingClientRect().height}px`);
+      scroller.style.scrollPaddingBlock = `${head.getBoundingClientRect().height}px ${foot.getBoundingClientRect().height}px`;
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -65,8 +64,7 @@ export function ProductSales({ rest: unread, data, zero, linked }: { rest: Sales
     observer.observe(foot, { box: "border-box" });
     return () => {
       observer.disconnect();
-      scroller.style.removeProperty("--sales-head-height");
-      scroller.style.removeProperty("--sales-foot-height");
+      scroller.style.removeProperty("scroll-padding-block");
     };
   }, [table, stacked, hasRows]);
   const note = salesNote(total, zero && data.sort === "work_priority", table), name = total === null ? "합계" : `합계 · ${number(total)}개`, options = optionText(optionTotal(data));
