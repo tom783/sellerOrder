@@ -1,10 +1,10 @@
-import { sql } from "kysely";
 import type { TenantContext } from "./transaction.ts";
 import { category, iso, isUrgent, ReadSourceRepository, type SourceFacts } from "./read-source.ts";
 import { batchLine, readBatchMembers, readBatchMissingColumns, type BatchMembers } from "./read-batch-lines.ts";
 import { observed, safeInteger, type S } from "./read-model.ts";
 import { kstPeriod, type ReadQuery } from "./read-request.ts";
 import { ApiError } from "./problem.ts";
+import { readProductReadiness } from "./home-catalog-sql.ts";
 
 /** Map only documented phase-one routes; unknown stored values are never guessed. */
 export function batchChannel(value: string | null): S["Batch"]["channel"] {
@@ -26,13 +26,7 @@ export class DashboardReader {
         earliestDueAt: rows.some(e => e.due_at) ? new Date(Math.min(...rows.flatMap(e => e.due_at ? [e.due_at.getTime()] : []))).toISOString() : null }] : [];
     });
     const count = await context.tx.selectFrom("claims").select(eb => eb.fn.countAll<string>().as("n")).where("closed_at", "is", null).executeTakeFirstOrThrow();
-    const ready = (await sql<{ n: string }>`select count(*)::text n from products p where p.retired_at is null
-      and exists(select 1 from sale_options o where o.product_id=p.id and o.retired_at is null)
-      and not exists(select 1 from sale_options o where o.product_id=p.id and o.retired_at is null and (
-        coalesce(o.supplier_override_id,p.default_supplier_id) is null or
-        not exists(select 1 from product_schedules s where s.id=coalesce(o.schedule_override_id,p.default_schedule_id) and s.enabled) or
-        not exists(select 1 from option_components c where c.sale_option_id=o.id) or
-        (select count(distinct k.supplier_id) from option_components c join skus k on k.id=c.sku_id where c.sale_option_id=o.id)>1))`.execute(context.tx)).rows[0]!.n;
+    const { ready } = await readProductReadiness(context);
     const connections: S["Connection"][] = facts.connections.slice(0, 100).map(c => ({ id: c.id, revision: safeInteger(c.mutation_revision), provider: "toss_shopping", externalAccountId: c.external_account_id,
       name: facts.sources.find(s => s.id === c.sales_source_id)?.label ?? "판매처 연결", state: c.state, capabilities: [], credentialConfigured: c.credential_ref !== null,
       credentialExpiresAt: iso(c.expires_at), lastSuccessAt: iso(c.last_success_at), nextCollectionAt: iso(c.next_collect_at), loginState: "해당없음", disconnectPending: false, failureCode: null, helpUrl: null }));
@@ -42,7 +36,7 @@ export class DashboardReader {
       .where("state", "!=", "취소됨").where("scheduled_at", ">=", new Date(dayEnd - 86_400_000)).where("scheduled_at", "<", new Date(dayEnd)).execute() : [];
     const openIds = open.map(batch => batch.id);
     const members = await readBatchMembers(context, [...new Set([...openIds, ...today.map(batch => batch.id)])]);
-    return { connections, preparation: { activeProductCount: facts.products.length, readyProductCount: safeInteger(ready), asOf: facts.asOf },
+    return { connections, preparation: { activeProductCount: facts.products.length, readyProductCount: [...ready.values()].filter(Boolean).length, asOf: facts.asOf },
       openBatches: await this.projectBatches(context, openIds, members),
       urgentItems: await this.exceptions(context, facts, urgent.slice(0, 100).map(e => e.id)), exceptionGroups: groups,
       claimInProgressCount: safeInteger(count.n), revenue, asOf: facts.asOf,

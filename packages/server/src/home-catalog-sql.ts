@@ -1,4 +1,5 @@
 import { sql, type RawBuilder } from "kysely";
+import type { TenantContext } from "./transaction.ts";
 
 // DB.md §22의 식을 글자까지 그대로 옮긴 것이다. 시험이 문서와 같은지 견준다. 고치려면 문서부터 고친다.
 /** §22.5 판매 중 판정. option_id가 NULL인 줄이 상품의 판정이다. */
@@ -167,4 +168,15 @@ export function documented<T>(text: string, values: Record<string, unknown>): Ra
     return sql`${values[part]}`;
   });
   return sql<T>`${sql.join(parts, sql.raw(""))}`;
+}
+
+/** 홈 스냅샷과 대시보드가 함께 쓰는 판매·준비 판정. 판매 중인 상품에만 ready 값이 있다(DB.md §22.5·§22.6). */
+export async function readProductReadiness({ tx, sellerId }: TenantContext) {
+  const judged = (await documented<{ product_id: string; option_id: string | null; on_sale: boolean }>(onSaleSql, { seller: sellerId, stopped: stoppedStatuses }).execute(tx)).rows;
+  const onSaleOptions = judged.flatMap(row => row.option_id !== null && row.on_sale ? [row.option_id] : []);
+  // M은 빠진 칸만 보므로 기다리는 주문 집합에 좌우되지 않는다.
+  const preparation = documented(preparationSql, { seller: sellerId, on_sale_options: onSaleOptions, waiting_items: [] });
+  const ready = (await documented<{ product_id: string; dispatch_ready: boolean }>(readyProductsSql, { preparation }).execute(tx)).rows;
+  return { onSale: new Map(judged.flatMap(row => row.option_id === null ? [[row.product_id, row.on_sale]] : [])),
+    ready: new Map(ready.map(row => [row.product_id, row.dispatch_ready])) };
 }

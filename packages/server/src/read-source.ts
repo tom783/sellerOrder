@@ -78,7 +78,8 @@ export class ReadSourceRepository {
     const itemOptions = await tx.selectFrom("order_items").select(["id", "sale_option_id", "sales_source_id"]).execute();
     const optionById = new Map(options.map(o => [o.id, o]));
     const itemProduct = new Map(itemOptions.map(i => [i.id, i.sale_option_id ? optionById.get(i.sale_option_id)?.product_id : undefined]));
-    const schedule = await tx.selectFrom("schedule_slots").selectAll().execute();
+    const schedule = await tx.selectFrom("schedule_slots").select(["schedule_id", "local_time"])
+      .where("enabled", "=", true).where("retired_at", "is", null).execute();
     const definitions = await tx.selectFrom("product_schedules").selectAll().execute();
     const byOperation = (operations: readonly string[]): Coverage => {
       const remote = activeSources.filter(s => s.kind === "toss");
