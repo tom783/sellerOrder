@@ -215,6 +215,10 @@
     {
       "file": "20261228080000_exchange_reshipment.sql",
       "sha256": "3101590bbca9908a2dce8d2e0dfefe88b51c371e275a39b0e183b751ffb53030"
+    },
+    {
+      "file": "20261228090000_mapping_transitions.sql",
+      "sha256": "1c6870f09881b0c67360afb6d261e8abafdfc68f003f6baa12ac3e27d7a7bab2"
     }
   ],
   "schema": [
@@ -2983,6 +2987,22 @@
       ]
     },
     {
+      "proname": "so_listing_line",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_listing_link_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_local_identity_namespace_guard",
       "prosecdef": true,
       "owner": "sellerorder_owner",
@@ -3179,6 +3199,14 @@
       ]
     },
     {
+      "proname": "so_order_came_back",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_order_item_multiplier",
       "prosecdef": true,
       "owner": "sellerorder_owner",
@@ -3192,6 +3220,22 @@
       "owner": "sellerorder_owner",
       "acl": [
         "sellerorder_app=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_order_link_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_order_linked",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
         "sellerorder_owner=X/sellerorder_owner"
       ]
     },
@@ -3864,6 +3908,14 @@
       ]
     },
     {
+      "proname": "so_supplier_may_have_shipped",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_supplier_scope_identity",
       "prosecdef": false,
       "owner": "sellerorder_owner",
@@ -4084,6 +4136,14 @@
     },
     {
       "proname": "so_unregister_local_identity_database",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_unsent_return_guard",
       "prosecdef": true,
       "owner": "sellerorder_owner",
       "acl": [
