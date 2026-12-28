@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { setTimeout as delay } from "node:timers/promises";
+import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { fixture } from "./pg-fixture.ts";
@@ -54,6 +56,75 @@ async function put(name: string, revision: number, key = randomUUID(), who = own
   return fetch(base + path(opt, sup), { method: "PUT", headers: { cookie: `so_session=${who.token}`, origin: base, "x-csrf-token": who.csrf,
     "idempotency-key": key, "x-expected-revision": String(revision), "content-type": "application/json" }, body: JSON.stringify({ itemName: name }) });
 }
+
+function startDeadlineReads(sessions: OwnerSessions) {
+  const api = new OwnerApi(pg.db, sessions);
+  const paths = [`/v1/commands/${randomUUID()}`, "/v1/home/away-notice", `/v1/suppliers/${supplier}/template`, path()];
+  return paths.map(url => routeWebApi(new Request(base + url, { headers: { cookie: `so_session=${owner.token}` } }), () => api));
+}
+
+async function expectReadDeadlines(reads: Promise<Response>[]) {
+  const responses = await Promise.race([Promise.all(reads), delay(11_000, undefined, { ref: false }).then(() => {
+    throw new Error("11초가 지나도 네 조회의 응답을 모두 받지 못했습니다.");
+  })]);
+  for (const response of responses) {
+    expect(response.status).toBe(503);
+    expect(response.headers.get("content-type")).toBe("application/problem+json");
+    expect(await response.json()).toMatchObject({ code: "TEMPORARILY_UNAVAILABLE", retryable: true });
+  }
+}
+
+describe("네 조회 요청의 전체 10초 한도", () => {
+  it("풀이 가득 차도 네 조회는 503을 돌려주고 같은 풀에서 기다린 품목명 저장은 성공한다", async () => {
+    const target = await seed(owner);
+    const { optionRevision } = await (await get(owner, target.option, target.supplier)).json();
+    const sessions = new OwnerSessions(pg.manifestDigest, base);
+    const authenticate = vi.spyOn(sessions, "authenticate");
+    const held = await Promise.all(Array.from({ length: pg.pool.options.max! }, () => pg.pool.connect()));
+    const reads = startDeadlineReads(sessions);
+    const save = put("연결을 기다린 품목명", optionRevision, randomUUID(), owner, target.option, target.supplier);
+    const checked = expectReadDeadlines(reads);
+    try {
+      await expect.poll(() => pg.pool.waitingCount).toBe(reads.length + 1);
+      await checked;
+    } finally {
+      for (const client of held) client.release();
+      await Promise.allSettled([...reads, save, checked]);
+    }
+    const saved = await save;
+    expect(saved.status).toBe(200);
+    expect((await saved.json()).itemName).toBe("연결을 기다린 품목명");
+    expect((await (await get(owner, target.option, target.supplier)).json()).itemName).toBe("연결을 기다린 품목명");
+    expect(authenticate).not.toHaveBeenCalled();
+    expect(pg.pool.waitingCount).toBe(0);
+    expect(pg.pool.idleCount).toBe(held.length);
+  }, 20_000);
+
+  it("네 조회 모두 연결을 기다린 뒤 인증 SQL을 실행하는 중에 남은 한도를 소진한다", async () => {
+    const sessions = new OwnerSessions(pg.manifestDigest, base);
+    const authenticate = sessions.authenticate.bind(sessions);
+    const cancelled: unknown[] = [];
+    vi.spyOn(sessions, "authenticate").mockImplementation(async (tx, credential) => {
+      await sql`select pg_sleep(4)`.execute(tx);
+      try { await sql`select pg_sleep(4)`.execute(tx); }
+      catch (error) { cancelled.push(error); throw error; }
+      return authenticate(tx, credential);
+    });
+    const poolSize = pg.pool.options.max;
+    pg.pool.options.max = 4;
+    try {
+      const held = await Promise.all(Array.from({ length: pg.pool.options.max }, () => pg.pool.connect()));
+      const reads = startDeadlineReads(sessions);
+      const checked = expectReadDeadlines(reads);
+      try { await delay(4_000); }
+      finally { for (const client of held) client.release(); }
+      try {
+        await checked;
+        await expect.poll(() => cancelled.map(error => (error as { code?: string }).code)).toEqual(reads.map(() => "25P04"));
+      } finally { await Promise.allSettled(reads); }
+    } finally { pg.pool.options.max = poolSize; }
+  }, 20_000);
+});
 
 describe("공급처 품목명 실제 HTTP·격리 PG17", () => {
   it("XML에서 허용되지 않는 문자와 공백만 있는 값은422이고 정상 Unicode는 원문 그대로 저장한다", async () => {
@@ -145,7 +216,7 @@ describe("공급처 품목명 실제 HTTP·격리 PG17", () => {
       expect((await put(name, revision, key, who, target.option, target.supplier)).status).toBe(401);
       expect((await pg.setup.query("SELECT item_name,confirmed_at FROM sale_option_supplier_items WHERE seller_id=$1 AND sale_option_id=$2", [who.sellerId, target.option])).rows).toEqual(before);
       expect((await pg.setup.query("SELECT count(*)::int n FROM command_receipts WHERE seller_id=$1", [who.sellerId])).rows[0].n).toBe(1);
-      const fault = vi.spyOn(pg.db, "transaction").mockImplementationOnce(() => { throw new Error(name); });
+      const fault = vi.spyOn(pg.db, "connection").mockImplementationOnce(() => { throw new Error(name); });
       try { expect((await get(who, target.option, target.supplier)).status).toBe(503); } finally { fault.mockRestore(); }
       expect(log).toHaveBeenCalled();
       expect(JSON.stringify(log.mock.calls)).not.toContain(name);
