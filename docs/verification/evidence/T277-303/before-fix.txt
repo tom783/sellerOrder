@@ -1,0 +1,21 @@
+본 것: /Users/hellground/orca/workspaces/sellerOrder/T277-303-web-read-timeout@tom783/T277-303-web-read-timeout:cf3d0df(clean) · 커밋 2026-12-27 13:28 · 빌드 지정 안 함 · 관찰 2026-12-28 10:06 KST · 기준 origin/main cf3d0df0
+
+기준 앱에서 새 시험 8건 실패 (Node 26.15.0, Chromium 160)
+
+ FAIL  app/_shell/api-read.test.ts > 헤더에서 답이 멈추면 12초에 요청을 끊고 다시 시도할 수 있다
+ FAIL  app/_shell/api-read.test.ts > 본문에서 답이 멈추면 12초에 요청을 끊고 다시 시도할 수 있다
+AssertionError: expected false to be true // Object.is equality
+ FAIL  app/_shell/api-read.test.ts > 화면을 떠나 본문을 끊으면 오류 안내 대신 호출자의 취소 사유를 돌려준다
+AssertionError: expected Error: 응답을 확인하지 못했습니다. 다시 시도해 주세요. { …(5) } to be DOMException{ stack: 'AbortError: 화면…' } // Object.is equality
+
+  ✘  1 [chromium] › tests/e2e/home-recheck.spec.ts:262:52 › 홈 요약의 429가 상세에도 적용되고 기다림이 끝나야 다시 요청한다 (8.8s)
+  ✘  2 [chromium] › tests/e2e/home-recheck.spec.ts:262:52 › 열어 둔 할 일의 429가 상세에도 적용되고 기다림이 끝나야 다시 요청한다 (8.4s)
+  ✘  3 [chromium] › tests/e2e/shell.spec.ts:234:1 › 공용 다시 시도에서 남은 초가 줄어도 오류 안내는 한 번만 바뀐다 (391ms)
+  ✘  4 [chromium] › tests/e2e/shell.spec.ts:252:1 › 공용 다시 시도는 기다리는 동안 초점을 받고 키·클릭으로 요청하지 않는다 (8.4s)
+    Received string:  "다시 확인하기"
+    +   "상품 목록 · 잠시 후 다시 시도해 주세요.8초 후 다시 시도",
+    +   "상품 목록 · 잠시 후 다시 시도해 주세요.7초 후 다시 시도",
+    Received: inactive
+
+  ✘  1 [chromium] › tests/e2e/home-recheck.spec.ts:290:1 › 홈 요약에 답이 없으면 확인하지 못했다고 표시하고 누른 뒤에만 다시 읽는다 (8.7s)
+    Error: element(s) not found

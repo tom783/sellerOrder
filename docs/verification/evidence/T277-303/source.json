@@ -1,0 +1,21 @@
+{
+  "head": "b2c879b5171a713ee040eebda40a0622a1ada95c",
+  "buildId": "RFy9pN16b-NsUO3PKLXyK",
+  "observedAt": "2026-12-28T01:15:33.418Z",
+  "browser": "160.0.8195.19",
+  "measured": {
+    "products-retry": {
+      "status": 0,
+      "result": "검사: FAIL 0 · 경고 1 · 예외 0"
+    },
+    "home-retry": {
+      "status": 0,
+      "result": "검사: FAIL 0 · 경고 1 · 예외 0"
+    },
+    "home-timeout": {
+      "status": 0,
+      "result": "검사: FAIL 0 · 경고 1 · 예외 0"
+    }
+  },
+  "errors": []
+}

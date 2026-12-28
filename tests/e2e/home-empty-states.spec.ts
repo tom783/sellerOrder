@@ -50,6 +50,19 @@ test.describe("할 일 0건", () => {
     await expect(list(page).locator(".dispatch-sent")).toHaveCount(6); await expect(list(page)).not.toContainText("저절로 나가요");
   });
 
+  test("Object.groupBy 없이도 저절로 나갈 발주를 시각별로 합해 이른 순서로 보인다", async ({ page }) => {
+    await page.addInitScript(() => { Reflect.deleteProperty(Object, "groupBy"); });
+    await quietApi(page, {
+      auto: [{ ...automatic[0]!, id: "late-automatic", scheduledAt: kst(24, "18:00") }, ...automatic],
+      count: { ...quietCounts, automaticBatchCount: 3, automaticOrderCount: 13 },
+    });
+    await page.goto("/");
+    await expect(list(page).locator(".all-clear-automatic p")).toHaveText([
+      "발주서 2장(주문 8건)은 오늘 16:00에 저절로 나가요",
+      "발주서 1장(주문 5건)은 오늘 18:00에 저절로 나가요",
+    ]);
+  });
+
   test("보낸 발주가 없으면 기록을, 정상 상품 수를 모르거나 0이면 안내를 통째로 숨긴다", async ({ page }) => {
     await quietApi(page, { sent: [], auto: [], automatic: 0, count: { ...quietCounts, automaticBatchCount: 0, automaticOrderCount: 0, sentTodayOrderCount: 0 } }); await page.goto("/");
     await expect(title(page, "지금 할 일이 없어요")).toBeVisible(); await expect(sales(page)).toBeVisible();

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
+import { listen } from "./spoken.ts";
 import { dashboard, homeSummary, fixtureApi, problem, productPage, products, taskRows } from "./fixtures.ts";
 
 async function capture(page: Page, name: string) {
@@ -214,7 +215,7 @@ for (const [status, code, message] of [[401, "UNAUTHENTICATED", "로그인 상�
     let failed = true;
     await page.route("**/v1/products?*", route => route.fulfill(failed ? { status, json: problem(code, status, status === 503) } : { json: productPage }));
     await page.goto("/products");
-    await expect(page.locator(".read-status[role=alert]")).toContainText(message);
+    await expect(page.locator(".read-status [role=alert]")).toContainText(message);
     if (status === 503) await capture(page, "state-error-503.png");
     failed = false; await page.getByRole("button", { name: "다시 시도", exact: true }).click();
     await expect(page.locator(".product-index-row")).toHaveCount(12);
@@ -225,9 +226,54 @@ test("호출 제한의 대기 시간을 지키고 잘못된 성공 응답을 오
   let calls = 0;
   await page.route("**/v1/products?*", route => route.fulfill(++calls === 1 ? { status: 429, json: { ...problem("RATE_LIMITED", 429, true), retryAfterSeconds: 1 } } : { json: { items: "잘못된 목록" } }));
   await page.goto("/products");
-  await expect(page.getByRole("button", { name: "1초 후 다시 시도" })).toBeDisabled();
+  const retry = page.locator(".read-status").getByRole("button", { name: "다시 시도", exact: true });
+  await expect(retry).toHaveText("1초 후 다시 시도");
+  await expect(retry).toBeDisabled();
   await page.getByRole("button", { name: "다시 시도", exact: true }).click();
-  await expect(page.locator(".read-status[role=alert]")).toContainText("응답을 확인하지 못했습니다");
+  await expect(page.locator(".read-status [role=alert]")).toContainText("응답을 확인하지 못했습니다");
+});
+
+test("공용 다시 시도에서 남은 초가 줄어도 오류 안내는 한 번만 바뀐다", async ({ page }) => {
+  const spoken = await listen(page);
+  await page.clock.install();
+  await page.route("**/v1/products?*", route => route.fulfill({ status: 429, json: { ...problem("RATE_LIMITED", 429, true), retryAfterSeconds: 8 } }));
+  await page.goto("/products");
+  const status = page.locator(".read-status");
+  const button = status.getByRole("button");
+  await expect(button).toHaveText(/초 후 다시 시도/);
+  const initial = await button.innerText();
+  await page.clock.fastForward(3_000);
+  await expect(button).not.toHaveText(initial);
+  await expect(button).toHaveText(/초 후 다시 시도/);
+  const notices = (await spoken.all()).filter(text => text.includes("잠시 후 다시 시도해 주세요."));
+  expect(notices).toEqual(["상품 목록 · 잠시 후 다시 시도해 주세요."]);
+  await expect(status.getByRole("alert")).toHaveCount(1);
+  await expect(status.getByRole("alert").getByRole("button")).toHaveCount(0);
+});
+
+test("공용 다시 시도는 기다리는 동안 초점을 받고 키·클릭으로 요청하지 않는다", async ({ page }) => {
+  let calls = 0;
+  await page.clock.install();
+  await page.route("**/v1/products?*", route => route.fulfill(++calls === 1
+    ? { status: 429, json: { ...problem("RATE_LIMITED", 429, true), retryAfterSeconds: 8 } } : { json: productPage }));
+  await page.goto("/products");
+  const button = page.locator(".read-status").getByRole("button");
+  await expect(button).toHaveText(/초 후 다시 시도/);
+  await button.focus();
+  await expect(button).toBeFocused();
+  await expect(button).toHaveAccessibleName("다시 시도");
+  await expect(button).toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Space");
+  await button.click({ force: true });
+  expect(calls).toBe(1);
+  await page.clock.fastForward(8_000);
+  await expect(button).toBeFocused();
+  await expect(button).toBeEnabled();
+  expect(calls).toBe(1);
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".product-index-row")).toHaveCount(12);
+  expect(calls).toBe(2);
 });
 
 test("다음 페이지 실패는 기존 상품을 유지하며 cursor로 다시 불러온다", async ({ page }) => {
@@ -238,7 +284,7 @@ test("다음 페이지 실패는 기존 상품을 유지하며 cursor로 다시 
   });
   await page.goto("/products");
   await page.getByRole("button", { name: "상품 더 보기" }).click();
-  await expect(page.locator(".read-status[role=alert]")).toBeVisible(); await expect(page.locator(".product-index-row")).toHaveCount(1);
+  await expect(page.locator(".read-status [role=alert]")).toBeVisible(); await expect(page.locator(".product-index-row")).toHaveCount(1);
   failMore = false; await page.getByRole("button", { name: "다시 시도", exact: true }).click();
   await expect(page.locator(".product-index-row")).toHaveCount(2);
 });
