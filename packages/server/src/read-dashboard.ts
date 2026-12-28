@@ -26,7 +26,7 @@ export class DashboardReader {
         earliestDueAt: rows.some(e => e.due_at) ? new Date(Math.min(...rows.flatMap(e => e.due_at ? [e.due_at.getTime()] : []))).toISOString() : null }] : [];
     });
     const count = await context.tx.selectFrom("claims").select(eb => eb.fn.countAll<string>().as("n")).where("closed_at", "is", null).executeTakeFirstOrThrow();
-    const { ready } = await readProductReadiness(context);
+    const { onSale, ready } = await readProductReadiness(context);
     const connections: S["Connection"][] = facts.connections.slice(0, 100).map(c => ({ id: c.id, revision: safeInteger(c.mutation_revision), provider: "toss_shopping", externalAccountId: c.external_account_id,
       name: facts.sources.find(s => s.id === c.sales_source_id)?.label ?? "판매처 연결", state: c.state, capabilities: [], credentialConfigured: c.credential_ref !== null,
       credentialExpiresAt: iso(c.expires_at), lastSuccessAt: iso(c.last_success_at), nextCollectionAt: iso(c.next_collect_at), loginState: "해당없음", disconnectPending: false, failureCode: null, helpUrl: null }));
@@ -36,7 +36,7 @@ export class DashboardReader {
       .where("state", "!=", "취소됨").where("scheduled_at", ">=", new Date(dayEnd - 86_400_000)).where("scheduled_at", "<", new Date(dayEnd)).execute() : [];
     const openIds = open.map(batch => batch.id);
     const members = await readBatchMembers(context, [...new Set([...openIds, ...today.map(batch => batch.id)])]);
-    return { connections, preparation: { activeProductCount: facts.products.length, readyProductCount: [...ready.values()].filter(Boolean).length, asOf: facts.asOf },
+    return { connections, preparation: { activeProductCount: [...onSale.values()].filter(Boolean).length, readyProductCount: [...ready.values()].filter(Boolean).length, asOf: facts.asOf },
       openBatches: await this.projectBatches(context, openIds, members),
       urgentItems: await this.exceptions(context, facts, urgent.slice(0, 100).map(e => e.id)), exceptionGroups: groups,
       claimInProgressCount: safeInteger(count.n), revenue, asOf: facts.asOf,

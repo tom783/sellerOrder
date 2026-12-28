@@ -243,6 +243,19 @@ describe("T277-224 발주 일정의 실제 HTTP·PG17 조회", () => {
     expect.soft(summary.automaticProductCount).toMatchObject({ state: "known", value: ready });
   });
 
+  it("대시보드의 준비된 상품 수와 전체 수는 판매 중인 상품만 센다", async () => {
+    const { who, supplier } = await seedCalendar({ name: "판매 중 상품과 미판매 상품", supplierSlots: [at("10:00")], ownSlots: null });
+    const { product: addProduct, put } = homeValues(pg, who);
+    await change(who, async () => {
+      // 판매 이력이 없는 활성 상품에도 공급처·발주 시각·구성 SKU를 갖춘다.
+      const { option } = await addProduct("미판매 상품", { default_supplier_id: supplier });
+      const sku = await put("skus", { code: "미판매", name: "미판매", supplier_id: supplier });
+      await pg.setup.query("INSERT INTO option_components(seller_id,sale_option_id,sku_id,units) VALUES($1,$2,$3,1)", [who.sellerId, option, sku]);
+    });
+    const { preparation } = await get<S["Dashboard"]>(http, "/dashboard", who);
+    expect(preparation).toMatchObject({ readyProductCount: 1, activeProductCount: 1 });
+  });
+
   it("판매 줄 없는 옵션의 공급처·일정 재정의까지 읽고 보관한 옵션은 건너뛴다", async () => {
     const { who, id } = await seedCalendar({ name: "합성 옵션 상속", supplierSlots: [at("14:00")], ownSlots: null });
     const { put, supplier: addSupplier } = homeValues(pg, who);
