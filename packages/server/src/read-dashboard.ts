@@ -1,7 +1,7 @@
 import { sql } from "kysely";
 import type { TenantContext } from "./transaction.ts";
 import { category, iso, isUrgent, ReadSourceRepository, type SourceFacts } from "./read-source.ts";
-import { HomeReadRepository, type HomeFacts } from "./read-home.ts";
+import { batchLine, readBatchMembers, readBatchMissingColumns, type BatchMembers } from "./read-batch-lines.ts";
 import { observed, safeInteger, type S } from "./read-model.ts";
 import { kstPeriod, type ReadQuery } from "./read-request.ts";
 import { ApiError } from "./problem.ts";
@@ -14,10 +14,9 @@ export function batchChannel(value: string | null): S["Batch"]["channel"] {
 /** The legacy dashboard keeps exception-ID counts, independently of HomeTask grouping. */
 export class DashboardReader {
   readonly source: ReadSourceRepository;
-  readonly home: HomeReadRepository;
-  constructor(source = new ReadSourceRepository(), home = new HomeReadRepository()) { this.source = source; this.home = home; }
+  constructor(source = new ReadSourceRepository()) { this.source = source; }
   async get(context: TenantContext, query: ReadQuery): Promise<S["Dashboard"]> {
-    const facts = await this.source.load(context), home = await this.home.load(context, facts, true);
+    const facts = await this.source.load(context);
     const period = { ...kstPeriod(facts.asOf), ...(query.from ? { from: query.from, to: query.to! } : {}) };
     const revenue = (await this.source.revenue(context, facts, period)).get("seller")!;
     const urgent = facts.exceptions.filter(isUrgent), other = facts.exceptions.filter(e => !isUrgent(e));
@@ -38,21 +37,27 @@ export class DashboardReader {
       name: facts.sources.find(s => s.id === c.sales_source_id)?.label ?? "판매처 연결", state: c.state, capabilities: [], credentialConfigured: c.credential_ref !== null,
       credentialExpiresAt: iso(c.expires_at), lastSuccessAt: iso(c.last_success_at), nextCollectionAt: iso(c.next_collect_at), loginState: "해당없음", disconnectPending: false, failureCode: null, helpUrl: null }));
     const open = await context.tx.selectFrom("purchase_orders").select("id").where("completed_at", "is", null).where("state", "!=", "취소됨").orderBy("scheduled_at").orderBy("id").limit(100).execute();
+    const dayEnd = Date.parse(kstPeriod(facts.asOf).to);
+    const today = facts.coverage.dispatches.state === "complete" ? await context.tx.selectFrom("purchase_orders").select(["id", "delivered_at"])
+      .where("state", "!=", "취소됨").where("scheduled_at", ">=", new Date(dayEnd - 86_400_000)).where("scheduled_at", "<", new Date(dayEnd)).execute() : [];
+    const openIds = open.map(batch => batch.id);
+    const members = await readBatchMembers(context, [...new Set([...openIds, ...today.map(batch => batch.id)])]);
     return { connections, preparation: { activeProductCount: facts.products.length, readyProductCount: safeInteger(ready), asOf: facts.asOf },
-      openBatches: await this.batches(context, open.map(b => b.id)),
+      openBatches: await this.projectBatches(context, openIds, members),
       urgentItems: await this.exceptions(context, facts, urgent.slice(0, 100).map(e => e.id)), exceptionGroups: groups,
       claimInProgressCount: safeInteger(count.n), revenue, asOf: facts.asOf,
-      counts: { urgent: observed(urgent.length, facts.coverage.tasks), otherTodos: observed(other.length, facts.coverage.tasks), todayDispatch: this.today(facts, home) } };
+      counts: { urgent: observed(urgent.length, facts.coverage.tasks), otherTodos: observed(other.length, facts.coverage.tasks), todayDispatch: this.today(facts, today, members) } };
   }
 
-  today(facts: SourceFacts, home: HomeFacts): S["TodayDispatchCounts"] {
+  private today(facts: SourceFacts, today: { id: string; delivered_at: Date | null }[], members: BatchMembers): S["TodayDispatchCounts"] {
     const date = new Date(Date.parse(facts.asOf) + 9 * 3_600_000).toISOString().slice(0, 10), coverage = facts.coverage.dispatches;
     if (coverage.state !== "complete") return { date, state: "uncollected", total: null, toSend: null, sent: null, asOf: null, stale: true };
-    const population = home.legacy ?? home;
-    const today = population.dispatches.filter(b => b.state !== "취소됨" && new Date(b.scheduled_at.getTime() + 9 * 3_600_000).toISOString().slice(0, 10) === date);
-    const ids = new Set(today.map(b => b.id)), sentIds = new Set(today.filter(b => b.delivered_at !== null).map(b => b.id));
-    const items = population.items.filter(item => ids.has(item.batch_id)), sent = items.filter(item => sentIds.has(item.batch_id)).length;
-    return { date, state: "known", total: items.length, toSend: items.length - sent, sent, asOf: coverage.asOf!, stale: coverage.stale };
+    let toSend = 0, sent = 0;
+    for (const batch of today) {
+      const included = members.get(batch.id)?.filter(line => line.included).length ?? 0;
+      if (batch.delivered_at === null) toSend += included; else sent += included;
+    }
+    return { date, state: "known", total: toSend + sent, toSend, sent, asOf: coverage.asOf!, stale: coverage.stale };
   }
 
   async exceptions(context: TenantContext, facts: SourceFacts, ids: string[]): Promise<S["Exception"][]> {
@@ -73,22 +78,23 @@ export class DashboardReader {
   }
 
   async batches(context: TenantContext, ids: string[]): Promise<S["Batch"][]> {
+    return this.projectBatches(context, ids, await readBatchMembers(context, ids));
+  }
+
+  private async projectBatches(context: TenantContext, ids: string[], members: BatchMembers): Promise<S["Batch"][]> {
     if (!ids.length) return [];
     const batches = await context.tx.selectFrom("purchase_orders as b").innerJoin("suppliers as s", "s.id", "b.supplier_id")
       .selectAll("b").select("s.name as supplier_name").where("b.id", "in", ids).orderBy("b.scheduled_at").orderBy("b.id").execute();
-    const lines = await context.tx.selectFrom("po_lines as l").innerJoin("order_items as i", "i.id", "l.order_item_id")
-      .leftJoin("sale_options as o", "o.id", "i.sale_option_id").select(["l.batch_id", "l.order_item_id", "l.product_snapshot", "l.option_snapshot", "l.quantity", "i.sale_option_id", "o.product_id"]).where("l.batch_id", "in", ids).execute();
-    // Count an exclusion only while it is on the order's latest line in the batch. A returned
-    // order has a new line; the same ordering fills po_exclusions.line_id (DB.md §16.2).
-    const exclusions = await context.tx.selectFrom("po_exclusions as e").select("e.batch_id").where("e.batch_id", "in", ids)
-      .where("e.line_id", "=", sql<string>`(select l.id from po_lines l where l.seller_id=e.seller_id and l.batch_id=e.batch_id and l.order_item_id=e.order_item_id
-        order by l.ended_at desc nulls first,l.created_at desc,l.id desc limit 1)`).execute();
+    const missing = await readBatchMissingColumns(context, batches.flatMap(batch => members.get(batch.id) ?? []));
     const evidence = await context.tx.selectFrom("delivery_attempts").select(["id", "confirmation_kind"]).where("batch_id", "in", ids).execute();
-    return batches.map(b => ({ id: b.id, revision: safeInteger(b.mutation_revision), supplierId: b.supplier_id, supplierName: b.supplier_name,
-      scheduledAt: b.scheduled_at.toISOString(), state: b.state, channel: batchChannel(b.channel_snapshot), includedCount: lines.filter(l => l.batch_id === b.id).length,
-      excludedCount: exclusions.filter(e => e.batch_id === b.id).length, lines: lines.filter(l => l.batch_id === b.id).map(l => ({ orderItemId: l.order_item_id, productId: l.product_id,
-        salesOptionId: l.sale_option_id, productName: l.product_snapshot, optionName: l.option_snapshot, quantity: l.quantity, included: true, exclusionReason: null, revision: safeInteger(b.mutation_revision) })),
-      confirmationDueAt: iso(b.confirmation_due_at), deliveredAt: iso(b.delivered_at), confirmedAt: iso(b.confirmed_at), lockedAt: iso(b.locked_at), expiresAt: iso(b.expires_at),
-      previewFileId: null, previewBatchRevision: null, deliveryEvidence: b.delivered_at ? (evidence.find(e => e.id === b.delivery_attempt_id)?.confirmation_kind as S["Batch"]["deliveryEvidence"] ?? null) : null }));
+    return batches.map(b => {
+      const revision = safeInteger(b.mutation_revision), lines = (members.get(b.id) ?? []).map(row => batchLine(row, revision, missing));
+      const includedCount = lines.filter(line => line.included).length;
+      return { id: b.id, revision, supplierId: b.supplier_id, supplierName: b.supplier_name,
+        scheduledAt: b.scheduled_at.toISOString(), state: b.state, channel: batchChannel(b.channel_snapshot),
+        includedCount, excludedCount: lines.length - includedCount, lines,
+        confirmationDueAt: iso(b.confirmation_due_at), deliveredAt: iso(b.delivered_at), confirmedAt: iso(b.confirmed_at), lockedAt: iso(b.locked_at), expiresAt: iso(b.expires_at),
+        previewFileId: null, previewBatchRevision: null, deliveryEvidence: b.delivered_at ? (evidence.find(e => e.id === b.delivery_attempt_id)?.confirmation_kind as S["Batch"]["deliveryEvidence"] ?? null) : null };
+    });
   }
 }
