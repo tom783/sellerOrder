@@ -13,6 +13,8 @@ export const isUrgent = (row: Row<"exceptions">): boolean => row.state === "긴�
 export interface SourceFacts {
   asOf: string; visibility: Buffer; products: ProductFact[]; archivedProducts?: ProductFact[];
   failedOrderCheckpointIds?: string[]; failedOrderSourceUnknown?: boolean;
+  /** 상품 목록의 마지막 읽기를 최근 값으로 볼 수 있는 판매처. */
+  listedNow: ReadonlySet<string>;
   options: Row<"sale_options">[]; listings: Row<"sales_listings">[]; sources: Row<"sales_sources">[];
   mappings: Row<"mapping_rules">[]; connections: Row<"channel_connections">[];
   exceptions: Row<"exceptions">[]; targets: Row<"exception_targets">[];
@@ -33,6 +35,17 @@ export function sellingSources(sourceIds: Iterable<string>, sources: readonly Pi
   // 계약이 담지 못하는 이름이나 수면 일부만 주지 않고 모름으로 둔다.
   return selling.length <= 100 && selling.every(source => source.name.length >= 1 && source.name.length <= 80) ? selling : null;
 }
+
+type ReadConnection = Pick<Row<"channel_connections">, "state" | "revoked_at">;
+type ReadCheckpoint = Pick<Row<"collection_checkpoints">, "last_complete_until" | "window_to" | "last_success_at" | "last_observed_at">;
+/** 끝까지 읽은 적이 있는지. A completed historical window stays known/stale. A partial window is not confirmed zero. */
+const completeRead = (checkpoint: ReadCheckpoint | undefined) => checkpoint?.last_complete_until !== null && checkpoint?.last_complete_until !== undefined &&
+  checkpoint.last_success_at !== null && (checkpoint.window_to === null || checkpoint.last_complete_until >= checkpoint.window_to);
+/** 마지막으로 읽은 값이 지금 값이라고 말할 수 없는지. 시간의 기준은 두지 않는다(API.md §21). */
+const staleRead = (connection: ReadConnection | undefined, checkpoint: ReadCheckpoint | undefined) => !connection || !["연결됨", "만료임박"].includes(connection.state) || connection.revoked_at !== null ||
+  !checkpoint?.last_success_at || (checkpoint.last_observed_at !== null && checkpoint.last_observed_at > checkpoint.last_success_at);
+/** 홈이 최근 값으로 보는 읽기. 홈의 확인 범위와 연결 확인의 지금 이름이 같은 판정을 쓴다(R471). */
+export const currentRead = (connection: ReadConnection | undefined, checkpoint: ReadCheckpoint | undefined) => completeRead(checkpoint) && !staleRead(connection, checkpoint);
 
 /** Stateless repository shared by the product, dashboard and subsequent home readers. */
 export class ReadSourceRepository {
@@ -75,14 +88,14 @@ export class ReadSourceRepository {
         return operations.map(operation => ({ connection, checkpoint: checkpoints.find(c => c.connection_id === connection?.id && c.operation_kind === operation) }));
       });
       const observed = required.flatMap(r => r.checkpoint?.last_success_at ? [r.checkpoint.last_success_at] : []);
-      // A completed historical window stays known/stale. A partial window is not confirmed zero.
-      const complete = required.every(r => r.checkpoint?.last_complete_until !== null && r.checkpoint?.last_complete_until !== undefined &&
-        r.checkpoint.last_success_at !== null && (r.checkpoint.window_to === null || r.checkpoint.last_complete_until >= r.checkpoint.window_to));
-      const stale = required.some(r => !r.connection || !["연결됨", "만료임박"].includes(r.connection.state) || r.connection.revoked_at !== null ||
-        !r.checkpoint?.last_success_at || (r.checkpoint.last_observed_at !== null && r.checkpoint.last_observed_at > r.checkpoint.last_success_at));
+      const complete = required.every(r => completeRead(r.checkpoint)), stale = required.some(r => staleRead(r.connection, r.checkpoint));
       return { state: complete ? "complete" : observed.length ? "partial" : "uncollected",
         asOf: observed.length ? new Date(Math.min(...observed.map(d => d.getTime()))).toISOString() : null, stale: !complete || stale };
     };
+    const listedNow = new Set(activeSources.filter(s => s.kind === "toss").flatMap(s => {
+      const connection = connections.find(c => c.sales_source_id === s.id);
+      return currentRead(connection, checkpoints.find(c => c.connection_id === connection?.id && c.operation_kind === "product.list")) ? [s.id] : [];
+    }));
     const failedOrderCheckpointIds: string[] = [];
     let failedOrderSourceUnknown = false;
     for (const source of activeSources.filter(value => value.kind === "toss")) {
@@ -147,7 +160,7 @@ export class ReadSourceRepository {
         supplierId: p.default_supplier_id, scheduleTimes: definition?.enabled ? [...slotsBySchedule.get(definition.id) ?? []].sort() : [],
         todoCount: ownExceptions.length, urgentCount: ownExceptions.filter(isUrgent).length };
     });
-    return { asOf, visibility, failedOrderCheckpointIds, failedOrderSourceUnknown, products: catalog.filter(p => productIds.has(p.id)), archivedProducts: catalog.filter(p => !productIds.has(p.id)), options, listings: activeListings, sources: activeSources,
+    return { asOf, visibility, listedNow, failedOrderCheckpointIds, failedOrderSourceUnknown, products: catalog.filter(p => productIds.has(p.id)), archivedProducts: catalog.filter(p => !productIds.has(p.id)), options, listings: activeListings, sources: activeSources,
       mappings: activeMappings, connections, exceptions, targets, coverage };
   }
 

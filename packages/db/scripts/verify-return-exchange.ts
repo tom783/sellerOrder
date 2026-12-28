@@ -32,8 +32,8 @@ try {
   // RX01: 이번에 더한 전이. 표를 읽어 만들지 않고 직접 적는다.
   const planned: [string, string, string][] = [["TRN-RET-21", "판매처처리대기", "재발송대기"], ["TRN-RET-23", "판매자회수안내대기", "고객철회됨"], ["TRN-RET-24", "검수대기", "고객철회됨"], ["TRN-RET-25", "판매처처리대기", "고객철회됨"], ["TRN-ORD-42", "공급사불가", "이행중단"], ["TRN-ORD-45", "송장수령", "발송처리완료"]];
   for (const [t, from, to] of planned) { const r = b.rules.get(t)!; assert.deepEqual([r?.from_state, r?.to_state, r?.domain], [from, to, t.startsWith("TRN-RET") ? "return" : "fulfillment"], t); }
-  for (const t of ["TRN-RET-20", "TRN-RET-22", "TRN-RET-26", "TRN-RET-27", "TRN-RET-28", "TRN-ORD-40"]) assert.equal(b.rules.get(t), undefined, `${t}: 다른 작업의 전이`);
-  process.stdout.write(`통과 RX01 새 회수·교환 전이 4개와 재발송 이행 전이 2개, 범위 밖 전이 6개는 아직 없음\n`);
+  for (const t of ["TRN-RET-20", "TRN-RET-22", "TRN-RET-26", "TRN-RET-27", "TRN-ORD-40"]) assert.equal(b.rules.get(t), undefined, `${t}: 다른 작업의 전이`);
+  process.stdout.write(`통과 RX01 새 회수·교환 전이 4개와 재발송 이행 전이 2개, 별도 카드의 전이 5개 조회\n`);
 
   // RX02: 회수가 끝나는 길. 종류 × 앞 상태 × 공급처. 재발송 건이 없는 교환도 같다.
   const paths: Record<string, string[]> = { 접수감지: [], 판매자회수안내대기: ["RET-17"], 회수진행: ["RET-01"], 검수대기: ["RET-01", "RET-02"], 판매처처리대기: ["RET-01", "RET-02", "RET-03"] };
@@ -59,7 +59,7 @@ try {
 
   // RX03: 교환과 재발송의 짝. 한쪽만, 시각이 다른 것, 먼저 당긴 것, 끝까지 옮긴 묶음을 공급처 3종에서 본다.
   const msg = { r07: "교환의 정상 종료는 같은 시각의 TRN-ORD-45와 함께 저장", o45: "재발송 건의 정상 종료는 같은 시각의 TRN-RET-07과 함께 저장", o42: "재발송하지 않는 이행중단은 같은 시각에 끝난 교환과 함께 저장", r08: "교환 불가는 재발송 건의 품절과 함께 저장", o16: "재발송 건의 품절은 TRN-RET-08과 함께 저장", r21: "다시 재발송을 기다리는 교환은 TRN-ORD-18과 함께 저장", o18: "재발송 건의 대체 공급처는 TRN-RET-21과 함께 저장", open: "끝나지 않은 재발송 건이 있는 교환은 끝낼 수 없음", sold: "품절인 재발송 건의 교환은 대체 공급처를 정해야 재발송을 기다림", ship: "재발송 건의 정상 종료에는 지금 송장이 필요", push: "교환 재발송 건의 송장은 판매처에 반영하지 않음", way: "교환 재발송 건은 교환과 함께 TRN-ORD-45로만 끝남", ours: "우리가 만든 교환 재발송 건만 가능한 전이" };
-  const claimOnly = drop("IF p.claim_only IS NOT NULL AND NOT", "IF false AND NOT"), runOnly = drop("ELSIF NOT public.so_event_beside(s,c.id,NULL,p.claim_transitions,CASE WHEN p.same_time THEN at END) THEN", "ELSIF false THEN");
+  const claimOnly = drop("IF p.claim_only IS NOT NULL AND NOT", "IF false AND NOT"), runOnly = drop("ELSIF p.run_only IS NOT NULL AND NOT public.so_event_beside(s,c.id,NULL,p.claim_transitions,CASE WHEN p.same_time THEN at END) THEN", "ELSIF false THEN");
   const left = drop("IF c.return_state=ANY(public.so_claim_terminal_states()) AND EXISTS", "IF false AND EXISTS"), sameTime = (n: string): Change => ["so_exchange_run_pairs", `ARRAY['${n}'],true`, `ARRAY['${n}'],false`];
   let pairs = 0;
   for (const k of kinds) {
@@ -133,7 +133,7 @@ try {
   { const o = await reship("manual"), revision = async (c: C) => (await c.query("SELECT mutation_revision r FROM order_items WHERE id=$1", [o.item])).rows[0].r as string, write = (v: string | null, when: Date | null) => (c: C) => c.query("UPDATE claims SET exchange_outcome=$2,exchange_outcome_at=$3 WHERE id=$1", [o.swap, v, when]);
     const raised = (w: (c: C) => Promise<unknown>, first?: (c: C) => Promise<unknown>): Run => async c => { if (first) await first(c); const was = await revision(c); await w(c); if (await revision(c) === was) throw Object.assign(new Error("판이 오르지 않음"), { code: "판" }); };
     const columns = (from: string, to: string) => async () => { const d = (await db.query("SELECT pg_get_triggerdef(oid) d FROM pg_trigger WHERE tgrelid='claims'::regclass AND tgname='z_mutation_propagate'")).rows[0].d as string; assert.equal(d.split(from).length, 2, from); await db.query("DROP TRIGGER z_mutation_propagate ON claims"); await db.query(d.replace(from, to)); };
-    const both = columns(",exchange_outcome,exchange_outcome_at'", "'"), value = columns(",exchange_outcome,exchange_outcome_at'", ",exchange_outcome_at'");
+    const both = columns(",exchange_outcome,exchange_outcome_at", ""), value = columns(",exchange_outcome,exchange_outcome_at", ",exchange_outcome_at");
     for (const [label, run, without] of [["처음 적음", raised(write("rejected", at)), both], ["비움", raised(write(null, null), write("rejected", at)), both], ["같은 시각의 다른 값", raised(write("done", at), write("rejected", at)), value]] as const) { await yes(`판: ${label}`, run); assert.equal(said(await b.attempt(a, run, without)), "판 판이 오르지 않음", label); killed(1); }
     const old = await b.save(a, async c => { const p = await b.make2(c, a, "manual", false), swap = await insert(c, "claims", { seller_id: a.seller, order_item_id: p.item, sales_source_id: a.source, external_claim_key: id(), origin: "channel", kind: "exchange", external_status_raw: "합성", observed_at: at, return_state: "접수감지" }); for (const n of [...paths.판매처처리대기!, "RET-06"]) await b.move(c, a, swap, n, new Date(base - 120 * hour)); return swap; }) as string, set = (when: Date): Run => c => c.query("UPDATE claims SET exchange_outcome='rejected',exchange_outcome_at=$2 WHERE id=$1", [old, when]);
     await yes("승인이 주문보다 이른 교환: 주문보다 24시간 이른 결과", set(new Date(base - 24 * hour))); await no("승인이 주문보다 이른 교환: 주문보다 24시간 1초 이른 결과", set(new Date(base - 24 * hour - 1000)), "교환 결과의 시각은 교환 승인보다 하루 넘게 이를 수 없음", [["so_exchange_outcome_guard", "SELECT greatest(max(e.occurred_at),(SELECT o.ordered_at", "SELECT least(max(e.occurred_at),(SELECT o.ordered_at"]]); }

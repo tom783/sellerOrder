@@ -1594,7 +1594,7 @@ export interface components {
             /** @description 이미 출고됨에서 판매처가 이미 발송 처리했는지. true면 발송 기한을 기한으로 쓰지 않고, 화면은 거부가 확인되면 송장을 이어서 올린다는 말을 뺀다. null은 모르는 것이고 화면은 그 말을 하지 않는다. */
             marketplaceDispatched?: boolean | null;
             /**
-             * @description 교환의 클레임 확인 필요에서 재발송이 어떻게 됐는지. none은 재발송이 없거나 멈추지도 보내지도 않음, stopped는 재발송을 멈춤, shipped는 이미 보냄. shipped일 때만 supplier를 함께 준다. null은 모르는 것이다.
+             * @description 교환의 클레임 확인 필요에서 재발송이 어떻게 됐는지. none은 재발송이 없거나 멈추지도 보내지도 않음, stopped는 재발송을 멈춤, shipped는 이미 보냄. shipped일 때만 supplier를 함께 준다. 다만 상품과 연결되지 않은 주문(relation=unlinked_claim)이면 shipped여도 supplier 필드를 주지 않는다(T277-334). null은 모르는 것이다. 직접 출고로 재발송한 것도 보냈는지 가르는 값이 생기기 전까지 null이다(R484).
              * @enum {string|null}
              */
             replacement?: "none" | "stopped" | "shipped" | null;
