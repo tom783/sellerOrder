@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { fixture } from "./pg-fixture.ts";
+import { businessDay } from "./fixtures/business-day.ts";
 import { reschedule, seedReadProvider, seedTodayDispatch } from "./fixtures/read-provider.ts";
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
 import { homeSummarySchema, homeTaskPageSchema, homeTaskRowPageSchema } from "../../../apps/web/app/_shell/home-api.ts";
@@ -10,7 +11,9 @@ import { columns, publish } from "../../db/scripts/supplier-template-test.ts";
 type Owner = Awaited<ReturnType<Awaited<ReturnType<typeof fixture>>["owner"]>>;
 type Line = { id: string; order_item_id: string; fulfillment_id: string; sale_option_id: string };
 let pg: Awaited<ReturnType<typeof fixture>>, http: Awaited<ReturnType<typeof readProviderHttp>>;
-beforeAll(async () => { pg = await fixture(); http = await readProviderHttp(pg); });
+let startDay: Awaited<ReturnType<typeof businessDay>>;
+beforeAll(async () => { pg = await fixture(); startDay = await businessDay(pg); http = await readProviderHttp(pg); });
+beforeEach(() => startDay());
 afterAll(async () => { await http?.close(); await pg?.close(); });
 
 async function write<T>(owner: Owner, run: () => Promise<T>) {

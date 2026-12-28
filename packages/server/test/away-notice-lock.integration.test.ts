@@ -4,7 +4,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import pgDriver from "pg";
 import { sql } from "kysely";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { OwnerApi } from "../src/owner-api.ts";
 import { OwnerSessions } from "../src/auth.ts";
 import { tokenHash } from "../src/auth.ts";
@@ -13,6 +13,7 @@ import { ReadProvider } from "../src/read-provider.ts";
 import type { TenantContext } from "../src/transaction.ts";
 import type { ReadQuery } from "../src/read-request.ts";
 import { fixture } from "./pg-fixture.ts";
+import { businessDay } from "./fixtures/business-day.ts";
 import { seedReadProvider, seedTodayDispatch } from "./fixtures/read-provider.ts";
 import { awayBench, committed, testClock, type Seller } from "../../db/scripts/home-visit-fixture.ts";
 
@@ -20,6 +21,7 @@ let pg: Awaited<ReturnType<typeof fixture>>;
 let owner: Awaited<ReturnType<typeof pg.owner>>;
 let base: string;
 let close: () => Promise<void>;
+let startDay: Awaited<ReturnType<typeof businessDay>>;
 const slowSellers = new Set<string>();
 class SlowReads extends ReadProvider {
   override async getHomeSummary(context: TenantContext, query: ReadQuery) {
@@ -29,7 +31,7 @@ class SlowReads extends ReadProvider {
 }
 
 beforeAll(async () => {
-  pg = await fixture(); owner = await pg.owner("자리 비움 잠금 시험");
+  pg = await fixture(); startDay = await businessDay(pg); owner = await pg.owner("자리 비움 잠금 시험");
   pg.pool.options.max = 10;
   await pg.setup.query(testClock);
   const api = new OwnerApi(pg.db, new OwnerSessions(pg.manifestDigest, "http://seller.invalid"), undefined, new SlowReads());
@@ -46,6 +48,7 @@ beforeAll(async () => {
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   close = async () => { await new Promise<void>(resolve => server.close(() => resolve())); };
 });
+beforeEach(() => startDay());
 afterAll(async () => { await close?.(); await pg?.close(); });
 
 function headers(who = owner) { return { cookie: `so_session=${who.token}`, origin: "http://seller.invalid", "x-csrf-token": who.csrf }; }

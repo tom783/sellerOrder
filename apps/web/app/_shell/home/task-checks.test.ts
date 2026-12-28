@@ -106,6 +106,17 @@ describe("확인할 일의 상세(T277-257)", () => {
     expect(exchange.reason).not.toContain("재발송");
     expect(Object.keys(exchange.rows)).not.toContain("공급처");
   });
+  const { supplier, ...exchangeDetail } = checks.claimCheckExchange.detail!;
+  it.each([
+    ["필드 없음", exchangeDetail, "재발송을 이미 보냈어요", []],
+    ["null", { ...exchangeDetail, supplier: null }, "재발송을 이미 보냈어요. 공급처에 직접 확인해 주세요", [["공급처", unknown]]],
+    ["값 있음", { ...exchangeDetail, supplier }, "재발송을 이미 보냈어요. 공급처에 직접 확인해 주세요", [["공급처", "통영예시수산"], ["연락처", unknown]]],
+  ] as const)("이미 보낸 교환 재발송의 공급처가 %s일 때의 글과 줄(R484)", (_state, detail, text, supplierRows) => {
+    const result = shown(read({ ...checks.claimCheckExchange, detail }));
+    const secondLine = /class="task-value-line"[^>]*>(.*?)<\/p>/.exec(result.html)?.[1] ?? "";
+    expect({ text: plain(secondLine), rows: Object.entries(result.rows).filter(([label]) => label === "공급처" || label === "연락처") })
+      .toEqual({ text, rows: supplierRows });
+  });
   it("송장 확인은 앱이 요청한 발주에만 요청했다고 말한다 (T277-289)", () => {
     // 서버가 새 뜻의 값을 먼저 내도 지금 웹이 할 일을 그대로 읽고 맞는 글을 고른다.
     const after = (sentBy: string | null, sentOutsideConnection?: boolean | null) => shown(read({ ...checks.trackingFormat, detail: { ...checks.trackingFormat.detail, trackingIssue: { reason: "format", sentBy, duplicates: [] }, ...(sentOutsideConnection === undefined ? {} : { sentOutsideConnection }) } })).reason;
