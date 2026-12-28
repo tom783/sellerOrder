@@ -1,9 +1,12 @@
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { fixture } from "./pg-fixture.ts";
+import { businessDay } from "./fixtures/business-day.ts";
 import { reschedule, seedReadProvider, seedTodayDispatch } from "./fixtures/read-provider.ts";
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
 let pg: Awaited<ReturnType<typeof fixture>>, http: Awaited<ReturnType<typeof readProviderHttp>>;
-beforeAll(async () => { pg = await fixture(); http = await readProviderHttp(pg); });
+let startDay: Awaited<ReturnType<typeof businessDay>>;
+beforeAll(async () => { pg = await fixture(); startDay = await businessDay(pg); http = await readProviderHttp(pg); });
+beforeEach(() => startDay());
 afterAll(async () => { await http?.close(); await pg?.close(); });
 const kst = (d: string) => `(date_trunc('day',clock_timestamp() AT TIME ZONE 'Asia/Seoul')+interval '${d}') AT TIME ZONE 'Asia/Seoul'`;
 async function time(batch: string, scheduled: string, due: string) {

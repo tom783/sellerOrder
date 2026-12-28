@@ -109,14 +109,8 @@ export function earliestOf(calendars: Iterable<Calendar>, asOf: Date): NextDispa
   return best;
 }
 
-/**
- * 공급처 전체에서 가장 이른 다음 발주(API.md §21, DB.md §30.7). 주문이 있는지는 보지 않는다(BR-025).
- * asOf는 스냅샷의 시각이라 쪽마다 같다. 한 공급처라도 일정을 모르면 아는 시각만으로 답하지 않는다.
- */
-export async function earliestNextDispatch(context: TenantContext, asOf: Date): Promise<Value> {
-  const wanted = (await sql<Wanted>`select distinct coalesce(o.supplier_override_id,p.default_supplier_id) as supplier,coalesce(o.schedule_override_id,p.default_schedule_id) as own
-    from sale_options o join products p on p.seller_id=o.seller_id and p.id=o.product_id
-    where o.seller_id=${context.sellerId}::uuid and o.retired_at is null and p.retired_at is null and coalesce(o.supplier_override_id,p.default_supplier_id) is not null`.execute(context.tx)).rows;
+/** 한 짝이라도 읽을 수 없으면 일부 일정의 시각으로 전체 답을 만들지 않는다. */
+async function nextAcrossCalendars(context: TenantContext, wanted: readonly Wanted[], asOf: Date): Promise<Value> {
   const calendarOf = await calendars(context, wanted, asOf), distinct = new Map<string, Calendar>();
   for (const pair of wanted) {
     const calendar = calendarOf(pair);
@@ -125,6 +119,41 @@ export async function earliestNextDispatch(context: TenantContext, asOf: Date): 
   }
   const found = earliestOf(distinct.values(), asOf);
   return found ? value(found, asOf) : unknown(asOf);
+}
+
+/**
+ * 공급처 전체에서 가장 이른 다음 발주(API.md §21, DB.md §30.7). 주문이 있는지는 보지 않는다(BR-025).
+ * asOf는 스냅샷의 시각이라 쪽마다 같다.
+ */
+export async function earliestNextDispatch(context: TenantContext, asOf: Date): Promise<Value> {
+  const wanted = (await sql<Wanted>`select distinct coalesce(o.supplier_override_id,p.default_supplier_id) as supplier,coalesce(o.schedule_override_id,p.default_schedule_id) as own
+    from sale_options o join products p on p.seller_id=o.seller_id and p.id=o.product_id
+    where o.seller_id=${context.sellerId}::uuid and o.retired_at is null and p.retired_at is null and coalesce(o.supplier_override_id,p.default_supplier_id) is not null`.execute(context.tx)).rows;
+  return nextAcrossCalendars(context, wanted, asOf);
+}
+
+/** 상품의 보관되지 않은 옵션 전체에서 가장 이른 다음 발주(API.md §16). */
+export async function productNextDispatch(context: TenantContext, productId: string, asOf: Date): Promise<Value> {
+  const { tx, sellerId } = context;
+  const { rows } = await sql<{ supplier: string | null; own: string | null }>`select distinct
+      coalesce(o.supplier_override_id,p.default_supplier_id) as supplier,coalesce(o.schedule_override_id,p.default_schedule_id) as own
+    from sale_options o join products p on p.seller_id=o.seller_id and p.id=o.product_id
+    where o.seller_id=${sellerId}::uuid and o.product_id=${productId}::uuid and o.retired_at is null`.execute(tx);
+  if (!rows.length || !rows.every((pair): pair is Wanted => pair.supplier !== null)) return unknown(asOf);
+
+  // 선택 정보인 달력 조회가 거부되거나 그 저장 구조를 읽을 수 없어도 상품의 나머지 정보는 준다.
+  await sql`savepoint product_next_dispatch`.execute(tx);
+  let result: Value;
+  try {
+    result = await nextAcrossCalendars(context, rows, asOf);
+  } catch (error) {
+    const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
+    if (code !== "42501" && code !== "42P01") throw error;
+    await sql`rollback to savepoint product_next_dispatch`.execute(tx);
+    result = unknown(asOf);
+  }
+  await sql`release savepoint product_next_dispatch`.execute(tx);
+  return result;
 }
 
 /** 발주서 빈칸 할 일의 주문과 그 양식의 공급처. */

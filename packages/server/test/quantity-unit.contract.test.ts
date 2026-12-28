@@ -6,7 +6,7 @@ import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
 import { operations, quantityFields, reachedSchemas, reaches } from "./fixtures/quantity-fields.ts";
 
-// T277-322 수량의 단위. 명세 구조만 본다. 서버·DB·화면을 실행하지 않는다.
+// T277-322·346 수량의 단위. 명세 구조만 본다. 서버·DB·화면을 실행하지 않는다.
 // 읽는 차례와 화면의 글은 등록부를 읽어 푸는 참조 함수로 본다. 기대값은 기획의 답(R466·R468·R475·R478)에서 옮겨 여기에 따로 적었다.
 type Row = Record<string, unknown>;
 interface Field { at: string[]; unit: string; multiplier: string; operations: string[]; shown: string }
@@ -169,59 +169,171 @@ describe("들어온 길과 읽는 차례", () => {
 });
 
 describe("어느 줄의 배수를 읽나", () => {
-  interface Line { open?: boolean; frozen?: boolean; excluded?: boolean; endedBeforeFreeze?: boolean; sent?: boolean; otherRun?: boolean; read?: boolean }
-  interface Situation { name: string; reader: "order" | "batch" | "notice"; state?: string; lines: Line[]; from: "order" | "line" }
-  interface Rule { when: Row; pick: string; from: string }
-  const { whichLine, lineCases, situations } = contract.reading as { whichLine: Record<"order" | "notice", Rule[]>; lineCases: Rule[]; situations: Situation[] };
-  const first = (rules: Rule[], facts: Row) => rules.find(rule => Object.entries(rule.when).every(([key, value]) => facts[key] === value))!;
-  const last = <T,>(list: T[]): T | undefined => list.at(-1);
-  /** 등록부의 표 1. 줄은 만든 차례로 적는다. */
-  function chosen({ reader, state, lines }: Situation): Line | undefined {
-    if (reader === "batch") return lines.find(line => line.read);
-    const mine = lines.filter(line => !line.otherRun), open = mine.find(line => line.open), sent = last(mine.filter(line => line.sent)), anySent = last(lines.filter(line => line.sent));
-    const facts = { openLine: !!open, beforeDispatch: ["신규", "매칭필요", "발주대기", "발주보류"].includes(state!), sentLine: !!sent, sentLineOfAnyRun: !!anySent };
+  interface Line {
+    open?: boolean; frozen?: boolean; saved?: number; template?: "included" | "omitted";
+    exclusion?: "at_freeze" | "before_first_send" | "after_first_send";
+    endedBeforeFreeze?: boolean; endedBeforeDelivery?: boolean; sent?: boolean; deliveredAt?: number;
+    otherRun?: boolean; read?: boolean; item?: string; snapshotQuantity?: number;
+  }
+  type Source = "order" | "line" | "unknown";
+  interface Situation { name: string; reader: "order" | "batch" | "notice"; state?: string; lines: Line[]; from: Source }
+  interface Rule { when: Row; pick: string; from: Source; name: string }
+  const { whichLine, lineCases, situations, history, noticeActualQuantity, noticeWithoutDelivery } = contract.reading as {
+    whichLine: Record<"order" | "notice", Rule[]> & { columns: { skipOpenLineWhen: string } };
+    lineCases: Rule[];
+    situations: Situation[];
+    history: { when: Row; known: string; unknown: string; countedIn: string[]; visibility: string; field: string; quantityField: string };
+    noticeActualQuantity: { source: string; legacySnapshot: string };
+    noticeWithoutDelivery: { pick: string; optionQuantity: null; createTask: boolean; existingMessageOnly: boolean; listingQuantity: string };
+  };
+  const matches = (when: Row, facts: Row) => Object.entries(when).every(([key, value]) => facts[key] === value);
+  const first = (rules: Rule[], facts: Row) => rules.find(rule => matches(rule.when, facts))!;
+
+  function lineFacts(line: Line) {
+    const hasTemplate = line.template !== undefined;
+    const excludedAtFreeze = hasTemplate ? line.template === "omitted" : line.exclusion === "at_freeze";
+    const excludedBetweenFreezeAndFirstSend = line.exclusion === "before_first_send";
+    const endedBeforeFreeze = line.endedBeforeFreeze ?? false;
+    const sent = !!line.sent && !excludedAtFreeze && (hasTemplate || !excludedBetweenFreezeAndFirstSend)
+      && !endedBeforeFreeze && !line.endedBeforeDelivery;
+    return { line: "some", frozen: line.frozen ?? false, hasTemplate, excludedAtFreeze, excludedBetweenFreezeAndFirstSend, endedBeforeFreeze, sent };
+  }
+  const plannedOnly = (line: Line) => matches(history.when, lineFacts(line));
+
+  /** 실제 전달 사건이 있는 줄만 고른다. fixture의 줄은 생성 순서다. */
+  function chosen({ reader, state, lines }: Situation): { line?: Line; pick: string } {
+    if (reader === "batch") return { pick: "batch", line: lines.find(line => line.read) };
+    const mine = lines.filter(line => !line.otherRun);
+    const open = mine.find(line => line.open && (whichLine.columns.skipOpenLineWhen !== "history.when" || !plannedOnly(line)));
+    const sent = mine.filter(line => lineFacts(line).sent).at(-1);
+    const anySent = lines.filter(line => lineFacts(line).sent).toSorted((a, b) => (a.deliveredAt ?? 0) - (b.deliveredAt ?? 0)).at(-1);
+    const facts = {
+      openLine: !!open, beforeDispatch: ["신규", "매칭필요", "발주대기", "발주보류"].includes(state!),
+      sentLine: !!sent, sentLineOfAnyRun: !!anySent,
+      onlyExcludedBeforeFirstSend: lines.some(plannedOnly) && !open,
+    };
     let { pick } = first(whichLine[reader], facts);
     if (pick === "same_as_order") ({ pick } = first(whichLine.order, facts));
-    return ({ open, last_sent: sent, last_sent_of_any_run: anySent, none: undefined } as Record<string, Line | undefined>)[pick];
+    return { pick, line: ({ open, last_sent: sent, last_sent_of_any_run: anySent } as Record<string, Line | undefined>)[pick] };
   }
-  /** 읽어야 할 줄에는 2를, 읽으면 안 되는 줄에는 9를 남긴다. 확정할 때 보낼 줄에만 적으므로 나머지는 비어 있다. */
-  function read(situation: Situation, order: number | "unread", missing = false, unit: Input["unit"] = "listing"): Result {
-    const line = chosen(situation), written = line?.frozen && !line.excluded && !line.endedBeforeFreeze && !missing;
-    const { from } = first(lineCases, line ? { line: "some", saved: !!written, frozen: !!line.frozen, excluded: !!line.excluded, endedBeforeFreeze: !!line.endedBeforeFreeze } : { line: "none" });
-    return resolve({ unit, quantity: 1, linked: true, order, line: from === "order" ? "none" : from === "unknown" ? "unread" : line!.read ? 2 : 9 });
+
+  function read(situation: Situation, order: number | "unread", missing = false, unit: Input["unit"] = "listing") {
+    const { line, pick } = chosen(situation);
+    if (pick === noticeWithoutDelivery.pick) return {
+      from: "unknown", result: { optionQuantity: noticeWithoutDelivery.optionQuantity, listingQuantity: unit === "listing" ? 1 : null },
+      item: null, planned: false,
+    };
+    const multiplier = missing ? undefined : line?.saved;
+    const { from } = first(lineCases, line ? { ...lineFacts(line), saved: multiplier !== undefined } : { line: "none" });
+    const result = resolve({ unit, quantity: 1, linked: true, order, line: from === "order" ? "none" : from === "unknown" ? "unread" : multiplier! });
+    if (pick === "last_sent_of_any_run" && result.optionQuantity === null && line?.template === "included"
+      && noticeActualQuantity.legacySnapshot === "batch_template_line_snapshots.order_quantity_text") result.optionQuantity = line.snapshotQuantity ?? null;
+    return { from, result, item: pick === "last_sent_of_any_run" ? line?.item ?? null : null, planned: situation.reader === "batch" && !!line && plannedOnly(line) };
   }
-  // 기획의 답과 PR #358의 DB.md §16.5에서 옮겼다. 주문의 연결이면 배수 3, 줄에 남긴 배수면 2가 나와야 한다.
-  const expected: Record<string, "order" | "line"> = {
+
+  // 기대값은 DB §16.5와 R492에서 옮겼다. 등록부의 조건을 읽어 계산한 결과와 따로 대조한다.
+  const expected: Record<string, Source> = {
     "발주 줄이 없음": "order", "확정 전 발주서에 든 줄": "order", "확정할 때 제외된 줄": "order", "확정한 줄(보내는 중, 전달 실패, 보냄)": "line",
     "끝난 줄과 확정 전의 열린 줄이 함께 있음": "order", "끝난 줄과 확정한 열린 줄이 함께 있음": "line", "끝난 줄만 있고 아직 보낼 주문(전달 실패 뒤 연결을 바꿈, 품절 뒤 대체 공급처)": "order",
     "끝난 줄만 있고 이미 보낸 주문(보낸 뒤 취소)": "line", "보내지 않고 끝난 주문": "order", "교환 재발송을 아직 확정하지 않음": "order", "교환 재발송을 확정함": "line",
-    "발주 내역에서 확정 전 발주서의 줄": "order", "발주 내역에서 제외된 줄": "order", "발주 내역에서 확정하기 전에 끝난 줄": "order", "발주 내역에서 확정한 줄. 끝났어도 같음": "line",
-    "전할 문구에서 공급처가 받은 줄. 그 뒤 새 줄이 생겼어도 같음": "line", "전할 문구인데 받은 줄이 없고 확정한 줄이 열려 있음(전달 실패)": "line",
+    "발주 내역에서 확정 전 발주서의 줄": "order", "발주 내역에서 확정할 때 제외된 줄": "order", "발주 내역에서 양식 고정본 없이 확정한 뒤 첫 전송 전에 제외된 줄": "line",
+    "발주 내역에서 양식 고정본에 빠진 줄": "order", "발주 내역에서 양식 고정본에 포함됐고 확정 뒤 끝난 줄": "line",
+    "발주 내역에서 확정하기 전에 끝난 줄": "order", "발주 내역에서 확정한 줄. 끝났어도 같음": "line", "주문에서 확정 뒤 첫 전송 전에 제외된 줄만 열려 있음": "order",
+    "전할 문구에서 공급처가 받은 줄. 그 뒤 새 줄이 생겼어도 같음": "line", "전할 문구에서 받은 줄이 없고 확정 뒤 첫 전송 전에 제외된 줄만 남음": "unknown",
+    "전할 문구인데 받은 줄이 없고 확정한 줄이 열려 있음(전달 실패)": "line",
   };
   it("경우마다 읽는 곳이 하나이고, 그곳에서 읽지 못할 때만 모름이다", () => {
     expect(situations.map(row => [row.name, row.from])).toEqual(Object.entries(expected));
     for (const row of situations) {
       const from = expected[row.name];
-      expect(read(row, 3).optionQuantity, row.name).toBe(from === "order" ? 3 : 2);
-      expect(from === "order" ? read(row, "unread") : read(row, 3, true), `${row.name}: 배수가 없음`).toEqual({ optionQuantity: null, listingQuantity: 1 });
-      if (from === "line") expect(read(row, "unread").optionQuantity, `${row.name}: 주문의 연결은 보지 않는다`).toBe(2);
-      expect(read(row, "unread", true, "sale_option"), `${row.name}: 직접 고른 주문`).toEqual({ optionQuantity: 1, listingQuantity: null });
+      expect(read(row, 3), row.name).toMatchObject({ from, result: { optionQuantity: from === "order" ? 3 : from === "line" ? 2 : null } });
+      expect((from === "order" ? read(row, "unread") : read(row, 3, true)).result, `${row.name}: 배수가 없음`).toEqual({ optionQuantity: null, listingQuantity: 1 });
+      if (from === "line") expect(read(row, "unread").result.optionQuantity, `${row.name}: 주문의 연결은 보지 않는다`).toBe(2);
+      expect(read(row, "unread", true, "sale_option").result, `${row.name}: 직접 고른 주문`).toEqual({ optionQuantity: from === "unknown" ? null : 1, listingQuantity: null });
     }
   });
   it("확정 전 발주서에 든 배수 2, 주문 1개는 2개다", () => {
-    for (const name of ["확정 전 발주서에 든 줄", "발주 내역에서 확정 전 발주서의 줄"]) expect(screen(read(situations.find(row => row.name === name)!, 2)), name).toBe("2개(판매처 주문 1개)");
+    for (const name of ["확정 전 발주서에 든 줄", "발주 내역에서 확정 전 발주서의 줄"]) expect(screen(read(situations.find(row => row.name === name)!, 2).result), name).toBe("2개(판매처 주문 1개)");
   });
-  it("한 발주서에 확정 전 줄과 제외된 줄이 섞여도 정상 주문은 모름이 되지 않는다", () => {
-    const rows = situations.filter(row => row.reader === "batch");
-    expect(rows).toHaveLength(4);
-    expect(total(rows.map(row => read(row, 2)))).toBe("8개");
-    expect(total([...rows.map(row => read(row, 2)), read(rows[3]!, 2, true)])).toBe("수량 확인 못 함");
+
+  const excluded: Line = { frozen: true, open: true, exclusion: "before_first_send", saved: 2, read: true };
+  const batch = (line: Line): Situation => ({ name: "발주 이력", reader: "batch", lines: [{ ...line, read: true }], from: "line" });
+  const notice = (...lines: Line[]): Situation => ({ name: "전할 문구", reader: "notice", lines, state: "발주대기", from: "line" });
+
+  it("R492: 예정 수량은 그 차수의 이력에서만 읽고 모르면 현재 연결로 채우지 않는다", () => {
+    const known = read(batch(excluded), 3);
+    const unknown = read(batch(excluded), 3, true);
+    expect(known).toMatchObject({ planned: true, result: { optionQuantity: 2 } });
+    expect(unknown).toMatchObject({ planned: true, result: { optionQuantity: null } });
+    expect(history.known.replace("{optionQuantity}", String(known.result.optionQuantity))).toBe("전송 전 제외 · 확정 당시 예정 수량 2개");
+    expect(history.unknown).toBe("전송 전 제외 · 수량 확인 못 함");
+    expect(history).toMatchObject({ field: "BatchLine.excludedBeforeFirstSend", quantityField: "BatchLine.optionQuantity", visibility: "existing_history_only", countedIn: [] });
+    const valid = { frozen: true, read: true, sent: true, saved: 4 };
+    const group = [valid, excluded].filter(line => lineFacts(line).sent).map(line => read(batch(line), 3).result);
+    expect(total(group)).toBe("4개");
+    expect(total([read(batch(valid), 3, true).result])).toBe("수량 확인 못 함");
+    expect(read({ ...batch(excluded), reader: "order", state: "발주대기" }, 3).result.optionQuantity).toBe(3);
+    expect(read(batch(excluded), 3, true, "sale_option").result.optionQuantity).toBe(1);
   });
+  it.each<[string, Line, number]>([
+    ["확정 전", { ...excluded, frozen: false }, 3],
+    ["확정할 때 이미 제외", { ...excluded, exclusion: "at_freeze" }, 3],
+    ["확정과 같거나 앞서 종료", { ...excluded, endedBeforeFreeze: true }, 3],
+    ["고정본에 누락", { ...excluded, template: "omitted" }, 3],
+    ["고정본에 포함, 확정 뒤 종료", { ...excluded, template: "included", endedBeforeDelivery: true }, 2],
+    ["첫 전송 이후 제외", { ...excluded, exclusion: "after_first_send", sent: true }, 2],
+  ])("이력에서 %s 줄은 R492 예정 수량으로 표시하지 않는다", (_, line, quantity) => {
+    expect(read(batch(line), 3)).toMatchObject({ planned: false, result: { optionQuantity: quantity } });
+  });
+
+  it("R492: 전달된 다른 차수가 없으면 문구의 수량은 건이며 제외만으로 할 일을 열지 않는다", () => {
+    const excludedInSentBatch = { ...excluded, sent: true };
+    const value = read(notice(excludedInSentBatch), 3);
+    expect(value).toMatchObject({ item: null, result: { optionQuantity: null, listingQuantity: 1 } });
+    expect(read(notice(excluded), 3, false, "sale_option").result).toEqual({ optionQuantity: null, listingQuantity: null });
+    expect(read(notice(excluded, { open: true }), 3).result.optionQuantity).toBe(3);
+    expect(noticeWithoutDelivery).toMatchObject({ createTask: false, existingMessageOnly: true, listingQuantity: "seller_screen_only" });
+    for (const sentence of Object.values(contract.unknown.notice.sentences) as string[]) expect(sentence).toMatch(/ 건[에은]/);
+  });
+  it("R492: 실제로 받은 마지막 같은 줄의 품목명과 수량을 쓰고 다른 줄이나 현재 연결로 채우지 않는다", () => {
+    const earlier = { frozen: true, sent: true, deliveredAt: 4, saved: 7, item: "먼저 받은 품목" };
+    const latest = { frozen: true, sent: true, deliveredAt: 5, otherRun: true, saved: 4, item: "마지막 받은 품목", exclusion: "after_first_send" } as const;
+    const endedTooSoon = { ...earlier, deliveredAt: 6, endedBeforeDelivery: true, item: "보내기 전 종료" };
+    expect(noticeActualQuantity.source).toBe("same_delivered_line_as_item_name");
+    const message = notice(latest, earlier, endedTooSoon, excluded);
+    expect(read(message, 3)).toMatchObject({ item: "마지막 받은 품목", result: { optionQuantity: 4 } });
+    expect(read(message, 3, true)).toMatchObject({ item: "마지막 받은 품목", result: { optionQuantity: null, listingQuantity: 1 } });
+    expect(read(message, 3, true, "sale_option").result).toEqual({ optionQuantity: 1, listingQuantity: null });
+    const savedInTemplate = { ...latest, template: "included", snapshotQuantity: 6 } as const;
+    expect(read(notice(earlier, savedInTemplate, excluded), 3, true)).toMatchObject({ item: "마지막 받은 품목", result: { optionQuantity: 6 } });
+    expect(read(notice(earlier, { ...savedInTemplate, template: "omitted" }, excluded), 3)).toMatchObject({ item: "먼저 받은 품목", result: { optionQuantity: 7 } });
+  });
+
   it("API.md의 표가 등록부와 같고, 쓰는 스키마가 모두 이 표를 가리킨다", () => {
-    const words = { order: "주문의 연결", line: "그 줄에 남긴 배수", unknown: "모름" } as Record<string, string>;
-    expect(table("| 고른 줄 | 읽는 곳 |")).toEqual((lineCases as (Rule & { name: string })[]).map(row => [row.name, words[row.from]]));
-    expect(table("| 경우 | 읽는 곳 |")).toEqual(situations.map(row => [row.name, words[row.from], "저장한 수 × 그 배수", "모름", "저장한 수"]));
+    const words = { order: "주문의 연결", line: "그 줄에 남긴 배수", unknown: "모름" };
+    expect(table("| 고른 줄 | 읽는 곳 |")).toEqual(lineCases.map(row => [row.name, words[row.from]]));
+    expect(table("| 경우 | 읽는 곳 |")).toEqual(situations.map(row => {
+      const example = read(row, 3);
+      if (example.from === "unknown") return [row.name, "모름", "건", "건", "건"];
+      return [row.name, words[row.from], example.planned ? "확정 당시 예정 수량" : "저장한 수 × 그 배수",
+        chosen(row).pick === "last_sent_of_any_run" ? "그 줄 양식 고정본의 실제 주문 수량 또는 모름" : "모름", "저장한 수"];
+    }));
     for (const [name, field] of [["OrderItem", "optionQuantity"], ["BatchLine", "optionQuantity"], ["HomeProductDispatchRow", "quantity"]] as const) expect(schemas[name].properties[field].description, name).toContain("x-quantity-unit-contract.reading");
+  });
+  it("R492의 표시 문구가 COPY와 같고 공개 응답은 제외된 줄의 수량과 표시 칸을 함께 받는다", () => {
+    const copy = readFileSync(new URL("../../../docs/COPY.md", import.meta.url), "utf8");
+    const plannedCopy = copy.split("\n").find(line => line.includes("첫 전송 전에 제외된 줄의 수량(R492)"))!;
+    expect(plannedCopy).toContain(history.known.replace("{optionQuantity}", "{n}"));
+    expect(plannedCopy).toContain("수량 자리에 “수량 확인 못 함”");
+    expect(section).toContain(history.known.replace("{optionQuantity}", "2"));
+    expect(section).toContain(history.unknown);
+    const check = part("BatchLine");
+    const legacy = { orderItemId: "o", productId: "p", salesOptionId: "s", productName: "감귤", optionName: "", quantity: 1, included: false, exclusionReason: "CLAIM_OPEN", revision: 1 };
+    for (const value of [legacy, { ...legacy, excludedBeforeFirstSend: true, optionQuantity: 2 }, { ...legacy, excludedBeforeFirstSend: true, optionQuantity: null }])
+      expect(check(value), JSON.stringify(check.errors)).toBe(true);
+    for (const value of [{ ...legacy, excludedBeforeFirstSend: true }, { ...legacy, excludedBeforeFirstSend: false, optionQuantity: 2 },
+      { ...legacy, included: true, exclusionReason: null, excludedBeforeFirstSend: true, optionQuantity: 2 }])
+      expect(check(value), JSON.stringify(value)).toBe(false);
   });
 });
 
@@ -280,8 +392,8 @@ describe("전할 문구의 수량을 모를 때 (R480, T277-341)", () => {
   const notice = contract.unknown.notice, description = api.paths["/claims/{claimId}/manual-message"].get.description as string, check = part("ClaimManualMessage");
   const old = { message: "문구", supplierContact: null, supplierContactUnavailableReason: "supplier_contact_storage_pending" };
   it("아는 때, 모르는 때, 옛 서버의 답을 모두 받고 값으로 가른다", () => {
-    for (const patch of [{}, { optionQuantity: 2, listingQuantity: 1 }, { optionQuantity: 1, listingQuantity: 1 }, { optionQuantity: 2, listingQuantity: null }, { optionQuantity: null, listingQuantity: 1 }]) expect(check({ ...old, ...patch }), JSON.stringify([patch, check.errors])).toBe(true);
-    for (const patch of [{ optionQuantity: 2 }, { listingQuantity: 1 }, { optionQuantity: null }, { optionQuantity: null, listingQuantity: null }, { optionQuantity: 0, listingQuantity: 1 }]) expect(check({ ...old, ...patch }), JSON.stringify(patch)).toBe(false);
+    for (const patch of [{}, { optionQuantity: 2, listingQuantity: 1 }, { optionQuantity: 1, listingQuantity: 1 }, { optionQuantity: 2, listingQuantity: null }, { optionQuantity: null, listingQuantity: 1 }, { optionQuantity: null, listingQuantity: null }]) expect(check({ ...old, ...patch }), JSON.stringify([patch, check.errors])).toBe(true);
+    for (const patch of [{ optionQuantity: 2 }, { listingQuantity: 1 }, { optionQuantity: null }, { optionQuantity: 0, listingQuantity: 1 }]) expect(check({ ...old, ...patch }), JSON.stringify(patch)).toBe(false);
     expect(schemas.ClaimManualMessage.required).toEqual(["message", "supplierContact", "supplierContactUnavailableReason"]);
     expect(notice.values).toEqual({ number: "앎", null: "모름", absent: "이 값을 내지 않는 옛 서버. 모름이 아니다" });
     expect(schemas.ClaimManualMessage.properties.optionQuantity.description).toContain("필드가 없으면 모름이 아니라 이 값을 내지 않는 옛 서버");

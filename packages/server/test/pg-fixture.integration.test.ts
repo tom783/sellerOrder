@@ -3,6 +3,7 @@ import { sql } from "kysely";
 import pg from "pg";
 import { describe, expect, it } from "vitest";
 import { fixture } from "./pg-fixture.ts";
+import { businessDay } from "./fixtures/business-day.ts";
 
 describe("격리 DB 연결 종료", () => {
   for (const mode of ["idle", "removed", "direct", "external"] as const) {
@@ -196,4 +197,23 @@ describe("격리 DB 연결 종료", () => {
       await admin.end();
     }
   });
+});
+
+it("시험을 시작한 한국 날짜가 지나도 자료 준비와 서버의 시계는 그날 안에서 앞으로 간다", async () => {
+  const f = await fixture();
+  try {
+    const startDay = await businessDay(f), clocks = "SELECT clock_timestamp()::text clock,transaction_timestamp()::text transaction,now()::text now";
+    const read = async (client: pg.Client | pg.Pool) => Object.values((await client.query<Record<string, string>>(clocks)).rows[0]!);
+    // 어제 시작한 시험은 시작한 뒤 자정을 넘긴 시험과 같다.
+    const day = (await f.setup.query<{ at: Date; day: string }>("SELECT at,to_char(at AT TIME ZONE 'Asia/Seoul','YYYY-MM-DD') AS day FROM (SELECT pg_catalog.clock_timestamp()-interval '1 day' AS at) x")).rows[0]!;
+    await startDay(day.at);
+    for (const client of [f.setup, f.pool]) for (const at of await read(client)) {
+      expect((await f.setup.query<{ day: string }>("SELECT to_char($1::timestamptz AT TIME ZONE 'Asia/Seoul','YYYY-MM-DD') AS day", [at])).rows[0]!.day).toBe(day.day);
+    }
+    // 시계가 멈추면 "다시 열면 시각이 뒤로 간다"는 시험이 자정 뒤에만 실패한다. 자정 뒤 1분까지의 시각이 서로 다르고 늘어난다.
+    const later = (await f.setup.query<{ at: string }>(`SELECT test_day.within(last_second+n*interval '1 second')::text AS at FROM test_day.day,generate_series(0,60) n ORDER BY n`)).rows.map(row => row.at);
+    expect(new Set(later).size).toBe(61); expect(later).toEqual([...later].sort());
+    await startDay();
+    expect((await f.setup.query<{ same: boolean }>("SELECT now()=pg_catalog.now() OR now()>=(SELECT last_second FROM test_day.day) AS same")).rows[0]!.same).toBe(true);
+  } finally { await f.close(); }
 });
