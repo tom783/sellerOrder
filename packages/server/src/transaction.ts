@@ -24,7 +24,8 @@ export function writeTransaction<T>(db: Kysely<Database>, deadline: RequestDeadl
   };
   return db.connection().execute(async connection => {
     databaseBudget();
-    return connection.transaction().execute(async tx => {
+    const tx = await connection.startTransaction().execute();
+    try {
       // PostgreSQL 17 keeps the local limit through deferred checks during COMMIT.
       // Reserve time inside the request deadline for session termination and pool cleanup.
       await sql`select set_config('transaction_timeout', ${String(databaseBudget())}, true)`.execute(tx);
@@ -32,8 +33,13 @@ export function writeTransaction<T>(db: Kysely<Database>, deadline: RequestDeadl
       databaseBudget();
       const result = await work(tx);
       databaseBudget();
+      await tx.commit().execute();
       return result;
-    });
+    } catch (error) {
+      // A terminated session can reject ROLLBACK as well. Keep the original SQLSTATE.
+      await tx.rollback().execute().catch(() => {});
+      throw error;
+    }
   }, { signal: deadline.signal });
 }
 

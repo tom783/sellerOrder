@@ -5,7 +5,7 @@ import type { Database, JsonValue } from "@sellerorder/db";
 import { OwnerSessions, ownerCredential } from "./auth.ts";
 import { Commands, idempotencyKey, requestFingerprint, type CommandReference } from "./commands.ts";
 import { inTenant, limitTransaction, writeTransaction, type TenantContext } from "./transaction.ts";
-import { ApiError, jsonResponse, problemResponse, requestId } from "./problem.ts";
+import { ApiError, jsonResponse, problemResponse, requestId, unexpectedCategory } from "./problem.ts";
 import { bodyLimits, readEmptyBody, readJsonBody } from "./request-body.ts";
 import { expectedRevision } from "./state-changes.ts";
 import { ReadProvider } from "./read-provider.ts";
@@ -158,7 +158,7 @@ export class OwnerApi {
           try { await this.awayWrite(request, credential, deadline, countAway); }
           catch (error) {
             if (error instanceof ApiError) throw error;
-            console.error(JSON.stringify({ event: "away_count_failed", traceId, category: "database_or_transaction_failure" }));
+            console.error(JSON.stringify({ event: "away_count_failed", traceId, category: unexpectedCategory(error) }));
             return jsonResponse({ state: "unavailable" }, traceId);
           }
           finally { awayCountsRunning.delete(sellerId); }

@@ -1,13 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi, type MockInstance } from "vitest";
 import { sql, Kysely, PostgresDialect, PostgresDriver } from "kysely";
 import pg from "pg";
 import { z } from "zod";
 import { createDb, type Database } from "@sellerorder/db";
 import { fixture } from "./pg-fixture.ts";
 import { OwnerApi } from "../src/owner-api.ts";
+import { SellerAuthApi, routeSellerAuth } from "../src/seller-auth-api.ts";
 import { OwnerSessions, tokenHash } from "../src/auth.ts";
+import { localTestConsentManifest } from "../src/local-test-consents.ts";
+import { routeWebApi } from "../src/routing.ts";
 import { limitTransaction, TenantTransactions } from "../src/transaction.ts";
 import { ApiError } from "../src/problem.ts";
 import { StateChanges } from "../src/state-changes.ts";
@@ -38,6 +41,14 @@ async function waitForBlock(blocker: number) {
   throw new Error("지정한 연결의 잠금 대기가 관찰되지 않았습니다.");
 }
 
+async function expectTimeoutLog(response: Response, log: MockInstance<typeof console.error>) {
+  expect(response.status).toBe(503);
+  const problem = await response.json();
+  expect(problem).toMatchObject({ code: "TEMPORARILY_UNAVAILABLE", retryable: true });
+  expect(log).toHaveBeenCalledExactlyOnceWith(JSON.stringify({ event: "request_failed", traceId: problem.traceId, category: "database_timeout" }));
+  expect(response.headers.get("x-request-id")).toBe(problem.traceId);
+}
+
 describe("PG17 쓰기 경계·G11 실제 역할", () => {
   it("COMMIT의 지연 검사가 한도를 넘으면 효과·receipt가 함께 롤백되고 같은 키로 한 번만 저장된다", async () => {
     const who = await test.owner("COMMIT 기한 합성");
@@ -53,6 +64,7 @@ describe("PG17 쓰기 경계·G11 실제 역할", () => {
       (SELECT count(*)::int FROM command_receipts WHERE seller_id=$2) AS receipts
       FROM channel_connections WHERE id=$1`, [who.channelId, who.sellerId])).rows[0];
     const deadlineApi = api(test.manifestDigest, db);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
       const before = await snapshot();
       const started = performance.now();
@@ -68,7 +80,7 @@ describe("PG17 쓰기 경계·G11 실제 역할", () => {
         const response = await Promise.race([pending, delay(11_000, undefined, { ref: false }).then(() => undefined)]);
         expect(response?.status, "잠금을 풀기 전에 COMMIT이 끊겨야 합니다.").toBe(503);
         expect(performance.now() - started).toBeLessThan(11_000);
-        expect(await response!.json()).toMatchObject({ code: "TEMPORARILY_UNAVAILABLE", retryable: true });
+        await expectTimeoutLog(response!, log);
         expect(await snapshot()).toEqual(before);
         expect((await sql<{ pid: number }>`select pg_backend_pid() pid`.execute(db)).rows[0]!.pid).not.toBe(pid);
       } finally {
@@ -84,8 +96,115 @@ describe("PG17 쓰기 경계·G11 실제 역할", () => {
       expect(await repeated.json()).toEqual(await saved.json());
       expect(await snapshot()).toEqual({ last_success_at: lastSuccess, receipts: 1 });
       expect(effect).toHaveBeenCalledTimes(2);
-    } finally { await db.destroy(); }
+    } finally { log.mockRestore(); await db.destroy(); }
   }, 20_000);
+
+  it("연결을 4초 기다린 뒤 COMMIT의 지연 검사 7초를 기다리면 503 뒤에도 저장되지 않는다", async () => {
+    const who = await test.owner("연결과 COMMIT 합계 기한 합성");
+    const pool = test.pool;
+    const held = await Promise.all(Array.from({ length: pool.options.max! }, () => pool.connect()));
+    const blocker = (await test.setup.query("SELECT pg_backend_pid() pid")).rows[0].pid;
+    const pending = api().command(request(who), { ...operation,
+      effect: async ({ tx }) => {
+        await tx.updateTable("channel_connections").set({ last_success_at: new Date("2026-12-01T00:00:00Z") })
+          .where("id", "=", who.channelId).executeTakeFirstOrThrow();
+        return result;
+      },
+      project: async (_context, reference) => {
+        await test.setup.query("BEGIN; LOCK TABLE sales_sources IN ACCESS EXCLUSIVE MODE NOWAIT");
+        return reference;
+      },
+    });
+    try {
+      await expect.poll(() => pool.waitingCount).toBe(1);
+      await delay(4000);
+    } finally { for (const client of held) client.release(); }
+    let response: Response;
+    try {
+      const pid = await waitForBlock(blocker);
+      expect((await test.setup.query("SELECT query FROM pg_stat_activity WHERE pid=$1", [pid])).rows[0]?.query).toBe("commit");
+      [response] = await Promise.all([pending, delay(7000)]);
+    } finally {
+      await test.setup.query("ROLLBACK");
+      await pending;
+      await expect.poll(() => pool.waitingCount + pool.totalCount - pool.idleCount).toBe(0);
+    }
+    expect(response.status).toBe(503);
+    expect((await test.setup.query(`SELECT last_success_at,
+      (SELECT count(*)::int FROM command_receipts WHERE seller_id=$2) AS receipts
+      FROM channel_connections WHERE id=$1`, [who.channelId, who.sellerId])).rows[0])
+      .toEqual({ last_success_at: null, receipts: 0 });
+  }, 20_000);
+
+  it("저장 진입점 다섯 곳은 연결 대기 중 503을 내고 늦게 받은 연결로 BEGIN하지 않는다", async () => {
+    const base = "https://seller.invalid";
+    const sessions = new OwnerSessions(test.manifestDigest, base);
+    const ownerApi = new OwnerApi(test.db, sessions);
+    const manifest = localTestConsentManifest();
+    const authApi = new SellerAuthApi(test.db, manifest, sessions);
+    const consent = { termsVersion: manifest.documents.terms.version, termsAccepted: true,
+      privacyPolicyVersion: manifest.documents.privacyPolicy.version, privacyPolicyAccepted: true };
+    const routes = [
+      { path: "/v1/auth/signup/consents", body: { ...consent, productUpdatesNoticeVersion: manifest.documents.productUpdates.version } },
+      { path: "/v1/auth/reconsents", body: consent },
+      { path: "/v1/auth/logout" },
+      { path: "/v1/home/open" },
+      { path: "/v1/home/away-notice/confirm", body: { noticeDay: "2026-12-01" } },
+    ];
+    const pool = test.pool;
+    const held = await Promise.all(Array.from({ length: pool.options.max! }, () => pool.connect()));
+    const begin = vi.spyOn(PostgresDriver.prototype, "beginTransaction");
+    const pending = routes.map(async ({ path, body }) => {
+      const req = new Request(base + path, { method: "POST", headers: request().headers,
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+      const response = (await routeSellerAuth(req, () => authApi)) ?? await routeWebApi(req, () => ownerApi);
+      return { path, status: response.status, code: (await response.json()).code };
+    });
+    try {
+      try {
+        await expect.poll(() => pool.waitingCount).toBe(routes.length);
+        const responses = await Promise.race([Promise.all(pending), delay(11_500, [], { ref: false })]);
+        expect(responses).toEqual(routes.map(({ path }) => ({ path, status: 503, code: "TEMPORARILY_UNAVAILABLE" })));
+      } finally {
+        for (const client of held) client.release();
+        await Promise.allSettled(pending);
+        await expect.poll(() => pool.idleCount).toBe(held.length);
+      }
+      expect(begin.mock.calls.length).toBe(0);
+    } finally { begin.mockRestore(); }
+  }, 20_000);
+
+  it.each(["인증", "질의"])("%s 중 PG17의 트랜잭션 만료는 database_timeout으로 기록한다", async stage => {
+    if (stage === "인증") {
+      await test.setup.query("BEGIN");
+      await test.setup.query("SELECT 1 FROM users WHERE id=$1 FOR UPDATE", [owner.userId]);
+    }
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const response = await api().command(request(), { ...operation, effect: async ({ tx }) => {
+        expect(stage).toBe("질의");
+        await sql`select pg_sleep(12)`.execute(tx);
+        return result;
+      } });
+      await expectTimeoutLog(response, log);
+    } finally {
+      log.mockRestore();
+      if (stage === "인증") await test.setup.query("ROLLBACK");
+    }
+  });
+
+  it("저장 중 애플리케이션 오류는 원문 없이 internal_failure로 기록한다", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const response = await api().command(request(), { ...operation, effect: async () => {
+        throw new Error("합성 개인정보 010-1234-5678");
+      } });
+      expect(response.status).toBe(503);
+      const problem = await response.json();
+      expect(problem).toMatchObject({ code: "TEMPORARILY_UNAVAILABLE", retryable: true });
+      expect(log).toHaveBeenCalledExactlyOnceWith(JSON.stringify({ event: "request_failed", traceId: problem.traceId, category: "internal_failure" }));
+    } finally { log.mockRestore(); }
+  });
 
   it("COMMIT은 성공했지만 호출자가 성공을 받지 못하면 같은 키로 결과를 재생한다", async () => {
     const who = await test.owner("COMMIT 응답 유실 합성");
