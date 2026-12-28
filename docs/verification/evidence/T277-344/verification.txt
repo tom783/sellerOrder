@@ -1,0 +1,76 @@
+T277-344-resent-supplier-lines@tom783/T277-344-resent-supplier-lines:5d71cef(clean) · 빌드 ACMMXGzuZV_oLpAKXiNxA · 기준 PR #364·#365 R484 / 홈 v2 F-047 · 관찰 2026-12-28 21:25:20 KST
+
+수정 전 전체 · 웹 상세 시험 19건 중 2건 실패, 17건 성공
+
+기존 코드
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+FAIL  app/_shell/home/task-checks.test.ts > 확인할 일의 상세(T277-257) > 이미 보낸 교환 재발송의 공급처가 필드 없음일 때의 글과 줄(R484)
+- Expected
++ Received
+-   "text": "재발송을 이미 보냈어요",
++   "text": "재발송을 이미 보냈어요. 공급처에 직접 확인해 주세요",
+FAIL  app/_shell/home/task-checks.test.ts > 확인할 일의 상세(T277-257) > 이미 보낸 교환 재발송의 공급처가 null일 때의 글과 줄(R484)
+- Expected
++ Received
++       "연락처",
++       "확인 못 함",
+Tests  2 failed | 17 passed (19)
+
+③ 공급처 값이 있는 경우의 정보 줄을 제거한 변형
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+FAIL  app/_shell/home/task-checks.test.ts > 확인할 일의 상세(T277-257) > 이미 보낸 교환 재발송의 공급처가 값 있음일 때의 글과 줄(R484)
+- Expected
++ Received
+-       "공급처",
+-       "연락처",
+-       "확인 못 함",
+Tests  1 failed | 18 skipped (19)
+
+④ 공유 함수에서 null일 때 연락처를 제거한 변형
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+FAIL  app/_shell/home/task-checks.test.ts > 확인할 일의 상세(T277-257) > 직접 보낸 주문은 공급처와 연락처가 없고, 재발송을 보냈는지 모르는 교환은 보냈다고 하지 않는다
+- Expected
++ Received
+-   "연락처": "확인 못 함",
+Tests  1 failed | 18 skipped (19)
+
+수정한 코드
+Tests  19 passed (19)
+
+① 공급처 필드 없음
+수정 전 · 검사: FAIL 0 · 경고 3 · 예외 0
+[경고] W1 span.task-row-text>strong>span h2 위 14px 머리글 "자른 미역 / 150g" · 4절 가
+[경고] W1 div>div.home-selection>p h1 위 14px 머리글 "선택한 상품 / 상품 상세" · 4절 가
+[경고] W6 document 표 행을 찾지 못함(tbody tr·role=row 없음) · 2절 업무 화면
+수정 후 · 검사: FAIL 0 · 경고 3 · 예외 0
+[경고] W1 span.task-row-text>strong>span h2 위 14px 머리글 "자른 미역 / 150g" · 4절 가
+[경고] W1 div>div.home-selection>p h1 위 14px 머리글 "선택한 상품 / 상품 상세" · 4절 가
+[경고] W6 document 표 행을 찾지 못함(tbody tr·role=row 없음) · 2절 업무 화면
+  [통과] span: 재발송을 이미 보냈어요 (15px/500, 상자 2688,924..3099,978): 가운데 6.28:1 · 나쁜 칸 6.28:1 · 낮은15% 6.28:1 · 마지막 줄 6.28:1(낮은20% 6.28:1) · 편차 0.00 · 기준 4.5:1
+캡처 2장 · 잰 글자 상자 93개 · 미달 0개 · 못 잰 것 0건
+
+② 공급처 null
+수정 전 · 검사: FAIL 0 · 경고 3 · 예외 0
+[경고] W1 a.control-row.task-row>span.task-row-text>span.task-note h2 위 14px 머리글 "교환 확인 · 1건" · 4절 가
+[경고] W1 div>div.home-selection>p h1 위 14px 머리글 "선택한 상품 / 상품 상세" · 4절 가
+[경고] W6 document 표 행을 찾지 못함(tbody tr·role=row 없음) · 2절 업무 화면
+수정 후 · 검사: FAIL 0 · 경고 3 · 예외 0
+[경고] W1 a.control-row.task-row>span.task-row-text>span.task-note h2 위 14px 머리글 "교환 확인 · 1건" · 4절 가
+[경고] W1 div>div.home-selection>p h1 위 14px 머리글 "선택한 상품 / 상품 상세" · 4절 가
+[경고] W6 document 표 행을 찾지 못함(tbody tr·role=row 없음) · 2절 업무 화면
+  [통과] span: 재발송을 이미 보냈어요. (15px/500, 상자 2688,924..3111,978): 가운데 6.28:1 · 나쁜 칸 6.28:1 · 낮은15% 6.28:1 · 마지막 줄 6.28:1(낮은20% 6.28:1) · 편차 0.00 · 기준 4.5:1
+  [통과] span: 공급처에 직접 확인해 주세요 (15px/500, 상자 3123,924..3621,978): 가운데 6.28:1 · 나쁜 칸 6.28:1 · 낮은15% 6.28:1 · 마지막 줄 6.28:1(낮은20% 6.28:1) · 편차 0.00 · 기준 4.5:1
+캡처 2장 · 잰 글자 상자 94개 · 미달 0개 · 못 잰 것 0건
+
+③ 공급처 값 있음
+수정 전 · 검사: FAIL 0 · 경고 3 · 예외 0
+[경고] W1 a.control-row.task-row>span.task-row-text>span.task-note h2 위 14px 머리글 "교환 확인 · 1건" · 4절 가
+[경고] W1 div>div.home-selection>p h1 위 14px 머리글 "선택한 상품 / 상품 상세" · 4절 가
+[경고] W6 document 표 행을 찾지 못함(tbody tr·role=row 없음) · 2절 업무 화면
+수정 후 · 검사: FAIL 0 · 경고 3 · 예외 0
+[경고] W1 a.control-row.task-row>span.task-row-text>span.task-note h2 위 14px 머리글 "교환 확인 · 1건" · 4절 가
+[경고] W1 div>div.home-selection>p h1 위 14px 머리글 "선택한 상품 / 상품 상세" · 4절 가
+[경고] W6 document 표 행을 찾지 못함(tbody tr·role=row 없음) · 2절 업무 화면
+  [통과] span: 재발송을 이미 보냈어요. (15px/500, 상자 2688,924..3111,978): 가운데 6.28:1 · 나쁜 칸 6.28:1 · 낮은15% 6.28:1 · 마지막 줄 6.28:1(낮은20% 6.28:1) · 편차 0.00 · 기준 4.5:1
+  [통과] span: 공급처에 직접 확인해 주세요 (15px/500, 상자 3123,924..3621,978): 가운데 6.28:1 · 나쁜 칸 6.28:1 · 낮은15% 6.28:1 · 마지막 줄 6.28:1(낮은20% 6.28:1) · 편차 0.00 · 기준 4.5:1
+캡처 2장 · 잰 글자 상자 96개 · 미달 0개 · 못 잰 것 0건
