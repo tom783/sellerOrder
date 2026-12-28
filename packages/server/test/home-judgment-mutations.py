@@ -24,7 +24,7 @@ variants = {
 archived_cases = {
     "보관 옵션의 주문 할 일 누락": "주문이 걸린 보관 옵션",
     "판매 줄이 있는 매칭 필요의 근거 누락": "품목명 예외와 근거 없는 매칭 필요",
-    "경로 미확인 혼합 차수의 상품 누락": "경로 미확인 발주는 요약에만 보이며 보낼 발주 상품 목록은 partial",
+    "경로 미확인 혼합 차수의 상품 누락": "경로 미확인 발주는 요약에만 표시 \\(보낼 발주 상품 목록: partial\\)",
 }
 if not os.environ.get("DATABASE_URL"):
     raise SystemExit("격리 PostgreSQL 17 DATABASE_URL이 필요합니다")

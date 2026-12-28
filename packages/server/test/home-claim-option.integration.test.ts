@@ -167,7 +167,7 @@ describe("옵션 보관과 매칭 할 일", () => {
 it.each([
   { mixed: true, coverage: "partial", total: null },
   { mixed: false, coverage: "complete", total: 0 },
-])("경로 미확인 발주는 요약에만 보이며 보낼 발주 상품 목록은 $coverage다", async ({ mixed, coverage, total }) => {
+])("경로 미확인 발주는 요약에만 표시 (보낼 발주 상품 목록: $coverage)", async ({ mixed, coverage, total }) => {
   const o = await pg.owner(`경로 미확인 발주 ${mixed}`), v = homeValues(pg, o);
   const batch = await v.build(async () => {
     await v.source();
