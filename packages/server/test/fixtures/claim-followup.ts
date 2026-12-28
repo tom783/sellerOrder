@@ -11,3 +11,15 @@ export const resumeNotice: S["HomeTask"] = { ...base, id: "task-resume", process
   detail: { orderNumber: "1", claimId: "claim-1", claimTask: "shipment_resume_notice", claimState: "고객철회됨", supplier: followupSupplier, sentOutsideConnection: false } };
 export const sendBack: S["HomeTask"] = { ...base, id: "task-send-back", processingAction: "send_back_to_customer", badgeKind: "return_check", claim: { type: "return", shipped: true }, reason: "회수한 물건을 고객에게 돌려보내 주세요.", dueAt: null, deadline: null,
   detail: { orderNumber: "1", claimId: "claim-2", claimTask: "send_back_to_customer", claimState: "거부완료", supplier: followupSupplier, recipientMasked: false } };
+
+export const exchangeCheck: S["HomeTask"] = {
+  ...base, id: "task-exchange-check", processingAction: "claim_confirmation", badgeKind: "exchange_check", claim: { type: "exchange", shipped: true },
+  reason: "클레임 확인 필요", target: { ...base.target, kind: "claim", id: "claim-3" }, dueAt: null, deadline: null,
+  detail: { orderNumber: "1", claimId: "claim-3", claimTask: "claim_check", claimState: "재발송대기", replacement: "none" },
+};
+
+export const exchangeTrackingInput: S["HomeTask"] = {
+  ...base, id: "task-exchange-tracking", processingAction: "self_ship_tracking_required", taskKind: "self_ship_tracking_required", badgeKind: "tracking_input",
+  category: "송장", group: "other", reason: "직접 출고 · 송장 입력 필요", dueAt: null, deadline: null,
+  detail: { orderNumber: "1", exchangeEndedDifferently: true },
+};
