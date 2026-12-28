@@ -1,16 +1,19 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { setTimeout as delay } from "node:timers/promises";
+import { sql } from "kysely";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { fixture } from "./pg-fixture.ts";
 import { OwnerApi } from "../src/owner-api.ts";
 import { OwnerSessions } from "../src/auth.ts";
 import { routeWebApi } from "../src/routing.ts";
 
 let pg: Awaited<ReturnType<typeof fixture>>;
-let owner: Awaited<ReturnType<typeof pg.owner>>, other: Awaited<ReturnType<typeof pg.owner>>, api: OwnerApi;
+let owner: Awaited<ReturnType<typeof pg.owner>>, other: Awaited<ReturnType<typeof pg.owner>>, api: OwnerApi, sessions: OwnerSessions;
 const base = "http://127.0.0.1:17430";
 beforeAll(async () => {
   pg = await fixture(); owner = await pg.owner("옛 닉네임"); other = await pg.owner("다른 닉네임");
-  api = new OwnerApi(pg.db, new OwnerSessions(pg.manifestDigest, base));
+  sessions = new OwnerSessions(pg.manifestDigest, base);
+  api = new OwnerApi(pg.db, sessions);
 });
 afterAll(async () => { await pg?.close(); });
 function call(method: string, body?: unknown, credential = owner, overrides: Record<string, string> = {}) {
@@ -18,6 +21,75 @@ function call(method: string, body?: unknown, credential = owner, overrides: Rec
     headers: { cookie: `so_session=${credential.token}`, origin: base, "x-csrf-token": credential.csrf, "idempotency-key": randomUUID(), "content-type": "application/json", ...overrides },
     ...(method === "PUT" ? { body: JSON.stringify(body) } : {}) }), () => api);
 }
+
+function startReads() {
+  const claim = `/claims/${randomUUID()}`;
+  return ["/seller/business-name", claim, `${claim}/manual-message`].map(path =>
+    routeWebApi(new Request(`${base}/v1${path}`, { headers: { cookie: `so_session=${owner.token}` } }), () => api));
+}
+
+async function expectReadDeadline(reads: Promise<Response>[]) {
+  const responses = await Promise.race([Promise.all(reads), delay(11_000, undefined, { ref: false }).then(() => {
+    throw new Error("11초가 지나도 조회 응답 없음");
+  })]);
+  for (const response of responses) {
+    expect(response.status).toBe(503);
+    expect(response.headers.get("content-type")).toBe("application/problem+json");
+    expect(await response.json()).toMatchObject({ code: "TEMPORARILY_UNAVAILABLE", retryable: true });
+  }
+}
+
+describe("조회 요청의 전체 10초 한도", () => {
+  it("세 조회는 풀이 가득 차도 503을 돌려주고 늦은 연결을 돌려준다. 대기 중인 저장은 성공한다", async () => {
+    const writer = await pg.owner("연결 대기 저장 시험");
+    const held = await Promise.all(Array.from({ length: pg.pool.options.max! }, () => pg.pool.connect()));
+    const authenticated = vi.spyOn(sessions, "authenticate");
+    const reads = startReads();
+    const save = call("PUT", { businessName: "연결을 기다린 저장" }, writer);
+    try {
+      try {
+        await expectReadDeadline(reads);
+        expect(authenticated).not.toHaveBeenCalled();
+        // pg의 대기열에서 저장 요청도 아직 커넥션을 기다린다.
+        expect(pg.pool.waitingCount).toBeGreaterThanOrEqual(1);
+      } finally {
+        for (const client of held) client.release();
+        await Promise.all([...reads, save]);
+      }
+      const saved = await save;
+      expect(saved.status).toBe(200);
+      expect(await saved.json()).toEqual({ businessName: "연결을 기다린 저장", isSet: true });
+      expect(authenticated).toHaveBeenCalledTimes(1);
+      expect(pg.pool.waitingCount).toBe(0);
+      expect(pg.pool.idleCount).toBe(held.length);
+    } finally {
+      authenticated.mockRestore();
+    }
+  }, 20_000);
+
+  it("연결 대기 뒤 각 문장이 한도보다 짧아도 전체 10초에 DB 트랜잭션을 끊는다", async () => {
+    const held = await Promise.all(Array.from({ length: pg.pool.options.max! }, () => pg.pool.connect()));
+    const cancelled: unknown[] = [];
+    const authenticate = sessions.authenticate.bind(sessions);
+    const slow = vi.spyOn(sessions, "authenticate").mockImplementation(async (tx, credential) => {
+      await sql`select pg_sleep(4)`.execute(tx);
+      try { await sql`select pg_sleep(4)`.execute(tx); }
+      catch (error) { cancelled.push(error); throw error; }
+      return authenticate(tx, credential);
+    });
+    const reads = startReads();
+    const checked = expectReadDeadline(reads);
+    await delay(4_000);
+    for (const client of held) client.release();
+    try {
+      await checked;
+      await expect.poll(() => cancelled.map(error => (error as { code?: string }).code)).toEqual(["25P04", "25P04", "25P04"]);
+    } finally {
+      await Promise.all(reads);
+      slow.mockRestore();
+    }
+  }, 20_000);
+});
 
 describe("사업자명 설정의 실제 PG17·인증 경계", () => {
   it("기존 닉네임은 노출하지 않고 입력·정규화·변경을 판매자별로 반영한다", async () => {
