@@ -370,6 +370,12 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     compatible.components.schemas.TradeFile.properties.name = { type: "string" };
     delete compatible.components.schemas.TradeFile.allOf;
     compatible.components.schemas.Claim.properties.inspection["x-db-source"] = "supplier_replies.result";
+    // T277-337의 접수 시각과 회신 원천은 별도 계약 시험에서 확인한다. 과거 해시는 당시 필드로 대조한다.
+    const claim = compatible.components.schemas.Claim.properties;
+    claim.occurredAt = { type: "string", format: "date-time", "x-db-source": "claims.external_created_at(없으면 observed_at + 출처 표시 필요 KG-06)", "x-db-status": "수렴 필요" };
+    claim.supplierResponse["x-db-source"] = "supplier_replies.result/reason";
+    claim.supplierRespondedAt["x-db-source"] = "supplier_replies.occurred_at/recorded_at 구별";
+    compatible.components.schemas.ClaimSnapshot.properties.occurredAt = { type: "string", format: "date-time" };
     // R319/R324의 신규 읽기만 분리해 기존 API의 동일 해시를 계속 검증한다.
     delete compatible.paths["/home/products/{productId}/dispatches"];
     compatible["x-screen-operations"]["SCR-01"] = compatible["x-screen-operations"]["SCR-01"].filter((name: string) => name !== "listHomeProductDispatches");

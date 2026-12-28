@@ -1723,18 +1723,17 @@ export interface components {
             cancelState: components["schemas"]["CancelState"] | null;
             returnState: components["schemas"]["ReturnState"] | null;
             reason: string;
+            /** @description 판매처가 준 실제 클레임 생성·요청 시각(RFC 3339 UTC, Z 표기). 확인된 시각이 없으면 null이다. 최초 감지나 이행종결의 대체 시각을 쓰지 않는다(R124). */
+            occurredAt: string | null;
             /**
              * Format: date-time
-             * @description RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
-             */
-            occurredAt: string;
-            /**
-             * Format: date-time
-             * @description RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
+             * @description 신뢰된 커넥터가 이 데이터를 실제로 조회해 관측한 시각(RFC 3339 UTC, Z 표기). DB 수용·기록 시각은 별도다.
              */
             observedAt: string;
             dueAt: string | null;
+            /** @description 같은 클레임에서 회신 종류와 상관없이 마지막으로 기록된 회신의 허용된 정형 결과다. 회신이 없거나 정형 결과를 제공할 수 없으면 null이다. */
             supplierResponse: string | null;
+            /** @description supplierResponse와 같은 회신이 실제 일어난 시각이다. 회신은 recorded_at 내림차순, 같은 시각이면 ID 오름차순으로 고른다. 회신이 없으면 null이다. */
             supplierRespondedAt: string | null;
             collectionTracking: components["schemas"]["Tracking"] | null;
             /** @description 최신 검수 사건의 결과. 거래 검수는 이력의 target_version이 가장 큰 회신이며 직접 기록이 최신이면 그 기록을 쓴다. 검수가 없으면 null이다. */
