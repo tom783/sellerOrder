@@ -269,7 +269,14 @@ try {
       const { x, y } = await both(), l = await t.line(db, x); await t.sale(db, l); await step(); const early = (to: Goods, multiplier: number) => async () => { await db.query("UPDATE mapping_rules SET retired_at=transaction_timestamp()-interval '1 second' WHERE id=$1", [l.rule]); await t.rule(db, l.key, l.rows[0]!, to.option, multiplier); await t.move(db, l.rows[0]!, "MAP-08", "", owner); }, was: [string, string, string] = ["so_line_was", "AND m.retired_at IS NOT NULL", "AND m.retired_at IS NOT NULL AND false"];
       await deny("이른 퇴역 시각으로 바꾸며 주문을 둠", stays, early(y, 1)); await killed("이른 퇴역 시각으로 바꾸며 주문을 둠", [was], early(y, 1)); await deny("이른 퇴역 시각으로 배수만 바꿈", { by: LINE, message: "수량 배수만" }, early(x, 3));
     }
-    ok("MT19 나갔을 수 있는 차수에서 빠진 주문을 두는 저장과 산 연결 둘 가운데 하나를 고르는 저장은 받음. 같은 상품의 산 연결 둘, 해제 뒤 옛 옵션으로 돌아온 주문, 이르게 적은 퇴역 시각은 거부");
+    { // 새 규칙이 줄의 둘째 행에 놓임. 늦게 등록한 주문은 첫 행을 가리키므로 그 행만 보면 연결이 바뀐 것도, 지금 연결도 보이지 않는다
+      const ROWS: [string, string, string] = [ORDER, "SELECT array_agg(l.id) INTO rows FROM public.so_listing_line(s,o.listing_id) l;", "rows:=ARRAY[o.listing_id];"], put = async (l: Line, to: Goods, at: number) => { await db.query("UPDATE mapping_rules SET retired_at=clock_timestamp() WHERE listing_id=ANY($1) AND retired_at IS NULL", [l.rows]); await t.rule(db, l.key, l.rows[at]!, to.option); await t.turnLine(db, l, to, 1, { keepRule: true }); };
+      { const { x, y } = await both(), z = await t.goods(), l = await t.line(db, x, ["연결됨", "연결됨"]), late = await boughtNow(l); await put(l, y, 1); await step();
+        const left = async () => { await put(l, z, 1); await pull("ALL"); await late(); }; await deny("다른 행의 규칙을 바꾼 뒤 첫 행의 옛 주문을 등록", pulled("ALL"), left); await killed("다른 행의 규칙을 바꾼 뒤 첫 행의 옛 주문을 등록", [ROWS], left); }
+      { const { x, y } = await both(), l = await t.line(db, x, ["연결됨", "연결됨"]), late = await boughtNow(l); await put(l, y, 0); await step();
+        const back = async () => { await put(l, x, 1); await late(); }; await allow("규칙을 다른 행에 두고 돌아온 상품의 첫 행 주문을 등록", back); await needed("규칙을 다른 행에 두고 돌아온 상품의 첫 행 주문을 등록", [ROWS], back); }
+    }
+    ok("MT19 나갔을 수 있는 차수에서 빠진 주문을 두는 저장과 산 연결 둘 가운데 하나를 고르는 저장은 받음. 같은 상품의 산 연결 둘, 해제 뒤 옛 옵션으로 돌아온 주문, 이르게 적은 퇴역 시각은 거부. 주문이 가리키는 행이 아니라 줄 전체를 봄");
   }
   await db.query("ROLLBACK"); process.stdout.write(`상품 연결 변경과 해제 ${t.total()}건, 변이 ${tally()}개 검출\n`);
 } finally { await t.e.close(); }
