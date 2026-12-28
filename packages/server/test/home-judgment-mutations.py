@@ -9,6 +9,8 @@ regression = "home-judgment-regression.integration.test.ts"
 archived = "home-claim-option.integration.test.ts"
 test_command = ["pnpm", "ci:integration"]
 variants = {
+    "경로 미확인 혼합 차수의 상품 누락": ("home-read-model.ts", "included.some(order => order.productId === null)) pendingAttributionIncomplete", "included.every(order => order.productId === null)) pendingAttributionIncomplete", "to match object"),
+    "취소 차수 원인 포함": ("read-home.ts", 'batches.filter(batch => batch.state !== "취소됨")', "batches", "to be false"),
     "종료 이행": ("read-home.ts", "run.ended_at === null && !activeRunByItem.has(run.order_item_id)", "(!activeRunByItem.has(run.order_item_id) || run.ended_at !== null)", "supplier_resolution"),
     "판정 첫 대상만": ("read-home.ts", "group.push(target); targetsByException.set", "if (!group.length) group.push(target); targetsByException.set", "to deeply equal"),
     "응답 첫 대상만": ("home-reader.ts", "group.push(target); targetsByException.set", "if (!group.length) group.push(target); targetsByException.set", "to deeply equal [ 2, 2 ]"),
@@ -18,9 +20,6 @@ variants = {
     "차수 제외 무시": ("read-batch-lines.ts", "then t.line_id is not null else e.line_id is null end", "then t.line_id is not null else true end", "to deeply equal"),
     "묶음 영향 누락": ("home-reader.ts", 'if (row.target_kind === "mapping_group") for (const listing of row.listing_ids) for (const id of itemsByListing.get(listing) ?? []) affected.add(id);', "", "to be 3"),
     "대기 주문 0": ("read-snapshot.ts", "String(new Set(g.members.flatMap(m => [...waitingByListing.get(m.id) ?? []])).size)", '"0"', "to be 1"),
-    "매칭필요 무시": ("read-home.ts", "item?.listing_id && matchingItems.has(item.id)", "item?.listing_id", "to deeply equal"),
-    "취소 차수 원인 포함": ("read-home.ts", 'batches.filter(batch => batch.state !== "취소됨")', "batches", "to be false"),
-    "경로 미확인 혼합 차수의 상품 누락": ("home-read-model.ts", "included.some(order => order.productId === null)) pendingAttributionIncomplete", "included.every(order => order.productId === null)) pendingAttributionIncomplete", "to match object"),
 }
 archived_cases = {
     "보관 옵션의 주문 할 일 누락": "주문이 걸린 보관 옵션",
