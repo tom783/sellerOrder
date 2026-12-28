@@ -502,7 +502,7 @@ DECLARE s uuid:=NEW.seller_id; x xid8:=pg_current_xact_id(); item uuid; f public
    -- 판매자가 연결을 풀어 확정 전 차수에서 뺀 줄. 먼저 다른 까닭으로 뺀 기록은 그대로 둔다. 남은 줄이 없는 것은 so_switch_leave_guard가 본다.
    IF NEW.actor_type='owner' AND EXISTS(SELECT 1 FROM public.po_lines l JOIN public.purchase_orders p ON p.seller_id=l.seller_id AND p.id=l.batch_id
      WHERE l.seller_id=s AND l.fulfillment_id=f.id AND l.ended_at>=transaction_timestamp() AND p.frozen_at IS NULL
-      AND NOT EXISTS(SELECT 1 FROM public.po_exclusions e WHERE e.seller_id=s AND e.line_id=l.id AND e.override_by IS NULL AND (e.reason='매칭 필요' OR e.created_at<transaction_timestamp()))) THEN
+      AND NOT EXISTS(SELECT 1 FROM public.po_exclusions e WHERE e.seller_id=s AND e.batch_id=l.batch_id AND e.order_item_id=l.order_item_id AND e.line_id=l.id AND e.override_by IS NULL AND (e.reason='매칭 필요' OR e.created_at<transaction_timestamp()))) THEN
     RAISE EXCEPTION '연결을 풀어 발주서에서 뺀 주문의 제외 사유는 매칭 필요' USING ERRCODE='23514'; END IF;
    RETURN NULL; END IF;
   item:=f.order_item_id;

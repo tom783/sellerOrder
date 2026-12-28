@@ -9,6 +9,7 @@ import {
 } from "./manual-handoff-fixture.ts";
 import { sender } from "./send-result-fixture.ts";
 import { fixture } from "./supplier-template-test.ts";
+import { unlinkedOut } from "./order-link-fixture.ts";
 
 // T277-304. 격리 PG17에서 판매자 역할로 commit까지 돌린다.
 const e = await environment("exchangereshipment");
@@ -621,6 +622,7 @@ try {
   const unmatched = await prepare("manual", false, true);
   await b.save(a, async c => {
     await b.free(c, unmatched);
+    await unlinkedOut(c, [unmatched.run]);
     await b.move(c, a, unmatched.run, "ORD-35", day(8), { supplier_id: null }, { actor_type: "owner", actor_id: a.user });
   });
   const unmatchedCancel = await detect(unmatched);

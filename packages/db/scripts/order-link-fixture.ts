@@ -26,3 +26,6 @@ export async function relink(db: pg.Client, items: string[], option: string | nu
     await db.query("UPDATE order_items SET sale_option_id=$2,listing_id=coalesce($3,listing_id),mapping_rule_id=$4 WHERE id=$1", [item, option, to?.listing_id ?? null, to?.mapping_rule_id ?? null]);
   }
 }
+/** 연결을 풀어 확정 전 차수에서 뺀 줄에 제외 기록을 남긴다. 먼저 다른 까닭으로 뺀 기록은 그대로 둔다. 줄을 끝낸 뒤에 부른다. */
+export const unlinkedOut = (db: pg.Client, runs: string[]) => db.query(`INSERT INTO po_exclusions(seller_id,batch_id,order_item_id,line_id,reason,checked_at) SELECT l.seller_id,l.batch_id,l.order_item_id,l.id,'매칭 필요',clock_timestamp()
+  FROM po_lines l JOIN purchase_orders p ON p.id=l.batch_id WHERE l.fulfillment_id=ANY($1) AND l.ended_at>=transaction_timestamp() AND p.frozen_at IS NULL AND NOT EXISTS(SELECT 1 FROM po_exclusions e WHERE e.line_id=l.id AND e.override_by IS NULL) ORDER BY l.id`, [runs]);
