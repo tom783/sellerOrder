@@ -63,6 +63,46 @@ describe("저장된 값", () => {
     });
     expect(await read(made.id)).toMatchObject({ status: 200, body: { kind: "RETURN", cancelState: null, returnState: "판매처처리대기", inspection: "이상", photoFileIds: photos, supplierResponse: "이상", supplierRespondedAt: hours(-5).toISOString(), reason: "" } });
   });
+  it("같은 상품주문의 다른 클레임에서 회신, 검수, 사진을 가져오지 않는다", async () => {
+    const ownPhoto = randomUUID(), otherPhoto = randomUUID();
+    const made = await v.build(async () => {
+      const made = await claim("return", "판매처처리대기", { version: 1000 });
+      const otherClaim = await v.claim(made.item, "exchange", "판매처처리대기", null, null, { version: 1000 });
+      await event(made.id, "TRN-RET-03", "판매처처리대기");
+      await reply(made.id, made.item, "inspection", "정상", hours(-5), { photo_asset_id: ownPhoto });
+      await event(otherClaim, "TRN-RET-03", "판매처처리대기");
+      await reply(otherClaim, made.item, "inspection", "이상", hours(-3), { photo_asset_id: otherPhoto });
+      return made;
+    });
+    expect(await read(made.id)).toMatchObject({ status: 200, body: {
+      supplierResponse: "정상", supplierRespondedAt: hours(-5).toISOString(), inspection: "정상", photoFileIds: [ownPhoto],
+    } });
+  });
+  it("같은 판매처 번호로 새 취소 회차가 열려도 이전 회차의 회신과 사진은 섞이지 않는다", async () => {
+    const { first, second } = await v.build(async () => {
+      const key = { external_claim_key: randomUUID() };
+      const first = await claim("cancel", "고객철회됨", { ...key, closed_at: hours(-2) });
+      const second = await v.claim(first.item, "cancel", "감지됨", null, null, { ...key, claim_round: 2 });
+      const photo = randomUUID();
+      await reply(first.id, first.item, "stop", "이미출고", hours(-3), { photo_asset_id: photo });
+      return { first: first.id, second };
+    });
+    expect(await read(first)).toMatchObject({ status: 200, body: { supplierResponse: "이미출고", photoFileIds: [expect.any(String)] } });
+    expect(await read(second)).toMatchObject({ status: 200, body: { supplierResponse: null, supplierRespondedAt: null, inspection: null, photoFileIds: [] } });
+  });
+  it("검수는 마지막으로 기록한 검수를 고르고, 공급처 회신은 종류와 상관없이 마지막 기록을 고른다", async () => {
+    const made = await v.build(async () => {
+      const made = await claim("return", "판매처처리대기", { version: 1000 });
+      await event(made.id, "TRN-RET-03", "판매처처리대기");
+      await reply(made.id, made.item, "inspection", "정상", hours(-4));
+      await reply(made.id, made.item, "inspection", "이상", hours(-6), { recorded_at: hours(-3) });
+      await reply(made.id, made.item, "arrival", "도착", hours(-5), { recorded_at: hours(-2) });
+      return made;
+    });
+    expect(await read(made.id)).toMatchObject({ status: 200, body: {
+      inspection: "이상", supplierResponse: null, supplierRespondedAt: hours(-5).toISOString(),
+    } });
+  });
   it("교환: 재발송이 든 상품주문을 낸다", async () => {
     const made = await v.build(async () => { const made = await claim("exchange", "재발송대기", { external_created_at: hours(-9) }); await pg.setup.query("UPDATE claims SET replacement_run_id=$2 WHERE id=$1", [made.id, made.run]); return made; });
     expect((await read(made.id)).body).toEqual({ ...empty, id: made.id, revision: 0, orderItemId: made.item, productName: "제주 감귤", optionName: "5kg", kind: "EXCHANGE", rawState: "합성", cancelState: null, returnState: "재발송대기",
@@ -76,10 +116,9 @@ describe("저장된 값", () => {
     const key = { external_claim_key: "order-state-cancel:1", external_created_at: hours(-2) }, [cancel, back] = await v.build(async () => [await claim("cancel", "감지됨", key), await claim("return", "접수감지", key)]);
     expect((await read(cancel!.id)).body.kind).toBe("ORDER_CANCELED"); expect((await read(back!.id)).body.kind).toBe("RETURN");
   });
-  // 임시 값이다. 계약이 null을 받으면 이 시험의 기대만 null로 바꾼다(R124).
-  it("판매처가 접수 시각을 주지 않았으면 우리가 확인한 시각이다", async () => {
+  it("판매처 접수 시각이 없으면 null이고 관측 시각은 따로 응답한다", async () => {
     const made = await v.build(() => claim("cancel", "감지됨", { external_created_at: null }));
-    expect((await read(made.id)).body.occurredAt).toBe(hours(-1).toISOString());
+    expect(await read(made.id)).toMatchObject({ status: 200, body: { occurredAt: null, observedAt: hours(-1).toISOString() } });
   });
   it("모르는 글자의 회신은 답한 시각만 내고 글은 내지 않는다", async () => {
     const made = await v.build(async () => { const made = await claim("cancel", "판매자확인필요"); await reply(made.id, made.item, "stop", "이상한결과글", hours(-3)); return made; });
