@@ -209,6 +209,8 @@ describe("T277-88 상품 snapshot 실제 HTTP", () => {
     const item = (await pg.setup.query("SELECT id FROM order_items i WHERE sale_option_id=$1 AND NOT EXISTS(SELECT 1 FROM fulfillment_runs f WHERE f.order_item_id=i.id) LIMIT 1", [data.optionIds[0]])).rows[0].id;
     // 주문보다 일찍 끝난 이행은 저장되지 않는다(DB.md §29.5). 가림만 시험하도록 주문한 때를 snapshot보다 먼저 옮긴다.
     await pg.setup.query("UPDATE orders SET ordered_at='2025-01-01T00:00:00Z' WHERE id=(SELECT order_id FROM order_items WHERE id=$1)", [item]);
+    // 연결되지 않은 주문은 발주보류가 될 수 없다(DB.md §34.3). 같은 상품의 연결을 가리키게 한다.
+    expect((await pg.setup.query("UPDATE order_items i SET listing_id=r.listing_id,mapping_rule_id=r.id FROM mapping_rules r WHERE i.id=$1 AND r.seller_id=i.seller_id AND r.sale_option_id=i.sale_option_id AND r.retired_at IS NULL", [item])).rowCount).toBe(1);
     const first = await body("/products?limit=1");
     // Reuse the retention suite's original terminal-event path; do not forge mask_due_at.
     await pg.setup.query("BEGIN");

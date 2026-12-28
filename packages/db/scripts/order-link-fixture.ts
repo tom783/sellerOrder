@@ -18,6 +18,13 @@ export async function linked(db: pg.Client, seller: string | null, source: strin
   const mapping_rule_id = (await db.query("INSERT INTO mapping_rules(seller_id,listing_id,sales_source_id,external_product_id,option_text_exact,sale_option_id,quantity_multiplier,revision,approved_by,approved_at) SELECT id,$2,$3,$4,'합성',$5,1,1,owner_user_id,clock_timestamp() FROM sellers WHERE id=$1 RETURNING id", [seller, listing_id, source, key, option])).rows[0].id as string;
   return { listing_id, mapping_rule_id };
 }
+/** 상품 하나와 그 연결을 만든다. 상품이 무엇인지는 보지 않는 시험이 연결된 주문을 넣을 때 쓴다. */
+export async function linkedOption(db: pg.Client, seller: string, source: string): Promise<Link & { sale_option_id: string }> {
+  const supplier = (await db.query("INSERT INTO suppliers(seller_id,name,kind,contact_ref,delivery_channel,send_mode,confirmed_batch_count,confirmation_due_rule) VALUES($1,'합성 연결','supplier','합성','portal_notification','review',0,'합성') RETURNING id", [seller])).rows[0].id as string;
+  const product = (await db.query("INSERT INTO products(seller_id,name,default_supplier_id) VALUES($1,'합성 연결',$2) RETURNING id", [seller, supplier])).rows[0].id as string;
+  const sale_option_id = (await db.query("INSERT INTO sale_options(seller_id,product_id,name) VALUES($1,$2,'합성 연결') RETURNING id", [seller, product])).rows[0].id as string;
+  return { sale_option_id, ...await linked(db, seller, source, sale_option_id) };
+}
 /** 주문의 상품 연결을 바꾼다. 판매 옵션과 연결을 함께 옮기고, 옵션이 없으면 둘 다 비운다. */
 export async function relink(db: pg.Client, items: string[], option: string | null) {
   for (const item of items) {
