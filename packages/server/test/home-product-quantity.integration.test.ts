@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { writeFileSync } from "node:fs";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -6,6 +6,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import type { FormatsPlugin } from "ajv-formats";
 import { parse } from "yaml";
 import { fixture } from "./pg-fixture.ts";
+import { businessDay } from "./fixtures/business-day.ts";
 import { reschedule, seedReadProvider, seedTodayDispatch } from "./fixtures/read-provider.ts";
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
 import { OwnerSessions, ownerCredential } from "../src/auth.ts";
@@ -14,7 +15,9 @@ import { readQuery } from "../src/read-request.ts";
 import { readHomeProductQuantities } from "../src/home-product-quantities.ts";
 
 let pg: Awaited<ReturnType<typeof fixture>>, http: Awaited<ReturnType<typeof readProviderHttp>>;
-beforeAll(async () => { pg = await fixture(); http = await readProviderHttp(pg); });
+let startDay: Awaited<ReturnType<typeof businessDay>>;
+beforeAll(async () => { pg = await fixture(); startDay = await businessDay(pg); http = await readProviderHttp(pg); });
+beforeEach(() => startDay());
 afterAll(async () => { await http?.close(); await pg?.close(); });
 
 async function quantities(token: string, snapshot: string, productId: string, batchIds: string[]) {
