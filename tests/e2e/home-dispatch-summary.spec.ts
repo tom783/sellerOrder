@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { allRows, allSent, automatic, counts, dispatchApi, dispatchProducts, file, future, nothingRead, overdue, productDispatches, row, sent, today, unknownCounts } from "./dispatch-fixture.ts";
+import { allRows, allSent, asOf, automatic, counts, dispatchApi, dispatchProducts, file, future, nothingRead, overdue, productDispatches, row, sent, today, unknownCounts } from "./dispatch-fixture.ts";
 import { problem } from "./fixtures.ts";
 
 const path = "/?homeFilter=today_dispatch";
@@ -50,6 +50,26 @@ test("옛 서버이거나 이번 발주에서 빠진 주문이 0건이면 요약
   scene.excluded = { state: "known", orderCount: 0, items: [], omittedOrderCount: 0 };
   await page.reload();
   await expect.poll(() => summary(page).innerText()).toBe(before);
+});
+
+test("다음 발주의 세 상태를 받아도 발주 요약과 빠진 주문을 그대로 표시한다", async ({ page }) => {
+  const scene = await dispatchApi(page);
+  scene.excluded = { state: "known", orderCount: 2, omittedOrderCount: 0,
+    items: [{ displayName: "빠진 예시 상품", productId: null, reason: "mapping_required", orderCount: 2, taskState: "uncollected", taskId: null }] };
+  await page.goto(path);
+  await expect(summary(page).getByRole("heading", { name: "이번 발주에서 빠진 주문 2건", exact: true })).toBeVisible();
+  await expect(summary(page)).toContainText("빠진 예시 상품");
+  const before = await summary(page).innerText();
+  const nextValues = [
+    { state: "scheduled", at: "2026-12-25T00:00:00Z", asOf },
+    { state: "none", at: null, asOf, reason: "no_enabled_time" },
+    { state: "unknown", at: null, asOf },
+  ] as const;
+  for (const next of nextValues) {
+    scene.next = next;
+    await page.reload();
+    await expect.poll(() => summary(page).innerText()).toBe(before);
+  }
 });
 
 test("발주서를 키보드로 펴고 접으며 편 동안에만 수량이 붙는다", async ({ page }) => {
@@ -569,7 +589,7 @@ for (const [name, check] of [["확인 중", "checking"], ["확인 못 함", "fai
   await expect(summary(page).locator(".dispatch-sheet")).toHaveCount(7);
   await expect(list(page).getByRole("alert")).toContainText("상품 목록");
   await expect(list(page).locator(".dispatch-index-skeleton")).toHaveCount(0);
-  scene.list = undefined; await list(page).getByRole("alert").getByRole("button").click();
+  scene.list = undefined; await list(page).getByRole("button", { name: "다시 시도", exact: true }).click();
   await expect(list(page).getByRole("link")).toHaveCount(9);
   await expect(list(page).getByRole("alert")).toHaveCount(0);
 });

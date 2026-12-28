@@ -58,13 +58,16 @@ try {
   }
   process.stdout.write(`통과 XC01 짝 ${pairs.length}개를 먼저 저장하는 쪽과 격리 수준을 바꿔 ${ran}번. 어긋난 모습 0건, 먼저 잠가 40P01 0건, REPEATABLE READ의 나중 쪽은 40001\n`);
 
-  // XC05: 취소 감지와 재발송만 끝내기(DB.md §32.6). 취소가 먼저면 재발송만 끝낼 수 없다. 재발송이 먼저면 그 취소는 끝난 뒤에 읽힌 취소라 저장된다. 먼저 잠그지 않아도 같다.
+  // XC05: 취소 감지와 재발송의 단독 종결이 엇갈려도 단독 종결은 실패한다.
   let alone = 0; for (const k of ["manual", "trade_link"] as const) for (const iso of isos) for (const claimFirst of [true, false]) for (const root of [true, false]) {
     const o = await lay(k, { name: "", base: ["ORD-12", "ORD-14"], sent: true, left: say(), right: say(), want: [ok, ok] }), wrap = (r: Run) => root ? locked(o, r) : r, seen = wrap(t.play(o, "감지")), stop = wrap(t.play(o, "확인", "ORD-28")), label = `취소 감지와 재발송만 끝내기 / ${k} / ${iso} / ${claimFirst ? "취소" : "재발송"} 먼저 / 잠금 ${root}`;
-    const got = await race(iso, claimFirst ? seen : stop, claimFirst ? stop : seen); assert.deepEqual(got, [ok, iso === "REPEATABLE READ" ? serial : claimFirst ? no("이행중단과 함께 처리하지 않은 취소가 남음") : ok], label);
-    const f = (await db.query("SELECT (SELECT state FROM fulfillment_runs WHERE id=$1) run,(SELECT count(*)::int FROM claims WHERE order_item_id=$2 AND kind='cancel') cancels", [o.run, o.item])).rows[0]; assert.deepEqual(f, claimFirst ? { run: "출고중지됨", cancels: 1 } : { run: "이행중단", cancels: iso === "REPEATABLE READ" ? 0 : 1 }, label); alone++;
+    const got = await race(iso, claimFirst ? seen : stop, claimFirst ? stop : seen); const missing = no("같은 취소 회차가 판매처에서 완료된 관측 필요");
+    assert.deepEqual(got, claimFirst
+      ? [ok, iso === "REPEATABLE READ" ? serial : no("이행중단과 함께 처리하지 않은 취소가 남음")]
+      : [missing, ok], label);
+    const f = (await db.query("SELECT (SELECT state FROM fulfillment_runs WHERE id=$1) run,(SELECT count(*)::int FROM claims WHERE order_item_id=$2 AND kind='cancel') cancels", [o.run, o.item])).rows[0]; assert.deepEqual(f, { run: "출고중지됨", cancels: 1 }, label); alone++;
   }
-  process.stdout.write(`통과 XC05 취소 감지와 재발송만 끝내기를 ${alone}번: 취소가 먼저면 끝내기를 거부, 재발송이 먼저면 둘 다 저장, REPEATABLE READ의 나중 쪽은 40001\n`);
+  process.stdout.write(`통과 XC05 취소 감지와 재발송만 끝내기를 ${alone}번: 두 순서 모두 재발송만 끝내기를 거부하고 취소 감지는 한 건 저장\n`);
 
   // XC02: 취소 감지와 회수 종결. 둘 다 저장되고, 취소가 열려 있으므로 기한은 비어 있다. 같은 클레임을 두 수집이 함께 읽으면 한 줄만 남는다.
   let both = 0; for (const kind of ["return", "exchange"] as const) for (const iso of isos) for (const claimFirst of [true, false]) {
@@ -90,7 +93,11 @@ try {
 
   // XC04: 줄을 서지 않고 엇갈리는 차례. A가 재발송 이행을 옮기고, B가 같은 교환을 고치고, A가 그 교환을 옮긴다. 상품주문을 먼저 잠그면 B가 기다리고, 잠그지 않으면 서로 기다려 한쪽이 40P01이다.
   const seen = { first: 0, bare: 0 }; for (const k of ["manual", "trade_link"] as const) for (const [name, move, after] of [["품절", ["ORD-16"], ["RET-08"]], ["정상 종료", ["송장", "ORD-10", "ORD-45"], ["RET-07"]]] as const) for (const touch of ["다시 읽음", "다른 결과"]) for (const root of [true, false]) {
-    const o = await lay(k, { ...pairs[0]!, base: [] }), read: Run = touch === "다시 읽음" ? c => c.query("UPDATE claims SET external_status_raw='다시 읽음' WHERE id=$1", [o.swap]) : steps(o, "=done"), got = await weave(db, one, two, a, steps(o, ...move), steps(o, ...after), read, root ? locked(o, async () => {}) : undefined), label = `${name} ↔ ${touch} / ${k} / ${root ? "먼저 잠금" : "잠그지 않음"}`;
+    const o = await lay(k, { ...pairs[0]!, base: [] });
+    const read: Run = touch === "다시 읽음" ? c => c.query(
+      "UPDATE claims SET external_status_raw='다시 읽음',observed_at=$2 WHERE id=$1", [o.swap, late],
+    ) : steps(o, "=done");
+    const got = await weave(db, one, two, a, steps(o, ...move), steps(o, ...after), read, root ? locked(o, async () => {}) : undefined), label = `${name} ↔ ${touch} / ${k} / ${root ? "먼저 잠금" : "잠그지 않음"}`;
     if (root) { assert.deepEqual(got, [ok, touch === "다시 읽음" ? ok : check], label); seen.first++; } else { assert.equal(got.filter(x => x.startsWith("40P01")).length, 1, `${label}: ${got}`); seen.bare++; } await sound(o, label);
   }
   process.stdout.write(`통과 XC04 이행과 클레임을 엇갈려 쓰면 상품주문을 먼저 잠근 ${seen.first}번은 교착이 없고, 잠그지 않은 ${seen.bare}번은 한쪽이 40P01이며 어긋난 저장은 없음\n`);

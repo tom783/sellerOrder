@@ -80,18 +80,36 @@ export class ReadFailure extends Error {
   readonly at = performance.now();
   readonly restartList: boolean;
   readonly code?: string;
+  get retryAt() { return this.at + this.retryAfterSeconds * 1000; }
   constructor(message: string, retryable: boolean, retryAfterSeconds = 0, restartList = false, code?: string) {
     super(message); this.retryable = retryable; this.retryAfterSeconds = retryAfterSeconds; this.restartList = restartList; this.code = code;
   }
 }
+// OwnerApi.read의 10초 한도 뒤에 응답을 받고 본문을 읽는 데 2초를 남긴다.
+const readTimeoutMs = 12_000;
+
 export async function readApi<T>(path: string, schema: z.ZodType<T>, signal: AbortSignal): Promise<T> {
-  let response: Response;
-  try { response = await fetch(path, { credentials: "same-origin", cache: "no-store", referrerPolicy: "no-referrer", signal, headers: { accept: "application/json" } }); }
-  catch (error) {
-    if (signal.aborted) throw error;
-    throw new ReadFailure("연결을 확인하고 다시 시도해 주세요.", true);
+  signal.throwIfAborted();
+  const request = new AbortController();
+  const cancel = () => request.abort(signal.reason);
+  signal.addEventListener("abort", cancel, { once: true });
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    request.abort();
+  }, readTimeoutMs);
+  let response: Response, json: unknown;
+  try {
+    response = await fetch(path, { credentials: "same-origin", cache: "no-store", referrerPolicy: "no-referrer", signal: request.signal, headers: { accept: "application/json" } });
+    json = await response.json().catch(() => null);
+    request.signal.throwIfAborted();
+  } catch {
+    signal.throwIfAborted();
+    throw new ReadFailure(timedOut ? "정보를 불러오지 못했습니다." : "연결을 확인하고 다시 시도해 주세요.", true);
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", cancel);
   }
-  const json: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     const parsed = problemSchema.safeParse(json);
     const code = parsed.success ? parsed.data.code : "";

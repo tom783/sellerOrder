@@ -14,6 +14,7 @@ import { homeTaskGroup } from "./home-task-group.ts";
 import { countsRemaining, documented, remainingSql } from "./home-catalog-sql.ts";
 import { deadlineWhen, type DeadlineKind } from "./home-task-facts.ts";
 import { homeTaskDetails, taskListing } from "./home-detail-reader.ts";
+import { readExcludedOrders } from "./home-excluded-orders.ts";
 import { dispatchAttention, foldHomeDispatchRows, projectHomeTaskRows, type HomeRowFact } from "./home-task-rows.ts";
 
 type Task = Selectable<Database["read_snapshot_tasks"]>;
@@ -51,7 +52,7 @@ export class HomeReader {
    * 할 일마다 저장된 due_at 하나로 합쳤을 수 있는 기한의 수. 걸린 주문과 근거 예외 가운데 많은 쪽이고, 셀 수 없으면 null이다.
    * 같은 스냅샷에서 늘 같도록 고정된 구성이나, 그 뒤에 바뀌어도 답이 달라지지 않는 사실만 센다.
    */
-  private async deadlineSources(context: TenantContext, selection: SnapshotSelection, rows: Task[], included: ReadonlyMap<string, readonly { order_item_id: string }[]>, batches: ReadonlyMap<string, S["Batch"]>) {
+  private async deadlineSources(context: TenantContext, selection: SnapshotSelection, rows: Task[], included: ReadonlyMap<string, readonly { remaining: boolean | null }[]>, batches: ReadonlyMap<string, S["Batch"]>) {
     const listings = [...new Set(rows.flatMap(row => row.target_kind === "mapping_group" && row.urgent && row.due_at !== null && row.due_at <= selection.root.as_of ? row.listing_ids : []))];
     // 그때 연결을 기다렸을 수 있는 주문. 그 뒤에 온 주문과 그때 이미 끝난 주문만 뺀다.
     const waiting = new Map(listings.length ? (await sql<{ listing_id: string; orders: number }>`select i.listing_id,count(*)::integer as orders
@@ -66,7 +67,7 @@ export class HomeReader {
       from read_snapshots r join claims c on c.seller_id=r.seller_id and c.order_item_id=any(${claimed}::uuid[]) and c.created_at<=r.as_of and (c.closed_at is null or c.closed_at>r.as_of)
       where r.seller_id=${context.sellerId}::uuid and r.id=${selection.root.id}::uuid group by c.order_item_id`.execute(context.tx)).rows.map(row => [row.item_id, row.claims]) : []);
     const orders = (row: Task): number | null => {
-      if (row.target_kind === "batch") return (row.action_key === "send_batch" ? included.get(row.target_id!)?.length : new Set(batches.get(row.target_id!)?.lines.map(line => line.orderItemId)).size) || null;
+      if (row.target_kind === "batch") return (row.action_key === "send_batch" ? included.get(row.target_id!)?.filter(line => line.remaining !== false).length : new Set(batches.get(row.target_id!)?.lines.map(line => line.orderItemId)).size) || null;
       if (row.target_kind === "mapping_group") return row.listing_ids.reduce((sum, id) => sum + (waiting.get(id) ?? 0), 0) || null;
       // 품목명 빠짐은 걸린 주문마다 예외가 하나다. 다른 옵션·상품·공급처의 할 일은 걸린 주문 수가 저장돼 있지 않다.
       if (row.target_kind === "sale_option") return row.action_key === "supplier_item_name_missing" ? row.exception_ids.length : null;
@@ -125,7 +126,9 @@ export class HomeReader {
       if (row.target_kind === "order_item") affected.add(row.target_id!);
       if (row.target_kind === "claim") { const claim = claimsById.get(row.target_id!); if (claim) affected.add(claim.order_item_id); }
       if (row.target_kind === "mapping_group") for (const listing of row.listing_ids) for (const id of itemsByListing.get(listing) ?? []) affected.add(id);
-      if (row.target_kind === "batch" && row.action_key === "send_batch") for (const line of includedByBatch.get(row.target_id!) ?? []) affected.add(line.order_item_id);
+      if (row.target_kind === "batch" && row.action_key === "send_batch") for (const line of includedByBatch.get(row.target_id!) ?? []) {
+        if (line.remaining !== false) affected.add(line.order_item_id);
+      }
       else if (row.target_kind === "batch") for (const line of batchesById.get(row.target_id!)?.lines ?? []) affected.add(line.orderItemId);
       if (!reasons[row.action_key]) throw new ApiError("TEMPORARILY_UNAVAILABLE");
       const group = homeTaskGroup(row);
@@ -198,7 +201,9 @@ export class HomeReader {
         const batch = metadataById.get(row.batch_id); if (!batch) throw new ApiError("INVALID_CURSOR");
         const included = includedByBatch.get(row.batch_id) ?? [];
         const attention = dispatchAttention(row.scheduled_at, row.earliest_dispatch_due_at, row.late_order_count, selection.root.as_of);
-        return { mode: batch.mode_snapshot, route: row.channel_snapshot, sentToday: sentToday.has(row.batch_id),
+        const sent = sentToday.has(row.batch_id);
+        return { mode: batch.mode_snapshot, route: row.channel_snapshot, sentToday: sent,
+          retryDeliverySetsDiffer: sent && row.batch_state === "전달실패" && included.some(item => item.remaining === false),
           ...(attention ? { dispatchAttention: attention } : {}),
           batch: { id: row.batch_id, supplierId: batch.supplier_id, supplierName: batch.supplier_name, scheduledAt: row.scheduled_at.toISOString(),
             state: row.batch_state as S["Batch"]["state"], channel: "unknown" as const, deliveredAt: row.delivered_at?.toISOString() ?? null },
@@ -262,10 +267,18 @@ export class HomeReader {
       nextCursor: hasMore ? await this.snapshots.cursor(context, selection, query, selection.after + visible.length) : null };
   }
   async dispatches(context: TenantContext, facts: SourceFacts, query: ReadQuery, home?: HomeFacts): Promise<S["HomeDispatchPage"]> {
-    const selection = await this.snapshots.select(context, facts, query, home), { model } = await this.model(context, facts, selection);
-    const all = model.summary().pendingDispatch.state === "known" ? model.dispatches : [], page = all.slice(selection.after, selection.after + query.limit + 1), visible = page.slice(0, query.limit), hasMore = page.length > query.limit;
-    return { snapshot: selection.token, asOf: model.input.asOf, coverage: model.input.dispatchCoverage, pendingDispatch: model.summary().pendingDispatch,
-      items: model.summary().pendingDispatch.state === "known" ? visible.map(r => r.row) : [], hasMore, nextCursor: hasMore ? await this.snapshots.cursor(context, selection, query, selection.after + visible.length) : null };
+    const selection = await this.snapshots.select(context, facts, query, home), { model, tasks, products } = await this.model(context, facts, selection);
+    // 발주 요약 전체의 값이라 어느 쪽에서나 같은 스냅샷 값을 읽는다.
+    const excludedOrders = await readExcludedOrders(context, selection.root, tasks.map(({ row }) => row), new Map(products.map(product => [product.product_id, product])));
+    const root = selection.root;
+    const nextDispatch: S["NextDispatch"] | undefined = root.next_dispatch_state === null ? undefined : {
+      state: root.next_dispatch_state, at: root.next_dispatch_at?.toISOString() ?? null, asOf: root.as_of.toISOString(),
+      ...(root.next_dispatch_reason === null ? {} : { reason: root.next_dispatch_reason }),
+    };
+    const all = model.readDispatches, page = all.slice(selection.after, selection.after + query.limit + 1), visible = page.slice(0, query.limit), hasMore = page.length > query.limit;
+    return { snapshot: selection.token, asOf: model.input.asOf, coverage: model.input.dispatchCoverage, pendingDispatch: model.summary().pendingDispatch, excludedOrders,
+      ...(nextDispatch === undefined ? {} : { nextDispatch }),
+      items: visible.map(r => r.row), hasMore, nextCursor: hasMore ? await this.snapshots.cursor(context, selection, query, selection.after + visible.length) : null };
   }
   async sales(context: TenantContext, facts: SourceFacts, query: ReadQuery): Promise<S["HomeProductSalesPage"]> {
     const selection = await this.snapshots.select(context, facts, query), coverage = await this.coverage(context, selection, "sales"), products = await this.coverage(context, selection, "products");

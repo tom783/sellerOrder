@@ -39,6 +39,11 @@ afterAll(async () => { await http?.close(); await pg?.close(); });
 const get = (path: string, token = owner.token) => http.get(path, token);
 async function body<T>(path: string, token = owner.token): Promise<T> { const r = await get(path, token); expect(r.status, await r.clone().text()).toBe(200); return r.json(); }
 const summary = (token?: string) => body<S["HomeSummary"]>(`/home/summary${token ? `?homeSnapshot=${token}` : ""}`);
+// 주문별 다음 발주의 조회 시각은 할 일 스냅샷과 별도다(DB.md §30.7).
+const itemsWithoutDetailAsOf = (items: readonly S["HomeTask"][]) => items.map(task => {
+  const nextDispatch = task.detail?.nextDispatch;
+  return nextDispatch ? { ...task, detail: { ...task.detail, nextDispatch: { ...nextDispatch, asOf: undefined } } } : task;
+});
 // Only a synthetic privileged clock seed moves expiry; the runtime guard is unchanged.
 async function expire(token: string, seconds: number) {
   await pg.setup.query("BEGIN");
@@ -176,7 +181,9 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
     await changeSnapshotException(isolated.sellerId, isolated.userId, before.items[0]!.id, "in_progress");
     await changeSnapshotException(isolated.sellerId, isolated.userId, before.items[0]!.id, "resolve");
     const after = await body<S["HomeTaskPage"]>(path, isolated.token);
-    expect(after.items).toEqual(before.items); expect(after.total).toEqual(before.total);
+    expect(itemsWithoutDetailAsOf(after.items)).toEqual(itemsWithoutDetailAsOf(before.items));
+    expect(Date.parse(after.items[0]!.detail!.nextDispatch!.asOf)).toBeGreaterThan(Date.parse(before.items[0]!.detail!.nextDispatch!.asOf));
+    expect(after.total).toEqual(before.total);
     const fresh = await body<S["HomeTaskPage"]>("/home/tasks", isolated.token);
     expect(fresh.items).toHaveLength(1);
   });
@@ -291,6 +298,7 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
     expect((await get("/home/product-sales?from=2026-01-01T00:00:00Z")).status).toBe(400);
   });
   it("필터 생략은 전체 범위 선택과 같은 긴급·남은 할 일을 페이지 경계까지 반환한다", async () => {
+    const comparable = (page: S["HomeTaskPage"]) => ({ ...page, nextCursor: null, items: itemsWithoutDetailAsOf(page.items) });
     const s = await summary();
     const base = `/home/tasks?homeSnapshot=${s.snapshot}&limit=1`;
     const urgent = await body<S["HomeTaskPage"]>(`${base}&filter=urgent`);
@@ -304,25 +312,25 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
     const first = await body<S["HomeTaskPage"]>(base);
     const explicit = await body<S["HomeTaskPage"]>(`${base}&scope=all`);
     expect(first.filter).toBe("all"); expect(first.total.value).toBe(s.urgent.value! + s.remainingTodos.value!);
-    expect(first.items).toEqual(urgent.items); expect(first.hasMore).toBe(true);
-    expect({ ...first, nextCursor: null }).toEqual({ ...explicit, nextCursor: null });
+    expect(itemsWithoutDetailAsOf(first.items)).toEqual(itemsWithoutDetailAsOf(urgent.items)); expect(first.hasMore).toBe(true);
+    expect(comparable(first)).toEqual(comparable(explicit));
     const next = await body<S["HomeTaskPage"]>(`${base}&scope=all&cursor=${first.nextCursor}`);
     const explicitNext = await body<S["HomeTaskPage"]>(`${base}&cursor=${explicit.nextCursor}`);
-    expect({ ...next, nextCursor: null }).toEqual({ ...explicitNext, nextCursor: null });
+    expect(comparable(next)).toEqual(comparable(explicitNext));
     const explicitView = await body<S["HomeTaskPage"]>(`${base}&view=tasks`);
     const nextWithExplicitView = await body<S["HomeTaskPage"]>(`${base}&view=tasks&cursor=${first.nextCursor}`);
     const nextWithImplicitView = await body<S["HomeTaskPage"]>(`${base}&cursor=${explicitView.nextCursor}`);
-    expect({ ...nextWithExplicitView, nextCursor: null }).toEqual({ ...next, nextCursor: null });
-    expect({ ...nextWithImplicitView, nextCursor: null }).toEqual({ ...next, nextCursor: null });
-    expect(next.items).toEqual(urgentNext.items); expect(next.total).toEqual(first.total);
+    expect(comparable(nextWithExplicitView)).toEqual(comparable(next));
+    expect(comparable(nextWithImplicitView)).toEqual(comparable(next));
+    expect(itemsWithoutDetailAsOf(next.items)).toEqual(itemsWithoutDetailAsOf(urgentNext.items)); expect(next.total).toEqual(first.total);
     expect(next.hasMore).toBe(true);
     const last = await body<S["HomeTaskPage"]>(`${base}&cursor=${next.nextCursor}`);
-    expect(last.items).toEqual(remaining.items); expect(last.hasMore).toBe(false); expect(last.nextCursor).toBeNull();
+    expect(itemsWithoutDetailAsOf(last.items)).toEqual(itemsWithoutDetailAsOf(remaining.items)); expect(last.hasMore).toBe(false); expect(last.nextCursor).toBeNull();
     const category = encodeURIComponent(urgent.items[0]!.category);
     const categorized = await body<S["HomeTaskPage"]>(`/home/tasks?homeSnapshot=${s.snapshot}&category=${category}`);
-    expect(categorized.items).toEqual([...urgentItems, ...remaining.items].filter(row => row.category === urgent.items[0]!.category));
+    expect(itemsWithoutDetailAsOf(categorized.items)).toEqual(itemsWithoutDetailAsOf([...urgentItems, ...remaining.items].filter(row => row.category === urgent.items[0]!.category)));
     const unrelated = await body<S["HomeTaskPage"]>(`/home/tasks?homeSnapshot=${s.snapshot}&scope=unrelated`);
-    expect(unrelated.items).toEqual([...urgentItems, ...remaining.items].filter(row => row.relation === "unrelated"));
+    expect(itemsWithoutDetailAsOf(unrelated.items)).toEqual(itemsWithoutDetailAsOf([...urgentItems, ...remaining.items].filter(row => row.relation === "unrelated")));
     expect(homeTaskPageSchema.safeParse(first).success).toBe(true);
     const valid = validator.compile({ $ref: "https://sellerorder.invalid/home-http#/components/schemas/HomeTaskPage" });
     expect(valid(first), JSON.stringify(valid.errors?.slice(0, 3))).toBe(true);
