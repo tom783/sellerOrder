@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { copyFile, mkdtemp, readdir, rm } from "node:fs/promises";
+import { copyFile, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -20,6 +20,9 @@ try {
   // 앞 판이 받던 자료: 연결도 공급처도 없이 발주대기가 된 주문, 반품이 온 뒤 발주대기가 된 주문, 연결을 두고 해제한 줄
   await t.begin(); const x = await t.goods(), y = await t.goods(), l = await t.line(db, x), loose = await t.sale(db, l, { waiting: true }), returned = await t.sale(db, l, { waiting: true }), follow = await t.sale(db, l), off = await t.line(db, x), left = await t.sale(db, off);
   await t.move(db, loose.run, "ORD-03"); await t.claim(db, returned.item, "return"); await t.move(db, returned.run, "ORD-03", `,supplier_id='${x.s}'`); await db.query("UPDATE mapping_rules SET retired_at=clock_timestamp() WHERE id=$1", [off.rule]); await t.move(db, off.rows[0]!, "MAP-07"); await db.query("COMMIT");
+  // 문서에 적은 적용 전 조회를 그대로 돌린다. 옛 연결을 두고 해제한 줄의 주문은 연결이 적혀 있어 나오지 않는다
+  const preflight = /<!-- sql:mapping-transitions-preflight -->\n```sql\n([\s\S]*?)```/.exec(await readFile(new URL("../../../docs/contracts/DB.md", import.meta.url), "utf8"))?.[1]; assert.ok(preflight, "문서의 적용 전 조회");
+  assert.deepEqual((await db.query(preflight)).rows.map(r => [r.order_item_id, r.unlinked, r.came_back]), [[loose.item, true, false], [returned.item, true, true]].sort((p, q) => String(p[0]) < String(q[0]) ? -1 : 1));
   const original = await dump(t.e.target), facts = async () => (await db.query("SELECT (SELECT jsonb_agg(to_jsonb(f)||jsonb_build_object('x',f.xmin::text) ORDER BY f.id) FROM fulfillment_runs f) f,(SELECT jsonb_agg(to_jsonb(i)||jsonb_build_object('x',i.xmin::text) ORDER BY i.id) FROM order_items i) i,(SELECT jsonb_agg(to_jsonb(s)||jsonb_build_object('x',s.xmin::text) ORDER BY s.id) FROM sales_listings s) s,(SELECT jsonb_agg(to_jsonb(e) ORDER BY e.id) FROM state_events e) e,(SELECT jsonb_agg(to_jsonb(c)||jsonb_build_object('x',c.xmin::text) ORDER BY c.id) FROM claims c) c")).rows[0], was = await facts();
   // 시험 자료의 DB에는 대역 함수가 더 있어 구조는 그 DB의 앞뒤끼리 견준다
   await t.e.migrate(through); const fresh = await dump(t.e.target); assert.notEqual(original, fresh); assert.deepEqual(await facts(), was); await back(); assert.equal(await dump(t.e.target), original); assert.deepEqual(await facts(), was); await t.e.migrate(through); assert.equal(await dump(t.e.target), fresh); assert.deepEqual(await facts(), was);
