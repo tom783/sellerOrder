@@ -3066,7 +3066,8 @@ CREATE FUNCTION public.so_line_left_order(p_seller uuid, p_rows uuid[], p_item u
     AS $$
 DECLARE live uuid[]; o record; BEGIN
  SELECT coalesce(array_agg(m.sale_option_id),'{}') INTO live FROM public.mapping_rules m WHERE m.seller_id=p_seller AND m.listing_id=ANY(p_rows) AND m.retired_at IS NULL;
- FOR o IN SELECT i.id,f.id run FROM public.order_items i JOIN public.fulfillment_runs f ON f.seller_id=i.seller_id AND f.order_item_id=i.id AND f.kind='primary' AND f.ended_at IS NULL AND f.state IN ('발주대기','발주보류')
+ -- 평범한 JOIN으로 되돌리지 않는다. 통계가 없는 표(복원 직후 등)에서 planner가 줄의 주문마다 판매자의 끝나지 않은 이행을 모두 다시 읽는다(§34.9). OFFSET 0이 이행을 주문 하나로 찾게 묶는다.
+ FOR o IN SELECT i.id,f.id run FROM public.order_items i CROSS JOIN LATERAL (SELECT q.id FROM public.fulfillment_runs q WHERE q.seller_id=i.seller_id AND q.order_item_id=i.id AND q.kind='primary' AND q.ended_at IS NULL AND q.state IN ('발주대기','발주보류') OFFSET 0) f
    WHERE i.seller_id=p_seller AND i.listing_id=ANY(p_rows) AND (p_item IS NULL OR i.id=p_item) AND i.quantity_unit='listing' AND i.sale_option_id<>ALL(live) LOOP
   -- 연결이 바뀐 뒤 대체 공급처를 정해 돌아온 옛 상품의 주문(TRN-ORD-18)도 남은 것으로 본다(R507).
   -- 보내는 중인 주문은 두고 갈 수 없다.

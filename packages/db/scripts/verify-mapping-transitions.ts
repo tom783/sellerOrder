@@ -249,5 +249,27 @@ try {
     await allow("재발송하지 않고 끝난 재발송이 마지막이면 서버가 가름", back(again)); await needed("TRN-ORD-42의 예외", [[BACK, "e.transition_id='TRN-ORD-42') THEN RETURN NULL", "e.transition_id='TRN-ORD-42' AND false) THEN RETURN NULL"]], back(again));
     ok("MT18 TRN-RET-27은 나갔을 수 있는 차수에서 빠진 주문에 거부, 재발송하지 않고 끝난 재발송이 마지막이면 받음");
   }
+  { // 두는 것이 맞는 저장과 드문 갈래(R509)
+    { // 보내는 중에 취소로 빠졌다가 풀려 돌아온 주문. 앞 차수로 이미 나갔을 수 있어 둔다(§27.6.1)
+      const { x, y } = await both(), l = await t.line(db, x), i = await t.sale(db, l), go = await t.sale(db, l), b = await t.batch(db, x.s, [i], "전송중"); await step(); await t.before(() => t.move(db, i.run, "ORD-05")); await t.before(() => t.release(db, b, i.item)); await h.delivered(db, await t.sheet(db, x.s, b)); await t.move(db, i.run, "ORD-06"); await step(); const was = await t.facts(i); same("빠졌다가 돌아온 주문", ["발주대기", []], [was.state, await t.lines(i)]);
+      for (const [name, to] of [["변경", y], ["해제", null]] as [string, Goods | null][]) { const keep = async () => { const r = await t.relink(db, l, to); same(`${name}: 다른 주문만 옮기고 나갔을 수 있는 주문은 그대로`, [1, was, to?.option ?? null], [r.moved, await t.facts(i), (await t.facts(go)).o]); };
+        await allow(`나갔을 수 있는 차수에서 빠진 주문을 두고 ${name}`, keep); await needed(`나갔을 수 있는 차수에서 빠진 주문을 두고 ${name}`, [[LEFT, "IF public.so_run_left_sent(p_seller,o.run) THEN CONTINUE; END IF;", ""]], keep); }
+    }
+    { // 산 연결 X·Y 가운데 X를 골라 하나로 맞춤
+      const { x, y } = await both(), l = await t.line(db, x, ["연결됨", "연결됨"]), i = await t.sale(db, l), other = (option: string, revision: number) => insert(db, "mapping_rules", { seller_id: a.seller, listing_id: l.rows[1], sales_source_id: a.source, external_product_id: l.key, option_text_exact: "옛 옵션 글", sale_option_id: option, quantity_multiplier: 1, revision, approved_by: a.user, approved_at: new Date() }); await other(y.option, 910); await step(); const was = await t.facts(i);
+      const pick = async () => { await t.turnLine(db, l, x, 1, {}); same("산 연결은 새 규칙 하나, 이미 X인 주문은 그대로", [[x.option], was], [(await db.query("SELECT sale_option_id o FROM mapping_rules WHERE listing_id=ANY($1) AND retired_at IS NULL", [l.rows])).rows.map(r => r.o), await t.facts(i)]); };
+      await allow("산 연결 둘 가운데 하나를 골라 새 규칙으로 맞춤", pick); await needed("산 연결 둘 가운데 하나를 고름", [[LINE, "live.sale_option_id=ALL(public.so_line_was(s,rows))", "live.sale_option_id=ANY(public.so_line_was(s,rows))"]], pick);
+      const twice = async () => { await t.turnLine(db, l, x, 1, {}); await other(x.option, 911); }; await deny("같은 상품이어도 산 연결을 둘 남김", { by: LINE, message: "연결은 하나여야" }, twice); await killed("같은 상품의 산 연결 둘", [[LINE, "AND m.id<>live.id) THEN", "AND m.sale_option_id<>live.sale_option_id) THEN"]], twice);
+    }
+    { // 옛 옵션이 남은 채 기다리던 주문이, 해제한 저장에서 검사를 당긴 뒤 옛 상품으로 돌아옴. 연결 칸이 바뀌지 않아 이행의 사건만이 근거다
+      const { x } = await both(), l = await t.line(db, x), i = await t.sale(db, l, { waiting: true }), c = await t.sale(db, l, { waiting: true }); await t.point(db, [i.item, c.item], l, x.option, l.rule); await t.claim(db, c.item); await step();
+      for (const [k, name] of [[i, "ORD-03"], [c, "ORD-48"]] as const) { const back = async () => { await t.relink(db, l, null); await pull("ALL"); await t.move(db, k.run, name, `,supplier_id='${x.s}'`, owner); }; await deny(`해제 뒤 옛 옵션이 남은 주문의 ${name}`, pulled("ALL"), back); await killed(`해제 뒤 옛 옵션이 남은 주문의 ${name}`, [SINGLE], back); }
+    }
+    { // 앱이 퇴역 시각을 이 저장보다 이르게 적음
+      const { x, y } = await both(), l = await t.line(db, x); await t.sale(db, l); await step(); const early = (to: Goods, multiplier: number) => async () => { await db.query("UPDATE mapping_rules SET retired_at=transaction_timestamp()-interval '1 second' WHERE id=$1", [l.rule]); await t.rule(db, l.key, l.rows[0]!, to.option, multiplier); await t.move(db, l.rows[0]!, "MAP-08", "", owner); }, was: [string, string, string] = ["so_line_was", "AND m.retired_at IS NOT NULL", "AND m.retired_at IS NOT NULL AND false"];
+      await deny("이른 퇴역 시각으로 바꾸며 주문을 둠", stays, early(y, 1)); await killed("이른 퇴역 시각으로 바꾸며 주문을 둠", [was], early(y, 1)); await deny("이른 퇴역 시각으로 배수만 바꿈", { by: LINE, message: "수량 배수만" }, early(x, 3));
+    }
+    ok("MT19 나갔을 수 있는 차수에서 빠진 주문을 두는 저장과 산 연결 둘 가운데 하나를 고르는 저장은 받음. 같은 상품의 산 연결 둘, 해제 뒤 옛 옵션으로 돌아온 주문, 이르게 적은 퇴역 시각은 거부");
+  }
   await db.query("ROLLBACK"); process.stdout.write(`상품 연결 변경과 해제 ${t.total()}건, 변이 ${tally()}개 검출\n`);
 } finally { await t.e.close(); }
