@@ -1,0 +1,905 @@
+{
+  "before": [
+    {
+      "source": "T277-350-sales-table-header@tom783/T277-350-sales-table-header:cf3d0df(clean) · 빌드 OSnn058UWMNpYk6m1HkhV · 기준 홈 v2 F-042 · 관찰 2026-12-28T013432Z",
+      "browser": "160.0.8195.19",
+      "file": "before-T277-350-sales-table-header@tom783_T277-350-sales-table-header-cf3d0df-clean-build-OSnn058UWMNpYk6m1HkhV-F042-2026-12-28T013432Z-1440x900-top.png",
+      "width": 1440,
+      "height": 900,
+      "mode": "table",
+      "position": "top",
+      "scrollTop": 0,
+      "maxScroll": 322,
+      "windowScrollY": 0,
+      "overflow": 0,
+      "head": [
+        {
+          "own": "상품",
+          "y": 360,
+          "height": 52,
+          "z": "auto",
+          "background": "rgb(255, 255, 255)",
+          "hits": [
+            "상품"
+          ]
+        },
+        {
+          "own": "판매 옵션 수",
+          "y": 360,
+          "height": 52,
+          "z": "auto",
+          "background": "rgb(255, 255, 255)",
+          "hits": [
+            "판매 옵션 수"
+          ]
+        },
+        {
+          "own": "파는 판매처",
+          "y": 360,
+          "height": 52,
+          "z": "auto",
+          "background": "rgb(255, 255, 255)",
+          "hits": [
+            "파는 판매처"
+          ]
+        },
+        {
+          "own": "최근 30일 판매 금액",
+          "y": 360,
+          "height": 52,
+          "z": "auto",
+          "background": "rgb(255, 255, 255)",
+          "hits": [
+            "최근 30일 판매 금액"
+          ]
+        },
+        {
+          "own": "취소·반품 건수",
+          "y": 360,
+          "height": 52,
+          "z": "auto",
+          "background": "rgb(255, 255, 255)",
+          "hits": [
+            "취소·반품 건수"
+          ]
+        }
+      ],
+      "foot": [
+        {
+          "own": "합계 · 12개",
+          "y": 786,
+          "height": 58,
+          "z": "auto",
+          "background": "rgb(236, 239, 243)",
+          "hits": [
+            "합계 · 12개"
+          ]
+        },
+        {
+          "own": "정보 없음",
+          "y": 786,
+          "height": 58,
+          "z": "auto",
+          "background": "rgb(236, 239, 243)",
+          "hits": [
+            "정보 없음"
+          ]
+        },
+        {
+          "own": "",
+          "y": 786,
+          "height": 58,
+          "z": "auto",
+          "background": "rgb(236, 239, 243)",
+          "hits": [
+            ""
+          ]
+        },
+        {
+          "own": "0원",
+          "y": 786,
+          "height": 58,
+          "z": "auto",
+          "background": "rgb(236, 239, 243)",
+          "hits": [
+            "0원"
+          ]
+        },
+        {
+          "own": "3",
+          "y": 786,
+          "height": 58,
+          "z": "auto",
+          "background": "rgb(236, 239, 243)",
+          "hits": [
+            "3"
+          ]
+        }
+      ],
+      "visibleBody": [
+        "횡성 한우 국거리 300g",
+        "제주 은갈치 손질 4토막",
+        "강릉 초당두부 500g 4팩",
+        "포항 반건조 오징어 5미",
+        "상주 곶감 1kg",
+        "통영 생굴 1kg",
+        "합성 상품 7",
+        "합성 상품 8"
+      ]
+    },
+    {
+      "source": "T277-350-sales-table-header@tom783/T277-350-sales-table-header:cf3d0df(clean) · 빌드 OSnn058UWMNpYk6m1HkhV · 기준 홈 v2 F-042 · 관찰 2026-12-28T013432Z",
+      "browser": "160.0.8195.19",
+      "file": "before-T277-350-sales-table-header@tom783_T277-350-sales-table-header-cf3d0df-clean-build-OSnn058UWMNpYk6m1HkhV-F042-2026-12-28T013432Z-1440x900-middle.png",
+      "width": 1440,
+      "height": 900,
+      "mode": "table",
+      "position": "middle",
+      "scrollTop": 161,
+      "maxScroll": 322,
+      "windowScrollY": 0,
+      "overflow": 0,
+      "head": [
+        {
+          "own": "상품",
+          "y": 360,
+          "height": 52,
+          "z": "auto",
+          "background": "rgb(255, 255, 255)",
+          "hits": [
+            "제주 은갈치 손질 4토막",
+            "강릉 초당두부 500g 4팩"
+          ]
+        },
+        {
+          "own": "판매 옵션 수",
+          "y": 360,
+          "height": 52,
+          "z": "auto",
+          "background": "rgb(255, 255, 255)",
+          "hits": [
+            "제주 은갈치 손질 4토막",
+            "강릉 초당두부 500g 4팩"
+          ]
+        },
+        {
+          "own": "파는 판매처",
+          "y": 360,
+          "height": 52,
+          "z": "auto",
+          "background": "rgb(255, 255, 255)",
+          "hits": [
+            "제주 은갈치 손질 4토막",
+            "강릉 초당두부 500g 4팩"
+          ]
+        },
+        {
+          "own": "최근 30일 판매 금액",
+          "y": 360,
+          "height": 52,
+          "z": "auto",
+          "background": "rgb(255, 255, 255)",
+          "hits": [
+            "제주 은갈치 손질 4토막",
+            "강릉 초당두부 500g 4팩"
+          ]
+        },
+        {
+          "own": "취소·반품 건수",
+          "y": 360,
+          "height": 52,
+          "z": "auto",
+          "background": "rgb(255, 255, 255)",
+          "hits": [
+            "제주 은갈치 손질 4토막",
+            "강릉 초당두부 500g 4팩"
+          ]
+        }
+      ],
+      "foot": [
+        {
+          "own": "합계 · 12개",
+          "y": 786,
+          "height": 58,
+          "z": "auto",
+          "background": "rgb(236, 239, 243)",
+          "hits": [
+            "합계 · 12개"
+          ]
+        },
+        {
+          "own": "정보 없음",
+          "y": 786,
+          "height": 58,
+          "z": "auto",
+          "background": "rgb(236, 239, 243)",
+          "hits": [
+            "정보 없음"
+          ]
+        },
+        {
+          "own": "",
+          "y": 786,
+          "height": 58,
+          "z": "auto",
+          "background": "rgb(236, 239, 243)",
+          "hits": [
+            ""
+          ]
+        },
+        {
+          "own": "0원",
+          "y": 786,
+          "height": 58,
+          "z": "auto",
+          "background": "rgb(236, 239, 243)",
+          "hits": [
+            "0원"
+          ]
+        },
+        {
+          "own": "3",
+          "y": 786,
+          "height": 58,
+          "z": "auto",
+          "background": "rgb(236, 239, 243)",
+          "hits": [
+            "3"
+          ]
+        }
+      ],
+      "visibleBody": [
+        "제주 은갈치 손질 4토막",
+        "강릉 초당두부 500g 4팩",
+        "포항 반건조 오징어 5미",
+        "상주 곶감 1kg",
+        "통영 생굴 1kg",
+        "합성 상품 7",
+        "합성 상품 8",
+        "합성 상품 9",
+        "합성 상품 10",
+        "합성 상품 11"
+      ]
+    },
+    {
+      "source": "T277-350-sales-table-header@tom783/T277-350-sales-table-header:cf3d0df(clean) · 빌드 OSnn058UWMNpYk6m1HkhV · 기준 홈 v2 F-042 · 관찰 2026-12-28T013432Z",
+      "browser": "160.0.8195.19",
+      "file": "before-T277-350-sales-table-header@tom783_T277-350-sales-table-header-cf3d0df-clean-build-OSnn058UWMNpYk6m1HkhV-F042-2026-12-28T013432Z-1440x900-bottom.png",
+      "width": 1440,
+      "height": 900,
+      "mode": "table",
+      "position": "bottom",
+      "scrollTop": 322,
+      "maxScroll": 322,
+      "windowScrollY": 0,
+      "overflow": 0,
+      "head": [
+        {
+          "own": "상품",
+          "y": 360,
+          "height": 52,
+          "z": "auto",
+          "background": "rgb(255, 255, 255)",
+          "hits": [
+            "상주 곶감 1kg",
+            "통영 생굴 1kg"
+          ]
+        },
+        {
+          "own": "판매 옵션 수",
+          "y": 360,
+          "height": 52,
+          "z": "auto",
+          "background": "rgb(255, 255, 255)",
+          "hits": [
+            "상주 곶감 1kg",
+            "통영 생굴 1kg"
+          ]
+        },
+        {
+          "own": "파는 판매처",
+          "y": 360,
+          "height": 52,
+          "z": "auto",
+          "background": "rgb(255, 255, 255)",
+          "hits": [
+            "상주 곶감 1kg",
+            "통영 생굴 1kg"
+          ]
+        },
+        {
+          "own": "최근 30일 판매 금액",
+          "y": 360,
+          "height": 52,
+          "z": "auto",
+          "background": "rgb(255, 255, 255)",
+          "hits": [
+            "상주 곶감 1kg",
+            "통영 생굴 1kg"
+          ]
+        },
+        {
+          "own": "취소·반품 건수",
+          "y": 360,
+          "height": 52,
+          "z": "auto",
+          "background": "rgb(255, 255, 255)",
+          "hits": [
+            "상주 곶감 1kg",
+            "통영 생굴 1kg"
+          ]
+        }
+      ],
+      "foot": [
+        {
+          "own": "합계 · 12개",
+          "y": 786,
+          "height": 58,
+          "z": "auto",
+          "background": "rgb(236, 239, 243)",
+          "hits": [
+            "합계 · 12개"
+          ]
+        },
+        {
+          "own": "정보 없음",
+          "y": 786,
+          "height": 58,
+          "z": "auto",
+          "background": "rgb(236, 239, 243)",
+          "hits": [
+            "정보 없음"
+          ]
+        },
+        {
+          "own": "",
+          "y": 786,
+          "height": 58,
+          "z": "auto",
+          "background": "rgb(236, 239, 243)",
+          "hits": [
+            ""
+          ]
+        },
+        {
+          "own": "0원",
+          "y": 786,
+          "height": 58,
+          "z": "auto",
+          "background": "rgb(236, 239, 243)",
+          "hits": [
+            "0원"
+          ]
+        },
+        {
+          "own": "3",
+          "y": 786,
+          "height": 58,
+          "z": "auto",
+          "background": "rgb(236, 239, 243)",
+          "hits": [
+            "3"
+          ]
+        }
+      ],
+      "visibleBody": [
+        "상주 곶감 1kg",
+        "통영 생굴 1kg",
+        "합성 상품 7",
+        "합성 상품 8",
+        "합성 상품 9",
+        "합성 상품 10",
+        "합성 상품 11",
+        "합성 상품 12"
+      ]
+    }
+  ],
+  "after": [
+    {
+      "source": "T277-350-sales-table-header@tom783/T277-350-sales-table-header:49eedc0(clean) · 빌드 ZXA_HuFzGt-L5ETU_4mMj · 기준 홈 v2 F-042 · 관찰 2026-12-28T013658Z",
+      "browser": "160.0.8195.19",
+      "file": "after-T277-350-sales-table-header@tom783_T277-350-sales-table-header-49eedc0-clean-build-ZXA_HuFzGt-L5ETU_4mMj-F042-2026-12-28T013658Z-1440x900-top.png",
+      "width": 1440,
+      "height": 900,
+      "mode": "table",
+      "position": "top",
+      "scrollTop": 0,
+      "maxScroll": 322,
+      "windowScrollY": 0,
+      "overflow": 0,
+      "head": [
+        {
+          "own": "상품",
+          "y": 360,
+          "height": 52,
+          "z": "1",
+          "background": "rgb(255, 255, 255)",
+          "hits": [
+            "상품"
+          ]
+        },
+        {
+          "own": "판매 옵션 수",
+          "y": 360,
+          "height": 52,
+          "z": "1",
+          "background": "rgb(255, 255, 255)",
+          "hits": [
+            "판매 옵션 수"
+          ]
+        },
+        {
+          "own": "파는 판매처",
+          "y": 360,
+          "height": 52,
+          "z": "1",
+          "background": "rgb(255, 255, 255)",
+          "hits": [
+            "파는 판매처"
+          ]
+        },
+        {
+          "own": "최근 30일 판매 금액",
+          "y": 360,
+          "height": 52,
+          "z": "1",
+          "background": "rgb(255, 255, 255)",
+          "hits": [
+            "최근 30일 판매 금액"
+          ]
+        },
+        {
+          "own": "취소·반품 건수",
+          "y": 360,
+          "height": 52,
+          "z": "1",
+          "background": "rgb(255, 255, 255)",
+          "hits": [
+            "취소·반품 건수"
+          ]
+        }
+      ],
+      "foot": [
+        {
+          "own": "합계 · 12개",
+          "y": 786,
+          "height": 58,
+          "z": "auto",
+          "background": "rgb(236, 239, 243)",
+          "hits": [
+            "합계 · 12개"
+          ]
+        },
+        {
+          "own": "정보 없음",
+          "y": 786,
+          "height": 58,
+          "z": "auto",
+          "background": "rgb(236, 239, 243)",
+          "hits": [
+            "정보 없음"
+          ]
+        },
+        {
+          "own": "",
+          "y": 786,
+          "height": 58,
+          "z": "auto",
+          "background": "rgb(236, 239, 243)",
+          "hits": [
+            ""
+          ]
+        },
+        {
+          "own": "0원",
+          "y": 786,
+          "height": 58,
+          "z": "auto",
+          "background": "rgb(236, 239, 243)",
+          "hits": [
+            "0원"
+          ]
+        },
+        {
+          "own": "3",
+          "y": 786,
+          "height": 58,
+          "z": "auto",
+          "background": "rgb(236, 239, 243)",
+          "hits": [
+            "3"
+          ]
+        }
+      ],
+      "visibleBody": [
+        "횡성 한우 국거리 300g",
+        "제주 은갈치 손질 4토막",
+        "강릉 초당두부 500g 4팩",
+        "포항 반건조 오징어 5미",
+        "상주 곶감 1kg",
+        "통영 생굴 1kg",
+        "합성 상품 7",
+        "합성 상품 8"
+      ]
+    },
+    {
+      "source": "T277-350-sales-table-header@tom783/T277-350-sales-table-header:49eedc0(clean) · 빌드 ZXA_HuFzGt-L5ETU_4mMj · 기준 홈 v2 F-042 · 관찰 2026-12-28T013658Z",
+      "browser": "160.0.8195.19",
+      "file": "after-T277-350-sales-table-header@tom783_T277-350-sales-table-header-49eedc0-clean-build-ZXA_HuFzGt-L5ETU_4mMj-F042-2026-12-28T013658Z-1440x900-middle.png",
+      "width": 1440,
+      "height": 900,
+      "mode": "table",
+      "position": "middle",
+      "scrollTop": 161,
+      "maxScroll": 322,
+      "windowScrollY": 0,
+      "overflow": 0,
+      "head": [
+        {
+          "own": "상품",
+          "y": 360,
+          "height": 52,
+          "z": "1",
+          "background": "rgb(255, 255, 255)",
+          "hits": [
+            "상품"
+          ]
+        },
+        {
+          "own": "판매 옵션 수",
+          "y": 360,
+          "height": 52,
+          "z": "1",
+          "background": "rgb(255, 255, 255)",
+          "hits": [
+            "판매 옵션 수"
+          ]
+        },
+        {
+          "own": "파는 판매처",
+          "y": 360,
+          "height": 52,
+          "z": "1",
+          "background": "rgb(255, 255, 255)",
+          "hits": [
+            "파는 판매처"
+          ]
+        },
+        {
+          "own": "최근 30일 판매 금액",
+          "y": 360,
+          "height": 52,
+          "z": "1",
+          "background": "rgb(255, 255, 255)",
+          "hits": [
+            "최근 30일 판매 금액"
+          ]
+        },
+        {
+          "own": "취소·반품 건수",
+          "y": 360,
+          "height": 52,
+          "z": "1",
+          "background": "rgb(255, 255, 255)",
+          "hits": [
+            "취소·반품 건수"
+          ]
+        }
+      ],
+      "foot": [
+        {
+          "own": "합계 · 12개",
+          "y": 786,
+          "height": 58,
+          "z": "auto",
+          "background": "rgb(236, 239, 243)",
+          "hits": [
+            "합계 · 12개"
+          ]
+        },
+        {
+          "own": "정보 없음",
+          "y": 786,
+          "height": 58,
+          "z": "auto",
+          "background": "rgb(236, 239, 243)",
+          "hits": [
+            "정보 없음"
+          ]
+        },
+        {
+          "own": "",
+          "y": 786,
+          "height": 58,
+          "z": "auto",
+          "background": "rgb(236, 239, 243)",
+          "hits": [
+            ""
+          ]
+        },
+        {
+          "own": "0원",
+          "y": 786,
+          "height": 58,
+          "z": "auto",
+          "background": "rgb(236, 239, 243)",
+          "hits": [
+            "0원"
+          ]
+        },
+        {
+          "own": "3",
+          "y": 786,
+          "height": 58,
+          "z": "auto",
+          "background": "rgb(236, 239, 243)",
+          "hits": [
+            "3"
+          ]
+        }
+      ],
+      "visibleBody": [
+        "제주 은갈치 손질 4토막",
+        "강릉 초당두부 500g 4팩",
+        "포항 반건조 오징어 5미",
+        "상주 곶감 1kg",
+        "통영 생굴 1kg",
+        "합성 상품 7",
+        "합성 상품 8",
+        "합성 상품 9",
+        "합성 상품 10",
+        "합성 상품 11"
+      ]
+    },
+    {
+      "source": "T277-350-sales-table-header@tom783/T277-350-sales-table-header:49eedc0(clean) · 빌드 ZXA_HuFzGt-L5ETU_4mMj · 기준 홈 v2 F-042 · 관찰 2026-12-28T013658Z",
+      "browser": "160.0.8195.19",
+      "file": "after-T277-350-sales-table-header@tom783_T277-350-sales-table-header-49eedc0-clean-build-ZXA_HuFzGt-L5ETU_4mMj-F042-2026-12-28T013658Z-1440x900-bottom.png",
+      "width": 1440,
+      "height": 900,
+      "mode": "table",
+      "position": "bottom",
+      "scrollTop": 322,
+      "maxScroll": 322,
+      "windowScrollY": 0,
+      "overflow": 0,
+      "head": [
+        {
+          "own": "상품",
+          "y": 360,
+          "height": 52,
+          "z": "1",
+          "background": "rgb(255, 255, 255)",
+          "hits": [
+            "상품"
+          ]
+        },
+        {
+          "own": "판매 옵션 수",
+          "y": 360,
+          "height": 52,
+          "z": "1",
+          "background": "rgb(255, 255, 255)",
+          "hits": [
+            "판매 옵션 수"
+          ]
+        },
+        {
+          "own": "파는 판매처",
+          "y": 360,
+          "height": 52,
+          "z": "1",
+          "background": "rgb(255, 255, 255)",
+          "hits": [
+            "파는 판매처"
+          ]
+        },
+        {
+          "own": "최근 30일 판매 금액",
+          "y": 360,
+          "height": 52,
+          "z": "1",
+          "background": "rgb(255, 255, 255)",
+          "hits": [
+            "최근 30일 판매 금액"
+          ]
+        },
+        {
+          "own": "취소·반품 건수",
+          "y": 360,
+          "height": 52,
+          "z": "1",
+          "background": "rgb(255, 255, 255)",
+          "hits": [
+            "취소·반품 건수"
+          ]
+        }
+      ],
+      "foot": [
+        {
+          "own": "합계 · 12개",
+          "y": 786,
+          "height": 58,
+          "z": "auto",
+          "background": "rgb(236, 239, 243)",
+          "hits": [
+            "합계 · 12개"
+          ]
+        },
+        {
+          "own": "정보 없음",
+          "y": 786,
+          "height": 58,
+          "z": "auto",
+          "background": "rgb(236, 239, 243)",
+          "hits": [
+            "정보 없음"
+          ]
+        },
+        {
+          "own": "",
+          "y": 786,
+          "height": 58,
+          "z": "auto",
+          "background": "rgb(236, 239, 243)",
+          "hits": [
+            ""
+          ]
+        },
+        {
+          "own": "0원",
+          "y": 786,
+          "height": 58,
+          "z": "auto",
+          "background": "rgb(236, 239, 243)",
+          "hits": [
+            "0원"
+          ]
+        },
+        {
+          "own": "3",
+          "y": 786,
+          "height": 58,
+          "z": "auto",
+          "background": "rgb(236, 239, 243)",
+          "hits": [
+            "3"
+          ]
+        }
+      ],
+      "visibleBody": [
+        "상주 곶감 1kg",
+        "통영 생굴 1kg",
+        "합성 상품 7",
+        "합성 상품 8",
+        "합성 상품 9",
+        "합성 상품 10",
+        "합성 상품 11",
+        "합성 상품 12"
+      ]
+    },
+    {
+      "source": "T277-350-sales-table-header@tom783/T277-350-sales-table-header:49eedc0(clean) · 빌드 ZXA_HuFzGt-L5ETU_4mMj · 기준 홈 v2 F-042 · 관찰 2026-12-28T013658Z",
+      "browser": "160.0.8195.19",
+      "file": "after-T277-350-sales-table-header@tom783_T277-350-sales-table-header-49eedc0-clean-build-ZXA_HuFzGt-L5ETU_4mMj-F042-2026-12-28T013658Z-1024x768-top.png",
+      "width": 1024,
+      "height": 768,
+      "mode": "list",
+      "position": "top",
+      "scrollTop": 0,
+      "maxScroll": 716,
+      "windowScrollY": 0,
+      "overflow": 0,
+      "head": [],
+      "foot": [],
+      "visibleBody": [
+        "횡성 한우 국거리 300g파는 판매처 없음 · 옵션 정보 없음 · 취소·반품 3정보 없음미확인 1건 제외",
+        "제주 은갈치 손질 4토막파는 판매처 없음 · 옵션 정보 없음 · 취소·반품 0정보 없음미확인 1건 제외",
+        "강릉 초당두부 500g 4팩파는 판매처 없음 · 옵션 정보 없음 · 취소·반품 0정보 없음미확인 1건 제외",
+        "포항 반건조 오징어 5미파는 판매처 없음 · 옵션 정보 없음 · 취소·반품 0정보 없음미확인 1건 제외"
+      ]
+    },
+    {
+      "source": "T277-350-sales-table-header@tom783/T277-350-sales-table-header:49eedc0(clean) · 빌드 ZXA_HuFzGt-L5ETU_4mMj · 기준 홈 v2 F-042 · 관찰 2026-12-28T013658Z",
+      "browser": "160.0.8195.19",
+      "file": "after-T277-350-sales-table-header@tom783_T277-350-sales-table-header-49eedc0-clean-build-ZXA_HuFzGt-L5ETU_4mMj-F042-2026-12-28T013658Z-1024x768-bottom.png",
+      "width": 1024,
+      "height": 768,
+      "mode": "list",
+      "position": "bottom",
+      "scrollTop": 716,
+      "maxScroll": 716,
+      "windowScrollY": 0,
+      "overflow": 0,
+      "head": [],
+      "foot": [],
+      "visibleBody": [
+        "합성 상품 9파는 판매처 없음 · 옵션 정보 없음 · 취소·반품 0정보 없음미확인 1건 제외",
+        "합성 상품 10파는 판매처 없음 · 옵션 정보 없음 · 취소·반품 0정보 없음미확인 1건 제외",
+        "합성 상품 11파는 판매처 없음 · 옵션 정보 없음 · 취소·반품 0정보 없음미확인 1건 제외",
+        "합성 상품 12파는 판매처 없음 · 옵션 정보 없음 · 취소·반품 0정보 없음미확인 1건 제외"
+      ]
+    },
+    {
+      "source": "T277-350-sales-table-header@tom783/T277-350-sales-table-header:49eedc0(clean) · 빌드 ZXA_HuFzGt-L5ETU_4mMj · 기준 홈 v2 F-042 · 관찰 2026-12-28T013658Z",
+      "browser": "160.0.8195.19",
+      "file": "after-T277-350-sales-table-header@tom783_T277-350-sales-table-header-49eedc0-clean-build-ZXA_HuFzGt-L5ETU_4mMj-F042-2026-12-28T013658Z-390x844-top.png",
+      "width": 390,
+      "height": 844,
+      "mode": "list",
+      "position": "top",
+      "scrollTop": 0,
+      "maxScroll": 0,
+      "windowScrollY": 0,
+      "overflow": 0,
+      "head": [],
+      "foot": [],
+      "visibleBody": [
+        "횡성 한우 국거리 300g파는 판매처 없음 · 옵션 정보 없음 · 취소·반품 3정보 없음미확인 1건 제외",
+        "제주 은갈치 손질 4토막파는 판매처 없음 · 옵션 정보 없음 · 취소·반품 0정보 없음미확인 1건 제외"
+      ]
+    },
+    {
+      "source": "T277-350-sales-table-header@tom783/T277-350-sales-table-header:49eedc0(clean) · 빌드 ZXA_HuFzGt-L5ETU_4mMj · 기준 홈 v2 F-042 · 관찰 2026-12-28T013658Z",
+      "browser": "160.0.8195.19",
+      "file": "after-T277-350-sales-table-header@tom783_T277-350-sales-table-header-49eedc0-clean-build-ZXA_HuFzGt-L5ETU_4mMj-F042-2026-12-28T013658Z-390x844-bottom.png",
+      "width": 390,
+      "height": 844,
+      "mode": "list",
+      "position": "bottom",
+      "scrollTop": 0,
+      "maxScroll": 0,
+      "windowScrollY": 481,
+      "overflow": 0,
+      "head": [],
+      "foot": [],
+      "visibleBody": [
+        "횡성 한우 국거리 300g파는 판매처 없음 · 옵션 정보 없음 · 취소·반품 3정보 없음미확인 1건 제외",
+        "제주 은갈치 손질 4토막파는 판매처 없음 · 옵션 정보 없음 · 취소·반품 0정보 없음미확인 1건 제외",
+        "강릉 초당두부 500g 4팩파는 판매처 없음 · 옵션 정보 없음 · 취소·반품 0정보 없음미확인 1건 제외",
+        "포항 반건조 오징어 5미파는 판매처 없음 · 옵션 정보 없음 · 취소·반품 0정보 없음미확인 1건 제외",
+        "상주 곶감 1kg파는 판매처 없음 · 옵션 정보 없음 · 취소·반품 0정보 없음미확인 1건 제외",
+        "통영 생굴 1kg파는 판매처 없음 · 옵션 정보 없음 · 취소·반품 0정보 없음미확인 1건 제외"
+      ]
+    },
+    {
+      "source": "T277-350-sales-table-header@tom783/T277-350-sales-table-header:49eedc0(clean) · 빌드 ZXA_HuFzGt-L5ETU_4mMj · 기준 홈 v2 F-042 · 관찰 2026-12-28T013658Z",
+      "browser": "160.0.8195.19",
+      "file": "after-T277-350-sales-table-header@tom783_T277-350-sales-table-header-49eedc0-clean-build-ZXA_HuFzGt-L5ETU_4mMj-F042-2026-12-28T013658Z-320x568-top.png",
+      "width": 320,
+      "height": 568,
+      "mode": "list",
+      "position": "top",
+      "scrollTop": 0,
+      "maxScroll": 0,
+      "windowScrollY": 0,
+      "overflow": 0,
+      "head": [],
+      "foot": [],
+      "visibleBody": []
+    },
+    {
+      "source": "T277-350-sales-table-header@tom783/T277-350-sales-table-header:49eedc0(clean) · 빌드 ZXA_HuFzGt-L5ETU_4mMj · 기준 홈 v2 F-042 · 관찰 2026-12-28T013658Z",
+      "browser": "160.0.8195.19",
+      "file": "after-T277-350-sales-table-header@tom783_T277-350-sales-table-header-49eedc0-clean-build-ZXA_HuFzGt-L5ETU_4mMj-F042-2026-12-28T013658Z-320x568-bottom.png",
+      "width": 320,
+      "height": 568,
+      "mode": "list",
+      "position": "bottom",
+      "scrollTop": 0,
+      "maxScroll": 0,
+      "windowScrollY": 757,
+      "overflow": 0,
+      "head": [],
+      "foot": [],
+      "visibleBody": [
+        "횡성 한우 국거리 300g파는 판매처 없음 · 옵션 정보 없음 · 취소·반품 3정보 없음미확인 1건 제외",
+        "제주 은갈치 손질 4토막파는 판매처 없음 · 옵션 정보 없음 · 취소·반품 0정보 없음미확인 1건 제외",
+        "강릉 초당두부 500g 4팩파는 판매처 없음 · 옵션 정보 없음 · 취소·반품 0정보 없음미확인 1건 제외",
+        "포항 반건조 오징어 5미파는 판매처 없음 · 옵션 정보 없음 · 취소·반품 0정보 없음미확인 1건 제외",
+        "상주 곶감 1kg파는 판매처 없음 · 옵션 정보 없음 · 취소·반품 0정보 없음미확인 1건 제외",
+        "통영 생굴 1kg파는 판매처 없음 · 옵션 정보 없음 · 취소·반품 0정보 없음미확인 1건 제외"
+      ]
+    }
+  ]
+}
