@@ -1,6 +1,8 @@
 # sellerOrder DB 계약 — 0.1.0-draft.54 발주 제외의 저장 사유와 공개 까닭
 
 > T277-352는 `po_exclusions.reason`에 서버가 적을 값을 한 표로 닫고 공개 `BatchLine.exclusionReason`과 하나씩 맞췄다(R503). 표와 쓰는 규칙은 **§16.3.1**이다. DB-INVARIANT-04의 옛 이름은 서버가 읽는 `재조회 실패`로 통일했다. 문서만 고쳤고 migration, 서버, API 계약은 바꾸지 않았다.
+>
+> 같은 판에서 T277-353은 §11.2.2-a 대응표의 `Claim`과 `ClaimSnapshot` 두 행을 `occurredAt`이 null일 수 있는 계약(T277-337)에 맞췄다.
 
 > T277-304는 받은 파일의 전달 확인, 교환 재발송 중 취소의 종결, 같은 판매처 번호로 다시 온 반품·교환의 회차를 저장한다(R444·R497). 규칙과 PG17 시험은 **§33**이다.
 
@@ -1377,7 +1379,7 @@ B1/B2·M1~M4의 저장 모델은 3.1·3.6/4/6절에 이번 판으로 반영했�
 | `OrderItem` | 영속/파생 | quantity>=1·recipient 필수, 연결/기한/관측 nullable; tracking·claimIds·교환 참조 중첩. | orders/order_items·활성 fulfillment_runs·mapping·order_recipients·shipment·claims·po_assignments | revision 합성 CAS·배송 주소 구조는 GAP-09/P3. isExchangeReplacement는 이행/외부 원 유형에서 파생, 새 매출 아님. |
 | `BatchLine` | 영속/파생 | 9키 필수; product/option/exclusionReason nullable, included boolean·행 revision>=0. | po_lines snapshot·po_exclusions·fulfillment_runs의 상품/수량/포함/제외 | revision 투영·행 CAS는 GAP-09. freeze 후 포함 목록 불변. |
 | `Batch` | 영속/파생 | lines[]/count 필수; 확인/전달/잠금/만료/preview/evidence nullable·channel6종. | purchase_orders·po_lines/exclusions·suppliers·delivery_attempts·portal_grants | previewFileId의 차수-자산 연결 및 deliveredAt/confirmedAt 선택 규칙은 GAP-09. share 저장은 3.5로 보강. |
-| `Claim` | 영속/파생 | reason/occurredAt 비NULL 필수, observedAt 별도; kind4종, 상태/회수/환불 nullable. | claims의 독립 취소/반품 상태·기한·외부 원 상태+supplier_replies/사진/재발송 | reason·회수 송장·refundRawState/Amount·occurredAt 외부값 부재 표시 규칙은 GAP-09. 환불 계산 금지. |
+| `Claim` | 영속/파생 | reason 비NULL 필수. occurredAt 키는 필수이고 occurredAt = external_created_at이며 없으면 null, observedAt은 별도이고 대신 채우지 않음; kind4종, 상태/회수/환불 nullable. | claims의 독립 취소/반품 상태·기한·외부 원 상태+supplier_replies/사진/재발송 | reason·회수 송장·refundRawState/Amount 외부값 부재 표시 규칙은 GAP-09. 환불 계산 금지. |
 | `Exception` | 영속/파생 | category4종·state enum; due/urgent/deferred nullable, immediate 별도·actions는 현재 권한 투영. | exceptions·exception_targets·원인 도메인·상품 연결, actions/영향 수는 현재 상태에서 계산 | 고정 action 문자열을 저장 권한으로 사용하지 않음. 즉시긴급 dueAt NULL 유지. |
 | `Activity` | 영속/파생 | actorType4종·actorId nullable, operationId/method/traceId 필수, verificationAt nullable. | state_events.actor_type/actor_id/occurred_at와 job_attempt_events·증거 참조; actorType은 저장된 타입을 공개 enum으로 투영 | actor_id로 타입을 추측하는 API §9 source는 정정 필요. operationId/method/traceId/verificationAt 통합 투영은 G09-J. |
 | `Notification` | 영속/파생 | eventId/occurredAt 필수, due/read/resolved nullable; 알림 생성·읽음·해결 구분. | notifications·state_events.occurred_at·업무 대상/예외 JOIN, 읽음은 read_at | occurredAt=state_events.occurred_at로 DB 저장 의미 해소; API §9의 created_at 병기/KG-05는 낡은 표현. cursor·전달 확인은 GAP-06. |
@@ -1420,7 +1422,7 @@ B1/B2·M1~M4의 저장 모델은 3.1·3.6/4/6절에 이번 판으로 반영했�
 | `WritePermit` | 영속/전달 | 6키 필수 비NULL; guardRevision>=0, expiresAt/confirmationUntil UTC. | job_write_permits.id/lease_id/attempt_id/guard_revision/expires_at/confirmation_until | D08·G09-I. C-08 이름 해소; attempt당 하나/시작·만료·확인기한은 3.5·6.2 보강. 재생을 외부 재송신 권한으로 쓰지 않음. |
 | `Observation` | 영속 검증 근거/전달 | 7키 필수; carrier/번호/증거 nullable, result=applied/not_applied/unknown. | job_targets의 관측/결과·shipments/외부 원 상태·job_attempt_events의 evidence 참조 | targetId와 실제 대상 소속·직전/직후 조회 순서 검증. 관측 snapshot 세부 타입은 P3, 원 payload 전체 저장 금지. |
 | `NormalizedOrder` | 영속 입력 | 수량>=1·Recipient 필수; 금액/외부옵션/교환 참조/기한 nullable, orderType2종. | 검증 후 orders/order_items·order_recipients·fulfillment_runs·교환 claim 참조로 분해 | 원 식별자 seller/source 유일·PII 분리. 외부 교환 참조와 가격 의미는 GAP-01. |
-| `ClaimSnapshot` | 영속 입력 | reason/occurredAt/observedAt 필수, group/dueAt/isRefunded nullable; isRefunded null≠false. | claims 외부 ID/원 상태/시각/기한과 order_item 연결 | reason/isRefunded snapshot 세부는 GAP-09, 외부값 부재와 FALSE를 혼동하지 않음. |
+| `ClaimSnapshot` | 영속 입력 | reason/observedAt 비NULL 필수. occurredAt 키는 필수이고 occurredAt = external_created_at이며 없으면 null, observedAt으로 대신 채우지 않음; group/dueAt/isRefunded nullable; isRefunded null≠false. | claims 외부 ID/원 상태/시각/기한과 order_item 연결 | reason/isRefunded snapshot 세부는 GAP-09, 외부값 부재와 FALSE를 혼동하지 않음. |
 | `ProductItem` | 영속 입력 | product/option 원문·상태/관측 필수; externalOptionId/price nullable. | sales_listings의 상품/옵션 ID·원문·가격/판매상태/관측 시각 | 원문 3값 승인 mapping 유지. option ID/가격은 GAP-01. |
 | `ResultOrderCollect` | 전달 전용/영속 결과 | kind const·items=NormalizedOrder[]·hasMore·nextCursor 모두 필수; nextCursor만 nullable, 성공 범위만 checkpoint 반영. | NormalizedOrder→orders/items/recipients로 검증 후 분해. hasMore/nextCursor는 성공한 collection_checkpoints 범위만 반영 | result envelope/PII 전체 보관 없음. 개별 item의 미수렴·부분 성공을 계승. |
 | `ResultClaimRead` | 전달 전용/영속 결과 | kind const·items=ClaimSnapshot[]·hasMore·nextCursor 모두 필수; nextCursor만 nullable, 성공 범위만 checkpoint 반영. | ClaimSnapshot→claims로 검증 후 분해. hasMore/nextCursor는 성공한 collection_checkpoints 범위만 반영 | result envelope/PII 전체 보관 없음. 개별 item의 미수렴·부분 성공을 계승. |
