@@ -158,14 +158,6 @@
     [
       "node",
       "scripts/verify-unknown-order-quantities.ts"
-    ],
-    [
-      "node",
-      "scripts/verify-mapping-transitions.ts"
-    ],
-    [
-      "node",
-      "scripts/verify-mapping-transitions-concurrency.ts"
     ]
   ],
   "c": [
@@ -256,6 +248,14 @@
     [
       "node",
       "scripts/verify-return-exchange.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-mapping-transitions.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-mapping-transitions-concurrency.ts"
     ]
   ],
   "d": [
