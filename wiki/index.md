@@ -32,6 +32,7 @@
 | [UX 기준](../docs/UX_CRITERIA.md) | 디자인 정책의 기획 입력: UX 기준 U1~U14·레퍼런스 적용 판단·시안 조건 | 서비스 기획 총괄 |
 | [디자인 결정표](../DESIGN.md) | 디자인 일을 시작할 때 먼저 읽는 한 장(줄마다 값·이유·상태, 옛 판은 12-20 폐기) · [오너 디자인 피드백 원장](../design/feedback.md) | 디자인 총괄 |
 | [결정](decisions.md) | 지금 유효한 결정만 | 서비스 기획 총괄 |
+| [저장 요청 시간 한도](write-deadline.md) | 경로 대조, 시간 예산, COMMIT 실패와 재요청 | 개발 총괄 |
 | [배운 것](lessons.md) | 잘한 점 · 잘못한 점 · 다음엔 이렇게 | 서비스 기획 총괄 |
 
 주제 페이지는 필요할 때만 만들고 이 표에 한 줄을 더한다. 틀: 공용 스킬 `work-protocol`의 `references/wiki-template/topic-example.md`.

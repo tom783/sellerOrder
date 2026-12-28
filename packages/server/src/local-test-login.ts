@@ -3,11 +3,13 @@ import type { Server } from "node:http";
 import { ApiError, problemResponse } from "./problem.ts";
 import { serializeSessionCookie, expireSessionCookie, type IssuedSession } from "./auth-cookies.ts";
 import { parseLocalTestLoginFlag } from "./local-test-flag.ts";
+import { bodyLimits, readTextBody } from "./request-body.ts";
+import { withWriteDeadline, type RequestDeadline } from "./request-deadline.ts";
 
 export const localLoginPath = "/v1/auth/local-test/login";
 const cloudSettings = ["K_SERVICE", "K_REVISION", "CLOUD_RUN_JOB", "GOOGLE_CLOUD_PROJECT", "GCLOUD_PROJECT", "GCP_PROJECT", "VERCEL", "FLY_APP_NAME", "AWS_LAMBDA_FUNCTION_NAME", "RENDER", "DYNO"];
 export type VerifiedLocalSession = IssuedSession;
-export interface LocalLoginService { login(label: string): Promise<VerifiedLocalSession> }
+export interface LocalLoginService { login(label: string, deadline: RequestDeadline): Promise<VerifiedLocalSession> }
 
 export function localTestLoginConfigured(env: NodeJS.ProcessEnv): boolean {
   try { return env.NODE_ENV === "development" && parseLocalTestLoginFlag(env.LOCAL_TEST_LOGIN_ENABLED) && env.EXTERNAL_SERVICES_MODE === "mock"
@@ -49,24 +51,28 @@ export class LocalTestLogin {
     }
     if (request.method !== "POST") return problemResponse(new ApiError("NOT_FOUND"));
     try {
-      if (request.headers.get("origin") !== base || request.headers.get("content-type")?.split(";")[0] !== "application/x-www-form-urlencoded") throw new ApiError("CSRF_INVALID");
-      const body = await request.text();
-      if (body.length > 4096) throw new ApiError("BAD_REQUEST");
-      const fields = new URLSearchParams(body), flow = fields.get("flow") ?? "";
-      const cookies = (request.headers.get("cookie") ?? "").split(";").map(cookie => cookie.trim()).filter(cookie => cookie.startsWith("so_local_login="));
-      const [time, nonce, signature, extra] = flow.split(".");
-      const expected = this.sign(`${time}.${nonce}`);
-      if (cookies.length !== 1 || cookies[0] !== `so_local_login=${flow}` || !time || !nonce || !signature || extra !== undefined
-        || !/^\d+$/.test(time) || !/^[A-Za-z0-9_-]{43}$/.test(nonce) || signature.length !== expected.length
-        || !timingSafeEqual(Buffer.from(signature), Buffer.from(expected)) || Date.now() < Number(time) || Date.now() - Number(time) >= 600_000) throw new ApiError("CSRF_INVALID");
-      const label = fields.get("label") ?? "";
-      if (!/^[a-z0-9_-]{1,32}$/.test(label) || [...fields.keys()].some(key => key !== "flow" && key !== "label") || fields.getAll("label").length !== 1 || fields.getAll("flow").length !== 1) throw new ApiError("VALIDATION_FAILED");
-      const session = await this.service.login(label);
-      const headers = new Headers({ location: localLoginPath, "cache-control": "no-store", "referrer-policy": "no-referrer" });
-      // Loopback development uses the same Secure owner/signup cookies as the shared endpoints.
-      headers.append("set-cookie", serializeSessionCookie(session.kind, session.token, session.expiresAt));
-      for (const kind of ["signup", "reconsent", "owner"] as const) if (kind !== session.kind) headers.append("set-cookie", expireSessionCookie(kind));
-      return new Response(null, { status: 303, headers });
+      return await withWriteDeadline(request, async deadline => {
+        if (request.headers.get("origin") !== base || request.headers.get("content-type")?.split(";")[0] !== "application/x-www-form-urlencoded") throw new ApiError("CSRF_INVALID");
+        const body = await readTextBody(request, { ...bodyLimits, maxBytes: 4096, signal: deadline.signal }).catch((error: unknown) => {
+          if (error instanceof ApiError && error.code === "PAYLOAD_TOO_LARGE") throw new ApiError("BAD_REQUEST");
+          throw error;
+        });
+        const fields = new URLSearchParams(body), flow = fields.get("flow") ?? "";
+        const cookies = (request.headers.get("cookie") ?? "").split(";").map(cookie => cookie.trim()).filter(cookie => cookie.startsWith("so_local_login="));
+        const [time, nonce, signature, extra] = flow.split(".");
+        const expected = this.sign(`${time}.${nonce}`);
+        if (cookies.length !== 1 || cookies[0] !== `so_local_login=${flow}` || !time || !nonce || !signature || extra !== undefined
+          || !/^\d+$/.test(time) || !/^[A-Za-z0-9_-]{43}$/.test(nonce) || signature.length !== expected.length
+          || !timingSafeEqual(Buffer.from(signature), Buffer.from(expected)) || Date.now() < Number(time) || Date.now() - Number(time) >= 600_000) throw new ApiError("CSRF_INVALID");
+        const label = fields.get("label") ?? "";
+        if (!/^[a-z0-9_-]{1,32}$/.test(label) || [...fields.keys()].some(key => key !== "flow" && key !== "label") || fields.getAll("label").length !== 1 || fields.getAll("flow").length !== 1) throw new ApiError("VALIDATION_FAILED");
+        const session = await this.service.login(label, deadline);
+        const headers = new Headers({ location: localLoginPath, "cache-control": "no-store", "referrer-policy": "no-referrer" });
+        // Loopback development uses the same Secure owner/signup cookies as the shared endpoints.
+        headers.append("set-cookie", serializeSessionCookie(session.kind, session.token, session.expiresAt));
+        for (const kind of ["signup", "reconsent", "owner"] as const) if (kind !== session.kind) headers.append("set-cookie", expireSessionCookie(kind));
+        return new Response(null, { status: 303, headers });
+      });
     } catch (error) { return problemResponse(error); }
   }
 }

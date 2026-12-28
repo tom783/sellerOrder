@@ -413,6 +413,7 @@ export interface components {
         };
         FulfillmentSettings: {
             supplierId: string | null;
+            /** @description 상품이 따로 정한 시각 가운데 켜져 있고 끝나지 않은 시각만 준다(R504). 공급처와 같게 설정했거나 따로 정한 시각을 모두 끈 경우에는 둘 다 빈 배열을 준다. 두 경우는 getDispatchCalendar의 mode와 slots로 구분한다. 이 배열은 요일을 나타내지 않는다. */
             scheduleTimes: string[];
             /** @enum {string} */
             timezone: "Asia/Seoul";
@@ -655,7 +656,7 @@ export interface components {
                 cancelledOrderCount: number;
                 /** @description 받은 현재 파일 안에서 판매처가 이미 발송한 주문 수(TRN-ORD-61, T277-241). 아직 발주하기 전이므로 반품이나 교환만 들어온 주문도 센다. 취소가 열린 주문은 이미 발송됐어도 cancelledOrderCount에만 센다. 두 수에 함께 드는 주문은 없다. 0은 확인된 0건이다. 필드가 없으면 옛 서버이거나 아직 세지 않는 것이다. 1 이상이면 requiresDecision=true다. */
                 marketplaceShippedOrderCount?: number;
-                /** @description 받은 현재 파일 안에서 멈춰야 할 교환 재발송 건수(TRN-RET-26, T277-276). 우리가 만든 재발송의 교환이 거부, 반품 전환, 철회로 끝난 것이다. 0은 확인된 0건이고 필드가 없으면 옛 서버이거나 아직 세지 않는 것이다. 1 이상이면 requiresDecision=true다. */
+                /** @description 멈춰야 할 교환 재발송 건수(TRN-RET-26, R497). 내려받은 현재 확정 발주 파일의 전달 표시 전, 우리가 만든 재발송의 교환이 거부, 반품 전환, 철회로 끝났거나 판매처에서 “교환 완료”인데 검증된 재발송 송장이 없는 경우를 센다. 취소됨 또는 이미 발송됨에 해당하면 그쪽에만 센다. 0은 확인된 0건이고 필드가 없으면 옛 서버이거나 아직 세지 않는 것이다. 1 이상이면 requiresDecision=true다. */
                 heldReplacementOrderCount?: number;
                 /** @description 받은 현재 파일 안에서 이미 보냈는지 확인할 주문 수(TRN-ORD-70, T277-276). 판매처에 송장만 있거나, 판매처가 만든 교환 재발송에 반품·교환이 있는 주문이다. 같은 송장과 같은 반품·교환에 이미 답한 주문은 세지 않는다. 취소가 열렸거나 이미 발송된 주문은 그쪽에만 센다. 0은 확인된 0건이고 필드가 없으면 옛 서버이거나 아직 세지 않는 것이다. 1 이상이면 requiresDecision=true이고 그 주문의 "발송 확인"은 아직 없다. */
                 shipCheckOrderCount?: number;
@@ -747,8 +748,13 @@ export interface components {
             optionName: string;
             /** @description 저장한 수 그대로다. 판매처 주문 수량인지 내 판매 옵션 수량인지 이 칸만으로는 모른다(T277-322). 화면은 optionQuantity를 쓰고, 그 칸이 없을 때만 이 값을 보인다. */
             quantity: number;
-            /** @description 이 발주 줄의 내 판매 옵션 수량(R466, T277-322). 발주를 확정한 뒤 배수나 연결을 바꿔도 그대로다. 확정 전 줄과 확정할 때 제외된 줄은 주문의 연결로 읽는다(x-quantity-unit-contract.reading.lineCases). null은 확정한 줄에 남긴 배수가 없거나 주문의 연결에서 배수를 읽지 못한 것이며 1을 곱한 수로 채우지 않는다. 화면은 "수량 확인 못 함"을 보인다(R478). 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이다. */
+            /** @description 이 발주 줄의 내 판매 옵션 수량(R466, T277-322). 확정 전·확정 당시 제외·확정 이전 종료는 주문의 mapping_rule_id를, 확정에 포함된 줄은 줄의 mapping_multiplier를 읽는다(x-quantity-unit-contract.reading.lineCases). excludedBeforeFirstSend가 true이면 확정 당시 예정 수량이며 해당 차수의 이력 표시에만 쓴다(R492). 발송·발주 합계·송금·재고에 넣지 않는다. null은 수량을 확인할 수 없다는 뜻이며 화면은 "수량 확인 못 함"을 보인다. 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이다. */
             optionQuantity?: number | null;
+            /**
+             * @description 양식 고정본 없이 확정할 때 포함됐다가 첫 전송 전에 제외되어 실제 전달되지 않은 줄을 기존 발주 이력에 표시할 때만 준다(R492). included는 false이며 optionQuantity는 확정 당시 예정 수량 또는 null이다. 필드가 없으면 이 표시를 적용하지 않는다.
+             * @constant
+             */
+            excludedBeforeFirstSend?: true;
             included: boolean;
             /** @description 공개 제외 사유의 닫힌 enum. DB reason 원문·화면 문구와 구별한다. 양식 필수 누락은 TEMPLATE_REQUIRED_EMPTY와 templateMissingColumns로 투영하며 표시 문장은 목록의 header/binding에서 조립한다. SHIP_CHECK_REQUIRED는 이미 보냈는지 확인해야 하는 주문, RECIPIENT_UNAVAILABLE은 받는 사람 정보를 가져오지 못했거나 가져오는 중인 주문이다(T277-276). 홈의 빠진 까닭 ship_check, recipient_unavailable과 같은 사실이다. QUANTITY_UNKNOWN은 상품은 연결됐는데 연결한 수량을 확인하지 못한 주문이고 홈의 quantity_unknown과 같은 사실이다(R478). 새 값/알 수 없는 사유를 안전하게 처리하는 소비자 전환 검증 전 새 값 실제 발행 금지. */
             exclusionReason: ("CLAIM_OPEN" | "ORDER_CANCELED" | "MAPPING_INCOMPLETE" | "PREFLIGHT_FAILED" | "EXCHANGE_DUPLICATE_SUSPECTED" | "TEMPLATE_REQUIRED_EMPTY" | "SHIP_CHECK_REQUIRED" | "RECIPIENT_UNAVAILABLE" | "QUANTITY_UNKNOWN") | null;
@@ -756,7 +762,7 @@ export interface components {
             revision: components["schemas"]["Revision"];
             /** @description TEMPLATE_REQUIRED_EMPTY에서 필수·최소1개인 빠진 칸 목록. 포함 행/다른 제외 사유는 없거나[]다. 기존 enum을 자유 문자열로 바꾸지 않는다. 화면은 header/binding으로 문구를 조립하며 원문 수취인 값은 없다. */
             templateMissingColumns?: components["schemas"]["TemplateMissingColumn"][];
-        } & (unknown & unknown);
+        } & (unknown & unknown & unknown);
         /** @description TEMPLATE_REQUIRED_EMPTY의 기계 판독 가능한 불변 양식판/필수 칸 근거. header로 표시 문장을 만들며 binding=unit_quantity 누락은 구성2개 이상일 때만 묶음 문구를 덧붙인다. 구성0개는 MAPPING_INCOMPLETE라 이 목록에 넣지 않는다. 생성 snapshot 없이 먼저 제외 가능, 값/수취인 사본 없음. */
         TemplateMissingColumn: {
             /** @description 같은 seller 범위의 불투명 ID. 파일 자산·양식판·snapshot ID를 서로 대체하지 않는다. */
@@ -1299,7 +1305,7 @@ export interface components {
             listing?: components["schemas"]["HomeTaskListing"];
             /** @description 상세 정보 줄의 값. 필드가 없으면 옛 서버이거나 더 줄 값이 없는 할 일이다. */
             detail?: components["schemas"]["HomeTaskDetail"];
-        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
         /** @description 읽기용 처리 대상. listing_connection은 DB §3.2/Q03의 seller/source와 두 원문 정확값 영역을 재사용하며 저장행 UUID·parent 승인 UUID를 그룹 키로 쓰지 않는다. 다른 대상은 기존의 현재 인가된 실체 ID다. connection.id는 범위를 합성하지 않은 기존 연결 ID이며 범위가 필요한 원인에만 scope를 넣고 나머지는 null 대신 생략한다. 처리 action은 안정된 동작 분류이며 scope를 문자열에 붙이지 않는다. 새 영속 테이블이나 쓰기 capability가 아니다. */
         HomeTaskTarget: {
             /** @enum {string} */
@@ -1594,10 +1600,12 @@ export interface components {
             /** @description 이미 출고됨에서 판매처가 이미 발송 처리했는지. true면 발송 기한을 기한으로 쓰지 않고, 화면은 거부가 확인되면 송장을 이어서 올린다는 말을 뺀다. null은 모르는 것이고 화면은 그 말을 하지 않는다. */
             marketplaceDispatched?: boolean | null;
             /**
-             * @description 교환의 클레임 확인 필요에서 재발송이 어떻게 됐는지. none은 재발송이 없거나 멈추지도 보내지도 않음, stopped는 재발송을 멈춤, shipped는 이미 보냄. shipped일 때만 supplier를 함께 준다. 다만 상품과 연결되지 않은 주문(relation=unlinked_claim)이면 shipped여도 supplier 필드를 주지 않는다(T277-334). null은 모르는 것이다. 직접 출고로 재발송한 것도 보냈는지 가르는 값이 생기기 전까지 null이다(R484).
+             * @description 교환의 클레임 확인 필요에서 재발송이 어떻게 됐는지. none은 재발송이 없거나 멈추지도 보내지도 않음, stopped는 멈춤, shipped는 직접 출고 이외의 이미 보냄, self_ship_shipped는 직접 출고로 송장을 넣음(송장수령·송장오류·발송처리완료), self_ship_tracking_pending은 직접 출고이고 송장 입력 전(공급사확인)이다. 우리가 만든 재발송은 송장반영중·반영확인필요가 생기지 않으며, 해당 상태를 읽으면 self_ship_shipped로 낸다(TRN-ORD-20). supplier는 shipped에만 줄 수 있고 relation=unlinked_claim이면 생략한다(T277-334). 새 값을 켠 서버는 직접 출고를 shipped로 내보낼 수 없다. null은 모름이며 T277-343 서버가 새 값 도입 전 직접 출고에 사용한다(R484).
              * @enum {string|null}
              */
-            replacement?: "none" | "stopped" | "shipped" | null;
+            replacement?: "none" | "stopped" | "shipped" | "self_ship_shipped" | "self_ship_tracking_pending" | null;
+            /** @description 직접 출고 · 송장 입력 필요 상세에만 준다(T277-342). true면 해당 재발송의 교환이 승인 뒤 판매처에서 다르게 끝나 SCN-ORD-28의 송장 입력 안내를 쓴다. 교환 승인으로 돌아오면 false로 원래 글을 쓴다. 일반 주문이나 아직 교환이 다르게 끝나지 않은 재발송도 false다. 필드가 없으면 옛 서버이거나 다른 할 일이다. */
+            exchangeEndedDifferently?: boolean;
             /** @description 돌려보내기에서 받는 사람 정보를 가렸는지(T277-168, R401). RecipientView.masked와 같은 뜻이다. true면 화면은 "돌려보냈어요" 바로 위에 "받는 사람 정보를 가렸어요. 주소는 판매처에서 확인해 주세요"를 보인다. 할 일과 버튼은 그대로 둔다. false면 아직 가리지 않은 것이고, null은 모르는 것이라 그 글을 보이지 않는다. 가린 시각과 받는 사람 정보는 주지 않는다. 미리 알리지 않으므로 가릴 예정도 주지 않는다. 처음 읽을 때 이미 발송되어 받는 사람 정보를 가져오지 않은 주문은 가린 적이 없으므로 false이고, 30일이 지나도 false다. 그 사실은 getOrder(target.id)의 recipient.notCollected로 알고, 화면은 그것을 먼저 보아 true면 "이미 발송된 주문이라 받는 사람 정보를 가져오지 않았어요. 주소는 판매처에서 확인해 주세요"를 같은 자리에 보인다(T277-285, R425). 필드가 없으면 돌려보내기가 아니다. */
             recipientMasked?: boolean | null;
             /** @description 지금 연결된 공급처인데 그 발주를 살아 있는 거래 연결로 올리지 않아 판매자가 직접 알려야 하는지(T277-285, BR-024, R421). true면 화면은 "연결로 보낸 발주가 아니라서 앱으로 알릴 수 없어요"를 보인다. 연결 전에 파일로 전했거나 끊긴 옛 연결로 올린 발주다. false면 그 줄이 없다. 미가입이거나 지금 연결이 끊긴 공급처도 false다. null은 모르는 것이고 줄을 보이지 않는다. 취소 차단, 다시 보내 달라고 알리기, 회수 안내와 송장 확인(T277-289)에만 준다. 다시 보내 달라고 알리기에는 필수이고, 나머지에서 필드가 없으면 옛 서버다. 송장 확인에서는 trackingIssue.sentBy와 짝이다. true면 unregistered_supplier, false면 connected_supplier나 unregistered_supplier, null이면 sentBy도 모르는 것이고, 직접 보낸 주문에는 필드가 없다. */
@@ -1620,7 +1628,7 @@ export interface components {
              * @description 수집 지연 할 일에서 마지막으로 성공한 읽기 시각. null은 아직 한 번도 성공하지 않은 것이고 모름이 아니다. 읽기 기록을 확인하지 못했으면 그 할 일을 확인하지 못한 것이다(HomeCoverage).
              */
             lastCollectedAt?: string | null;
-        } & (unknown & unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown & unknown);
         /** @description 공급처의 답과 답한 시각. 이 상품주문의 지금 유효한 답 하나이며 지난 답의 기록이 아니다. */
         HomeTaskSupplierAnswer: {
             /**

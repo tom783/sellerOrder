@@ -12,17 +12,18 @@ from scripts.ci import db_groups, server_groups
 TEXT = (Path(__file__).resolve().parents[2] / '.github/workflows/ci.yml').read_text()
 JOBS = dict(re.findall(r'^  ([\w-]+):\n(.*?)(?=^  [\w-]+:\n|\Z)', TEXT[TEXT.index('\njobs:\n') + 7:],
                        re.MULTILINE | re.DOTALL))
-# DB 시험 잡 → 돌리는 묶음과 그 잡을 켜는 setup 출력
+# DB 시험 잡 → 제약 시험 묶음(없으면 None)과 그 잡을 켜는 setup 출력
 DB_JOBS = {
     'integration-db': ('a', ('server', 'db_verify')),
-    'integration-db-extra': ('b', ('server', 'db_verify', 'db_migrations')),
+    'integration-db-extra': ('b', ('server', 'db_verify')),
+    'integration-db-migrations': (None, ('server', 'db_migrations')),
     'integration-db-c': ('c', ('server', 'db_verify')),
     'integration-db-d': ('d', ('server', 'db_verify', 'db_retention')),
 }
 # 서버 통합 시험 잡 → 돌리는 묶음
 SERVER_JOBS = {'integration-server': 'a', 'integration-server-b': 'b'}
 # DB 검증 suite → 켜는 setup 출력과 그것을 돌리는 잡
-SUITES = {'db:verify:migrations': ('db_migrations', 'integration-db-extra'),
+SUITES = {'db:verify:migrations': ('db_migrations', 'integration-db-migrations'),
           'db:verify:retention:suite': ('db_retention', 'integration-db-d')}
 OUTPUTS = ('server', 'db_verify', 'db_migrations', 'db_retention')
 
@@ -80,11 +81,11 @@ class IntegrationWorkflowTest(unittest.TestCase):
                     self.assertNotEqual(code(**{name: status}), 0)
 
     def test_each_group_and_suite_runs_in_exactly_one_job(self):
-        self.assertEqual(sorted(group for group, _ in DB_JOBS.values()), sorted(db_groups.NAMES))
+        self.assertEqual(sorted(group for group, _ in DB_JOBS.values() if group is not None), sorted(db_groups.NAMES))
         self.assertEqual(sorted(re.findall(r'db_groups\.py run (\w+)', TEXT)), sorted(db_groups.NAMES))
         for job, (group, _) in DB_JOBS.items():
             with self.subTest(job=job):
-                self.assertEqual(re.findall(r'db_groups\.py run (\w+)', JOBS[job]), [group])
+                self.assertEqual(re.findall(r'db_groups\.py run (\w+)', JOBS[job]), [group] if group is not None else [])
                 # 잡마다 제 러너에서 제 PG 17.12 컨테이너를 하나 띄운다.
                 self.assertEqual(JOBS[job].count('docker run -d --name sellerorder-verify-pg --network none'), 1)
                 self.assertEqual(JOBS[job].count('postgres:17.12-alpine'), 1)
@@ -104,7 +105,7 @@ class IntegrationWorkflowTest(unittest.TestCase):
                             want = True
                         elif name == '실행 범위 밖':
                             want = not active
-                        elif f'db_groups.py run {group}' in body:
+                        elif group is not None and f'db_groups.py run {group}' in body:
                             want = bool(on & {'server', 'db_verify'})
                         elif name == '격리 검증 PG 도구 준비':
                             want = bool(on & {'server', *(switch for switch, owner in SUITES.values() if owner == job)})

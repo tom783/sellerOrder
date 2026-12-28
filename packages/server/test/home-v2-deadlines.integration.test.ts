@@ -107,7 +107,7 @@ it("양식 빈칸과 품목명 빠짐은 기한이 그 주문의 발주서나 �
     const itemName = async (name: string, supplier: string, due: Date) => {
       const template = await v.put("supplier_template_versions", { supplier_id: supplier, revision: 1, rule_format_version: 1, layout_spec: JSON.stringify({ header_height_pt: 15, body_height_pt: 15 }), column_specs: JSON.stringify([column]), created_by_user_id: randomUUID() });
       const order = await v.order(await option(v, name), "발주대기"), exception = await v.exception("order_item", order.item, "발주", due, true, { kind: "template_required_missing", supplier_id: supplier });
-      const batch = await v.batch(supplier, [], hours(-90), "취소됨"), exclusion = await v.put("po_exclusions", { batch_id: batch, order_item_id: order.item, reason: "template_required_missing", checked_at: hours(-1) });
+      const batch = await v.batch(supplier, [], hours(-90), "취소됨"), exclusion = await v.put("po_exclusions", { batch_id: batch, order_item_id: order.item, reason: "양식 필수 칸 비어 있음", checked_at: hours(-1) });
       await v.put("po_exclusion_template_columns", { exclusion_id: exclusion, batch_id: batch, supplier_id: supplier, template_version_id: template, exception_id: exception, column_position: 1 });
     };
     await itemName("품목명, 켜진 발주 시각", await scheduledSupplier("품목명 공급처"), at); await itemName("품목명, 원천 없음", await v.supplier("품목명 다른 공급처"), at);

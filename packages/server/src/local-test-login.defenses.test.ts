@@ -40,7 +40,7 @@ describe("시험 로그인 flow·쿠키 방어 계약(인프로세스)", () => {
       expect(await response.json()).toMatchObject({ code: "CSRF_INVALID" });
       expect(response.headers.getSetCookie()).toEqual([]);
       expect(login).not.toHaveBeenCalled();
-    } else expect(login).toHaveBeenCalledExactlyOnceWith("synthetic_64");
+    } else expect(login).toHaveBeenCalledExactlyOnceWith("synthetic_64", { signal: expect.any(AbortSignal), remaining: expect.any(Function) });
   });
 
   it("같이 서명된 다른 flow의 쿠키도 폼 flow와 다르면 발급 전에 거부한다", async () => {
@@ -56,7 +56,7 @@ describe("시험 로그인 flow·쿠키 방어 계약(인프로세스)", () => {
       expect(login).not.toHaveBeenCalled();
     }
     expect((await submit()).status).toBe(303);
-    expect(login).toHaveBeenCalledExactlyOnceWith("synthetic_64");
+    expect(login).toHaveBeenCalledExactlyOnceWith("synthetic_64", { signal: expect.any(AbortSignal), remaining: expect.any(Function) });
   });
 
   it.each([
@@ -67,7 +67,7 @@ describe("시험 로그인 flow·쿠키 방어 계약(인프로세스)", () => {
     const { submit, login, session } = await fixture(kind);
     const response = await submit();
     expect(response.status).toBe(303);
-    expect(login).toHaveBeenCalledExactlyOnceWith("synthetic_64");
+    expect(login).toHaveBeenCalledExactlyOnceWith("synthetic_64", { signal: expect.any(AbortSignal), remaining: expect.any(Function) });
     const cookies = response.headers.getSetCookie();
     expect(cookies).toHaveLength(3);
     expect(cookies).toContain(`${name}=${session.token}; Path=/v1; HttpOnly; SameSite=Lax; Expires=${session.expiresAt.toUTCString()}; Secure`);

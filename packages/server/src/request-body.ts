@@ -1,6 +1,7 @@
 import { ApiError } from "./problem.ts";
 
-export const bodyLimits: Readonly<{ maxBytes: number; readTimeoutMs: number }> = Object.freeze({ maxBytes: 1024 * 1024, readTimeoutMs: 10_000 });
+type BodyLimits = Readonly<{ maxBytes: number; readTimeoutMs: number; signal?: AbortSignal }>;
+export const bodyLimits: BodyLimits = Object.freeze({ maxBytes: 1024 * 1024, readTimeoutMs: 10_000 });
 
 /** For operations whose contract has no request body: anything sent is a malformed request. */
 export async function readEmptyBody(request: Request, limits = bodyLimits): Promise<null> {
@@ -12,8 +13,14 @@ export async function readEmptyBody(request: Request, limits = bodyLimits): Prom
 
 /** Bound actual bytes and total read time before checking out a database connection. */
 export async function readJsonBody(request: Request, limits = bodyLimits): Promise<unknown> {
+  const text = await readTextBody(request, limits);
+  try { return JSON.parse(text); }
+  catch { throw new ApiError("BAD_REQUEST"); }
+}
+
+export async function readTextBody(request: Request, limits: BodyLimits): Promise<string> {
   const bytes = await readBytes(request, limits);
-  try { return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)); }
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
   catch { throw new ApiError("BAD_REQUEST"); }
 }
 
@@ -23,13 +30,14 @@ async function readBytes(request: Request, limits: typeof bodyLimits): Promise<U
   let complete = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let abort!: () => void;
+  const signal = limits.signal ?? request.signal;
   const interrupted = new Promise<never>((_resolve, reject) => {
     abort = () => reject(new ApiError("BAD_REQUEST"));
-    timer = setTimeout(abort, limits.readTimeoutMs);
-    request.signal.addEventListener("abort", abort, { once: true });
+    if (!limits.signal) timer = setTimeout(abort, limits.readTimeoutMs);
+    signal.addEventListener("abort", abort, { once: true });
   });
   try {
-    if (request.signal.aborted) throw new ApiError("BAD_REQUEST");
+    if (signal.aborted) throw new ApiError("BAD_REQUEST");
     const length = request.headers.get("content-length");
     if (length !== null) {
       if (!/^(0|[1-9][0-9]*)$/.test(length)) throw new ApiError("BAD_REQUEST");
@@ -56,7 +64,7 @@ async function readBytes(request: Request, limits: typeof bodyLimits): Promise<U
     throw new ApiError("BAD_REQUEST");
   } finally {
     clearTimeout(timer);
-    request.signal.removeEventListener("abort", abort);
+    signal.removeEventListener("abort", abort);
     // A peer's cancel callback may itself stall; release our lock without waiting for it.
     if (!complete) void reader.cancel().catch(() => {});
     reader.releaseLock();
