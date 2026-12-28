@@ -10,8 +10,8 @@ type Row = Record<string, unknown>;
 /** 주문마다 정한 것. busy가 하나라도 있으면 저장하지 않는다. */
 export type Fate = "move" | "sent" | "chosen" | "resend" | "busy";
 export type Reason = "supplier_changed" | "mapping_changed" | "mapping_required";
-/** options의 주문을 to의 다음 발주로 옮긴다. next가 있으면 상품 연결 변경, to가 NULL이면 연결 해제다. was는 바꾸기 전 상품의 공급처다. listing은 그 판매처 줄의 주문만 볼 때, link는 주문의 연결을 옮기는 문장을 바꿔 쓸 때 준다. */
-export type Plan = { options: string[]; was: string; to: string | null; reason: Reason; next?: string; listing?: string; apply: (c: pg.Client) => Promise<unknown>; link?: (c: pg.Client, items: string[]) => Promise<unknown> };
+/** options의 주문을 to의 다음 발주로 옮긴다. next가 있으면 상품 연결 변경, to가 NULL이면 연결 해제다. was는 바꾸기 전 상품의 공급처다. listings는 그 판매처 줄의 주문만 볼 때, link는 주문의 연결을 옮기는 문장을 바꿔 쓸 때 준다. */
+export type Plan = { options: string[]; was: string; to: string | null; reason: Reason; next?: string; listings?: string[]; apply: (c: pg.Client) => Promise<unknown>; link?: (c: pg.Client, items: string[]) => Promise<unknown> };
 export type Result = { fates: Record<string, Fate>; moved: number; placed: number; closed: string[] };
 /** 시험이 문장 사이에 끼어들거나 한 단계를 빠뜨리는 자리. 정상 저장은 쓰지 않는다. */
 export type Bend = { locked?: () => Promise<unknown>; blind?: boolean; stale?: boolean; narrow?: boolean };
@@ -28,16 +28,16 @@ const targets = (p: Plan) => `SELECT f.id run,f.order_item_id item,f.state,f.sup
     AND NOT (p.state IN ('차수열림','검토대기') OR p.state='전달실패' AND p.delivered_at IS NULL AND NOT EXISTS(SELECT 1 FROM batch_handoff_files w WHERE w.batch_id=p.id AND w.superseded_at IS NULL)
      AND (SELECT e.reason_code IN ('manual_handoff','post_failed','link_inactive') FROM state_events e WHERE e.batch_id=p.id AND e.transition_id='TRN-PO-07' ORDER BY e.aggregate_version DESC LIMIT 1) IS TRUE)) THEN 'sent'
   ELSE 'move' END fate
- FROM fulfillment_runs f JOIN order_items i ON i.id=f.order_item_id LEFT JOIN po_assignments a ON a.fulfillment_id=f.id WHERE i.sale_option_id=ANY($1)${p.reason === "supplier_changed" ? "" : " AND i.quantity_unit='listing'"}${p.listing ? ` AND i.listing_id='${p.listing}'` : ""} AND f.state IN ('발주대기','발주보류') AND f.ended_at IS NULL ORDER BY f.order_item_id`;
+ FROM fulfillment_runs f JOIN order_items i ON i.id=f.order_item_id LEFT JOIN po_assignments a ON a.fulfillment_id=f.id WHERE i.sale_option_id=ANY($1)${p.reason === "supplier_changed" ? "" : " AND i.quantity_unit='listing'"}${p.listings ? ` AND i.listing_id=ANY('{${p.listings.join()}}')` : ""} AND f.state IN ('발주대기','발주보류') AND f.ended_at IS NULL ORDER BY f.order_item_id`;
 
 export async function change(c: pg.Client, who: { seller: string | null; user: string }, p: Plan, bend: Bend = {}): Promise<Result> {
   const read = async () => (await c.query(targets(p), [p.options, p.was])).rows as { run: string; item: string; supplier: string | null; old: string | null; fate: Fate }[];
   const batches = async (runs: string[]) => (await c.query("SELECT DISTINCT batch_id b FROM po_lines WHERE fulfillment_id=ANY($1) AND ended_at IS NULL ORDER BY 1", [runs])).rows.map(r => r.b as string);
   // 1. 대상 주문의 끝난 줄이 가리키는 옛 공급처도 함께 잠근다. commit 때 그 차수의 판이 오르며 옛 공급처를 잠가, 빠뜨리면 다른 저장과 교착한다.
-  //    공급처 → 상품 → 판매 옵션 → 상품주문 → 차수를 한 번에 잠근다. 판매처 줄은 연결을 바꿀 때만 있고 이 대역에는 없다.
+  //    공급처 → 상품 → 판매 옵션 → 상품주문 → 차수를 한 번에 잠근다. 판매처 줄은 listings를 준 저장(연결 변경과 해제)만 잠근다.
   const seen = await read(), options = p.next ? [...p.options, p.next] : p.options, products = (await c.query("SELECT DISTINCT product_id p FROM sale_options WHERE id=ANY($1)", [options])).rows.map(r => r.p as string);
   const past = bend.narrow ? [] : (await c.query("SELECT DISTINCT supplier_id s FROM po_lines WHERE fulfillment_id=ANY($1) AND ended_at IS NOT NULL", [seen.map(r => r.run)])).rows.map(r => r.s as string);
-  const roots: [string, string][] = [...[...new Set([p.was, p.to, ...seen.map(r => r.supplier), ...past].filter((s): s is string => !!s))].map((s): [string, string] => ["suppliers", s]), ...products.map((s): [string, string] => ["products", s]), ...options.map((s): [string, string] => ["sale_options", s]), ...seen.map((r): [string, string] => ["order_items", r.item]), ...(await batches(seen.map(r => r.run))).map((s): [string, string] => ["purchase_orders", s])];
+  const roots: [string, string][] = [...[...new Set([p.was, p.to, ...seen.map(r => r.supplier), ...past].filter((s): s is string => !!s))].map((s): [string, string] => ["suppliers", s]), ...products.map((s): [string, string] => ["products", s]), ...options.map((s): [string, string] => ["sale_options", s]), ...(p.listings ?? []).map((s): [string, string] => ["sales_listings", s]), ...seen.map((r): [string, string] => ["order_items", r.item]), ...(await batches(seen.map(r => r.run))).map((s): [string, string] => ["purchase_orders", s])];
   await c.query("SELECT so_lock_mutation_roots($1,$2)", [roots.map(r => r[0]), roots.map(r => r[1])]); await bend.locked?.();
   // 2. 잠근 뒤 다시 읽는다. 다르면 처음부터 다시 한다.
   const rows = await read(); if (!bend.stale && JSON.stringify(rows.map(r => [r.item, r.old, r.fate])) !== JSON.stringify(seen.map(r => [r.item, r.old, r.fate]))) throw new h.Stopped("RETRY", "잠근 뒤 대상이 다름");

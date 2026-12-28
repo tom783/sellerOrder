@@ -554,18 +554,20 @@ CREATE FUNCTION public.so_listing_link_guard() RETURNS trigger
  LANGUAGE plpgsql SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public', 'pg_temp'
  AS $$
-DECLARE s uuid:=NEW.seller_id; x xid8:=pg_current_xact_id(); rows uuid[]; r record; live public.mapping_rules; before_option uuid; BEGIN
+DECLARE s uuid:=NEW.seller_id; x xid8:=pg_current_xact_id(); rows uuid[]; r record; live public.mapping_rules; old uuid[]; BEGIN
  IF TG_TABLE_NAME='state_events' THEN
   IF NOT EXISTS(SELECT 1 FROM public.sales_listings l WHERE l.seller_id=s AND l.id=NEW.listing_id AND l.version>=NEW.aggregate_version) THEN RAISE EXCEPTION '사건은 상태를 바꾼 뒤에 기록' USING ERRCODE='23514'; END IF;
-  IF NEW.actor_type<>'owner' THEN RAISE EXCEPTION '상품 연결을 바꾸거나 해제하는 것은 판매자만 가능' USING ERRCODE='23514'; END IF;
+  IF NEW.transition_id<>'TRN-MAP-06' AND NEW.actor_type<>'owner' THEN RAISE EXCEPTION '상품 연결을 바꾸거나 해제하는 것은 판매자만 가능' USING ERRCODE='23514'; END IF;
  END IF;
  -- 검사를 먼저 당긴 뒤 적용이나 주문을 되돌리는 길도 막으려고, 줄에 걸린 이 transaction의 사건을 모두 다시 본다.
  IF TG_TABLE_NAME='order_items' AND NEW.listing_id IS NULL THEN RETURN NULL; END IF;
  SELECT array_agg(l.id) INTO rows FROM public.so_listing_line(s,NEW.listing_id) l;
  FOR r IN SELECT l.id,l.mapping_state,e.transition_id t FROM public.state_events e JOIN public.sales_listings l ON l.seller_id=e.seller_id AND l.id=e.listing_id
-   WHERE e.seller_id=s AND e.listing_id=ANY(rows) AND e.transaction_id=x AND e.transition_id IN ('TRN-MAP-07','TRN-MAP-08','TRN-MAP-09') LOOP
+   WHERE e.seller_id=s AND e.listing_id=ANY(rows) AND e.transaction_id=x AND e.transition_id IN ('TRN-MAP-06','TRN-MAP-07','TRN-MAP-08','TRN-MAP-09') LOOP
   SELECT * INTO live FROM public.mapping_rules m WHERE m.seller_id=s AND m.listing_id=ANY(rows) AND m.retired_at IS NULL ORDER BY m.created_at DESC LIMIT 1;
-  SELECT m.sale_option_id INTO before_option FROM public.mapping_rules m WHERE m.seller_id=s AND m.listing_id=ANY(rows) AND m.retired_at IS NOT NULL ORDER BY m.retired_at DESC,m.revision DESC,m.created_at DESC LIMIT 1;
+  -- 바꾸기 전에 연결됐던 상품. 이름이 바뀐 행이 섞인 줄은 둘 이상일 수 있다. 앱이 적은 퇴역 시각이 이르면 가장 나중에 퇴역한 것을 본다.
+  SELECT array_agg(DISTINCT m.sale_option_id) INTO old FROM public.mapping_rules m WHERE m.seller_id=s AND m.listing_id=ANY(rows) AND m.retired_at>=transaction_timestamp();
+  IF old IS NULL AND r.t<>'TRN-MAP-06' THEN SELECT ARRAY[m.sale_option_id] INTO old FROM public.mapping_rules m WHERE m.seller_id=s AND m.listing_id=ANY(rows) AND m.retired_at IS NOT NULL ORDER BY m.retired_at DESC,m.revision DESC,m.created_at DESC LIMIT 1; END IF;
   IF r.t='TRN-MAP-09' AND NOT EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=s AND e.listing_id=ANY(rows) AND e.transaction_id=x AND e.transition_id='TRN-MAP-07') THEN
    RAISE EXCEPTION '재확인필요만 있는 줄은 해제할 수 없음' USING ERRCODE='23514'; END IF;
   IF r.mapping_state='발견됨' THEN
@@ -574,12 +576,12 @@ DECLARE s uuid:=NEW.seller_id; x xid8:=pg_current_xact_id(); rows uuid[]; r reco
   ELSIF r.t='TRN-MAP-08' THEN
    IF (live.created_at>=transaction_timestamp()) IS NOT TRUE THEN RAISE EXCEPTION '연결을 바꾸려면 새 연결이 함께 필요' USING ERRCODE='23514'; END IF;
    -- 재확인필요가 섞인 줄은 확인(TRN-MAP-06)을 겸하므로 배수만 고칠 수 있다.
-   IF live.sale_option_id=before_option AND NOT EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=s AND e.listing_id=ANY(rows) AND e.transaction_id=x AND e.transition_id='TRN-MAP-06') THEN
+   IF live.sale_option_id=ALL(old) AND NOT EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=s AND e.listing_id=ANY(rows) AND e.transaction_id=x AND e.transition_id='TRN-MAP-06') THEN
     RAISE EXCEPTION '수량 배수만 바꾸려면 해제하고 다시 연결' USING ERRCODE='23514'; END IF;
   END IF;
   -- 옛 연결의 상품으로 나갈 주문이 남았는지. 내 상품을 바로 고른 주문, 교환 재발송, 이미 나갔을 수 있는 주문은 그대로 두는 것이 맞다(§27.6.1).
-  IF before_option IS DISTINCT FROM live.sale_option_id AND EXISTS(SELECT 1 FROM public.order_items i JOIN public.fulfillment_runs f ON f.seller_id=i.seller_id AND f.order_item_id=i.id AND f.kind='primary' AND f.ended_at IS NULL AND f.state IN ('발주대기','발주보류')
-    WHERE i.seller_id=s AND i.listing_id=r.id AND i.quantity_unit='listing' AND i.sale_option_id=before_option
+  IF EXISTS(SELECT 1 FROM public.order_items i JOIN public.fulfillment_runs f ON f.seller_id=i.seller_id AND f.order_item_id=i.id AND f.kind='primary' AND f.ended_at IS NULL AND f.state IN ('발주대기','발주보류')
+    WHERE i.seller_id=s AND i.listing_id=ANY(rows) AND i.quantity_unit='listing' AND i.sale_option_id=ANY(old) AND i.sale_option_id IS DISTINCT FROM live.sale_option_id
      AND (EXISTS(SELECT 1 FROM public.po_lines l JOIN public.purchase_orders p ON p.seller_id=l.seller_id AND p.id=l.batch_id WHERE l.seller_id=s AND l.fulfillment_id=f.id AND l.ended_at IS NULL AND p.state IN ('전송전확인','전송중','사람확인대기','판매자발송대기','방확인대기'))
       OR NOT public.so_run_left_sent(s,f.id) AND NOT EXISTS(SELECT 1 FROM public.po_lines l WHERE l.seller_id=s AND l.fulfillment_id=f.id AND l.ended_at IS NULL AND public.so_batch_maybe_sent(s,l.batch_id,i.id,'infinity') AND NOT public.so_line_left_out(s,l.id)))) THEN
    RAISE EXCEPTION '연결을 바꾸거나 해제한 줄에 옛 연결을 따르는 보내지 않은 주문이 남음' USING ERRCODE='23514'; END IF;
@@ -588,7 +590,7 @@ DECLARE s uuid:=NEW.seller_id; x xid8:=pg_current_xact_id(); rows uuid[]; r reco
 END $$;
 REVOKE ALL ON FUNCTION public.so_listing_link_guard() FROM PUBLIC;
 CREATE CONSTRAINT TRIGGER listing_link_event AFTER INSERT ON public.state_events DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
- WHEN (NEW.transition_id IN ('TRN-MAP-07','TRN-MAP-08','TRN-MAP-09')) EXECUTE FUNCTION public.so_listing_link_guard();
+ WHEN (NEW.transition_id IN ('TRN-MAP-06','TRN-MAP-07','TRN-MAP-08','TRN-MAP-09')) EXECUTE FUNCTION public.so_listing_link_guard();
 CREATE CONSTRAINT TRIGGER listing_link_rule AFTER INSERT OR UPDATE ON public.mapping_rules DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_listing_link_guard();
 CREATE CONSTRAINT TRIGGER listing_link_item AFTER UPDATE ON public.order_items DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
  WHEN (OLD.sale_option_id IS DISTINCT FROM NEW.sale_option_id OR OLD.listing_id IS DISTINCT FROM NEW.listing_id) EXECUTE FUNCTION public.so_listing_link_guard();
