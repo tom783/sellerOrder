@@ -16,14 +16,14 @@ afterAll(async () => { await http?.close(); await pg?.close(); });
 
 it("여러 판매 줄의 기한 없는 긴급 매칭은 작은 예외 ID를 미분류 근거로 남긴다", async () => {
   const owner = await pg.owner("매칭 묶음 미분류 근거"), v = homeValues(pg, owner);
-  const firstException = "20000000-0000-4000-8000-000000000001";
+  const firstException = "40000000-0000-4000-8000-000000000001";
   await v.build(async () => {
     await v.source();
     const identity = { external_product_id: "같은 묶음" };
-    const first = await v.listing("첫 판매 줄", "발견됨", undefined, { ...identity, id: "10000000-0000-4000-8000-000000000001" });
-    const second = await v.listing("둘째 판매 줄", "발견됨", undefined, { ...identity, id: "10000000-0000-4000-8000-000000000002" });
+    const first = await v.listing("첫 판매 줄", "발견됨", undefined, { ...identity, id: "30000000-0000-4000-8000-000000000001" });
+    const second = await v.listing("둘째 판매 줄", "발견됨", undefined, { ...identity, id: "30000000-0000-4000-8000-000000000002" });
     await v.order(null, "매칭필요", { item: { listing_id: first } });
-    await v.exception("listing", first, "발주", null, true, { id: "20000000-0000-4000-8000-000000000002" });
+    await v.exception("listing", first, "발주", null, true, { id: "40000000-0000-4000-8000-000000000002" });
     await v.exception("listing", second, "발주", null, true, { id: firstException });
   });
   await pg.db.transaction().setIsolationLevel("repeatable read").execute(async tx => {
