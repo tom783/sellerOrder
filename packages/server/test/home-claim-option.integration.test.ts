@@ -121,7 +121,7 @@ describe("옵션이 없는 주문의 클레임", () => {
       await move(o, run, "TRN-ORD-02");
     });
     const comparable = (value: Awaited<ReturnType<typeof home>>) => ({
-      tasks: value.tasks.items.map(({ detail, ...task }) => ({ ...task, id: null, detail: task.processingAction === "mapping" ? null : detail })).sort((a, b) => a.processingAction.localeCompare(b.processingAction)),
+      tasks: value.tasks.items.map(({ detail, ...task }) => ({ ...task, id: null, detail: task.processingAction === "mapping" ? null : detail?.nextDispatch ? { ...detail, nextDispatch: { ...detail.nextDispatch, asOf: null } } : detail })).sort((a, b) => a.processingAction.localeCompare(b.processingAction)),
       rows: value.rows.items.map(row => ({ ...row, id: null, taskId: null })),
       pending: { ...value.summary.pendingDispatch, asOf: null },
     });
@@ -131,7 +131,9 @@ describe("옵션이 없는 주문의 클레임", () => {
     const made = await write(o, () => claim(o, data.sourceId, item, urgent));
     const warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
     let during: Awaited<ReturnType<typeof home>>;
-    try { during = await home(o); expect(warnings.mock.calls).toEqual([]); } finally { warnings.mockRestore(); }
+    try { during = await home(o);
+      // 할 일은 모두 가른다. 보내지 않은 주문에 오늘 온 반품·교환은 T277-242가 확인한 날을 저장할 때까지 빠진 주문의 수를 모르게 한다.
+      expect(warnings.mock.calls.filter(([line]) => !String(line).includes("home_excluded_orders_unknown"))).toEqual([]); } finally { warnings.mockRestore(); }
     const known = (value: number | null) => ({ state: "known", value }), one = (on: boolean) => on ? 1 : 0;
     expect(during.summary).toMatchObject({ taskCoverage: "complete", dispatchCoverage: "complete", urgent: known(before.summary.urgent.value! + one(urgent)), remainingTodos: known(before.summary.remainingTodos.value! + one(!urgent)),
       pendingDispatch: { state: "known", pendingBatchCount: 1, pendingOrderCount: 3 } });

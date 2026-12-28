@@ -5,6 +5,7 @@ import type { TenantContext } from "./transaction.ts";
 import { ApiError } from "./problem.ts";
 import { ReadSourceRepository, type SourceFacts } from "./read-source.ts";
 import { HomeReadRepository, type HomeFacts } from "./read-home.ts";
+import { earliestNextDispatch } from "./home-next-dispatch.ts";
 import { kstPeriod, readFingerprint, scalarCompare, type ProductSort, type ReadQuery } from "./read-request.ts";
 import { countsRemaining, currentSources, documented, onSaleSql, preparationSql, readyProductsSql, stoppedStatuses, type TaskSources } from "./home-catalog-sql.ts";
 import { stockUnconfirmed, unknownValues, type TaskValues } from "./home-task-facts.ts";
@@ -15,6 +16,12 @@ type Dataset = Selectable<Database["read_snapshot_coverage"]>["dataset"];
 export interface ReadRoot {
   id: string; kind: "home" | "sales" | "connection_rows" | "products"; as_of: Date; expires_at: Date; work_from: Date; work_to: Date; mvcc_snapshot: string;
   display_from: Date | null; display_to: Date | null; connection_token_id: string | null; connection_row_count: string | null;
+  /** 이번 발주에서 빠진 주문의 수. null은 확인하지 못함이고 0은 확인된 0건이다. */
+  excluded_order_count: string | null;
+  /** DB.md §30.7. 상태가 null이면 다음 발주를 기록하기 전에 만든 root다. */
+  next_dispatch_state: S["NextDispatch"]["state"] | null;
+  next_dispatch_at: Date | null;
+  next_dispatch_reason: NonNullable<S["NextDispatch"]["reason"]> | null;
   request_fingerprint_salt: Buffer; request_fingerprint_version: number;
 }
 interface CursorBinding {
@@ -59,12 +66,16 @@ export class ReadSnapshotRepository {
   readonly sources: TaskSources;
   constructor(source = new ReadSourceRepository(), homeSource = new HomeReadRepository(), sources = currentSources) { this.source = source; this.homeSource = homeSource; this.sources = sources; }
 
-  async createRoot(context: TenantContext, facts: SourceFacts, kind: ReadRoot["kind"], connectionToken: string | null = null, period?: S["Period"]): Promise<ReadRoot> {
+  async createRoot(context: TenantContext, facts: SourceFacts, kind: ReadRoot["kind"], connectionToken: string | null = null, period?: S["Period"], home?: {
+    excludedCount: number | null; nextDispatch: S["NextDispatch"];
+  }): Promise<ReadRoot> {
     // T277-94 v2: independently generated once for every root, including SCR-05.
     const salt = randomBytes(32);
-    return (await sql<ReadRoot>`insert into read_snapshots(seller_id,actor_user_id,kind,visibility_digest,connection_token_id,display_from,display_to,request_fingerprint_salt)
+    return (await sql<ReadRoot>`insert into read_snapshots(seller_id,actor_user_id,kind,visibility_digest,connection_token_id,display_from,display_to,request_fingerprint_salt,excluded_order_count,
+      next_dispatch_state,next_dispatch_at,next_dispatch_reason)
       values(${context.sellerId}::uuid,${context.actor.id}::uuid,${kind},${facts.visibility},${connectionToken}::uuid,
-        ${kind === "sales" || kind === "products" ? period?.from ?? null : null}::timestamptz,${kind === "sales" || kind === "products" ? period?.to ?? null : null}::timestamptz,${salt}) returning *`.execute(context.tx)).rows[0]!;
+        ${kind === "sales" || kind === "products" ? period?.from ?? null : null}::timestamptz,${kind === "sales" || kind === "products" ? period?.to ?? null : null}::timestamptz,${salt},${home?.excludedCount ?? null}::bigint,
+        ${home?.nextDispatch.state ?? null},${home?.nextDispatch.at ?? null}::timestamptz,${home?.nextDispatch.reason ?? null}) returning *`.execute(context.tx)).rows[0]!;
   }
 
   async coverage(context: TenantContext, root: ReadRoot, dataset: Dataset, coverage: Coverage): Promise<void> {
@@ -131,10 +142,14 @@ export class ReadSnapshotRepository {
 
   async newHome(context: TenantContext, facts: SourceFacts, home?: HomeFacts): Promise<{ root: ReadRoot; token: string }> {
     const details = home ?? await this.homeSource.load(context, facts);
-    const relevantArchived = new Set([...details.tasks.flatMap(task => task.products), ...details.items.flatMap(item => item.product_id ? [item.product_id] : [])]);
+    const excluded = details.excluded ?? null;
+    if (excluded === null && details.excludedGaps) console.warn(JSON.stringify({ event: "home_excluded_orders_unknown", counts: details.excludedGaps }));
+    const relevantArchived = new Set([...details.tasks.flatMap(task => task.products), ...details.items.flatMap(item => item.product_id ? [item.product_id] : []), ...(excluded ?? []).flatMap(order => order.productId ?? [])]);
     facts.archivedProducts = (facts.archivedProducts ?? []).filter(product => relevantArchived.has(product.id));
     const connection = await this.connectionRows(context, facts);
-    const root = await this.createRoot(context, facts, "home", connection.token);
+    // facts.asOf와 root.as_of 모두 이 REPEATABLE READ의 transaction_timestamp()다(DB.md §30.7).
+    const nextDispatch = await earliestNextDispatch(context, new Date(facts.asOf));
+    const root = await this.createRoot(context, facts, "home", connection.token, undefined, { excludedCount: excluded?.length ?? null, nextDispatch });
     await this.source.workRevenue(context, facts, undefined, true);
     // 구하지 않았으면 두 값을 넣지 않아 NULL로 남는다. 나중에 조건이 열려도 이 스냅샷의 나머지 N은 모름이다(§22.7).
     await this.products(context, root, facts, undefined, countsRemaining(this.sources) ? await this.selling(context) : undefined);
@@ -142,7 +157,7 @@ export class ReadSnapshotRepository {
     const storable = details.tasks.filter(t => !stockUnconfirmed(t));
     const unconfirmed = details.tasks.length - storable.length;
     if (unconfirmed) console.warn(JSON.stringify({ event: "home_unconfirmed_stock_cause", count: unconfirmed }));
-    const tasks = storable.map(t => ({ ...t, id: randomUUID() }));
+    const taskIds = new Map(storable.map(t => [t, randomUUID()])), tasks = storable.map(t => ({ ...t, id: taskIds.get(t)! }));
     const exceptionStates = new Map(facts.exceptions.map(e => [e.id, e.state]));
     const rank = (t: typeof tasks[number]) => t.urgent ? 0 : t.exceptions.length && t.exceptions.every(id => exceptionStates.get(id) === "미룸") ? 2 : 1;
     tasks.sort((a, b) => rank(a) - rank(b) || (a.dueAt?.getTime() ?? Infinity) - (b.dueAt?.getTime() ?? Infinity) || scalarCompare(a.id, b.id));
@@ -167,12 +182,19 @@ export class ReadSnapshotRepository {
       ) due on true where b.seller_id=${context.sellerId}::uuid and b.id=any(${details.dispatches.map(b => b.id)}::uuid[])`.execute(context.tx);
     const itemRows = details.items.map(i => ({ seller_id: context.sellerId, snapshot_id: root.id, ...i }));
     for (const batch of batches(itemRows)) await context.tx.insertInto("read_snapshot_dispatch_items").values(batch).execute();
+    const excludedRows = (excluded ?? []).map(order => {
+      const task = typeof order.task === "string" ? undefined : taskIds.get(order.task);
+      // 예정 시각과 판매처의 이름은 DB가 채운다. 저장하지 못한 할 일은 갈 수 없는 것이 아니라 읽지 못한 것이다.
+      return { seller_id: context.sellerId, snapshot_id: root.id, order_item_id: order.orderItemId, reason: order.reason, batch_id: order.batchId, ended_confirmed_at: order.endedAt, product_id: order.productId,
+        missing_columns: order.missingColumns, task_state: task ? "available" as const : order.task === "none" ? "none" as const : "uncollected" as const, task_id: task ?? null };
+    });
+    for (const batch of batches(excludedRows)) await context.tx.insertInto("read_snapshot_excluded_orders").values(batch).execute();
     await this.coverage(context, root, "products", facts.coverage.products);
     const taskCoverage: Coverage = details.gaps.length || unconfirmed ? { state: "partial", asOf: facts.coverage.tasks.asOf ?? facts.asOf, stale: true } : facts.coverage.tasks;
     await this.coverage(context, root, "tasks", taskCoverage);
-    // R297: one snapshot item set cannot encode two different sets.
+    // R297: 집계는 부분 확인이다. 같은 시각의 다른 발주 결과는 현재 확인한 값이다(R389).
     await this.coverage(context, root, "dispatches", details.retryDeliverySetsDiffer
-      ? { state: "partial", asOf: facts.asOf, stale: true }
+      ? { state: "partial", asOf: facts.asOf, stale: false }
       : { state: "complete", asOf: facts.asOf, stale: false });
     if (facts.failedOrderCheckpointIds?.length) await sql`insert into read_snapshot_coverage
       (seller_id,snapshot_id,dataset,state,observed_as_of,stale,checkpoint_id,scope_id,operation_kind,last_complete_until,last_success_at)

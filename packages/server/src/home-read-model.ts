@@ -15,6 +15,7 @@ export interface HomeDispatchFact {
   mode?: string | null;
   route?: string | null;
   sentToday?: boolean;
+  retryDeliverySetsDiffer?: boolean;
   dispatchAttention?: S["DispatchAttention"];
   orders: readonly { id: string; productId: string | null; productName?: string | null; included: boolean; moved: boolean }[];
 }
@@ -60,15 +61,18 @@ const observation = (coverage: S["HomeCoverage"], value: number, asOf: string | 
 export class HomeReadModel {
   readonly input: HomeReadInput;
   readonly tasks: readonly S["HomeTask"][];
-  readonly dispatches: readonly { row: S["HomeDispatchRow"]; productIds: readonly string[]; orders: readonly { id: string; productId: string | null }[]; sentToday: boolean }[];
+  readonly dispatches: readonly { row: S["HomeDispatchRow"]; productIds: readonly string[]; orders: readonly { id: string; productId: string | null }[]; sentToday: boolean;
+    /** 상품을 모르거나 이름이 없는 주문이 든 발주서는 읽지 못한 것이다. 하나라도 있으면 전체 수는 모름이다. */
+    unread: boolean }[];
   readonly productAttributionIncomplete: boolean;
   /** Same check without batches that were only sent today: they are not in the pending product list. */
   readonly pendingAttributionIncomplete: boolean;
-  readonly dispatchSourceKnown: boolean;
+  /** 현재 원천에서 확인한 발주는 전체 수가 모름이어도 보인다(R389). */
+  readonly dispatchReadable: boolean;
   constructor(input: HomeReadInput) {
     if (input.connectionSummary.asOf !== input.asOf) throw new ApiError("TEMPORARILY_UNAVAILABLE");
     this.input = structuredClone(input);
-    this.dispatchSourceKnown = input.dispatchCoverage === "complete" && !input.dispatchStale && input.dispatchAsOf !== null;
+    this.dispatchReadable = input.dispatchCoverage !== "uncollected" && !input.dispatchStale && input.dispatchAsOf !== null;
     const groups = new Map<string, { row: S["HomeTask"]; affected: Set<string> }>();
     const ids = new Map<string, string>();
     for (const evidence of input.tasks) {
@@ -95,6 +99,7 @@ export class HomeReadModel {
     this.dispatches = input.dispatches.flatMap(fact => {
       const batch = fact.batch, scheduled = kstDate(batch.scheduledAt), route = fact.route === undefined ? batch.channel : fact.route;
       if (route === "self") return [];
+      if (fact.retryDeliverySetsDiffer) { dispatchIncomplete = true; return []; }
       const included = [...new Map(fact.orders.filter(order => order.included && !order.moved).map(order => [order.id, order])).values()];
       const waiting = ["차수열림", "전송전확인", "검토대기", "전달실패"].includes(batch.state) && (batch.deliveredAt === null || batch.state === "전달실패");
       const sentToday = fact.sentToday ?? (batch.deliveredAt !== null && kstDate(batch.deliveredAt) === date);
@@ -120,18 +125,23 @@ export class HomeReadModel {
       const preview = (group === "overdue" || group === "today") && products.length && products.every(product => product.name.length > 0) && included.every(order => order.productId !== null)
         ? { products: shown, remainingProductCount: remaining.length, remainingOrderCount: remaining.reduce((sum, product) => sum + product.orderCount, 0) } : null;
       const diff = Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${scheduled}T00:00:00Z`)) / 86400000);
-      if ((group === "overdue" || group === "today") && preview === null) dispatchIncomplete = true;
-      if (["overdue", "today", "automatic"].includes(group) && (included.some(order => order.productId === null) || products.some(product => !product.name))) dispatchIncomplete = true;
+      const unread = (group === "overdue" || group === "today") && preview === null
+        || ["overdue", "today", "automatic"].includes(group) && (included.some(order => order.productId === null) || products.some(product => !product.name));
+      if (unread) dispatchIncomplete = true;
       const row: S["HomeDispatchRow"] = { id: batch.id, supplierId: batch.supplierId, supplierName: batch.supplierName,
         scheduledAt: batch.scheduledAt, deliveredAt: batch.deliveredAt, mode, route: knownRoute ? route : "unknown", fileReceived: null,
         daysOverdue: diff < 0 ? null : diff, group, includedOrderCount: included.length, productPreview: preview,
         ...(fact.dispatchAttention ? { dispatchAttention: fact.dispatchAttention } : {}) };
-      return [{ row, productIds: [...new Set(included.flatMap(order => order.productId ? [order.productId] : []))], orders: included.map(order => ({ id: order.id, productId: order.productId })), sentToday }];
+      return [{ row, productIds: [...new Set(included.flatMap(order => order.productId ? [order.productId] : []))], orders: included.map(order => ({ id: order.id, productId: order.productId })), sentToday, unread }];
     }).sort((a, b) => Date.parse(a.row.scheduledAt) - Date.parse(b.row.scheduledAt) || unicodeScalarCompare(a.row.id, b.row.id));
     this.productAttributionIncomplete = productAttributionIncomplete;
     this.pendingAttributionIncomplete = pendingAttributionIncomplete;
     if (dispatchIncomplete && this.input.dispatchCoverage === "complete") this.input.dispatchCoverage = "partial";
   }
+  /** 보낼 발주를 모두 읽어 수를 낼 수 있는지. */
+  get dispatchKnown(): boolean { return this.dispatchReadable && this.input.dispatchCoverage === "complete"; }
+  /** 발주 요약의 줄. 읽지 못한 발주서는 줄이 없다. */
+  get readDispatches(): HomeReadModel["dispatches"] { return this.dispatchReadable ? this.dispatches.filter(dispatch => !dispatch.unread) : []; }
   taskRows(filter: "urgent" | "remaining_todos", scope: "all" | "unrelated" = "all", category: S["HomeTaskCategory"] | null = null) {
     return this.tasks.filter(row => row.urgent === (filter === "urgent") && (scope !== "unrelated" || row.relation === "unrelated") && (category === null || row.category === category));
   }
@@ -149,7 +159,7 @@ export class HomeReadModel {
     });
     const pending = this.dispatches.filter(fact => fact.row.group === "overdue" || fact.row.group === "today");
     const automatic = this.dispatches.filter(fact => fact.row.group === "automatic");
-    const known = input.dispatchCoverage === "complete" && !input.dispatchStale && input.dispatchAsOf !== null;
+    const known = this.dispatchKnown;
     const value = (n: number) => known ? n : null;
     const pendingDispatch: S["HomePendingDispatchSummary"] = { date: kstDate(input.asOf), state: known ? "known" : "uncollected", asOf: known ? input.dispatchAsOf : null,
       pendingBatchCount: value(pending.length), pendingOrderCount: value(pending.reduce((sum, fact) => sum + fact.row.includedOrderCount, 0)),
