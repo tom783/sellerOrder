@@ -24107,7 +24107,7 @@ paths:
       x-error-codes:
         '409': [INVALID_TRANSITION]
       summary: 공급처에 직접 전할 취소·반품 안내 조회
-      description: 서버가 판매자전달대기의 출고 중지 문구는 상점명·주문번호·상품·판매 옵션·수량·공급처 품목명, 판매자회수안내대기의 회수 문구는 상점명·주문번호·상품·판매 옵션·수량·공급처 품목명·사유·회수 송장으로 만든다. 세 문구의 이름과 문장은 함께 이 규칙을 따른다(R457~R460, 글의 원본은 COPY). ① 사업자명을 아직 넣지 않았으면 첫 문장 "{상점명}입니다."만 빼고 문구를 준다. ② {상품}과 {판매 옵션}은 판매자가 정한 지금 이름이고, 상품이 연결되지 않은 주문이면 판매처의 상품명만 쓰고 판매 옵션과 품목명은 적지 않는다. {n}개는 내 판매 옵션 수량(판매처 주문 수량 × 상품 연결의 수량 배수), 연결되지 않은 주문이면 판매처 주문 수량이다(R466). 배수는 그 발주를 받은 공급처의 줄에 남긴 것이라 발주 뒤에 바뀐 배수를 쓰지 않는다(§26 읽는 차례). 적어 둔 공급처 품목명이 있고 앞의 이름과 다르면 "주문 {주문번호}"가 든 첫 문장 바로 뒤에 "품목명은 {공급처 품목명}입니다."를 붙이고, 적어 두지 않았거나 같으면 붙이지 않는다. 품목명은 상품에 지금 정해진 공급처가 아니라 그 발주를 받은 공급처의 것이다. ③ 판매처 조회로 취소가 끝난 것이 확인됐을 때만 "{n}개에 취소 요청이 왔습니다" 대신 "{n}개는 취소됐습니다"로 쓴다. ④ 다시 보내 달라는 문구에도 {판매 옵션}을 적는다. ⑤ 판매 옵션이 상품명과 같은 말이면 적지 않는다. ⑥ 보낸 수량을 모르면(optionQuantity=null) 세 문구 모두 "{n}개" 자리에 "건"을 쓴다(R480). 취소 요청은 "주문 {주문번호} {상품} {판매 옵션} 건에 취소 요청이 왔습니다", 취소가 끝난 것이 확인됐으면 "주문 {주문번호} {상품} {판매 옵션} 건은 취소됐습니다", 회수 안내는 "주문 {주문번호} {상품} {판매 옵션} 건에 반품 요청이 왔습니다"(교환이면 교환), 다시 보내 달라는 글은 "출고 중지를 부탁드린 주문 {주문번호} {상품} {판매 옵션} 건은 취소가 없어졌습니다"다. 판매처 주문 수량은 문구에 넣지 않는다. 나머지 문장과 이름을 쓰는 법은 같다. 판매자확인필요는 전하지 않은 채 기한이 지나 들어온 때(TRN-CAN-27)에만 판매자전달대기와 같은 출고 중지 문구로 답하고, 전한 뒤 기한이 지난 때(TRN-CAN-06), 기한이 지난 뒤 전달함을 누른 때(TRN-CAN-47), 직접 출고(TRN-CAN-28)는 409 INVALID_TRANSITION이다. 어느 쪽인지는 그 클레임이 판매자확인필요로 들어온 마지막 상태 전이 사건으로 가린다(T277-168). 사유는 허용된 정형 사유만 사용하며 고객이 쓴 자유 글 사유 원문을 넣지 않는다. 고객철회됨이나 취소거부됨으로 끝난 취소는 그 취소로 생긴 다시 보내 달라고 알리기(shipment_resume_notice)가 열려 있을 때만 다시 보내 달라는 문구를 상점명·주문번호·상품·판매 옵션·수량·공급처 품목명으로 만든다(T277-168). 그 할 일이 닫혔으면 409 INVALID_TRANSITION이다. 돌려보내기에는 전할 문구가 없어 409다. 수취인 이름·연락처·주소를 넣지 않는다. 공급처 연락처는 저장할 자리(supplier_contacts)가 있지만 암호화와 읽는 worker(T277-63)가 아직 없어 null과 이유를 반환한다. 위에 적은 때가 모두 아니면 409 INVALID_TRANSITION이다. 읽기만 하며 클레임 상태를 바꾸거나 전달 여부를 기록하거나 공유 시도를 만들지 않는다.
+      description: 서버가 판매자전달대기의 출고 중지 문구는 상점명·주문번호·상품·판매 옵션·수량·공급처 품목명, 판매자회수안내대기의 회수 문구는 상점명·주문번호·상품·판매 옵션·수량·공급처 품목명·사유·회수 송장으로 만든다. 세 문구의 이름과 문장은 함께 이 규칙을 따른다(R457~R460, 글의 원본은 COPY). ① 사업자명을 아직 넣지 않았으면 첫 문장 "{상점명}입니다."만 빼고 문구를 준다. ② {상품}과 {판매 옵션}은 판매자가 정한 지금 이름이고, 상품이 연결되지 않은 주문이면 판매처의 상품명만 쓰고 판매 옵션과 품목명은 적지 않는다. {n}개는 내 판매 옵션 수량(판매처 주문 수량 × 상품 연결의 수량 배수), 연결되지 않은 주문이면 판매처 주문 수량이다(R466). 배수는 그 발주를 받은 공급처의 줄에 남긴 것이라 발주 뒤에 바뀐 배수를 쓰지 않는다(§26 읽는 차례). 적어 둔 공급처 품목명이 있고 앞의 이름과 다르면 "주문 {주문번호}"가 든 첫 문장 바로 뒤에 "품목명은 {공급처 품목명}입니다."를 붙이고, 적어 두지 않았거나 같으면 붙이지 않는다. 품목명은 상품에 지금 정해진 공급처가 아니라 그 발주를 받은 공급처의 것이다. ③ 판매처 조회로 취소가 끝난 것이 확인됐을 때만 "{n}개에 취소 요청이 왔습니다" 대신 "{n}개는 취소됐습니다"로 쓴다. ④ 다시 보내 달라는 문구에도 {판매 옵션}을 적는다. ⑤ 판매 옵션이 상품명과 같은 말이면 적지 않는다. ⑥ 보낸 수량을 모르면(optionQuantity=null) 세 문구 모두 "{n}개" 자리에 "건"을 쓴다(R480). 취소 요청은 "주문 {주문번호} {상품} {판매 옵션} 건에 취소 요청이 왔습니다", 취소가 끝난 것이 확인됐으면 "주문 {주문번호} {상품} {판매 옵션} 건은 취소됐습니다", 회수 안내는 "주문 {주문번호} {상품} {판매 옵션} 건에 반품 요청이 왔습니다"(교환이면 교환), 다시 보내 달라는 글은 "출고 중지를 부탁드린 주문 {주문번호} {상품} {판매 옵션} 건은 취소가 없어졌습니다"다. 판매처 주문 수량은 문구에 넣지 않는다. 나머지 문장과 이름을 쓰는 법은 같다. ⑦ R492의 경우 품목명과 수량은 마지막으로 실제 전달된 같은 줄을 따른다. 받은 줄 없이 확정 뒤 첫 전송 전에 제외된 줄만 남았으면 기존 문구의 수량 자리에 "건"을 쓴다. 이 제외만으로 알림 할 일이나 문구를 새로 만들지 않는다(§26). 판매자확인필요는 전하지 않은 채 기한이 지나 들어온 때(TRN-CAN-27)에만 판매자전달대기와 같은 출고 중지 문구로 답하고, 전한 뒤 기한이 지난 때(TRN-CAN-06), 기한이 지난 뒤 전달함을 누른 때(TRN-CAN-47), 직접 출고(TRN-CAN-28)는 409 INVALID_TRANSITION이다. 어느 쪽인지는 그 클레임이 판매자확인필요로 들어온 마지막 상태 전이 사건으로 가린다(T277-168). 사유는 허용된 정형 사유만 사용하며 고객이 쓴 자유 글 사유 원문을 넣지 않는다. 고객철회됨이나 취소거부됨으로 끝난 취소는 그 취소로 생긴 다시 보내 달라고 알리기(shipment_resume_notice)가 열려 있을 때만 다시 보내 달라는 문구를 상점명·주문번호·상품·판매 옵션·수량·공급처 품목명으로 만든다(T277-168). 그 할 일이 닫혔으면 409 INVALID_TRANSITION이다. 돌려보내기에는 전할 문구가 없어 409다. 수취인 이름·연락처·주소를 넣지 않는다. 공급처 연락처는 저장할 자리(supplier_contacts)가 있지만 암호화와 읽는 worker(T277-63)가 아직 없어 null과 이유를 반환한다. 위에 적은 때가 모두 아니면 409 INVALID_TRANSITION이다. 읽기만 하며 클레임 상태를 바꾸거나 전달 여부를 기록하거나 공유 시도를 만들지 않는다.
       tags: [owner]
       security: [{SellerSession: []}]
       x-fr-ids: [FR-005, FR-012]
@@ -28838,9 +28838,9 @@ components:
         optionQuantity:
           type: [integer, 'null']
           minimum: 1
-          x-db-source: x-quantity-unit-contract.reading.whichLine.notice로 읽은 내 판매 옵션 수량
+          x-db-source: x-quantity-unit-contract.reading.whichLine.notice와 noticeActualQuantity로 읽은 내 판매 옵션 수량
           x-db-status: 저장은 T277-321, 읽는 서버는 T277-330
-          description: '문구의 "{n}개"에 쓴 수(R466, T277-341). 연결되지 않은 주문이면 판매처 주문 수량과 같고 모름이 아니다. null은 보낸 수량을 모르는 것이고 문구의 그 자리는 "건"이다. 화면은 문구 위에 "수량 확인 못 함(판매처 주문 {listingQuantity}개)"와 "보낸 수량을 확인하지 못해 문구에서 뺐어요. 필요하면 적어서 보내 주세요"를 보인다(R480). 필드가 없으면 모름이 아니라 이 값을 내지 않는 옛 서버이고, 화면은 문구만 보인다.'
+          description: '문구의 "{n}개"에 쓴 수(R466, T277-341). 실제 전달이 있으면 품목명과 수량을 마지막으로 받은 같은 줄에서 읽는다. 실제 수량을 모르거나, 어느 차수에도 받은 줄이 없고 확정 뒤 첫 전송 전에 제외된 줄만 남으면 null이고 기존 문구의 그 자리는 "건"이다(R480·R492). 다른 경우의 연결되지 않은 주문은 판매처 주문 수량을 쓴다. 판매처 주문 수량이 있으면 판매자 화면의 문구 위에 "수량 확인 못 함(판매처 주문 {listingQuantity}개)"와 "보낸 수량을 확인하지 못해 문구에서 뺐어요. 필요하면 적어서 보내 주세요"를 보인다. 필드가 없으면 모름이 아니라 이 값을 내지 않는 옛 서버이고, 화면은 문구만 보인다.'
         listingQuantity:
           type: [integer, 'null']
           minimum: 1
@@ -28851,9 +28851,6 @@ components:
       - x-quantity-unit-guard: 두 수량은 함께 있거나 함께 없다
         if: {anyOf: [{required: [optionQuantity]}, {required: [listingQuantity]}]}
         then: {required: [optionQuantity, listingQuantity]}
-      - x-quantity-unit-guard: 보낸 수량을 모르면 판매처 주문 수량을 준다
-        if: {required: [optionQuantity], properties: {optionQuantity: {type: 'null'}}}
-        then: {required: [listingQuantity], properties: {listingQuantity: {type: integer}}}
     BasicOrderFileId:
       type: string
       minLength: 1
@@ -32436,9 +32433,14 @@ components:
         optionQuantity:
           type: [integer, 'null']
           minimum: 1
-          x-db-source: order_items.quantity_unit이 listing이면 po_lines.quantity × 배수(x-quantity-unit-contract.reading.lineCases. 확정한 줄이면 그 줄의 mapping_multiplier, 확정 전이거나 제외된 줄이면 주문의 mapping_rule_id), sale_option이면 po_lines.quantity
+          x-db-source: order_items.quantity_unit이 listing이면 po_lines.quantity × x-quantity-unit-contract.reading.lineCases의 배수, sale_option이면 po_lines.quantity
           x-db-status: 저장은 T277-321, 읽는 서버는 T277-330
-          description: 이 발주 줄의 내 판매 옵션 수량(R466, T277-322). 발주를 확정한 뒤 배수나 연결을 바꿔도 그대로다. 확정 전 줄과 확정할 때 제외된 줄은 주문의 연결로 읽는다(x-quantity-unit-contract.reading.lineCases). null은 확정한 줄에 남긴 배수가 없거나 주문의 연결에서 배수를 읽지 못한 것이며 1을 곱한 수로 채우지 않는다. 화면은 "수량 확인 못 함"을 보인다(R478). 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이다.
+          description: 이 발주 줄의 내 판매 옵션 수량(R466, T277-322). 확정 전·확정 당시 제외·확정 이전 종료는 주문의 mapping_rule_id를, 확정에 포함된 줄은 줄의 mapping_multiplier를 읽는다(x-quantity-unit-contract.reading.lineCases). excludedBeforeFirstSend가 true이면 확정 당시 예정 수량이며 해당 차수의 이력 표시에만 쓴다(R492). 발송·발주 합계·송금·재고에 넣지 않는다. null은 수량을 확인할 수 없다는 뜻이며 화면은 "수량 확인 못 함"을 보인다. 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이다.
+        excludedBeforeFirstSend:
+          type: boolean
+          const: true
+          description: 양식 고정본 없이 확정할 때 포함됐다가 첫 전송 전에 제외되어 실제 전달되지 않은 줄을 기존 발주 이력에 표시할 때만 준다(R492). included는 false이며 optionQuantity는 확정 당시 예정 수량 또는 null이다. 필드가 없으면 이 표시를 적용하지 않는다.
+          x-db-source: x-quantity-unit-contract.reading.history
         included:
           type: boolean
           x-db-source: po_lines 존재 여부 vs po_exclusions
@@ -32472,6 +32474,9 @@ components:
           description: TEMPLATE_REQUIRED_EMPTY에서 필수·최소1개인 빠진 칸 목록. 포함 행/다른 제외 사유는 없거나[]다. 기존 enum을 자유 문자열로 바꾸지 않는다. 화면은 header/binding으로 문구를 조립하며 원문 수취인 값은 없다.
       description: 포함/제외와 무관한 안정 줄 키는 상위 batchId+orderItemId. revision은 상위 Batch/PortalBatch와 같은 purchase_orders root 판. 한 줄 실질 변경도 전체 batch CAS를 무효화한다.
       allOf:
+        - x-quantity-unit-guard: 전송 전 제외 줄은 이력에만 표시하며 예정 수량 또는 null을 함께 준다
+          if: {type: object, required: [excludedBeforeFirstSend], properties: {excludedBeforeFirstSend: {const: true}}}
+          then: {type: object, required: [optionQuantity], properties: {optionQuantity: {}, included: {const: false}}}
         - if:
             properties:
               included:
@@ -42877,7 +42882,7 @@ x-mapping-line-contract:
 
 x-quantity-unit-contract:
   task: T277-322
-  planning: [R466, R468, R474, R475, R478, BR-007, BR-013, BR-019, BR-020, BR-021, BR-023, SCR-10, SCN-MAP-11, SCN-INT-09, 기획 PR 348, 기획 PR 350]
+  planning: [R466, R468, R474, R475, R478, R480, R490, R492, BR-007, BR-013, BR-019, BR-020, BR-021, BR-023, SCR-10, SCN-MAP-11, SCN-INT-09, 기획 PR 348, 기획 PR 350]
   scope: 공개 계약·생성 타입·계약 시험만. 서버·DB·화면 구현을 뜻하지 않는다.
   formula: 내 판매 옵션 수량 = 판매처 주문 수량 × 연결의 수량 배수
   units:
@@ -42892,7 +42897,7 @@ x-quantity-unit-contract:
   multiplierSources:
     reading: reading.rows를 위에서부터 읽는다
     batch_line: 그 발주서의 그 줄을 reading.lineCases로 읽은 뒤 reading.rows를 따른다
-    notice_line: reading.whichLine.notice로 고른 줄을 reading.lineCases로 읽은 뒤 reading.rows를 따른다
+    notice_line: reading.whichLine.notice로 고른 근거를 따른다. 실제 전달된 줄은 reading.noticeActualQuantity도 적용한다
     order_link: 확정 전에 만들므로 주문의 mapping_rule_id로 읽는다. 아직 줄에 남긴 배수가 없다
     own_line: 확정한 줄에 남긴 배수. 보낸 주문에만 쓴다. 지금 연결로 읽지 않는다
     line_now: 반영하기 전이라 그 판매 줄의 지금 연결로 읽는다
@@ -42969,45 +42974,72 @@ x-quantity-unit-contract:
       - {when: {}, pick: none}
       notice:
       - {when: {sentLineOfAnyRun: true}, pick: last_sent_of_any_run}
+      - {when: {onlyExcludedBeforeFirstSend: true}, pick: unknown_without_delivery}
       - {when: {}, pick: same_as_order}
       batch: 그 발주서의 그 줄 하나. HomeProductDispatchRow는 상품주문마다 끝나지 않은 줄, 없으면 가장 늦게 만든 줄이다. 줄이 없는 제외된 주문은 발주 줄이 없는 주문처럼 읽는다
       columns:
-        openLine: 그 이행의 po_lines 가운데 ended_at이 NULL. 많아야 하나다
+        openLine: 그 이행의 po_lines 가운데 ended_at이 NULL이고 history.when의 전송 전 제외에 해당하지 않는 줄. 많아야 하나다
+        skipOpenLineWhen: history.when
         beforeDispatch: fulfillment_runs.state가 신규, 매칭필요, 발주대기, 발주보류
-        sentLine: '그 이행의 po_lines 가운데 확정할 때 제외되지 않았고, 그 발주서가 전달됨(자체 출고는 확인완료)이 된 사건 때 끝나지 않았던 줄. 여럿이면 created_at, id가 가장 뒤인 줄이다'
-        sentLineOfAnyRun: sentLine과 같고 이행을 가리지 않는다. 문구에 품목명을 적는 공급처의 줄과 같다
+        sentLine: '그 이행의 po_lines 가운데 전송에 포함됐고, 그 발주서가 실제 전달됨(자체 출고는 확인완료)이 된 사건 때 끝나지 않았던 줄. 양식 고정본이 있으면 고정본, 없으면 첫 전송 시작 때 적용되던 제외로 전송 포함을 판단한다. 전달 뒤의 제외·종료와 재전송으로 덮어쓴 차수 시각은 이 전달을 지우지 않는다. 주문은 created_at, id가 가장 뒤인 줄을 쓴다'
+        sentLineOfAnyRun: 이행을 가리지 않고 실제 전달 사건이 가장 뒤인 줄을 쓴다. 같은 시각이면 줄의 created_at, id 순서로 고른다. 품목명과 수량에 같은 줄을 사용한다
+        onlyExcludedBeforeFirstSend: history.when에 맞는 제외 줄이 남아 있고 그 밖에 문구 수량을 읽을 열린 줄이 없음
       neverFrom: [po_assignments, po_lines.created_at만으로 고른 마지막 줄]
     lineCases:
     - {when: {line: none}, name: 발주 줄이 없음, from: order}
-    - {when: {saved: true}, name: 줄에 배수가 남아 있음, from: line}
     - {when: {frozen: false}, name: 발주서를 확정하지 않음, from: order}
-    - {when: {excluded: true}, name: 확정할 때 제외됨, from: order}
+    - {when: {excludedAtFreeze: true}, name: 확정할 때 빠짐, from: order}
     - {when: {endedBeforeFreeze: true}, name: 확정하기 전에 끝남, from: order}
-    - {when: {}, name: 확정했고 제외되지 않았는데 남긴 배수가 없음, from: unknown}
+    - {when: {saved: true}, name: 확정에 포함됐고 줄에 배수가 남아 있음, from: line}
+    - {when: {}, name: 확정에 포함된 줄의 배수를 읽지 못함, from: unknown}
     lineColumns:
       saved: po_lines.mapping_multiplier가 NULL이 아님
       frozen: purchase_orders.frozen_at이 NULL이 아님
-      excluded: 양식 고정본이 있으면 batch_template_line_snapshots에 없는 줄, 없으면 line_id가 그 줄인 po_exclusions(override_by가 NULL이거나 까닭이 양식 필수 칸 비어 있음). so_line_left_out과 같은 조건이다
+      excludedAtFreeze: 양식 고정본이 있으면 batch_template_line_snapshots에 없는 줄, 없으면 확정할 때 그 줄에 적용되던 po_exclusions(override_by가 NULL이거나 까닭이 양식 필수 칸 비어 있음). 확정 뒤 붙은 제외나 배수 NULL만으로 판정하지 않는다
       endedBeforeFreeze: po_lines.ended_at <= purchase_orders.frozen_at
+    history:
+      decision: R492
+      when: {frozen: true, hasTemplate: false, excludedAtFreeze: false, endedBeforeFreeze: false, excludedBetweenFreezeAndFirstSend: true, sent: false}
+      evidence: 확정과 해당 줄의 제외가 적용된 때 및 첫 전송 시작의 순서를 기록으로 확인한다. 아직 첫 전송이 없으면 확정 뒤 적용된 제외인지 확인한다
+      visibility: existing_history_only
+      field: BatchLine.excludedBeforeFirstSend
+      quantityField: BatchLine.optionQuantity
+      known: '전송 전 제외 · 확정 당시 예정 수량 {optionQuantity}개'
+      unknown: '전송 전 제외 · 수량 확인 못 함'
+      countedIn: []
+    noticeActualQuantity:
+      source: same_delivered_line_as_item_name
+      legacySnapshot: batch_template_line_snapshots.order_quantity_text
+    noticeWithoutDelivery:
+      pick: unknown_without_delivery
+      optionQuantity: null
+      listingQuantity: seller_screen_only
+      createTask: false
+      existingMessageOnly: true
     situations:
     - {name: 발주 줄이 없음, reader: order, state: 발주대기, lines: [], from: order}
     - {name: 확정 전 발주서에 든 줄, reader: order, state: 발주대기, lines: [{open: true}], from: order}
-    - {name: 확정할 때 제외된 줄, reader: order, state: 발주대기, lines: [{open: true, frozen: true, excluded: true}], from: order}
-    - {name: '확정한 줄(보내는 중, 전달 실패, 보냄)', reader: order, state: 발주전송됨, lines: [{open: true, frozen: true, sent: true, read: true}], from: line}
+    - {name: 확정할 때 제외된 줄, reader: order, state: 발주대기, lines: [{open: true, frozen: true, exclusion: at_freeze}], from: order}
+    - {name: '확정한 줄(보내는 중, 전달 실패, 보냄)', reader: order, state: 발주전송됨, lines: [{open: true, frozen: true, sent: true, saved: 2, read: true}], from: line}
     - {name: 끝난 줄과 확정 전의 열린 줄이 함께 있음, reader: order, state: 발주대기, lines: [{frozen: true}, {open: true}], from: order}
-    - {name: 끝난 줄과 확정한 열린 줄이 함께 있음, reader: order, state: 발주전송됨, lines: [{frozen: true, sent: true}, {open: true, frozen: true, sent: true, read: true}], from: line}
-    - {name: '끝난 줄만 있고 아직 보낼 주문(전달 실패 뒤 연결을 바꿈, 품절 뒤 대체 공급처)', reader: order, state: 발주대기, lines: [{frozen: true, sent: true}, {frozen: true}], from: order}
-    - {name: '끝난 줄만 있고 이미 보낸 주문(보낸 뒤 취소)', reader: order, state: 이행중단, lines: [{frozen: true, sent: true, read: true}], from: line}
+    - {name: 끝난 줄과 확정한 열린 줄이 함께 있음, reader: order, state: 발주전송됨, lines: [{frozen: true, sent: true, saved: 9}, {open: true, frozen: true, sent: true, saved: 2, read: true}], from: line}
+    - {name: '끝난 줄만 있고 아직 보낼 주문(전달 실패 뒤 연결을 바꿈, 품절 뒤 대체 공급처)', reader: order, state: 발주대기, lines: [{frozen: true, sent: true, saved: 9}, {frozen: true}], from: order}
+    - {name: '끝난 줄만 있고 이미 보낸 주문(보낸 뒤 취소)', reader: order, state: 이행중단, lines: [{frozen: true, sent: true, saved: 2, read: true}], from: line}
     - {name: 보내지 않고 끝난 주문, reader: order, state: 이행중단, lines: [{frozen: true}], from: order}
-    - {name: 교환 재발송을 아직 확정하지 않음, reader: order, state: 발주대기, lines: [{frozen: true, sent: true, otherRun: true}, {open: true}], from: order}
-    - {name: 교환 재발송을 확정함, reader: order, state: 발주전송됨, lines: [{frozen: true, sent: true, otherRun: true}, {open: true, frozen: true, sent: true, read: true}], from: line}
+    - {name: 교환 재발송을 아직 확정하지 않음, reader: order, state: 발주대기, lines: [{frozen: true, sent: true, saved: 9, otherRun: true}, {open: true}], from: order}
+    - {name: 교환 재발송을 확정함, reader: order, state: 발주전송됨, lines: [{frozen: true, sent: true, saved: 9, otherRun: true}, {open: true, frozen: true, sent: true, saved: 2, read: true}], from: line}
     - {name: 발주 내역에서 확정 전 발주서의 줄, reader: batch, lines: [{open: true, read: true}], from: order}
-    - {name: 발주 내역에서 제외된 줄, reader: batch, lines: [{frozen: true, excluded: true, read: true}], from: order}
+    - {name: 발주 내역에서 확정할 때 제외된 줄, reader: batch, lines: [{frozen: true, exclusion: at_freeze, read: true}], from: order}
+    - {name: 발주 내역에서 양식 고정본 없이 확정한 뒤 첫 전송 전에 제외된 줄, reader: batch, lines: [{frozen: true, exclusion: before_first_send, saved: 2, read: true}], from: line}
+    - {name: 발주 내역에서 양식 고정본에 빠진 줄, reader: batch, lines: [{frozen: true, template: omitted, read: true}], from: order}
+    - {name: 발주 내역에서 양식 고정본에 포함됐고 확정 뒤 끝난 줄, reader: batch, lines: [{frozen: true, template: included, endedBeforeDelivery: true, saved: 2, read: true}], from: line}
     - {name: 발주 내역에서 확정하기 전에 끝난 줄, reader: batch, lines: [{frozen: true, endedBeforeFreeze: true, read: true}], from: order}
-    - {name: 발주 내역에서 확정한 줄. 끝났어도 같음, reader: batch, lines: [{frozen: true, sent: true, read: true}], from: line}
-    - {name: 전할 문구에서 공급처가 받은 줄. 그 뒤 새 줄이 생겼어도 같음, reader: notice, state: 발주대기, lines: [{frozen: true, sent: true, read: true}, {open: true}], from: line}
-    - {name: 전할 문구인데 받은 줄이 없고 확정한 줄이 열려 있음(전달 실패), reader: notice, state: 발주대기, lines: [{open: true, frozen: true, read: true}], from: line}
-    mixedBatch: 한 발주서에 여러 경우가 섞이면 줄마다 따로 읽고 더한다. 모름은 모르는 줄에만 생기고 다른 줄을 모름으로 만들지 않는다. 더한 수만 모름이 된다
+    - {name: 발주 내역에서 확정한 줄. 끝났어도 같음, reader: batch, lines: [{frozen: true, sent: true, saved: 2, read: true}], from: line}
+    - {name: 주문에서 확정 뒤 첫 전송 전에 제외된 줄만 열려 있음, reader: order, state: 발주대기, lines: [{open: true, frozen: true, exclusion: before_first_send, saved: 2}], from: order}
+    - {name: 전할 문구에서 공급처가 받은 줄. 그 뒤 새 줄이 생겼어도 같음, reader: notice, state: 발주대기, lines: [{frozen: true, sent: true, saved: 2, read: true}, {open: true}], from: line}
+    - {name: 전할 문구에서 받은 줄이 없고 확정 뒤 첫 전송 전에 제외된 줄만 남음, reader: notice, state: 발주대기, lines: [{open: true, frozen: true, exclusion: before_first_send, saved: 2, read: true}], from: unknown}
+    - {name: 전할 문구인데 받은 줄이 없고 확정한 줄이 열려 있음(전달 실패), reader: notice, state: 발주대기, lines: [{open: true, frozen: true, saved: 2, read: true}], from: line}
+    mixedBatch: 집계 대상 줄마다 따로 읽고 더한다. 집계 대상에 모르는 줄이 있으면 합은 모름이다
     exchangeReplacement: 교환 재발송은 원 주문과 같은 연결의 배수를 따르고, 확정하면 새 줄에 남긴 배수다
     notRetroactive: 발주를 확정한 뒤 배수나 연결을 바꿔도 그 줄의 수는 그대로다. 그 줄이 끝나고 다시 보낼 주문이 되면 새 연결을 따른다
     relinked: 주문서 링크로 산 주문은 살 때의 연결을 따르고, 해제한 뒤 다시 연결하면 새 배수를 따른다(R475)
@@ -43105,7 +43137,7 @@ x-quantity-unit-contract:
     HomeProductDispatchRow: 지금처럼 po_lines.quantity의 합이다. 배수가 2 이상인 주문을 만드는 요청이 모두 닫혀 있어 내 판매 옵션 수량과 같다
     keepClosed: [connectMappingLine, confirmMappingLine, 주문을 등록하는 서버]
   enableOrder:
-  - {step: contract, cards: [T277-322]}
+  - {step: contract, cards: [T277-322, T277-346]}
   - {step: storage, cards: [T277-321]}
   - {step: server_read, cards: [T277-330, T277-297]}
   - {step: web, cards: [T277-329, T277-299, T277-300]}
