@@ -258,3 +258,53 @@ test("제목 위에 상품과 무관한 할 일 줄이 있으면 제목은 지�
     expect((await left.boundingBox())!.y - (await list(page).locator(".task-results").boundingBox())!.y, title).toBe(gap);
   }
 });
+
+for (const where of ["홈 요약", "열어 둔 할 일"] as const) test(`${where}의 429가 상세에도 적용되고 기다림이 끝나야 다시 요청한다`, async ({ page }) => {
+  const live = await kindApi(page, { tasks: [lowStock], coverage: "partial" });
+  const url = where === "홈 요약" ? "**/v1/home/summary" : tasksUrl;
+  let calls = 0;
+  await page.route(url, route => ++calls === 1 ? limited(8)(route) : route.fallback());
+  await page.clock.install();
+  await page.goto(home);
+  const button = again(detail(page), "열어 둔 할 일");
+  await expect(button).toBeVisible();
+  if (where === "홈 요약") await expect(again(list(page), "할 일 목록")).toBeDisabled();
+  await expect(button).toHaveText(/초 뒤 다시 확인/);
+  await expect(button).toHaveAttribute("aria-disabled", "true");
+  await press(button);
+  await expect(button).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(button).toHaveAttribute("aria-disabled", "true");
+  expect(calls).toBe(1);
+
+  live.coverage = "complete";
+  await page.clock.fastForward(8_000);
+  await expect(button).toBeEnabled();
+  await expect(button).toBeFocused();
+  expect(calls).toBe(1);
+  await page.keyboard.press("Enter");
+  await expect(button).toHaveCount(0);
+  expect(calls).toBe(2);
+});
+
+test("홈 요약에 답이 없으면 확인하지 못했다고 표시하고 누른 뒤에만 다시 읽는다", async ({ page }) => {
+  await kindApi(page, { tasks: [lowStock] });
+  const summary = "**/v1/home/summary";
+  let release!: () => void;
+  const stalled = new Promise<void>(resolve => { release = resolve; });
+  await page.route(summary, async () => { await stalled; }, { times: 1 });
+  let calls = 0;
+  page.on("request", request => { if (new URL(request.url()).pathname === "/v1/home/summary") calls++; });
+  await page.clock.install();
+  try {
+    await page.goto("/");
+    await expect(list(page).getByText("할 일을 확인하고 있어요")).toBeVisible();
+    await expect.poll(() => calls).toBe(1);
+    await page.clock.fastForward(12_000);
+    await expect(list(page).getByText("할 일을 확인하지 못했어요")).toBeVisible();
+    expect(calls).toBe(1);
+    await again(list(page), "할 일 목록").click();
+    await expect(list(page).getByRole("link", { name: /성주 참외/ })).toBeVisible();
+    expect(calls).toBe(2);
+  } finally { release(); }
+});

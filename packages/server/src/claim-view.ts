@@ -17,16 +17,6 @@ const clip = (value: string, length: number) => [...value].slice(0, length).join
 /** The driver gives an infinite timestamp as a number. It is not a time the contract can carry. */
 const finite = (value: Date | number | null) => value instanceof Date ? value.toISOString() : null;
 
-/**
- * Temporary: when the marketplace gave no time, the time we saw the claim stands in, because the contract does not take null here yet.
- * R124 decided "only the time the marketplace gave, otherwise null". Once the contract takes null, drop the fallback here.
- */
-function occurredAt(row: Pick<ClaimRow, "external_created_at" | "observed_at">): string {
-  const value = finite(row.external_created_at) ?? finite(row.observed_at);
-  if (value === null) throw new Error("클레임을 확인한 시각이 없습니다.");
-  return value;
-}
-
 /** null means "never inspected". An inspection whose result cannot be read is not that, so the claim is not answered at all. */
 function inspection(claimId: string, row: Pick<ClaimRow, "inspected_by" | "inspection_result">): string | null {
   if (row.inspected_by === null) return null;
@@ -42,7 +32,7 @@ function inspection(claimId: string, row: Pick<ClaimRow, "inspected_by" | "inspe
  * One statement, so every value is the same moment. Never reads order_recipients, and supplier_replies.reason (free text) stays out.
  *
  * asOf gives the claim as it was right after the event that made that revision, for a replay of an earlier command.
- * Marketplace values (raw state, times, deadline) have no history and are always the latest.
+ * Replay uses the latest raw state, product and option names, marketplace and observation times, and deadline.
  */
 export async function claimView(context: TenantContext, claimId: string, asOf: number | null = null) {
   const row = (await sql<ClaimRow>`
@@ -72,15 +62,17 @@ export async function claimView(context: TenantContext, claimId: string, asOf: n
           and e.transition_id = 'TRN-RET-06' and e.aggregate_version <= c.revision))) replacement_item_id
     from claim c
     join order_items i on i.seller_id = c.seller_id and i.id = c.order_item_id
-    -- 홈의 stopReplyTimes와 같은 순서다. 결과와 시각은 같은 회신의 것이다.
+    -- 회신 종류와 관계없이 마지막 기록을 고른다. 결과와 발생 시각은 같은 회신의 것이다.
     left join lateral (select r.result, r.occurred_at from replies r order by r.recorded_at desc, r.id limit 1) last on true`.execute(context.tx)).rows[0];
   if (!row) throw new ApiError("NOT_FOUND");
+  const observedAt = finite(row.observed_at);
+  if (observedAt === null) throw new Error("클레임을 확인한 시각이 없습니다.");
   return {
     id: claimId, revision: Number(row.revision), orderItemId: row.order_item_id,
     productName: clip(row.product, 200), optionName: clip(row.option, 500),
     kind: row.kind === "cancel" && row.from_order_state ? "ORDER_CANCELED" : ({ cancel: "CANCEL", return: "RETURN", exchange: "EXCHANGE" } as const)[row.kind],
     rawState: clip(row.raw, 100), cancelState: row.cancel_state, returnState: row.return_state,
-    occurredAt: occurredAt(row), observedAt: finite(row.observed_at), dueAt: finite(row.deadline_at),
+    occurredAt: finite(row.external_created_at), observedAt, dueAt: finite(row.deadline_at),
     supplierResponse: row.reply_result !== null && replyResults.includes(row.reply_result) ? row.reply_result : null, supplierRespondedAt: finite(row.replied_at),
     inspection: inspection(claimId, row), photoFileIds: row.photos, replacementOrderItemId: row.replacement_item_id,
     // No column holds these yet (KG-06), and no rule makes a marketplace address from a claim.

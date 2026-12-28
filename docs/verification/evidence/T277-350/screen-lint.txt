@@ -1,0 +1,5 @@
+화면 검사 http://127.0.0.1:59683/ (업무 화면) · 폭 1440·390·320·1024 · 채움말 목록: references/web-screen-rules.md
+[경고] W1 li>span.connection-name>span.connection-state h2 위 14px 머리글 "연결됨" · 4절 가
+규칙별: W1 1
+기본기(참고): 14px 미만 글자 0% · 크기 3종 · 굵기 4종 · 버튼·입력칸 높이 3종(36px 미만 0) · 간격 5종(사다리 밖 0%) · 그림자 1종 · 모서리 3종 · 사다리 4·8·12·16·20·24·28·40(base.tokens.json)
+검사: FAIL 0 · 경고 1 · 예외 0

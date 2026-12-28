@@ -22,7 +22,7 @@ export class ReadProvider {
   readonly dashboard: DashboardReader;
   readonly homePages: HomeReader;
   constructor(source = new ReadSourceRepository(), home = new HomeReadRepository(), snapshots = new ReadSnapshotRepository(source, home)) {
-    this.source = source; this.home = home; this.snapshots = snapshots; this.dashboard = new DashboardReader(source, home); this.homePages = new HomeReader(snapshots, this.dashboard);
+    this.source = source; this.home = home; this.snapshots = snapshots; this.dashboard = new DashboardReader(source); this.homePages = new HomeReader(snapshots, this.dashboard);
   }
   async current(context: TenantContext): Promise<{ facts: SourceFacts; home: HomeFacts }> {
     const facts = await this.source.load(context), home = await this.home.load(context, facts);
