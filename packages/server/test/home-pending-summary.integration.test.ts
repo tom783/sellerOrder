@@ -4,15 +4,18 @@ import { createRequire } from "node:module";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import type { FormatsPlugin } from "ajv-formats";
 import { parse } from "yaml";
-import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import type { S } from "../src/read-model.ts";
 import { ReadProvider } from "../src/read-provider.ts";
 import { fixture } from "./pg-fixture.ts";
+import { businessDay } from "./fixtures/business-day.ts";
 import { reschedule, seedReadProvider, seedTodayDispatch } from "./fixtures/read-provider.ts";
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
 
 let pg: Awaited<ReturnType<typeof fixture>>, http: Awaited<ReturnType<typeof readProviderHttp>>;
-beforeAll(async () => { pg = await fixture(); http = await readProviderHttp(pg); });
+let startDay: Awaited<ReturnType<typeof businessDay>>;
+beforeAll(async () => { pg = await fixture(); startDay = await businessDay(pg); http = await readProviderHttp(pg); });
+beforeEach(() => startDay());
 afterAll(async () => { await http?.close(); await pg?.close(); });
 
 it("직접 전달 자동 방식의 발주와 파일 전달 예외는 한 할 일이며 실제 상품주문 수를 쓴다", async () => {
