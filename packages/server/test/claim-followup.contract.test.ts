@@ -564,13 +564,17 @@ describe("교환을 승인한 뒤 정하지 않은 결과", () => {
   it.each([
     ["공급사확인", "self_ship_tracking_pending", "재발송을 아직 안 보냈으면 보내지 마세요"],
     ["송장수령", "self_ship_shipped", "재발송을 이미 보냈어요"],
+    ["송장오류", "self_ship_shipped", "재발송을 이미 보냈어요"],
     ["발송처리완료", "self_ship_shipped", "재발송을 이미 보냈어요"],
+    ["송장반영중", "self_ship_shipped", "재발송을 이미 보냈어요"],
+    ["반영확인필요", "self_ship_shipped", "재발송을 이미 보냈어요"],
   ] as const)("직접 출고 이행 상태 %s의 값은 %s이고 옛 웹에서도 클레임 상세가 열린다", (state, replacement, line) => {
     const { senderProjection } = contract.exchangeCheck;
     expect(senderProjection.selfShip[state]).toBe(replacement);
     expect(senderProjection.forbiddenForSelfShip).toEqual(["shipped"]);
     expect(contract.exchangeCheck.replacement[replacement]).toBe(line);
-    expect(guide).toContain(`\`${replacement}\`("${line}")`);
+    const row = guide.split("\n").find(text => text.startsWith("| ") && text.includes(`\`${state}\``));
+    expect(row).toContain(`\`${replacement}\` | ${line}`);
     const copy = read("docs/COPY.md").split("\n");
     for (const heading of ["클레임 확인 필요의 상세", "교환을 승인한 뒤 판매처에서 다른 결과로 끝남"]) {
       expect(copy.find(row => row.startsWith(`| ${heading} |`))).toContain(line);
@@ -583,9 +587,18 @@ describe("교환을 승인한 뒤 정하지 않은 결과", () => {
     expect(oldWeb.items[0]).toMatchObject({ id: exchange.id, unsupported: false, detail: { claimTask: "claim_check", replacement: null, orderNumber: "1" } });
   });
 
+  it("송장오류의 공급처 발송은 shipped이고 직접 출고 재발송에 송장 반영 상태는 생기지 않는다", () => {
+    const { senderProjection } = contract.exchangeCheck;
+    expect(senderProjection.nonSelfShipSent).toBe("shipped");
+    check("HomeTask", set(exchange, { replacement: senderProjection.nonSelfShipSent, supplier }));
+    expect(guide).toContain("공급처가 보낸 재발송은 `송장오류`여도 `shipped`다.");
+    expect(schemas.HomeTaskDetail.properties.replacement.description).toContain("송장수령·송장오류·발송처리완료");
+    expect(senderProjection.selfShipUnreachable).toEqual({ transition: "TRN-ORD-20", states: ["송장반영중", "반영확인필요"] });
+    expect(guide).toContain("TRN-ORD-20에 따라 생기지 않음. 해당 상태를 읽으면 `self_ship_shipped`");
+  });
+
   it("직접 출고의 옛 스냅샷을 만료시키면서 공급처 조회 실패의 같은 JSON은 받는다 (R486)", () => {
     const { senderProjection } = contract.exchangeCheck;
-    expect(senderProjection.supplierOrUnknownSender).toBe("shipped");
     expect(senderProjection.rollout).toEqual({
       bridge: "T277-343", bridgeSelfShipValue: null, beforeBridgeSnapshots: "expire", ttlSeconds: 900, enableOrder: ["web", "server"],
     });

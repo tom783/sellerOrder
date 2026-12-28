@@ -1600,7 +1600,7 @@ export interface components {
             /** @description 이미 출고됨에서 판매처가 이미 발송 처리했는지. true면 발송 기한을 기한으로 쓰지 않고, 화면은 거부가 확인되면 송장을 이어서 올린다는 말을 뺀다. null은 모르는 것이고 화면은 그 말을 하지 않는다. */
             marketplaceDispatched?: boolean | null;
             /**
-             * @description 교환의 클레임 확인 필요에서 재발송이 어떻게 됐는지. none은 재발송이 없거나 멈추지도 보내지도 않음, stopped는 멈춤, shipped는 직접 출고 이외의 이미 보냄, self_ship_shipped는 직접 출고로 송장을 넣음(송장수령·발송처리완료), self_ship_tracking_pending은 직접 출고이고 송장 입력 전(공급사확인)이다. supplier는 shipped에만 줄 수 있고 relation=unlinked_claim이면 생략한다(T277-334). 새 값을 켠 서버는 직접 출고를 shipped로 내보낼 수 없다. null은 모름이며 T277-343 서버가 새 값 도입 전 직접 출고에 사용한다(R484).
+             * @description 교환의 클레임 확인 필요에서 재발송이 어떻게 됐는지. none은 재발송이 없거나 멈추지도 보내지도 않음, stopped는 멈춤, shipped는 직접 출고 이외의 이미 보냄, self_ship_shipped는 직접 출고로 송장을 넣음(송장수령·송장오류·발송처리완료), self_ship_tracking_pending은 직접 출고이고 송장 입력 전(공급사확인)이다. 우리가 만든 재발송은 송장반영중·반영확인필요가 생기지 않으며, 해당 상태를 읽으면 self_ship_shipped로 낸다(TRN-ORD-20). supplier는 shipped에만 줄 수 있고 relation=unlinked_claim이면 생략한다(T277-334). 새 값을 켠 서버는 직접 출고를 shipped로 내보낼 수 없다. null은 모름이며 T277-343 서버가 새 값 도입 전 직접 출고에 사용한다(R484).
              * @enum {string|null}
              */
             replacement?: "none" | "stopped" | "shipped" | "self_ship_shipped" | "self_ship_tracking_pending" | null;

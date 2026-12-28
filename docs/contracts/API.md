@@ -3430,7 +3430,13 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 
 - `detail.claimTask=claim_check`, `detail.claimState=재발송대기`다.
 - 까닭 아래의 둘째 줄은 `detail.replacement`로 고른다. `stopped`면 "재발송을 멈췄어요", `none`(재발송이 없거나 멈추지도 보내지도 않음)과 null(모름)이면 줄을 더하지 않는다.
-- `shipped`는 공급처 쪽에서 이미 보낸 재발송이다. 공급처를 특정하지 못해도 나간 것을 아는 경우를 포함한다. 직접 출고는 재발송 이행이 `송장수령`·`발송처리완료`면 `self_ship_shipped`("재발송을 이미 보냈어요"), `공급사확인`이면 `self_ship_tracking_pending`("재발송을 아직 안 보냈으면 보내지 마세요")다. 두 직접 출고 값은 공급처와 연락처 줄을 숨긴다.
+- `shipped`는 직접 출고가 아닌 발송을 확인한 값이다. 보낸 공급처를 특정할 수 없는 경우도 포함하며, 공급처가 보낸 재발송은 `송장오류`여도 `shipped`다. 직접 출고는 송장 검증에 실패해도 송장을 이미 넣은 것으로 본다(TRN-ORD-22). 두 직접 출고 값은 공급처와 연락처 줄을 숨긴다.
+
+| 직접 출고 재발송의 이행 상태 | `detail.replacement` | 둘째 줄 |
+| --- | --- | --- |
+| `공급사확인` | `self_ship_tracking_pending` | 재발송을 아직 안 보냈으면 보내지 마세요 |
+| `송장수령`·`송장오류`·`발송처리완료` | `self_ship_shipped` | 재발송을 이미 보냈어요 |
+| `송장반영중`·`반영확인필요` | TRN-ORD-20에 따라 생기지 않음. 해당 상태를 읽으면 `self_ship_shipped` | 재발송을 이미 보냈어요 |
 
 | `detail.replacement` | 연결된 주문의 `detail.supplier` | 연결되지 않은 주문의 `detail.supplier` |
 | --- | --- | --- |
