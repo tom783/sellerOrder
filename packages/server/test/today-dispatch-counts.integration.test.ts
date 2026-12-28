@@ -4,16 +4,19 @@ import { dashboardSchema } from "../../../apps/web/app/_shell/api.ts";
 import { columns, publish } from "../../db/scripts/supplier-template-test.ts";
 import { ReadProvider } from "../src/read-provider.ts";
 import type { S } from "../src/read-model.ts";
+import { businessDay } from "./fixtures/business-day.ts";
 import { schemaErrors } from "./fixtures/openapi-schema.ts";
 import { reschedule, seedReadProvider, seedTodayDispatch } from "./fixtures/read-provider.ts";
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
 import { fixture } from "./pg-fixture.ts";
 
 let pg: Awaited<ReturnType<typeof fixture>>, http: Awaited<ReturnType<typeof readProviderHttp>>;
-beforeAll(async () => { pg = await fixture(); http = await readProviderHttp(pg); });
+let startDay: Awaited<ReturnType<typeof businessDay>>;
+beforeAll(async () => { pg = await fixture(); startDay = await businessDay(pg); http = await readProviderHttp(pg); });
 afterAll(async () => { await http?.close(); await pg?.close(); });
 
 async function seed(label: string, count = 2) {
+  await startDay();
   const owner = await pg.owner(label), data = await seedReadProvider(pg, owner, count);
   const { batch, supplier } = await seedTodayDispatch(pg, owner, data);
   await reschedule(pg, [batch], "date_trunc('day',scheduled_at AT TIME ZONE 'Asia/Seoul') AT TIME ZONE 'Asia/Seoul'");
@@ -91,15 +94,29 @@ async function check(s: Seed, expected: Expected[]) {
 
 it("같은 차수로 돌아오면 지금 줄만 세고 지금 상품명으로 한 줄을 낸다", async () => {
   const s = await seed("돌아온 줄"), [back, other] = s.lines as [Line, Line];
-  await write(s, async () => { await exclude(s, back, "CLAIM_OPEN"); await leave(s, back); await assign(s, back, s.batch, "돌아온 상품"); });
+  await write(s, async () => { await exclude(s, back, "클레임 보류"); await leave(s, back); await assign(s, back, s.batch, "돌아온 상품"); });
   const [batch] = await check(s, [{ id: s.batch, remaining: [back, other] }]);
   expect(batch!.lines.find(line => line.orderItemId === back.item)?.productName).toBe("돌아온 상품");
 });
 
-it("현재 줄의 공개 코드와 모르는 사유는 모두 제외로 세되 모르는 사유는 null이다", async () => {
-  const s = await seed("현재 제외", 4), [known, unknown, quantity, other] = s.lines as [Line, Line, Line, Line];
-  await write(s, async () => { await exclude(s, known, "CLAIM_OPEN"); await exclude(s, unknown, "클레임 보류"); await exclude(s, quantity, "quantity_unknown"); });
-  await check(s, [{ id: s.batch, remaining: [other], excluded: [[known, "CLAIM_OPEN"], [unknown, null], [quantity, "QUANTITY_UNKNOWN"]] }]);
+const publicReasons = [
+  ["클레임 보류", "CLAIM_OPEN"],
+  ["매칭 필요", "MAPPING_INCOMPLETE"],
+  ["교환 중복 의심", "EXCHANGE_DUPLICATE_SUSPECTED"],
+  ["발송 확인", "SHIP_CHECK_REQUIRED"],
+  ["받는 사람 없음", "RECIPIENT_UNAVAILABLE"],
+  ["quantity_unknown", "QUANTITY_UNKNOWN"],
+  ["재조회 실패", null],
+  ["판매처에서 이미 발송됨", null],
+  ["거래처 상품 연결 끊김", null],
+  ["거래처 상품 바뀜", null],
+  ["거래처 품절", null],
+] as const satisfies readonly (readonly [string, Reason])[];
+
+it.each(publicReasons)("저장 사유 %s의 공개 까닭은 %s이며 실제 대시보드가 응답을 받는다", async (stored, reason) => {
+  const s = await seed(`까닭 대응 ${stored}`), [excluded, other] = s.lines as [Line, Line];
+  await write(s, () => exclude(s, excluded, stored));
+  await check(s, [{ id: s.batch, remaining: [other], excluded: [[excluded, reason]] }]);
 });
 
 it("같은 차수에 끝나지 않은 줄이 여럿이면 남은 줄이 있는 주문을 한 번 센다", async () => {
@@ -107,35 +124,106 @@ it("같은 차수에 끝나지 않은 줄이 여럿이면 남은 줄이 있는 �
   await write(s, async () => {
     const { rows } = await pg.setup.query<{ id: string }>(`INSERT INTO po_lines(seller_id,batch_id,fulfillment_id,order_item_id,product_snapshot,option_snapshot,sku_snapshot,quantity,supplier_id)
       SELECT seller_id,batch_id,fulfillment_id,order_item_id,'제외한 상품',option_snapshot,sku_snapshot,quantity,supplier_id FROM po_lines WHERE id=$1 RETURNING id`, [kept.id]);
-    await exclude(s, { ...kept, id: rows[0]!.id }, "CLAIM_OPEN");
+    await exclude(s, { ...kept, id: rows[0]!.id }, "클레임 보류");
   });
   const [batch] = await check(s, [{ id: s.batch, remaining: [kept, other] }]);
   expect(batch!.lines.find(line => line.orderItemId === kept.item)?.productName).toBe("가 합성 상품");
 });
 
-it("확정한 뒤라도 전달 전에 종료한 줄은 빠지고 실제 전달 뒤 종료한 줄은 보낸 내역으로 남는다", async () => {
-  const s = await seed("전달과 종료", 3), [before, after, remaining] = s.lines as [Line, Line, Line];
-  await write(s, () => exclude(s, before, "ORDER_CANCELED"));
+it("첫 전달 성공 전에 취소로 끝난 줄만 빼고 전달 뒤 끝난 보낸 줄은 남긴다", async () => {
+  const s = await seed("전달과 종료", 6);
+  const [before, equal, canceledAfter, endedAfter, after, remaining] = s.lines as [Line, Line, Line, Line, Line, Line];
+  await write(s, async () => {
+    for (const line of [before, equal, canceledAfter, endedAfter]) await exclude(s, line, "클레임 보류");
+  });
   // 같은 날짜의 전달 이력을 재현한다. 제품의 전달 쓰기는 이 시험의 대상이 아니다.
   await write(s, async () => {
     const event = (await pg.setup.query(`
       INSERT INTO state_events(seller_id,domain,batch_id,transition_id,from_state,to_state,aggregate_version,actor_type,occurred_at,policy_revision,correlation_id)
       VALUES($1,'batch',$2,'TRN-PO-06','전송중','전달됨',1,'system',clock_timestamp(),'합성',gen_random_uuid()) RETURNING id,occurred_at::text`, [s.owner.sellerId, s.batch])).rows[0];
+    await pg.setup.query(`
+      INSERT INTO state_events(seller_id,domain,batch_id,transition_id,from_state,to_state,aggregate_version,actor_type,occurred_at,policy_revision,correlation_id)
+      VALUES($1,'batch',$2,'TRN-PO-37','무응답','전달됨',2,'system',$3::timestamptz-interval '2 seconds','합성',gen_random_uuid())`,
+      [s.owner.sellerId, s.batch, event.occurred_at]);
     const attempt = (await pg.setup.query(`INSERT INTO delivery_attempts(seller_id,batch_id,channel,provider_app_ref,provider_event_id,confirmation_kind,confirmed_at)
       VALUES($1,$2,'합성','합성',gen_random_uuid()::text,'channel_receipt',$3) RETURNING id`, [s.owner.sellerId, s.batch, event.occurred_at])).rows[0];
-    await pg.setup.query("UPDATE po_lines SET ended_at=CASE WHEN id=$1 THEN $3::timestamptz ELSE clock_timestamp() END WHERE id IN ($1,$2)",
-      [before.id, after.id, event.occurred_at]);
-    await pg.setup.query("DELETE FROM po_assignments WHERE line_id IN ($1,$2)", [before.id, after.id]);
+    await pg.setup.query(`UPDATE po_lines SET created_at=$3::timestamptz-interval '1 minute',
+      ended_at=CASE WHEN id=ANY($1::uuid[]) THEN $3::timestamptz-interval '1 second'
+      ELSE $3::timestamptz+interval '1 second' END WHERE id=ANY($2::uuid[])`,
+      [[before.id, equal.id, canceledAfter.id], [before.id, equal.id, canceledAfter.id, endedAfter.id, after.id], event.occurred_at]);
+    await pg.setup.query(`UPDATE order_items SET cancel_confirmed_at=$5::timestamptz+
+      CASE WHEN id IN ($1,$4) THEN interval '-1 second' WHEN id=$2 THEN interval '0 second' ELSE interval '1 second' END WHERE id IN ($1,$2,$3,$4)`,
+      [before.item, equal.item, canceledAfter.item, endedAfter.item, event.occurred_at]);
+    await pg.setup.query("DELETE FROM po_assignments WHERE line_id=ANY($1::uuid[])", [[before.id, equal.id, canceledAfter.id, endedAfter.id, after.id]]);
     await pg.setup.query("UPDATE purchase_orders SET state='전달됨',frozen_at=$2::timestamptz-interval '1 minute',delivered_at=$2,delivery_evidence_event_id=$3,delivery_attempt_id=$4 WHERE id=$1",
       [s.batch, event.occurred_at, event.id, attempt.id]);
   }, true);
-  await check(s, [{ id: s.batch, remaining: [remaining], sent: [after, remaining] }]);
+  await check(s, [{ id: s.batch, remaining: [remaining], sent: [after, remaining],
+    excluded: [[equal, "CLAIM_OPEN"], [canceledAfter, "CLAIM_OPEN"], [endedAfter, "CLAIM_OPEN"]] }]);
+});
+
+it("전달 전 마지막 줄의 취소 완료를 바로잡으면 다시 세고 최초 취소 제외는 계속 뺀다", async () => {
+  const s = await seed("취소 완료 바로잡기", 4);
+  const [canceled, canceledFirst, stillOpen, other] = s.lines as [Line, Line, Line, Line];
+  await write(s, async () => {
+    await exclude(s, canceled, "클레임 보류");
+    await exclude(s, canceledFirst, "ORDER_CANCELED");
+    await exclude(s, stillOpen, "매칭 필요");
+    await leave(s, canceled);
+    await leave(s, canceledFirst);
+    await pg.setup.query("UPDATE order_items SET cancel_confirmed_at=clock_timestamp() WHERE id=ANY($1::uuid[])",
+      [[canceled.item, canceledFirst.item, stillOpen.item]]);
+  }, true);
+  await check(s, [{ id: s.batch, remaining: [other], excluded: [[stillOpen, "MAPPING_INCOMPLETE"]] }]);
+  await write(s, () => pg.setup.query("UPDATE order_items SET cancel_confirmed_at=NULL WHERE id=ANY($1::uuid[])",
+    [[canceled.item, canceledFirst.item]]));
+  await check(s, [{ id: s.batch, remaining: [other], excluded: [[canceled, "CLAIM_OPEN"], [stillOpen, "MAPPING_INCOMPLETE"]] }]);
+});
+
+it("취소된 이행에서 이전 차수의 제외는 남고 마지막 차수의 제외만 빠진다", async () => {
+  const s = await seed("다른 차수의 마지막 줄"), [moved, other] = s.lines as [Line, Line];
+  const next = randomUUID();
+  await write(s, async () => {
+    await exclude(s, moved, "재조회 실패");
+    await leave(s, moved);
+    await pg.setup.query(`INSERT INTO purchase_orders(id,seller_id,supplier_id,scheduled_at,channel_snapshot,mode_snapshot,template_revision,send_idempotency_key,state)
+      SELECT $1,seller_id,supplier_id,scheduled_at+interval '1 day',channel_snapshot,mode_snapshot,0,gen_random_uuid(),'차수열림' FROM purchase_orders WHERE id=$2`, [next, s.batch]);
+    await assign(s, moved, next, "다음 차수 상품");
+    const last = { ...moved, id: (await pg.setup.query("SELECT id FROM po_lines WHERE batch_id=$1", [next])).rows[0].id };
+    const nextSeed = { ...s, batch: next };
+    await exclude(nextSeed, last, "클레임 보류");
+    await pg.setup.query("UPDATE po_lines SET ended_at=clock_timestamp() WHERE id=$1", [last.id]);
+    await pg.setup.query("DELETE FROM po_assignments WHERE line_id=$1", [last.id]);
+    await pg.setup.query("UPDATE order_items SET cancel_confirmed_at=clock_timestamp() WHERE id=$1", [moved.item]);
+  }, true);
+  await check(s, [{ id: s.batch, remaining: [other], excluded: [[moved, null]] }, { id: next, remaining: [] }]);
+});
+
+it("재발송에 연결된 취소 완료는 원 주문 시각을 비워도 이행의 마지막 제외 줄을 뺀다", async () => {
+  const s = await seed("재발송의 취소"), [replacement, other] = s.lines as [Line, Line];
+  await write(s, async () => {
+    const exchange = randomUUID();
+    await pg.setup.query(`INSERT INTO claims(id,seller_id,order_item_id,sales_source_id,external_claim_key,origin,kind,external_status_raw,observed_at,return_state,replacement_run_id)
+      SELECT $3,seller_id,id,sales_source_id,gen_random_uuid()::text,'manual','exchange','합성',clock_timestamp(),'재발송대기',$2 FROM order_items WHERE id=$1`,
+      [replacement.item, replacement.run, exchange]);
+    await pg.setup.query("UPDATE fulfillment_runs SET kind='replacement',replacement_claim_id=$2 WHERE id=$1", [replacement.run, exchange]);
+    await exclude(s, replacement, "클레임 보류");
+    await pg.setup.query("UPDATE po_lines SET ended_at=clock_timestamp() WHERE id=$1", [replacement.id]);
+    await pg.setup.query("DELETE FROM po_assignments WHERE line_id=$1", [replacement.id]);
+    await pg.setup.query(`INSERT INTO claims(seller_id,order_item_id,sales_source_id,external_claim_key,origin,kind,external_status_raw,observed_at,cancel_state,
+      cancel_replacement_run_id,replacement_cancel_confirmed_at,closed_at)
+      SELECT seller_id,id,sales_source_id,gen_random_uuid()::text,'manual','cancel','합성',now(),'취소완료',$2,now(),now() FROM order_items WHERE id=$1`,
+      [replacement.item, replacement.run]);
+  }, true);
+  await check(s, [{ id: s.batch, remaining: [other] }]);
+  await expect(write(s, () => pg.setup.query("UPDATE claims SET replacement_cancel_confirmed_at=NULL WHERE cancel_replacement_run_id=$1",
+    [replacement.run]))).rejects.toMatchObject({ code: "23514", constraint: "replacement_cancel_identity" });
 });
 
 it("양식 없이 확정하기 전에 되살린 줄은 홈과 오늘 발주에서 모두 포함된다", async () => {
   const s = await seed("되살림"), [restored, other] = s.lines as [Line, Line];
   await write(s, async () => {
-    await exclude(s, restored, "CLAIM_OPEN");
+    await exclude(s, restored, "재조회 실패");
     await pg.setup.query("UPDATE po_exclusions SET override_by=$2,override_at=clock_timestamp() WHERE line_id=$1", [restored.id, s.owner.userId]);
     await pg.setup.query("UPDATE purchase_orders SET frozen_at=clock_timestamp() WHERE id=$1", [s.batch]);
   });
@@ -146,7 +234,7 @@ it("다른 차수로 떠나면 옛 차수의 제외 줄은 남고 새 차수에�
   const s = await seed("다른 차수로 이동"), [moved, other] = s.lines as [Line, Line];
   const next = randomUUID();
   await write(s, async () => {
-    await exclude(s, moved, "MAPPING_INCOMPLETE");
+    await exclude(s, moved, "매칭 필요");
     await leave(s, moved);
     await pg.setup.query(`INSERT INTO purchase_orders(id,seller_id,supplier_id,scheduled_at,channel_snapshot,mode_snapshot,template_revision,send_idempotency_key,state)
       SELECT $1,seller_id,supplier_id,scheduled_at+interval '1 hour',channel_snapshot,mode_snapshot,0,gen_random_uuid(),'차수열림' FROM purchase_orders WHERE id=$2`, [next, s.batch]);
@@ -177,7 +265,7 @@ it("양식 고정본은 이후 제외보다 우선하고, 고정본에 없는 �
     await pg.setup.query(`INSERT INTO batch_template_line_snapshots(seller_id,batch_id,snapshot_id,line_id,order_item_id,order_quantity_text)
       SELECT seller_id,batch_id,$1,id,order_item_id,'1' FROM po_lines WHERE id=$2`, [snapshot, kept.id]);
     await pg.setup.query("UPDATE purchase_orders SET frozen_at=clock_timestamp(),template_snapshot_id=$2 WHERE id=$1", [s.batch, snapshot]);
-    await exclude(s, kept, "CLAIM_OPEN");
+    await exclude(s, kept, "클레임 보류");
     await exclude(s, missingEvidence, "양식 필수 칸 비어 있음");
   }, true);
   const [batch] = await check(s, [{ id: s.batch, remaining: [kept], excluded: [[missing, "TEMPLATE_REQUIRED_EMPTY"], [absent, null], [missingEvidence, null]] }]);
