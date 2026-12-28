@@ -24146,7 +24146,7 @@ paths:
       x-idempotency:
         required: true
         scope: seller + authenticated actor + operationId + key
-        replay: 현재 권한 확인 뒤 최초 결과 재생
+        replay: 현재 권한 확인 뒤 최초 명령 결과의 판과 상태를 재생한다. 판매처 원 상태(rawState), 상품·옵션 이름(productName, optionName), 접수·확인 시각(occurredAt, observedAt), 처리 기한(dueAt)은 재생 시점의 최신 값이다.
         conflictCode: IDEMPOTENCY_KEY_REUSED
         ttl: 미완료 명령은 TTL로 제거하지 않으며 종료 뒤 기간은 수렴 대기
       x-state-transitions:
@@ -32989,15 +32989,17 @@ components:
           x-db-source: claims 사유 상세 저장 열 미명시(KG-06)
           x-db-status: 수렴 필요
         occurredAt:
-          type: string
-          format: date-time
-          description: RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
-          x-db-source: claims.external_created_at(없으면 observed_at + 출처 표시 필요 KG-06)
-          x-db-status: 수렴 필요
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          description: 판매처가 준 실제 클레임 생성·요청 시각(RFC 3339 UTC, Z 표기). 확인된 시각이 없으면 null이다. 최초 감지나 이행종결의 대체 시각을 쓰지 않는다(R124).
+          x-db-source: claims.external_created_at
+          x-db-status: 대응/파생
         observedAt:
           type: string
           format: date-time
-          description: RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
+          description: 신뢰된 커넥터가 이 데이터를 실제로 조회해 관측한 시각(RFC 3339 UTC, Z 표기). DB 수용·기록 시각은 별도다.
           x-db-source: claims.observed_at
           x-db-status: 대응/파생
         dueAt:
@@ -33014,7 +33016,8 @@ components:
             minLength: 0
             maxLength: 1000
           - type: 'null'
-          x-db-source: supplier_replies.result/reason
+          description: 같은 클레임에서 회신 종류와 상관없이 마지막으로 기록된 회신의 허용된 정형 결과다. 회신이 없거나 정형 결과를 제공할 수 없으면 null이다.
+          x-db-source: supplier_replies.result
           x-db-status: 대응/파생
         supplierRespondedAt:
           anyOf:
@@ -33022,7 +33025,8 @@ components:
             format: date-time
             description: RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
           - type: 'null'
-          x-db-source: supplier_replies.occurred_at/recorded_at 구별
+          description: supplierResponse와 같은 회신이 실제 일어난 시각이다. 회신은 recorded_at 내림차순, 같은 시각이면 ID 오름차순으로 고른다. 회신이 없으면 null이다.
+          x-db-source: supplier_replies.occurred_at
           x-db-status: 대응/파생
         collectionTracking:
           anyOf:
@@ -36635,13 +36639,15 @@ components:
           minLength: 0
           maxLength: 1000
         occurredAt:
-          type: string
-          format: date-time
-          description: RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          description: 판매처가 준 실제 클레임 생성·요청 시각(RFC 3339 UTC, Z 표기). 토스 requestedDt는 시간대가 확정된 값만 UTC로 변환한다. 확인된 시각이 없으면 null이다(R124).
         observedAt:
           type: string
           format: date-time
-          description: RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
+          description: 신뢰된 커넥터가 이 데이터를 실제로 조회해 관측한 시각(RFC 3339 UTC, Z 표기). DB 수용·기록 시각은 별도다.
         dueAt:
           anyOf:
           - type: string

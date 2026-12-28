@@ -27,7 +27,7 @@ const manual = manualFor(cancelUndelivered);
 const claim = (patch: Partial<S["Claim"]> = {}): S["Claim"] => ({
   id: "claim-1", revision: 19, orderItemId: "order-1", productName: "제주 감귤", optionName: "3kg",
   kind: "CANCEL", rawState: "TEST", cancelState: "판매자전달대기", returnState: null, reason: "합성 사유",
-  occurredAt: now, observedAt: now, dueAt: null, supplierResponse: null, supplierRespondedAt: null,
+  occurredAt: null, observedAt: now, dueAt: null, supplierResponse: null, supplierRespondedAt: null,
   collectionTracking: null, inspection: null, photoFileIds: [], replacementOrderItemId: null, refundRawState: null, refundAmount: null, externalUrl: null, ...patch,
 });
 const session = { sellerId: "synthetic-seller", principalId: "synthetic-owner", role: "대표", csrfToken: csrf, serverTime: now };

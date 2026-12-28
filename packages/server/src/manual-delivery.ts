@@ -237,7 +237,7 @@ export async function followupResult(context: TenantContext, claimId: string, ki
   return { claimId, orderItemId: claim.order_item_id, revision: reference.resultRevision!, taskKind: kind, completedAt: reference.confirmedAt! };
 }
 
-/** Claim right after the mark, also when the same key comes again later. The same code as getClaim. */
+/** The recorded mark revision and latest display fields, using the same Claim projection as getClaim. */
 export async function deliveredClaim(context: TenantContext, claimId: string, reference: CommandReference) {
   if (reference.resultRevision === undefined) throw new Error("전달함 결과의 판이 없습니다.");
   return claimView(context, claimId, reference.resultRevision);
