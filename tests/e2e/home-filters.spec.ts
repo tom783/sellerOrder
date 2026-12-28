@@ -163,7 +163,7 @@ test("공유 snapshot이 어긋난 상품·관련 목록은 표시하지 않는�
     ? route.fulfill({ status: 400, json: problem("BAD_REQUEST", 400) }) : route.fulfill({ json: { ...taskPage("urgent"), snapshot: "different" } }));
   await page.goto("/?homeFilter=urgent");
   await expect(page.locator(".product-index [role=alert]")).toContainText("조회 기준");
-  await expect(page.locator(".work-content > [role=alert]")).toContainText("조회 기준");
+  await expect(page.locator(".work-content > .read-status [role=alert]")).toContainText("조회 기준");
   await expect(page.locator(".product-index-row")).toHaveCount(0);
 });
 
