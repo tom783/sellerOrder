@@ -6,12 +6,34 @@ import { HomeReadRepository } from "../src/read-home.ts";
 import { inTenant } from "../src/transaction.ts";
 import { ReadProvider } from "../src/read-provider.ts";
 import { fixture } from "./pg-fixture.ts";
+import { homeValues } from "./fixtures/home-values.ts";
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
 import { seedReadProvider, seedTodayDispatch } from "./fixtures/read-provider.ts";
 
 let pg: Awaited<ReturnType<typeof fixture>>, http: Awaited<ReturnType<typeof readProviderHttp>>;
 beforeAll(async () => { pg = await fixture(); http = await readProviderHttp(pg); });
 afterAll(async () => { await http?.close(); await pg?.close(); });
+
+it("여러 판매 줄의 기한 없는 긴급 매칭은 작은 예외 ID를 미분류 근거로 남긴다", async () => {
+  const owner = await pg.owner("매칭 묶음 미분류 근거"), v = homeValues(pg, owner);
+  const firstException = "20000000-0000-4000-8000-000000000001";
+  await v.build(async () => {
+    await v.source();
+    const identity = { external_product_id: "같은 묶음" };
+    const first = await v.listing("첫 판매 줄", "발견됨", undefined, { ...identity, id: "10000000-0000-4000-8000-000000000001" });
+    const second = await v.listing("둘째 판매 줄", "발견됨", undefined, { ...identity, id: "10000000-0000-4000-8000-000000000002" });
+    await v.order(null, "매칭필요", { item: { listing_id: first } });
+    await v.exception("listing", first, "발주", null, true, { id: "20000000-0000-4000-8000-000000000002" });
+    await v.exception("listing", second, "발주", null, true, { id: firstException });
+  });
+  await pg.db.transaction().setIsolationLevel("repeatable read").execute(async tx => {
+    const principal = await new OwnerSessions(pg.manifestDigest).authenticate(tx, ownerCredential(new Request("https://seller.invalid", { headers: { cookie: `so_session=${owner.token}` } })));
+    await inTenant(tx, principal.sellerId, principal.actor, async context => {
+      const facts = await new ReadSourceRepository().load(context), home = await new HomeReadRepository().load(context, facts);
+      expect(home.gaps).toMatchObject([{ exceptionId: firstException, kind: "mapping", causeDomain: "mapping_group", missing: "snapshot 묶음 분류" }]);
+    });
+  });
+});
 
 it("종료 이행, 여러 대상, 은퇴 옵션과 미룸 순위를 실제 판정·저장·HTTP에서 지킨다", async () => {
   const owner = await pg.owner("판정 회귀 판매자"), data = await seedReadProvider(pg, owner, 3);
@@ -114,4 +136,25 @@ it("연결 묶음의 근거 순서·영향·대기와 차수 제외를 보존한
   const connection = await http.get("/listing-connection-rows?limit=100", owner.token);
   expect(connection.status, await connection.clone().text()).toBe(200);
   expect((await connection.json()).items[0].waitingOrderCount).toBe(1);
+});
+
+it("연결된 판매 줄의 공급사불가 주문은 공급처 품절 할 일만 만든다", async () => {
+  const owner = await pg.owner("연결된 주문의 공급처 품절"), v = homeValues(pg, owner);
+  const { item, product } = await v.build(async () => {
+    await v.source();
+    const { product, option } = await v.product("공급처에서 품절된 상품");
+    const listing = await v.listing("연결된 판매 줄", "연결됨", option);
+    const supplier = await v.supplier("품절 공급처");
+    const { rows: [rule] } = await pg.setup.query<{ id: string }>("SELECT id FROM mapping_rules WHERE listing_id=$1", [listing]);
+    const { item, run } = await v.order(option, "공급사불가", { item: { listing_id: listing, mapping_rule_id: rule!.id }, run: { supplier_id: supplier } });
+    const exception = await v.exception("fulfillment", run, "발주", null, false);
+    await v.put("exception_targets", { exception_id: exception, order_item_id: item });
+    return { item, product };
+  });
+
+  const response = await http.get("/home/tasks", owner.token);
+  expect(response.status, await response.clone().text()).toBe(200);
+  const tasks = await response.json();
+  expect(tasks.items).toMatchObject([{ processingAction: "supplier_resolution", badgeKind: "out_of_stock", group: "stock_claim",
+    target: { kind: "order_item", id: item }, products: [{ productId: product }] }]);
 });
