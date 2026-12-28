@@ -1,5 +1,7 @@
 import { sql, type Kysely, type Transaction } from "kysely";
 import type { Database } from "@sellerorder/db";
+import { ApiError } from "./problem.ts";
+import { withRequestDeadline, type RequestDeadline } from "./request-deadline.ts";
 
 export interface Actor { type: "owner" | "portal_grant" | "runner_device" | "public_form"; id: string }
 export interface TenantContext { readonly tx: Transaction<Database>; readonly sellerId: string; readonly actor: Actor }
@@ -10,6 +12,34 @@ export const transactionLimits: Readonly<{ statementMs: number; idleMs: number }
 export async function limitTransaction(tx: Transaction<Database>, limits = transactionLimits): Promise<void> {
   await sql`select set_config('statement_timeout', ${String(limits.statementMs)}, true),
     set_config('idle_in_transaction_session_timeout', ${String(limits.idleMs)}, true)`.execute(tx);
+}
+
+const writeCleanupMs = 1000;
+
+export function writeTransaction<T>(db: Kysely<Database>, deadline: RequestDeadline, work: (tx: Transaction<Database>) => Promise<T>): Promise<T> {
+  const databaseBudget = () => {
+    const ms = deadline.remaining() - writeCleanupMs;
+    if (ms < 1) throw new ApiError("TEMPORARILY_UNAVAILABLE");
+    return ms;
+  };
+  return db.connection().execute(async connection => {
+    databaseBudget();
+    return connection.transaction().execute(async tx => {
+      // PostgreSQL 17 keeps the local limit through deferred checks during COMMIT.
+      // Reserve time inside the request deadline for session termination and pool cleanup.
+      await sql`select set_config('transaction_timeout', ${String(databaseBudget())}, true)`.execute(tx);
+      await limitTransaction(tx);
+      databaseBudget();
+      const result = await work(tx);
+      databaseBudget();
+      return result;
+    });
+  }, { signal: deadline.signal });
+}
+
+export function backgroundWriteTransaction<T>(db: Kysely<Database>, work: (tx: Transaction<Database>) => Promise<T>): Promise<T> {
+  // A job has no browser deadline and can run several statements under the existing per-statement cap.
+  return withRequestDeadline(30_000, undefined, deadline => writeTransaction(db, deadline, work));
 }
 
 /** Called only after the caller's authentication and scope checks. All request state is local. */
@@ -28,16 +58,12 @@ export class TenantTransactions {
   readonly db: Kysely<Database>;
   constructor(db: Kysely<Database>) { this.db = db; }
   run<T>(identity: { sellerId: string; actor: Actor }, work: (context: TenantContext) => Promise<T>): Promise<T> {
-    return this.db.transaction().execute(async tx => {
-      await limitTransaction(tx);
-      return inTenant(tx, identity.sellerId, identity.actor, work);
-    });
+    return backgroundWriteTransaction(this.db, tx => inTenant(tx, identity.sellerId, identity.actor, work));
   }
 
   /** The caller must obtain the seller scope from a trusted server-side job. */
   runSystem<T>(sellerId: string, work: (context: SystemContext) => Promise<T>): Promise<T> {
-    return this.db.transaction().execute(async tx => {
-      await limitTransaction(tx);
+    return backgroundWriteTransaction(this.db, async tx => {
       await scopeTenant(tx, sellerId);
       return work({ tx, sellerId, actor: { type: "system", id: null } });
     });

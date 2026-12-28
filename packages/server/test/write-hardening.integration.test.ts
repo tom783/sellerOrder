@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { sql, Kysely, PostgresDialect } from "kysely";
+import { sql, Kysely, PostgresDialect, PostgresDriver } from "kysely";
 import pg from "pg";
 import { z } from "zod";
 import { createDb, type Database } from "@sellerorder/db";
@@ -38,6 +39,82 @@ async function waitForBlock(blocker: number) {
 }
 
 describe("PG17 쓰기 경계·G11 실제 역할", () => {
+  it("COMMIT의 지연 검사가 한도를 넘으면 효과·receipt가 함께 롤백되고 같은 키로 한 번만 저장된다", async () => {
+    const who = await test.owner("COMMIT 기한 합성");
+    const db = createDb(test.appUrl);
+    const original = request(who), retry = original.clone(), replay = original.clone();
+    const lastSuccess = new Date("2026-12-01T00:00:00Z");
+    const effect = vi.fn(async (context: Parameters<StateChanges["transition"]>[0]) => {
+      await context.tx.updateTable("channel_connections").set({ last_success_at: lastSuccess })
+        .where("id", "=", who.channelId).executeTakeFirstOrThrow();
+      return result;
+    });
+    const snapshot = async () => (await test.setup.query(`SELECT last_success_at,
+      (SELECT count(*)::int FROM command_receipts WHERE seller_id=$2) AS receipts
+      FROM channel_connections WHERE id=$1`, [who.channelId, who.sellerId])).rows[0];
+    const deadlineApi = api(test.manifestDigest, db);
+    try {
+      const before = await snapshot();
+      const started = performance.now();
+      const pending = deadlineApi.command(original, { ...operation, effect, project: async (_context, reference) => {
+        // The existing channel_connections_relations check first reads sales_sources at COMMIT.
+        await test.setup.query("BEGIN; LOCK TABLE sales_sources IN ACCESS EXCLUSIVE MODE NOWAIT");
+        return reference;
+      } });
+      try {
+        const blocker = (await test.setup.query("SELECT pg_backend_pid() pid")).rows[0].pid;
+        const pid = await waitForBlock(blocker);
+        expect((await test.setup.query("SELECT query FROM pg_stat_activity WHERE pid=$1", [pid])).rows[0]?.query).toBe("commit");
+        const response = await Promise.race([pending, delay(11_000, undefined, { ref: false }).then(() => undefined)]);
+        expect(response?.status, "잠금을 풀기 전에 COMMIT이 끊겨야 합니다.").toBe(503);
+        expect(performance.now() - started).toBeLessThan(11_000);
+        expect(await response!.json()).toMatchObject({ code: "TEMPORARILY_UNAVAILABLE", retryable: true });
+        expect(await snapshot()).toEqual(before);
+        expect((await sql<{ pid: number }>`select pg_backend_pid() pid`.execute(db)).rows[0]!.pid).not.toBe(pid);
+      } finally {
+        await test.setup.query("ROLLBACK");
+        await pending;
+      }
+      const saved = await deadlineApi.command(retry, { ...operation, effect });
+      expect(saved.status).toBe(202);
+      expect(saved.headers.get("idempotency-replayed")).toBe("false");
+      const repeated = await deadlineApi.command(replay, { ...operation, effect });
+      expect(repeated.status).toBe(202);
+      expect(repeated.headers.get("idempotency-replayed")).toBe("true");
+      expect(await repeated.json()).toEqual(await saved.json());
+      expect(await snapshot()).toEqual({ last_success_at: lastSuccess, receipts: 1 });
+      expect(effect).toHaveBeenCalledTimes(2);
+    } finally { await db.destroy(); }
+  }, 20_000);
+
+  it("COMMIT은 성공했지만 호출자가 성공을 받지 못하면 같은 키로 결과를 재생한다", async () => {
+    const who = await test.owner("COMMIT 응답 유실 합성");
+    const original = request(who), retry = original.clone();
+    const effect = vi.fn(async (context: Parameters<StateChanges["transition"]>[0]) => {
+      await context.tx.insertInto("runner_devices").values({ seller_id: who.sellerId, public_key: randomUUID(), key_generation: "1",
+        device_name: "COMMIT 응답 유실 합성", os: "mac", app_version: "1", min_version_seen: "1", state: "연결됨" }).execute();
+      return result;
+    });
+    const commit = PostgresDriver.prototype.commitTransaction;
+    const lostReply = vi.spyOn(PostgresDriver.prototype, "commitTransaction").mockImplementationOnce(async function (this: PostgresDriver, connection) {
+      await commit.call(this, connection);
+      throw new Error("COMMIT 성공 응답 전달 실패 합성");
+    });
+    try {
+      const failed = await api().command(original, { ...operation, effect });
+      expect(failed.status).toBe(503);
+      expect(await failed.json()).toMatchObject({ code: "TEMPORARILY_UNAVAILABLE", retryable: true });
+    } finally { lostReply.mockRestore(); }
+
+    const saved = await api().command(retry, { ...operation, effect });
+    expect(saved.status).toBe(202);
+    expect(saved.headers.get("idempotency-replayed")).toBe("true");
+    expect(effect).toHaveBeenCalledOnce();
+    expect((await test.setup.query(`SELECT
+      (SELECT count(*)::int FROM runner_devices WHERE seller_id=$1) AS devices,
+      (SELECT count(*)::int FROM command_receipts WHERE seller_id=$1) AS receipts`, [who.sellerId])).rows[0])
+      .toEqual({ devices: 1, receipts: 1 });
+  });
   it("성공 뒤 합성 자원 권한을 회수하면 같은 키·입력의 결과를 재생하지 않고 쓰기를 늘리지 않는다", async () => {
     const who = await test.owner("자원 권한 회수 합성");
     // Feature authorization is supplied by the route contract; model only its revocable grant.
