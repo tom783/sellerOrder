@@ -18,6 +18,7 @@ owner: 웹디자이너
 
 - 배치의 근거는 [디자인 결정표 B](../../DESIGN.md#결정표)와 [오너 피드백 F-056·F-058](../feedback.md)이다.
 - 정책은 [SERVICE_SPEC의 SCR-02](../../docs/SERVICE_SPEC.md#scr-02-통합-주문함주문-상세), 화면 문구는 [COPY](../../docs/COPY.md)의 주문 상세와 취소 차단 부분을 따른다. 전달 전 상태와 기한 경계의 기획 근거는 [PR #373](https://github.com/tom783/sellerOrder/pull/373)에 있다.
+- 판매자는 주문 상세에서 판매처 주문번호와 자체 발주 번호를 함께 확인한다. 자체 발주 번호의 표시와 공급처 직접 전달 기준은 항목 589의 오너 결정(DEC-051)을 따른다. [기획 PR #406](https://github.com/tom783/sellerOrder/pull/406)
 
 ## 쓰는 때
 
@@ -36,6 +37,10 @@ PC와 휴대폰 모두 상품명(`typography.title`), 판매 옵션과 수량, �
 | 상품·상태·기한 바로 아래 | 배송 묶음에 받는 사람, 연락처, 주소, 배송 메모, 송장을 둔다. 직접 출고도 같은 순서에 송장 입력과 동작이 이어진다. | 취소 안내 아래에 주문번호·공급처·연락처와 전할 문구를 배치한다. 문구는 복사 전에 읽을 수 있게 한다. ‘문구 복사’와 ‘전달함’은 하단 버튼 줄에 둔다. |
 | 그다음 | 열린 할 일의 까닭과 동작, 교환·반품의 까닭과 기한을 조건에 맞게 둔다. 이어서 공급처와 발주 정보를 둔다. | 배송 묶음을 취소 안내와 공급처에 전할 정보 아래에 둔다. 이어서 공급처와 발주 정보를 둔다. |
 | 나머지 | 주문 정보와 단계 기록, 같은 주문의 다른 상품을 둔다. | 배송 먼저일 때와 같다. |
+
+- `공급처와 발주` 묶음에는 `공급처` → `발주` → `발주 번호` 순서로 둔다. `발주 번호`에는 해당 발주 줄의 자체 발주 번호를 표시하고, `주문` 묶음의 `주문번호`에는 판매처 원래 주문번호를 표시한다.
+- 직접 출고 상품이거나 아직 발주 줄이 없으면 `발주 번호` 줄을 숨긴다. 발주 전, 상품 미연결, 판매처에서 이미 발송해 발주하지 않은 주문이 이에 해당한다.
+- 출고 중지 전달 전의 `보낼 문구`와 공급처에 직접 전하는 회수 안내·다시 보내 달라고 알리는 문구에는 해당 발주 줄의 자체 발주 번호를 쓴다. 번호를 찾지 못하면 문구에서 `주문 {주문번호} `를 생략한다. 상품과 수량 등 나머지 문구는 유지한다.
 
 정보 줄의 이름표는 `typography.label`, 안내 본문은 `typography.item`을 쓴다. 주문 상세와 홈 할 일 상세에서 같은 취소 건을 열면 취소 안내와 기한의 뜻, 사용할 버튼을 맞춘다.
 
@@ -62,13 +67,16 @@ PC와 휴대폰 모두 상품명(`typography.title`), 판매 옵션과 수량, �
 
 아래는 실제 데이터와 동작을 연결한 뒤 검증할 항목이다. [Figma 개발 메모](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1632-13385)
 
+- **자체 발주 번호**. 발주 줄이 있는 공급처 출고 주문에서 두 번호가 각 묶음에 보이고, 직접 출고 또는 발주 줄이 없는 주문에서는 `발주 번호` 줄이 숨겨지는지 확인한다. 취소 요청·회수 안내·다시 보내 달라고 알리기의 번호는 해당 발주 줄에 표시한 번호와 일치해야 한다. 번호를 찾지 못하면 `주문 {주문번호} `를 생략하고 `주문 TS-` 형태 등 판매처 주문번호로 대신하지 않는지 확인한다. 번호의 정확한 모양과 길이는 저장 설계(`T277-365`)에서 확정한다.
+
 1. **목록 복원**. 홈·상품·주문 목록·검색에서 열었다가 돌아갈 때 검색어, 필터, 선택 행과 스크롤 위치를 복원한다. 같은 주문의 다른 상품을 거쳐도 처음 목록으로 돌아가고, 재발송에서 돌아가면 바로 앞의 원래 주문으로 간다. 화면 버튼과 브라우저·휴대폰의 뒤로 가기를 각각 확인한다.
 2. **네트워크 저장과 재조회**. 송장 입력 때 택배사 불일치, 잘못된 번호, 중복을 막고 재시도로 두 번 저장되지 않는지 확인한다. 판매처 송장 수정에서는 재조회로 새 번호가 확인되기까지 기존 번호를 유지한다. 수정 실패와 재조회 미확인에서도 기존 번호, 해당 안내와 다시 확인할 수 있는 동작을 검증한다. ‘전달함’은 실제 저장 결과에 맞춰 처리하며, 복사 여부에 따라 막지 않는다.
 3. **개인정보와 복사**. 수취인 정보가 가려진 주문, 이미 발송되어 가져오지 않은 주문, 가져오지 못해 발주하지 않은 주문을 구별한다. 송장을 수정한 뒤에도 가려진 받는 사람·연락처·주소는 가려져 있어야 한다. 주소와 송장번호는 실제로 읽은 값을 복사할 수 있는지, 복사 실패 안내가 나오는지 확인한다. 공급처에 전할 문구에도 수취인 정보가 나오지 않는지 확인한다.
 
 ## 올바른 예
 
-- 확정 섹션에 PC 23장과 휴대폰 25장이 있다. 공급처 출고와 급한 취소의 대표 화면에 두 배치가 드러난다. [확정 섹션](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1630-2) · [공급처 출고 PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1630-243) · [공급처 출고 휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1630-348) · [급한 취소 PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1630-985) · [급한 취소 휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1630-1200)
+- 확정 섹션에 PC 23장과 휴대폰 26장이 있다. 공급처 출고와 급한 취소의 대표 화면에 두 배치가 드러난다. [확정 섹션](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1630-2) · [공급처 출고 PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1630-243) · [공급처 출고 휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1630-348) · [급한 취소 PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1630-985) · [급한 취소 휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1630-1200)
+- 공급처 출고 320px 시안에서 판매처 주문번호와 자체 발주 번호 `K7M9-4X2P`를 함께 볼 수 있다. DEC-051 시안 표본에는 판매처 약어·날짜·순번을 넣지 않았다. 개발 메모에 표시·숨김과 직접 전달 문구 기준을 기록했다. [공급처 출고 320px](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=2015-2298) · [Figma 개발 메모](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1632-13385)
 - 일반 주문의 배송 우선 순서는 [F-056 비교판](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1348-50348)과 [기획 PR #366](https://github.com/tom783/sellerOrder/pull/366)에 있다.
 - 오너가 본 [급한 취소 비교판](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1608-51235)은 같은 주문을 배송 먼저와 취소 먼저로 비교했다. 취소를 앞에 두면 PC·휴대폰 390·320 모두에서 공급처 연락처와 전할 문구가 첫 화면에 들어온다. [전체 r2](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1608-50346) · [디자인 총괄 재검수](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1614-50346)
 
