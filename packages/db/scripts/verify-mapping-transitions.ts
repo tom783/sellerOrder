@@ -204,11 +204,6 @@ try {
       await deny(`${kind} 다른 상품으로 확인하며 두고 감`, stays, swap); await db.query("SAVEPOINT six"); same(`${kind} 다른 상품으로 확인하며 함께 옮김`, 2, (await t.relink(db, line, z)).moved); await flush(db); await db.query("ROLLBACK TO SAVEPOINT six"); void l;
       const off = await scene(kind, null); same(`${kind} 해제한 줄에 들어온 주문`, "발주대기", (await t.facts(off.late)).state);
     }
-    { // ㉡을 두기로 정하면 판정 한 줄만 바꾼다(기획 확인 중). ㉠은 그대로 거부된다.
-      const other: [string, string, string] = [LEFT, "  -- 보내는 중인 주문은 두고 갈 수 없다.\n", "  IF EXISTS(SELECT 1 FROM public.state_events e JOIN public.order_items i ON i.seller_id=e.seller_id AND i.id=o.id JOIN public.mapping_rules m ON m.seller_id=i.seller_id AND m.id=i.mapping_rule_id WHERE e.seller_id=p_seller AND e.fulfillment_id=o.run AND e.transition_id='TRN-ORD-18' AND e.recorded_at>m.retired_at) THEN CONTINUE; END IF;\n"];
-      const two = await scene("㉡"), one = await scene("㉠"), only = (v: typeof two) => () => t.relink(db, v.line, z, { skip: [v.late.item] });
-      await killed("㉡을 두기로 정한 경우", [other], only(two)); const r = await t.mutant(...other, () => t.attempt(db, only(one))); assert.match(r.error?.message ?? "", /보내지 않은 주문이 남음/, "㉡만 두고 ㉠은 거부");
-    }
     { // 두는 주문만 남은 줄은 받는다: 바로 고름, 교환 재발송, 나갔을 수 있음, 출고할 목록, 아직 품절
       const l = await t.line(db, x), self = await t.goods(db, "self"), direct = await t.sale(db, l, { unit: "sale_option" }), again = await t.replacement(db, x.s, x.option); await t.point(db, [again.item], l, x.option, l.rule); const filed = await t.sale(db, l), listed = await t.sale(db, l, { supplier: self.s }), sold = await answered(l, x.s, "ORD-16");
       await t.batch(db, x.s, [filed], "파일"); const b = await t.batch(db, self.s, [listed], "차수열림", { channel_snapshot: "self" }); await t.move(db, b, "PO-01"); await t.move(db, b, "PO-30", ",frozen_at=clock_timestamp()"); await step(); const all = [direct, again, filed, listed, sold.i], was = await each(...all);

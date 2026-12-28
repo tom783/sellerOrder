@@ -3068,7 +3068,7 @@ DECLARE live uuid[]; o record; BEGIN
  SELECT coalesce(array_agg(m.sale_option_id),'{}') INTO live FROM public.mapping_rules m WHERE m.seller_id=p_seller AND m.listing_id=ANY(p_rows) AND m.retired_at IS NULL;
  FOR o IN SELECT i.id,f.id run FROM public.order_items i JOIN public.fulfillment_runs f ON f.seller_id=i.seller_id AND f.order_item_id=i.id AND f.kind='primary' AND f.ended_at IS NULL AND f.state IN ('발주대기','발주보류')
    WHERE i.seller_id=p_seller AND i.listing_id=ANY(p_rows) AND (p_item IS NULL OR i.id=p_item) AND i.quantity_unit='listing' AND i.sale_option_id<>ALL(live) LOOP
-  -- 연결이 바뀐 뒤 대체 공급처를 정해 돌아온 옛 상품의 주문(TRN-ORD-18)도 남은 것으로 본다. 기획 확인 중이며(R507), 두기로 하면 여기에서 CONTINUE 한 줄로 뺀다.
+  -- 연결이 바뀐 뒤 대체 공급처를 정해 돌아온 옛 상품의 주문(TRN-ORD-18)도 남은 것으로 본다(R507).
   -- 보내는 중인 주문은 두고 갈 수 없다.
   IF EXISTS(SELECT 1 FROM public.po_lines l JOIN public.purchase_orders p ON p.seller_id=l.seller_id AND p.id=l.batch_id WHERE l.seller_id=p_seller AND l.order_item_id=o.id AND l.fulfillment_id=o.run AND l.ended_at IS NULL AND p.state IN ('전송전확인','전송중','사람확인대기','판매자발송대기','방확인대기')) THEN RETURN true; END IF;
   IF public.so_run_left_sent(p_seller,o.run) THEN CONTINUE; END IF;
