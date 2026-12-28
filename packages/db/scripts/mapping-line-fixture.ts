@@ -68,9 +68,9 @@ export async function lineGround(label: string, through?: string) {
     return done;
   }
   /** 연결된 줄을 다른 상품에 연결하거나(to) 해제한다(null). 보내지 않은 주문을 함께 옮긴다. */
-  async function relink(c: pg.Client, l: Line, to: Goods | null, o: { multiplier?: number; twist?: Twist; bend?: Bend } = {}) {
+  async function relink(c: pg.Client, l: Line, to: Goods | null, o: { multiplier?: number; twist?: Twist; bend?: Bend; skip?: string[] } = {}) {
     let made: string | null = null;
-    const plan: Plan = { options: [l.goods.option], was: l.goods.s, to: to?.s ?? null, reason: to ? "mapping_changed" : "mapping_required", ...(to ? { next: to.option } : {}), listings: l.rows,
+    const plan: Plan = { options: [l.goods.option], was: l.goods.s, to: to?.s ?? null, reason: to ? "mapping_changed" : "mapping_required", ...(to ? { next: to.option } : {}), listings: l.rows, ...(o.skip ? { skip: o.skip } : {}),
       apply: async k => { made = await turnLine(k, l, to, o.multiplier ?? 1, o.twist ?? {}); }, link: (k, items) => point(k, items, l, to?.option ?? null, made) };
     const r = await t.change(c, plan, o.bend), adopted = to && made ? await adopt(c, l, to, made) : {}; await o.twist?.after?.(c);
     return { ...r, adopted, line: { ...l, goods: to ?? l.goods, rule: made ?? "" } as Line };

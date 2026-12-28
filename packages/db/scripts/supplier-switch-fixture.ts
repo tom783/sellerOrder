@@ -11,13 +11,14 @@ type Row = Record<string, unknown>;
 export type Fate = "move" | "sent" | "chosen" | "resend" | "busy";
 export type Reason = "supplier_changed" | "mapping_changed" | "mapping_required";
 /** options의 주문을 to의 다음 발주로 옮긴다. next가 있으면 상품 연결 변경, to가 NULL이면 연결 해제다. was는 바꾸기 전 상품의 공급처다. listings는 그 판매처 줄의 주문만 볼 때, link는 주문의 연결을 옮기는 문장을 바꿔 쓸 때 준다. */
-export type Plan = { options: string[]; was: string; to: string | null; reason: Reason; next?: string; listings?: string[]; apply: (c: pg.Client) => Promise<unknown>; link?: (c: pg.Client, items: string[]) => Promise<unknown> };
+export type Plan = { options: string[]; was: string; to: string | null; reason: Reason; next?: string; listings?: string[]; /** 규칙을 어긴 저장에서 빠뜨리는 주문 */ skip?: string[]; apply: (c: pg.Client) => Promise<unknown>; link?: (c: pg.Client, items: string[]) => Promise<unknown> };
 export type Result = { fates: Record<string, Fate>; moved: number; placed: number; closed: string[] };
 /** 시험이 문장 사이에 끼어들거나 한 단계를 빠뜨리는 자리. 정상 저장은 쓰지 않는다. */
 export type Bend = { locked?: () => Promise<unknown>; blind?: boolean; stale?: boolean; narrow?: boolean };
 const SUPPLY = "'supply_unlinked','supply_reconfirm','supply_out_of_stock'", OPEN = "'해결됨','자동해소됨'";
 
-/** 어느 주문을 옮길지 가르는 조회(BR-025의 표). 끝나지 않은 줄이 하나라도 이미 나갔을 수 있으면 두고, 보내는 중이면 저장을 받지 않는다. 이미 나갔을 수 있는 차수에서 빠져 지금은 다른 차수에 있는 주문도 둔다. 그 주문만 다른 공급처로 정한 것은 상품의 공급처만 바꿀 때 두고, 연결을 바꾸거나 풀면 옮긴다. 내 상품을 바로 고른 주문은 연결을 따르지 않는다. */
+/** 어느 주문을 옮길지 가르는 조회(BR-025의 표). 끝나지 않은 줄이 하나라도 이미 나갔을 수 있으면 두고, 보내는 중이면 저장을 받지 않는다. 이미 나갔을 수 있는 차수에서 빠져 지금은 다른 차수에 있는 주문도 둔다. 그 주문만 다른 공급처로 정한 것은 상품의 공급처만 바꿀 때 두고, 연결을 바꾸거나 풀면 옮긴다. 내 상품을 바로 고른 주문은 연결을 따르지 않는다. 줄의 연결을 바꾸거나 풀면 새 연결과 다른 상품의 주문을 모두 고른다(R507). 앞선 변경 뒤에 옛 상품으로 들어온 주문도 든다. */
+const chosen = (p: Plan) => p.listings && p.reason !== "supplier_changed" ? `$1::uuid[] IS NOT NULL AND ${p.next ? `i.sale_option_id<>'${p.next}'` : "i.sale_option_id IS NOT NULL"}` : "i.sale_option_id=ANY($1)";
 const targets = (p: Plan) => `SELECT f.id run,f.order_item_id item,f.state,f.supplier_id supplier,i.sale_option_id opt,f.created_at base,a.batch_id old,CASE
   WHEN EXISTS(SELECT 1 FROM po_lines l JOIN purchase_orders p ON p.id=l.batch_id WHERE l.fulfillment_id=f.id AND l.ended_at IS NULL AND p.state IN ('전송전확인','전송중','사람확인대기','판매자발송대기','방확인대기')) THEN 'busy'
   WHEN f.kind='replacement' AND NOT so_supply_stopped(f.order_item_id) THEN 'resend'
@@ -28,14 +29,14 @@ const targets = (p: Plan) => `SELECT f.id run,f.order_item_id item,f.state,f.sup
     AND NOT (p.state IN ('차수열림','검토대기') OR p.state='전달실패' AND p.delivered_at IS NULL AND NOT EXISTS(SELECT 1 FROM batch_handoff_files w WHERE w.batch_id=p.id AND w.superseded_at IS NULL)
      AND (SELECT e.reason_code IN ('manual_handoff','post_failed','link_inactive') FROM state_events e WHERE e.batch_id=p.id AND e.transition_id='TRN-PO-07' ORDER BY e.aggregate_version DESC LIMIT 1) IS TRUE)) THEN 'sent'
   ELSE 'move' END fate
- FROM fulfillment_runs f JOIN order_items i ON i.id=f.order_item_id LEFT JOIN po_assignments a ON a.fulfillment_id=f.id WHERE i.sale_option_id=ANY($1)${p.reason === "supplier_changed" ? "" : " AND i.quantity_unit='listing'"}${p.listings ? ` AND i.listing_id=ANY('{${p.listings.join()}}')` : ""} AND f.state IN ('발주대기','발주보류') AND f.ended_at IS NULL ORDER BY f.order_item_id`;
+ FROM fulfillment_runs f JOIN order_items i ON i.id=f.order_item_id LEFT JOIN po_assignments a ON a.fulfillment_id=f.id WHERE ${chosen(p)}${p.reason === "supplier_changed" ? "" : " AND i.quantity_unit='listing'"}${p.listings ? ` AND i.listing_id=ANY('{${p.listings.join()}}')` : ""}${p.skip ? ` AND i.id<>ALL('{${p.skip.join()}}')` : ""} AND f.state IN ('발주대기','발주보류') AND f.ended_at IS NULL ORDER BY f.order_item_id`;
 
 export async function change(c: pg.Client, who: { seller: string | null; user: string }, p: Plan, bend: Bend = {}): Promise<Result> {
-  const read = async () => (await c.query(targets(p), [p.options, p.was])).rows as { run: string; item: string; supplier: string | null; old: string | null; fate: Fate }[];
+  const read = async () => (await c.query(targets(p), [p.options, p.was])).rows as { run: string; item: string; supplier: string | null; opt: string; old: string | null; fate: Fate }[];
   const batches = async (runs: string[]) => (await c.query("SELECT DISTINCT batch_id b FROM po_lines WHERE fulfillment_id=ANY($1) AND ended_at IS NULL ORDER BY 1", [runs])).rows.map(r => r.b as string);
   // 1. 대상 주문의 끝난 줄이 가리키는 옛 공급처도 함께 잠근다. commit 때 그 차수의 판이 오르며 옛 공급처를 잠가, 빠뜨리면 다른 저장과 교착한다.
   //    공급처 → 상품 → 판매 옵션 → 상품주문 → 차수를 한 번에 잠근다. 판매처 줄은 listings를 준 저장(연결 변경과 해제)만 잠근다.
-  const seen = await read(), options = p.next ? [...p.options, p.next] : p.options, products = (await c.query("SELECT DISTINCT product_id p FROM sale_options WHERE id=ANY($1)", [options])).rows.map(r => r.p as string);
+  const seen = await read(), were = [...new Set([...p.options, ...seen.map(r => r.opt)])], options = p.next ? [...were, p.next] : were, products = (await c.query("SELECT DISTINCT product_id p FROM sale_options WHERE id=ANY($1)", [options])).rows.map(r => r.p as string);
   const past = bend.narrow ? [] : (await c.query("SELECT DISTINCT supplier_id s FROM po_lines WHERE fulfillment_id=ANY($1) AND ended_at IS NOT NULL", [seen.map(r => r.run)])).rows.map(r => r.s as string);
   const roots: [string, string][] = [...[...new Set([p.was, p.to, ...seen.map(r => r.supplier), ...past].filter((s): s is string => !!s))].map((s): [string, string] => ["suppliers", s]), ...products.map((s): [string, string] => ["products", s]), ...options.map((s): [string, string] => ["sale_options", s]), ...(p.listings ?? []).map((s): [string, string] => ["sales_listings", s]), ...seen.map((r): [string, string] => ["order_items", r.item]), ...(await batches(seen.map(r => r.run))).map((s): [string, string] => ["purchase_orders", s])];
   await c.query("SELECT so_lock_mutation_roots($1,$2)", [roots.map(r => r[0]), roots.map(r => r[1])]); await bend.locked?.();
@@ -43,14 +44,14 @@ export async function change(c: pg.Client, who: { seller: string | null; user: s
   const rows = await read(); if (!bend.stale && JSON.stringify(rows.map(r => [r.item, r.old, r.fate])) !== JSON.stringify(seen.map(r => [r.item, r.old, r.fate]))) throw new h.Stopped("RETRY", "잠근 뒤 대상이 다름");
   if (!bend.blind && rows.some(r => r.fate === "busy")) throw new h.Stopped("BUSY", "지금 발주를 보내는 중");
   const fates = Object.fromEntries(rows.map(r => [r.item, r.fate])), held = await batches(rows.filter(r => r.fate === "move" || bend.blind).map(r => r.run));
-  // 3. 상품의 공급처나 연결을 바꾼다. 시각은 한 번만 읽는다.
+  // 3. 상품의 공급처나 연결을 바꾼다. 시각은 한 번만 읽는다. OFFSET 0은 대상을 고르기 전에 판매자의 모든 이행에 나갔는지를 묻지 않게 한다.
   await p.apply(c); const now = await one(c, "SELECT clock_timestamp()::text"), snap = p.to ? await h.side(c, p.to, p.next) : null;
   await c.query("DROP TABLE IF EXISTS switching"); await c.query(`CREATE TEMP TABLE switching ON COMMIT DROP AS SELECT x.*,CASE WHEN x.state='발주대기' AND $3::uuid IS NOT NULL AND NOT EXISTS(SELECT 1 FROM claims k WHERE k.order_item_id=x.item AND k.kind='cancel' AND k.cancel_state NOT IN ('취소거부됨','고객철회됨'))
-     THEN so_order_dispatch_at(so_seller_id(),$3,coalesce(o.schedule_override_id,q.default_schedule_id),x.base,$4) END at FROM (${targets(p)}) x JOIN sale_options o ON o.id=coalesce($5::uuid,x.opt) JOIN products q ON q.id=o.product_id WHERE x.fate='move' OR $6`, [p.options, p.was, p.to, now, p.next ?? null, !!bend.blind]);
+     THEN so_order_dispatch_at(so_seller_id(),$3,coalesce(o.schedule_override_id,q.default_schedule_id),x.base,$4) END at FROM (${targets(p)} OFFSET 0) x JOIN sale_options o ON o.id=coalesce($5::uuid,x.opt) JOIN products q ON q.id=o.product_id WHERE x.fate='move' OR $6`, [p.options, p.was, p.to, now, p.next ?? null, !!bend.blind]);
   // 4. 줄 끝내기, 배정 풀기, 연결 바꾸기.
   await c.query("UPDATE po_lines l SET ended_at=$1 FROM switching m WHERE l.fulfillment_id=m.run AND l.ended_at IS NULL", [now]);
   await c.query("SELECT so_release_ended_assignment(old,item) FROM switching WHERE old IS NOT NULL ORDER BY item");
-  const sides = p.next ? await c.query("SELECT o.id option_id,o.name option_name,q.id product_id,q.name product_name FROM sale_options o JOIN products q ON q.id=o.product_id WHERE o.id=ANY($1)", [p.options]) : null;
+  const sides = p.next ? await c.query("SELECT o.id option_id,o.name option_name,q.id product_id,q.name product_name FROM sale_options o JOIN products q ON q.id=o.product_id WHERE o.id=ANY($1)", [were]) : null;
   if (p.next || !p.to) { const items = (await c.query("SELECT item FROM switching ORDER BY item")).rows.map(r => r.item as string); await (p.link?.(c, items) ?? relink(c, items, p.next ?? null)); }
   if (!p.to) await unlinkedOut(c, (await c.query("SELECT run FROM switching")).rows.map(r => r.run as string));
   // 5. 이행의 공급처를 덮어쓰고 옮긴 기록을 남긴다. 연결 해제는 매칭필요로 돌아간다.

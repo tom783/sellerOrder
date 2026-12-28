@@ -218,7 +218,7 @@
     },
     {
       "file": "20261228090000_mapping_transitions.sql",
-      "sha256": "3ba0c27d2d483416ad31b57da6aa780aa3904d8a2060070f0e4f79be873b9b6e"
+      "sha256": "5e168011c1befaf142bd48eb18dc56fcb1cd4a4fdb26e913caa8ccaf06da6fda"
     }
   ],
   "schema": [
@@ -2947,6 +2947,14 @@
       ]
     },
     {
+      "proname": "so_left_order_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_line_end_guard",
       "prosecdef": false,
       "owner": "sellerorder_owner",
@@ -2957,6 +2965,14 @@
     {
       "proname": "so_line_end_time",
       "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_line_left_order",
+      "prosecdef": false,
       "owner": "sellerorder_owner",
       "acl": [
         "sellerorder_owner=X/sellerorder_owner"
@@ -2981,6 +2997,22 @@
     {
       "proname": "so_line_supplier_guard",
       "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_line_turned",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_line_was",
+      "prosecdef": false,
       "owner": "sellerorder_owner",
       "acl": [
         "sellerorder_owner=X/sellerorder_owner"

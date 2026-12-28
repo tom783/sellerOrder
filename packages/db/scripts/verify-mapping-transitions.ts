@@ -7,15 +7,27 @@ import { bought, register } from "./quantity-multiplier-fixture.ts";
 import { tools } from "./supplier-switch-fixture.ts";
 
 // T277-174 상품 연결을 바꾸거나 해제할 때의 전이(DB.md §34). TRN-MAP-08·09, TRN-ORD-48, TRN-RET-27과 옮기고 두는 주문. 격리 PG17 전용.
-const t = await lineGround("mapping"), { db, a, ok, same, deny, allow, step, owner } = t, { killed, plant, tally } = tools(t);
-const LINK = "so_order_link_guard", LINE = "so_listing_link_guard", BACK = "so_unsent_return_guard", SHIPPED = "so_supplier_may_have_shipped";
+const t = await lineGround("mapping"), { db, a, ok, same, deny, allow, step, owner } = t, { killed, needed, plant, tally } = tools(t);
+const LINK = "so_order_link_guard", LINE = "so_listing_link_guard", LEFT = "so_line_left_order", ORDER = "so_left_order_guard", BACK = "so_unsent_return_guard", SHIPPED = "so_supplier_may_have_shipped";
+const WHOLE: [string, string, string] = [LINE, "IF public.so_line_turned(s,rows) AND public.so_line_left_order(s,rows,NULL) THEN", "IF false THEN"], SINGLE: [string, string, string] = [ORDER, "IF public.so_line_turned(s,rows) AND public.so_line_left_order(s,rows,item) THEN", "IF false THEN"];
+const stays = { by: LINE, message: "보내지 않은 주문이 남음" };
+/** 모두 당겼으면 주문 하나만 보는 trigger가 막는다. 하나만 당겼으면 남은 줄 검사가 먼저 막을 수 있다. */
+const pulled = (names: string) => ({ ...(names === "ALL" ? { by: ORDER } : {}), message: "보내지 않은 주문이 남음" });
+/** 검사를 먼저 당긴 뒤 이어서 저장한다. */
+const pull = async (names: string) => { await db.query(`SET CONSTRAINTS ${names} IMMEDIATE`); await db.query("SET CONSTRAINTS ALL DEFERRED"); };
 const both = async () => { const x = await t.goods(), y = await t.goods(); return { x, y }; };
 const each = async (...items: Placed[]) => { const out = []; for (const i of items) out.push(await t.facts(i)); return out; };
 const states = async (...items: Placed[]) => { const out: string[] = []; for (const i of items) out.push((await t.facts(i)).state); return out; };
 /** 보내고 정한 답까지 받은 주문. */
 async function answered(l: Line, s: string, ...names: string[]) { const i = await t.sale(db, l, { supplier: s }), x = await t.batch(db, s, [i], "전달됨"); await step(); for (const n of names) await t.move(db, i.run, n); await step(); return { i, x }; }
-/** 품절로 답해 다른 공급처를 고른 주문(TRN-ORD-18). 옛 줄은 끝내고 새 공급처의 다음 발주에 싣는다. */
-async function substituted(l: Line, to: string) { const { i, x } = await answered(l, l.goods.s, "ORD-16"); await t.release(db, x, i.item); await t.move(db, i.run, "ORD-18", `,supplier_id='${to}'`); const y = await t.place(db, to, t.kst(4, "16:00"), i); await step(); return { i, x, y }; }
+/** 품절로 답한 주문에 다른 공급처를 고른다(TRN-ORD-18). 옛 줄은 끝내고 새 공급처의 다음 발주에 싣는다. */
+async function replace(i: Placed, x: string, to: string) { await t.release(db, x, i.item); await t.move(db, i.run, "ORD-18", `,supplier_id='${to}'`); return t.place(db, to, t.kst(4, "16:00"), i); }
+async function substituted(l: Line, to: string) { const { i, x } = await answered(l, l.goods.s, "ORD-16"), y = await replace(i, x, to); await step(); return { i, x, y }; }
+/** 지금 연결로 주문서 링크에서 산 접수. 등록은 돌려준 함수로 나중에 한다. 그때는 살 때의 연결을 따른다(§16.5). */
+async function boughtNow(l: Line) {
+  const who = { ...a, option: l.goods.option } as unknown as Parameters<typeof bought>[1], was = { ...l }; await db.query("COMMIT; BEGIN; SET LOCAL ROLE sellerorder_owner"); await db.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [a.seller, a.user]); const form = await bought(db, who, [{ rule: { listing_id: l.rows[0]!, mapping_rule_id: l.rule }, quantity: 1 }]); await step();
+  return async () => { const { items } = await register(db, who, form, [{ unit: "listing", quantity: 1, option: was.goods.option, rule: { listing_id: was.rows[0]!, mapping_rule_id: was.rule } }]), run = await insert(db, "fulfillment_runs", { seller_id: a.seller, order_item_id: items[0], supplier_id: was.goods.s, kind: "primary", option_snapshot: {}, components_snapshot: [], state: "신규" }); await t.move(db, run, "ORD-01"); return { item: items[0]!, run } as Placed; };
+}
 
 try {
   await t.begin();
@@ -41,19 +53,19 @@ try {
     const { x, y } = await both(), l = await t.line(db, x, ["연결됨"], 2), i = await t.sale(db, l), wait = await t.sale(db, l, { waiting: true }), mixed = await t.line(db, x, ["연결됨", "재확인필요"], 2), j = await t.sale(db, mixed); await step(); void wait;
     const system = () => t.relink(db, l, y, { twist: { actor: { actor_type: "system", actor_id: null } } }); await deny("시스템이 연결을 바꿈", { by: LINE, message: "판매자만 가능" }, system); await killed("연결을 바꾸는 행위자", [[LINE, "IF NEW.transition_id<>'TRN-MAP-06' AND NEW.actor_type<>'owner' THEN", "IF false THEN"]], system);
     const bare = () => t.move(db, l.rows[0]!, "MAP-08", "", owner); await deny("새 연결 없이 MAP-08", { by: LINE, message: "새 연결이 함께 필요" }, bare); await killed("새 연결", [[LINE, "IF (live.created_at>=transaction_timestamp()) IS NOT TRUE THEN", "IF false THEN"]], bare);
-    const only = () => t.turnLine(db, l, x, 3, {}); await deny("재확인필요가 없는 줄의 배수만 바꿈", { by: LINE, message: "수량 배수만 바꾸려면" }, only); await killed("배수만 바꾸기", [[LINE, "IF live.sale_option_id=ALL(old) AND NOT", "IF false AND NOT"]], only);
+    const only = () => t.turnLine(db, l, x, 3, {}); await deny("재확인필요가 없는 줄의 배수만 바꿈", { by: LINE, message: "수량 배수만 바꾸려면" }, only); await killed("배수만 바꾸기", [[LINE, "IF live.sale_option_id=ALL(public.so_line_was(s,rows)) AND NOT", "IF false AND NOT"]], only);
     await allow("재확인필요가 섞인 줄은 배수를 고쳐 확인", () => t.turnLine(db, mixed, x, 3, {})); same("그 줄의 주문은 그대로", l.goods.option, (await t.facts(j)).o);
-    const LEFT = [LINE, "  IF EXISTS(SELECT 1 FROM public.order_items i JOIN", "  IF false AND EXISTS(SELECT 1 FROM public.order_items i JOIN"] as [string, string, string], left = () => t.turnLine(db, l, y, 1, {}), rule = { by: LINE, message: "보내지 않은 주문이 남음" };
-    await deny("주문을 두고 연결만 바꿈", rule, left); await killed("남은 주문", [LEFT], left); const unlinkOnly = () => t.turnLine(db, l, null, 1, {}); await deny("주문을 두고 해제", rule, unlinkOnly);
+    const left = () => t.turnLine(db, l, y, 1, {}), rule = stays;
+    await deny("주문을 두고 연결만 바꿈", rule, left); await killed("남은 주문", [WHOLE], left); const unlinkOnly = () => t.turnLine(db, l, null, 1, {}); await deny("주문을 두고 해제", rule, unlinkOnly);
     await deny("다른 상품으로 확인하면서 주문을 둠(TRN-MAP-06)", rule, async () => { await db.query("UPDATE mapping_rules SET retired_at=clock_timestamp() WHERE id=$1", [mixed.rule]); await t.rule(db, mixed.key, mixed.rows[0]!, y.option); await t.move(db, mixed.rows[1]!, "MAP-06", "", owner); });
     // 전 배수로 남은 주문(R467)
     const n = await t.line(db, x, ["재확인필요"], 2), two = await t.sale(db, n); await step(); const three = await t.confirm(db, n, 3); await step(); same("전 배수 그대로", [2, n.rule], [await t.multiplier(two), (await t.facts(two)).r]); const fresh = await t.sale(db, three.line); await step();
     for (const [to, state] of [[y, "발주대기"], [null, "매칭필요"]] as [Goods | null, string][]) { await db.query("SAVEPOINT m"); const r = await t.relink(db, three.line, to); await flush(db); same("전 배수 주문도 함께", [2, state, state, to?.option ?? null], [r.moved, ...await states(two, fresh), (await t.facts(two)).o]); await db.query("ROLLBACK TO SAVEPOINT m"); }
     await deny("전 배수 주문만 옛 상품에 남음", rule, () => t.relink(db, three.line, y, { twist: { after: () => t.point(db, [two.item], three.line, x.option, n.rule) } }));
     // 지금 규칙을 따르는 주문만 옮기고 전 배수 주문을 빠뜨린 저장
-    const missed = async () => { const made = (await t.turnLine(db, three.line, y, 1, {}))!; await t.point(db, [fresh.item], three.line, y.option, made); await h.switched(db, a, fresh.run, y.s, { event: { reason_code: "supplier_changed" } }); }; await deny("전 배수 주문을 빠뜨림", rule, missed); await killed("전 배수 주문", [LEFT], missed);
+    const missed = async () => { const made = (await t.turnLine(db, three.line, y, 1, {}))!; await t.point(db, [fresh.item], three.line, y.option, made); await h.switched(db, a, fresh.run, y.s, { event: { reason_code: "supplier_changed" } }); }; await deny("전 배수 주문을 빠뜨림", rule, missed); await killed("전 배수 주문", [WHOLE], missed);
     // 먼저 당긴 뒤 되돌리기
-    for (const c of ["listing_link_event", "ALL"]) { await deny(`${c}를 당긴 뒤 주문을 옛 상품으로`, rule, async () => { await t.relink(db, l, y); await db.query(`SET CONSTRAINTS ${c} IMMEDIATE`); await db.query("SET CONSTRAINTS ALL DEFERRED"); await t.point(db, [i.item], l, x.option, l.rule); });
+    for (const c of ["listing_link_event", "ALL"]) { await deny(`${c}를 당긴 뒤 주문을 옛 상품으로`, pulled(c), async () => { await t.relink(db, l, y); await db.query(`SET CONSTRAINTS ${c} IMMEDIATE`); await db.query("SET CONSTRAINTS ALL DEFERRED"); await t.point(db, [i.item], l, x.option, l.rule); });
       await deny(`${c}를 당긴 뒤 새 연결을 퇴역시킴`, { by: LINE, message: "새 연결이 함께 필요" }, async () => { const r = await t.relink(db, l, y); await db.query(`SET CONSTRAINTS ${c} IMMEDIATE`); await db.query("SET CONSTRAINTS ALL DEFERRED"); await db.query("UPDATE mapping_rules SET retired_at=clock_timestamp() WHERE id=$1", [r.line.rule]); }); }
     await deny("상태보다 먼저 적은 사건", {}, async () => { const v = await db.query("SELECT version::int v FROM sales_listings WHERE id=$1", [l.rows[0]]); await t.event(db, l.rows[0]!, "MAP-08", v.rows[0].v + 1, owner); await db.query("SET CONSTRAINTS ALL IMMEDIATE"); });
     // 보내는 중이면 저장 전체를 받지 않는다(R321)
@@ -167,6 +179,80 @@ try {
     const { x, y } = await both(), l = await t.line(db, x), { i } = await answered(l, x.s, "ORD-09"), swap = await t.claim(db, i.item, "exchange"); await step(); const was = await t.facts(i); await t.relink(db, l, null); await step(); same("보낸 주문의 옵션과 공급처가 남음", { state: "공급사확인", s: x.s, o: x.option, r: l.rule }, was); same("해제한 뒤에도 같음", was, await t.facts(i));
     await deny("보낸 주문의 교환은 공급처의 확인이 필요", { by: BACK }, () => t.move(db, swap, "RET-27")); await t.move(db, swap, "RET-01"); await t.move(db, swap, "RET-04"); await step(); await t.connect(db, l, y); await step(); same("다른 상품에 연결해도 보낸 주문은 그대로", was, await t.facts(i));
     ok("MT14 발주한 뒤 해제한 주문은 보낸 공급처와 옛 상품을 그대로 두고 교환을 이어 감");
+  }
+  { // 두 번 전 연결의 상품으로 남은 주문(R507). ㉠ 바꾼 뒤에 등록한 주문서 링크 주문 ㉡ 바꿀 때 품절이었다가 대체 공급처를 정해 돌아온 주문
+    const x = await t.goods(), y = await t.goods(), z = await t.goods(), third = await t.partner(db);
+    const scene = async (kind: "㉠" | "㉡", to: Goods | null = y) => {
+      const l = await t.line(db, x, ["연결됨"], 2), register = kind === "㉠" ? await boughtNow(l) : null, sold = kind === "㉡" ? await answered(l, x.s, "ORD-16") : null, now = await t.sale(db, l); await step();
+      const line = (await t.relink(db, l, to)).line; await step(); let late!: Placed; await allow(`${kind} ${to ? "바꾼" : "해제한"} 줄에 옛 상품의 주문이 들어오는 저장`, async () => { late = register ? await register() : (await replace(sold!.i, sold!.x, third), sold!.i); await flush(db); await db.query("SAVEPOINT keep"); });
+      // allow는 저장을 되돌린다. 자료로 쓰려고 한 번 더 저장한다.
+      late = register ? await register() : (await replace(sold!.i, sold!.x, third), sold!.i); await step(); same(`${kind} 옛 상품으로 발주를 기다림`, ["발주대기", x.option, l.rule], [(await t.facts(late)).state, (await t.facts(late)).o, (await t.facts(late)).r]); return { l, line, late, now };
+    };
+    for (const kind of ["㉠", "㉡"] as const) {
+      const { line, late, now, l } = await scene(kind);
+      for (const [name, to] of [["Y→Z", z], ["해제", null]] as [string, Goods | null][]) {
+        const leave = () => t.relink(db, line, to, { skip: [late.item] });
+        await deny(`${kind} ${name}: 두고 감`, stays, leave); await killed(`${kind} ${name}: 두고 간 주문`, [WHOLE], leave);
+        await db.query("SAVEPOINT s"); const r = await t.relink(db, line, to); await flush(db); same(`${kind} ${name}: 함께 옮기거나 비움`, [2, to ? "발주대기" : "매칭필요", to?.s ?? null, to?.option ?? null, to ? r.line.rule : null], [r.moved, (await t.facts(late)).state, (await t.facts(late)).s, (await t.facts(late)).o, (await t.facts(late)).r]); await db.query("ROLLBACK TO SAVEPOINT s");
+      }
+      // X→Y→X: 이미 X인 주문은 옮기지 않고 배수도 그대로다.
+      await db.query("SAVEPOINT back"); const was = await t.facts(late), back = await t.relink(db, line, x, { multiplier: 3 }); await flush(db); same(`${kind} X→Y→X: 이미 X인 주문은 그대로`, [1, was, 2, 3], [back.moved, await t.facts(late), await t.multiplier(late), await t.multiplier(now)]); await db.query("ROLLBACK TO SAVEPOINT back");
+      // 같은 상품으로 확인하거나 배수만 고치는 저장은 남은 주문을 보지 않는다.
+      await t.move(db, line.rows[0]!, "MAP-05"); await step(); const plain = () => t.move(db, line.rows[0]!, "MAP-06", "", owner); await allow(`${kind} 같은 상품으로 확인`, plain); await allow(`${kind} 배수만 고쳐 확인`, () => t.confirm(db, line, 5));
+      await needed(`${kind} 같은 상품으로 확인`, [["so_line_turned", "IF names && ARRAY['TRN-MAP-07','TRN-MAP-09'] THEN", "IF true THEN"]], plain);
+      const swap = () => t.relink(db, line, z, { skip: [late.item] });
+      await deny(`${kind} 다른 상품으로 확인하며 두고 감`, stays, swap); await db.query("SAVEPOINT six"); same(`${kind} 다른 상품으로 확인하며 함께 옮김`, 2, (await t.relink(db, line, z)).moved); await flush(db); await db.query("ROLLBACK TO SAVEPOINT six"); void l;
+      const off = await scene(kind, null); same(`${kind} 해제한 줄에 들어온 주문`, "발주대기", (await t.facts(off.late)).state);
+    }
+    { // ㉡을 두기로 정하면 판정 한 줄만 바꾼다(기획 확인 중). ㉠은 그대로 거부된다.
+      const other: [string, string, string] = [LEFT, "  -- 보내는 중인 주문은 두고 갈 수 없다.\n", "  IF EXISTS(SELECT 1 FROM public.state_events e JOIN public.order_items i ON i.seller_id=e.seller_id AND i.id=o.id JOIN public.mapping_rules m ON m.seller_id=i.seller_id AND m.id=i.mapping_rule_id WHERE e.seller_id=p_seller AND e.fulfillment_id=o.run AND e.transition_id='TRN-ORD-18' AND e.recorded_at>m.retired_at) THEN CONTINUE; END IF;\n"];
+      const two = await scene("㉡"), one = await scene("㉠"), only = (v: typeof two) => () => t.relink(db, v.line, z, { skip: [v.late.item] });
+      await killed("㉡을 두기로 정한 경우", [other], only(two)); const r = await t.mutant(...other, () => t.attempt(db, only(one))); assert.match(r.error?.message ?? "", /보내지 않은 주문이 남음/, "㉡만 두고 ㉠은 거부");
+    }
+    { // 두는 주문만 남은 줄은 받는다: 바로 고름, 교환 재발송, 나갔을 수 있음, 출고할 목록, 아직 품절
+      const l = await t.line(db, x), self = await t.goods(db, "self"), direct = await t.sale(db, l, { unit: "sale_option" }), again = await t.replacement(db, x.s, x.option); await t.point(db, [again.item], l, x.option, l.rule); const filed = await t.sale(db, l), listed = await t.sale(db, l, { supplier: self.s }), sold = await answered(l, x.s, "ORD-16");
+      await t.batch(db, x.s, [filed], "파일"); const b = await t.batch(db, self.s, [listed], "차수열림", { channel_snapshot: "self" }); await t.move(db, b, "PO-01"); await t.move(db, b, "PO-30", ",frozen_at=clock_timestamp()"); await step(); const all = [direct, again, filed, listed, sold.i], was = await each(...all);
+      let line = l; for (const to of [y, z, null]) { const r = await t.relink(db, line, to); await step(); line = r.line; same(`두는 주문 다섯은 ${to ? "바꿔도" : "해제해도"} 그대로`, [0, was], [r.moved, await each(...all)]); }
+    }
+    { // 줄에 산 연결이 여럿이면 어느 하나의 상품과 같은 주문은 남은 것이 아니다
+      const l = await t.line(db, x, ["연결됨", "재확인필요"]), second = await insert(db, "mapping_rules", { seller_id: a.seller, listing_id: l.rows[1], sales_source_id: a.source, external_product_id: l.key, option_text_exact: "옛 옵션 글", sale_option_id: y.option, quantity_multiplier: 1, revision: 900, approved_by: a.user, approved_at: new Date() }), i = await t.sale(db, l), k = await t.sale(db, l, { supplier: y.s, option: null, rule: null, waiting: true }); await db.query("UPDATE order_items SET listing_id=$2,sale_option_id=$3,mapping_rule_id=$4 WHERE id=$1", [k.item, l.rows[1], y.option, second]); await t.move(db, k.run, "ORD-03", `,supplier_id='${y.s}'`, owner); await step(); void i;
+      const turn = (follow: boolean) => async () => { await db.query("UPDATE mapping_rules SET retired_at=clock_timestamp() WHERE id=$1", [second]); const made = await insert(db, "mapping_rules", { seller_id: a.seller, listing_id: l.rows[1], sales_source_id: a.source, external_product_id: l.key, option_text_exact: "옛 옵션 글", sale_option_id: z.option, quantity_multiplier: 1, revision: 901, approved_by: a.user, approved_at: new Date() }); if (follow) { await db.query("UPDATE order_items SET sale_option_id=$2,mapping_rule_id=$3 WHERE id=$1", [k.item, z.option, made]); await h.switched(db, a, k.run, z.s, { event: { reason_code: "supplier_changed" } }); } await t.move(db, l.rows[1]!, "MAP-06", "", owner); };
+      await allow("산 연결 둘 가운데 하나를 바꾸면 다른 연결의 주문은 그대로", turn(true)); await deny("바꾼 연결의 주문은 남은 것", stays, turn(false));
+      const keep = async () => { await db.query("UPDATE mapping_rules SET retired_at=clock_timestamp() WHERE id=$1", [l.rule]); await t.rule(db, l.key, l.rows[0]!, z.option); await t.point(db, [i.item], l, z.option, (await db.query("SELECT id FROM mapping_rules WHERE listing_id=$1 AND retired_at IS NULL", [l.rows[0]])).rows[0].id); await h.switched(db, a, i.run, z.s, { event: { reason_code: "supplier_changed" } }); await t.move(db, l.rows[0]!, "MAP-08", "", owner); };
+      await deny("연결을 바꾸면서 산 연결을 둘 남김", { by: LINE, message: "연결은 하나여야" }, keep); await killed("산 연결 하나", [[LINE, "AND m.id<>live.id) THEN", "AND false) THEN"]], keep); await allow("하나로 맞춰 바꿈", async () => { same("두 연결의 주문이 함께", 2, (await t.relink(db, l, z)).moved); });
+    }
+    // 검사를 먼저 당긴 뒤 옛 상품의 주문을 만드는 길. 주문 하나만 보는 trigger가 막는다.
+    for (const c of ["listing_link_event", "ALL"]) for (const to of [y, null]) {
+      const l = await t.line(db, x), register = await boughtNow(l), sold = await answered(l, x.s, "ORD-16"), now = await t.sale(db, l), wait = await t.sale(db, l, { waiting: true }); await step(); void now; const name = `${c}를 당긴 뒤 ${to ? "바꾼" : "해제한"} 줄에`;
+      const after = (act: () => Promise<unknown>) => async () => { await t.relink(db, l, to); await pull(c); await act(); }, acts: [string, () => Promise<unknown>][] = [["옛 상품으로 등록", register], ["대체 공급처를 정함", () => replace(sold.i, sold.x, third)]];
+      if (!to) acts.push(["옛 상품으로 ORD-03", async () => { await t.point(db, [wait.item], l, x.option, l.rule); await t.move(db, wait.run, "ORD-03", `,supplier_id='${x.s}'`, owner); }]);
+      for (const [what, act] of acts) { await deny(`${name} ${what}`, pulled(c), after(act)); if (c === "ALL") await killed(`${name} ${what}`, [SINGLE], after(act)); }
+    }
+    ok("MT15 두 번 전 연결의 상품으로 남은 주문은 함께 옮기거나 풀고, 두고 가면 거부. 등록과 대체 공급처 저장, 같은 상품 확인, X→Y→X는 받음");
+  }
+  { // 보낸 차수에서 제외돼 나가지 않은 주문. 줄이 끝나지 않았어도 남은 주문이다
+    const { x, y } = await both(), l = await t.line(db, x), i = await t.sale(db, l), k = await t.sale(db, l), b = await t.batch(db, x.s, [i, k], "검토대기"), line = (await db.query("SELECT id FROM po_lines WHERE fulfillment_id=$1", [i.run])).rows[0].id as string;
+    await insert(db, "po_exclusions", { seller_id: a.seller, batch_id: b, order_item_id: i.item, line_id: line, reason: "재조회 실패", checked_at: new Date() }); await step(); await t.move(db, b, "PO-04", ",frozen_at=clock_timestamp()"); // 전달된 차수에서 제외되지 않은 주문만 발주전송됨으로 간다.
+    { const at = await h.now(db), ev = id(), attempt = await insert(db, "delivery_attempts", { seller_id: a.seller, batch_id: b, channel: "portal", provider_app_ref: "합성", provider_event_id: id(), confirmation_kind: "webhook", confirmed_at: at }); await h.move(db, a.seller, "PO-06", b, { at, eventId: ev, set: { delivered_at: at, delivery_evidence_event_id: ev, delivery_attempt_id: attempt } }); await h.move(db, a.seller, "ORD-08", k.run, { at, set: { confirmation_wait_until: null } }); }
+    await step(); same("한 주문만 나감", ["발주대기", "발주전송됨"], await states(i, k));
+    for (const to of [y, null]) { const leave = () => t.turnLine(db, l, to, 1, {}); await deny(`나가지 않은 주문을 두고 ${to ? "바꿈" : "해제"}`, stays, leave); await killed(`제외된 줄 ${to ? "변경" : "해제"}`, [[LEFT, "AND NOT public.so_line_left_out(p_seller,l.id))", "AND NOT false)"]], leave); await allow("함께 옮기거나 품", async () => { same("나가지 않은 주문만", 1, (await t.relink(db, l, to)).moved); }); }
+    ok("MT16 보낸 차수에서 제외돼 나가지 않은 주문은 줄이 남아 있어도 두고 갈 수 없음");
+  }
+  { // 같은 저장에서 연결한 뒤 취소가 들어와 보류로 끝난 주문
+    const { x, y } = await both(), l = await t.line(db, x, ["발견됨"]), i = await t.sale(db, l, { waiting: true }); await step(); void x;
+    const held = async () => { same("먼저 발주대기", "ORD-03", (await t.connect(db, l, y)).adopted[i.item]); const key = await t.claim(db, i.item); await t.move(db, i.run, "ORD-05"); await t.move(db, key, "CAN-02"); }; await allow("연결한 뒤 취소로 보류", held); await needed("보류로 끝난 연결", [[LINK, " OR r.state='발주보류' THEN CONTINUE", " THEN CONTINUE"]], held);
+    ok("MT17 한 저장에서 연결한 뒤 취소가 들어와 보류로 끝난 주문은 받음");
+  }
+  { // TRN-RET-27: 나갔을 수 있는 차수에서 빠진 주문과, 재발송하지 않고 끝난 재발송
+    const { x } = await both(), l = await t.line(db, x), back = (i: Placed) => async () => { await t.move(db, await t.claim(db, i.item, "return"), "RET-27"); };
+    const i = await t.sale(db, l), b = await t.batch(db, x.s, [i], "전송중"); await step(); await t.before(() => t.move(db, i.run, "ORD-05")); await t.before(() => t.release(db, b, i.item)); await h.delivered(db, await t.sheet(db, x.s, b)); await t.move(db, i.run, "ORD-06"); await step(); same("빠진 주문의 이행에는 보낸 사건이 없음", ["발주대기", []], [(await t.facts(i)).state, await t.lines(i)]);
+    await deny("나갔을 수 있는 차수에서 빠진 주문", { by: BACK, message: "공급처가 보냈을 수 있는" }, back(i)); await killed("나갔을 수 있는 차수에서 빠짐", [[SHIPPED, "AND public.so_run_left_sent(p_seller,p_run) THEN RETURN true", "AND false THEN RETURN true"]], back(i));
+    const { i: o, x: sent } = await answered(l, x.s); await h.ship(db, { ...a } as never, { ...o, line: "" }); for (const n of ["ORD-10", "ORD-20"]) await t.move(db, o.run, n); { const at = await h.now(db); await h.move(db, a.seller, "ORD-24", o.run, { at, set: { dispatched_confirmed_at: at }, event: { terminal_time_source: "shipment_confirmation" } }); } await t.release(db, sent, o.item); await step();
+    const swap = await t.claim(db, o.item, "exchange"); await t.move(db, swap, "RET-01"); await t.move(db, swap, "RET-04"); await step(); await db.query("UPDATE fulfillment_runs SET ended_at=clock_timestamp() WHERE id=$1", [o.run]); await t.move(db, swap, "RET-06");
+    const again = { item: o.item, run: await insert(db, "fulfillment_runs", { seller_id: a.seller, order_item_id: o.item, supplier_id: x.s, kind: "replacement", replacement_claim_id: swap, prior_run_id: o.run, option_snapshot: {}, components_snapshot: [], state: "신규" }) } as Placed; await t.move(db, again.run, "ORD-01"); const rb = await t.batch(db, x.s, [again], "전달됨"); await step(); await t.move(db, again.run, "ORD-16"); await t.move(db, swap, "RET-08"); await step();
+    await t.halt(db, again.run, "ORD-42", await t.close(db, swap, "RET-25")); await t.release(db, rb, again.item); await step(); same("재발송하지 않고 끝남", ["이행중단", "ORD-42"], [(await t.facts(again)).state, await t.last(again)]);
+    await allow("재발송하지 않고 끝난 재발송이 마지막이면 서버가 가름", back(again)); await needed("TRN-ORD-42의 예외", [[BACK, "e.transition_id='TRN-ORD-42') THEN RETURN NULL", "e.transition_id='TRN-ORD-42' AND false) THEN RETURN NULL"]], back(again));
+    ok("MT18 TRN-RET-27은 나갔을 수 있는 차수에서 빠진 주문에 거부, 재발송하지 않고 끝난 재발송이 마지막이면 받음");
   }
   await db.query("ROLLBACK"); process.stdout.write(`상품 연결 변경과 해제 ${t.total()}건, 변이 ${tally()}개 검출\n`);
 } finally { await t.e.close(); }

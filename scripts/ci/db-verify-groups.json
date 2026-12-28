@@ -256,6 +256,10 @@
     [
       "node",
       "scripts/verify-mapping-transitions-concurrency.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-mapping-transitions-load.ts"
     ]
   ],
   "d": [

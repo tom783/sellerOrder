@@ -3008,6 +3008,25 @@ DECLARE d public.delivery_attempts; BEGIN
 
 
 --
+-- Name: so_left_order_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_left_order_guard() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE s uuid:=NEW.seller_id; item uuid; o public.order_items; rows uuid[]; BEGIN
+ IF TG_TABLE_NAME='order_items' THEN item:=NEW.id; ELSE SELECT f.order_item_id INTO item FROM public.fulfillment_runs f WHERE f.seller_id=s AND f.id=NEW.fulfillment_id; END IF;
+ SELECT * INTO o FROM public.order_items i WHERE i.seller_id=s AND i.id=item;
+ -- 연결을 비웠거나 지금 연결을 따르는 주문은 줄을 찾을 것도 없다. 옮기거나 푸는 주문은 모두 여기서 끝난다.
+ IF o.listing_id IS NULL OR o.sale_option_id IS NULL OR EXISTS(SELECT 1 FROM public.mapping_rules m WHERE m.seller_id=s AND m.listing_id=o.listing_id AND m.sale_option_id=o.sale_option_id AND m.retired_at IS NULL) THEN RETURN NULL; END IF;
+ SELECT array_agg(l.id) INTO rows FROM public.so_listing_line(s,o.listing_id) l;
+ IF public.so_line_turned(s,rows) AND public.so_line_left_order(s,rows,item) THEN RAISE EXCEPTION '연결을 바꾸거나 해제한 줄에 옛 연결을 따르는 보내지 않은 주문이 남음' USING ERRCODE='23514'; END IF;
+ RETURN NULL;
+END $$;
+
+
+--
 -- Name: so_line_end_guard(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -3034,6 +3053,29 @@ CREATE FUNCTION public.so_line_end_time() RETURNS trigger
  IF NEW.ended_at<(SELECT min(e.occurred_at) FROM public.state_events e WHERE e.seller_id=NEW.seller_id AND e.batch_id=NEW.batch_id) THEN
   RAISE EXCEPTION '보내기를 시작한 차수의 발주 줄은 그보다 이른 시각으로 끝낼 수 없음' USING ERRCODE='23514'; END IF;
  RETURN NULL;
+END $$;
+
+
+--
+-- Name: so_line_left_order(uuid, uuid[], uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_line_left_order(p_seller uuid, p_rows uuid[], p_item uuid) RETURNS boolean
+    LANGUAGE plpgsql STABLE
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE live uuid[]; o record; BEGIN
+ SELECT coalesce(array_agg(m.sale_option_id),'{}') INTO live FROM public.mapping_rules m WHERE m.seller_id=p_seller AND m.listing_id=ANY(p_rows) AND m.retired_at IS NULL;
+ FOR o IN SELECT i.id,f.id run FROM public.order_items i JOIN public.fulfillment_runs f ON f.seller_id=i.seller_id AND f.order_item_id=i.id AND f.kind='primary' AND f.ended_at IS NULL AND f.state IN ('발주대기','발주보류')
+   WHERE i.seller_id=p_seller AND i.listing_id=ANY(p_rows) AND (p_item IS NULL OR i.id=p_item) AND i.quantity_unit='listing' AND i.sale_option_id<>ALL(live) LOOP
+  -- 연결이 바뀐 뒤 대체 공급처를 정해 돌아온 옛 상품의 주문(TRN-ORD-18)도 남은 것으로 본다. 기획 확인 중이며(R507), 두기로 하면 여기에서 CONTINUE 한 줄로 뺀다.
+  -- 보내는 중인 주문은 두고 갈 수 없다.
+  IF EXISTS(SELECT 1 FROM public.po_lines l JOIN public.purchase_orders p ON p.seller_id=l.seller_id AND p.id=l.batch_id WHERE l.seller_id=p_seller AND l.order_item_id=o.id AND l.fulfillment_id=o.run AND l.ended_at IS NULL AND p.state IN ('전송전확인','전송중','사람확인대기','판매자발송대기','방확인대기')) THEN RETURN true; END IF;
+  IF public.so_run_left_sent(p_seller,o.run) THEN CONTINUE; END IF;
+  IF EXISTS(SELECT 1 FROM public.po_lines l WHERE l.seller_id=p_seller AND l.order_item_id=o.id AND l.fulfillment_id=o.run AND l.ended_at IS NULL AND public.so_batch_maybe_sent(p_seller,l.batch_id,o.id,'infinity') AND NOT public.so_line_left_out(p_seller,l.id)) THEN CONTINUE; END IF;
+  RETURN true;
+ END LOOP;
+ RETURN false;
 END $$;
 
 
@@ -3093,6 +3135,38 @@ END $$;
 
 
 --
+-- Name: so_line_turned(uuid, uuid[]); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_line_turned(p_seller uuid, p_rows uuid[]) RETURNS boolean
+    LANGUAGE plpgsql STABLE
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE names text[]; BEGIN
+ SELECT array_agg(e.transition_id) INTO names FROM public.state_events e WHERE e.seller_id=p_seller AND e.listing_id=ANY(p_rows) AND e.transaction_id=pg_current_xact_id() AND e.transition_id IN ('TRN-MAP-06','TRN-MAP-07','TRN-MAP-08','TRN-MAP-09');
+ IF names IS NULL THEN RETURN false; END IF;
+ IF names && ARRAY['TRN-MAP-07','TRN-MAP-09'] THEN RETURN true; END IF;
+ RETURN EXISTS(SELECT 1 FROM unnest(public.so_line_was(p_seller,p_rows)) w
+  WHERE NOT EXISTS(SELECT 1 FROM public.mapping_rules m WHERE m.seller_id=p_seller AND m.listing_id=ANY(p_rows) AND m.retired_at IS NULL AND m.sale_option_id=w));
+END $$;
+
+
+--
+-- Name: so_line_was(uuid, uuid[]); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_line_was(p_seller uuid, p_rows uuid[]) RETURNS uuid[]
+    LANGUAGE sql STABLE
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+ SELECT coalesce((SELECT array_agg(DISTINCT m.sale_option_id) FROM public.mapping_rules m WHERE m.seller_id=p_seller AND m.listing_id=ANY(p_rows) AND m.retired_at>=transaction_timestamp()),
+  (SELECT ARRAY[m.sale_option_id] FROM public.mapping_rules m WHERE m.seller_id=p_seller AND m.listing_id=ANY(p_rows) AND m.retired_at IS NOT NULL
+    AND EXISTS(SELECT 1 FROM public.mapping_rules n WHERE n.seller_id=p_seller AND n.listing_id=ANY(p_rows) AND n.retired_at IS NULL AND n.created_at>=transaction_timestamp())
+   ORDER BY m.retired_at DESC,m.revision DESC,m.created_at DESC LIMIT 1))
+$$;
+
+
+--
 -- Name: sales_listings; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3147,20 +3221,16 @@ CREATE FUNCTION public.so_listing_link_guard() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
-DECLARE s uuid:=NEW.seller_id; x xid8:=pg_current_xact_id(); rows uuid[]; r record; live public.mapping_rules; old uuid[]; BEGIN
+DECLARE s uuid:=NEW.seller_id; x xid8:=pg_current_xact_id(); rows uuid[]; r record; live public.mapping_rules; BEGIN
  IF TG_TABLE_NAME='state_events' THEN
   IF NOT EXISTS(SELECT 1 FROM public.sales_listings l WHERE l.seller_id=s AND l.id=NEW.listing_id AND l.version>=NEW.aggregate_version) THEN RAISE EXCEPTION '사건은 상태를 바꾼 뒤에 기록' USING ERRCODE='23514'; END IF;
   IF NEW.transition_id<>'TRN-MAP-06' AND NEW.actor_type<>'owner' THEN RAISE EXCEPTION '상품 연결을 바꾸거나 해제하는 것은 판매자만 가능' USING ERRCODE='23514'; END IF;
  END IF;
- -- 검사를 먼저 당긴 뒤 적용이나 주문을 되돌리는 길도 막으려고, 줄에 걸린 이 transaction의 사건을 모두 다시 본다.
- IF TG_TABLE_NAME='order_items' AND NEW.listing_id IS NULL THEN RETURN NULL; END IF;
+ -- 검사를 먼저 당긴 뒤 적용을 되돌리는 길도 막으려고, 줄에 걸린 이 transaction의 사건을 모두 다시 본다. 주문을 되돌리는 길은 so_left_order_guard가 막는다.
  SELECT array_agg(l.id) INTO rows FROM public.so_listing_line(s,NEW.listing_id) l;
- FOR r IN SELECT l.id,l.mapping_state,e.transition_id t FROM public.state_events e JOIN public.sales_listings l ON l.seller_id=e.seller_id AND l.id=e.listing_id
-   WHERE e.seller_id=s AND e.listing_id=ANY(rows) AND e.transaction_id=x AND e.transition_id IN ('TRN-MAP-06','TRN-MAP-07','TRN-MAP-08','TRN-MAP-09') LOOP
-  SELECT * INTO live FROM public.mapping_rules m WHERE m.seller_id=s AND m.listing_id=ANY(rows) AND m.retired_at IS NULL ORDER BY m.created_at DESC LIMIT 1;
-  -- 바꾸기 전에 연결됐던 상품. 이름이 바뀐 행이 섞인 줄은 둘 이상일 수 있다. 앱이 적은 퇴역 시각이 이르면 가장 나중에 퇴역한 것을 본다.
-  SELECT array_agg(DISTINCT m.sale_option_id) INTO old FROM public.mapping_rules m WHERE m.seller_id=s AND m.listing_id=ANY(rows) AND m.retired_at>=transaction_timestamp();
-  IF old IS NULL AND r.t<>'TRN-MAP-06' THEN SELECT ARRAY[m.sale_option_id] INTO old FROM public.mapping_rules m WHERE m.seller_id=s AND m.listing_id=ANY(rows) AND m.retired_at IS NOT NULL ORDER BY m.retired_at DESC,m.revision DESC,m.created_at DESC LIMIT 1; END IF;
+ SELECT * INTO live FROM public.mapping_rules m WHERE m.seller_id=s AND m.listing_id=ANY(rows) AND m.retired_at IS NULL ORDER BY m.created_at DESC LIMIT 1;
+ FOR r IN SELECT DISTINCT l.id,l.mapping_state,e.transition_id t FROM public.state_events e JOIN public.sales_listings l ON l.seller_id=e.seller_id AND l.id=e.listing_id
+   WHERE e.seller_id=s AND e.listing_id=ANY(rows) AND e.transaction_id=x AND e.transition_id IN ('TRN-MAP-07','TRN-MAP-08','TRN-MAP-09') LOOP
   IF r.t='TRN-MAP-09' AND NOT EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=s AND e.listing_id=ANY(rows) AND e.transaction_id=x AND e.transition_id='TRN-MAP-07') THEN
    RAISE EXCEPTION '재확인필요만 있는 줄은 해제할 수 없음' USING ERRCODE='23514'; END IF;
   IF r.mapping_state='발견됨' THEN
@@ -3168,17 +3238,14 @@ DECLARE s uuid:=NEW.seller_id; x xid8:=pg_current_xact_id(); rows uuid[]; r reco
     RAISE EXCEPTION '해제는 줄 전체의 연결을 함께 풀어야 함' USING ERRCODE='23514'; END IF;
   ELSIF r.t='TRN-MAP-08' THEN
    IF (live.created_at>=transaction_timestamp()) IS NOT TRUE THEN RAISE EXCEPTION '연결을 바꾸려면 새 연결이 함께 필요' USING ERRCODE='23514'; END IF;
+   -- 판매처의 옵션 글이 바뀌어 두 줄이 하나로 모이면 옵션 글이 다른 산 연결이 둘일 수 있다. 바꿀 때 하나로 맞춘다.
+   IF EXISTS(SELECT 1 FROM public.mapping_rules m WHERE m.seller_id=s AND m.listing_id=ANY(rows) AND m.retired_at IS NULL AND m.id<>live.id) THEN RAISE EXCEPTION '연결을 바꾼 줄의 연결은 하나여야 함' USING ERRCODE='23514'; END IF;
    -- 재확인필요가 섞인 줄은 확인(TRN-MAP-06)을 겸하므로 배수만 고칠 수 있다.
-   IF live.sale_option_id=ALL(old) AND NOT EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=s AND e.listing_id=ANY(rows) AND e.transaction_id=x AND e.transition_id='TRN-MAP-06') THEN
+   IF live.sale_option_id=ALL(public.so_line_was(s,rows)) AND NOT EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=s AND e.listing_id=ANY(rows) AND e.transaction_id=x AND e.transition_id='TRN-MAP-06') THEN
     RAISE EXCEPTION '수량 배수만 바꾸려면 해제하고 다시 연결' USING ERRCODE='23514'; END IF;
   END IF;
-  -- 옛 연결의 상품으로 나갈 주문이 남았는지. 내 상품을 바로 고른 주문, 교환 재발송, 이미 나갔을 수 있는 주문은 그대로 두는 것이 맞다(§27.6.1).
-  IF EXISTS(SELECT 1 FROM public.order_items i JOIN public.fulfillment_runs f ON f.seller_id=i.seller_id AND f.order_item_id=i.id AND f.kind='primary' AND f.ended_at IS NULL AND f.state IN ('발주대기','발주보류')
-    WHERE i.seller_id=s AND i.listing_id=ANY(rows) AND i.quantity_unit='listing' AND i.sale_option_id=ANY(old) AND i.sale_option_id IS DISTINCT FROM live.sale_option_id
-     AND (EXISTS(SELECT 1 FROM public.po_lines l JOIN public.purchase_orders p ON p.seller_id=l.seller_id AND p.id=l.batch_id WHERE l.seller_id=s AND l.fulfillment_id=f.id AND l.ended_at IS NULL AND p.state IN ('전송전확인','전송중','사람확인대기','판매자발송대기','방확인대기'))
-      OR NOT public.so_run_left_sent(s,f.id) AND NOT EXISTS(SELECT 1 FROM public.po_lines l WHERE l.seller_id=s AND l.fulfillment_id=f.id AND l.ended_at IS NULL AND public.so_batch_maybe_sent(s,l.batch_id,i.id,'infinity') AND NOT public.so_line_left_out(s,l.id)))) THEN
-   RAISE EXCEPTION '연결을 바꾸거나 해제한 줄에 옛 연결을 따르는 보내지 않은 주문이 남음' USING ERRCODE='23514'; END IF;
  END LOOP;
+ IF public.so_line_turned(s,rows) AND public.so_line_left_order(s,rows,NULL) THEN RAISE EXCEPTION '연결을 바꾸거나 해제한 줄에 옛 연결을 따르는 보내지 않은 주문이 남음' USING ERRCODE='23514'; END IF;
  RETURN NULL;
 END $$;
 
@@ -17026,7 +17093,14 @@ CREATE CONSTRAINT TRIGGER listing_link_event AFTER INSERT ON public.state_events
 -- Name: order_items listing_link_item; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE CONSTRAINT TRIGGER listing_link_item AFTER UPDATE ON public.order_items DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((old.sale_option_id IS DISTINCT FROM new.sale_option_id) OR (old.listing_id IS DISTINCT FROM new.listing_id))) EXECUTE FUNCTION public.so_listing_link_guard();
+CREATE CONSTRAINT TRIGGER listing_link_item AFTER UPDATE ON public.order_items DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((old.sale_option_id IS DISTINCT FROM new.sale_option_id) OR (old.listing_id IS DISTINCT FROM new.listing_id))) EXECUTE FUNCTION public.so_left_order_guard();
+
+
+--
+-- Name: state_events listing_link_order; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER listing_link_order AFTER INSERT ON public.state_events DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((new.transition_id = ANY (ARRAY['TRN-ORD-01'::text, 'TRN-ORD-03'::text, 'TRN-ORD-04'::text, 'TRN-ORD-18'::text, 'TRN-ORD-48'::text]))) EXECUTE FUNCTION public.so_left_order_guard();
 
 
 --
