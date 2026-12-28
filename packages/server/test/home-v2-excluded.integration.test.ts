@@ -242,7 +242,7 @@ describe("세는 때와 세지 않는 것", () => {
       const free = await make("풀리고 기다림"); await exclude(v, await on(free, -1), free, "클레임 보류", hours(-26));
       // 내일 이후 발주에서만 빠진 주문. 까닭을 모르는 보류라도 어차피 세지 않는다.
       const later = await make("내일 발주", "발주보류"); await v.claim(later.item, "cancel", "판매처처리가능"); await exclude(v, await on(later, 1), later, "클레임 보류");
-      const hold = await make("내일 발주의 모르는 보류", "발주보류"); await exclude(v, await on(hold, 1), hold, "합성");
+      const hold = await make("내일 발주의 모르는 보류", "발주보류"); await exclude(v, await on(hold, 1), hold, "발송 확인");
       const ended = await make("내일 발주의 취소", "이행중단", { item: { cancel_confirmed_at: new Date() }, run: { ended_at: new Date() } }); await exclude(v, await on(ended, 1), ended, "클레임 보류");
       // SCN-EXC-11: "빼기"와 공급처를 바꿔 옮긴 주문은 새 줄이 뒤의 발주에 있다.
       for (const [name, supplier] of [["빼기", farm], ["공급처를 바꿈", old]] as const) { const order = await make(name), from = await on(order, 0, "취소됨", {}, supplier); await pg.setup.query("UPDATE po_lines SET ended_at=$2,created_at=$3 WHERE batch_id=$1", [from, hours(-1), hours(-40)]); await pg.setup.query("DELETE FROM po_assignments WHERE batch_id=$1", [from]); await on(order, 1); }
@@ -300,7 +300,6 @@ describe("모름", () => {
     ["판매처가 만든 재발송의 반품", "resend_shipped", async (v, farm) => v.claim((await v.order((await v.product("상품", withSupplier(farm))).option, "발주보류", { item: { external_order_type: "EXCHANGE_REPLACEMENT" } })).item, "return", "접수감지", null, null, { created_at: kstAt(-3, 9) })],
     ["까닭이 없는 보류", "hold_reason", async (v, farm) => v.order((await v.product("상품", withSupplier(farm))).option, "발주보류")],
     ["아직 살피지 않은 주문", "unjudged_order", async (v, farm) => v.order((await v.product("상품", withSupplier(farm))).option, "신규")],
-    ["모르는 까닭의 제외", "exclusion_reason", async (v, farm) => { const order = await v.order((await v.product("상품", withSupplier(farm))).option, "발주대기"); await exclude(v, await v.batch(farm, [order], onDay(0)), order, "새 까닭"); }],
     ["칸을 모르는 빈칸", "template_columns", async (v, farm) => { const order = await v.order((await v.product("상품", withSupplier(farm))).option, "발주대기"); await v.exception("order_item", order.item, "발주", null, false, { kind: "template_required_missing", supplier_id: farm }); }],
     ["확인한 때가 무한대인 재조회 실패", "recheck_time", async (v, farm) => { const order = await v.order((await v.product("상품", withSupplier(farm))).option, "발주대기"); await exclude(v, await v.batch(farm, [order], onDay(0)), order, "재조회 실패"); await pg.setup.query("UPDATE po_exclusions SET checked_at='infinity' WHERE order_item_id=$1", [order.item]); }],
     ["확인한 날이 내일인 취소", "cancel_date", async (v, farm) => v.order((await v.product("상품", withSupplier(farm))).option, "이행중단", { item: { cancel_confirmed_at: kstAt(1, 9) }, run: { ended_at: new Date() } })],
@@ -314,6 +313,32 @@ describe("모름", () => {
       // 로그에는 까닭의 이름과 수만 남는다. 스냅샷 하나에 한 번이다.
       expect(warnings.mock.calls.filter(([line]) => String(line).includes("home_excluded"))).toEqual([[JSON.stringify({ event: "home_excluded_orders_unknown", counts: { [gap]: 1 } })]]);
     } finally { warnings.mockRestore(); }
+  });
+  it.each(["발송 확인", "받는 사람 없음", "거래처 상품 연결 끊김", "거래처 상품 바뀜", "거래처 품절"])(
+    "이행이 발주대기여도 %s가 풀렸는지 모르면 전체가 모름이다", async reason => {
+      const seen = await blockedAnd(`풀렸는지 모르는 ${reason}`, async (v, farm) => {
+        const order = await v.order((await v.product("발주대기 상품", withSupplier(farm))).option, "발주대기");
+        await exclude(v, await v.batch(farm, [order], onDay(0)), order, reason);
+      });
+      expect(seen.excluded).toEqual({ state: "uncollected", orderCount: null, items: null, omittedOrderCount: null });
+    },
+  );
+  it("배수 미상으로 빠진 listing 주문은 연결 규칙이 생기면 다른 빠진 주문과 함께 판정할 수 있다", async () => {
+    let orderItemId: string, mappingRuleId: string;
+    const seen = await blockedAnd("배수 미상 뒤 재연결", async (v, farm) => {
+      const { option } = await v.product("수량을 확인할 상품", withSupplier(farm));
+      const listing = await v.listing("판매처 상품", "연결됨", option);
+      mappingRuleId = (await pg.setup.query("SELECT id FROM mapping_rules WHERE listing_id=$1", [listing])).rows[0].id;
+      const order = await v.order(option, "발주대기", { item: { listing_id: listing, quantity_unit: "listing" } });
+      orderItemId = order.item;
+      await exclude(v, await v.batch(farm, [order], onDay(0)), order, "quantity_unknown");
+    });
+    expect(seen.excluded).toEqual({ state: "uncollected", orderCount: null, items: null, omittedOrderCount: null });
+    await seen.v.build(async () => {
+      await pg.setup.query("UPDATE order_items SET mapping_rule_id=$2 WHERE id=$1", [orderItemId, mappingRuleId]);
+    });
+    const after = await again(seen.o);
+    expect(after.excluded).toMatchObject({ state: "known", orderCount: 1, items: [{ displayName: "취소 요청", reason: "cancel_requested", orderCount: 1 }] });
   });
   it("판정하지 않은 스냅샷은 0건이 아니라 모름이다", async () => {
     const o = await pg.owner("판정하지 않음");

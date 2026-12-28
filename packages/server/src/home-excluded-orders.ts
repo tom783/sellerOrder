@@ -12,7 +12,7 @@ type Row<K extends keyof Database> = Selectable<Database[K]>;
 /** 까닭의 순서(API.md §21). 한 주문은 앞선 것 하나로만 세고, 줄도 이 순서로 준다. */
 export const excludedReasons: readonly S["HomeExcludedReason"][] = ["marketplace_canceled", "marketplace_shipped", "cancel_requested", "exchange_check", "ship_check", "recipient_unavailable", "mapping_required",
   "quantity_unknown", "missing_supplier", "supply_connection_removed", "supply_product_changed", "supply_out_of_stock", "template_required_empty", "recheck_failed"];
-/** 저장이 받는 까닭. ship_check와 recipient_unavailable은 T277-242·T277-310, quantity_unknown은 T277-336이 저장을 열 때까지 없다. */
+/** 홈 목록에 낼 수 있는 까닭. quantity_unknown은 지금 옛 제외가 풀렸는지만 판정한다. */
 export type ExcludedReason = Exclude<S["HomeExcludedReason"], "ship_check" | "recipient_unavailable" | "quantity_unknown">;
 export interface ExcludedOrder {
   orderItemId: string; reason: ExcludedReason;
@@ -27,7 +27,7 @@ export interface ExcludedOrder {
 /** 까닭을 정하지 못한 까닭. 로그에는 이 이름과 수만 남긴다. */
 export type ExcludedGap = "cancel_date" | "claim_on_unsent" | "resend_shipped" | "hold_reason" | "unjudged_order" | "exclusion_reason" | "template_columns" | "recheck_time" | "schedule_time" | "product";
 
-type Item = Pick<Row<"order_items">, "id" | "listing_id" | "sale_option_id" | "cancel_confirmed_at" | "external_order_type">;
+type Item = Pick<Row<"order_items">, "id" | "listing_id" | "sale_option_id" | "quantity_unit" | "mapping_rule_id" | "cancel_confirmed_at" | "external_order_type">;
 type Run = Pick<Row<"fulfillment_runs">, "id" | "order_item_id" | "state" | "kind" | "replacement_claim_id">;
 type Claim = Pick<Row<"claims">, "id" | "order_item_id" | "kind" | "closed_at" | "created_at" | "exchange_outcome">;
 type Batch = Pick<Row<"purchase_orders">, "id" | "state">;
@@ -44,7 +44,7 @@ export interface ExcludedSources {
 
 const waiting = new Set(["신규", "매칭필요", "발주대기", "발주보류"]);
 /** 그 일이 끝나면 이행의 상태가 바뀌어 까닭이 사라지는 제외. 이미 풀렸는지는 상태로 안다. */
-const resolvedByState = new Set(["매칭 필요", "클레임 보류", "교환 중복 의심"]);
+const resolvedByState = new Set(["매칭 필요", "클레임 보류", "교환 중복 의심", "quantity_unknown"]);
 const notSent = new Set([...waiting, "이행중단"]);
 const recheck = "재조회 실패", template = "양식 필수 칸 비어 있음", resentOrder = "EXCHANGE_REPLACEMENT";
 /** DB의 빈 이름 검사(so_read_snapshot_excluded_guard)와 같은 글자다. */
@@ -212,7 +212,10 @@ export async function excludedOrders(context: TenantContext, facts: SourceFacts,
     if (uncertain.length && scope(uncertain) !== undefined) { unknown("recheck_time"); continue; }
     if (unresolvedBatch === "unknown") { unknown("schedule_time"); continue; }
     // 모르는 까닭도 실제 제외된 오늘까지의 차수에서만 근거가 된다.
-    const unexplained = rows.filter(row => row.reason !== recheck && row.reason !== template && !resolvedByState.has(row.reason));
+    // 배수를 읽지 못하면 다른 차수가 준비 중일 때 발주대기 상태가 남을 수 있다(§16.3.1).
+    const quantityStillUnknown = item.quantity_unit === "listing" && item.sale_option_id !== null && item.mapping_rule_id === null;
+    const unexplained = rows.filter(row => row.reason !== recheck && row.reason !== template
+      && (!resolvedByState.has(row.reason) || row.reason === "quantity_unknown" && quantityStillUnknown));
     if (!onSheet && unexplained.length) undecided("exclusion_reason", unexplained);
   }
   return { excluded: Object.keys(gaps).length ? null : orders, excludedGaps: gaps };

@@ -4,6 +4,7 @@ import { fixture } from "./pg-fixture.ts";
 import { businessDay } from "./fixtures/business-day.ts";
 import { reschedule, seedReadProvider, seedTodayDispatch } from "./fixtures/read-provider.ts";
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
+import { homeValues, hours } from "./fixtures/home-values.ts";
 import { homeSummarySchema, homeTaskPageSchema, homeTaskRowPageSchema } from "../../../apps/web/app/_shell/home-api.ts";
 import type { S } from "../src/read-model.ts";
 import { columns, publish } from "../../db/scripts/supplier-template-test.ts";
@@ -108,6 +109,83 @@ describe("옵션이 보관된 주문의 할 일", () => {
     expect(summary).toMatchObject({ taskCoverage: "complete", remainingTodos: { value: 2 } });
     expect(new Map(tasks.items.map(task => [task.processingAction, task.target.id]))).toEqual(new Map([["supplier_item_name_missing", lines[0]!.sale_option_id], ["template_input", lines[1]!.order_item_id]]));
   });
+});
+
+describe("옵션 보관과 매칭 할 일", () => {
+  it.each([false, true])("품목명 예외와 근거 없는 매칭 필요가 겹치면 부분 확인이다 (옵션 보관: %s)", async archived => {
+    const o = await pg.owner(`매칭 예외 없는 품목명 ${archived}`), data = await seedReadProvider(pg, o);
+    const { batch, supplier } = await seedTodayDispatch(pg, o, data);
+    const [line] = await linesOf(batch);
+    await write(o, async () => {
+      const version = await publish(pg.setup, supplier);
+      const exclusion = (await pg.setup.query("INSERT INTO po_exclusions(seller_id,batch_id,order_item_id,reason,checked_at) VALUES($1,$2,$3,'양식 필수 칸 비어 있음',clock_timestamp()) RETURNING id", [o.sellerId, batch, line!.order_item_id])).rows[0].id;
+      const id = await exception(o, "template_required_missing", "order_item", line!.order_item_id, "발주", { item: line!.order_item_id, due: "clock_timestamp()+interval '1 hour'" });
+      await pg.setup.query("INSERT INTO po_exclusion_template_columns(seller_id,exclusion_id,batch_id,supplier_id,template_version_id,exception_id,column_position) VALUES($1,$2,$3,$4,$5,$6,1)", [o.sellerId, exclusion, batch, supplier, version, id]);
+      await move(o, line!.fulfillment_id, "TRN-ORD-02");
+    });
+    if (archived) await retire(data.optionIds);
+    const { summary } = await home(o);
+    expect(summary).toMatchObject({ taskCoverage: "partial", taskCheckState: "failed", remainingTodos: { value: null } });
+  });
+
+  it.each([
+    { state: "연결됨", badge: "missing_supplier" },
+    { state: "재확인필요", badge: "connection_check" },
+  ])("주문이 걸린 보관 옵션의 $state 줄을 그 상품에 붙인다", async ({ state, badge }) => {
+    const o = await pg.owner(`보관 옵션 매칭 ${state}`), v = homeValues(pg, o);
+    const product = await v.build(async () => {
+      await v.source();
+      const { product, option } = await v.product("보관한 상품", { retired_at: hours(-1) }, { retired_at: hours(-1) });
+      const listing = await v.listing("판매처 이름", state, option);
+      const { item } = await v.order(option, "매칭필요", { item: { listing_id: listing } });
+      if (state === "연결됨") {
+        const id = await v.exception("order_item", item, "발주", null, false);
+        await v.put("exception_targets", { exception_id: id, order_item_id: item });
+      }
+      return product;
+    });
+    const { summary, tasks, rows } = await home(o);
+    const products = await get<S["ProductPage"]>(`/products?homeFilter=remaining_todos&homeSnapshot=${summary.snapshot}`, o);
+    expect(summary).toMatchObject({ taskCoverage: "complete", remainingTodos: { value: 1 } });
+    expect(tasks.items).toMatchObject([{ processingAction: "mapping", badgeKind: badge, relation: "product", products: [{ productId: product }] }]);
+    expect(rows.items).toMatchObject([{ kind: "product", representativeProductId: product }]);
+    expect(products.items.map(item => item.id)).toEqual([product]);
+  });
+
+  it("상품과 옵션을 보관했고 주문이 없는 재확인은 세지 않는다", async () => {
+    const o = await pg.owner("보관 재확인 무주문"), v = homeValues(pg, o);
+    await v.build(async () => {
+      await v.source();
+      const { option } = await v.product("보관한 상품", { retired_at: hours(-1) }, { retired_at: hours(-1) });
+      const listing = await v.listing("판매처 이름", "재확인필요", option);
+      await v.exception("listing", listing, "발주", null, false);
+    });
+    const { summary, tasks, rows } = await home(o);
+    expect(summary).toMatchObject({ taskCoverage: "complete", remainingTodos: { value: 0 } });
+    expect(tasks.items).toEqual([]);
+    expect(rows.items).toEqual([]);
+  });
+});
+
+it.each([
+  { mixed: true, coverage: "partial", total: null },
+  { mixed: false, coverage: "complete", total: 0 },
+])("경로 미확인 발주는 요약에만 표시 (보낼 발주 상품 목록: $coverage)", async ({ mixed, coverage, total }) => {
+  const o = await pg.owner(`경로 미확인 발주 ${mixed}`), v = homeValues(pg, o);
+  const batch = await v.build(async () => {
+    await v.source();
+    const { option } = await v.product("상품을 아는 주문");
+    const supplier = await v.supplier("경로 미확인 공급처");
+    const orders = [await v.order(option, "발주대기")];
+    if (mixed) orders.push(await v.order(null, "발주대기"));
+    return v.batch(supplier, orders, hours(-25), "차수열림", { channel_snapshot: "unknown_legacy" });
+  });
+  const { summary } = await home(o);
+  const dispatches = await get<S["HomeDispatchPage"]>(`/home/dispatches?homeSnapshot=${summary.snapshot}`, o);
+  expect(dispatches.items).toMatchObject([{ id: batch, group: "unknown_route", includedOrderCount: mixed ? 2 : 1 }]);
+  const products = await get<S["ProductPage"]>(`/products?homeFilter=today_dispatch&homeSnapshot=${summary.snapshot}`, o);
+  expect(products.items).toEqual([]);
+  expect(products.homeSelection).toMatchObject({ coverage, total: { value: total } });
 });
 
 describe("옵션이 없는 주문의 클레임", () => {
