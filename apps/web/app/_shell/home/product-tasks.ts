@@ -76,7 +76,7 @@ function useTaskCheck(supplier: string | null) {
   const { home } = useWorkData();
   const { reportTasks } = useHomeTaskCheck();
   const data = home.state.status === "ready" ? home.state.data : null, { retry: reload, expire } = home;
-  const [result, setResult] = useState<{ home: HomeSummary; supplier: string | null; check: TaskCheck | null } | null>(null);
+  const [result, setResult] = useState<{ home: HomeSummary; supplier: string | null; check: TaskCheck | null; error?: ReadFailure } | null>(null);
   useEffect(() => {
     if (!data) return;
     const controller = new AbortController();
@@ -90,12 +90,13 @@ function useTaskCheck(supplier: string | null) {
     }).catch(error => {
       if (controller.signal.aborted) return;
       // 목록 기준이 만료됐으면 홈부터 한 번만 다시 읽는다.
-      if (!(error instanceof ReadFailure && error.restartList && expire(error.code))) setResult({ home: data, supplier, check: null });
+      if (!(error instanceof ReadFailure && error.restartList && expire(error.code))) setResult({ home: data, supplier, check: null, error: error instanceof ReadFailure ? error : undefined });
     });
     return () => controller.abort();
   }, [data, supplier, expire, reportTasks]);
   const current = result && result.home === data && result.supplier === supplier ? result : null;
-  return { check: current?.check ?? null, failed: home.state.status === "error" || current?.check === null, retry: reload };
+  const error = home.state.status === "error" ? home.state.error : current?.error;
+  return { check: current?.check ?? null, failed: home.state.status === "error" || current?.check === null, error, retry: reload };
 }
 
 /**
@@ -104,11 +105,11 @@ function useTaskCheck(supplier: string | null) {
  * fresh일 때만 처리할 수 있고, failed는 마지막으로 읽기에 실패한 뒤 아직 다시 확인하지 못했다는 뜻이다.
  */
 export function useShownTasks(picked: string) {
-  const { check, failed, retry } = useTaskCheck(isSupplierKey(picked) ? picked : null);
+  const { check, failed, error, retry } = useTaskCheck(isSupplierKey(picked) ? picked : null);
   const [shown, setShown] = useState<{ picked: string; check: TaskCheck | null; failed: boolean; round: number }>({ picked, check, failed, round: 0 });
   const last = shown.picked === picked ? shown : { picked, check: null, failed: false, round: shown.round };
   const next = check ? { picked, check, failed: false, round: check !== last.check && (last.check || last.failed) ? last.round + 1 : last.round } : failed && !last.failed ? { ...last, failed: true } : last;
   if (next.check !== shown.check || next.failed !== shown.failed || next.picked !== shown.picked) setShown(next);
-  return { picked, check: next.check, failed: next.failed, round: next.round, fresh: check !== null, busy: !check && !failed, retry };
+  return { picked, check: next.check, failed: next.failed, round: next.round, fresh: check !== null, busy: !check && !failed, error, retry };
 }
 export type ShownTasks = ReturnType<typeof useShownTasks>;

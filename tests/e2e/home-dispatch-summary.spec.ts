@@ -569,7 +569,7 @@ for (const [name, check] of [["확인 중", "checking"], ["확인 못 함", "fai
   await expect(summary(page).locator(".dispatch-sheet")).toHaveCount(7);
   await expect(list(page).getByRole("alert")).toContainText("상품 목록");
   await expect(list(page).locator(".dispatch-index-skeleton")).toHaveCount(0);
-  scene.list = undefined; await list(page).getByRole("alert").getByRole("button").click();
+  scene.list = undefined; await list(page).getByRole("button", { name: "다시 시도", exact: true }).click();
   await expect(list(page).getByRole("link")).toHaveCount(9);
   await expect(list(page).getByRole("alert")).toHaveCount(0);
 });
