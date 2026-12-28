@@ -15,7 +15,8 @@
     "test/product-detail.integration.test.ts",
     "test/read-snapshot.integration.test.ts",
     "test/supplier-item-name.integration.test.ts",
-    "test/system-transition.integration.test.ts"
+    "test/system-transition.integration.test.ts",
+    "test/today-dispatch-counts.integration.test.ts"
   ],
   "b": [
     "test/batch-channel.integration.test.ts",
