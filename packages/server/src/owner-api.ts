@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { hasVisibleText, isXmlText } from "./xml-text.ts";
-import { sql, type Kysely } from "kysely";
+import { sql, type Kysely, type Transaction } from "kysely";
 import type { Database, JsonValue } from "@sellerorder/db";
 import { OwnerSessions, ownerCredential } from "./auth.ts";
 import { Commands, idempotencyKey, requestFingerprint, type CommandReference } from "./commands.ts";
@@ -12,6 +12,7 @@ import { ReadProvider } from "./read-provider.ts";
 import { readHomeProductDispatches } from "./home-product-dispatch.ts";
 import { readProduct } from "./read-product.ts";
 import { readQuery, type ReadOperation, type ReadQuery } from "./read-request.ts";
+import { readTransaction, withReadDeadline } from "./read-deadline.ts";
 import { parseBusinessName } from "./business-name.ts";
 import { checkDraft, columnErrors, fromDb, preview, saveSchema, templateDraftJsonBytes, templateDraftJsonLimit, toDb } from "./supplier-template.ts";
 import { inspectWorkbook } from "./supplier-template-inspect.ts";
@@ -22,6 +23,13 @@ import { claimQuery, readClaim } from "./claim-view.ts";
 import { openHome, countAway, readAway, confirmAway } from "./away-notice.ts";
 
 const awayCountsRunning = new Set<string>();
+type OwnerPrincipal = Awaited<ReturnType<OwnerSessions["authenticate"]>>;
+
+async function sellerBusinessName(tx: Transaction<Database>, sellerId: string) {
+  const seller = await tx.selectFrom("sellers").select("business_name").where("id", "=", sellerId).executeTakeFirstOrThrow();
+  return { businessName: seller.business_name, isSet: seller.business_name !== null };
+}
+
 export class OwnerApi {
   readonly db: Kysely<Database>;
   readonly sessions: OwnerSessions;
@@ -67,19 +75,16 @@ export class OwnerApi {
   }
 
   async businessName(request: Request, write: boolean): Promise<Response> {
+    if (!write) return this.readResponse(request, (tx, principal) => sellerBusinessName(tx, principal.sellerId));
     const traceId = requestId();
     try {
       const credential = ownerCredential(request);
-      const key = write ? idempotencyKey(request) : undefined;
-      const name = write ? parseBusinessName(await readJsonBody(request)) : undefined;
+      const key = idempotencyKey(request);
+      const name = parseBusinessName(await readJsonBody(request));
       const result = await this.db.transaction().execute(async tx => {
         await limitTransaction(tx);
         const principal = await this.sessions.authenticate(tx, credential);
-        if (write) this.sessions.verifyWrite(request, principal.csrfHash);
-        if (name === undefined || key === undefined) {
-          const seller = await tx.selectFrom("sellers").select("business_name").where("id", "=", principal.sellerId).executeTakeFirstOrThrow();
-          return { value: { businessName: seller.business_name, isSet: seller.business_name !== null }, replayed: undefined };
-        }
+        this.sessions.verifyWrite(request, principal.csrfHash);
         return inTenant(tx, principal.sellerId, principal.actor, async context => {
           const stored = await this.commands.execute(context, {
             operationId: "updateSellerBusinessName", key,
@@ -91,11 +96,10 @@ export class OwnerApi {
             await sql`set local role sellerorder_app`.execute(tx);
             return { state: "succeeded", httpStatus: 200, resourceId: principal.sellerId, jobIds: [], errors: [] };
           });
-          const seller = await tx.selectFrom("sellers").select("business_name").where("id", "=", principal.sellerId).executeTakeFirstOrThrow();
-          return { value: { businessName: seller.business_name, isSet: seller.business_name !== null }, replayed: stored.replayed };
+          return { value: await sellerBusinessName(tx, principal.sellerId), replayed: stored.replayed };
         });
       });
-      return jsonResponse(result.value, traceId, 200, result.replayed === undefined ? {} : { "idempotency-replayed": String(result.replayed) });
+      return jsonResponse(result.value, traceId, 200, { "idempotency-replayed": String(result.replayed) });
     } catch (error) { return problemResponse(error, traceId); }
   }
 
@@ -107,31 +111,34 @@ export class OwnerApi {
     } catch (error) { return problemResponse(error, traceId); }
   }
 
-  /** All read retries start at current authentication in a new MVCC transaction. */
-  async read(request: Request, operation: ReadOperation, work: (context: TenantContext, query: ReadQuery) => Promise<unknown>): Promise<Response> {
-    const traceId = requestId(), deadline = Date.now() + 10_000;
+  private async readResponse(request: Request, work: (tx: Transaction<Database>, principal: OwnerPrincipal) => Promise<unknown>,
+    isolation?: "repeatable read"): Promise<Response> {
+    const traceId = requestId();
     try {
-      const credential = ownerCredential(request);
-      for (let attempt = 0; attempt < 3; attempt++) {
-        try {
-          if (request.signal.aborted || Date.now() >= deadline) throw new ApiError("TEMPORARILY_UNAVAILABLE");
-          const response = await this.db.transaction().setIsolationLevel("repeatable read").execute(async tx => {
-            await limitTransaction(tx, { statementMs: Math.max(1, deadline - Date.now()), idleMs: 5_000 });
-            await sql`select set_config('transaction_timeout',${String(Math.max(1, deadline - Date.now()))},true)`.execute(tx);
-            const principal = await this.sessions.authenticate(tx, credential);
-            const value = await inTenant(tx, principal.sellerId, principal.actor, context => work(context, readQuery(request, operation)));
-            if (request.signal.aborted || Date.now() >= deadline) throw new ApiError("TEMPORARILY_UNAVAILABLE");
-            return value;
-          });
-          return jsonResponse(response, traceId);
-        } catch (error) {
-          const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
-          if ((code === "40001" || code === "40P01") && attempt < 2 && Date.now() < deadline && !request.signal.aborted) continue;
-          throw error;
+      return await withReadDeadline(request, async deadline => {
+        const credential = ownerCredential(request);
+        for (let attempt = 0; ; attempt++) {
+          deadline.remaining();
+          try {
+            const response = await readTransaction(this.db, deadline, isolation, async tx => {
+              const principal = await this.sessions.authenticate(tx, credential);
+              deadline.remaining();
+              return work(tx, principal);
+            });
+            return jsonResponse(response, traceId);
+          } catch (error) {
+            const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
+            // The snapshot reads retry with fresh authentication and the same request deadline.
+            if (!isolation || attempt >= 2 || (code !== "40001" && code !== "40P01")) throw error;
+          }
         }
-      }
-      throw new ApiError("TEMPORARILY_UNAVAILABLE");
+      });
     } catch (error) { return problemResponse(error, traceId); }
+  }
+
+  async read(request: Request, operation: ReadOperation, work: (context: TenantContext, query: ReadQuery) => Promise<unknown>): Promise<Response> {
+    return this.readResponse(request, (tx, principal) => inTenant(tx, principal.sellerId, principal.actor,
+      context => work(context, readQuery(request, operation))), "repeatable read");
   }
 
   async getHomeSummary(request: Request): Promise<Response> {
@@ -355,18 +362,13 @@ export class OwnerApi {
   }
 
   async getClaim(request: Request, claimId: string): Promise<Response> {
-    const traceId = requestId();
-    try {
-      const value = await this.authenticated(request, ownerCredential(request), false, context => readClaim(context, claimTarget(claimId), claimQuery(request)));
-      return jsonResponse(value, traceId);
-    } catch (error) { return problemResponse(error, traceId); }
+    return this.readResponse(request, (tx, principal) => inTenant(tx, principal.sellerId, principal.actor,
+      context => readClaim(context, claimTarget(claimId), claimQuery(request))));
   }
 
   async getClaimManualMessage(request: Request, claimId: string): Promise<Response> {
-    const traceId = requestId();
-    try {
-      return jsonResponse(await this.authenticated(request, ownerCredential(request), false, context => claimManualMessage(context, claimTarget(claimId))), traceId);
-    } catch (error) { return problemResponse(error, traceId); }
+    return this.readResponse(request, (tx, principal) => inTenant(tx, principal.sellerId, principal.actor,
+      context => claimManualMessage(context, claimTarget(claimId))));
   }
 
   async markClaimManualDelivered(request: Request, claimId: string): Promise<Response> {
