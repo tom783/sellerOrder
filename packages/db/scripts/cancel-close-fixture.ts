@@ -75,9 +75,11 @@ export function bench(db: pg.Client, app: pg.Client) {
     if (o.swap) { await move(client, who, o.run, o.kind === "self" ? "ORD-11" : "ORD-10", at); await move(client, who, o.swap, "RET-07", at); return void await move(client, who, o.run, "ORD-45", at); }
     for (const n of ["ORD-10", "ORD-20", "ORD-24"]) await move(client, who, o.run, n, at); }
   /** 끝난 이행 뒤의 교환 재발송. 교환 클레임(swap)은 승인돼 재발송을 기다리고, 재발송은 공급처에 보낸 데까지 간다. sent가 false면 줄만 넣은 발주대기다. */
-  async function reship(client: pg.Client, who: Who, o: Order, to: string, at = day(6), sent = true): Promise<Order & { swap: string }> {
+  async function reship(client: pg.Client, who: Who, o: Order, to: string, at = day(6), sent = true, arrived = true): Promise<Order & { swap: string }> {
     await free(client, o); await client.query("UPDATE fulfillment_runs SET ended_at=clock_timestamp() WHERE id=$1", [o.run]);
-    const swap = await insert(client, "claims", { seller_id: who.seller, order_item_id: o.item, sales_source_id: who.source, external_claim_key: id(), origin: "channel", kind: "exchange", external_status_raw: "합성", observed_at: at, return_state: "접수감지" }); await approve(client, who, swap, at);
+    const swap = await insert(client, "claims", { seller_id: who.seller, order_item_id: o.item, sales_source_id: who.source, external_claim_key: id(), origin: "channel", kind: "exchange", external_status_raw: "합성", observed_at: at, return_state: "접수감지" });
+    if (arrived) await approve(client, who, swap, at);
+    else for (const name of ["RET-01", "RET-04", "RET-06"]) await move(client, who, swap, name, at);
     const run = await insert(client, "fulfillment_runs", { seller_id: who.seller, order_item_id: o.item, supplier_id: to, kind: "replacement", replacement_claim_id: swap, prior_run_id: o.run, option_snapshot: {}, components_snapshot: [], state: "신규" });
     await move(client, who, run, "ORD-01", at); const p = await place(client, who, { item: o.item, run }, o.kind, to); if (sent) await send(client, who, { run, batch: p.batch }, o.kind, at); return { ...o, run, ...p, supplier: to, swap };
   }
