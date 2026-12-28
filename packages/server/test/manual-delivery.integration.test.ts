@@ -307,7 +307,7 @@ describe("전달함", () => {
   ])("%s: 상태와 표시를 한 번 남기고, 재생은 같은 답이고, 다시 누르면 409다", async (_name, make, transition, state, column) => {
     const o = await make(), at = await version(o.claim), before = await around(o), key = randomUUID();
     const done = await press(o.claim, "manual-delivered", at, { key });
-    expect(done).toMatchObject({ status: 200, replayed: "false", body: { id: o.claim, orderItemId: o.item, revision: at + 1, [column]: state, reason: "", collectionTracking: null } });
+    expect(done).toMatchObject({ status: 200, replayed: "false", body: { id: o.claim, orderItemId: o.item, revision: at + 1, [column]: state, reason: "", collectionTracking: null, occurredAt: null, observedAt: day(2).toISOString() } });
     expect(await marks(o.claim)).toEqual([{ channel: "manual", confirmation_kind: "seller_mark", confirmed_by: seller.owner.userId, same: true, actor_type: "owner", actor_id: seller.owner.userId, transition_id: `TRN-${transition}`, recorded: true }]);
     expect((await events("claim_id", o.claim)).at(-1)).toBe(transition);
     expect(await around(o)).toEqual(before);
@@ -316,10 +316,17 @@ describe("전달함", () => {
     for (const revision of [at, at + 1]) expect(await press(o.claim, "manual-delivered", revision)).toMatchObject({ status: 409, body: { code: "INVALID_TRANSITION" } });
     expect(await version(o.claim)).toBe(at + 1); expect(await marks(o.claim)).toHaveLength(1);
   });
-  it("재생은 뒤에 상태가 바뀌어도 처음 결과다", async () => {
+  it("재생은 명령 결과의 판과 상태를 보존하고 판매처 상태, 이름, 시각, 기한은 최신을 낸다", async () => {
     const o = await asking(), at = await version(o.claim), key = randomUUID(), done = await press(o.claim, "manual-delivered", at, { key });
+    expect(done).toMatchObject({ status: 200, replayed: "false", body: { occurredAt: null, observedAt: day(2).toISOString() } });
+    await asOwner(seller.owner, async () => {
+      await pg.setup.query("UPDATE order_items SET name_snapshot='새 상품', option_snapshot='새 옵션' WHERE id=$1", [o.item]);
+      await pg.setup.query("UPDATE claims SET external_status_raw='새 상태', external_created_at=$2, observed_at=$3, deadline_at=$4, deadline_date_only=false WHERE id=$1", [o.claim, day(1), day(4), day(7)]);
+    });
     await save(walk(o, "ORD-30", "CAN-19"));
-    expect(await press(o.claim, "manual-delivered", at, { key })).toEqual({ ...done, replayed: "true" });
+    expect(await press(o.claim, "manual-delivered", at, { key })).toEqual({ ...done, replayed: "true", body: { ...done.body,
+      productName: "새 상품", optionName: "새 옵션", rawState: "새 상태", occurredAt: day(1).toISOString(), observedAt: day(4).toISOString(), dueAt: day(7).toISOString(),
+    } });
   });
   it("마지막 사건은 일어난 시각이 아니라 판으로 가린다", async () => {
     const o = await asking(); await save(c => b.move(c, seller.who, o.claim, "CAN-27", day(5)));

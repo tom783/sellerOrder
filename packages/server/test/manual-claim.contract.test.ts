@@ -5,6 +5,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
 import type { components, operations } from "../../../apps/web/app/_shell/trade-api.generated.ts";
+import { schemaErrors } from "./fixtures/openapi-schema.ts";
 
 // 계약의 구조 검증이며 실제 서버의 개인정보·권한·경합 시험이 아니다.
 const api = parse(readFileSync(new URL("../../../docs/contracts/openapi.yaml", import.meta.url), "utf8"));
@@ -39,6 +40,29 @@ describe("직접 전달 클레임 계약 초안", () => {
       expect(api["x-screen-operations"][screen]).toContain("getClaimManualMessage");
       expect(api["x-screen-operations"][screen]).toContain("markClaimManualDelivered");
     }
+  });
+});
+
+describe("판매처 클레임 접수 시각 계약", () => {
+  const claim = {
+    id: "claim", revision: 1, orderItemId: "item", productName: "감귤", optionName: "5kg",
+    kind: "RETURN", rawState: "REQUESTED", cancelState: null, returnState: "접수감지", reason: "",
+    occurredAt: null, observedAt: "2026-12-28T03:00:00Z", dueAt: null, supplierResponse: null,
+    supplierRespondedAt: null, collectionTracking: null, inspection: null, photoFileIds: [],
+    replacementOrderItemId: null, refundRawState: null, refundAmount: null, externalUrl: null,
+  } satisfies components["schemas"]["Claim"];
+  const snapshot = {
+    externalClaimId: "claim", externalClaimGroupId: null, externalOrderProductId: "item",
+    kind: claim.kind, rawState: claim.rawState, reason: claim.reason, occurredAt: null,
+    observedAt: claim.observedAt, dueAt: null, isRefunded: null,
+  };
+  it.each([["Claim", claim], ["ClaimSnapshot", snapshot]] as const)("%s는 접수 시각 키를 요구하고 값이 없으면 null을 받는다", (name, value) => {
+    expect(schemaErrors(name, value)).toEqual([]);
+    expect(schemaErrors(name, { ...value, occurredAt: "2026-12-27T23:30:00Z" })).toEqual([]);
+    expect(schemaErrors(name, { ...value, occurredAt: "2026-12-27T23:30:00" })).not.toEqual([]);
+    expect(schemaErrors(name, { ...value, occurredAt: undefined })).not.toEqual([]);
+    expect(schemaErrors(name, { ...value, observedAt: null })).not.toEqual([]);
+    expect(schemaErrors(name, { ...value, observedAt: undefined })).not.toEqual([]);
   });
 });
 
