@@ -5,7 +5,7 @@ type Clause = Record<string, unknown>;
 const guard = "x-claim-followup-guard";
 const operations = ["markClaimResumeDelivered", "markClaimItemSentBack"];
 /** 기존 스키마에 더한 조건의 수. HomeTaskDetail의 필드와 x-home-v2-guard 안의 목록은 withoutHomeV2가 통째로 뗀다. */
-const guards: Record<string, number> = { OrderItem: 3, Notification: 1, Exception: 1, HomeTask: 9 };
+const guards: Record<string, number> = { OrderItem: 3, Notification: 1, Exception: 1, HomeTask: 10 };
 const kindNote = " shipment_resume_notice(다시 보내 달라고 알리기)와 send_back_to_customer(회수한 물건을 고객에게 돌려보내기)는 끝난 클레임 하나가 원인이고(causeId) 대상은 그 상품주문 하나다. 앞의 것은 dueAt과 urgentAt이 함께 있거나 함께 없고, 뒤의 것은 둘 다 없어 긴급이 되지 않는다(x-claim-followup-contract).";
 // getClaimManualMessage의 설명에서 더하거나 고친 문장만 이전 문구로 되돌린다.
 const messageNotes: readonly (readonly [string, string])[] = [

@@ -6,8 +6,9 @@ import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
 import type { components } from "../../../apps/web/app/_shell/api.generated.ts";
 import type { components as trade } from "../../../apps/web/app/_shell/trade-api.generated.ts";
+import { homeTaskPageSchema } from "../../../apps/web/app/_shell/home-api.ts";
 import { plannedScenarios as scenarios, plannedTransitions as planned } from "./fixtures/claim-followup-planning.ts";
-import { followupProduct as product, followupSupplier as supplier, resumeNotice, sendBack } from "./fixtures/claim-followup.ts";
+import { exchangeCheck as exchange, exchangeTrackingInput, followupProduct as product, followupSupplier as supplier, resumeNotice, sendBack } from "./fixtures/claim-followup.ts";
 import { taskPage } from "./fixtures/home-filter.ts";
 import { schemaErrors, webErrors } from "./fixtures/openapi-schema.ts";
 import { order } from "./fixtures/work-read.ts";
@@ -517,7 +518,6 @@ describe("닫는 요청 둘", () => {
 });
 
 describe("교환을 승인한 뒤 정하지 않은 결과", () => {
-  const exchange = { ...sendBack, processingAction: "claim_confirmation", target: { ...sendBack.target, kind: "claim", id: "claim-1" }, badgeKind: "exchange_check", claim: { type: "exchange", shipped: true }, detail: { orderNumber: "1", claimId: "claim-1", claimTask: "claim_check", claimState: "재발송대기", replacement: "none" } } as S["HomeTask"];
   it("상태를 바꾸지 않은 채 클레임 확인 필요로 오고, 이미 보냈을 때만 공급처를 함께 준다", () => {
     expect(contract.exchangeCheck).toMatchObject({ claimTask: "claim_check", claimState: "재발송대기", stateUnchanged: true, sellerCloseButton: false });
     expect(contract.exchangeCheck.outcomes).toEqual(["철회", "거부", "반품 전환", "판매처는 교환 완료인데 검증된 송장이 없음"]);
@@ -528,8 +528,8 @@ describe("교환을 승인한 뒤 정하지 않은 결과", () => {
     expect(planned.get("TRN-ORD-06")!.to).toBe("발주대기");
     expect(planned.get("TRN-RET-07")!.effects).toContain("“클레임 확인 필요”가 있으면 닫고");
   });
-  it("이미 보냈을 때의 글과 줄은 공급처의 세 모양으로 갈리고, 직접 출고는 가르는 값이 생길 때까지 모름이다 (R484)", () => {
-    const { whenShipped, selfShip } = contract.exchangeCheck.supplier, rows = { absent: "필드 없음", unread: "null", named: "값" };
+  it("공급처가 보냈을 때의 글과 줄은 공급처의 세 모양으로 갈린다 (R484)", () => {
+    const { whenShipped } = contract.exchangeCheck.supplier, rows = { absent: "필드 없음", unread: "null", named: "값" };
     expect(Object.keys(whenShipped)).toEqual(Object.keys(rows));
     for (const [name, first] of Object.entries(rows)) {
       const row = guide.split("\n").find(line => line.startsWith(`| ${first} |`) && line.includes("재발송을 이미 보냈어요"))!.split("|").map(cell => cell.trim());
@@ -537,28 +537,91 @@ describe("교환을 승인한 뒤 정하지 않은 결과", () => {
       expect([row[4] === "숨김", row[5] === "숨김"], name).toEqual([whenShipped[name].supplierRow === "hidden", whenShipped[name].contactRow === "hidden"]);
     }
     expect(whenShipped.named.line).toBe(contract.exchangeCheck.replacement.shipped);
-    expect(selfShip.replacement).toBeNull();
-    expect(schemas.HomeTaskDetail.properties.replacement.description).toContain("직접 출고로 재발송한 것도 보냈는지 가르는 값이 생기기 전까지 null이다");
-    expect(guide).toContain("**직접 출고로 재발송한 것은 `replacement`를 null(모름)로 준다.**");
     expect(guide).toContain("**발주한 뒤에 상품 연결을 해제한 주문은 `unlinked_claim`이 아니다.**");
   });
   const listing: S["HomeTaskListing"] = { salesSourceId: "source-1", productName: "제주 감귤", optionName: "3kg", listingIdentity: { kind: "external_product_id", externalProductId: "sale-1", productNameRaw: null, optionText: "3kg" } };
   const relations = { linked: exchange, unlinked: { ...exchange, relation: "unlinked_claim", products: [], listing } as S["HomeTask"] };
-  const replacements = { none: "none", stopped: "stopped", shipped: "shipped", unknown: null }, suppliers = { absent: undefined, unread: null, named: supplier };
-  // T277-334. 칸마다 공급처의 세 모양 가운데 받는 것. 연결되지 않은 주문의 shipped에는 전에 받는 값이 없었다.
+  const replacements = { none: "none", stopped: "stopped", shipped: "shipped", self_ship_shipped: "self_ship_shipped", self_ship_tracking_pending: "self_ship_tracking_pending", unknown: null } as const;
+  const suppliers = { absent: undefined, unread: null, named: supplier };
+  const page = (value: unknown) => ({ ...taskPage("all"), items: [value], nextCursor: null, hasMore: false });
+  // T277-334·342. 각 재발송 값에 허용되는 공급처의 모양을 연결 여부별로 검사한다.
   it.each([
     ["linked", "none", ["absent"]], ["linked", "stopped", ["absent"]], ["linked", "shipped", ["unread", "named"]], ["linked", "unknown", ["absent"]],
+    ["linked", "self_ship_shipped", ["absent"]], ["linked", "self_ship_tracking_pending", ["absent"]],
     ["unlinked", "none", ["absent"]], ["unlinked", "stopped", ["absent"]], ["unlinked", "shipped", ["absent"]], ["unlinked", "unknown", ["absent"]],
+    ["unlinked", "self_ship_shipped", ["absent"]], ["unlinked", "self_ship_tracking_pending", ["absent"]],
   ] as const)("%s × %s이면 공급처는 %j만 맞고 지금 웹도 읽는다", (relation, replacement, allowed) => {
-    const page = (value: unknown) => JSON.parse(JSON.stringify({ ...taskPage("all"), items: [value], nextCursor: null, hasMore: false })) as unknown;
     for (const [name, value] of Object.entries(suppliers)) {
       const task = set(relations[relation], { replacement: replacements[replacement], supplier: value }), valid = (allowed as readonly string[]).includes(name);
       check("HomeTask", task, valid, name);
       if (valid) expect([...schemaErrors("HomeTaskPage", page(task)), ...webErrors("HomeTaskPage", page(task))], name).toEqual([]);
     }
     expect(contract.exchangeCheck.supplier[relation][replacement]).toBe(allowed[0] === "absent" ? "absent" : "required");
-    const words = { absent: "필드 없음", required: "꼭 있음. 공급처를 모르면 null" } as Record<string, string>, cell = (side: string) => words[contract.exchangeCheck.supplier[side][replacement]];
+    const words = { absent: "필드 없음", required: "꼭 있음. 보낸 공급처를 읽지 못하면 null" } as Record<string, string>, cell = (side: string) => words[contract.exchangeCheck.supplier[side][replacement]];
     expect(guide).toContain(`| ${replacement === "unknown" ? "null" : `\`${replacement}\``} | ${cell("linked")} | ${cell("unlinked")} |`);
+  });
+
+  it.each([
+    ["공급사확인", "self_ship_tracking_pending", "재발송을 아직 안 보냈으면 보내지 마세요"],
+    ["송장수령", "self_ship_shipped", "재발송을 이미 보냈어요"],
+    ["발송처리완료", "self_ship_shipped", "재발송을 이미 보냈어요"],
+  ] as const)("직접 출고 이행 상태 %s의 값은 %s이고 옛 웹에서도 클레임 상세가 열린다", (state, replacement, line) => {
+    const { senderProjection } = contract.exchangeCheck;
+    expect(senderProjection.selfShip[state]).toBe(replacement);
+    expect(senderProjection.forbiddenForSelfShip).toEqual(["shipped"]);
+    expect(contract.exchangeCheck.replacement[replacement]).toBe(line);
+    expect(guide).toContain(`\`${replacement}\`("${line}")`);
+    const copy = read("docs/COPY.md").split("\n");
+    for (const heading of ["클레임 확인 필요의 상세", "교환을 승인한 뒤 판매처에서 다른 결과로 끝남"]) {
+      expect(copy.find(row => row.startsWith(`| ${heading} |`))).toContain(line);
+    }
+    expect(schemas.HomeTaskDetail.properties.replacement.enum).toContain(replacement);
+    expect(schemaErrors("HomeTaskDetail", { replacement, supplier: null })).not.toEqual([]);
+    expect(schemaErrors("HomeTaskDetail", { replacement, contact: "연락처" })).not.toEqual([]);
+    const oldWeb = homeTaskPageSchema.parse(page(set(exchange, { replacement })));
+    expect(oldWeb.items).toHaveLength(1);
+    expect(oldWeb.items[0]).toMatchObject({ id: exchange.id, unsupported: false, detail: { claimTask: "claim_check", replacement: null, orderNumber: "1" } });
+  });
+
+  it("직접 출고의 옛 스냅샷을 만료시키면서 공급처 조회 실패의 같은 JSON은 받는다 (R486)", () => {
+    const { senderProjection } = contract.exchangeCheck;
+    expect(senderProjection.supplierOrUnknownSender).toBe("shipped");
+    expect(senderProjection.rollout).toEqual({
+      bridge: "T277-343", bridgeSelfShipValue: null, beforeBridgeSnapshots: "expire", ttlSeconds: 900, enableOrder: ["web", "server"],
+    });
+    expect(guide).toContain("이전 토큰 전체를 이 경계에서 제외하고 공급처 조회 실패의 `shipped + supplier: null`은 정상 응답으로 받는다.");
+    const supplierUnread = set(exchange, { replacement: "shipped", supplier: null });
+    expect(schemaErrors("HomeTaskPage", page(supplierUnread))).toEqual([]);
+    expect(homeTaskPageSchema.parse(page(supplierUnread)).items[0]).toMatchObject({ detail: { replacement: "shipped", supplier: null } });
+    const bridge = set(exchange, { replacement: null });
+    expect(schemaErrors("HomeTaskPage", page(bridge))).toEqual([]);
+    expect(homeTaskPageSchema.parse(page(bridge)).items[0]).toMatchObject({ detail: { replacement: null } });
+  });
+
+  it("송장 입력의 경고와 승인 복귀를 구분하고 옛 웹에서는 할 일을 유지한다 (SCN-ORD-28)", () => {
+    const tracking = api["x-self-ship-task-contract"].exchangeEndedDifferently;
+    const { warning, default: original } = tracking;
+    const copy = read("docs/COPY.md").split("\n").find(line => line.startsWith("| 송장 입력의 상세 |"));
+    for (const text of [warning, original]) {
+      expect(copy).toContain(text);
+      expect(guide).toContain(text);
+    }
+    expect(tracking.keepTaskOpen).toBe(true);
+    const recovered = set(exchangeTrackingInput, { exchangeEndedDifferently: false });
+    const legacy = set(exchangeTrackingInput, { exchangeEndedDifferently: undefined });
+    accept("HomeTask", [["교환이 다른 결과", exchangeTrackingInput], ["교환 승인 복귀·일반 주문", recovered], ["옛 서버", legacy]]);
+    reject("HomeTask", [
+      ["송장 입력의 null", set(exchangeTrackingInput, { exchangeEndedDifferently: null })],
+      ["송장 입력의 문자열", set(exchangeTrackingInput, { exchangeEndedDifferently: "true" })],
+      ["일반 송장 입력", { ...exchangeTrackingInput, taskKind: undefined, processingAction: "tracking_input" }],
+      ["클레임 확인 필요의 true", set(exchange, { exchangeEndedDifferently: true })],
+      ["클레임 확인 필요의 false", set(exchange, { exchangeEndedDifferently: false })],
+    ]);
+    for (const task of [exchangeTrackingInput, recovered, legacy]) {
+      const item = homeTaskPageSchema.parse(page(task)).items[0];
+      expect(item).toMatchObject({ id: exchangeTrackingInput.id, unsupported: false, taskKind: "self_ship_tracking_required", detail: { orderNumber: "1" } });
+      expect(item?.unsupported === false && item.detail).not.toHaveProperty("exchangeEndedDifferently");
+    }
   });
 });
 
