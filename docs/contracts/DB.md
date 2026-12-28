@@ -1,4 +1,6 @@
-# sellerOrder DB 계약 — 0.1.0-draft.53 교환 재발송 파일 확인과 취소 종결
+# sellerOrder DB 계약 — 0.1.0-draft.54 발주 제외의 저장 사유와 공개 까닭
+
+> T277-352는 `po_exclusions.reason`에 서버가 적을 값을 한 표로 닫고 공개 `BatchLine.exclusionReason`과 하나씩 맞췄다(R503). 표와 쓰는 규칙은 **§16.3.1**이다. DB-INVARIANT-04의 옛 이름은 서버가 읽는 `재조회 실패`로 통일했다. 문서만 고쳤고 migration, 서버, API 계약은 바꾸지 않았다.
 
 > T277-304는 받은 파일의 전달 확인, 교환 재발송 중 취소의 종결, 같은 판매처 번호로 다시 온 반품·교환의 회차를 저장한다(R444·R497). 규칙과 PG17 시험은 **§33**이다.
 
@@ -350,7 +352,7 @@ draft.6의 보존 추가 저장 요구(아래 DB-INVARIANT-19~21)는 **후속 mi
 | DB-INVARIANT-01 | 원 주문/상품주문 key와 연결 ID는 방식 전환에도 유지. 계정 A·B의 동일 번호는 별개 | 업무 UNIQUE+source 소속 FK. API 수집·수동 접수 모두 적용 | BR-006·ADR-0003 §3 |
 | DB-INVARIANT-02 | 상품주문 활성 차수 0..1, 이미 보낸 목록 불변 | po_assignments PK·차수 freeze 제약. 대체 발주 전에 기존 assignment 해제+종료 기록. 앱은 DELETE 권한이 없어 §23.3의 함수로 해제(계약만) | BR-008·DR-006 |
 | DB-INVARIANT-03 | 열린 클레임/취소 원 상태면 자동 발주·송장 쓰기 불가, 모르는 외부 상태도 자동 진행 중지 | BE가 대상 행 잠금 후 상태/최신 관측을 검사하고 업무 상태·작업 생성 원자 확정. DB 전이 함수에서 자동/수동 구분·근거 기록 | BR-004·005·SCR-02 |
-| DB-INVARIANT-04 | 재조회 실패 기본 다음 차수. 오늘 기한 건은 재조회·위험 확인 후 전송·다음 차수 중 판매자 선택 | exclusions.reason=refresh_failed, override actor/time. 취소가 확인된 건을 이 예외로 우회하는 허용은 없음 | BR-005 r7 보강 |
+| DB-INVARIANT-04 | 재조회 실패 기본 다음 차수. 오늘 기한 건은 재조회·위험 확인 후 전송·다음 차수 중 판매자 선택 | po_exclusions.reason=`재조회 실패`(§16.3.1), override actor/time. 취소가 확인된 건을 이 예외로 우회하는 허용은 없음 | BR-005 r7 보강 |
 | DB-INVARIANT-05 | 같은 송장번호가 다른 상품주문이면 정지. 판매자 간에는 조회·노출·유일성 공유 금지 | 원 입력은 shipments, 승인 가능 값은 tracking_reservations UNIQUE(seller,tracking_number_key). carrier+number 비유일 검색 인덱스 추가 | BR-010·DEC-016 |
 | DB-INVARIANT-06 | 교환 claim 하나당 재발송 하나. 외부 replacement가 먼저면 그것을 사용. 자체 발주 뒤 외부 건 도착은 자동 재발주 금지 | replacement_claim_id 부분 UNIQUE+원 claim 잠금. 자체 발주 전 교체는 종료/재연결을 한 transaction. 부모 연결이 없으면 추측 병합 금지 | BR-008 r7·BR-018 |
 | DB-INVARIANT-07 | 판매 금액=결제 확인 원 주문의 line 가격−line 할인. 취소/반품 확인 건은 원 결제일 기간에서 제외, replacement 제외 | 조회식이며 일별 장부를 새로 만들지 않음. 미상 금액·미연결·수집 지연 건수/시각 함께 반환 | BR-018·DR-015 |
@@ -2013,7 +2015,7 @@ app은 새 양식판/품목명/생성 snapshot의 직접 DML 권한이 없고 te
 | `so_create_batch_template_snapshot(batch,expected)→uuid` | supplier/product/option/item/batch의 정렬 root 집합 잠금 후 집합·batch CAS 재확인. 생성 때의 현재 양식판과 비수취인 행 사실을 고정. 끝난 줄(`ended_at`)과 제외된 줄은 출력 snapshot에 넣지 않음. 생성 자체는 batch 판을 올리지 않음 |
 | `so_template_date_text(date,format)→text` | 승인된 날짜 네 형식만 고정 분기로 반환. 사용자 format을 SQL formatter로 실행하지 않음 |
 
-전제 불일치는40001, 잘못된 codec/소속/불변식은23514/FK23503/중복23505, 권한은42501이다. 업무 상태 version·저장판 revision·규칙 형식판·root mutation_revision은 별개다. DB bigint/numeric codec의 문자열과 안전 정수 범위를 유지한다. 주문 수량은 내 판매 옵션 수량(주문 수량 × 연결 배수, §16.5)이고 단일 구성의 낱개 수량은 내 판매 옵션 수량×units다. 둘 다 text로 고정한다. 구성2개 이상에서 낱개 수량은 임의 합산하지 않고 선택 칸이면 NULL로 고정하며 writer가 문자 빈칸으로 출력한다. 필수 칸이면 BE가 해당 주문만 `양식 필수 칸 비어 있음`으로 제외하고 칸/예외/target을 원자 저장한 뒤 나머지 정상 행을 생성한다. 구성0개는 칸 필수 여부와 무관하게 `MAPPING_INCOMPLETE`로 제외하고 매칭 필요로 돌리며 빈칸으로 전송하지 않는다(R100). 단일 구성은 내 판매 옵션 수량×units다. 미제외 행이 남아 있으면 DB는23514로 잘못된 writer를 거부하며, 이는 차수 전체의 업무409나55000 분기가 아니다. 제외·매칭 전이는 기존 BE transaction이 소유한다.
+전제 불일치는40001, 잘못된 codec/소속/불변식은23514/FK23503/중복23505, 권한은42501이다. 업무 상태 version·저장판 revision·규칙 형식판·root mutation_revision은 별개다. DB bigint/numeric codec의 문자열과 안전 정수 범위를 유지한다. 주문 수량은 내 판매 옵션 수량(주문 수량 × 연결 배수, §16.5)이고 단일 구성의 낱개 수량은 내 판매 옵션 수량×units다. 둘 다 text로 고정한다. 구성2개 이상에서 낱개 수량은 임의 합산하지 않고 선택 칸이면 NULL로 고정하며 writer가 문자 빈칸으로 출력한다. 필수 칸이면 BE가 해당 주문만 `양식 필수 칸 비어 있음`으로 제외하고 칸/예외/target을 원자 저장한 뒤 나머지 정상 행을 생성한다. 구성0개는 칸 필수 여부와 무관하게 저장 사유 `매칭 필요`(공개 `MAPPING_INCOMPLETE`, §16.3.1)로 제외하고 매칭 필요로 돌리며 빈칸으로 전송하지 않는다(R100). 단일 구성은 내 판매 옵션 수량×units다. 미제외 행이 남아 있으면 DB는23514로 잘못된 writer를 거부하며, 이는 차수 전체의 업무409나55000 분기가 아니다. 제외·매칭 전이는 기존 BE transaction이 소유한다.
 
 **줄의 공급처(T277-205).** 어느 공급처에 보낼지는 그 주문의 이행이 정한다. `so_create_batch_template_snapshot`은 줄의 `po_lines.supplier_id`와 이행의 `fulfillment_runs.supplier_id`를 차수의 공급처와 견주고, 하나라도 다르면 23514("생성 행의 이행 공급처 불일치")로 차수 전체를 거부한다. 상품과 옵션의 공급처는 다음 주문의 기본값이라 견주지 않는다. 그래서 대체 공급처로 정한 주문(TRN-ORD-18)과, 상품의 공급처를 바꿨지만 이미 보냈거나 파일을 받아 옮기지 않은 주문(§27.6.1)이 저장된다.
 
@@ -2079,9 +2081,56 @@ RETURNING k.id
 
 `job_input_snapshots.template_snapshot_id`는 동결 차수와 같아야 하고 `template_file_id`는 그 snapshot에 연결된 실제 file_assets ID다. 기존 파일ID를 양식판 UUID로 바꾸지 않는다. 기존 batch/freeze/template_revision 검사를 유지하며 시각은 INSERT SELECT 등으로 DB 마이크로초까지 보존한다. JS Date 왕복으로 frozen_at을 절삭해 재조립하지 않는다. Job 재시도/재인수는 원 snapshot을 유지한다.
 
-새 제외 reason은 `양식 필수 칸 비어 있음`, 예외 kind는 `template_required_missing`·cause_domain=order_item·같은 item target이다. 기존 다른 reason/kind를 닫힌 enum으로 바꾸지 않는다. `po_exclusions.template_transaction_id`를 DB가 발급하고 같은 transaction의 칸 근거·예외/target을 지연 검사한다. 누락 값 자체는 저장하지 않는다. 필수 누락 강제 포함·최초 사실 변경·늦은 근거 추가는 거부한다. 예외의 공급처(`exceptions.supplier_id`)와 칸 근거의 공급처가 다르면 23514다(§22.4). 일부 제외 뒤 정상 행은 새 snapshot에 포함하고 전부 제외면 파일/전송을 만들지 않는다. 수취인 공백·배송 메모 부재 구분/기한·알림·전이 실행은 BE가 검증한다. 묶음 필수 칸의 표시 문구는 PR68 COPY.md의 `묶음 상품 제외 사유`를 소비하며 DB reason/kind는 기존 필수 누락과 동일하다. 구성0개는 묶음 필수 누락 reason/exception으로 바꾸지 않고 MAPPING_INCOMPLETE로 제외한다.
+새 제외 reason은 `양식 필수 칸 비어 있음`, 예외 kind는 `template_required_missing`·cause_domain=order_item·같은 item target이다. 다른 reason은 §16.3.1의 표를 따르고, 기존 다른 kind는 닫힌 enum으로 바꾸지 않는다. `po_exclusions.template_transaction_id`를 DB가 발급하고 같은 transaction의 칸 근거·예외/target을 지연 검사한다. 누락 값 자체는 저장하지 않는다. 필수 누락 강제 포함·최초 사실 변경·늦은 근거 추가는 거부한다. 예외의 공급처(`exceptions.supplier_id`)와 칸 근거의 공급처가 다르면 23514다(§22.4). 일부 제외 뒤 정상 행은 새 snapshot에 포함하고 전부 제외면 파일/전송을 만들지 않는다. 수취인 공백·배송 메모 부재 구분/기한·알림·전이 실행은 BE가 검증한다. 묶음 필수 칸의 표시 문구는 PR68 COPY.md의 `묶음 상품 제외 사유`를 소비하며 DB reason/kind는 기존 필수 누락과 동일하다. 구성0개는 묶음 필수 누락 reason/exception으로 바꾸지 않고 저장 사유 `매칭 필요`(공개 `MAPPING_INCOMPLETE`)로 제외한다.
 
 freeze writer도 기존 순서대로 supplier 등 전제 root를 먼저 잠그고 다시 읽은 뒤 batch를 갱신한다. 단순 BEFORE trigger의 SELECT만으로 서비스 전체 잠금 순서를 보장했다고 하지 않는다. 실제 제한 연결 경합은 DB 시험으로 재현하고 HTTP/파일 I/O transaction 인수는 T277-47이 소유한다.
+
+### 16.3.1 제외의 저장 사유와 공개 까닭(T277-352)
+
+`po_exclusions.reason`에 서버가 적는 값은 아래 열세 개뿐이다. **표에 없는 값은 적지 않는다.** 새 까닭이 필요하면 값을 쓰는 서버보다 먼저 이 표에 줄을 더한다. 글자는 띄어쓰기까지 같아야 한다.
+
+공개 까닭은 API.md §15의 닫힌 enum이다. 설명이 정확히 맞는 값이 없으면 `null`이다. `null`은 "이 차수에서 빠졌지만 공개 까닭이 아직 없음"이고 포함이 아니다. "적는 때"는 확정 전에 차수에서 뺄 때다. 확정한 뒤와 보내기를 시작한 뒤에 제외를 적을지 줄을 끝낼지는 §31.8의 표를 따른다.
+
+| 저장값 | 공개 `exclusionReason` | 적는 때와 적는 쪽 | 판매자가 되살림 | 근거 |
+| --- | --- | --- | --- | --- |
+| `재조회 실패` | `null` | 보내기 직전에 판매처를 다시 읽지 못함. 보내는 서버(T277-215) | **됨.** 발송 기한이 오늘인 주문의 "확인 없이 보내기"만. `override_by`·`override_at`을 적는다 | SERVICE_SPEC BR-005·DEC-015, DB-INVARIANT-04, §30.5, API.md의 `decidePreflightFailure` |
+| `클레임 보류` | `CLAIM_OPEN` | 열린 클레임으로 TRN-ORD-05를 적으며 뺌. "클레임 확인 필요"로 멈춘 교환 재발송도 같다(그 교환은 열려 있다, §32.3). 클레임을 읽는 서버(T277-218), 보내는 서버(T277-215) | 안 됨. 클레임이 끝나면 다음 차수의 새 줄 | SERVICE_SPEC BR-004, TRN-ORD-05 |
+| `ORDER_CANCELED` | `ORDER_CANCELED` | 판매처의 취소 완료를 확인해 뺌(TRN-CAN-01). T277-218, T277-215 | 안 됨 | SERVICE_SPEC BR-004·SCR-06의 "판매처 취소", TRN-CAN-01, API.md §15 |
+| `매칭 필요` | `MAPPING_INCOMPLETE` | 판매자가 상품 연결을 해제함(TRN-ORD-35, T277-203). 구성 SKU가 0개임(§16.2, 발주 양식을 만드는 서버) | 안 됨. 다시 연결하면 다음 차수의 새 줄 | SERVICE_SPEC BR-007·TRN-MAP-07·SCN-ORD-18, §17.4, §27.6.1, API.md §15 |
+| `quantity_unknown` | `QUANTITY_UNKNOWN` | 연결 배수를 읽지 못함. DB 함수 `so_exclude_unknown_order_quantities`가 적고 서버는 직접 적지 않는다 | 안 됨. 다시 연결하면 다음 차수의 새 줄 | SCN-MAP-11, §16.5.1, API.md §26 |
+| `양식 필수 칸 비어 있음` | `TEMPLATE_REQUIRED_EMPTY`. 칸 근거가 0개면 `null` | 양식의 필수 칸에 넣을 값이 없음. 발주 양식을 만드는 서버. 대체 공급처의 품목명이 빈 것도 같다(T277-211) | 안 됨. DB가 23514로 거부한다 | SERVICE_SPEC BR-019, §16.3, §23.1, API.md §14·§15 |
+| `발송 확인` | `SHIP_CHECK_REQUIRED` | 이미 보냈는지 판매자에게 물어야 함. 저장은 T277-310, 적는 것은 그 뒤의 수집·보내기 서버(T277-243·215) | 안 됨. "아직 안 보냈어요"면 다음 차수의 새 줄(TRN-ORD-68) | SERVICE_SPEC BEH-ORDER "발송 확인", TRN-ORD-66~70, API.md §15·§24 |
+| `받는 사람 없음` | `RECIPIENT_UNAVAILABLE` | 받는 사람 정보를 가져오지 못했거나 가져오는 중. 판매처가 답했는데 이름이나 주소가 빈 것은 `양식 필수 칸 비어 있음`이다. 저장은 T277-310 | 안 됨. 가져오면 다음 차수의 새 줄 | SERVICE_SPEC BEH-ORDER의 "받는 사람 정보가 없으면", API.md §15·§24 |
+| `판매처에서 이미 발송됨` | `null` | 판매처에서 이미 발송된 것을 확인해 끝냄(TRN-ORD-51). 저장은 T277-242, 적는 것은 T277-243·215 | 안 됨. 이행이 끝난다 | SERVICE_SPEC BR-005, TRN-ORD-51, TRN-PO-15 |
+| `거래처 상품 연결 끊김` | `null` | 공급 상품 연결이 해제됨(TRN-SUPPLY-10~13). 저장은 T277-155, 적는 것은 차수를 만들고 보내는 서버 | 안 됨. 새로 연결하거나 공급처를 바꾼 뒤 다음 차수 | SERVICE_SPEC BR-021·SCR-01의 까닭 순서, P3_PLAN 4-13 |
+| `거래처 상품 바뀜` | `null` | 공급 상품이 재확인필요가 됨(TRN-SUPPLY-08). 위와 같음 | 안 됨. "맞아요"(TRN-SUPPLY-09) 뒤 다음 차수 | 위와 같음 |
+| `거래처 품절` | `null` | 공유한 재고 상태가 품절임(TRN-SUPPLY-21). 위와 같음 | 안 됨. 품절이 풀리면(TRN-SUPPLY-22) 다음 차수 | 위와 같음 |
+| `교환 중복 의심` | `EXCHANGE_DUPLICATE_SUSPECTED` | **지금 적는 서버도 맡은 작업도 없다.** 기획은 이것을 빠진 까닭으로 두지 않는다. 공개 값과 시험 자료가 남아 있어 짝만 정한다 | 안 됨 | SERVICE_SPEC BR-008·SCR-01 "세지 않는 것", API.md §15·§21 |
+
+"안 됨"은 업무 규칙이다. DB가 까닭만 보고 되살리기를 거부하는 것은 `양식 필수 칸 비어 있음` 하나이고, 나머지는 서버가 `override_by`를 적지 않아야 한다. 확정할 때 배수 없이 빠진 줄은 까닭과 관계없이 거부한다(§16.5).
+
+**이름을 고른 기준.** main의 서버가 이미 읽는 글자를 그대로 쓴다. 아직 읽는 곳이 없는 여섯 값은 SERVICE_SPEC SCR-01의 까닭 이름을 따르고, `받는 사람 없음`만 짧게 줄였다.
+
+- 판매처 취소만 영어 코드인 것은 차수를 세는 서버가 이 글자로 "전달 전에 취소로 끝난 줄"을 셈에서 빼기 때문이다(`read-batch-lines.ts`). 할 일 "취소 확인"(§31.6)은 다른 일이므로 제외 사유의 이름으로 쓰지 않는다.
+- `CLAIM_OPEN`, `MAPPING_INCOMPLETE`, `EXCHANGE_DUPLICATE_SUSPECTED`, `TEMPLATE_REQUIRED_EMPTY`, `QUANTITY_UNKNOWN`, `SHIP_CHECK_REQUIRED`, `RECIPIENT_UNAVAILABLE`, `PREFLIGHT_FAILED`는 공개 값이다. 저장값으로 적지 않는다. 홈은 앞의 세 까닭이 풀렸는지를 한국어 글자로 알기 때문에 영어로 적으면 풀려서 다음 발주를 기다리는 주문 하나 때문에 빠진 주문 전체를 확인하지 못한 것으로 낼 수 있다(`home-excluded-orders.ts`).
+- `재조회 실패`를 `PREFLIGHT_FAILED`로 내지 않는다. 그 값의 설명은 "사전 조건 실패"이고, 공급처가 다르거나 양식이 없는 것까지 뜻해 판매자에게 판매처를 다시 읽지 못했다고 말해 주지 못한다.
+
+**아직 정하지 않은 것.** 취소 요청으로 `클레임 보류`를 적은 줄이 나중에 취소 완료로 끝났을 때 사유를 `ORDER_CANCELED`로 바꿀지는 미정이다. 그대로 두면 그 줄은 전달 전에 끝났어도 제외 수에 남는다. 취소를 적는 서버(T277-218)를 열기 전에 정한다.
+
+**제외 사유가 아닌 것.** 홈의 "빼기"로 차수를 통째로 옮긴 것(TRN-PO-05·38·39)과 상품의 공급처나 연결을 바꿔 다른 차수로 옮긴 것(TRN-ORD-46·47)은 제외 사유를 두지 않는다. 공급처가 없는 주문은 발주서에 든 적이 없어 가리킬 줄이 없다.
+
+**서버가 적을 값이 아닌 글자.** `합성`, `합성 제외`, `새 까닭`, `다른 사유`, `연결 확인 필요`, `확인하지 못함`, `template_required_missing`은 시험이 지어낸 글자다. `template_required_missing`은 예외의 종류(`exceptions.kind`)로는 맞는 값이고 제외 사유로는 아니다. 시험이 저장값으로 쓴 `CLAIM_OPEN`과 `MAPPING_INCOMPLETE`도 서버가 적을 값이 아니다. 모르는 글자를 읽으면 `included=false`, `exclusionReason=null`, `templateMissingColumns=[]`로 낸다.
+
+**CHECK로 닫는다(migration은 후속 작업).** 지금은 자유 문자열이고 DB가 막지 않는다. 표의 열세 값만 받는 CHECK를 값을 적는 첫 서버보다 먼저 더한다.
+
+| 견준 것 | 자유 문자열로 둠 | CHECK로 닫음(고름) |
+| --- | --- | --- |
+| 오타 | 저장되고 까닭이 말없이 `null`이 된다. 기다리는 주문이면 홈의 빠진 주문 전체가 모름이 될 수 있다. 뒤에 고치려면 저장된 행을 찾아야 한다 | 쓰는 순간 23514로 드러난다 |
+| 값을 더할 때 | 문서만 고친다 | CHECK를 바꾸는 migration이 하나 든다. 아직 저장이 없는 여섯 까닭은 T277-242·310·155가 어차피 migration을 만들고, 값은 표에 미리 넣어 둔다 |
+| 시험 자료 | 그대로 | 지어낸 글자와 공개 값을 표의 값으로 바꾼다. 모르는 글자의 시험은 DB를 거치지 않는 단위 시험으로 옮긴다 |
+| 기존 행 | 그대로 | 값을 적는 제품 코드는 DB 함수의 `quantity_unknown`뿐이라 다른 값은 없어야 한다. 적용 전에 센다 |
+
+서버 상수로만 닫는 안은 DB 함수와 직접 쓰는 SQL을 막지 못해 버렸다. 참조 표로 두는 안은 판매자마다 다르지 않은 열세 값에 표, 권한, FK가 더 들어 버렸다.
 
 ### 16.4 보존·기존판·개방
 
