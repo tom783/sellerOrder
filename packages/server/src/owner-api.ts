@@ -104,11 +104,7 @@ export class OwnerApi {
   }
 
   async getCommand(request: Request, id: string): Promise<Response> {
-    const traceId = requestId();
-    try {
-      const command = await this.authenticated(request, ownerCredential(request), false, context => this.commands.get(context, id));
-      return jsonResponse(command, traceId);
-    } catch (error) { return problemResponse(error, traceId); }
+    return this.readTenantResponse(request, context => this.commands.get(context, id));
   }
 
   private async readResponse(request: Request, work: (tx: Transaction<Database>, principal: OwnerPrincipal) => Promise<unknown>,
@@ -134,6 +130,10 @@ export class OwnerApi {
         }
       });
     } catch (error) { return problemResponse(error, traceId); }
+  }
+
+  private readTenantResponse(request: Request, work: (context: TenantContext) => Promise<unknown>): Promise<Response> {
+    return this.readResponse(request, (tx, principal) => inTenant(tx, principal.sellerId, principal.actor, work));
   }
 
   async read(request: Request, operation: ReadOperation, work: (context: TenantContext, query: ReadQuery) => Promise<unknown>): Promise<Response> {
@@ -167,11 +167,7 @@ export class OwnerApi {
   }
 
   async readAway(request: Request): Promise<Response> {
-    const traceId = requestId();
-    try {
-      const result = await this.authenticated(request, ownerCredential(request), false, readAway);
-      return jsonResponse(result, traceId);
-    } catch (error) { return problemResponse(error, traceId); }
+    return this.readTenantResponse(request, readAway);
   }
 
   async confirmAway(request: Request): Promise<Response> {
@@ -224,24 +220,20 @@ export class OwnerApi {
     return option;
   }
 
-  async getSupplierItemName(request: Request, salesOptionId: string, supplierId: string): Promise<Response> {
-    salesOptionId = salesOptionId.toLowerCase(); supplierId = supplierId.toLowerCase();
-    const traceId = requestId();
-    try {
-      const value = await this.authenticated(request, ownerCredential(request), false, async context => {
-        if (!z.uuid().safeParse(salesOptionId).success || !z.uuid().safeParse(supplierId).success) throw new ApiError("NOT_FOUND");
-        const item = await context.tx.selectFrom("sale_options as o")
-          .innerJoin("suppliers as s", join => join.on("s.id", "=", supplierId).onRef("s.seller_id", "=", "o.seller_id"))
-          .leftJoin("sale_option_supplier_items as i", join => join.onRef("i.seller_id", "=", "o.seller_id")
-            .onRef("i.sale_option_id", "=", "o.id").onRef("i.supplier_id", "=", "s.id"))
-          .select(["o.mutation_revision", "i.item_name", "i.confirmed_at"])
-          .where("o.seller_id", "=", context.sellerId).where("o.id", "=", salesOptionId).executeTakeFirst();
-        if (!item) throw new ApiError("NOT_FOUND");
-        return { salesOptionId, supplierId, optionRevision: Number(item.mutation_revision), itemName: item.item_name,
-          confirmedAt: item.confirmed_at?.toISOString() ?? null };
-      });
-      return jsonResponse(value, traceId);
-    } catch (error) { return problemResponse(error, traceId); }
+  async getSupplierItemName(request: Request, optionId: string, rawSupplierId: string): Promise<Response> {
+    return this.readTenantResponse(request, async context => {
+      const salesOptionId = optionId.toLowerCase(), supplierId = rawSupplierId.toLowerCase();
+      if (!z.uuid().safeParse(salesOptionId).success || !z.uuid().safeParse(supplierId).success) throw new ApiError("NOT_FOUND");
+      const item = await context.tx.selectFrom("sale_options as o")
+        .innerJoin("suppliers as s", join => join.on("s.id", "=", supplierId).onRef("s.seller_id", "=", "o.seller_id"))
+        .leftJoin("sale_option_supplier_items as i", join => join.onRef("i.seller_id", "=", "o.seller_id")
+          .onRef("i.sale_option_id", "=", "o.id").onRef("i.supplier_id", "=", "s.id"))
+        .select(["o.mutation_revision", "i.item_name", "i.confirmed_at"])
+        .where("o.seller_id", "=", context.sellerId).where("o.id", "=", salesOptionId).executeTakeFirst();
+      if (!item) throw new ApiError("NOT_FOUND");
+      return { salesOptionId, supplierId, optionRevision: Number(item.mutation_revision), itemName: item.item_name,
+        confirmedAt: item.confirmed_at?.toISOString() ?? null };
+    });
   }
 
   async saveSupplierItemName(request: Request, salesOptionId: string, supplierId: string): Promise<Response> {
@@ -292,15 +284,11 @@ export class OwnerApi {
   }
 
   async getSupplierTemplate(request: Request, supplierId: string): Promise<Response> {
-    const traceId = requestId();
-    try {
-      const value = await this.authenticated(request, ownerCredential(request), false, async context => {
-        const supplier = await this.supplier(context, supplierId);
-        return { supplierId, supplierRevision: Number(supplier.mutation_revision), legacyTemplateFileId: supplier.template_asset_id,
-          currentVersion: supplier.current_template_version_id ? await this.templateVersion(context, supplierId, supplier.current_template_version_id) : null };
-      });
-      return jsonResponse(value, traceId);
-    } catch (error) { return problemResponse(error, traceId); }
+    return this.readTenantResponse(request, async context => {
+      const supplier = await this.supplier(context, supplierId);
+      return { supplierId, supplierRevision: Number(supplier.mutation_revision), legacyTemplateFileId: supplier.template_asset_id,
+        currentVersion: supplier.current_template_version_id ? await this.templateVersion(context, supplierId, supplier.current_template_version_id) : null };
+    });
   }
 
   async previewSupplierTemplate(request: Request, supplierId: string): Promise<Response> {

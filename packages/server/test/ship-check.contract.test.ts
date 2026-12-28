@@ -635,14 +635,25 @@ describe("이미 보냈다고 답해 끝난 주문", () => {
 
 describe("받은 파일의 물음 (TRN-ORD-70, TRN-RET-26)", () => {
   type Counts = { canceled: number; shipped: number; heldReplacement: number; shipCheck: number };
+  type HandoffOrder = Seen & { exchangeOutcome?: "rejected" | "returned" | "withdrawn" | "completed" | "approved"; verifiedReplacementTracking?: boolean };
+  type FileState = "received" | "not_downloaded" | "superseded" | "marked_delivered";
   const fields = handoff.marketplaceShipped.counts as Record<keyof Counts | "overlap", string>;
   const kinds = ["canceled", "shipped", "heldReplacement", "shipCheck"] as const;
   const words = { canceled: "취소된 주문", shipped: "이미 발송된 주문", heldReplacement: "멈춰야 할 재발송", shipCheck: "이미 보냈는지 확인할 주문" };
-  /** 받은 파일의 주문을 처음 맞는 하나에만 센다. held는 교환이 거부, 반품 전환, 철회로 끝난 우리 재발송이다. */
-  const count = (orders: (Seen & { held?: boolean })[]) => {
+  const heldReplacement = (item: HandoffOrder) => item.replacement === "ours" && (
+    item.exchangeOutcome === "rejected" || item.exchangeOutcome === "returned" || item.exchangeOutcome === "withdrawn"
+    || (item.exchangeOutcome === "completed" && !item.verifiedReplacementTracking)
+  );
+  const count = (orders: HandoffOrder[], fileState: FileState = "received") => {
     const counts: Counts = { canceled: 0, shipped: 0, heldReplacement: 0, shipCheck: 0 };
-    // 우리 재발송도 취소가 오면 취소로 센다(TRN-CAN-31). 멈춰야 할 재발송보다 먼저다.
-    for (const item of orders) { const result = judge({ ...item, inReceivedFile: true }).result; const kind = item.cancel && item.cancel !== "none" || result === "claim_hold" || result === "cancel_rules" ? "canceled" : result === "dispatched" ? "shipped" : item.held ? "heldReplacement" : result === "ask_received_file" ? "shipCheck" : null; if (kind) counts[kind]++; }
+    if (fileState !== "received") return counts;
+    for (const item of orders) {
+      const result = judge({ ...item, inReceivedFile: true }).result;
+      if (item.cancel && item.cancel !== "none" || result === "claim_hold" || result === "cancel_rules") counts.canceled++;
+      else if (result === "dispatched") counts.shipped++;
+      else if (heldReplacement(item)) counts.heldReplacement++;
+      else if (result === "ask_received_file") counts.shipCheck++;
+    }
     return counts;
   };
   const batch = { id: "batch", revision: 1, supplierId: "supplier", supplierName: "공급처", scheduledAt: nextAt, state: "전달실패", channel: "manual", includedCount: 3, excludedCount: 0, lines: [], confirmationDueAt: null, deliveredAt: null, confirmedAt: null, lockedAt: null, expiresAt: null, previewFileId: null, deliveryEvidence: null, previewBatchRevision: null, deliveryPresentation: "file_delivery_required" };
@@ -650,21 +661,60 @@ describe("받은 파일의 물음 (TRN-ORD-70, TRN-RET-26)", () => {
     return { ...batch, manualHandoff: { currentFileId: "file", requiresDecision: any, canMarkDelivered: !any, kind: "file_delivery_required", dueAt: nextAt, urgentAt: nextAt, ...Object.fromEntries(kinds.map(kind => [fields[kind], full[kind]])), ...patch } }; };
   // COPY의 물음과 뺀 뒤의 말이다. 수만 받는다.
   const question = (counts: Counts) => { const present = kinds.filter(kind => counts[kind] > 0).map(kind => `${words[kind]} ${counts[kind]}건`); return present.length ? `받은 파일에 ${present.join(", ")}이 있어요. 파일을 이미 전했나요?` : null; };
-  const plain: Seen = {}, held: Seen & { held: boolean } = { replacement: "ours", held: true }, sent: Seen = { tracking: mark("1") };
+  const plain: Seen = {}, sent: Seen = { tracking: mark("1") };
+  const completedExchange = { replacement: "ours", exchangeOutcome: "completed" } satisfies HandoffOrder;
   it("저장하지 못한 \"이미 보냈어요\"가 받은 파일에 들었으면 까닭이 사라져도 그 물음에 센다", () => {
     expect(count([{ unsavedShipped: true }, {}])).toEqual({ canceled: 0, shipped: 0, heldReplacement: 0, shipCheck: 1 });
     expect(count([{ unsavedShipped: true, dispatched: true }])).toEqual({ canceled: 0, shipped: 1, heldReplacement: 0, shipCheck: 0 });
   });
   it("넷을 겹치지 않게 세고 한 번만 묻는다", () => {
     expect(Object.values(fields).slice(0, 4)).toEqual(["cancelledOrderCount", "marketplaceShippedOrderCount", "heldReplacementOrderCount", "shipCheckOrderCount"]);
-    const mixed = count([plain, { ...sent, cancel: "open" }, { ...sent, dispatched: true }, held, sent, { replacement: "marketplace", claims: [claim("c1")] }]);
+    const mixed = count([plain, { ...sent, cancel: "open" }, { ...sent, dispatched: true }, completedExchange, sent, { replacement: "marketplace", claims: [claim("c1")] }]);
     expect(mixed).toEqual({ canceled: 1, shipped: 1, heldReplacement: 1, shipCheck: 2 });
     expect(question(mixed)).toBe("받은 파일에 취소된 주문 1건, 이미 발송된 주문 1건, 멈춰야 할 재발송 1건, 이미 보냈는지 확인할 주문 2건이 있어요. 파일을 이미 전했나요?");
-    expect(count([{ ...held, cancel: "open" }, held])).toEqual({ canceled: 1, shipped: 0, heldReplacement: 1, shipCheck: 0 });
+    expect(count([{ ...completedExchange, cancel: "open" }, completedExchange])).toEqual({ canceled: 1, shipped: 0, heldReplacement: 1, shipCheck: 0 });
     expect(question(count([plain, plain, sent]))).toBe("받은 파일에 이미 보냈는지 확인할 주문 1건이 있어요. 파일을 이미 전했나요?");
     accept("Batch", [["넷이 섞임", asking(mixed)], ...kinds.map(kind => [`${kind}만`, asking({ [kind]: 1 })] as Example), ["없음", asking({})]]);
     for (const kind of kinds.slice(1)) reject("Batch", [[`${kind} 있는데 묻지 않음`, asking({ [kind]: 1 }, { requiresDecision: false })], [`${kind} 묻는 중 전달함`, asking({ [kind]: 1 }, { canMarkDelivered: true })], [`${kind} 파일 없음`, asking({ [kind]: 1 }, { currentFileId: null })], [`${kind} null`, asking({ canceled: 1 }, { [fields[kind]]: null })]]);
     reject("Batch", [["까닭 없이 물음", asking({}, { requiresDecision: true, canMarkDelivered: false })]]);
+  });
+  it("SCN-RET-17의 네 교환 결과를 현재 받은 파일에서만 같은 필드에 센다", () => {
+    const field = schemas.Batch.properties.manualHandoff.properties.heldReplacementOrderCount;
+    const planning = scenarios.get("SCN-RET-17")!.join("\n");
+    const counted = handoff.heldReplacement.counted as string;
+    expect(field.description).toContain(counted);
+    for (const phrase of ["우리가 만든 재발송", "검증된 재발송 송장이 없는 경우"]) {
+      for (const source of [planning, section, counted]) expect(source).toContain(phrase);
+    }
+    for (const source of [section, counted]) expect(source).toContain("거부, 반품 전환, 철회로 끝났거나 판매처에서 “교환 완료”");
+    expect(counted).toContain("내려받은 현재 확정 발주 파일의 전달 표시 전");
+    expect(handoff.marketplaceShipped.single).toContain("물음 하나, 할 일 하나, 답 하나");
+    expect(section).toContain("취소됨 → 이미 발송됨 → 멈춰야 할 재발송 → 발송 확인");
+
+    expect(count([completedExchange]).heldReplacement).toBe(1);
+    expect(count([{ ...completedExchange, tracking: mark("원주문-송장") }]).heldReplacement).toBe(1);
+    expect(count([{ ...completedExchange, replacement: "marketplace" }]).heldReplacement).toBe(0);
+    for (const state of ["not_downloaded", "superseded", "marked_delivered"] as const) {
+      expect(count([completedExchange], state).heldReplacement, state).toBe(0);
+    }
+    for (const exchangeOutcome of ["rejected", "returned", "withdrawn"] as const) {
+      expect(count([{ ...completedExchange, exchangeOutcome, verifiedReplacementTracking: true }]).heldReplacement, exchangeOutcome).toBe(1);
+    }
+  });
+  it("재발송 사유 재확인 뒤 남은 물음을 유지하고 생략과 0건을 구별한다", () => {
+    const approved = { ...completedExchange, exchangeOutcome: "approved" } satisfies HandoffOrder;
+    expect(count([approved, sent])).toEqual({ canceled: 0, shipped: 0, heldReplacement: 0, shipCheck: 1 });
+    expect(count([{ ...completedExchange, verifiedReplacementTracking: true }]).heldReplacement).toBe(0);
+    expect(handoff.heldReplacement.withdrawn).toContain("기존 파일을 유지한 채 “전달함”을 다시 보인다");
+    for (const phrase of ["현재 판과 최신 사유를 다시 확인", "TRN-RET-07·TRN-ORD-45의 기존 조건", "거부·반품 전환·철회의 확인 필요는 늦은 송장만으로 닫지 않는다"]) {
+      expect(section).toContain(phrase);
+    }
+
+    const zero = asking(count([approved]));
+    const omitted = { ...zero, manualHandoff: without(zero.manualHandoff, fields.heldReplacement) };
+    expect(zero.manualHandoff).toMatchObject({ currentFileId: "file", heldReplacementOrderCount: 0, requiresDecision: false, canMarkDelivered: true });
+    expect(omitted.manualHandoff).not.toHaveProperty(fields.heldReplacement);
+    accept("Batch", [["확인 0건", zero], ["옛 응답에서 필드 생략", omitted]]);
   });
   it("묻는 동안 조건이 사라지거나 발송이 확인되거나 취소되면 물음이 바뀐다", () => {
     const changes = new Map((handoff.shipCheck.beforeAnswer as { change: string; countedAs: string | null }[]).map(row => [row.change, row.countedAs]));

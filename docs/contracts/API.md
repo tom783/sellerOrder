@@ -862,7 +862,8 @@ Job.decisionCode/decisionPolicyRevision/decisionReason은 같은 수용 판정 �
 | BatchLine.productName | po_lines.product_snapshot 표시명 | 대응/파생 |
 | BatchLine.optionName | po_lines.option_snapshot 표시명 | 대응/파생 |
 | BatchLine.quantity | po_lines.quantity(저장한 수 그대로, §26) | 대응/파생 |
-| BatchLine.optionQuantity | order_items.quantity_unit이 listing이면 po_lines.quantity × 배수(확정한 줄은 줄에 남긴 배수, 확정 전이거나 제외된 줄은 주문의 연결), sale_option이면 po_lines.quantity(§26) | 저장은 T277-321 |
+| BatchLine.optionQuantity | listing이면 po_lines.quantity × §26 표 2의 배수, sale_option이면 po_lines.quantity. 확정 뒤 첫 전송 전에 제외된 줄은 확정 당시 예정 수량(R492) | 저장은 T277-321 |
+| BatchLine.excludedBeforeFirstSend | §26의 R492 이력 표시 조건을 충족할 때만 true | 확정·제외·전송 기록에서 파생 |
 | BatchLine.included | po_lines 존재 여부 vs po_exclusions | 대응/파생 |
 | BatchLine.exclusionReason | po_exclusions.reason을 공개 enum 코드로 변환. 양식 필수 누락은 TEMPLATE_REQUIRED_EMPTY, 표시 문장은 templateMissingColumns로 조립 | 기존5개 유지·신규 enum/소비자 전환 gate(§15) |
 | BatchLine.revision | purchase_orders.mutation_revision 독립 쓰기 root 후보·전파 DAG, HTTP validator 아님 | R42/R43 수용·T277-17 저장 선행 |
@@ -1626,7 +1627,7 @@ P3/P4 인계 시험: 다른 seller/grant/기기 접근 거부, 동일 키/다른
 | SupplierDidNotShip | **markedAt**: string/null |
 | SupplierDidNotShipResult | **orderItemId**: string, **revision**: Revision, **markedAt**: string |
 | ClaimFollowupResult | **claimId**: string, **orderItemId**: string, **revision**: Revision, **taskKind**: string, **completedAt**: string |
-| BatchLine | **orderItemId**: string, **productId**: string/null, **salesOptionId**: string/null, **productName**: string, **optionName**: string, **quantity**: integer, **included**: boolean, **exclusionReason**: 닫힌 enum/null, **revision**: Revision, templateMissingColumns: array (호환 optional, §14), optionQuantity: integer/null (호환 optional, §26) |
+| BatchLine | **orderItemId**: string, **productId**: string/null, **salesOptionId**: string/null, **productName**: string, **optionName**: string, **quantity**: integer, **included**: boolean, **exclusionReason**: 닫힌 enum/null, **revision**: Revision, templateMissingColumns: array (호환 optional, §14), optionQuantity: integer/null, excludedBeforeFirstSend: true (둘 다 호환 optional, §26) |
 | Batch | **id**: string, **revision**: Revision, **supplierId**: string, **supplierName**: string, **scheduledAt**: string, **state**: PoState, **channel**: string, **includedCount**: integer, **excludedCount**: integer, **lines**: BatchLine[], **confirmationDueAt**: string/null, **deliveredAt**: string/null, **confirmedAt**: string/null, **lockedAt**: string/null, **expiresAt**: string/null, **previewFileId**: string/null, **deliveryEvidence**: string/null, **previewBatchRevision**: Revision/null, previewTemplateSelection: BatchTemplateSelection/null, frozenTemplateSelection: BatchTemplateSelection/null (호환 optional, §14) |
 | Claim | **id**: string, **revision**: Revision, **orderItemId**: string, **productName**: string, **optionName**: string, **kind**: string, **rawState**: string, **cancelState**: CancelState/null, **returnState**: ReturnState/null, **reason**: string, **occurredAt**: string/null, **observedAt**: string, **dueAt**: string/null, **supplierResponse**: string/null, **supplierRespondedAt**: string/null, **collectionTracking**: Tracking/null, **inspection**: string/null, **photoFileIds**: string[], **replacementOrderItemId**: string/null, **refundRawState**: string/null, **refundAmount**: Money/null, **externalUrl**: string/null |
 | Exception | **id**: string, **revision**: Revision, **category**: string, **kind**: string, **state**: ExcState, **productId**: string/null, **salesOptionId**: string/null, **productName**: string/null, **optionName**: string, **causeType**: string, **causeId**: string, **affectedCount**: integer, **dueAt**: string/null, **urgentAt**: string/null, **immediate**: boolean, **deferredUntil**: string/null, **reason**: string, **actions**: string[], **collectionScope**: CollectionDelayScope/null, **resolvedAt**: string/null, **resolutionReason**: string/null |
@@ -3357,6 +3358,7 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
   - 다시 보내 달라는 문구에도 {판매 옵션}을 적는다.
   - 판매 옵션이 상품명과 같은 말이면 적지 않는다.
   - 보낸 수량을 모르면(optionQuantity=null) 세 문구 모두 "{n}개" 자리에 "건"을 쓴다(R480). 취소 요청은 "주문 {주문번호} {상품} {판매 옵션} 건에 취소 요청이 왔습니다", 취소가 끝난 것이 확인됐으면 "주문 {주문번호} {상품} {판매 옵션} 건은 취소됐습니다", 회수 안내는 "주문 {주문번호} {상품} {판매 옵션} 건에 반품 요청이 왔습니다"(교환이면 교환), 다시 보내 달라는 글은 "출고 중지를 부탁드린 주문 {주문번호} {상품} {판매 옵션} 건은 취소가 없어졌습니다"다. 판매처 주문 수량은 문구에 넣지 않는다. 나머지 문장과 이름을 쓰는 법은 같다.
+  - R492의 경우 품목명과 수량은 마지막으로 실제 전달된 같은 줄을 따른다. 받은 줄 없이 확정 뒤 첫 전송 전에 제외된 줄만 남았으면 기존 문구의 수량 자리에 "건"을 쓴다. 이 제외만으로 알림 할 일이나 문구를 새로 만들지 않는다(§26).
 - **문구를 주는 때와 `markClaimManualDelivered`가 받는 때가 같다.** 다시 보내 달라는 글의 "전달함"만 `markClaimResumeDelivered`다.
 - 이 표대로 답하는 서버는 T277-287이 만들었다(`packages/server/src/manual-delivery.ts`). 두 할 일을 여는 서버와 읽는 홈 서버(T277-228)는 아직 없다. 여는 서버가 없는 동안에는 다시 보내 달라는 글이 나가지 않는다.
 
@@ -3764,16 +3766,22 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 
 ### 받은 파일의 물음에 더한 것
 
-받은 파일에 든 주문이면 "발송 확인"을 만들지 않고 파일을 이미 전했는지 먼저 묻는다(TRN-ORD-70). 멈춰야 할 재발송(TRN-RET-26)도 같은 물음이다. 물음, 할 일, 답은 여전히 하나다.
+이미 보냈는지 확인할 주문이 내려받은 현재 확정 발주 파일에 있고 아직 전달 표시 전이면, "발송 확인"을 만들지 않고 파일을 이미 전했는지 먼저 묻는다(TRN-ORD-70). 멈춰야 할 재발송(TRN-RET-26)도 같은 물음이다. 여러 사유가 섞여도 발주서당 물음·할 일·답은 각 1건이며, 답은 기존 `resolveBatchHandoffCancellation`을 쓴다.
 
 | `Batch.manualHandoff`의 수 | 세는 주문 |
 | --- | --- |
 | `cancelledOrderCount` | 취소된 주문 |
 | `marketplaceShippedOrderCount` | 이미 발송된 주문 |
-| `heldReplacementOrderCount` | 멈춰야 할 재발송. 우리가 만든 재발송의 교환이 거부, 반품 전환, 철회로 끝난 것 |
+| `heldReplacementOrderCount` | 멈춰야 할 재발송. 우리가 만든 재발송의 교환이 거부, 반품 전환, 철회로 끝났거나 판매처에서 “교환 완료”인데 검증된 재발송 송장이 없는 경우(TRN-RET-26, R497) |
 | `shipCheckOrderCount` | 이미 보냈는지 확인할 주문 |
 
-한 주문은 위에서부터 처음 맞는 하나에만 센다. 화면은 1 이상인 수가 하나면 그 물음, 둘 이상이면 없는 것을 뺀 섞인 물음을 쓴다.
+한 주문은 취소됨 → 이미 발송됨 → 멈춰야 할 재발송 → 발송 확인 순으로 처음 맞는 하나에만 센다. 화면은 1 이상인 수가 하나면 그 물음, 둘 이상이면 없는 것을 뺀 섞인 물음을 쓴다.
+
+멈춰야 할 재발송은 파일 전달 여부에 답할 때까지 `재발송대기`에 두고 “클레임 확인 필요”는 답한 뒤에 보인다. 서버는 답을 쓸 때 받은 파일의 현재 판과 최신 사유를 다시 확인한다. “아직 안 전했어요”면 해당 줄을 빼고 남은 줄이 있을 때 새 파일을 받게 한다(TRN-PO-33). 남은 줄이 없으면 빈 파일 없이 발주서를 닫는다(TRN-PO-34). 재발송은 이어서 TRN-ORD-05로 발주보류한다. “이미 전했어요”면 TRN-PO-17 뒤 공급처에 직접 확인하도록 안내한다.
+
+답하기 전에 교환 승인으로 돌아오면 그 재발송 사유만 지운다. 다른 사유가 남으면 다시 집계해 같은 물음을 유지하고, 모두 사라지면 기존 파일을 유지한 채 “전달함”을 다시 보인다.
+
+판매처 교환 완료 건에 늦게 온 재발송 송장이 검증을 통과하고 TRN-RET-07·TRN-ORD-45의 기존 조건을 충족하면 교환과 재발송을 정상 종료하고 확인 필요를 닫는다. 보관 기한 30일과 5년은 그때부터 다시 세며 이미 지운 정보는 되살리지 않는다. 거부·반품 전환·철회의 확인 필요는 늦은 송장만으로 닫지 않는다. [기획 BEH-RETURN, SCN-RET-17·18](../SERVICE_SPEC.md#beh-return-반품교환-처리)
 
 | 이미 보냈는지 확인할 주문 | 결과 |
 | --- | --- |
@@ -4120,9 +4128,9 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 | TRN-MAP-02·03·06·07, TRN-ORD-03·35·36 | 스키마에 있음 | 없음 |
 | 마지막으로 확인한 때의 이름과 옵션, 다시 확인할 까닭 | 스키마에 없음 | T277-272 |
 
-## 26. 수량의 단위 (T277-322)
+## 26. 수량의 단위 (T277-322·346)
 
-근거: 기획 [SERVICE_SPEC](../SERVICE_SPEC.md) BR-007, BR-013, BR-019, BR-020, BR-021, BR-023, SCR-10, SCN-MAP-11, SCN-INT-09와 [COPY](../COPY.md) "상품 연결의 수량 배수", "직접 입력의 수량", "수량을 확인하지 못함", "엑셀 줄의 보낼 개수가 달라짐", "공급처에 전할 문구의 수량을 모름", 기획 PR #348, #350, #357, #360, 답 R466, R468, R474, R475, R478, R480이다. 기계가 읽는 원본은 openapi의 `x-quantity-unit-contract`다. 서버·DB·화면은 이 계약에서 만들지 않는다.
+근거: 기획 [SERVICE_SPEC](../SERVICE_SPEC.md) BR-007, BR-013, BR-019, BR-020, BR-021, BR-023, SCR-10, SCN-MAP-11, SCN-INT-09와 [COPY](../COPY.md) "상품 연결의 수량 배수", "직접 입력의 수량", "수량을 확인하지 못함", "엑셀 줄의 보낼 개수가 달라짐", "공급처에 전할 문구의 수량을 모름", 기획 PR #348, #350, #357, #360, 답 R466, R468, R474, R475, R478, R480이다. 이력과 문구의 개정은 R490·R492와 SERVICE_SPEC·COPY의 R492 항목을 따른다. 기계가 읽는 원본은 openapi의 `x-quantity-unit-contract`다. 서버·DB·화면은 이 계약에서 만들지 않는다.
 
 **내 판매 옵션 수량 = 판매처 주문 수량 × 연결의 수량 배수**다. 내 판매 옵션을 말하는 수는 모두 이것을 쓴다. 판매 금액과 주문 건수는 판매처의 값 그대로다. 거래처 배수(BR-021)는 다른 값이고 거래처에 올릴 때만 한 번 더 곱한다.
 
@@ -4146,7 +4154,7 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 - `optionQuantity`가 null이면 모름이다. 1을 곱한 수로 채우지 않고 "수량 확인 못 함(판매처 주문 {n}개)"를 보인다. 판매처 주문 수량이 없는 칸(`BatchLine`, `HomeProductDispatchRow`)에서는 "수량 확인 못 함"이다.
 - 여러 주문을 더한 수는 하나라도 모르면 합도 모르는 것이고 "수량 확인 못 함"이다. 아는 것만 더하지 않는다.
 - `listingQuantity`가 null이면 모름이 아니라 판매처 주문 수량이 없는 주문이다.
-- 발주 내역의 줄(`BatchLine`)에는 `optionQuantity`만 더했다. 뜻은 같다.
+- 발주 내역의 줄(`BatchLine`)에는 `optionQuantity`와 선택 칸 `excludedBeforeFirstSend`가 있다. 이 칸이 true이면 수량은 아래 R492의 확정 당시 예정 수량이다.
 
 ### 단위를 정하는 때
 
@@ -4167,21 +4175,22 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 
 먼저 어느 줄을 볼지 고르고(표 1), 그 줄로 배수를 읽을 곳을 정한 뒤(표 2), 수를 낸다(표 3). `OrderItem`, `BatchLine`, `HomeProductDispatchRow`, 전할 문구, 판매 현황의 공급가가 모두 이 절 하나를 따른다.
 
-발주 줄(`po_lines`)은 차수가 열릴 때부터 있지만 배수(`po_lines.mapping_multiplier`)는 발주를 확정할 때(`purchase_orders.frozen_at`) 보낼 줄에만 한 번 적힌다(DB.md §16.5, `so_freeze_multiplier`). 그래서 **줄이 있는데 배수가 비었다는 것만으로는 모름이 아니다.** 모름은 둘뿐이다. 확정했고 제외되지 않은 줄인데 남긴 배수가 없는 것과, 주문의 연결로 읽을 때인데 그 배수를 읽지 못한 것이다.
+발주 줄(`po_lines`)은 차수가 열릴 때부터 있지만 배수(`po_lines.mapping_multiplier`)는 발주를 확정할 때(`purchase_orders.frozen_at`) 보낼 줄에만 한 번 적힌다(DB.md §16.5, `so_freeze_multiplier`). 확정한 줄의 고정 배수를 모르거나 주문이 참조하는 배수를 읽지 못하면 해당 수량은 모름이다. 배수가 비어 있다는 사실만으로 확정 당시 제외 여부를 판정하지 않는다.
 
 **표 1. 어느 줄을 보나.** 위에서부터 처음 맞는 줄을 따른다. 이행은 살아 있는 것(`fulfillment_runs.ended_at`이 NULL, 상품주문마다 하나)이고, 없으면 마지막에 끝난 것이다.
 
 | 읽는 곳 | 경우 | 보는 줄 |
 | --- | --- | --- |
-| 주문, 판매 현황 | 그 이행에 끝나지 않은 줄(`po_lines.ended_at`이 NULL)이 있음 | 그 줄. 끝난 줄은 보지 않는다 |
+| 주문, 판매 현황 | 그 이행에 끝나지 않은 줄(`po_lines.ended_at`이 NULL)이 있음. R492의 전송 전 제외 줄은 건너뜀 | 그 줄 |
 | 주문, 판매 현황 | 없고, 이행이 아직 보낼 상태(`신규`, `매칭필요`, `발주대기`, `발주보류`)임 | 없음 |
 | 주문, 판매 현황 | 없고, 그 이행에 실제로 보낸 줄이 있음 | 마지막에 보낸 줄 |
 | 주문, 판매 현황 | 그 밖 | 없음 |
 | 전할 문구 | 공급처가 받은 줄이 있음. 이행을 가리지 않음 | 마지막에 받은 줄. 품목명을 고르는 줄과 같다 |
-| 전할 문구 | 없음 | 주문과 같다 |
+| 전할 문구 | 어느 차수에도 받은 줄이 없고 확정 뒤 첫 전송 전에 제외된 줄만 남음 | 수량 출처 없음. 기존 문구가 필요한 경우 "건" |
+| 전할 문구 | 그 밖에 받은 줄이 없음 | 주문과 같다 |
 | 발주 내역, 홈의 발주 | 늘 | 그 발주서의 그 줄. 홈은 상품주문마다 끝나지 않은 줄, 없으면 가장 늦게 만든 줄 |
 
-- 보낸 줄은 확정할 때 제외되지 않았고, 그 발주서가 `전달됨`(자체 출고는 `확인완료`)이 된 사건 때 끝나지 않았던 줄이다. 여럿이면 `created_at`과 `id`가 가장 뒤인 것이다.
+- 보낸 줄은 전송에 포함되고 그 발주서가 `전달됨`(자체 출고는 `확인완료`)이 된 사건 때 끝나지 않았던 줄이다. 포함 여부는 양식 고정본이 있으면 그 고정본, 없으면 첫 전송 시작 때 적용되던 제외를 기준으로 판단한다. 전달 뒤의 제외·종료나 다시 전송해 바뀐 차수 시각은 그 전달을 지우지 않는다. 주문·판매 현황은 기존대로 줄의 `created_at`, `id` 순서로 고른다. 문구는 실제 전달 사건 시각이 가장 뒤인 줄을 쓰고, 같은 시각이면 줄의 `created_at`, `id` 순서로 고른다.
 - 배정(`po_assignments`)이나 만든 때만으로 고른 마지막 줄로 정하지 않는다. 전달에 실패한 뒤 연결을 바꾸면 옛 줄이 끝나고 주문은 새 연결을 따르는데, 그렇게 고르면 옛 배수로 읽힌다.
 
 **표 2. 배수를 읽는 곳.** 고른 줄로 위에서부터 처음 맞는 줄을 따른다.
@@ -4189,13 +4198,19 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 | 고른 줄 | 읽는 곳 |
 | --- | --- |
 | 발주 줄이 없음 | 주문의 연결 |
-| 줄에 배수가 남아 있음 | 그 줄에 남긴 배수 |
 | 발주서를 확정하지 않음 | 주문의 연결 |
-| 확정할 때 제외됨 | 주문의 연결 |
+| 확정할 때 빠짐 | 주문의 연결 |
 | 확정하기 전에 끝남 | 주문의 연결 |
-| 확정했고 제외되지 않았는데 남긴 배수가 없음 | 모름 |
+| 확정에 포함됐고 줄에 배수가 남아 있음 | 그 줄에 남긴 배수 |
+| 확정에 포함된 줄의 배수를 읽지 못함 | 모름 |
 
-제외는 양식 고정본이 있으면 `batch_template_line_snapshots`에 없는 줄이고, 없으면 그 줄의 `po_exclusions`다(DB.md §24, `so_line_left_out`과 같은 조건). 확정하기 전에 끝난 줄은 `po_lines.ended_at`이 `frozen_at`과 같거나 앞인 줄이다.
+확정할 때 빠진 줄은 양식 고정본이 있으면 `batch_template_line_snapshots`에 없는 줄이고, 없으면 확정할 때 그 줄에 적용되던 `po_exclusions`로 판정한다(DB.md §16.5·§24·§31.8). 제외 해제 여부는 `so_line_left_out`과 같은 조건을 쓴다. 확정하기 전에 끝난 줄은 `po_lines.ended_at`이 `frozen_at`과 같거나 앞인 줄이다. 확정 뒤 붙은 제외나 종료 기록은 확정 당시 상태를 덮어쓰지 않는다.
+
+**발주 이력에서 보는 확정 당시 예정 수량(R492).** 양식 고정본 없이 확정할 때 포함됐고 첫 전송 전에 제외되어 실제 전달되지 않은 줄을 기존 범위에서 표시할 때만 `BatchLine.excludedBeforeFirstSend: true`를 준다. 확정과 첫 전송의 순서는 기록으로 확인한다. 양식 고정본이 있는 차수에서 확정 뒤 빠지는 줄은 종료로 기록하므로 이 표시를 쓰지 않는다.
+
+- `included`는 false이고 `optionQuantity`는 확정 당시 예정 수량 또는 null이다. 주문 1개·고정 배수 2·현재 연결 배수 3이면 COPY의 "전송 전 제외 · 확정 당시 예정 수량 2개"로 보인다. 값을 확인할 수 없으면 "전송 전 제외 · 수량 확인 못 함"이다.
+- 표시 범위는 기존 발주 이력을 따른다. 예정 수량은 해당 차수의 이력에서만 쓴다. 첫 전송의 포함 조건으로 보낸 주문 수·발주 수량 합계·송금·재고를 따로 계산한다.
+- 웹은 서버가 준 `excludedBeforeFirstSend`를 읽는다. `included`나 `exclusionReason`만으로 제외 시점을 판단하지 않는다.
 
 **경우표.** 위 두 표로 읽은 결과다. "배수가 있음"과 "없음"은 읽는 곳에서 배수를 읽었는지다. 연결되지 않은 주문은 배수가 없어도 저장한 수다.
 
@@ -4213,10 +4228,15 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 | 교환 재발송을 아직 확정하지 않음 | 주문의 연결 | 저장한 수 × 그 배수 | 모름 | 저장한 수 |
 | 교환 재발송을 확정함 | 그 줄에 남긴 배수 | 저장한 수 × 그 배수 | 모름 | 저장한 수 |
 | 발주 내역에서 확정 전 발주서의 줄 | 주문의 연결 | 저장한 수 × 그 배수 | 모름 | 저장한 수 |
-| 발주 내역에서 제외된 줄 | 주문의 연결 | 저장한 수 × 그 배수 | 모름 | 저장한 수 |
+| 발주 내역에서 확정할 때 제외된 줄 | 주문의 연결 | 저장한 수 × 그 배수 | 모름 | 저장한 수 |
+| 발주 내역에서 양식 고정본 없이 확정한 뒤 첫 전송 전에 제외된 줄 | 그 줄에 남긴 배수 | 확정 당시 예정 수량 | 모름 | 저장한 수 |
+| 발주 내역에서 양식 고정본에 빠진 줄 | 주문의 연결 | 저장한 수 × 그 배수 | 모름 | 저장한 수 |
+| 발주 내역에서 양식 고정본에 포함됐고 확정 뒤 끝난 줄 | 그 줄에 남긴 배수 | 저장한 수 × 그 배수 | 모름 | 저장한 수 |
 | 발주 내역에서 확정하기 전에 끝난 줄 | 주문의 연결 | 저장한 수 × 그 배수 | 모름 | 저장한 수 |
 | 발주 내역에서 확정한 줄. 끝났어도 같음 | 그 줄에 남긴 배수 | 저장한 수 × 그 배수 | 모름 | 저장한 수 |
-| 전할 문구에서 공급처가 받은 줄. 그 뒤 새 줄이 생겼어도 같음 | 그 줄에 남긴 배수 | 저장한 수 × 그 배수 | 모름 | 저장한 수 |
+| 주문에서 확정 뒤 첫 전송 전에 제외된 줄만 열려 있음 | 주문의 연결 | 저장한 수 × 그 배수 | 모름 | 저장한 수 |
+| 전할 문구에서 공급처가 받은 줄. 그 뒤 새 줄이 생겼어도 같음 | 그 줄에 남긴 배수 | 저장한 수 × 그 배수 | 그 줄 양식 고정본의 실제 주문 수량 또는 모름 | 저장한 수 |
+| 전할 문구에서 받은 줄이 없고 확정 뒤 첫 전송 전에 제외된 줄만 남음 | 모름 | 건 | 건 | 건 |
 | 전할 문구인데 받은 줄이 없고 확정한 줄이 열려 있음(전달 실패) | 그 줄에 남긴 배수 | 저장한 수 × 그 배수 | 모름 | 저장한 수 |
 
 **표 3. 수를 낸다.** 위에서부터 처음 맞는 줄을 따른다.
@@ -4231,7 +4251,7 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 | 그 밖(연결됐는데 배수를 읽지 못함) | null | 저장한 수 |
 
 - 확정한 줄은 지금 연결로 읽지 않는다. 확정한 뒤 배수나 연결을 바꿔도 그 줄의 수가 그대로다. 그 줄이 끝나고 다시 보낼 주문이 되면 새 연결을 따른다.
-- 한 발주서에 여러 경우가 섞이면 줄마다 따로 읽고 더한다. 모르는 줄 하나가 다른 줄을 모름으로 만들지 않고, 더한 수만 모름이 된다. 줄이 없는 제외된 주문은 발주 줄이 없는 주문처럼 읽는다.
+- 한 발주서에 여러 경우가 섞이면 집계 대상 줄마다 따로 읽고 더한다. 집계 대상에 모르는 줄이 있으면 합은 모름이다. 줄이 없는 제외된 주문은 발주 줄이 없는 주문처럼 읽는다.
 - 교환 재발송은 원 주문과 같은 연결의 배수를 따르고, 확정하면 새 줄에 남긴 배수를 읽는다.
 - 발주 양식의 주문 수량과 낱개 수량은 확정하기 전에 만들므로 줄이 아니라 주문의 연결로 읽는다. 확정할 때 DB가 줄에 남기는 배수와 견주어 다르면 확정을 거부한다.
 - 취소와 반품의 수량, 재고, 송금은 이미 보낸 주문만 다루므로 확정한 줄에 남긴 배수를 쓴다. 비어 있으면 모름이고 지금 연결로 채우지 않는다.
@@ -4253,17 +4273,19 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 - **켜는 순서:** 저장, 화면, 서버의 순서다. 새 까닭을 저장할 자리와 매칭 필요로 옮기는 전이가 생기고, 웹이 세 값을 읽은 뒤에 서버가 보낸다. 그 전에는 세 값을 보내지 않는다.
 - 그 주문만 발주에서 빼 매칭 필요로 두는 저장은 T277-336이 맡는다. 여기에는 결과만 적는다.
 
-### 전할 문구의 수량을 모를 때 (R480, T277-341)
+### 전할 문구의 수량을 모를 때 (R480·R492, T277-341·346)
 
-`ClaimManualMessage`에 선택 칸 `optionQuantity`와 `listingQuantity`를 더했다. 뜻은 주문의 두 수와 같고, 보는 줄은 공급처가 받은 줄이다(표 1).
+`ClaimManualMessage`의 선택 칸 `optionQuantity`와 `listingQuantity`는 함께 주거나 함께 생략한다. 실제 전달이 있으면 이행을 가리지 않고 마지막으로 공급처가 받은 같은 줄에서 품목명과 수량을 읽는다(표 1). 그 줄이 `listing`이고 배수를 모르는 옛 자료에서 해당 줄의 양식 고정본에 `order_quantity_text`가 있으면 그 실제 수량을 쓴다(DB.md §16.5). 그 값도 없으면 "건"이다.
+
+어느 차수에도 받은 줄이 없고 확정 뒤 첫 전송 전에 제외된 줄만 남았으면, 기존 조건에 따라 문구를 주는 경우 `optionQuantity=null`로 "건"을 쓴다. 이 제외만으로 알림 할 일이나 문구를 새로 만들지 않는다. 예정 수량, 현재 연결 수량, 판매처 주문 수량을 문구에 넣지 않는다. `sale_option`도 이 경우에는 "건"이고 `listingQuantity=null`이다.
 
 | 답 | 뜻 | 문구 | 문구 위 |
 | --- | --- | --- | --- |
 | `optionQuantity`가 수 | 앎. 연결되지 않은 주문도 여기다 | "{n}개". 지금과 한 글자도 다르지 않다 | 없음 |
-| `optionQuantity`가 null | 보낸 수량을 모름 | "{n}개" 자리에 "건"(§23) | "수량 확인 못 함(판매처 주문 {n}개)"와 "보낸 수량을 확인하지 못해 문구에서 뺐어요. 필요하면 적어서 보내 주세요" |
+| `optionQuantity`가 null | 실제 수량을 모름 또는 R492의 전송 전 제외 줄만 있음 | "{n}개" 자리에 "건"(§23) | "수량 확인 못 함(판매처 주문 {n}개)"와 "보낸 수량을 확인하지 못해 문구에서 뺐어요. 필요하면 적어서 보내 주세요" |
 | 두 칸이 없음 | 모름이 아니라 이 값을 내지 않는 옛 서버 | 지금과 같다 | 없음 |
 
-- 문구 위의 {n}은 `listingQuantity`다. 공급처가 보낼 개수로 읽을 수 있어 문구에는 넣지 않는다.
+- 문구 위의 {n}은 `listingQuantity`다. 이 값이 있는 경우에만 판매자 화면에 참고로 보인다.
 - **옛 웹:** 지금 웹은 모르는 칸을 버리고 문구만 보이므로 거부하지 않는다.
 - **켜는 순서:** 저장(T277-321) 뒤에 서버(T277-330)가 낸다. 화면과는 앞뒤를 가리지 않는다. 화면이 늦으면 까닭 두 줄만 보이지 않고, 틀린 수를 전하지는 않는다.
 
@@ -4354,7 +4376,7 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 
 ### 켜는 순서
 
-1. 이 계약(T277-322)을 병합한다.
+1. 수량 계약(T277-322)과 이력·문구 개정(T277-346)을 병합한다.
 2. `order_items.quantity_unit`과 발주 줄의 배수를 저장한다(T277-321).
 3. 이미 있는 서버(T277-330)와 주문을 읽는 서버(T277-297)가 새 값을 낸다.
 4. 발주 내역(T277-329), 주문 상세(T277-299), 주문 목록(T277-300)이 새 값을 보인다.
@@ -4362,7 +4384,7 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 6. 연결 줄의 쓰기(T277-319)와 주문을 등록하는 서버(T277-323)를 켠다. **5번이 끝나기 전에 열지 않는다.** 먼저 열면 배수를 읽지 못하는 주문 하나 때문에 DB가 그 발주 전체를 거부한다.
 7. "주문 추가"와 직접 입력 화면(T277-331)을 켠다.
 
-**저장이 준비되기 전에는** `OrderItem`과 `ClaimManualMessage`의 두 칸, `BatchLine.optionQuantity`를 보내지 않는다. null이나 1로 채우지 않는다. `HomeProductDispatchRow.quantity`는 지금처럼 `po_lines.quantity`의 합이다. 배수가 2 이상인 주문을 만드는 요청이 모두 닫혀 있어 내 판매 옵션 수량과 같은 수다. 그래서 6번을 앞당기지 않는다.
+**저장이 준비되기 전에는** `OrderItem`과 `ClaimManualMessage`의 두 칸, `BatchLine.optionQuantity`와 `excludedBeforeFirstSend`를 보내지 않는다. null이나 1로 채우지 않는다. `HomeProductDispatchRow.quantity`는 지금처럼 `po_lines.quantity`의 합이다. 배수가 2 이상인 주문을 만드는 요청이 모두 닫혀 있어 내 판매 옵션 수량과 같은 수다. 그래서 6번을 앞당기지 않는다.
 
 ## 파일 검사 결과 부록 — T277-164·201 / file-inspection-v1·v2
 
