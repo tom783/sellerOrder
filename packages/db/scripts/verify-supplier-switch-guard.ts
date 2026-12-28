@@ -2,7 +2,7 @@ import { one, type Placed } from "./dispatch-calendar-fixture.ts";
 import { flush, id, insert } from "./g11-fixture.ts";
 import * as h from "./manual-handoff-fixture.ts";
 import { ground, tools, type Edit, type Plan } from "./supplier-switch-fixture.ts";
-import { relink } from "./order-link-fixture.ts";
+import { linked, relink } from "./order-link-fixture.ts";
 
 // T277-206 서버가 실수해도 한 주문이 두 공급처로 나가는 상태가 저장되지 않는지 본다(DB.md §27.6). 규칙마다 거부와 통과, 그 규칙을 뺀 변이, 검사를 당겨 건너뛰는 시도. 격리 PG17 전용.
 type Row = Record<string, unknown>;
@@ -30,7 +30,7 @@ try {
     // 앞 transaction의 사건은 근거가 아니다
     await turn46(wait, g.to); await step(); await deny("앞 transaction의 사건으로 또 바꿈", { by: RUN }, () => setSupplier(wait, third));
     // 신규와 매칭필요에서 정해지는 것은 지금 사건 그대로다
-    const fresh = async (state: "신규" | "매칭필요") => { const item = await insert(db, "order_items", { seller_id: a.seller, order_id: a.order, sales_source_id: a.source, external_order_item_id: id(), quantity: 1, name_snapshot: "합성", option_snapshot: "합성", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: new Date() }), run = await insert(db, "fulfillment_runs", { seller_id: a.seller, order_item_id: item, kind: "primary", option_snapshot: {}, components_snapshot: [], state: "신규" }); if (state === "매칭필요") await t.move(db, run, "ORD-02"); return run; };
+    const fresh = async (state: "신규" | "매칭필요") => { const item = await insert(db, "order_items", { seller_id: a.seller, order_id: a.order, sales_source_id: a.source, external_order_item_id: id(), sale_option_id: g.option, ...await linked(db, a.seller, a.source, g.option), quantity: 1, name_snapshot: "합성", option_snapshot: "합성", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: new Date() }), run = await insert(db, "fulfillment_runs", { seller_id: a.seller, order_item_id: item, kind: "primary", option_snapshot: {}, components_snapshot: [], state: "신규" }); if (state === "매칭필요") await t.move(db, run, "ORD-02"); return run; };
     await allow("신규에서 정해짐(TRN-ORD-01)", async () => { const run = await fresh("신규"); await t.move(db, run, "ORD-01", `,supplier_id='${g.s}'`); }); await allow("매칭필요에서 정해짐(TRN-ORD-03)", async () => { const run = await fresh("매칭필요"); await t.move(db, run, "ORD-03", `,supplier_id='${g.s}'`); }); await allow("신규인 채로 정해짐", async () => { const run = await fresh("신규"); await db.query("UPDATE fulfillment_runs SET supplier_id=$2 WHERE id=$1", [run, g.s]); });
     // 연결 해제는 공급처를 지우거나 그대로 둔다. 다른 공급처로 바꾸지 못한다
     await allow("35와 함께 공급처를 비움", () => t.move(db, wait.run, "ORD-35", ",supplier_id=NULL", owner)); await allow("35, 공급처는 그대로", () => t.move(db, wait.run, "ORD-35", "", owner)); const other = () => t.move(db, wait.run, "ORD-35", `,supplier_id='${third}'`, owner); await deny("35와 함께 다른 공급처로", { by: RUN }, other); await killed("35의 공급처", [[RUN, "AND NEW.supplier_id IS NULL AND", "AND"]], other);

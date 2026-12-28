@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { setTimeout } from "node:timers/promises";
 import pg from "pg";
+import { linkedOption } from "./order-link-fixture.ts";
 
 const url = process.env.DB_VERIFY_DATABASE_URL;
 assert(url && process.env.DB_VERIFY_ISOLATED === "1");
@@ -86,7 +87,8 @@ try {
   await control.query("SELECT set_config('app.seller_id',$1,false)", [seller]);
   await control.query("BEGIN");
   await control.query("INSERT INTO orders(id,seller_id,sales_source_id,external_order_id,origin,ordered_at) VALUES($1,$2,$3,$1::uuid::text,'manual','2020-01-01T00:00:00Z')", [order, seller, source]);
-  await control.query("INSERT INTO order_items(id,seller_id,order_id,sales_source_id,external_order_item_id,quantity,quantity_unit,name_snapshot,option_snapshot,external_status_raw,external_order_type,external_observed_at) VALUES($1,$2,$3,$4,$1::uuid::text,1,'listing','감귤','합성','SYNTHETIC','SALE','2020-01-01T00:00:00Z')", [item, seller, order, source]);
+  const link = await linkedOption(control, seller, source);
+  await control.query("INSERT INTO order_items(id,seller_id,order_id,sales_source_id,sale_option_id,listing_id,mapping_rule_id,external_order_item_id,quantity,quantity_unit,name_snapshot,option_snapshot,external_status_raw,external_order_type,external_observed_at) VALUES($1,$2,$3,$4,$5,$6,$7,$1::uuid::text,1,'listing','감귤','합성','SYNTHETIC','SALE','2020-01-01T00:00:00Z')", [item, seller, order, source, link.sale_option_id, link.listing_id, link.mapping_rule_id]);
   await control.query("INSERT INTO order_recipients(seller_id,order_item_id,encrypted_name,privacy_state) VALUES($1,$2,decode('00','hex'),'보관')", [seller, item]);
   await control.query("INSERT INTO fulfillment_runs(id,seller_id,order_item_id,kind,option_snapshot,components_snapshot,state) VALUES($1,$2,$3,'primary','{}','[]','신규')", [run, seller, item]);
   await control.query("UPDATE fulfillment_runs SET state='발주보류',version=1 WHERE id=$1", [run]);
