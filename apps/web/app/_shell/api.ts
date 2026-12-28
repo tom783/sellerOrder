@@ -85,23 +85,30 @@ export class ReadFailure extends Error {
     super(message); this.retryable = retryable; this.retryAfterSeconds = retryAfterSeconds; this.restartList = restartList; this.code = code;
   }
 }
-// 서버 읽기 한도(10초) 뒤에 응답을 전송하고 본문을 받는 데 2초를 남긴다.
+// OwnerApi.read의 10초 한도 뒤에 응답을 받고 본문을 읽는 데 2초를 남긴다.
 const readTimeoutMs = 12_000;
 
 export async function readApi<T>(path: string, schema: z.ZodType<T>, signal: AbortSignal): Promise<T> {
   signal.throwIfAborted();
-  const timeout = new AbortController(), requestSignal = AbortSignal.any([signal, timeout.signal]);
-  const timer = setTimeout(() => timeout.abort(), readTimeoutMs);
+  const request = new AbortController();
+  const cancel = () => request.abort(signal.reason);
+  signal.addEventListener("abort", cancel, { once: true });
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    request.abort();
+  }, readTimeoutMs);
   let response: Response, json: unknown;
   try {
-    response = await fetch(path, { credentials: "same-origin", cache: "no-store", referrerPolicy: "no-referrer", signal: requestSignal, headers: { accept: "application/json" } });
+    response = await fetch(path, { credentials: "same-origin", cache: "no-store", referrerPolicy: "no-referrer", signal: request.signal, headers: { accept: "application/json" } });
     json = await response.json().catch(() => null);
-    requestSignal.throwIfAborted();
+    request.signal.throwIfAborted();
   } catch {
     signal.throwIfAborted();
-    throw new ReadFailure(timeout.signal.aborted ? "정보를 불러오지 못했습니다." : "연결을 확인하고 다시 시도해 주세요.", true);
+    throw new ReadFailure(timedOut ? "정보를 불러오지 못했습니다." : "연결을 확인하고 다시 시도해 주세요.", true);
   } finally {
     clearTimeout(timer);
+    signal.removeEventListener("abort", cancel);
   }
   if (!response.ok) {
     const parsed = problemSchema.safeParse(json);
