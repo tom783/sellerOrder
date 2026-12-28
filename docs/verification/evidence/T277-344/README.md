@@ -2,7 +2,7 @@ T277-344-resent-supplier-lines@tom783/T277-344-resent-supplier-lines:5d71cef(cle
 
 # T277-344 교환 재발송 상세 확인
 
-정책은 R484 조합표를, 표현은 할 일 상세 블록의 둘째 줄 규칙을 따랐다. 상품 이름(미연결 주문은 판매처 상품 이름)과 판매처에서 확인할 곳은 상세에서 함께 보인다. 합성 응답으로 미연결 주문과 상품에 연결된 주문을 열었다. [기획 #364](https://github.com/tom783/sellerOrder/pull/364) · [계약 #365](https://github.com/tom783/sellerOrder/pull/365) · [할 일 상세 블록](../../../design/blocks/task-detail.md)
+정책은 R484 조합표를, 표현은 할 일 상세 블록의 둘째 줄 규칙을 따랐다. 상품 이름(미연결 주문은 판매처 상품 이름)과 판매처에서 확인할 곳은 상세에서 함께 보인다. 합성 응답으로 미연결 주문과 상품에 연결된 주문을 열었다. [기획 #364](https://github.com/tom783/sellerOrder/pull/364) · [계약 #365](https://github.com/tom783/sellerOrder/pull/365) · [할 일 상세 블록](../../../../design/blocks/task-detail.md)
 
 ## 로컬 V1
 
