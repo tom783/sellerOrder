@@ -11,6 +11,7 @@ import { calmWithoutDue, cancelAnswer, claimTask, replacementState, selfShip, so
 import { collectionKey, currentShipments, lastClaimEvents, lastCollected, priorReturns, selfSuppliers, soldOutTimes, stopReplyTimes } from "./home-detail-source.ts";
 import { excludedOrders, type ExcludedGap, type ExcludedOrder } from "./home-excluded-orders.ts";
 import type { S } from "./read-model.ts";
+import { activeBatchExclusion, batchLineEligible } from "./read-batch-lines.ts";
 
 export interface TaskFact {
   action: string; kind: Selectable<Database["read_snapshot_tasks"]>["target_kind"]; target: string | null;
@@ -27,7 +28,6 @@ export interface HomeFacts {
   dispatches: Selectable<Database["purchase_orders"]>[];
   retryDeliverySetsDiffer?: boolean;
   incompleteDispatchBatches?: string[];
-  legacy?: { dispatches: Selectable<Database["purchase_orders"]>[]; items: HomeFacts["items"] };
   items: { batch_id: string; order_item_id: string; product_id: string | null; sale_option_id: string | null }[];
   deadlineItems: { batch_id: string; order_item_id: string }[];
   /** 이번 발주에서 빠진 주문. 빈 목록은 확인된 0건이고, 없거나 null이면 확인하지 못한 것이다. */
@@ -38,7 +38,7 @@ export interface HomeFacts {
 
 /** R144/API17 typed action normalization. Unknown source semantics remain coverage gaps. */
 export class HomeReadRepository {
-  async load(context: TenantContext, facts: SourceFacts, legacyDashboard = false): Promise<HomeFacts> {
+  async load(context: TenantContext, facts: SourceFacts): Promise<HomeFacts> {
     const { tx } = context;
     const items = await tx.selectFrom("order_items").select(["id", "listing_id", "sale_option_id", "cancel_confirmed_at", "dispatch_due_at", "mutation_revision", "external_order_type"]).execute();
     const runs = await tx.selectFrom("fulfillment_runs").select(["id", "order_item_id", "state", "ended_at", "kind", "replacement_claim_id", "created_at", "supplier_id", "current_shipment_id"]).execute();
@@ -47,7 +47,7 @@ export class HomeReadRepository {
     // Evaluate frozen inclusion and each actual success event in PostgreSQL, so
     // comparisons preserve the stored microseconds and share the read transaction.
     // An exclusion removes one line, not the order: a returned order has a new line (DB.md §16.2).
-    const lines = (await sql<{ id: string; batch_id: string; order_item_id: string; fulfillment_id: string; fulfillment_kind: string; ended_at: Date | null; eligible: boolean; sent_today: boolean; included_at_freeze: boolean }>`
+    const lines = (await sql<{ id: string; batch_id: string; order_item_id: string; fulfillment_id: string; fulfillment_kind: string; ended_at: Date | null; eligible: boolean; sent_today: boolean }>`
       with successes as materialized (
         select e.batch_id, min(e.occurred_at) as first_success
         from state_events e where e.seller_id=${context.sellerId}::uuid and e.domain='batch' and e.to_state='전달됨'
@@ -55,16 +55,15 @@ export class HomeReadRepository {
         group by e.batch_id
       ), excluded as materialized (
         select distinct e.line_id from po_exclusions e
-        where e.seller_id=${context.sellerId}::uuid and (e.override_by is null or e.reason='양식 필수 칸 비어 있음')
+        where e.seller_id=${context.sellerId}::uuid and ${activeBatchExclusion}
       )
       select l.id,l.batch_id,l.order_item_id,l.fulfillment_id,l.ended_at,f.kind as fulfillment_kind,
-        (l.ended_at is null or (b.frozen_at is not null and l.ended_at>b.frozen_at)) as included_at_freeze,
-        case when b.template_snapshot_id is not null then t.line_id is not null else x.line_id is null end as eligible,
+        ${batchLineEligible} as eligible,
         (success.first_success is not null and (l.ended_at is null or l.ended_at>success.first_success)) as sent_today
       from po_lines l join purchase_orders b on b.seller_id=l.seller_id and b.id=l.batch_id
       join fulfillment_runs f on f.seller_id=l.seller_id and f.id=l.fulfillment_id
       left join successes success on success.batch_id=l.batch_id
-      left join excluded x on x.line_id=l.id
+      left join excluded e on e.line_id=l.id
       left join batch_template_line_snapshots t on t.seller_id=l.seller_id and t.snapshot_id=b.template_snapshot_id and t.line_id=l.id
       where l.seller_id=${context.sellerId}::uuid`.execute(tx)).rows;
     const jobs = await tx.selectFrom("jobs").select(["id", "kind", "connection_id", "state"]).execute();
@@ -308,27 +307,6 @@ export class HomeReadRepository {
       add({ action: "send_batch", kind: "batch", target: batch.id, operation: null, category: "발주·상품", urgent: attention!.urgentReason !== "none",
         dueAt: earliest, relation: "product", products, exceptions: [], listings: [], jobs: [], derivedOnRead: true });
     }
-    let legacy: HomeFacts["legacy"];
-    if (legacyDashboard) {
-      // Dashboard has its own scheduled-day contract and retains its original
-      // frozen-membership rules; the new home never consumes this population.
-      const assignments = await tx.selectFrom("po_assignments").select(["batch_id", "order_item_id"]).execute();
-      const exclusions = await tx.selectFrom("po_exclusions as e").innerJoin("purchase_orders as b", "b.id", "e.batch_id")
-        .select("e.line_id").select(sql<boolean>`b.frozen_at is null or e.checked_at<=b.frozen_at`.as("applies_to_membership")).execute();
-      const excluded = new Set(exclusions.filter(e => e.applies_to_membership).map(e => e.line_id));
-      const assignmentByItem = new Map<string, typeof assignments[number]>();
-      for (const assignment of assignments) if (!assignmentByItem.has(assignment.order_item_id)) assignmentByItem.set(assignment.order_item_id, assignment);
-      const selected = new Set<string>(), legacyItems: HomeFacts["items"] = [];
-      const legacyDispatches = batches.filter(b => b.state !== "취소됨" && b.scheduled_at >= dayFrom && b.scheduled_at < dayTo);
-      for (const batch of legacyDispatches) for (const line of linesByBatch.get(batch.id) ?? []) {
-        const key = JSON.stringify([batch.id, line.order_item_id]), assignment = assignmentByItem.get(line.order_item_id);
-        if (selected.has(key) || excluded.has(line.id) || (batch.frozen_at !== null ? !line.included_at_freeze : line.ended_at !== null || !assignment || assignment.batch_id !== batch.id)) continue;
-        const item = itemById.get(line.order_item_id), option = item?.sale_option_id ? optionById.get(item.sale_option_id) : undefined;
-        legacyItems.push({ batch_id: batch.id, order_item_id: line.order_item_id, product_id: option?.product_id ?? null, sale_option_id: item?.sale_option_id ?? null });
-        selected.add(key);
-      }
-      legacy = { dispatches: legacyDispatches, items: legacyItems };
-    }
     const canceling = new Set<string>(), returned = new Set<string>();
     for (const claim of claims) if (claim.kind !== "cancel") returned.add(claim.order_item_id); else if (claim.closed_at === null) canceling.add(claim.order_item_id);
     /** 이 할 일을 끝내면 발주될 주문(R376). 취소가 열린 주문과 반품·교환이 들어온 원 주문은 빼고 교환 재발송은 센다. 승인 뒤 다르게 끝난 교환의 재발송은 연결해도 멈추므로(DB.md §32.4) 세지 않는다. 재발송에는 원 주문의 발송 기한을 쓰지 않는다. */
@@ -541,9 +519,9 @@ export class HomeReadRepository {
         else gaps.push({ exceptionId: task.exceptions[0]!, kind: "collection_delayed", causeDomain: "connection", missing: "수집 할 일의 읽기 기록" });
       }
     }
-    const judged = legacyDashboard ? {} : await excludedOrders(context, facts, { dayFrom, dayTo, items, activeRunByItem, latestRunByItem, claims, batches, linesByBatch, tasks: [...tasks.values()], mappingsByListing,
+    const judged = await excludedOrders(context, facts, { dayFrom, dayTo, items, activeRunByItem, latestRunByItem, claims, batches, linesByBatch, tasks: [...tasks.values()], mappingsByListing,
       supplierMissing: options => this.supplierMissing(context, options) });
-    return { ...judged, legacy, retryDeliverySetsDiffer, incompleteDispatchBatches, tasks: [...tasks.values()].sort((a, b) => Number(b.urgent) - Number(a.urgent) || (a.dueAt?.getTime() ?? Infinity) - (b.dueAt?.getTime() ?? Infinity)
+    return { ...judged, retryDeliverySetsDiffer, incompleteDispatchBatches, tasks: [...tasks.values()].sort((a, b) => Number(b.urgent) - Number(a.urgent) || (a.dueAt?.getTime() ?? Infinity) - (b.dueAt?.getTime() ?? Infinity)
       || scalarCompare(digest([a.action, a.kind, a.target, a.operation, a.listings]).toString("hex"), digest([b.action, b.kind, b.target, b.operation, b.listings]).toString("hex"))), gaps, dispatches, items: included, deadlineItems };
   }
 
