@@ -42,17 +42,14 @@ test("보내기·빼기처럼 아직 할 수 없는 일은 버튼도 까닭도 �
   await expect(detail(page).getByRole("link")).toHaveText(["발주 요약 보기"]);
 });
 
-test("이번 발주에서 빠진 주문이 응답에 있어도 요약은 그대로 읽고 아직 그리지 않는다", async ({ page }) => {
+test("옛 서버이거나 이번 발주에서 빠진 주문이 0건이면 요약에 묶음을 그리지 않는다", async ({ page }) => {
   const scene = await dispatchApi(page); await page.goto(path);
   await expect(summary(page).getByRole("button", { name: /^여수예시수산/ })).toBeVisible();
   const before = await summary(page).innerText();
-  const line = { displayName: "빠진 예시 상품", productId: null, reason: "mapping_required", orderCount: 2, taskState: "uncollected", taskId: null } as const;
-  for (const excluded of [{ state: "known", orderCount: 2, items: [line], omittedOrderCount: 0 }, { state: "uncollected", orderCount: null, items: null, omittedOrderCount: null }] as const) {
-    scene.excluded = excluded as unknown as typeof scene.excluded;
-    await page.goto(path);
-    await expect(summary(page).getByRole("button", { name: /^여수예시수산/ })).toBeVisible();
-    expect(await summary(page).innerText()).toBe(before);
-  }
+  expect(before).not.toContain("이번 발주에서 빠진 주문");
+  scene.excluded = { state: "known", orderCount: 0, items: [], omittedOrderCount: 0 };
+  await page.reload();
+  await expect.poll(() => summary(page).innerText()).toBe(before);
 });
 
 test("발주서를 키보드로 펴고 접으며 편 동안에만 수량이 붙는다", async ({ page }) => {
@@ -69,15 +66,13 @@ test("발주서를 키보드로 펴고 접으며 편 동안에만 수량이 붙�
   await expect(sheet).not.toContainText("개");
 });
 
-test("수량을 모르거나 읽지 못하거나 주문 수가 다르면 지어내지 않고 비운다", async ({ page }) => {
+test("수량 응답을 읽지 못하거나 주문 수가 다르면 요약의 수량을 비운다", async ({ page }) => {
   const scene = await dispatchApi(page);
-  const change = (patch: { quantity: number | null } | { orderCount: number }) => (index: number) => { const data = productDispatches(index); return { ...data, items: data.items.map(item => ({ ...item, ...patch })) }; };
-  for (const product of [change({ quantity: null }), change({ orderCount: 9 })]) {
-    scene.product = product; await page.goto(path);
-    const answered = page.waitForResponse(/home\/products\/product-2\/dispatches/);
-    await summary(page).getByRole("button", { name: /^여수예시수산/ }).click(); await answered;
-    await expect(summary(page).locator(".dispatch-overdue ul li")).toHaveText(["여수 돌산 갓김치 2kg주문 3건", "여수 돌게장 1kg주문 1건"]);
-  }
+  scene.product = index => { const data = productDispatches(index); return { ...data, items: data.items.map(item => ({ ...item, orderCount: 9 })) }; };
+  await page.goto(path);
+  const answered = page.waitForResponse(/home\/products\/product-2\/dispatches/);
+  await summary(page).getByRole("button", { name: /^여수예시수산/ }).click(); await answered;
+  await expect(summary(page).locator(".dispatch-overdue ul li")).toHaveText(["여수 돌산 갓김치 2kg주문 3건", "여수 돌게장 1kg주문 1건"]);
   await page.route("**/v1/home/products/*/dispatches?*", route => route.fulfill({ status: 503, json: problem("TEMPORARILY_UNAVAILABLE", 503, true) }));
   await page.goto(path); await summary(page).getByRole("button", { name: /^여수예시수산/ }).click();
   await expect(summary(page).locator(".dispatch-overdue ul li")).toHaveText(["여수 돌산 갓김치 2kg주문 3건", "여수 돌게장 1kg주문 1건"]);
@@ -113,12 +108,12 @@ test("보낸 시각을 모르면 예정 시각을 보낸 시각처럼 적지 않
   await expect(summary(page).locator(".dispatch-sent")).toHaveText(["강원예시식품주문 21건"]);
 });
 
-test("상품 내역은 옵션과 공급처마다 나누고 모르는 수량과 금액은 적지 않는다", async ({ page }) => {
+test("상품 내역은 옵션과 공급처마다 나누고 모르는 수량을 알리며 모르는 금액은 비운다", async ({ page }) => {
   const scene = await dispatchApi(page);
   const base = productDispatches(5).items[0]!;
   scene.product = index => ({ ...productDispatches(index), items: [base, { ...base, salesOptionId: "b", salesOptionName: "", quantity: null }, { ...base, batchId: "x", supplierId: "z", supplierName: "해남예시농산", group: "unknown_route", route: "unknown", mode: null, quantity: 2 }] });
   await page.goto(`${path}&product=product-6`);
-  await expect(detail(page).locator("dl > div")).toHaveText(["판매 옵션로얄과 / 3kg", "공급처제주예시농원", "오늘 16:00저절로 3건(4개)", "판매 옵션옵션 이름 없음", "공급처제주예시농원", "오늘 16:00저절로 3건",
+  await expect(detail(page).locator("dl > div")).toHaveText(["판매 옵션로얄과 / 3kg", "공급처제주예시농원", "오늘 16:00저절로 3건(4개)", "판매 옵션옵션 이름 없음", "공급처제주예시농원", "오늘 16:00저절로 3건(수량 확인 못 함)",
     "판매 옵션로얄과 / 3kg", "공급처해남예시농산", "오늘 16:00보내는 방법 확인 중 · 주문 3건(2개)"]);
   scene.products = dispatchProducts.map(product => ({ ...product, revenue: { ...product.revenue, salesAmount: { currency: "KRW" as const, amount: 1248000 }, unknownAmountCount: 0 } })) as unknown as typeof scene.products;
   await page.reload();

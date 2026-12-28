@@ -1,12 +1,30 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { DetailTask, ShownTasks } from "./product-tasks.ts";
+import { useClaimDelivery } from "./claim-delivery-state.tsx";
 import { useHomeSelection } from "./selection-state.tsx";
 import { taskIdentity } from "./task-rows.ts";
 
 const folded = "folded";
 type Checked = Pick<ShownTasks, "check" | "fresh">;
 const has = (check: NonNullable<Checked["check"]>, key: string) => check.items.some(task => taskIdentity(task) === key);
+
+/** 주소에서 처음 여는 할 일만 R493을 따른다. 이미 연 뒤에는 R422가 보던 일을 관리한다. */
+export function useAddressedTask(scope: string, initialTask: string | null, tasks: DetailTask[], { check, fresh }: Checked, productId: string | null) {
+  const { returnFromMissingDetail } = useHomeSelection();
+  const address = JSON.stringify([scope, initialTask]), opened = useRef<string | null>(null);
+  const found = initialTask !== null && tasks.some(task => !task.newer && taskIdentity(task) === initialTask);
+  useEffect(() => {
+    if (opened.current !== address) opened.current = null;
+    if (found && fresh) opened.current = address;
+  }, [address, found, fresh]);
+  const unresolved = initialTask !== null && !found && opened.current !== address;
+  const gone = unresolved && fresh && check?.complete && !check.items.some(task => task.newer) && !has(check, initialTask);
+  const remainingProduct = tasks.length > 0 ? productId : null;
+  useEffect(() => { if (gone) returnFromMissingDetail(remainingProduct); }, [gone, remainingProduct, returnFromMissingDetail]);
+  return unresolved ? gone ? "missing" : "unresolved" : null;
+}
+
 /** 없어졌다고 알린 할 일이 새로 확인한 할 일에 다시 있으면 알림을 지운다. 다 읽지 못한 답이어도 있는 것은 있는 것이다. */
 export function useReturned({ check, fresh }: Checked) {
   const { missed, miss } = useHomeSelection(), returned = missed !== null && fresh && check !== null && has(check, missed);
@@ -19,6 +37,7 @@ export function useReturned({ check, fresh }: Checked) {
  */
 export function useViewed(picked: string, tasks: DetailTask[], { check, fresh }: Checked, sure: boolean, onEmpty?: () => void) {
   const { miss } = useHomeSelection();
+  const { entry } = useClaimDelivery();
   const viewed = useRef<{ picked: string; key: string } | null>(null), [open, setOpen] = useState<{ key: string | null; chosen: boolean } | null>(null);
   const count = tasks.length, openKey = open && (open.key ?? folded);
   const shown = count === 1 ? taskIdentity(tasks[0]!) : openKey === folded || tasks.some(task => taskIdentity(task) === openKey) ? openKey : null;
@@ -30,11 +49,13 @@ export function useViewed(picked: string, tasks: DetailTask[], { check, fresh }:
     const before = viewed.current?.key, gone = before !== undefined && (before === folded ? !count : !has(check, before));
     if (gone && fresh && sure) {
       viewed.current = null;
-      miss(before);
-      if (!count) onEmpty?.();
+      if (entry?.taskKey !== before || entry.picked !== picked) {
+        miss(before);
+        if (!count) onEmpty?.();
+      }
     }
     // 확정 전 답에서 보던 것이 안 보여 저절로 펼쳐진 것은 보던 것이 아니다. 판매자가 직접 펼쳤으면 그것이 보던 것이다.
     if (count && shown !== null && (!gone || fresh && sure || chosen)) viewed.current = { picked, key: shown };
-  }, [picked, check, fresh, sure, count, shown, chosen, miss, onEmpty]);
+  }, [picked, check, fresh, sure, count, shown, chosen, miss, onEmpty, entry]);
   return useCallback((key: string | null, chosen: boolean) => setOpen({ key, chosen }), []);
 }

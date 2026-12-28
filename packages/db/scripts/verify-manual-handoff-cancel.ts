@@ -4,6 +4,7 @@ import { workbench } from "./cancel-stop-fixture.ts";
 import * as h from "./manual-handoff-fixture.ts";
 import { flush, id, insert } from "./g11-fixture.ts";
 import { templateContext } from "./supplier-template-test.ts";
+import { relink } from "./order-link-fixture.ts";
 
 // T277-157 묻는 중, 다시 보내기, 보내는 중의 취소, 취소로 끝나는 차수, 취소 거부 확정(DB.md §23.3·§23.5). 격리 PG17 전용.
 const t = await h.bench("handoffcancel"), { root, app, make, run, deny, state, count, ok } = t;
@@ -67,7 +68,7 @@ try {
   const empty = { by, message: "하나도 없는 차수만 시스템이 취소" }, wait = { by, message: "판매자가 답해야 끝나는 차수" };
   const leave: Record<string, (db: pg.Client, x: h.Batch, i: h.Item) => Promise<unknown>> = {
     "취소": async (db, x, i) => { const key = await h.claim(db, x, i.item); await h.drop(db, x, await h.one(db, "SELECT id,order_item_id item,external_status_raw raw,observed_at::text at FROM claims WHERE id=$1", [key]) as h.Cancel); },
-    "상품 연결 해제": async (db, x, i) => { await h.release(db, x, i); await db.query("UPDATE order_items SET sale_option_id=NULL WHERE id=$1", [i.item]); await h.move(db, x.seller, "ORD-35", i.run, { owner: x.user, set: { supplier_id: null } }); },
+    "상품 연결 해제": async (db, x, i) => { await h.release(db, x, i); await relink(db, [i.item], null); await h.move(db, x.seller, "ORD-35", i.run, { owner: x.user, set: { supplier_id: null } }); },
     "품절": async (db, x, i) => { await h.release(db, x, i); },
     "공급처 변경": async (db, x, i) => { await h.release(db, x, i); await h.switched(db, x, i.run, x.secondSupplier); await h.assign(db, x, i, await h.another(db, x, x.secondSupplier, 2 + x.items.indexOf(i)), x.secondSupplier); },
   };

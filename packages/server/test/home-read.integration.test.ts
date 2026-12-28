@@ -88,7 +88,7 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
       await pg.setup.query("SET LOCAL ROLE sellerorder_owner");
       await pg.setup.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [isolated.sellerId, isolated.userId]);
       const listing = (await pg.setup.query("INSERT INTO sales_listings(seller_id,sales_source_id,source_listing_key,external_product_id,product_name_raw,option_text_raw,mapping_state) VALUES($1,$2,'claim-match','claim-match','매칭할 판매','','발견됨') RETURNING id", [isolated.sellerId, seeded.sourceId])).rows[0].id;
-      await pg.setup.query("UPDATE order_items SET listing_id=$2 WHERE id=$1", [item.id, listing]);
+      await pg.setup.query("UPDATE order_items SET listing_id=$2,mapping_rule_id=NULL WHERE id=$1", [item.id, listing]);
       const run = (await pg.setup.query("UPDATE fulfillment_runs SET state='매칭필요',version=version+1 WHERE id=$1 RETURNING version", [item.run_id])).rows[0];
       await pg.setup.query("INSERT INTO state_events(seller_id,domain,fulfillment_id,transition_id,from_state,to_state,aggregate_version,actor_type,occurred_at,policy_revision,correlation_id) VALUES($1,'fulfillment',$2,'TRN-ORD-02','신규','매칭필요',$3,'system',clock_timestamp(),'합성',gen_random_uuid())", [isolated.sellerId, item.run_id, run.version]);
       const claim = (await pg.setup.query("INSERT INTO claims(seller_id,order_item_id,sales_source_id,external_claim_key,origin,kind,external_status_raw,observed_at,return_state) VALUES($1,$2,$3,gen_random_uuid()::text,'manual','return','합성',clock_timestamp(),'접수감지') RETURNING id", [isolated.sellerId, item.id, seeded.sourceId])).rows[0].id;

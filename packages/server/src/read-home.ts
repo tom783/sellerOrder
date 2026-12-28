@@ -451,8 +451,10 @@ export class HomeReadRepository {
       }
       if (kind === "claim_check" && claim.kind === "exchange") {
         const resent = claim.replacement_run_id ? runById.get(claim.replacement_run_id) : undefined;
-        const replacement = replacementState(claim.replacement_run_id !== null, resent, !!resent && sendingRuns.has(resent.id), claim.exchange_outcome !== null);
-        return { ...known, replacement, supplierId: replacement === "shipped" && !unlinked ? supplierOf(resent).id : null };
+        const from = supplierOf(resent), state = replacementState(claim.replacement_run_id !== null, resent, !!resent && sendingRuns.has(resent.id), claim.exchange_outcome !== null);
+        // 직접 출고는 발주 시각이 되면 바로 공급사확인이라 아직 안 보냈을 수 있다. 송장 전을 가르는 값(T277-342)이 생기기 전까지 모름이다(R484).
+        const replacement = state === "shipped" && from.self ? null : state;
+        return { ...known, replacement, supplierId: replacement === "shipped" && !unlinked ? from.id : null };
       }
       return known;
     };

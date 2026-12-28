@@ -10,6 +10,7 @@ import { id, insert } from "./g11-fixture.ts";
 import { blocked, environment, outcome } from "./g11-test-env.ts";
 import { columns, fixture, publish, templateContext } from "./supplier-template-test.ts";
 import { changed, readyKnown, readyOnly } from "./schedule-count-fixture.ts";
+import { linked } from "./order-link-fixture.ts";
 
 // T277-140 차수의 전송 방식·전달 경로 고정, 자체 출고 전이, 보낼 발주 할 일(DB.md §24). 격리 PG17 전용.
 type Row = Record<string, unknown>;
@@ -62,7 +63,7 @@ try {
   // 상품 하나, 주문 하나가 든 차수. 배정까지 만들고 상태는 처음 그대로 둔다.
   async function order(client: pg.Client, batch: { id: string; supplier: string }, who: Who = a, option = who.option, assign = true) {
     const s = { seller_id: who.seller };
-    const item = await insert(client, "order_items", { ...s, order_id: who.order, sales_source_id: who.source, external_order_item_id: id(), sale_option_id: option, quantity: 1, name_snapshot: "합성", option_snapshot: "합성", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: new Date() });
+    const item = await insert(client, "order_items", { ...s, order_id: who.order, sales_source_id: who.source, external_order_item_id: id(), sale_option_id: option, ...await linked(client, s.seller_id, who.source, option), quantity: 1, name_snapshot: "합성", option_snapshot: "합성", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: new Date() });
     const run = await insert(client, "fulfillment_runs", { ...s, order_item_id: item, supplier_id: batch.supplier, kind: "primary", option_snapshot: {}, components_snapshot: [], state: "신규" });
     await move(client, run, "TRN-ORD-01", {}, {}, who);
     const line = await insert(client, "po_lines", { ...s, batch_id: batch.id, fulfillment_id: run, order_item_id: item, product_snapshot: "합성", option_snapshot: "합성", sku_snapshot: [], quantity: 1, supplier_id: batch.supplier });

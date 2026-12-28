@@ -3,6 +3,8 @@
 .task-head h1 { margin: 0; }
 .task-reason { display: flex; align-items: flex-start; gap: var(--space-related); min-height: 24px; margin-top: var(--space-stack); padding-block: calc((24px - var(--typography-item-line-height)) / 2); color: var(--color-status-caution-fg); font-size: var(--typography-item-font-size); font-weight: var(--typography-item-font-weight); line-height: var(--typography-item-line-height); }
 .task-reason[data-urgent] { color: var(--color-status-urgent-fg); }
+.task-reason.claim-delivery-result { color: var(--color-text-primary); }
+.claim-delivery-result .menu-icon { background: var(--color-status-ok); }
 /* 두 줄이면 아이콘은 첫 줄에 맞춘다. */
 .task-reason .menu-icon { flex-basis: var(--size-icon-sm); width: var(--size-icon-sm); height: var(--size-icon-sm); margin-top: calc((var(--typography-item-line-height) - var(--size-icon-sm)) / 2); }
 /* 까닭에 딸린 설명 한 줄. 까닭의 글자가 시작하는 곳에 맞추고, 까닭이 급해도 색을 바꾸지 않는다. */
@@ -15,7 +17,7 @@
 .task-message { margin-top: var(--space-group-detail); }
 .task-message h2 { color: var(--color-text-secondary); font-size: var(--typography-label-strong-font-size); font-weight: var(--typography-label-strong-font-weight); line-height: var(--typography-label-strong-line-height); letter-spacing: 0; }
 /* 16px은 문서에도 토큰이 없는 상자 안쪽 여백이다. */
-.task-message p { margin-top: var(--space-related); padding: 16px; border-radius: var(--radius-control); background: var(--color-bg-canvas); color: var(--color-text-primary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); white-space: pre-line; overflow-wrap: anywhere; }
+.task-message p { margin-top: var(--space-related); padding: 16px; border-radius: var(--radius-control); background: var(--color-bg-canvas); color: var(--color-text-primary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); white-space: pre-wrap; overflow-wrap: anywhere; }
 /* 버튼 위의 알리는 글. 버튼을 더할 때 버튼과의 사이는 space.stack이다. */
 .task-notices { display: grid; gap: var(--space-related); margin-top: var(--space-group-detail); }
 .task-notices p { display: flex; align-items: flex-start; gap: var(--space-related); min-height: 24px; padding-block: calc((24px - var(--typography-item-line-height)) / 2); color: var(--color-status-caution-fg); font-size: var(--typography-item-font-size); font-weight: var(--typography-item-font-weight); line-height: var(--typography-item-line-height); }
@@ -27,6 +29,12 @@
 /* 붙는 기준은 상세 칸의 안쪽 여백 안이라, 여백만큼 내려야 칸의 아래 끝에 붙는다. */
 .task-actions { position: sticky; bottom: calc(-1 * var(--space-page)); display: flex; flex-wrap: wrap; gap: var(--space-related); margin-top: var(--space-group-detail); background: var(--color-bg-surface); }
 .task-actions .primary-action { margin-top: 0; }
+.task-actions .claim-copy { min-inline-size: 105px; }
+.task-actions-notice { flex-basis: 100%; }
+.task-actions-notice:not(:has(.task-notices)) { position: absolute; inset: 0 auto auto 0; width: 1px; height: 1px; overflow: hidden; pointer-events: none; }
+.task-actions-notice .task-notices { margin-top: 0; }
+.task-actions-notice .task-notices + div .task-notices { margin-top: var(--space-related); }
+.task-actions:has(.task-actions-notice .task-notices) { row-gap: var(--space-stack); }
 .task-actions[data-stuck] { border-top: var(--border-width-default) solid var(--border-color-subtle); padding-block: var(--space-stack); }
 .task-actions-end { display: block; height: 1px; margin-top: -1px; }
 .task-links { margin-top: var(--space-group-detail); }

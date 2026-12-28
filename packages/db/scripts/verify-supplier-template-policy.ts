@@ -8,7 +8,7 @@ try {
   await e.migrate(); const root = await e.client(), db = await e.client("sellerorder_app");
   for (const count of [0, 1, 2] as const) for (const required of [false, true]) {
     await root.query("BEGIN"); const a = await fixture(root), normal = await additionalLine(root, a);
-    await components(root, a, count); await root.query("UPDATE order_items SET quantity=3 WHERE id=$1", [a.item]);
+    await components(root, a, count); await root.query("UPDATE order_items SET quantity=3 WHERE id=$1", [a.item]); await root.query("UPDATE po_lines SET quantity=3 WHERE order_item_id=$1", [a.item]);
     const cols = columns(); cols[2]!.required = required;
     const version = await publish(root, a.supplier, undefined, cols);
     await name(root, a, "대상 품목"); await name(root, normal, "정상 품목"); await root.query("COMMIT");

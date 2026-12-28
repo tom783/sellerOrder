@@ -19,7 +19,7 @@ type Detail = NonNullable<DetailTask["detail"]>;
 const read = (task: object, detail: Partial<Detail> = {}, patch: Partial<DetailTask> = {}) => { const value = homeTaskSchema.parse(task) as DetailTask; return { ...value, ...patch, detail: value.detail && { ...value.detail, ...detail } }; };
 const plain = (html: string) => html.replace(/<[^>]+>/g, "").trim();
 function shown(task: DetailTask, single = true, product: unknown = unread) {
-  const html = renderToStaticMarkup(createElement(taskKindView(task).Body, { task, productId: task.products[0]!.productId, product: product as typeof unread, recent: unread, single, now, round: 0 }));
+  const html = renderToStaticMarkup(createElement(taskKindView(task).Body, { task, productId: task.products[0]!.productId, product: product as typeof unread, recent: unread, single, now, round: 0, fresh: false }));
   const all = (pattern: RegExp) => [...html.matchAll(pattern)].map(match => plain(match[1]!));
   return { html, reason: all(/class="task-reason"[^>]*>(.*?)<\/p>/g)[0], icon: /class="task-reason"[^>]*><span class="menu-icon menu-icon-(\S+?)"/.exec(html)![1], urgent: html.includes('class="task-reason" data-urgent'),
     note: all(/class="task-reason-note">(.*?)<\/p>/g), notices: all(/menu-icon-circle-alert"[^>]*><\/span><span>(.*?)<\/span>/g), rows: [...html.matchAll(/<dt>(.*?)<\/dt><dd>(.*?)<\/dd>/g)].map(row => [row[1], plain(row[2]!)]) };
@@ -49,7 +49,8 @@ describe("확정 그림이 없는 종류의 상세(T277-257)", () => {
     for (const [task, reason, icon, urgent, rows] of cases) {
       const value = shown(read(task)), name = (task as { id: string }).id;
       expect([value.reason, value.icon, value.urgent, value.rows], name).toEqual([reason, icon, urgent, rows]);
-      expect(value.html, name).not.toMatch(/<(button|a|input|select)\b|보낼 문구|전달함|돌려보냈어요/);
+      expect(value.html, name).not.toMatch(/<(button|a|input|select)\b|전달함|돌려보냈어요/);
+      expect(value.html.includes("보낼 문구"), name).toBe(name === "resume-notice" || name === "collection-notice");
       // 할 일이 여럿이면 상자의 이름 줄이 처리할 일을 말한다.
       expect(shown(read(task), false).rows, name).toEqual(rows.filter(([label]) => label !== "처리할 일"));
     }

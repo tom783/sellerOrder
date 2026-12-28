@@ -3,6 +3,7 @@ import type pg from "pg";
 import { one, stage, type Placed, type Who } from "./dispatch-calendar-fixture.ts";
 import { flush, id, insert } from "./g11-fixture.ts";
 import * as h from "./manual-handoff-fixture.ts";
+import { relink } from "./order-link-fixture.ts";
 
 // T277-206 상품의 공급처나 연결을 바꾸는 저장(DB.md §27.6)의 시험 동작. 옮기는 서버(T277-203)가 지킬 잠금 순서와 문장 순서를 흉내 내며 제품 코드가 아니다. 표마다 한 문장으로 쓴다. 격리 PG17 전용.
 type Row = Record<string, unknown>;
@@ -50,7 +51,7 @@ export async function change(c: pg.Client, who: { seller: string | null; user: s
   await c.query("UPDATE po_lines l SET ended_at=$1 FROM switching m WHERE l.fulfillment_id=m.run AND l.ended_at IS NULL", [now]);
   await c.query("SELECT so_release_ended_assignment(old,item) FROM switching WHERE old IS NOT NULL ORDER BY item");
   const sides = p.next ? await c.query("SELECT o.id option_id,o.name option_name,q.id product_id,q.name product_name FROM sale_options o JOIN products q ON q.id=o.product_id WHERE o.id=ANY($1)", [p.options]) : null;
-  if (p.next || !p.to) await c.query("UPDATE order_items i SET sale_option_id=$1 FROM switching m WHERE i.id=m.item", [p.next ?? null]);
+  if (p.next || !p.to) await relink(c, (await c.query("SELECT item FROM switching ORDER BY item")).rows.map(r => r.item as string), p.next ?? null);
   // 5. 이행의 공급처를 덮어쓰고 옮긴 기록을 남긴다. 연결 해제는 매칭필요로 돌아간다.
   await c.query("UPDATE fulfillment_runs f SET supplier_id=$1,version=f.version+1,state=CASE WHEN $1::uuid IS NULL THEN '매칭필요' ELSE f.state END FROM switching m WHERE f.id=m.run", [p.to]);
   const moved = (await c.query(`INSERT INTO state_events(seller_id,domain,fulfillment_id,transition_id,from_state,to_state,aggregate_version,actor_type,actor_id,occurred_at,policy_revision,correlation_id,reason_code,switch_snapshot)
