@@ -413,6 +413,7 @@ export interface components {
         };
         FulfillmentSettings: {
             supplierId: string | null;
+            /** @description 상품이 따로 정한 시각 가운데 켜져 있고 끝나지 않은 시각만 준다(R504). 공급처와 같게 설정했거나 따로 정한 시각을 모두 끈 경우에는 둘 다 빈 배열을 준다. 두 경우는 getDispatchCalendar의 mode와 slots로 구분한다. 이 배열은 요일을 나타내지 않는다. */
             scheduleTimes: string[];
             /** @enum {string} */
             timezone: "Asia/Seoul";
