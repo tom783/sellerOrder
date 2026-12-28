@@ -45,6 +45,30 @@ export function ProductSales({ rest: unread, data, zero, linked }: { rest: Sales
   const search = useSearchParams(), stacked = useStacked();
   const [element, table] = useWide(), [open, setOpen] = useState(false);
   const total = data.productCount.value, rows = stacked && !open ? data.items.slice(0, firstRows) : data.items, rest = (total ?? data.items.length) - firstRows;
+  const scroll = useRef<HTMLDivElement>(null);
+  const hasRows = rows.length > 0;
+  useLayoutEffect(() => {
+    const scroller = scroll.current;
+    if (!table || stacked || !hasRows || !scroller) return;
+    const salesTable = scroller.querySelector("table");
+    const head = salesTable?.tHead, foot = salesTable?.tFoot;
+    if (!head || !foot) return;
+
+    // 열 이름이나 합계가 여러 줄이면 실제 높이만큼 초점의 스크롤 영역을 줄인다.
+    const measure = () => {
+      scroller.style.setProperty("--sales-head-height", `${head.getBoundingClientRect().height}px`);
+      scroller.style.setProperty("--sales-foot-height", `${foot.getBoundingClientRect().height}px`);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(head, { box: "border-box" });
+    observer.observe(foot, { box: "border-box" });
+    return () => {
+      observer.disconnect();
+      scroller.style.removeProperty("--sales-head-height");
+      scroller.style.removeProperty("--sales-foot-height");
+    };
+  }, [table, stacked, hasRows]);
   const note = salesNote(total, zero && data.sort === "work_priority", table), name = total === null ? "합계" : `합계 · ${number(total)}개`, options = optionText(optionTotal(data));
   const href = (id: string) => workHref("/", new URLSearchParams(search), id);
   // 상품을 일부만 읽었고 그 상품이 여섯 개보다 적으면 더 펼칠 것이 없다.
@@ -53,10 +77,13 @@ export function ProductSales({ rest: unread, data, zero, linked }: { rest: Sales
   const partial = unread && (!more || open) && <div className="sales-partial"><p role="status">{statusCopy.salesPartial}</p><span aria-hidden="true"> · </span><DispatchRecheck target="sales" inline error={unread.error} busy={unread.busy} onRetry={unread.again} /></div>;
   return <section className="home-sales" ref={element} aria-labelledby="home-sales-title" data-shape={table ? "table" : "list"}>
     <header><h2 id="home-sales-title">{statusCopy.sales}</h2>{note && <p>{note}</p>}</header>
-    {data.items.length === 0 ? partial || <p role="status">{noProducts(total, linked)}</p> : <>
-      <div className="sales-scroll" tabIndex={stacked ? undefined : 0} role={stacked ? undefined : "group"} aria-label={stacked ? undefined : `${statusCopy.sales} 스크롤`}>
+    {!hasRows ? partial || <p role="status">{noProducts(total, linked)}</p> : <>
+      <div className="sales-scroll" ref={scroll} tabIndex={stacked ? undefined : 0} role={stacked ? undefined : "group"} aria-label={stacked ? undefined : `${statusCopy.sales} 스크롤`}>
         {table ? <table><thead><tr>{statusCopy.columns.map(column => <th key={column} scope="col">{column}</th>)}</tr></thead>
-          <tbody>{rows.map(row => <tr key={row.productId}><th scope="row"><Link href={href(row.productId)} scroll={false}>{row.productName}</Link><Doubt coverage={row.coverage} revenue={row.revenue} /></th>
+          <tbody onFocus={event => {
+            // 초점 테두리는 링크 글자가 아니라 상품 행을 두른다.
+            if (!stacked && event.target.matches(":focus-visible")) event.target.closest("tr")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+          }}>{rows.map(row => <tr key={row.productId}><th scope="row"><Link href={href(row.productId)} scroll={false}>{row.productName}</Link><Doubt coverage={row.coverage} revenue={row.revenue} /></th>
             <td>{optionText(row.salesOptionCount)}</td><td>{channels(row.salesChannels, statusCopy.noChannels, statusCopy.unknown)}</td><td><Amount revenue={row.revenue} /></td><td>{canceled(row.revenue)}</td></tr>)}</tbody>
           {more && <tbody><tr><td colSpan={statusCopy.columns.length}>{more}</td></tr></tbody>}
           <tfoot><tr><th scope="row">{name}<Doubt coverage={data.coverage} revenue={data.totals} /></th><td>{options}</td><td /><td><Amount revenue={data.totals} /></td><td>{canceled(data.totals)}</td></tr></tfoot>

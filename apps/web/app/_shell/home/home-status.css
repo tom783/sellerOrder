@@ -16,6 +16,9 @@
 .status-unread .dispatch-recheck { margin-top: var(--space-stack); }
 .home-sales > :not(.sales-scroll) { flex-shrink: 0; }
 .sales-scroll { flex: 0 1 auto; min-height: calc(4 * var(--size-row-detail)); overflow-y: auto; }
+@media (width >= 960px) {
+  .home-sales[data-shape=table] > .sales-scroll { scroll-padding-block: var(--sales-head-height, 0px) var(--sales-foot-height, 0px); }
+}
 /* 안쪽에 그리면 줄의 배경에 가려 끊긴다. */
 .sales-scroll:focus-visible { outline-offset: 0; }
 @media (width < 960px) {

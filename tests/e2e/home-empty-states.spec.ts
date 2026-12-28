@@ -230,6 +230,49 @@ test.describe("상품별 판매 현황", () => {
     expect(painted).toEqual(Array.from({ length: 5 }, () => ({ headerOnTop: true, bodyBehind: true })));
   });
 
+  test("표에서 Tab과 Shift+Tab으로 이동할 때 초점이 간 상품 행이 고정된 줄에 가려지지 않는다", async ({ page }) => {
+    const products = salesRows(12).map(row => ({ ...row, salesOptionCount: null }));
+    await quietApi(page, { summary: "fail", sales: products });
+    await page.goto("/");
+    const scroll = sales(page).getByRole("group", { name: "상품별 판매 현황 스크롤" });
+    const links = scroll.getByRole("link");
+    await expect(links).toHaveCount(products.length);
+    await page.evaluate(() => document.fonts.ready);
+    await scroll.focus();
+    const hidden = [];
+    for (const [key, indices] of [
+      ["Tab", products.map((_, index) => index)],
+      ["Shift+Tab", products.map((_, index) => index).reverse()],
+    ] as const) {
+      if (key === "Shift+Tab") await page.keyboard.press("Tab");
+      for (const index of indices) {
+        await page.keyboard.press(key);
+        const link = links.nth(index);
+        await expect(link).toBeFocused();
+        const covered = await link.evaluate(element => {
+          const { top, bottom } = element.closest("tr")!.getBoundingClientRect();
+          const table = element.closest("table")!;
+          const head = table.tHead!.rows[0]!.cells[0]!.getBoundingClientRect();
+          const foot = table.tFoot!.rows[0]!.cells[0]!.getBoundingClientRect();
+          return top < head.bottom ? "머리글" : bottom > foot.top ? "합계" : null;
+        });
+        if (covered) hidden.push(`${key}: ${products[index]!.productName} (${covered})`);
+      }
+    }
+    expect(hidden).toEqual([]);
+    const padding = await scroll.evaluate(element => {
+      const table = element.querySelector("table")!;
+      const style = getComputedStyle(element);
+      return {
+        start: [parseFloat(style.scrollPaddingBlockStart), table.tHead!.getBoundingClientRect().height],
+        end: [parseFloat(style.scrollPaddingBlockEnd), table.tFoot!.getBoundingClientRect().height],
+      };
+    });
+    expect(padding.start[0]).toBe(padding.start[1]);
+    expect(padding.end[0]).toBe(padding.end[1]);
+    expect(padding.end[1]).toBeGreaterThan(padding.start[1]!);
+  });
+
   test("다섯 열과 맨 아래 합계를 보이고 목록만 안에서 넘기며 줄을 누르면 그 상품이 열린다", async ({ page }) => {
     const { asked } = await quietApi(page); await page.goto("/?from=2026-12-01T15%3A00%3A00Z&to=2026-12-02T15%3A00%3A00Z");
     await expect(sales(page).getByRole("columnheader")).toHaveText(["상품", "판매 옵션 수", "파는 판매처", "최근 30일 판매 금액", "취소·반품 건수"]);
