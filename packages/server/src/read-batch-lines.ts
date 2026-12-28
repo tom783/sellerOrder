@@ -12,13 +12,14 @@ export const batchLineEligible = sql<boolean>`case when b.template_snapshot_id i
 type BatchLine = S["BatchLine"];
 type MissingColumn = S["TemplateMissingColumn"];
 const publicReasons = new Map<string, NonNullable<BatchLine["exclusionReason"]>>([
-  ["CLAIM_OPEN", "CLAIM_OPEN"],
+  ["클레임 보류", "CLAIM_OPEN"],
   ["ORDER_CANCELED", "ORDER_CANCELED"],
-  ["MAPPING_INCOMPLETE", "MAPPING_INCOMPLETE"],
-  ["PREFLIGHT_FAILED", "PREFLIGHT_FAILED"],
-  ["EXCHANGE_DUPLICATE_SUSPECTED", "EXCHANGE_DUPLICATE_SUSPECTED"],
+  ["매칭 필요", "MAPPING_INCOMPLETE"],
+  ["교환 중복 의심", "EXCHANGE_DUPLICATE_SUSPECTED"],
   [templateReason, "TEMPLATE_REQUIRED_EMPTY"],
   ["quantity_unknown", "QUANTITY_UNKNOWN"],
+  ["발송 확인", "SHIP_CHECK_REQUIRED"],
+  ["받는 사람 없음", "RECIPIENT_UNAVAILABLE"],
 ]);
 
 type Member = {
@@ -39,6 +40,7 @@ export async function readBatchMembers(context: TenantContext, ids: readonly str
     ), membership as (
       select l.batch_id,l.order_item_id,l.product_snapshot,l.option_snapshot,l.quantity,i.sale_option_id,o.product_id,
         l.id,l.created_at,l.ended_at,e.id as exclusion_id,e.reason,${batchLineEligible} as eligible,
+        l.seller_id,l.fulfillment_id,i.cancel_confirmed_at,d.first_success,
         coalesce(b.delivered_at is not null and l.ended_at>d.first_success,false) as ended_after_delivery
       from po_lines l join purchase_orders b on b.seller_id=l.seller_id and b.id=l.batch_id
       join order_items i on i.seller_id=l.seller_id and i.id=l.order_item_id
@@ -55,8 +57,27 @@ export async function readBatchMembers(context: TenantContext, ids: readonly str
       order by batch_id,order_item_id,included desc,ended_at desc nulls first,created_at desc,id desc
     )
     select batch_id,order_item_id,product_snapshot,option_snapshot,quantity,sale_option_id,product_id,exclusion_id,reason,included
-    from latest
-    where included or not eligible and (ended_at is null or exclusion_id is not null and (ended_after_delivery or reason is distinct from 'ORDER_CANCELED'))
+    from latest l
+    where (included or not eligible and (ended_at is null or exclusion_id is not null))
+      and not case when l.exclusion_id is not null and l.ended_at is not null
+        and (l.first_success is null or l.ended_at<=l.first_success)
+      then l.reason='ORDER_CANCELED' or (
+        (
+          (l.cancel_confirmed_at is not null and (l.first_success is null or l.cancel_confirmed_at<l.first_success))
+          or exists (
+            select 1 from claims c
+            where c.seller_id=l.seller_id and c.order_item_id=l.order_item_id and c.cancel_replacement_run_id=l.fulfillment_id
+              and c.replacement_cancel_confirmed_at is not null
+              and (l.first_success is null or c.replacement_cancel_confirmed_at<l.first_success)
+          )
+        )
+        -- §16.3.1: determine the last line across all batches of this fulfillment.
+        and l.id=(
+          select n.id from po_lines n
+          where n.seller_id=l.seller_id and n.order_item_id=l.order_item_id and n.fulfillment_id=l.fulfillment_id
+          order by n.ended_at desc nulls first,n.created_at desc,n.id desc limit 1
+        )
+      ) else false end
     order by batch_id,order_item_id`.execute(tx);
   return Map.groupBy(rows, row => row.batch_id);
 }

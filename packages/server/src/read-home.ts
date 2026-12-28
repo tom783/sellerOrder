@@ -40,7 +40,8 @@ export interface HomeFacts {
 export class HomeReadRepository {
   async load(context: TenantContext, facts: SourceFacts): Promise<HomeFacts> {
     const { tx } = context;
-    const items = await tx.selectFrom("order_items").select(["id", "listing_id", "sale_option_id", "cancel_confirmed_at", "dispatch_due_at", "mutation_revision", "external_order_type"]).execute();
+    const items = await tx.selectFrom("order_items").select(["id", "listing_id", "sale_option_id", "quantity_unit", "mapping_rule_id",
+      "cancel_confirmed_at", "dispatch_due_at", "mutation_revision", "external_order_type"]).execute();
     const runs = await tx.selectFrom("fulfillment_runs").select(["id", "order_item_id", "state", "ended_at", "kind", "replacement_claim_id", "created_at", "supplier_id", "current_shipment_id"]).execute();
     const batches = await tx.selectFrom("purchase_orders").selectAll().execute();
     const period = kstPeriod(facts.asOf), dayFrom = new Date(Date.parse(period.to) - 86_400_000), dayTo = new Date(period.to);
@@ -153,17 +154,19 @@ export class HomeReadRepository {
         && item?.listing_id && matchingItems.has(item.id)) addEvidence(item.listing_id, index);
     }
     const mappedExceptions = new Set<string>();
+    const uncoveredMatchingItems = new Set(matchingItems);
     const mappingSources = new Map<TaskFact, { states: string[]; options: string[]; waiting: string[]; counted?: TaskValues["waiting"] }>();
+    const mappedOptions = (listing: string) => (mappingsByListing.get(listing) ?? []).flatMap(mapping => {
+      const option = optionById.get(mapping.sale_option_id);
+      return option && productIdSet.has(option.product_id) ? [option] : [];
+    });
     for (const [key, members] of groups) {
       const hasOrder = members.some(listing => (itemsByListing.get(listing.id) ?? []).some(item => {
         const run = activeRunByItem.get(item.id);
         return run && !["발송처리완료", "이행중단", "수취인가림"].includes(run.state);
       }));
       const excluded = hasOrder ? [] : members.filter(listing => {
-        const options = (mappingsByListing.get(listing.id) ?? []).flatMap(mapping => {
-          const option = optionById.get(mapping.sale_option_id);
-          return option && option.retired_at === null && productIdSet.has(option.product_id) ? [option] : [];
-        });
+        const options = mappedOptions(listing.id);
         return options.length > 0 && options.every(option => !activeProductIds.has(option.product_id));
       });
       for (const listing of excluded) for (const index of evidenceByListing.get(listing.id) ?? []) mappedExceptions.add(facts.exceptions[index]!.id);
@@ -173,25 +176,23 @@ export class HomeReadRepository {
       const ids = kept.map(l => l.id);
       const evidence = [...new Set(ids.flatMap(id => [...evidenceByListing.get(id) ?? []]))].sort((a, b) => a - b).map(index => facts.exceptions[index]!);
       if (!kept.some(l => ["발견됨", "제안있음", "재확인필요"].includes(l.mapping_state)) && !evidence.length) continue;
-      // A former order option survives unlinking and is not evidence of a current mapping.
-      const products = [...new Set(ids.flatMap(id => mappingsByListing.get(id) ?? []).flatMap(m => {
-        const option = optionById.get(m.sale_option_id);
-        return option && option.retired_at === null && productIdSet.has(option.product_id) && (hasOrder || activeProductIds.has(option.product_id)) ? [option.product_id] : [];
-      }))].sort(scalarCompare);
+      // 주문이 걸린 줄은 보관한 옵션도 활성 연결 규칙을 따라 그 상품에 붙인다(DB.md §22.3).
+      const options = ids.flatMap(mappedOptions).filter(option => hasOrder || option.retired_at === null && activeProductIds.has(option.product_id));
+      const products = [...new Set(options.map(option => option.product_id))].sort(scalarCompare);
       evidence.forEach(e => mappedExceptions.add(e.id));
       const dues = evidence.flatMap(e => { const due = finiteDate(e.due_at); return due ? [due.getTime()] : []; });
       const task: TaskFact = { action: "mapping", kind: "mapping_group", target: null, operation: null, category: "발주·상품", urgent: evidence.some(isUrgent), dueAt: dues.length ? new Date(Math.min(...dues)) : null,
         relation: products.length ? "product" : "unlinked_sale", products, exceptions: evidence.map(e => e.id), listings: ids, jobs: [] };
       add(task, key);
+      const waiting = ids.flatMap(id => itemsByListing.get(id) ?? []).filter(item => matchingItems.has(item.id)).map(item => item.id);
+      for (const item of waiting) uncoveredMatchingItems.delete(item);
       mappingSources.set(task, { states: kept.map(listing => listing.mapping_state),
-        options: products.length ? [...new Set(ids.flatMap(id => mappingsByListing.get(id) ?? []).flatMap(m => { const option = optionById.get(m.sale_option_id); return option && option.retired_at === null && products.includes(option.product_id) ? [option.id] : []; }))] : [],
-        waiting: ids.flatMap(id => itemsByListing.get(id) ?? []).filter(item => matchingItems.has(item.id)).map(item => item.id) });
+        options: [...new Set(options.map(option => option.id))], waiting });
     }
-    for (const itemId of matchingItems) {
-      const item = itemById.get(itemId); if (!item) continue;
-      if (!item.listing_id) {
-        gaps.push({ exceptionId: item.id, kind: "matching", causeDomain: "order_item", missing: "직접 주문 매칭 필요의 예외 근거" });
-      }
+    // 매칭 필요가 다른 할 일을 가릴 수 있으므로 실제 연결 할 일에 담기지 않은 주문은 부분 확인으로 남긴다.
+    for (const item of uncoveredMatchingItems) {
+      gaps.push({ exceptionId: item, kind: "matching", causeDomain: "order_item", missing: itemById.get(item)?.listing_id
+        ? "판매 줄 매칭 필요의 연결 상태 또는 예외 근거" : "직접 주문 매칭 필요의 예외 근거" });
     }
     for (const e of facts.exceptions) {
       if (mappedExceptions.has(e.id)) continue;
