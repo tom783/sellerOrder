@@ -289,7 +289,7 @@ it("조회 중 제외가 커밋돼도 같은 응답의 오늘 발주와 차수 �
   const pending = get<S["Dashboard"]>("/dashboard", s, server);
   try {
     await started.promise;
-    await write(s, () => exclude(s, held, "CLAIM_OPEN"));
+    await write(s, () => exclude(s, held, "클레임 보류"));
     proceed.resolve();
     const first = await pending;
     expect(first.counts?.todayDispatch).toMatchObject({ total: 2, toSend: 2 });
