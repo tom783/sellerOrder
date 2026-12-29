@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { setTimeout as delay } from "node:timers/promises";
+import { sql } from "kysely";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { authFixture, syntheticManifest } from "./auth-fixture.ts";
-import { SellerAuthApi } from "../src/seller-auth-api.ts";
+import { routeSellerAuth, SellerAuthApi } from "../src/seller-auth-api.ts";
 import { ConsentRepository } from "../src/consent-repository.ts";
 import { OwnerApi } from "../src/owner-api.ts";
 import { OwnerSessions } from "../src/auth.ts";
@@ -21,6 +23,81 @@ function submit(source: Source, key = randomUUID(), body: object = input(), head
     "x-signup-csrf-token": source.csrf, "idempotency-key": key, "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
 }
 function read(path: string, cookie: string) { return new Request(`${base}${path}`, { headers: { cookie } }); }
+
+async function deadlineRequests() {
+  const signup = await pg.signupSource();
+  const created = await api.submitSignupConsents(submit(await pg.signupSource()));
+  expect(created.status).toBe(204);
+  const ownerCookie = created.headers.get("set-cookie")!.split(";")[0]!;
+  return () => [read("/v1/session", ownerCookie), read("/v1/auth/consents", `so_signup=${signup.token}`)];
+}
+
+async function expectAuthDeadlines(reads: Promise<Response | undefined>[]) {
+  const checked = reads.map(async (pending, index) => {
+    const path = index === 0 ? "/v1/session" : "/v1/auth/consents";
+    const response = await Promise.race([pending, delay(11_000, undefined, { ref: false }).then(() => {
+      throw new Error(`11초가 지나도 ${path} 응답이 없습니다.`);
+    })]);
+    expect(response?.status, path).toBe(503);
+    expect(response!.headers.get("content-type")).toBe("application/problem+json");
+    expect(await response!.json()).toMatchObject({ code: "TEMPORARILY_UNAVAILABLE", retryable: true });
+  });
+  await Promise.all(checked);
+}
+
+describe("세션과 동의 문서 조회의 전체 10초 한도", () => {
+  it("포화된 풀에서 두 조회가 503으로 끝나고 늦게 받은 연결을 풀에 반환한다", async () => {
+    const requests = await deadlineRequests();
+    const held = await Promise.all(Array.from({ length: pg.pool.options.max! }, () => pg.pool.connect()));
+    const authenticate = vi.spyOn(api.sessions, "authenticate");
+    const identify = vi.spyOn(api.consents, "identify");
+    const reads = requests().map(request => routeSellerAuth(request, () => api));
+    try {
+      try { await expectAuthDeadlines(reads); }
+      finally {
+        for (const client of held) client.release();
+        await Promise.allSettled(reads);
+      }
+      await expect.poll(() => [pg.pool.waitingCount, pg.pool.idleCount]).toEqual([0, held.length]);
+      expect(authenticate).not.toHaveBeenCalled();
+      expect(identify).not.toHaveBeenCalled();
+      for (const request of requests()) expect((await routeSellerAuth(request, () => api))?.status).toBe(200);
+    } finally { authenticate.mockRestore(); identify.mockRestore(); }
+  }, 20_000);
+
+  it("두 조회 모두 연결을 기다린 시간을 인증 SQL의 10초 한도에서 차감한다", async () => {
+    const requests = await deadlineRequests();
+    const sessions = new OwnerSessions(pg.manifest.digest, base), consents = new ConsentRepository();
+    const cancelled: string[] = [];
+    async function slowAuthentication(tx: Parameters<OwnerSessions["authenticate"]>[0], path: string) {
+      await sql`select pg_sleep(4)`.execute(tx);
+      try { await sql`select pg_sleep(4)`.execute(tx); }
+      catch (error) {
+        if (error && typeof error === "object" && "code" in error && error.code === "25P04") cancelled.push(path);
+        throw error;
+      }
+    }
+    const authenticate = sessions.authenticate.bind(sessions), identify = consents.identify.bind(consents);
+    vi.spyOn(sessions, "authenticate").mockImplementation(async (tx, credential) => {
+      await slowAuthentication(tx, "/v1/session");
+      return authenticate(tx, credential);
+    });
+    vi.spyOn(consents, "identify").mockImplementation(async (tx, ...args) => {
+      await slowAuthentication(tx, "/v1/auth/consents");
+      return identify(tx, ...args);
+    });
+    const slowApi = new SellerAuthApi(pg.db, pg.manifest, sessions, consents);
+    const held = await Promise.all(Array.from({ length: pg.pool.options.max! }, () => pg.pool.connect()));
+    const reads = requests().map(request => routeSellerAuth(request, () => slowApi));
+    const release = delay(4_000).then(() => { for (const client of held) client.release(); });
+    try {
+      await Promise.all([release, expectAuthDeadlines(reads)]);
+      await expect.poll(() => [...cancelled].sort()).toEqual(["/v1/auth/consents", "/v1/session"]);
+      for (const request of requests()) expect((await routeSellerAuth(request, () => api))?.status).toBe(200);
+    } finally { await Promise.allSettled([release, ...reads]); }
+  }, 20_000);
+});
+
 async function state(userId: string) {
   return (await pg.setup.query(`SELECT (SELECT count(*)::int FROM sellers WHERE owner_user_id=$1) sellers,
     (SELECT count(*)::int FROM seller_sessions WHERE user_id=$1 AND session_kind='owner') owners,
