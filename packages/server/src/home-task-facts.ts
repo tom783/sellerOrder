@@ -23,7 +23,7 @@ export interface TaskValues {
   supplierAnswer: SupplierAnswer | null; supplierId: string | null;
   /** 이 할 일을 끝내면 발주될 주문. count가 0이면 확인된 0건이다. */
   waiting: { count: number; earliest: Date | null } | null;
-  lastCollectedAt: Date | null; replacement: "none" | "stopped" | "shipped" | null;
+  lastCollectedAt: Date | null; replacement: Row<"read_snapshot_tasks">["replacement_state"];
   shipment: { id: string; orderRevision: string } | null;
   /** 지금 연결된 공급처인데 그 발주를 연결로 올리지 않아 판매자가 알려야 하는지(DB.md §30.11). 직접 출고면 말할 것이 없다. */
   sentOutsideConnection?: boolean | null;
