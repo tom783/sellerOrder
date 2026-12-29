@@ -1,14 +1,17 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { fixture } from "./pg-fixture.ts";
-import { dayEnd, homeValues, hours, kstAt, when } from "./fixtures/home-values.ts";
+import { homeBusinessDay, homeValues, when, type HomeDates } from "./fixtures/home-values.ts";
 import { schemaErrors, webErrors } from "./fixtures/openapi-schema.ts";
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
 import type { S } from "../src/read-model.ts";
 
 // T277-228 (가). 저장된 실제 스냅샷을 HTTP로 읽어 값과 계약을 함께 본다.
 let pg: Awaited<ReturnType<typeof fixture>>, http: Awaited<ReturnType<typeof readProviderHttp>>;
-beforeAll(async () => { pg = await fixture(); http = await readProviderHttp(pg); });
+let startDay: Awaited<ReturnType<typeof homeBusinessDay>>;
+let dayEnd: HomeDates["dayEnd"], hours: HomeDates["hours"], kstAt: HomeDates["kstAt"];
+beforeAll(async () => { pg = await fixture(); startDay = await homeBusinessDay(pg); http = await readProviderHttp(pg); });
+beforeEach(async () => { ({ dayEnd, hours, kstAt } = await startDay()); });
 afterAll(async () => { await http?.close(); await pg?.close(); });
 
 async function get<T>(schema: string, path: string, token: string): Promise<T> {
@@ -32,7 +35,7 @@ const rowsOf = (token: string, snapshot: string, more = "") => all<S["HomeTaskRo
 
 /** 상품마다 할 일 하나. 이름이 곧 시험하는 경우다. */
 async function seedTasks(label: string) {
-  const o = await pg.owner(label), v = homeValues(pg, o);
+  const o = await pg.owner(label), v = homeValues(pg, o, hours);
   await v.build(async () => {
     await v.source();
     const make = async (name: string) => (await v.product(name)).option;
@@ -113,7 +116,7 @@ it("할 일마다 배지, 기한, 클레임, 주문한 날을 원천에서 확�
 });
 
 it("보내기의 결과를 기다리는 네 상태에 온 취소는 취소 확인이고 나갔는지는 모름이다 (TRN-CAN-46)", async () => {
-  const o = await pg.owner("보내는 중 취소"), v = homeValues(pg, o), states = ["전송중", "사람확인대기", "판매자발송대기", "방확인대기", "전달됨"];
+  const o = await pg.owner("보내는 중 취소"), v = homeValues(pg, o, hours), states = ["전송중", "사람확인대기", "판매자발송대기", "방확인대기", "전달됨"];
   await v.build(async () => {
     await v.source();
     for (const state of states) {
@@ -131,7 +134,7 @@ it("보내기의 결과를 기다리는 네 상태에 온 취소는 취소 확�
 it("쪽을 넘기는 사이 원천이 바뀌어도 같은 스냅샷의 값은 그대로다", async () => {
   const o = await seedTasks("쪽 넘김"), summary = await summaryOf(o.token), before = await tasksOf(o.token, summary.snapshot), beforeRows = await rowsOf(o.token, summary.snapshot);
   const first = await get<Page<S["HomeTask"]>>("HomeTaskPage", `/home/tasks?homeSnapshot=${summary.snapshot}&limit=3`, o.token);
-  await homeValues(pg, o).build(async () => {
+  await homeValues(pg, o, hours).build(async () => {
     await pg.setup.query("UPDATE claims SET deadline_at=NULL,deadline_date_only=NULL,cancel_state=CASE WHEN kind='cancel' THEN '출고확인중' END WHERE seller_id=$1", [o.sellerId]);
     await pg.setup.query("UPDATE order_items SET dispatch_due_at=NULL WHERE seller_id=$1", [o.sellerId]);
     await pg.setup.query("UPDATE orders SET ordered_at=now() WHERE seller_id=$1", [o.sellerId]);
@@ -147,7 +150,7 @@ it("쪽을 넘기는 사이 원천이 바뀌어도 같은 스냅샷의 값은 �
 });
 
 it("연결 할 일은 연결 상태와 빠진 칸으로 배지를, 걸린 주문과 켜진 발주 시각으로 기한을 정한다", async () => {
-  const o = await pg.owner("연결 할 일"), v = homeValues(pg, o);
+  const o = await pg.owner("연결 할 일"), v = homeValues(pg, o, hours);
   await v.build(async () => {
     await v.source();
     const wait = async (name: string, option: string | undefined, dues: { due: Date; shipping: Date | null }[], state = "연결됨") => {
@@ -187,7 +190,7 @@ it("연결 할 일은 연결 상태와 빠진 칸으로 배지를, 걸린 주문
 });
 
 it("발송 기한을 넘기는 발주는 공급처 줄 하나이고 배지 자리가 없다", async () => {
-  const o = await pg.owner("공급처 줄"), v = homeValues(pg, o);
+  const o = await pg.owner("공급처 줄"), v = homeValues(pg, o, hours);
   await v.build(async () => {
     await v.source();
     const a = await v.product("사과"), b = await v.product("배"), late = [await v.order(a.option, "신규", { due: dayEnd(0) }), await v.order(b.option, "신규", { due: dayEnd(0) }), await v.order(b.option, "신규", { due: dayEnd(9) })];
@@ -206,7 +209,7 @@ it("발송 기한을 넘기는 발주는 공급처 줄 하나이고 배지 자�
 
 it("가장 가까운 마감은 있음, 확인된 없음, 모름을 가른다", async () => {
   const one = async (label: string, work: (v: ReturnType<typeof homeValues>) => Promise<void>, keepRemote = false) => {
-    const o = await pg.owner(label), v = homeValues(pg, o);
+    const o = await pg.owner(label), v = homeValues(pg, o, hours);
     await v.build(async () => { if (!keepRemote) await v.source(); await work(v); });
     return summaryOf(o.token);
   };
@@ -224,7 +227,7 @@ it("가장 가까운 마감은 있음, 확인된 없음, 모름을 가른다", a
 });
 
 it("상품과 무관한 할 일에는 채운 값이 없고 저장한 행도 빈 시각을 없음으로 말하지 않는다", async () => {
-  const o = await pg.owner("수집 지연"), v = homeValues(pg, o);
+  const o = await pg.owner("수집 지연"), v = homeValues(pg, o, hours);
   await v.build(async () => {
     await v.source();
     const connection = (await pg.setup.query("SELECT id FROM channel_connections WHERE seller_id=$1", [o.sellerId])).rows[0].id;
@@ -246,7 +249,7 @@ it("상품과 무관한 할 일에는 채운 값이 없고 저장한 행도 빈 
 });
 
 it("다른 판매자의 할 일과 스냅샷은 읽지 못한다", async () => {
-  const mine = await seedTasks("내 판매자"), other = await pg.owner("다른 판매자"), v = homeValues(pg, other);
+  const mine = await seedTasks("내 판매자"), other = await pg.owner("다른 판매자"), v = homeValues(pg, other, hours);
   await v.build(async () => { await v.source("다른 판매처"); await v.listing("남의 판매", "발견됨"); });
   const summary = await summaryOf(mine.token), theirs = await summaryOf(other.token);
   expect(theirs.taskGroupCounts).toEqual({ connection_inventory: 1 });
