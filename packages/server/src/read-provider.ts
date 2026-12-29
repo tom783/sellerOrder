@@ -24,9 +24,22 @@ export class ReadProvider {
   constructor(source = new ReadSourceRepository(), home = new HomeReadRepository(), snapshots = new ReadSnapshotRepository(source, home)) {
     this.source = source; this.home = home; this.snapshots = snapshots; this.dashboard = new DashboardReader(source); this.homePages = new HomeReader(snapshots, this.dashboard);
   }
+  private async snapshotFacts(context: TenantContext, scope?: "catalog" | "home_projection" | "connection_rows"): Promise<SourceFacts> {
+    const facts = await this.source.load(context, scope);
+    // Classification and route are frozen in the snapshot. Fresh access, masking
+    // and collection boundaries still enter every call to the binding and lock.
+    facts.visibility = digest([facts.visibility.toString("hex"), facts.coverage.tasks.state, facts.coverage.tasks.stale]);
+    return facts;
+  }
+
+  async homeRequest(context: TenantContext, query: ReadQuery): Promise<{ facts: SourceFacts; home?: HomeFacts }> {
+    if (!query.snapshot && !query.cursor) return this.current(context);
+    const needsCatalog = query.operation === "listProducts" || query.operation === "listHomeTasks" && query.view !== "rows";
+    return { facts: await this.snapshotFacts(context, needsCatalog ? "catalog" : "home_projection") };
+  }
+
   async current(context: TenantContext): Promise<{ facts: SourceFacts; home: HomeFacts }> {
-    const facts = await this.source.load(context), home = await this.home.load(context, facts);
-    const visibility = digest([facts.visibility.toString("hex"), facts.coverage.tasks.state, facts.coverage.tasks.stale]);
+    const facts = await this.snapshotFacts(context), home = await this.home.load(context, facts);
     const batchesWithItems = new Set(home.items.map(item => item.batch_id));
     const unknownRoutes = home.dispatches.filter(batch => batch.channel_snapshot !== "self" && batch.channel_snapshot !== "manual" && batch.channel_snapshot !== "trade_link"
       && batchesWithItems.has(batch.id) && batch.state !== "취소됨" && (batch.delivered_at === null || batch.state === "전달실패"));
@@ -44,10 +57,6 @@ export class ReadProvider {
     } else if (facts.coverage.tasks.state !== "complete") {
       facts.coverage.tasks = { state: "partial", asOf: facts.asOf, stale: true };
     }
-    // Classification is frozen in the snapshot; resolving a task later does not change authorization.
-    facts.visibility = visibility;
-    // Route is frozen inside the home snapshot, so a later route change must not
-    // invalidate an already issued snapshot's visibility boundary.
     if (unknownRoutes.length) {
       console.warn(JSON.stringify({ event: "home_unknown_dispatch_route", count: unknownRoutes.length, batchIds: unknownRoutes.map(batch => batch.id) }));
       facts.coverage.tasks = { state: "partial", asOf: facts.asOf, stale: true };
@@ -60,16 +69,17 @@ export class ReadProvider {
     return { facts, home };
   }
 
-  async getHomeSummary(context: TenantContext, query: ReadQuery) { const { facts, home } = await this.current(context); return this.homePages.summary(context, facts, query, home); }
+  async getHomeSummary(context: TenantContext, query: ReadQuery) { const { facts, home } = await this.homeRequest(context, query); return this.homePages.summary(context, facts, query, home); }
   async listHomeTasks(context: TenantContext, query: ReadQuery) {
-    const { facts, home } = await this.current(context);
+    const { facts, home } = await this.homeRequest(context, query);
     return query.view === "rows" ? this.homePages.taskRows(context, facts, query, home) : this.homePages.tasks(context, facts, query, home);
   }
-  async listHomeDispatches(context: TenantContext, query: ReadQuery) { const { facts, home } = await this.current(context); return this.homePages.dispatches(context, facts, query, home); }
-  async listHomeProductSales(context: TenantContext, query: ReadQuery) { return this.homePages.sales(context, (await this.current(context)).facts, query); }
+  async listHomeDispatches(context: TenantContext, query: ReadQuery) { const { facts, home } = await this.homeRequest(context, query); return this.homePages.dispatches(context, facts, query, home); }
+  async listHomeProductSales(context: TenantContext, query: ReadQuery) { return this.homePages.sales(context, await this.snapshotFacts(context), query); }
 
   async listProducts(context: TenantContext, query: ReadQuery): Promise<S["ProductPage"]> {
-    const { facts, home } = await this.current(context), selection = await this.snapshots.select(context, facts, query, home);
+    const { facts, home } = query.homeFilter ? await this.homeRequest(context, query) : { facts: await this.snapshotFacts(context) };
+    const selection = await this.snapshots.select(context, facts, query, home);
     const position = selection.sort === "registered" ? "registered_position" : selection.sort === "work_priority" ? "work_position" : "urgent_position";
     const frozen = selection.root.kind === "products";
     let candidates: FrozenProduct[] = frozen ? await context.tx.selectFrom("read_snapshot_product_list_items").selectAll()
@@ -81,7 +91,7 @@ export class ReadProvider {
     let pendingAttributionIncomplete = false;
     const pending = new Map<string, { group: "overdue" | "today" | "automatic"; pending: Set<string>; automatic: Set<string> }>();
     if (query.homeFilter === "today_dispatch") {
-      const { model } = await this.homePages.model(context, facts, selection);
+      const { model } = await this.homePages.model(context, facts, selection, { affectedScope: "none" });
       const rank = { overdue: 0, today: 1, automatic: 2 } as const;
       pendingKnown = model.dispatchKnown;
       pendingAttributionIncomplete = model.pendingAttributionIncomplete;
@@ -149,7 +159,7 @@ export class ReadProvider {
   }
 
   async listConnectionRows(context: TenantContext, query: ReadQuery): Promise<S["ListingConnectionRowPage"]> {
-    const { facts } = await this.current(context), selection = await this.snapshots.select(context, facts, query);
+    const facts = await this.snapshotFacts(context, "connection_rows"), selection = await this.snapshots.select(context, facts, query);
     const page = await context.tx.selectFrom("read_snapshot_connection_rows").selectAll().where("snapshot_id", "=", selection.root.id)
       .where("position", ">", String(selection.after)).orderBy("position").limit(query.limit + 1).execute();
     const hasMore = page.length > query.limit, visible = page.slice(0, query.limit), order = ["발견됨", "제안있음", "연결됨", "재확인필요"] as const;

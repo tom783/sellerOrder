@@ -6,8 +6,10 @@ import { HomeReadRepository } from "../src/read-home.ts";
 import { inTenant } from "../src/transaction.ts";
 import { ReadProvider } from "../src/read-provider.ts";
 import { fixture } from "./pg-fixture.ts";
-import { homeValues } from "./fixtures/home-values.ts";
+import { homeValues, hours } from "./fixtures/home-values.ts";
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
+import type { S } from "../src/read-model.ts";
+import { seedOpenHistory } from "./fixtures/order-history.ts";
 import { seedReadProvider, seedTodayDispatch } from "./fixtures/read-provider.ts";
 
 let pg: Awaited<ReturnType<typeof fixture>>, http: Awaited<ReturnType<typeof readProviderHttp>>;
@@ -157,4 +159,118 @@ it("연결된 판매 줄의 공급사불가 주문은 공급처 품절 할 일�
   const tasks = await response.json();
   expect(tasks.items).toMatchObject([{ processingAction: "supplier_resolution", badgeKind: "out_of_stock", group: "stock_claim",
     target: { kind: "order_item", id: item }, products: [{ productId: product }] }]);
+});
+
+it("닫힌 이력이 늘어도 조회 결과 행 수가 늘지 않고, 오래된 열린 일은 남긴다", async () => {
+  const owner = await pg.owner("장기 이력과 열린 일"), ids = await seedOpenHistory(pg, owner);
+  const reads = new ReadProvider(), homeLoad = vi.spyOn(reads.home, "load");
+  let rows = 0;
+  const db = pg.db.withPlugin({
+    transformQuery: ({ node }) => node,
+    async transformResult({ result }) { rows += result.rows.length; return result; },
+  });
+  const api = await readProviderHttp({ ...pg, db }, reads);
+  const read = async <T>(path: string) => {
+    rows = 0;
+    const response = await api.get(path, owner.token);
+    expect(response.status, await response.clone().text()).toBe(200);
+    return { value: await response.json() as T, rows };
+  };
+  const measure = async () => {
+    const summary = await read<S["HomeSummary"]>("/home/summary"), token = summary.value.snapshot;
+    const tasks = await read<S["HomeTaskPage"]>(`/home/tasks?homeSnapshot=${token}&limit=100`);
+    const tracking = `/home/tasks?homeSnapshot=${token}&category=${encodeURIComponent("송장")}&limit=1`;
+    const first = await read<S["HomeTaskPage"]>(tracking);
+    expect(first.value.nextCursor).not.toBeNull();
+    const next = await read<S["HomeTaskPage"]>(`${tracking}&cursor=${first.value.nextCursor}`);
+    expect(next.value.items[0]?.processingAction).toBe("tracking_confirmation");
+    const rowsPage = await read<S["HomeTaskRowPage"]>(`/home/tasks?view=rows&homeSnapshot=${token}`);
+    const dispatches = await read<S["HomeDispatchPage"]>(`/home/dispatches?homeSnapshot=${token}`);
+    const products = await read<S["ProductPage"]>("/products");
+    const product = await read<S["Product"]>(`/products/${ids.product}`);
+    const connection = await read<S["ListingConnectionRowPage"]>("/listing-connection-rows?limit=1");
+    expect(connection.value.nextCursor).not.toBeNull();
+    const connectionNext = await read<S["ListingConnectionRowPage"]>(`/listing-connection-rows?cursor=${connection.value.nextCursor}&limit=1`);
+    return { summary, tasks, dispatches, counts: [summary.rows, tasks.rows, first.rows, next.rows, rowsPage.rows, dispatches.rows,
+      products.rows, product.rows, connection.rows, connectionNext.rows] };
+  };
+  try {
+    const first = await measure();
+    const actions = first.tasks.value.items.map(task => task.processingAction);
+    expect(actions).toEqual(expect.arrayContaining(["mapping", "supplier_resolution", "tracking_input", "tracking_confirmation", "template_input",
+      "claim_confirmation", "canceled_shipment", "send_batch", "batch_confirmation", "kakao_delivery_confirmation", "supplier_upload_manual"]));
+    for (const id of [ids.cancel, ids.unlinkedCancel, ids.returnedClaim, ids.exchange]) {
+      expect(first.tasks.value.items.find(task => task.target.id === id)?.processingAction).toBe("claim_confirmation");
+    }
+    expect(first.tasks.value.items.find(task => task.target.id === ids.unlinkedCancel)?.relation).toBe("unlinked_claim");
+    expect(first.dispatches.value.items).toEqual(expect.arrayContaining([expect.objectContaining({ id: ids.batch, includedOrderCount: 1 })]));
+    expect(first.dispatches.value.excludedOrders?.items).toEqual(expect.arrayContaining([expect.objectContaining({ productId: ids.product, reason: "marketplace_canceled", orderCount: 1 })]));
+    expect(homeLoad).toHaveBeenCalledTimes(1);
+
+    // 늘어난 자료는 1년 전 일반 이력이다. 개인정보 가림 UUID도 그 수만큼 늘어난다.
+    const v = homeValues(pg, owner);
+    await v.build(async () => {
+      const { rows: [source] } = await pg.setup.query<{ id: string }>("SELECT id FROM sales_sources WHERE seller_id=$1 AND kind='manual'", [owner.sellerId]);
+      await pg.setup.query(`CREATE TEMP TABLE long_history ON COMMIT DROP AS SELECT n,gen_random_uuid() AS item,gen_random_uuid() AS ord,
+        gen_random_uuid() AS exception,gen_random_uuid() AS run,gen_random_uuid() AS job FROM generate_series(1,1024) n`);
+      await pg.setup.query(`INSERT INTO orders(id,seller_id,sales_source_id,external_order_id,origin,ordered_at,created_at)
+        SELECT ord,$1,$2,'닫힘-'||n,'manual',now()-interval '365 days',now()-interval '365 days' FROM long_history`, [owner.sellerId, source!.id]);
+      await pg.setup.query(`INSERT INTO order_items(id,seller_id,order_id,sales_source_id,external_order_item_id,sale_option_id,quantity,quantity_unit,name_snapshot,option_snapshot,external_status_raw,external_order_type,external_observed_at,created_at)
+        SELECT item,$1,ord,$2,'닫힘-'||n,$3,1,'sale_option','합성','','합성','SALE',now()-interval '365 days',now()-interval '365 days' FROM long_history`,
+      [owner.sellerId, source!.id, ids.option]);
+      await pg.setup.query(`INSERT INTO fulfillment_runs(id,seller_id,order_item_id,kind,state,option_snapshot,components_snapshot,created_at,ended_at)
+        SELECT run,$1,item,'primary','수취인가림','{}','[]',now()-interval '365 days',now()-interval '360 days' FROM long_history`, [owner.sellerId]);
+      await pg.setup.query(`INSERT INTO order_recipients(seller_id,order_item_id,privacy_state,mask_due_at,masked_at)
+        SELECT $1,item,'가려짐',now()-interval '270 days',now()-interval '270 days' FROM long_history`, [owner.sellerId]);
+      await pg.setup.query(`INSERT INTO exceptions(id,seller_id,kind,cause_domain,cause_id,category,immediate_action,state,resolved_at)
+        SELECT exception,$1,'합성','order_item',item,'송장',false,'해결됨',now()-interval '360 days' FROM long_history`, [owner.sellerId]);
+      await pg.setup.query(`INSERT INTO exception_targets(seller_id,exception_id,order_item_id)
+        SELECT $1,exception,item FROM long_history`, [owner.sellerId]);
+      const closed = new Date(Date.now() - 360 * 86_400_000), supplier = await v.supplier("닫힌 발주의 공급처");
+      const batch = await v.batch(supplier, [], closed, "확인완료", { frozen_at: closed, delivered_at: closed, completed_at: closed,
+        delivery_attempt_id: randomUUID(), delivery_evidence_event_id: randomUUID() });
+      await pg.setup.query(`INSERT INTO po_lines(seller_id,batch_id,order_item_id,fulfillment_id,product_snapshot,option_snapshot,sku_snapshot,quantity,supplier_id,created_at,ended_at)
+        SELECT $1,$2,item,run,'합성','','[]',1,$3,now()-interval '365 days',now()-interval '360 days' FROM long_history`, [owner.sellerId, batch, supplier]);
+      await pg.setup.query(`INSERT INTO claims(seller_id,order_item_id,sales_source_id,external_claim_key,origin,kind,external_status_raw,observed_at,return_state,closed_at)
+        SELECT $1,item,$2,'닫힘-'||n,'manual','return','합성',now()-interval '362 days','처리완료',now()-interval '360 days' FROM long_history`, [owner.sellerId, source!.id]);
+      await pg.setup.query(`INSERT INTO jobs(id,seller_id,kind,read_write,method,execution_location,scheduled_at,available_at,idempotency_key,policy_revision,finished_at,state)
+        SELECT job,$1,'supplier.upload','write','manual','server',$2,$2,'닫힘-'||n,'합성',$2,'성공' FROM long_history`, [owner.sellerId, closed]);
+      await pg.setup.query(`INSERT INTO job_input_snapshots(seller_id,job_id,input_revision,kind,policy_revision,initial_scheduled_at,enqueue_cause,batch_id,batch_revision,template_file_id,template_revision,frozen_at)
+        SELECT $1,job,0,'supplier.upload','합성',$2,'scheduled',$3,0,gen_random_uuid(),0,$2 FROM long_history`, [owner.sellerId, closed, batch]);
+    });
+    const later = await measure();
+    expect(later.counts).toEqual(first.counts);
+    expect(later.tasks.value.items.map(task => task.processingAction).sort()).toEqual(actions.sort());
+    expect(homeLoad).toHaveBeenCalledTimes(2);
+  } finally { await api.close(); }
+});
+
+it("홈 다음 쪽을 읽을 때 판매자 권한, 가림 기한과 현재 상품 연결을 다시 확인한다", async () => {
+  const owner = await pg.owner("스냅숏 연결 경계"), other = await pg.owner("다른 스냅숏 판매자");
+  const ids = await seedOpenHistory(pg, owner), reads = new ReadProvider(), load = vi.spyOn(reads.home, "load");
+  const api = await readProviderHttp(pg, reads);
+  try {
+    const nextPage = async () => {
+      const page = await api.get("/home/tasks?limit=1", owner.token);
+      expect(page.status, await page.clone().text()).toBe(200);
+      const first = await page.json() as S["HomeTaskPage"];
+      expect(first.nextCursor).not.toBeNull();
+      return `/home/tasks?homeSnapshot=${first.snapshot}&cursor=${first.nextCursor}&limit=1`;
+    };
+    const beforeMask = await nextPage();
+    const rejected = await api.get(beforeMask, other.token);
+    expect(rejected.status).toBe(400);
+    expect(await rejected.json()).toMatchObject({ code: "INVALID_CURSOR" });
+    const v = homeValues(pg, owner);
+    await v.build(() => v.put("order_recipients", { order_item_id: ids.canceled, privacy_state: "보관", mask_due_at: hours(-1) }));
+    const masked = await api.get(beforeMask, owner.token);
+    expect(masked.status).toBe(400);
+    expect(await masked.json()).toMatchObject({ code: "INVALID_CURSOR" });
+    const beforeRetirement = await nextPage();
+    await pg.setup.query("UPDATE mapping_rules SET retired_at=clock_timestamp() WHERE id=$1", [ids.mapping]);
+    const retired = await api.get(beforeRetirement, owner.token);
+    expect(retired.status).toBe(400);
+    expect(await retired.json()).toMatchObject({ code: "INVALID_CURSOR" });
+    expect(load).toHaveBeenCalledTimes(2);
+  } finally { await api.close(); }
 });
