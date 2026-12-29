@@ -342,6 +342,10 @@
     [
       "node",
       "scripts/verify-marketplace-shipped-concurrency.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-home-history-indexes.ts"
     ]
   ]
 }

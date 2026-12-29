@@ -14044,6 +14044,13 @@ CREATE INDEX claims_cancel_replacement_run_idx ON public.claims USING btree (sel
 
 
 --
+-- Name: claims_open; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX claims_open ON public.claims USING btree (seller_id, order_item_id) WHERE (closed_at IS NULL);
+
+
+--
 -- Name: claims_replacement_cancel_confirmed_once_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -15535,6 +15542,27 @@ CREATE UNIQUE INDEX notification_delivery_once ON public.notification_deliveries
 
 
 --
+-- Name: order_items_cancel_confirmed; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX order_items_cancel_confirmed ON public.order_items USING btree (seller_id, cancel_confirmed_at) INCLUDE (id) WHERE (cancel_confirmed_at IS NOT NULL);
+
+
+--
+-- Name: order_items_option_source; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX order_items_option_source ON public.order_items USING btree (seller_id, sale_option_id, sales_source_id);
+
+
+--
+-- Name: po_lines_open; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX po_lines_open ON public.po_lines USING btree (seller_id, batch_id, order_item_id) WHERE (ended_at IS NULL);
+
+
+--
 -- Name: preview_template_one_file; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -15560,6 +15588,13 @@ CREATE UNIQUE INDEX product_schedules_workplace_once ON public.product_schedules
 --
 
 CREATE UNIQUE INDEX purchase_orders_slot_once ON public.purchase_orders USING btree (seller_id, supplier_id, scheduled_at) WHERE (NOT slot_released);
+
+
+--
+-- Name: purchase_orders_undelivered; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX purchase_orders_undelivered ON public.purchase_orders USING btree (seller_id, id) WHERE ((channel_snapshot IS DISTINCT FROM 'self'::text) AND (state <> '취소됨'::text) AND ((delivered_at IS NULL) OR (state = '전달실패'::text)));
 
 
 --
@@ -16085,6 +16120,13 @@ CREATE UNIQUE INDEX share_claim_active ON public.share_attempts USING btree (sel
 --
 
 CREATE UNIQUE INDEX state_event_version_once ON public.state_events USING btree (seller_id, domain, COALESCE(connection_id, job_id, fulfillment_id, batch_id, claim_id, exception_id, intake_id, listing_id, ai_task_id, device_id, registration_id, sale_option_id), aggregate_version) WHERE (aggregate_version IS NOT NULL);
+
+
+--
+-- Name: state_events_batch_delivered; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX state_events_batch_delivered ON public.state_events USING btree (seller_id, occurred_at, batch_id) WHERE ((domain = 'batch'::text) AND (to_state = '전달됨'::text));
 
 
 --
@@ -24730,4 +24772,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261229010000'),
     ('20261229020000'),
     ('20261229030000'),
-    ('20261230010000');
+    ('20261230010000'),
+    ('20261230020000');
