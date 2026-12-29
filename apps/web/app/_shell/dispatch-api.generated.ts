@@ -48,7 +48,7 @@ export interface paths {
         put?: never;
         /**
          * 발주 일정과 쉬는 날 저장
-         * @description 현 권한과 설정 판을 검사하고 설정 변경과 주문 이동을 원자적으로 수행한다. 사업자명이 필요하면 422 BUSINESS_NAME_REQUIRED로 전부 되돌린다. 상대 등록값 수정은 거부한다. 사업장 마지막 시각 제거와 향후 1년 내 발주일 없음은 422 VALIDATION_FAILED의 errors[].code를 각각 WORKPLACE_LAST_ENABLED_TIME, WORKPLACE_NO_DISPATCH_WITHIN_YEAR로 구분한다.
+         * @description 현 권한과 설정 판을 검사하고 설정 변경과 주문 이동을 원자적으로 수행한다. 상품·판매 옵션 대상은 새 SCR-05 저장과 같은 함수로 고르지 않은 묶음을 보존할 수 있을 때만 개방한다. 사업자명이 필요하면 422 BUSINESS_NAME_REQUIRED로 전부 되돌린다. 상대 등록값 수정은 거부한다. 사업장 마지막 시각 제거와 향후 1년 내 발주일 없음은 422 VALIDATION_FAILED의 errors[].code를 각각 WORKPLACE_LAST_ENABLED_TIME, WORKPLACE_NO_DISPATCH_WITHIN_YEAR로 구분한다.
          */
         post: operations["saveDispatchCalendar"];
         delete?: never;
@@ -569,7 +569,7 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** @description slots는 선택된 설정이며 실제 나갈 시각은 nextDispatch다. 공급처 상대 등록값은 보기만 가능하고 옵션은 상품을, 상품은 공급처를 상속할 수 있다. */
+        /** @description slots는 선택된 설정이며 실제 나갈 시각은 nextDispatch다. 공급처 상대 등록값은 보기만 가능하다. 옵션은 상품을 상속하거나 공급처 상속을 명시할 수 있고, 상품은 공급처를 상속할 수 있다. 판매 옵션의 inherit_supplier는 T277-377 뒤에만 반환한다. */
         DispatchCalendarRead: {
             target: components["schemas"]["DispatchCalendarTarget"];
             /** @description 사업장 일정이 등록되기 전에는 null이다. */
@@ -1798,6 +1798,7 @@ export interface components {
         /** @description 판매자 범위의 불투명 ID. 주문 ID나 표시 줄 ID를 옵션 또는 공급처 ID로 쓰지 않는다. */
         ProductOrderSettingsId: string;
         ProductOrderSettingsRead: {
+            productName: string;
             productId: components["schemas"]["ProductOrderSettingsId"];
             revision: components["schemas"]["Revision"];
             optionCount: number;
@@ -1827,7 +1828,7 @@ export interface components {
              * @description 자체 출고의 일정 화면은 내 발주 시각과 쉬는 날이다.
              * @enum {string}
              */
-            kind: "supplier" | "self";
+            kind: "supplier" | "self" | "3pl";
         };
         /** @description 설정한 적 없음·모두 꺼짐·1년 안에 없음·공급처 없음을 구분한다. 계산 실패는 503이다. */
         ProductOrderSettingsNextDispatch: {
@@ -1848,6 +1849,10 @@ export interface components {
             nextDispatch: components["schemas"]["ProductOrderSettingsNextDispatch"];
             /** @description 공급처 없음 묶음에서는 null이다. */
             details: components["schemas"]["ProductOrderSettingsOptionDetails"] | null;
+            /** @description 이 옵션을 골라 공급처를 바꾸면 옮길 상품주문 수. 미리보기의 orderImpact.orderCount와 같은 범위이며 파일 수령으로 남는 주문은 제외한다. */
+            unsentOrderCount: number;
+            /** @description 현재 공급처의 품절 여부. T277-126·155 전에는 생략하며 필드가 없으면 화면에 품절을 표시하지 않는다. */
+            currentSupplierSoldOut?: boolean;
         };
         ProductOrderSettingsOptionRef: {
             salesOptionId: components["schemas"]["ProductOrderSettingsId"];
@@ -1885,12 +1890,12 @@ export interface components {
             partnerUnitAmountKrw?: components["schemas"]["ProductOrderSettingsAmount"];
             /** @description 내 판매 옵션 한 개에 해당하는 거래처 상품 수량. 연결로 확인된 배수는 합의한 공급가가 없어도 제공한다. */
             partnerQuantityMultiplier?: number;
-        } & (unknown & unknown);
-        /** @description 공급처와 옵션의 짝의 현재 공급가 판. 판이 아직 없으면 null이다. 비운 기존 판과 최초 미기록을 구별한다. */
+        } & (unknown & unknown & unknown);
+        /** @description 공급처와 옵션의 짝에 판매자가 기록한 공급가의 판. 기록한 판이 없으면 합의가가 있어도 null이다. 비운 기존 판과 최초 미기록을 구별한다. */
         ProductOrderSettingsCostRevision: number | null;
         /** @description 원 단위 정수. 0원도 수치이며 빈 금액은 null이다. */
         ProductOrderSettingsAmount: number;
-        /** @description 옵션 ID마다 한 번만 받는다. 같은 상품의 현재 같은 공급처 묶음에서만 고를 수 있다. 서로 다른 판으로 같은 ID를 반복해도 422다. */
+        /** @description 옵션 ID마다 한 번만 받는다. 1000개를 넘으면 400 형식 오류다. 같은 상품의 현재 같은 공급처 묶음에서만 고를 수 있다. 서로 다른 판으로 같은 ID를 반복해도 422다. */
         ProductOrderSettingsSelection: {
             /** @description null은 공급처 최초 지정에 사용하는 공급처 없음 묶음이다. */
             sourceSupplierId: components["schemas"]["ProductOrderSettingsId"] | null;
@@ -1900,7 +1905,7 @@ export interface components {
             salesOptionId: components["schemas"]["ProductOrderSettingsId"];
             expectedRevision: components["schemas"]["Revision"];
         };
-        /** @description 지금 공급처가 있으면 첫 줄이다. 나머지는 실제 다음 시각·표시 이름·ID 순이며 시각이 없으면 맨 뒤다. 설정할 공급처가 없으면 빈 목록이다. */
+        /** @description 지금 공급처가 있으면 첫 줄이다. 나머지는 실제 다음 시각·표시 이름·ID 순이며 시각이 없으면 맨 뒤다. 설정할 공급처가 없으면 빈 목록이다. 후보 수의 상한은 두지 않는다. 나눠 받기를 추가하면 요청이 명시적으로 원할 때만 나눈다. */
         ProductOrderSettingsCandidates: {
             productId: components["schemas"]["ProductOrderSettingsId"];
             revision: components["schemas"]["Revision"];
@@ -1921,21 +1926,20 @@ export interface components {
             blockers?: components["schemas"]["ProductOrderSettingsBlocker"][];
             optionDetails: components["schemas"]["ProductOrderSettingsOptionDetails"][];
         };
+        /** @description 재확인이 필요하면 열린 할 일과 관계없이 connectionId와 linkId로 해당 상품 연결 확인 화면을 연다(R520). 읽지 못했으면 503이다. */
         ProductOrderSettingsBlocker: {
             option: components["schemas"]["ProductOrderSettingsOptionRef"];
             /** @enum {string} */
             reason: "connection_required" | "sold_out" | "reconfirmation_required";
             connectionId?: components["schemas"]["ProductOrderSettingsId"];
             linkId?: components["schemas"]["ProductOrderSettingsId"];
-            /** @description 거래처 상품 바뀜 할 일의 HomeTask.id */
-            taskId?: components["schemas"]["ProductOrderSettingsId"];
             /**
              * Format: date-time
              * @description 답을 기다리는 연결 요청의 시각. null이면 요청 대기가 없다.
              */
             requestedAt?: string | null;
         } & (unknown & unknown);
-        /** @description initialSchedule은 기존 공급처 없는 옵션을 처음 정할 때만 보낼 수 있다. 생략하면 저장된 시각 설정을 그대로 사용한다. */
+        /** @description initialSchedule은 기존 공급처 없는 옵션을 처음 정할 때만 보낼 수 있다. 생략하면 저장된 시각 설정을 그대로 사용한다. 대상이 지금 실효 공급처와 같으면 422 TARGET_SUPPLIER_UNCHANGED다. */
         ProductOrderSettingsSupplierChange: {
             selection: components["schemas"]["ProductOrderSettingsSelection"];
             targetSupplierId: components["schemas"]["ProductOrderSettingsId"];
@@ -1945,12 +1949,14 @@ export interface components {
             /** Format: date-time */
             asOf: string;
             revision: components["schemas"]["Revision"];
+            /** @description 최초 지정에서 시각을 함께 보낼 때 이번 저장으로 새로 생기거나 길어지는 3일 이상의 기간 중 앞으로 1년 안에 가장 먼저 시작하는 하나. 시작일이 같으면 끝이 늦은 쪽을 택하고 끝이 null인 기간을 우선한다(R520). 해당 기간이 없으면 null이다. 그 밖에는 null이다. */
+            noOrderPeriod: components["schemas"]["DispatchNoOrderPeriod"] | null;
             comparison: components["schemas"]["ProductOrderSettingsComparison"];
             effect: components["schemas"]["ProductOrderSettingsSupplierEffect"];
             /** @description 미리보기 시점의 대상 공급처별 품목명과 공급가 판이다. */
             optionDetails: components["schemas"]["ProductOrderSettingsOptionDetails"][];
         };
-        /** @description 지정한 상품·판매자·선택·종류·예상 판과 비교 사실에 묶인 미리보기 값. 권한이 아니며 URI나 로그에 남기지 않는다. */
+        /** @description 지정한 상품·판매자·선택·종류·예상 판과 미리보기에서 보여 준 합의가·거래처 상품 배수 등 비교 사실에 묶인 값. 합의가나 배수가 바뀌면 412다. 권한이 아니며 URI나 로그에 남기지 않는다. */
         ProductOrderSettingsComparison: string;
         /** @description assign의 orderImpact는 공급처가 없어 기다리던 주문이 새 공급처에 이어지는 결과, change는 아직 보내지 않은 주문을 옮기는 결과다. */
         ProductOrderSettingsSupplierEffect: {
@@ -1964,8 +1970,14 @@ export interface components {
             retainedOptions: components["schemas"]["ProductOrderSettingsRetainedOption"][];
             optionDispatches: components["schemas"]["ProductOrderSettingsOptionDispatch"][];
             orderImpact: components["schemas"]["ProductOrderSettingsOrderImpact"];
+            /** @description 파일 수령으로 남는 주문 수. retainedOrderCount에 포함된다. */
             retainedFileOrderCount: number;
+            /** @description 고른 옵션에서 주문 이동 규칙에 따라 남기는 상품주문 전체의 수. 파일 수령으로 남는 주문도 한 번 센다. */
             retainedOrderCount: number;
+            /** @description 최초 지정에서 시각을 함께 저장해 상품 기본 일정이 바뀌면 true다. */
+            productScheduleChanges: boolean;
+            /** @description 최초 지정과 함께 상품 기본 시각을 바꾸는 경우 이전 설정을 명시해 보존할 다른 공급처 묶음의 옵션이다. 해당 옵션이 없으면 빈 목록이다. */
+            preservedSalesOptionIds: components["schemas"]["ProductOrderSettingsId"][];
         };
         ProductOrderSettingsRetainedOption: {
             option: components["schemas"]["ProductOrderSettingsOptionRef"];
@@ -2034,16 +2046,15 @@ export interface components {
         };
         /** @description 공급처 없는 옵션은 일정만 고칠 수 없다. SOURCE_SUPPLIER_REQUIRED 사유의 422다. */
         ProductOrderSettingsScheduleChange: {
-            selection: components["schemas"]["ProductOrderSettingsAssignedSelection"];
+            selection: components["schemas"]["ProductOrderSettingsSelection"];
             schedule: components["schemas"]["ProductOrderSettingsSchedule"];
-        };
-        ProductOrderSettingsAssignedSelection: components["schemas"]["ProductOrderSettingsSelection"] & {
-            sourceSupplierId: components["schemas"]["ProductOrderSettingsId"];
         };
         ProductOrderSettingsSchedulePreview: {
             /** Format: date-time */
             asOf: string;
             revision: components["schemas"]["Revision"];
+            /** @description 이번 저장으로 새로 생기거나 길어지는 3일 이상의 기간 중 앞으로 1년 안에 가장 먼저 시작하는 하나. 시작일이 같으면 끝이 늦은 쪽을 택하고 끝이 null인 기간을 우선한다(R520). 해당 기간이 없으면 null이다. */
+            noOrderPeriod: components["schemas"]["DispatchNoOrderPeriod"] | null;
             comparison: components["schemas"]["ProductOrderSettingsComparison"];
             effect: components["schemas"]["ProductOrderSettingsScheduleEffect"];
         };
@@ -2071,6 +2082,9 @@ export interface components {
             selection: components["schemas"]["ProductOrderSettingsAssignedSelection"];
             expectedCosts: components["schemas"]["ProductOrderSettingsExpectedCost"][];
             optionChanges: components["schemas"]["ProductOrderSettingsOptionPatch"][];
+        };
+        ProductOrderSettingsAssignedSelection: components["schemas"]["ProductOrderSettingsSelection"] & {
+            sourceSupplierId: components["schemas"]["ProductOrderSettingsId"];
         };
         ProductOrderSettingsDetailsResult: {
             revision: components["schemas"]["Revision"];

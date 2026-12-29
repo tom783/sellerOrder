@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
 import type { components, operations } from "../../../apps/web/app/_shell/dispatch-api.generated.ts";
-import { schemaErrors } from "./fixtures/openapi-schema.ts";
+import { problemResponseErrors, schemaErrors } from "./fixtures/openapi-schema.ts";
 
 const api = parse(readFileSync(new URL("../../../docs/contracts/openapi.yaml", import.meta.url), "utf8"));
 const docs = readFileSync(new URL("../../../docs/contracts/API.md", import.meta.url), "utf8");
@@ -14,6 +14,8 @@ const second = "2026-12-30T06:00:00Z";
 const supplier = { id: "s-before", name: "이전 공급처", kind: "supplier" } as const;
 const destination = { id: "s-after", name: "새 공급처", kind: "supplier" } as const;
 const large = { salesOptionId: "large", name: "5kg" };
+const productName = "농장 귤";
+const noOrderPeriod = { startsOn: "2026-12-31", endsOn: "2027-01-03" };
 const small = { salesOptionId: "small", name: "2.5kg" };
 const remaining = { salesOptionId: "other", name: "10kg" };
 
@@ -57,7 +59,7 @@ const impact: Schemas["ProductOrderSettingsSupplierEffect"] = {
     { option: large, before, after, beforeSchedule: custom, afterSchedule: custom },
     { option: small, before, after: waiting, beforeSchedule: follows, afterSchedule: follows },
   ],
-  orderImpact, retainedFileOrderCount: 1, retainedOrderCount: 2,
+  orderImpact, retainedFileOrderCount: 1, retainedOrderCount: 2, productScheduleChanges: false, preservedSalesOptionIds: [],
 };
 const expectedCosts = [
   { salesOptionId: large.salesOptionId, expectedRevision: 8 },
@@ -77,7 +79,7 @@ describe("상품 발주 설정 공개 계약", () => {
     check("ProductOrderSettingsSupplierChange", { ...change, selection: { ...selection, options: [options[0], options[0]] } }, false);
     check("ProductOrderSettingsSupplierChange", { ...change, selection: { sourceSupplierId: supplier.id, salesOptionIds: ["large"] } }, false);
     const preview: Schemas["ProductOrderSettingsSupplierPreview"] = {
-      asOf, revision: 12, comparison: "preview", effect: impact, optionDetails: [largeDetails, smallDetails],
+      asOf, revision: 12, comparison: "preview", effect: impact, noOrderPeriod: null, optionDetails: [largeDetails, smallDetails],
     };
     check("ProductOrderSettingsSupplierPreview", preview);
     check("ProductOrderSettingsSupplierEffect", { ...impact, retainedOptions: [{ option: remaining, supplier: null }] });
@@ -94,14 +96,15 @@ describe("상품 발주 설정 공개 계약", () => {
     check("ProductOrderSettingsSupplierChange", firstAssignment);
     check("ProductOrderSettingsSupplierChange", { ...change, initialSchedule: custom }, false);
     check("ProductOrderSettingsSupplierEffect", {
-      ...impact, kind: "assign", productSupplierChanges: true, retainedOptions: [],
+      ...impact, kind: "assign", productSupplierChanges: true, productScheduleChanges: true,
+      preservedSalesOptionIds: [remaining.salesOptionId], retainedOptions: [{ option: remaining, supplier }],
       optionDispatches: impact.optionDispatches.map(option => ({ ...option, before: noSupplier })),
     });
     const save = { change: firstAssignment, comparison: "assignment-preview", confirmedOrderMove: false, expectedCosts, optionChanges: [] };
     check("ProductOrderSettingsSupplierSave", save);
     check("ProductOrderSettingsSupplierSave", { ...save, confirmedOrderMove: true }, false);
-    check("ProductOrderSettingsScheduleChange", { selection: firstAssignment.selection, schedule: custom }, false);
-    expect(api["x-product-order-settings-contract"].validationReasons.SOURCE_SUPPLIER_REQUIRED).toContain("공급처가 없는 옵션");
+    check("ProductOrderSettingsScheduleChange", { selection: firstAssignment.selection, schedule: custom });
+    expect(api["x-product-order-settings-contract"].validationReasons.SOURCE_SUPPLIER_REQUIRED).toContain("422");
   });
 
   it("수정한 칸과 판만 제출하고 모름과 0원, 미제출을 분리한다", () => {
@@ -127,14 +130,17 @@ describe("상품 발주 설정 공개 계약", () => {
       supplier: destination, status: "blocked", nextDispatch: after, supplierNextDispatch: before, lateOrderCount: 1,
       optionDetails: [largeDetails, smallDetails],
       blockers: [
-        { option: large, reason: "reconfirmation_required", connectionId: "trade", linkId: "link", taskId: "task" },
+        { option: large, reason: "reconfirmation_required", connectionId: "trade", linkId: "link" },
         { option: small, reason: "sold_out" },
       ],
     };
     check("ProductOrderSettingsCandidate", candidate);
     check("ProductOrderSettingsCandidate", { ...candidate, blockers: [] }, false);
     check("ProductOrderSettingsCandidate", { ...candidate, status: "selectable" }, false);
-    check("ProductOrderSettingsBlocker", { option: large, reason: "reconfirmation_required", connectionId: "trade", linkId: "link" }, false);
+    const reconfirmation = { option: large, reason: "reconfirmation_required", connectionId: "trade", linkId: "link" };
+    check("ProductOrderSettingsBlocker", reconfirmation);
+    check("ProductOrderSettingsBlocker", { ...reconfirmation, taskId: null }, false);
+    check("ProductOrderSettingsCandidate", { ...candidate, supplier: { ...destination, kind: "3pl" } });
     check("ProductOrderSettingsBlocker", { option: small, reason: "connection_required", connectionId: "trade", requestedAt: null });
     check("ProductOrderSettingsCandidates", { productId: "p", revision: 12, asOf, items: [] });
     for (const state of ["not_configured", "all_disabled", "none_within_year"]) {
@@ -145,6 +151,8 @@ describe("상품 발주 설정 공개 계약", () => {
     check("ProductOrderSettingsNextDispatch", { state: "scheduled", at: null }, false);
     expect(supplied.optionAmountKrw).toBe(supplied.partnerUnitAmountKrw! * supplied.partnerQuantityMultiplier!);
     check("ProductOrderSettingsCost", supplied);
+    check("ProductOrderSettingsCost", { ...supplied, revision: null });
+    check("ProductOrderSettingsCost", { ...missingCost, source: "entered", optionAmountKrw: 0 }, false);
     check("ProductOrderSettingsCost", { ...supplied, partnerQuantityMultiplier: undefined }, false);
     check("ProductOrderSettingsCost", { ...missingCost, partnerQuantityMultiplier: 2 });
     check("ProductOrderSettingsCost", { ...missingCost, revision: 7 });
@@ -165,13 +173,65 @@ describe("상품 발주 설정 공개 계약", () => {
     check("ProductOrderSettingsScheduleSave", { change: { selection, schedule: follows }, comparison: "schedule-preview" });
     const group: Schemas["ProductOrderSettingsGroup"] = {
       supplier, productDefault: true, nextDispatch: after, supplierNextDispatch: before, waitingOrderCount: 1,
-      options: [{ option: large, revision: 6, schedule: follows, scheduleSource: "option", nextDispatch: after, details: null }],
+      options: [{ option: large, revision: 6, schedule: follows, scheduleSource: "product", nextDispatch: after, details: null, unsentOrderCount: 5 }],
     };
-    check("ProductOrderSettingsRead", { productId: "p", revision: 12, asOf, optionCount: 1, timezone: "Asia/Seoul", groups: [group] });
-    check("ProductOrderSettingsRead", { productId: "p", revision: 12, asOf, optionCount: 0, timezone: "Asia/Seoul", groups: [{ ...group, supplier: null, nextDispatch: noSupplier, supplierNextDispatch: noSupplier, options: [] }] });
+    check("ProductOrderSettingsRead", { productId: "p", productName, revision: 12, asOf, optionCount: 1, timezone: "Asia/Seoul", groups: [group] });
+    check("ProductOrderSettingsRead", { productId: "p", productName, revision: 12, asOf, optionCount: 0, timezone: "Asia/Seoul", groups: [{ ...group, supplier: null, nextDispatch: noSupplier, supplierNextDispatch: noSupplier, options: [] }] });
     const effect = { productScheduleChanges: true, optionDispatches: impact.optionDispatches, preservedSalesOptionIds: ["other"], movedBatches: [], orderImpact };
-    check("ProductOrderSettingsSchedulePreview", { asOf, revision: 12, comparison: "schedule-preview", effect });
+    check("ProductOrderSettingsSchedulePreview", { asOf, revision: 12, comparison: "schedule-preview", effect, noOrderPeriod });
     check("ProductOrderSettingsScheduleResult", { asOf, revision: 13, effect });
+  });
+
+  it("화면의 필수 자료와 저장 전제는 하나만 빠져도 거절한다", () => {
+    const option = {
+      option: large, revision: 6, schedule: follows, scheduleSource: "product",
+      nextDispatch: after, details: largeDetails, unsentOrderCount: 5, currentSupplierSoldOut: true,
+    };
+    const group = { supplier: { ...supplier, kind: "3pl" }, productDefault: true, nextDispatch: after, supplierNextDispatch: before, waitingOrderCount: 1, options: [option] };
+    const reconfirmation = { option: large, reason: "reconfirmation_required", connectionId: "trade", linkId: "link" };
+    const supplierPreview = {
+      asOf, revision: 5, comparison: "처음 공급처를 정하기 전", noOrderPeriod,
+      effect: { ...impact, kind: "assign", productScheduleChanges: true, preservedSalesOptionIds: [remaining.salesOptionId] },
+      optionDetails: [largeDetails, smallDetails],
+    };
+    const scheduleEffect = {
+      productScheduleChanges: true, optionDispatches: impact.optionDispatches,
+      preservedSalesOptionIds: [remaining.salesOptionId], movedBatches: [], orderImpact,
+    };
+    const requiredCases: [keyof Schemas, Record<string, unknown>, string[]][] = [
+      ["ProductOrderSettingsSelectedOption", options[0]!, ["expectedRevision"]],
+      ["ProductOrderSettingsSupplierSave", { change, comparison: "preview", confirmedOrderMove: true, expectedCosts, optionChanges: [] }, ["comparison", "expectedCosts"]],
+      ["ProductOrderSettingsRead", { productId: "p", productName, revision: 12, asOf, optionCount: 1, timezone: "Asia/Seoul", groups: [group] }, ["productName"]],
+      ["ProductOrderSettingsOption", option, ["unsentOrderCount", "scheduleSource"]],
+      ["ProductOrderSettingsGroup", group, ["productDefault", "waitingOrderCount"]],
+      ["ProductOrderSettingsBlocker", reconfirmation, ["connectionId", "linkId"]],
+      ["ProductOrderSettingsSupplierEffect", supplierPreview.effect, ["productSupplierChanges", "productScheduleChanges", "retainedFileOrderCount", "retainedOrderCount", "preservedSalesOptionIds"]],
+      ["ProductOrderSettingsSupplierPreview", supplierPreview, ["noOrderPeriod"]],
+      ["ProductOrderSettingsScheduleEffect", scheduleEffect, ["productScheduleChanges", "preservedSalesOptionIds"]],
+      ["ProductOrderSettingsSchedulePreview", { asOf, revision: 5, comparison: "일정 비교", effect: scheduleEffect, noOrderPeriod }, ["noOrderPeriod"]],
+    ];
+    for (const [schema, input, fields] of requiredCases) {
+      check(schema, input);
+      for (const field of fields) {
+        const omitted = { ...input };
+        delete omitted[field];
+        expect(schemaErrors(schema, omitted), `${schema}.${field}`).not.toEqual([]);
+      }
+    }
+    check("ProductOrderSettingsOption", { ...option, currentSupplierSoldOut: undefined });
+    check("ProductOrderSettingsOption", { ...option, currentSupplierSoldOut: null }, false);
+    check("ProductOrderSettingsSupplierPreview", { ...supplierPreview, noOrderPeriod: { ...noOrderPeriod, endsOn: null } });
+  });
+
+  it("자체 출고와 3PL, 시각 두 줄과 선택 상한 1000개를 검증한다", () => {
+    check("ProductOrderSettingsSupplier", { ...supplier, kind: "self" });
+    check("ProductOrderSettingsSupplier", { ...supplier, kind: "3pl" });
+    check("ProductOrderSettingsSchedule", {
+      mode: "custom", slots: [...custom.slots, { localTime: "17:00", weekdays: [1], enabled: false }],
+    });
+    const selections = Array.from({ length: 1001 }, (_, index) => ({ salesOptionId: `option-${index}`, expectedRevision: 1 }));
+    check("ProductOrderSettingsSelection", { ...selection, options: selections.slice(0, 1000) });
+    check("ProductOrderSettingsSelection", { ...selection, options: selections }, false);
   });
 
   it("새 경로가 대표 권한·CSRF·선택 판·멱등 및 보내는 중 문제를 제공한다", () => {
@@ -222,6 +282,21 @@ describe("상품 발주 설정 공개 계약", () => {
     };
     check("DispatchInProgressProblem", sending);
     check("DispatchInProgressProblem", { ...sending, errors: [] }, false);
+    expect(problemResponseErrors("ProductOrderSettingsConflict409", sending)).toEqual([]);
+    for (const code of ["SUPPLIER_NOT_SELECTABLE", "ORDER_MOVE_CONFIRMATION_REQUIRED"]) {
+      expect(problemResponseErrors("ProductOrderSettingsConflict409", {
+        ...sending, code: "PREFLIGHT_FAILED", errors: [{ code, message: "다시 확인해 주세요", path: "/change" }],
+      }), code).toEqual([]);
+    }
+    expect(problemResponseErrors("ProductOrderSettingsConflict409", {
+      ...sending, code: "PREFLIGHT_FAILED", errors: [{ code: "UNEXPECTED_REASON", message: "다시 확인해 주세요", path: "/change" }],
+    })).not.toEqual([]);
+    for (const suffix of ["/supplier-change", "/schedule"]) {
+      expect(api.paths[base + suffix].post["x-error-codes"][422]).toContain("BUSINESS_NAME_REQUIRED");
+    }
+    for (const reason of Object.keys(api["x-product-order-settings-contract"].validationReasons)) {
+      expect(docs.split("## 27.")[1]).toContain(`| \`${reason}\` |`);
+    }
     for (const decision of ["T277-278", "T277-377", "updateOptionFulfillment", "savePreparationRows", "같은 키와 전체 입력"]) {
       expect(docs.split("## 27.")[1]).toContain(decision);
     }
