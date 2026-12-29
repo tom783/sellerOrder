@@ -1380,7 +1380,7 @@ export interface ReadSnapshotTasksTable {
   claim_task: ColumnType<"cancel_before_shipping" | "cancel_while_sending" | "already_shipped" | "canceled_shipment" | "claim_check" | "collection_notice" | "collection_delayed" | "marketplace_processing" | "shipment_resume_notice" | "send_back_to_customer" | null, "cancel_before_shipping" | "cancel_while_sending" | "already_shipped" | "canceled_shipment" | "claim_check" | "collection_notice" | "collection_delayed" | "marketplace_processing" | "shipment_resume_notice" | "send_back_to_customer" | null | undefined, never>;
   claim_id: ColumnType<string | null, string | null | undefined, never>;
   marketplace_dispatched: ColumnType<boolean | null, boolean | null | undefined, never>;
-  replacement_state: ColumnType<"none" | "stopped" | "shipped" | null, "none" | "stopped" | "shipped" | null | undefined, never>;
+  replacement_state: ColumnType<"none" | "stopped" | "shipped" | "self_ship_shipped" | "self_ship_tracking_pending" | null, "none" | "stopped" | "shipped" | "self_ship_shipped" | "self_ship_tracking_pending" | null | undefined, never>;
   connection_check_reason: ColumnType<"renamed" | "first_seen" | "sales_stopped" | "product_removed" | null, "renamed" | "first_seen" | "sales_stopped" | "product_removed" | null | undefined, never>;
   shipment_id: ColumnType<string | null, string | null | undefined, never>;
   order_revision: ColumnType<string | null, string | null | undefined, never>;

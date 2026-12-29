@@ -227,6 +227,10 @@
     {
       "file": "20261229020000_home_quantity_unknown.sql",
       "sha256": "1e17626621450b6764559f69ebab746be53acd03581e15c6bf0f5c96272b1681"
+    },
+    {
+      "file": "20261229030000_home_self_ship_resend.sql",
+      "sha256": "2eb9fae27967139e6fa051ae51054273e25d8981cbad0b632bce689313a196f7"
     }
   ],
   "schema": [
