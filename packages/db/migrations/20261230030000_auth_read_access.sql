@@ -21,6 +21,11 @@ CREATE FUNCTION public.so_auth_gate_create() RETURNS trigger
  INSERT INTO auth_access_gates(user_id) VALUES(NEW.id) ON CONFLICT DO NOTHING; RETURN NULL; END $$;
 REVOKE ALL ON FUNCTION public.so_auth_gate_create() FROM PUBLIC;
 
+-- autovacuum을 먼저 비키게 한다. 이 잠금은 요청의 읽기·쓰기와 부딪치지 않아 요청이 멈추지 않는다. 기다리면 PostgreSQL이 autovacuum을 끊고, 잡은 뒤에는 새 autovacuum이 이 표에 들어오지 못한다(DB.md §38.8).
+-- 표 하나에 5초(55P03), 모두 합쳐 30초(57014)까지 기다린다.
+SET LOCAL statement_timeout='30s';
+LOCK TABLE public.users,public.seller_sessions,public.user_consent_events,public.kakao_connections,public.kakao_unlink_inbox IN SHARE UPDATE EXCLUSIVE MODE;
+SET LOCAL statement_timeout='60s';
 -- 채우기의 대부분은 users를 잠그기 전에 한다. 잠근 뒤에는 그 사이에 가입한 사람만 더 넣는다.
 INSERT INTO public.auth_access_gates(user_id) SELECT id FROM public.users;
 -- 여기서부터 끝까지 로그인한 요청의 확인이 멈춘다. 쓰는 요청은 모두 users 행을 먼저 잠그므로, users를 먼저 잡으면 나머지 표에 쓰던 요청이 없어 교착하지 않는다.
@@ -111,6 +116,10 @@ SET LOCAL lock_timeout='5s';
 SET LOCAL statement_timeout='60s';
 
 -- 서버의 읽기 전환을 먼저 되돌린다. 새 확인을 부르는 서버가 남아 있으면 그 읽기가 모두 실패한다. 잃는 자료는 없다.
+-- 올릴 때처럼 autovacuum을 먼저 비키게 한다. 아래의 NOWAIT는 기다리지 않아 autovacuum이 비키지 않는다.
+SET LOCAL statement_timeout='30s';
+LOCK TABLE public.users,public.seller_sessions,public.user_consent_events,public.kakao_connections,public.kakao_unlink_inbox IN SHARE UPDATE EXCLUSIVE MODE;
+SET LOCAL statement_timeout='60s';
 -- trigger를 떼려면 읽기까지 막는 잠금이 든다. 서버의 첫 문장은 seller_sessions와 users를 함께 읽고, 로그인은 users부터 잡는다.
 -- 어느 표를 먼저 기다려도 한쪽과 교착하므로 기다리지 않는다. 다섯 표를 한 번에 얻을 수 있을 때까지 놓고 다시 해 보고, 5초 안에 틈이 없으면 55P03으로 끝난다.
 DO $$ DECLARE until timestamptz:=clock_timestamp()+interval '5 seconds'; BEGIN
