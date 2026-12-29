@@ -1288,7 +1288,7 @@ export interface ReadSnapshotExcludedOrdersTable {
   seller_id: ColumnType<string, string, never>;
   snapshot_id: ColumnType<string, string, never>;
   order_item_id: ColumnType<string, string, never>;
-  reason: ColumnType<"marketplace_canceled" | "marketplace_shipped" | "cancel_requested" | "exchange_check" | "mapping_required" | "missing_supplier" | "supply_connection_removed" | "supply_product_changed" | "supply_out_of_stock" | "template_required_empty" | "recheck_failed", "marketplace_canceled" | "marketplace_shipped" | "cancel_requested" | "exchange_check" | "mapping_required" | "missing_supplier" | "supply_connection_removed" | "supply_product_changed" | "supply_out_of_stock" | "template_required_empty" | "recheck_failed", never>;
+  reason: ColumnType<"marketplace_canceled" | "marketplace_shipped" | "cancel_requested" | "exchange_check" | "mapping_required" | "quantity_unknown" | "missing_supplier" | "supply_connection_removed" | "supply_product_changed" | "supply_out_of_stock" | "template_required_empty" | "recheck_failed", "marketplace_canceled" | "marketplace_shipped" | "cancel_requested" | "exchange_check" | "mapping_required" | "quantity_unknown" | "missing_supplier" | "supply_connection_removed" | "supply_product_changed" | "supply_out_of_stock" | "template_required_empty" | "recheck_failed", never>;
   batch_id: ColumnType<string | null, string | null | undefined, never>;
   scheduled_at: ColumnType<Date | null, Date | null | undefined, never>;
   ended_confirmed_at: ColumnType<Date | null, Date | null | undefined, never>;

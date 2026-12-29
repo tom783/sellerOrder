@@ -1,4 +1,8 @@
-# sellerOrder DB 계약 — 0.1.0-draft.56 인증과 가입 검사가 users를 잠그는 세기
+# sellerOrder DB 계약 — 0.1.0-draft.57 홈 스냅샷이 수량을 확인하지 못한 주문을 받음
+
+> T277-355는 홈 스냅샷의 이번 발주에서 빠진 주문(`read_snapshot_excluded_orders`)이 까닭 `quantity_unknown`을 받게 했다. 상품이 있어야 하고 할 일이 `none`일 수 없다. 짝의 근거, 까닭을 늘어놓은 곳, 적용과 되돌리기는 **§30.12**다. 되돌리면 이 까닭이 든 홈 스냅샷만 토큰까지 지운다. 새 표·열·색인은 없다. `ship_check`와 `recipient_unavailable`은 아직 받지 않는다(T277-310). 까닭을 내는 서버(T277-339)와 운영 실행은 포함하지 않는다.
+>
+> 같은 판에서 T277-371은 §27.6.1의 "API가 아직 옛 기준"이라는 안내를 병합된 API.md §25와 openapi(PR #417)에 맞췄다.
 
 > T277-317은 로그인한 요청의 인증이 `users`를 `FOR UPDATE` 대신 `FOR NO KEY UPDATE`로 잠그게 했다. 대표 인증 없이 송장을 넣는 저장이 commit 때 외래 키로 `users`를 확인하며 인증과 서로 기다리던 교착(`40P01`)이 없어진다. 계정 종료가 commit에서 잠금을 올리며 새 교착을 만들지 않게 가입 검사(`so_signup_guard`)도 같은 세기로 낮췄다. 두 함수의 잠금 한 줄씩만 바뀌고 표·열·색인·권한은 그대로다. 호출하는 곳, `users`를 가리키는 외래 키 25개, 계정 종료와 가입에서 달라진 것과 서버가 지킬 순서는 **§35**다. §13.5·§21.7·§23.7·§23.13의 잠금 글도 맞췄다. 격리 PG17 시험까지이며 운영 실행은 포함하지 않는다.
 
@@ -2161,7 +2165,7 @@ freeze writer도 기존 순서대로 supplier 등 전제 root를 먼저 잠그�
 | `발송 확인`, `받는 사람 없음`, `거래처 상품 연결 끊김`, `거래처 상품 바뀜`, `거래처 품절` | 모른다. 까닭이 풀리지 않아도 이행이 `발주대기`나 `매칭필요`에 남는다. 거래처 셋이 `발주대기`에 남는 근거는 §27.6의 "실을 수 있는 주문의 조건" 4번이다 | 저장을 여는 서버가 값을 적기 전에, 그 까닭을 내는 판정과 풀렸을 때 옛 행을 무시하는 판정을 함께 넣는다. 그 전까지는 모름이 맞다 |
 | `판매처에서 이미 발송됨` | 해당 없음. 이행이 끝나 홈의 기다리는 주문에 걸리지 않는다 | 이 값을 적는 서버가 `marketplace_shipped` 판정을 함께 넣는다. 넣지 않으면 모름도 되지 않고 조용히 빠진다 |
 
-`재조회 실패`와 `양식 필수 칸 비어 있음`은 홈이 이행 상태가 아닌 근거로 따로 판정한다(§30.5). 홈이 까닭 `quantity_unknown`을 내려면 스냅샷의 CHECK `read_snapshot_excluded_orders_reason_check`가 먼저 그 값을 받아야 한다(T277-355). 그다음이 까닭을 내는 서버(T277-339)다.
+`재조회 실패`와 `양식 필수 칸 비어 있음`은 홈이 이행 상태가 아닌 근거로 따로 판정한다(§30.5). 홈이 까닭 `quantity_unknown`을 내려면 스냅샷이 먼저 그 값을 받아야 하며 T277-355가 열었다(§30.12). 남은 것은 까닭을 내는 서버(T277-339)다. 이 migration을 적용하기 전에 서버가 이 까닭을 내면 홈 저장 전체가 23514로 실패한다.
 
 **제외 사유가 아닌 것.** 홈의 "빼기"로 차수를 통째로 옮긴 것(TRN-PO-05·38·39)과 상품의 공급처나 연결을 바꿔 다른 차수로 옮긴 것(TRN-ORD-46·47)은 제외 사유를 두지 않는다. 공급처가 없는 주문은 발주서에 든 적이 없어 가리킬 줄이 없다.
 
@@ -7590,7 +7594,7 @@ AND EXISTS (
   - 연결을 바꿀 때 품절이었다가 뒤에 대체 공급처를 정해 돌아온 옛 상품의 주문(TRN-ORD-18)도 든다. 서비스 기획 총괄이 2026-12-28에 확인했다(R507). 근거는 기획 [PR #404](https://github.com/tom783/sellerOrder/pull/404)(T236-272)다.
   - 새로 연결할 옵션과 이미 같은 주문은 옮기지 않는다. X → Y → X로 돌아가면 X로 남아 있던 주문은 그대로 두고 DB도 받는다. 배수는 그 주문의 `mapping_rule_id` 그대로다. 옮기려 하면 옛 옵션과 새 옵션이 같아 23514로 전체가 되돌아간다.
   - 등록하는 저장과 대체 공급처를 정하는 저장 자체는 줄의 연결이 달라졌어도 받는다.
-  - API.md §25의 대상 3번과 openapi는 아직 옛 기준이다. T277-319를 만들기 전에 풀스택이 고친다.
+  - API.md §25의 대상 3번·4번과 openapi의 `x-mapping-line-contract`도 같은 기준이다(T277-361, [PR #417](https://github.com/tom783/sellerOrder/pull/417)). 이 기준으로 세고 옮기는 서버는 T277-319다.
 - **처음 보내기 전의 재확인에서 주문을 뺄 때는 반드시 제외 기록(`po_exclusions`)을 남긴다.** 양식 고정본이 있는 차수는 고정본을 만들기 전에 남긴다. 고정본으로 확정한 뒤나 보내기를 시작한 뒤의 제외는 근거가 되지 않으므로, 그때 빠지는 주문은 줄을 끝낸다(§31.8). 그렇게 줄을 끝낸 주문은 제외 기록을 함께 써도, 그 차수가 나간 뒤에는 이미 나갔을 수 있는 주문으로 읽혀 다른 공급처로 옮기지 못한다. 같은 공급처의 다음 발주와 보류는 된다. 제때 기록을 남기지 않아도 보내지 않은 주문이 옮겨지지 않는다. `전송전확인`이나 `검토대기`에서 기록 없이 줄만 끝내면 DB는 보내기 전에 빠진 것인지 알 수 없어, 그 차수가 `전송전확인`이거나 나간 뒤에는 "둠"으로 본다. 취소로 뺀 것은 TRN-ORD-05 사건이 근거다.
 - **이 migration 전에 끝난 줄은 적힌 `ended_at`을 믿는다.** 그때는 이른 시각을 거부하는 규칙(§24.12)이 없었다. 보내기를 시작한 뒤 끝내면서 그 전 시각을 적은 옛 줄이 있으면 이미 빠진 줄로 보인다. 줄을 끝내는 제품 코드가 아직 없어 그런 줄은 없어야 한다.
 - **`so_order_left_sent`의 거짓은 "옮겨도 됨"의 허락이 아니다.** 다른 판매자의 이행과 판매자 설정(`app.seller_id`)이 없는 세션에도 거짓이 나온다. 마지막 판정은 commit 때의 DB 검사다.
@@ -8811,12 +8815,12 @@ down은 새 전이의 사건이 하나라도 있거나 2회차가 하나라도 �
 
 | 열 | 뜻과 DB가 막는 것 |
 | --- | --- |
-| `reason` | 계약의 열한 값. 원천이 없는 것도 자리는 받는다 |
+| `reason` | 계약의 열네 값 가운데 열둘. 원천이 없는 것도 자리는 받는다. `ship_check`와 `recipient_unavailable`은 T277-310이 열 때까지 거부한다(§30.12) |
 | `batch_id`, `scheduled_at` | 그 주문이 들었던 차수. NULL이면 발주서에 든 적 없음. 시각은 비우면 DB가 채우고 다르면 거부한다. 예정일이 내일 이후면 거부 |
 | `ended_confirmed_at` | 끝난 두 까닭(`marketplace_canceled`, `marketplace_shipped`)에만 있고 오늘이어야 한다. 이때 `task_state`는 `none` |
-| `product_id` | 이 스냅샷의 상품. NULL이면 상품을 모르는 주문이고 이름 네 열을 DB가 채운다. 어느 상품을 받는지는 아래 표. `missing_supplier`, `supply_*` 셋, `template_required_empty`는 상품이 있어야 한다 |
+| `product_id` | 이 스냅샷의 상품. NULL이면 상품을 모르는 주문이고 이름 네 열을 DB가 채운다. 어느 상품을 받는지는 아래 표. `quantity_unknown`, `missing_supplier`, `supply_*` 셋, `template_required_empty`는 상품이 있어야 한다 |
 | `missing_columns` | `template_required_empty`에만. 칸 **이름**만 두고 값은 두지 않는다. 빈 배열, 빈 이름, 겹친 이름 거부. 순서는 서버가 넣은 칸의 위치 순서 그대로다. 머리글이 비면 서버가 `열 {position}`을 넣는다 |
-| `task_state`, `task_id` | `available`, `none`, `uncollected`. `task_id`는 `available`일 때만 있고 같은 스냅샷의 할 일이다 |
+| `task_state`, `task_id` | `available`, `none`, `uncollected`. `task_id`는 `available`일 때만 있고 같은 스냅샷의 할 일이다. `quantity_unknown`은 `none`을 거부한다 |
 
 **`product_id`로 받는 값.** `mapping_required`가 아니면 서버는 **주문의 옵션을 먼저** 쓴다. 옵션이 있으면 그 상품을 넣고, 비어 있으면 지금 연결을 본다. 그 주문이 실제로 내보낼 물건은 주문의 옵션이 정하기 때문이다. DB는 서버가 고른 값이 근거와 맞는지만 보고 어긋나면 23514다. 한 행이 거부되면 그 판매자의 홈 저장 전체가 실패한다.
 
@@ -8824,7 +8828,7 @@ down은 새 전이의 사건이 하나라도 있거나 2회차가 하나라도 �
 | --- | --- | --- |
 | `marketplace_canceled`, `marketplace_shipped`, `cancel_requested`, `exchange_check` | 지금 연결의 상품이거나 주문의 옵션 상품 | 지금 연결이 없거나 주문의 옵션이 없음 |
 | `recheck_failed` | 위와 같음 | 지금 연결이 없음 |
-| `missing_supplier`, `supply_*` 셋, `template_required_empty` | 위와 같음 | 받지 않음 |
+| `quantity_unknown`, `missing_supplier`, `supply_*` 셋, `template_required_empty` | 위와 같음 | 받지 않음 |
 | `mapping_required` | 지금 연결의 상품 | 지금 연결이 없음 |
 
 - **`mapping_required`만 지금 연결을 본다.** 나머지 까닭은 모두 주문의 옵션 상품도 받는다. 까닭을 더할 때도 이 규칙이 저절로 적용된다. 연결이 있는데 NULL을 받는 것은 이름을 적은 네 까닭뿐이다.
@@ -8849,6 +8853,7 @@ DB는 아래 규칙을 검사로 강제하지 않는다. 어느 주문을 세야
 | `cancel_requested` | 열린 취소 클레임과 `발주보류` | 앎 |
 | `exchange_check` | 재발송 이행이 `발주보류`이고 그 교환의 `claims.exchange_outcome`이 있음(§32.3) | 앎 |
 | `mapping_required` | 이행 `매칭필요` | 앎 |
+| `quantity_unknown` | 이행 `매칭필요`이고 주문이 `quantity_unit='listing'`, `sale_option_id` 있음, `mapping_rule_id` 없음. 연결 줄이 `재확인필요`면 `mapping_required`다(R506) | 저장은 열림(§30.12). 내는 서버는 T277-339이며 그 전에는 `mapping_required`로 센다 |
 | `missing_supplier` | 옵션과 상품의 공급처 | 앎 |
 | `supply_connection_removed`, `supply_product_changed`, `supply_out_of_stock` | 공급 상품 연결 표가 없음 | T277-155 |
 | `template_required_empty` | `po_exclusions`, `po_exclusion_template_columns` | 앎 |
@@ -9123,6 +9128,47 @@ FK는 같은 스냅샷의 상품과 할 일만 가리키게 하는 규칙이라 
 **되돌리기.** 할 일을 넣는 새 서버를 먼저 되돌린다. 앞 판은 두 종류를 담지 못하므로 그 줄이 있는 홈 스냅샷을 토큰까지 통째로 지운다. 나머지 홈은 새 열만 잃는다. TRN-CAN-47의 사건이 있으면 `010000`은 되돌리지 못하지만 앞의 두 파일은 되돌릴 수 있다.
 
 **시험.** `verify-claim-followup.ts` CF01~CF06(저장, 거부, 조건마다의 변이, 다른 판매자, 열 목록, 돌려보낼 물건이 있는 곳)와 `verify-claim-followup-upgrade.ts` UF01~UF04(자료가 있는 앞 판에서 올리기, 홈을 저장하는 중의 올리기, 되돌리기와 다시 올리기)다. 시험하지 못한 것: 이 값을 넣는 실제 서버(T277-228과 뒤의 서버 작업), 운영 자료.
+
+### 30.12 수량을 확인하지 못한 주문 (T277-355)
+
+`20261229020000_home_quantity_unknown.sql`. 빠진 주문의 까닭에 `quantity_unknown`을 더한다. 뜻과 순서는 API.md §21·§26을 따른다.
+
+**짝.** 근거는 openapi의 `HomeExcludedOrderRow`가 이 까닭에 거는 두 조건(`productId`는 글자, `taskState`는 `available`이나 `uncollected`)과 API.md §26이다. 배수를 못 읽었을 뿐 상품은 연결된 주문이고, 푸는 길(연결 해제 뒤 다시 연결)이 할 일 "연결 필요"에 있기 때문이다.
+
+| 짝 | 정한 것 | 막는 것 |
+| --- | --- | --- |
+| 상품 | **있어야 한다.** 주문의 옵션 상품이나 지금 연결의 상품(§30.4의 표) | `read_snapshot_excluded_product`를 넓힘. 상품이 근거와 맞는지는 있던 guard |
+| 할 일 | **`none`일 수 없다.** 있으면 `available`과 `task_id`, 이번에 읽지 못했으면 `uncollected` | 새 `read_snapshot_excluded_task_required` |
+| 빠진 칸(`missing_columns`) | **없어야 한다.** `template_required_empty`에만 있다 | 있던 `read_snapshot_excluded_columns` |
+| 끝난 때(`ended_confirmed_at`) | **없어야 한다.** 풀릴 때까지 세는 까닭이다 | 있던 `read_snapshot_excluded_ended` |
+| 차수(`batch_id`) | 둘 다 된다. 발주서에 든 적이 없으면 NULL이다 | 있던 규칙 그대로 |
+
+주문의 배수를 정말 읽지 못하는지, 할 일이 "연결 필요"인지는 다른 까닭과 같이 DB가 보지 않고 서버가 지킨다(§30.5).
+
+**까닭을 늘어놓은 곳.** DB 안에서 이 표의 까닭을 글자로 적은 곳은 다섯이다. 까닭을 더하는 다음 작업(T277-310)도 이 다섯을 본다.
+
+| 곳 | 이번에 |
+| --- | --- |
+| `read_snapshot_excluded_orders_reason_check` | 더함 |
+| `read_snapshot_excluded_product` | 더함 |
+| `read_snapshot_excluded_ended`, `read_snapshot_excluded_columns` | 그대로. 적힌 까닭에만 값을 허락하므로 새 까닭은 저절로 거부된다 |
+| `so_read_snapshot_excluded_guard` | 그대로. 상품 없이 받는 네 까닭과 주문의 옵션 상품을 받지 않는 `mapping_required`만 적혀 있다 |
+
+`read_snapshot_excluded_task_required`도 까닭을 적는다. 계약은 `ship_check`와 `recipient_unavailable`에도 `none`을 허락하지 않고 `recipient_unavailable`에는 상품도 요구하므로, T277-310이 두 까닭을 열 때 함께 더한다. 수를 세는 `so_read_snapshot_excluded_limit`·`so_read_snapshot_excluded_total`과 정리 함수는 까닭을 가리지 않는다.
+
+**올리기.** DB → 까닭을 내는 서버(T277-339) 순서다. 새 까닭을 모르는 서버의 저장은 전과 같다. 제약 셋을 한 `ALTER TABLE`에서 바꿔 표를 한 번만 훑고 행을 다시 쓰지 않는다. 있던 행은 모두 앞 판의 까닭이라 어긋날 수 없다. 이 표에만 `ACCESS EXCLUSIVE`를 잡는다. 홈의 root만 저장한 transaction은 기다리지 않고, 빠진 주문을 이미 넣은 transaction은 끝나기를 기다린다. 5초를 넘기면 통째로 되돌려지므로(`55P03`) 다시 실행한다.
+
+`NOT VALID`로 더하고 다른 파일에서 `VALIDATE`하지 않는다. 격리 PG 17.12에서 이 표에 1,000,000행(135MB)을 두고 세 번 잰 적용이 0.40~0.41초, 되돌리기가 0.32~0.33초였다. 홈 스냅샷은 15분이면 만료되고 정리(`so_cleanup_read_snapshots`)가 이 행을 지우므로 이보다 많이 쌓일 까닭이 없다. 운영의 행 수는 재지 않았다. 적용하기 전에 세어 100만을 크게 넘으면 정리부터 돌린다.
+
+**되돌리기.** 새 까닭을 내는 서버를 먼저 되돌린다. 언제나 된다.
+
+- 앞 판은 `quantity_unknown`을 담지 못한다. **이 까닭이 든 홈 스냅샷을 토큰까지 통째로 지운다.** §30.8·§30.11과 같은 방법이다. 이 까닭이 없는 홈과 다른 판매자의 홈은 그대로다.
+- 그 행만 지우면 `excluded_order_count`와 행 수가 어긋나고 빠진 주문이 적게 보인다. `mapping_required`로 바꿔 적으면 판매자에게 거짓 까닭을 보인다. 둘 다 하지 않는다.
+- 오류로 멈추지 않는 까닭: 홈 스냅샷은 만든 지 15분이면 만료되는 읽기용 사본이고 다시 읽으면 원천에서 새로 만든다. 주문, 연결, 제외 기록(`po_exclusions`)은 건드리지 않는다. 멈추게 하면 만료된 행까지 정리될 때까지 급한 되돌리기가 막힌다.
+- 지운 홈을 보던 화면이 옛 토큰으로 다음 쪽을 부르면 400 `INVALID_CURSOR`를 받고, 새로 읽으면 홈이 다시 만들어진다. 앞 판의 서버는 그 주문을 `mapping_required`로 센다.
+- `read_snapshots`, `read_snapshot_excluded_orders`를 이 순서로 `ACCESS EXCLUSIVE`로 먼저 잡는다. 홈을 저장하는 중이면 그 저장이 끝나기를 기다렸다가, 그 사이 저장된 이 까닭의 홈까지 지운다.
+
+**시험.** `verify-home-quantity-unknown.ts` QN01~QN03(까닭 열둘마다의 상품·할 일 짝, 열지 않은 까닭, 앱 역할의 COMMIT, 변이)과 `verify-home-quantity-unknown-upgrade.ts` QU01~QU04(앞 판의 23514, 자료가 있는 앞 판에서 올리기, 이 까닭이 없을 때와 있을 때의 되돌리기와 다시 올리기, 홈을 저장하는 중의 이관)다. 시험하지 못한 것: 이 까닭을 스스로 판정하는 서버(T277-339), 운영 자료.
 
 ## 31. 발주서를 보내는 중에 온 취소 (T277-256)
 
