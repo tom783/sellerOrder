@@ -2382,6 +2382,25 @@ $$;
 
 
 --
+-- Name: so_handoff_dispatch_asked(uuid, uuid, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_handoff_dispatch_asked(p_seller uuid, p_item uuid, p_after timestamp with time zone) RETURNS boolean
+    LANGUAGE sql STABLE
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+ -- 받은 파일(p_after에 생김)을 전했는지 판매처의 발송 때문에 묻는 중인가. TRN-PO-08·33·34와 서버가 세는 수가 모두 이것을 쓴다.
+ SELECT EXISTS(SELECT 1 FROM public.fulfillment_runs f JOIN public.state_events q ON q.seller_id=f.seller_id AND q.fulfillment_id=f.id AND q.transition_id='TRN-ORD-61' AND q.recorded_at>=p_after
+  WHERE f.seller_id=p_seller AND f.order_item_id=p_item
+   -- 같은 transaction에서 끝내거나 보류해도 앞의 상태로 본다.
+   AND (f.state='발주대기' OR EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=p_seller AND e.fulfillment_id=f.id AND e.from_state='발주대기' AND e.to_state<>'발주대기' AND e.transaction_id=pg_current_xact_id()))
+   -- 물은 뒤에 판매처에 다시 물어 발송되지 않은 것으로 읽었고, 그것이 마지막 읽기일 때만 물음이 사라진다. 반품이나 교환이 들어온 주문은 그것만으로 발송된 것이라 남는다.
+   AND NOT EXISTS(SELECT 1 FROM public.order_items i WHERE i.seller_id=p_seller AND i.id=p_item AND i.undispatched_read_at>q.recorded_at AND i.undispatched_read_at=i.external_observed_at
+    AND (i.external_order_type='EXCHANGE_REPLACEMENT' OR NOT EXISTS(SELECT 1 FROM public.claims c WHERE c.seller_id=p_seller AND c.order_item_id=p_item AND c.kind IN ('return','exchange')))))
+$$;
+
+
+--
 -- Name: so_handoff_download_guard(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -2466,10 +2485,9 @@ DECLARE s uuid:=NEW.seller_id; t text:=NEW.transition_id; b public.purchase_orde
   -- 판매처에서 이미 발송된 것을 확인하고 전했는지 묻는 주문(TRN-ORD-61)도 같다. 같은 transaction에서 끝내도 앞의 상태로 본다.
   IF NOT EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=s AND e.batch_id=NEW.batch_id AND e.to_state='전달됨' AND e.aggregate_version<NEW.aggregate_version)
    AND EXISTS(SELECT 1 FROM public.batch_handoff_files x JOIN public.asset_order_items m ON m.seller_id=x.seller_id AND m.asset_id=x.asset_id
-    JOIN public.fulfillment_runs f ON f.seller_id=m.seller_id AND f.order_item_id=m.order_item_id JOIN public.state_events q ON q.seller_id=f.seller_id AND q.fulfillment_id=f.id AND q.transition_id='TRN-ORD-61' AND q.recorded_at>=x.created_at
     WHERE x.seller_id=s AND x.batch_id=NEW.batch_id
      AND (x.superseded_event_id IS NULL OR EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=s AND e.id=x.superseded_event_id AND e.aggregate_version>NEW.aggregate_version))
-     AND (f.state='발주대기' OR EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=s AND e.fulfillment_id=f.id AND e.from_state='발주대기' AND e.to_state<>'발주대기' AND e.transaction_id=pg_current_xact_id()))) THEN
+     AND public.so_handoff_dispatch_asked(s,m.order_item_id,x.created_at)) THEN
    RAISE EXCEPTION '받은 파일을 전했는지 답하기 전에는 다시 보낼 수 없음' USING ERRCODE='23514'; END IF;
  ELSIF t IN ('TRN-PO-33','TRN-PO-34') THEN
   SELECT * INTO h FROM public.batch_handoff_files WHERE seller_id=s AND batch_id=NEW.batch_id AND superseded_event_id=NEW.id;
@@ -2486,8 +2504,7 @@ DECLARE s uuid:=NEW.seller_id; t text:=NEW.transition_id; b public.purchase_orde
      OR c.order_item_id=ANY(remaining) AND EXISTS(SELECT 1 FROM public.fulfillment_runs f
      WHERE f.seller_id=c.seller_id AND f.order_item_id=c.order_item_id AND f.state='발주대기'))) THEN
    RAISE EXCEPTION '취소가 감지된 주문을 모두 빼야 함' USING ERRCODE='23514'; END IF;
-  IF EXISTS(SELECT 1 FROM public.fulfillment_runs f JOIN public.state_events e ON e.seller_id=f.seller_id AND e.fulfillment_id=f.id AND e.transition_id='TRN-ORD-61' AND e.recorded_at>=h.created_at
-   WHERE f.seller_id=s AND f.order_item_id=ANY(items) AND f.order_item_id=ANY(remaining) AND f.state='발주대기') THEN
+  IF EXISTS(SELECT 1 FROM unnest(items) x(item) WHERE x.item=ANY(remaining) AND public.so_handoff_dispatch_asked(s,x.item,h.created_at)) THEN
    RAISE EXCEPTION '판매처에서 이미 발송된 주문을 모두 빼야 함' USING ERRCODE='23514'; END IF;
   -- 뺀 줄은 위에서 취소를 먼저 확인했다. 여기서는 멈출 재발송이 남았는지만 본다.
   IF EXISTS(SELECT 1 FROM public.po_lines l
@@ -3622,8 +3639,12 @@ CREATE FUNCTION public.so_marketplace_fact_guard() RETURNS trigger
  IF TG_OP='UPDATE' THEN
   IF OLD.recipient_not_collected AND NOT NEW.recipient_not_collected THEN RAISE EXCEPTION '받는 사람을 가져오지 않았다는 표시는 되돌릴 수 없음' USING ERRCODE='23514'; END IF;
   IF OLD.last_unshipped_at IS NOT NULL AND (NEW.last_unshipped_at>=OLD.last_unshipped_at) IS NOT TRUE THEN RAISE EXCEPTION '발송 전이라고 확인한 시각은 뒤로 갈 수 없음' USING ERRCODE='23514'; END IF;
+  -- 늦게 끝난 읽기가 그 사이의 읽기를 덮지 못하게 한다. 관측 시각과 한 UPDATE로 적어야 마지막 읽기인지 안다.
+  IF NEW.undispatched_read_at IS DISTINCT FROM OLD.undispatched_read_at AND (NEW.undispatched_read_at=NEW.external_observed_at AND NEW.undispatched_read_at>OLD.external_observed_at) IS NOT TRUE THEN
+   RAISE EXCEPTION '발송되지 않은 것으로 읽은 시각은 앞선 읽기보다 늦은 관측 시각과 함께 기록' USING ERRCODE='23514'; END IF;
  END IF;
  IF NEW.last_unshipped_at>clock_timestamp() THEN RAISE EXCEPTION '발송 전이라고 확인한 시각은 지금보다 뒤일 수 없음' USING ERRCODE='23514'; END IF;
+ IF NEW.undispatched_read_at>clock_timestamp() THEN RAISE EXCEPTION '발송되지 않은 것으로 읽은 시각은 지금보다 뒤일 수 없음' USING ERRCODE='23514'; END IF;
  RETURN NEW;
 END $$;
 
@@ -8230,6 +8251,12 @@ CREATE VIEW public.batch_handoff_question_reasons WITH (security_invoker='true')
                    FROM public.claims c
                   WHERE ((c.seller_id = i.seller_id) AND (c.order_item_id = i.order_item_id) AND (c.kind = 'cancel'::text) AND (c.cancel_state = '감지됨'::text))))
         UNION ALL
+         SELECT 'marketplace_shipped'::text AS text,
+            2
+          WHERE public.so_handoff_dispatch_asked(i.seller_id, i.order_item_id, ( SELECT h.created_at
+                   FROM public.batch_handoff_files h
+                  WHERE ((h.seller_id = i.seller_id) AND (h.id = i.file_id))))
+        UNION ALL
          SELECT 'held_replacement'::text AS text,
             3
           WHERE ((r.kind = 'replacement'::text) AND (EXISTS ( SELECT 1
@@ -9465,6 +9492,7 @@ CREATE TABLE public.order_items (
     dispatch_wait_chosen_at timestamp with time zone,
     quantity_unit text NOT NULL,
     last_unshipped_at timestamp with time zone,
+    undispatched_read_at timestamp with time zone,
     recipient_not_collected boolean DEFAULT false NOT NULL,
     CONSTRAINT order_item_dispatch_due CHECK (((dispatch_due_at IS NULL) OR (isfinite(dispatch_due_at) AND ((date_trunc('second'::text, (dispatch_due_at AT TIME ZONE 'Asia/Seoul'::text)) = (dispatch_due_at AT TIME ZONE 'Asia/Seoul'::text)) OR (((dispatch_due_at AT TIME ZONE 'Asia/Seoul'::text))::time without time zone = '23:59:59.999'::time without time zone))))),
     CONSTRAINT order_items_discount_line_krw_check CHECK ((discount_line_krw >= 0)),
@@ -9475,6 +9503,7 @@ CREATE TABLE public.order_items (
     CONSTRAINT order_items_mutation_revision_check CHECK (((mutation_revision >= 0) AND (mutation_revision <= '9007199254740991'::bigint))),
     CONSTRAINT order_items_quantity_check CHECK ((quantity > 0)),
     CONSTRAINT order_items_quantity_unit CHECK ((quantity_unit = ANY (ARRAY['listing'::text, 'sale_option'::text]))),
+    CONSTRAINT order_items_undispatched_read CHECK (isfinite(undispatched_read_at)),
     CONSTRAINT retention_order_clock CHECK (((retention_policy_revision = public.so_retention_policy()) AND ((num_nonnulls(retention_base_at, record_purge_due_at, retention_basis) = 0) OR ((num_nonnulls(retention_base_at, record_purge_due_at, retention_basis) = 3) AND (record_purge_due_at = public.so_retention_five_years(retention_base_at))) OR ((retention_fixed_at IS NOT NULL) AND (num_nonnulls(retention_base_at, retention_basis) = 2) AND (retention_basis @> '[{"kind": "exchange_outcome"}]'::jsonb) AND ((record_purge_due_at IS NULL) OR isfinite(record_purge_due_at)))) AND ((retention_fixed_at IS NULL) OR ((retention_base_at IS NOT NULL) AND (retention_fixed_at >= retention_base_at)))))
 );
 
@@ -17418,7 +17447,7 @@ CREATE CONSTRAINT TRIGGER marketplace_dispatch_event AFTER INSERT ON public.stat
 -- Name: order_items marketplace_facts_insert; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE TRIGGER marketplace_facts_insert BEFORE INSERT ON public.order_items FOR EACH ROW WHEN ((new.last_unshipped_at IS NOT NULL)) EXECUTE FUNCTION public.so_marketplace_fact_guard();
+CREATE TRIGGER marketplace_facts_insert BEFORE INSERT ON public.order_items FOR EACH ROW WHEN (((new.last_unshipped_at IS NOT NULL) OR (new.undispatched_read_at IS NOT NULL))) EXECUTE FUNCTION public.so_marketplace_fact_guard();
 
 
 --
@@ -17432,7 +17461,7 @@ CREATE TRIGGER marketplace_facts_once BEFORE UPDATE ON public.fulfillment_runs F
 -- Name: order_items marketplace_facts_update; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE TRIGGER marketplace_facts_update BEFORE UPDATE ON public.order_items FOR EACH ROW WHEN (((old.last_unshipped_at IS DISTINCT FROM new.last_unshipped_at) OR (old.recipient_not_collected IS DISTINCT FROM new.recipient_not_collected))) EXECUTE FUNCTION public.so_marketplace_fact_guard();
+CREATE TRIGGER marketplace_facts_update BEFORE UPDATE ON public.order_items FOR EACH ROW WHEN (((old.last_unshipped_at IS DISTINCT FROM new.last_unshipped_at) OR (old.undispatched_read_at IS DISTINCT FROM new.undispatched_read_at) OR (old.recipient_not_collected IS DISTINCT FROM new.recipient_not_collected))) EXECUTE FUNCTION public.so_marketplace_fact_guard();
 
 
 --

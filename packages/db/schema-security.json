@@ -234,7 +234,7 @@
     },
     {
       "file": "20261230010000_marketplace_shipped.sql",
-      "sha256": "2f8316446c475f98c41e3601b66376db5af4fcc2d84520d8ee4f811b9c0258f5"
+      "sha256": "6d9834cb19d307422a14d889bf7d0364fd057f42f5804b947e4e6ed66b6c1937"
     }
   ],
   "schema": [
@@ -2724,6 +2724,15 @@
       "prosecdef": false,
       "owner": "sellerorder_owner",
       "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_handoff_dispatch_asked",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_app=X/sellerorder_owner",
         "sellerorder_owner=X/sellerorder_owner"
       ]
     },

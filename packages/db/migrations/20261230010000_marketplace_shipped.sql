@@ -16,11 +16,13 @@ ALTER TABLE public.fulfillment_runs
   (num_nonnulls(marketplace_dispatched_at,marketplace_close_basis)=0 OR dispatched_confirmed_at IS NOT NULL)
   AND (marketplace_close_basis='dispatched_at' AND marketplace_dispatched_at IS NULL) IS NOT TRUE
   AND (marketplace_close_basis='claim' AND marketplace_dispatched_at IS NOT NULL) IS NOT TRUE);
--- 상품주문: 마지막으로 발송 전이라고 확인한 시각(재고를 뺄지의 근거)과 받는 사람을 처음부터 가져오지 않았다는 표시.
+-- 상품주문: 마지막으로 발송 전이라고 확인한 시각(재고를 뺄지의 근거), 발송되지 않은 것으로 읽은 시각(받은 파일의 물음이 사라졌는지의 근거), 받는 사람을 처음부터 가져오지 않았다는 표시.
 ALTER TABLE public.order_items
  ADD COLUMN last_unshipped_at timestamptz,
+ ADD COLUMN undispatched_read_at timestamptz,
  ADD COLUMN recipient_not_collected boolean NOT NULL DEFAULT false,
- ADD CONSTRAINT order_items_last_unshipped CHECK(isfinite(last_unshipped_at));
+ ADD CONSTRAINT order_items_last_unshipped CHECK(isfinite(last_unshipped_at)),
+ ADD CONSTRAINT order_items_undispatched_read CHECK(isfinite(undispatched_read_at));
 -- 판매처에서 읽은 송장에는 넣은 사람이 없고 택배사를 모를 수 있다. 다른 출처는 지금처럼 둘 다 필수다.
 ALTER TABLE public.shipments
  ALTER COLUMN submitted_by DROP NOT NULL,
@@ -38,6 +40,48 @@ LANGUAGE sql STABLE SET search_path TO 'pg_catalog','public','pg_temp' AS $$
   WHERE l.seller_id=p_seller AND l.batch_id=p_batch AND l.order_item_id=p_item AND o.occurred_at>p_after AND (p_transaction IS NULL OR o.transaction_id=p_transaction))
 $$;
 REVOKE ALL ON FUNCTION public.so_handoff_removed_by_dispatch(uuid,uuid,uuid,timestamptz,xid8) FROM PUBLIC;
+
+CREATE FUNCTION public.so_handoff_dispatch_asked(p_seller uuid,p_item uuid,p_after timestamptz) RETURNS boolean
+LANGUAGE sql STABLE SET search_path TO 'pg_catalog','public','pg_temp' AS $$
+ -- 받은 파일(p_after에 생김)을 전했는지 판매처의 발송 때문에 묻는 중인가. TRN-PO-08·33·34와 서버가 세는 수가 모두 이것을 쓴다.
+ SELECT EXISTS(SELECT 1 FROM public.fulfillment_runs f JOIN public.state_events q ON q.seller_id=f.seller_id AND q.fulfillment_id=f.id AND q.transition_id='TRN-ORD-61' AND q.recorded_at>=p_after
+  WHERE f.seller_id=p_seller AND f.order_item_id=p_item
+   -- 같은 transaction에서 끝내거나 보류해도 앞의 상태로 본다.
+   AND (f.state='발주대기' OR EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=p_seller AND e.fulfillment_id=f.id AND e.from_state='발주대기' AND e.to_state<>'발주대기' AND e.transaction_id=pg_current_xact_id()))
+   -- 물은 뒤에 판매처에 다시 물어 발송되지 않은 것으로 읽었고, 그것이 마지막 읽기일 때만 물음이 사라진다. 반품이나 교환이 들어온 주문은 그것만으로 발송된 것이라 남는다.
+   AND NOT EXISTS(SELECT 1 FROM public.order_items i WHERE i.seller_id=p_seller AND i.id=p_item AND i.undispatched_read_at>q.recorded_at AND i.undispatched_read_at=i.external_observed_at
+    AND (i.external_order_type='EXCHANGE_REPLACEMENT' OR NOT EXISTS(SELECT 1 FROM public.claims c WHERE c.seller_id=p_seller AND c.order_item_id=p_item AND c.kind IN ('return','exchange')))))
+$$;
+REVOKE ALL ON FUNCTION public.so_handoff_dispatch_asked(uuid,uuid,timestamptz) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.so_handoff_dispatch_asked(uuid,uuid,timestamptz) TO sellerorder_app;
+-- 물음의 까닭(DB.md §33.1)에 이미 발송된 주문을 취소와 멈춰야 할 재발송 사이에 더한다.
+CREATE OR REPLACE VIEW public.batch_handoff_question_reasons WITH (security_invoker=true) AS
+ WITH file_items AS (
+  SELECT h.seller_id,h.batch_id,h.id AS file_id,l.order_item_id,l.fulfillment_id
+  FROM public.batch_handoff_files h
+  JOIN public.purchase_orders b ON b.seller_id=h.seller_id AND b.id=h.batch_id
+  JOIN public.asset_order_items m ON m.seller_id=h.seller_id AND m.asset_id=h.asset_id
+  JOIN public.po_lines l ON l.seller_id=h.seller_id AND l.batch_id=h.batch_id AND l.order_item_id=m.order_item_id
+  WHERE h.superseded_at IS NULL AND b.delivered_at IS NULL AND b.state='전달실패' AND l.ended_at IS NULL
+ )
+ SELECT DISTINCT ON (i.seller_id,i.batch_id,i.file_id,i.order_item_id)
+  i.seller_id,i.batch_id,i.file_id,i.order_item_id,why.reason
+ FROM file_items i
+ JOIN public.fulfillment_runs r ON r.seller_id=i.seller_id AND r.id=i.fulfillment_id AND r.state='발주대기'
+ CROSS JOIN LATERAL (
+  SELECT 'cancelled'::text AS reason,1 AS priority WHERE EXISTS (
+   SELECT 1 FROM public.claims c WHERE c.seller_id=i.seller_id AND c.order_item_id=i.order_item_id
+    AND c.kind='cancel' AND c.cancel_state='감지됨'
+  )
+  UNION ALL
+  SELECT 'marketplace_shipped'::text,2 WHERE public.so_handoff_dispatch_asked(i.seller_id,i.order_item_id,(SELECT h.created_at FROM public.batch_handoff_files h WHERE h.seller_id=i.seller_id AND h.id=i.file_id))
+  UNION ALL
+  SELECT 'held_replacement'::text,3 WHERE r.kind='replacement' AND EXISTS (
+   SELECT 1 FROM public.claims c WHERE c.seller_id=r.seller_id AND c.id=r.replacement_claim_id
+    AND c.return_state='재발송대기' AND public.so_handoff_exchange_question(c.exchange_outcome)
+  )
+ ) why
+ ORDER BY i.seller_id,i.batch_id,i.file_id,i.order_item_id,why.priority;
 
 CREATE OR REPLACE FUNCTION public.so_transition_rules()
  RETURNS TABLE(transition_id text, domain text, from_state text, to_state text, target_table text, state_column text, event_column text)
@@ -483,10 +527,9 @@ DECLARE s uuid:=NEW.seller_id; t text:=NEW.transition_id; b public.purchase_orde
   -- 판매처에서 이미 발송된 것을 확인하고 전했는지 묻는 주문(TRN-ORD-61)도 같다. 같은 transaction에서 끝내도 앞의 상태로 본다.
   IF NOT EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=s AND e.batch_id=NEW.batch_id AND e.to_state='전달됨' AND e.aggregate_version<NEW.aggregate_version)
    AND EXISTS(SELECT 1 FROM public.batch_handoff_files x JOIN public.asset_order_items m ON m.seller_id=x.seller_id AND m.asset_id=x.asset_id
-    JOIN public.fulfillment_runs f ON f.seller_id=m.seller_id AND f.order_item_id=m.order_item_id JOIN public.state_events q ON q.seller_id=f.seller_id AND q.fulfillment_id=f.id AND q.transition_id='TRN-ORD-61' AND q.recorded_at>=x.created_at
     WHERE x.seller_id=s AND x.batch_id=NEW.batch_id
      AND (x.superseded_event_id IS NULL OR EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=s AND e.id=x.superseded_event_id AND e.aggregate_version>NEW.aggregate_version))
-     AND (f.state='발주대기' OR EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=s AND e.fulfillment_id=f.id AND e.from_state='발주대기' AND e.to_state<>'발주대기' AND e.transaction_id=pg_current_xact_id()))) THEN
+     AND public.so_handoff_dispatch_asked(s,m.order_item_id,x.created_at)) THEN
    RAISE EXCEPTION '받은 파일을 전했는지 답하기 전에는 다시 보낼 수 없음' USING ERRCODE='23514'; END IF;
  ELSIF t IN ('TRN-PO-33','TRN-PO-34') THEN
   SELECT * INTO h FROM public.batch_handoff_files WHERE seller_id=s AND batch_id=NEW.batch_id AND superseded_event_id=NEW.id;
@@ -503,8 +546,7 @@ DECLARE s uuid:=NEW.seller_id; t text:=NEW.transition_id; b public.purchase_orde
      OR c.order_item_id=ANY(remaining) AND EXISTS(SELECT 1 FROM public.fulfillment_runs f
      WHERE f.seller_id=c.seller_id AND f.order_item_id=c.order_item_id AND f.state='발주대기'))) THEN
    RAISE EXCEPTION '취소가 감지된 주문을 모두 빼야 함' USING ERRCODE='23514'; END IF;
-  IF EXISTS(SELECT 1 FROM public.fulfillment_runs f JOIN public.state_events e ON e.seller_id=f.seller_id AND e.fulfillment_id=f.id AND e.transition_id='TRN-ORD-61' AND e.recorded_at>=h.created_at
-   WHERE f.seller_id=s AND f.order_item_id=ANY(items) AND f.order_item_id=ANY(remaining) AND f.state='발주대기') THEN
+  IF EXISTS(SELECT 1 FROM unnest(items) x(item) WHERE x.item=ANY(remaining) AND public.so_handoff_dispatch_asked(s,x.item,h.created_at)) THEN
    RAISE EXCEPTION '판매처에서 이미 발송된 주문을 모두 빼야 함' USING ERRCODE='23514'; END IF;
   -- 뺀 줄은 위에서 취소를 먼저 확인했다. 여기서는 멈출 재발송이 남았는지만 본다.
   IF EXISTS(SELECT 1 FROM public.po_lines l
@@ -617,16 +659,20 @@ LANGUAGE plpgsql SET search_path TO 'pg_catalog','public','pg_temp' AS $$ BEGIN
  IF TG_OP='UPDATE' THEN
   IF OLD.recipient_not_collected AND NOT NEW.recipient_not_collected THEN RAISE EXCEPTION '받는 사람을 가져오지 않았다는 표시는 되돌릴 수 없음' USING ERRCODE='23514'; END IF;
   IF OLD.last_unshipped_at IS NOT NULL AND (NEW.last_unshipped_at>=OLD.last_unshipped_at) IS NOT TRUE THEN RAISE EXCEPTION '발송 전이라고 확인한 시각은 뒤로 갈 수 없음' USING ERRCODE='23514'; END IF;
+  -- 늦게 끝난 읽기가 그 사이의 읽기를 덮지 못하게 한다. 관측 시각과 한 UPDATE로 적어야 마지막 읽기인지 안다.
+  IF NEW.undispatched_read_at IS DISTINCT FROM OLD.undispatched_read_at AND (NEW.undispatched_read_at=NEW.external_observed_at AND NEW.undispatched_read_at>OLD.external_observed_at) IS NOT TRUE THEN
+   RAISE EXCEPTION '발송되지 않은 것으로 읽은 시각은 앞선 읽기보다 늦은 관측 시각과 함께 기록' USING ERRCODE='23514'; END IF;
  END IF;
  IF NEW.last_unshipped_at>clock_timestamp() THEN RAISE EXCEPTION '발송 전이라고 확인한 시각은 지금보다 뒤일 수 없음' USING ERRCODE='23514'; END IF;
+ IF NEW.undispatched_read_at>clock_timestamp() THEN RAISE EXCEPTION '발송되지 않은 것으로 읽은 시각은 지금보다 뒤일 수 없음' USING ERRCODE='23514'; END IF;
  RETURN NEW;
 END $$;
 REVOKE ALL ON FUNCTION public.so_marketplace_fact_guard() FROM PUBLIC;
 CREATE TRIGGER marketplace_facts_once BEFORE UPDATE ON public.fulfillment_runs FOR EACH ROW
  WHEN (OLD.dispatched_confirmed_at IS NOT NULL AND (OLD.marketplace_dispatched_at IS DISTINCT FROM NEW.marketplace_dispatched_at OR OLD.marketplace_close_basis IS DISTINCT FROM NEW.marketplace_close_basis)) EXECUTE FUNCTION public.so_marketplace_fact_guard();
-CREATE TRIGGER marketplace_facts_insert BEFORE INSERT ON public.order_items FOR EACH ROW WHEN (NEW.last_unshipped_at IS NOT NULL) EXECUTE FUNCTION public.so_marketplace_fact_guard();
+CREATE TRIGGER marketplace_facts_insert BEFORE INSERT ON public.order_items FOR EACH ROW WHEN (NEW.last_unshipped_at IS NOT NULL OR NEW.undispatched_read_at IS NOT NULL) EXECUTE FUNCTION public.so_marketplace_fact_guard();
 CREATE TRIGGER marketplace_facts_update BEFORE UPDATE ON public.order_items FOR EACH ROW
- WHEN (OLD.last_unshipped_at IS DISTINCT FROM NEW.last_unshipped_at OR OLD.recipient_not_collected IS DISTINCT FROM NEW.recipient_not_collected) EXECUTE FUNCTION public.so_marketplace_fact_guard();
+ WHEN (OLD.last_unshipped_at IS DISTINCT FROM NEW.last_unshipped_at OR OLD.undispatched_read_at IS DISTINCT FROM NEW.undispatched_read_at OR OLD.recipient_not_collected IS DISTINCT FROM NEW.recipient_not_collected) EXECUTE FUNCTION public.so_marketplace_fact_guard();
 
 CREATE FUNCTION public.so_recipient_not_collected_guard() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$ BEGIN
@@ -758,7 +804,7 @@ DO $$ BEGIN
  IF EXISTS(SELECT 1 FROM public.state_events WHERE domain='fulfillment' AND transition_id=ANY(ARRAY(SELECT 'TRN-ORD-'||n FROM generate_series(49,62) n)))
   OR EXISTS(SELECT 1 FROM public.shipments WHERE source='marketplace')
   OR EXISTS(SELECT 1 FROM public.fulfillment_runs WHERE marketplace_dispatched_at IS NOT NULL)
-  OR EXISTS(SELECT 1 FROM public.order_items WHERE last_unshipped_at IS NOT NULL) THEN
+  OR EXISTS(SELECT 1 FROM public.order_items WHERE last_unshipped_at IS NOT NULL OR undispatched_read_at IS NOT NULL) THEN
   RAISE EXCEPTION '판매처에서 읽은 발송이나 송장, 발송 전이라고 확인한 시각이 저장되어 되돌릴 수 없음' USING ERRCODE='55000'; END IF;
 END $$;
 DROP TRIGGER marketplace_shipment_reserved ON public.tracking_reservations;
@@ -1310,6 +1356,32 @@ $function$;
 
 CREATE OR REPLACE TRIGGER zz_send_result AFTER UPDATE ON public.fulfillment_runs FOR EACH ROW WHEN (OLD.state='발주대기' AND NEW.state='발주보류') EXECUTE FUNCTION public.so_send_result_guard();
 
+CREATE OR REPLACE VIEW public.batch_handoff_question_reasons WITH (security_invoker=true) AS
+ WITH file_items AS (
+  SELECT h.seller_id,h.batch_id,h.id AS file_id,l.order_item_id,l.fulfillment_id
+  FROM public.batch_handoff_files h
+  JOIN public.purchase_orders b ON b.seller_id=h.seller_id AND b.id=h.batch_id
+  JOIN public.asset_order_items m ON m.seller_id=h.seller_id AND m.asset_id=h.asset_id
+  JOIN public.po_lines l ON l.seller_id=h.seller_id AND l.batch_id=h.batch_id AND l.order_item_id=m.order_item_id
+  WHERE h.superseded_at IS NULL AND b.delivered_at IS NULL AND b.state='전달실패' AND l.ended_at IS NULL
+ )
+ SELECT DISTINCT ON (i.seller_id,i.batch_id,i.file_id,i.order_item_id)
+  i.seller_id,i.batch_id,i.file_id,i.order_item_id,why.reason
+ FROM file_items i
+ JOIN public.fulfillment_runs r ON r.seller_id=i.seller_id AND r.id=i.fulfillment_id AND r.state='발주대기'
+ CROSS JOIN LATERAL (
+  SELECT 'cancelled'::text AS reason,1 AS priority WHERE EXISTS (
+   SELECT 1 FROM public.claims c WHERE c.seller_id=i.seller_id AND c.order_item_id=i.order_item_id
+    AND c.kind='cancel' AND c.cancel_state='감지됨'
+  )
+  UNION ALL
+  SELECT 'held_replacement'::text,3 WHERE r.kind='replacement' AND EXISTS (
+   SELECT 1 FROM public.claims c WHERE c.seller_id=r.seller_id AND c.id=r.replacement_claim_id
+    AND c.return_state='재발송대기' AND public.so_handoff_exchange_question(c.exchange_outcome)
+  )
+ ) why
+ ORDER BY i.seller_id,i.batch_id,i.file_id,i.order_item_id,why.priority;
+DROP FUNCTION public.so_handoff_dispatch_asked(uuid,uuid,timestamptz);
 DROP FUNCTION public.so_handoff_removed_by_dispatch(uuid,uuid,uuid,timestamptz,xid8);
 DROP INDEX public.state_events_not_shipped_once;
 ALTER TABLE public.shipments
@@ -1319,7 +1391,9 @@ ALTER TABLE public.shipments
  ALTER COLUMN submitted_by SET NOT NULL;
 ALTER TABLE public.order_items
  DROP CONSTRAINT order_items_last_unshipped,
+ DROP CONSTRAINT order_items_undispatched_read,
  DROP COLUMN recipient_not_collected,
+ DROP COLUMN undispatched_read_at,
  DROP COLUMN last_unshipped_at;
 ALTER TABLE public.fulfillment_runs
  DROP CONSTRAINT fulfillment_runs_marketplace_facts,

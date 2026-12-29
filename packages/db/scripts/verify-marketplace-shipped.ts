@@ -16,6 +16,8 @@ try {
   const make = (n: Ending, kind: Kind = "manual") => b.make(a, kind, endings[n] as State);
   const off = (from: string, to = "IF false THEN"): Change => [GUARD, from, to];
   const OPEN = off("IF EXISTS(SELECT 1 FROM public.claims c WHERE c.seller_id=s AND c.order_item_id=f.order_item_id AND c.kind='cancel' AND c.cancel_state<>ALL(public.so_claim_terminal_states())) THEN");
+  /** trigger를 지운 변이. 함수가 아니라 부르는 때가 빠지면 저장되는지 본다. */
+  const unhooked = async (label: string, run: Run, message: string, trigger: string, table: string) => { assert.equal(said(await b.attempt(a, run)), `23514 ${message}`, label); assert.equal(said(await b.attempt(a, run, () => db.query(`DROP TRIGGER ${trigger} ON ${table}`))), "저장됨", `${label}: 변이`); killed(1); };
   const made: Partial<Record<Ending, Order>> = {}; for (const n of numbers) made[n] = await make(n); const of = (n: Ending) => made[n]!;
 
   { // 전이 열하나를 근거마다. 우리 공급처, 자체 출고, 거래 연결 모두.
@@ -75,6 +77,7 @@ try {
     const seen = (v: Date | string | null): Run => c => c.query("UPDATE order_items SET last_unshipped_at=$2 WHERE id=$1", [of(51).item, v]), back = "발송 전이라고 확인한 시각은 뒤로 갈 수 없음";
     await b.save(a, seen(day(2))); const rev = (await facts(db, of(51))).revision; await yes("앞으로", seen(day(3))); await yes("같은 시각", seen(day(2)));
     for (const v of [day(1), null]) assert.equal(said(await b.attempt(a, seen(v))), `23514 ${back}`); for (const v of ["infinity", new Date(Date.now() + 3600000)]) assert.equal(said(await b.attempt(a, seen(v))), "23514 발송 전이라고 확인한 시각은 지금보다 뒤일 수 없음"); assert.equal(said(await b.attempt(a, c => c.query("UPDATE order_items SET last_unshipped_at='-infinity' WHERE id=$1", [of(52).item]))), `23514 new row for relation "order_items" violates check constraint "order_items_last_unshipped"`);
+    await unhooked("처음 넣을 때 앞날의 확인 시각", c => m.fresh(c, { last_unshipped_at: new Date(Date.now() + 3600000) }), "발송 전이라고 확인한 시각은 지금보다 뒤일 수 없음", "marketplace_facts_insert", "order_items");
     await b.save(a, seen(day(3))); assert.equal((await facts(db, of(51))).revision, rev, "발송 전 확인은 읽을 때마다 바뀌므로 판을 올리지 않음");
     ok("MS03 끝낸 근거·발송 시각·확인 시각을 저장하고 상품주문의 판이 오름. 발송 전 확인 시각은 뒤로 가지 않음");
   }
@@ -107,6 +110,7 @@ try {
     const r = await b.make(a, "manual", "송장수령"); await b.save(a, ours(r, "A-3")); const held = (await facts(db, r)).current as string, left = "판매처의 송장이 지금 송장이면 앞 송장은 이력이어야 함", kept = "이력이 된 송장의 번호 예약이 남음", reserved = "판매처에서 읽은 송장으로는 송장 번호를 예약하지 않음";
     await no("앞 송장을 이력으로 남기지 않음", all(end(r, 58), track(r, "M-4", {}, true, false)), left, [[SHIP, "IF EXISTS(SELECT 1 FROM public.shipments x WHERE x.seller_id=s AND x.fulfillment_id=run AND x.id<>h.id AND x.superseded_at IS NULL) THEN", "IF false THEN"]]);
     await no("당긴 뒤 옛 송장으로 되돌림", all(end(r, 58), track(r, "M-4"), pull, c => c.query("UPDATE fulfillment_runs SET current_shipment_id=$2 WHERE id=$1", [r.run, held])), "판매처에서 읽은 송장이 지금 송장이어야 함");
+    await unhooked("끝난 뒤 이력이던 송장을 이력이 아니게 되돌림", c => c.query("UPDATE shipments SET superseded_at=NULL WHERE fulfillment_id=$1 AND source='manual'", [o.run]), left, "marketplace_shipment_update", "shipments");
     await no("당긴 뒤 옛 번호를 다시 예약", all(end(r, 58), track(r, "M-4"), pull, m.reserve(r, held, "A-3")), kept, [[SHIP, "IF EXISTS(SELECT 1 FROM public.tracking_reservations r JOIN", "IF false AND EXISTS(SELECT 1 FROM public.tracking_reservations r JOIN"]]);
     await no("예약을 지우지 않는 변이", all(end(r, 58), track(r, "M-4"), async c => { const n = (await c.query("SELECT count(*)::int n FROM tracking_reservations WHERE order_item_id=$1", [r.item])).rows[0].n; if (n) throw Object.assign(new Error("예약이 남음"), { code: "TEST" }); }, m.reserve(r, held, "A-3")), kept, [["so_release_replaced_tracking", "n.source='marketplace'", "false"]], "TEST 예약이 남음");
     await no("판매처 송장으로 예약", all(end(q, 54), async c => m.reserve(q, await track(q, "M-5")(c) as string, "M-5")(c)), reserved, [[SHIP, "IF h.source='marketplace' THEN", "IF false THEN"]]);
@@ -120,6 +124,9 @@ try {
     for (const n of numbers) { const run = note(closed[n]!, 60); if ([53, 54, 56].includes(n)) await yes(`60 ← ${n}`, run); else await no(`60 ← ${n}`, run, talk.press, n === 52 || n === 57 ? [off("e.transition_id IN ('TRN-ORD-53','TRN-ORD-54','TRN-ORD-56')", `e.transition_id IN ('TRN-ORD-${n}')`)] : []); }
     { const o = await b.make(a, "manual", "발송처리완료"); await no("60 ← 24", note(o, 60), talk.press); }
     { const o = await make(54, "self"); await b.save(a, end(o, 54)); await no("자체 출고", note(o, 60), talk.self, [off("LIMIT 1)='self' THEN", "LIMIT 1)='없음' THEN")]); }
+    { // 내보낸 곳은 마지막으로 든 차수다. 직접 출고 차수에 있다가 공급처 차수로 옮겨 보낸 주문(TRN-ORD-46)이다.
+      const o = await make(53), q = await make(51, "self"); await b.save(a, end(o, 53)); await t.plant("INSERT INTO po_lines SELECT (jsonb_populate_record(l,jsonb_build_object('id',gen_random_uuid(),'batch_id',$2::uuid,'created_at',l.created_at-interval '1 hour','ended_at',l.created_at-interval '30 min'))).* FROM po_lines l WHERE l.id=$1", [o.line, q.batch]);
+      await keep("직접 출고 차수에서 공급처 차수로 옮겨 보낸 주문의 60", note(o, 60), talk.self, [GUARD, "ORDER BY l.created_at DESC,l.id", "ORDER BY l.created_at,l.id"]); }
     { const o = await make(54); await b.save(a, ours(o, "S-1")); await b.save(a, all(end(o, 54), track(o, "S-2"))); await no("공급처의 송장이 이력에 있음", note(o, 60), talk.sent, [off("IF EXISTS(SELECT 1 FROM public.shipments h WHERE h.seller_id=s AND h.fulfillment_id=f.id AND h.source<>'marketplace') THEN")]); }
     const o = closed[53]!, was = await facts(db, o); await no("시스템이 적음", note(o, 60, { event: { actor_type: "system", actor_id: null } }), talk.owner, [off("IF NEW.actor_type<>'owner' THEN")]);
     await no("끝난 때와 같은 시각", note(o, 60, { at: day(2) }), talk.press, [off("(NEW.occurred_at>f.dispatched_confirmed_at) IS NOT TRUE", "false")]);

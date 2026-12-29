@@ -3,6 +3,7 @@ import { bench, day, said, without, type C, type Order, type Refused, type Run }
 import { blocked, environment, outcome } from "./g11-test-env.ts";
 import { id, insert } from "./g11-fixture.ts";
 import { usableFile } from "./file-asset-test.ts";
+import * as h from "./manual-handoff-fixture.ts";
 import { shipped, talk } from "./marketplace-shipped-fixture.ts";
 import { refused, sender } from "./send-result-fixture.ts";
 import { fixture } from "./supplier-template-test.ts";
@@ -16,8 +17,8 @@ try {
   for (const c of [db, one, two]) await c.query("SET lock_timeout='20s'");
   type Iso = "READ COMMITTED" | "REPEATABLE READ"; const isos: Iso[] = ["READ COMMITTED", "REPEATABLE READ"], ok = "저장됨", serial = "40001 could not serialize access due to concurrent update";
   /** first가 쓰고 commit하지 않은 동안 second가 쓴다. 기다리지 않고 끝나면 실패한다. cancel이면 first를 되돌린다. */
-  async function race(iso: Iso, first: Run, second: Run, cancel = false): Promise<[string, string]> {
-    for (const c of [two, one]) { await c.query(`BEGIN ISOLATION LEVEL ${iso}; SET LOCAL ROLE sellerorder_app`); await c.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [a.seller, a.user]); await c.query("SELECT count(*) FROM order_items"); }
+  async function race(iso: Iso, first: Run, second: Run, cancel = false, who: { seller: string | null; user: string } = a): Promise<[string, string]> {
+    for (const c of [two, one]) { await c.query(`BEGIN ISOLATION LEVEL ${iso}; SET LOCAL ROLE sellerorder_app`); await c.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [who.seller, who.user]); await c.query("SELECT count(*) FROM order_items"); }
     const r1 = await outcome(first(one)), run = outcome(second(two).then(() => two.query("COMMIT")));
     if (r1.error) { await one.query("ROLLBACK"); const r = await run; if (r.error) await two.query("ROLLBACK"); return [said(r1.error as Refused), said(r.error as Refused)]; }
     await blocked(db, p2, p1); const c1 = await outcome(one.query(cancel ? "ROLLBACK" : "COMMIT")); if (c1.error) await one.query("ROLLBACK"); const r2 = await run; if (r2.error) await two.query("ROLLBACK"); return [cancel ? "되돌림" : said(c1.error as Refused), said(r2.error as Refused)];
@@ -82,5 +83,22 @@ try {
     const o = await t.make("manual", ...sent, "PO-07:manual_handoff"), was = (await db.query("SELECT pg_get_functiondef('so_marketplace_dispatch_guard'::regproc) d")).rows[0].d as string;
     try { await without(db, "so_marketplace_dispatch_guard", "IF t='TRN-ORD-51' AND public.so_handoff_unanswered(s,f.order_item_id) THEN", "IF false THEN"); assert.deepEqual(await race("READ COMMITTED", download(o), leave(o)), [ok, ok], "받은 파일을 다시 보지 않는 변이가 드러나지 않음"); } finally { await db.query(was); }
     process.stdout.write("통과 MC05 파일을 받는 저장을 기다린 51은 commit 때 다시 보고 거부한다. 그 검사를 뺀 변이는 저장됨\n");
+  }
+  { // 받은 파일의 물음이 생기거나 사라지는 것과 다시 보내기, 답하기.
+    const wait = refused("받은 파일을 전했는지 답하기 전에는 다시 보낼 수 없음"), rest = refused("판매처에서 이미 발송된 주문을 모두 빼야 함"), ask = (x: h.Batch): Run => c => h.move(c, x.seller, "ORD-61", x.items[0]!.run, { event: { reason_code: "dispatch_status" } });
+    const read = (x: h.Batch, clear: boolean): Run => async c => c.query(`UPDATE order_items SET external_observed_at=t.t${clear ? ",undispatched_read_at=t.t" : ""} FROM (SELECT clock_timestamp() t) t WHERE id=$1`, [x.items[0]!.item]), again = (x: h.Batch): Run => c => h.move(c, x.seller, "PO-08", x.batch);
+    const lay = async (n: number, ...steps: ((x: h.Batch) => Run)[]) => { const x = await h.batch(db, n); await h.tx(one, x, () => h.download(one, x)); for (const s of steps) await h.tx(one, x, async () => s(x)(one)); return x; };
+    const answer = (x: h.Batch): Run => async c => { await h.lock(c, x); const cancel = (await h.waiting(c, x))[0]!, f = await h.current(c, x), ev = id(); await c.query("UPDATE batch_handoff_files SET superseded_event_id=$2 WHERE id=$1", [f.id, ev]); await h.drop(c, x, cancel); await h.move(c, x.seller, "PO-33", x.batch, { owner: x.user, eventId: ev }); };
+    const asks = (x: h.Batch) => ask(x), clears = (x: h.Batch) => read(x, true), canceled = (x: h.Batch): Run => c => h.detect(c, x, x.items[1]!.item), goods = (x: h.Batch): Run => c => h.claim(c, x, x.items[0]!.item, "반품요청", "return");
+    const pairs: { name: string; lay: () => Promise<h.Batch>; one: (x: h.Batch) => Run; two: (x: h.Batch) => Run; want: [[string, string], [string, string]]; /** 뒤쪽이 먼저면 이 주문의 행을 잠그기만 하고 고치지 않아 REPEATABLE READ에서도 이어서 저장된다. */ kept?: true }[] = [
+      { name: "61 ↔ 다시 보내기", lay: () => lay(1), one: ask, two: again, want: [[ok, wait], [ok, ok]] },
+      { name: "발송되지 않은 것으로 읽음 ↔ 다시 보내기", lay: () => lay(1, asks), one: clears, two: again, want: [[ok, ok], [wait, ok]] },
+      { name: "다시 발송된 것으로 읽음 ↔ 다시 보내기", lay: () => lay(1, asks, clears), one: x => read(x, false), two: again, want: [[ok, wait], [ok, ok]] },
+      { name: "반품이 들어옴 ↔ 다시 보내기", lay: () => lay(1, asks, clears), one: goods, two: again, want: [[ok, wait], [ok, ok]] },
+      { name: "발송되지 않은 것으로 읽음 ↔ 다른 주문을 빼는 33", lay: () => lay(2, asks, canceled), one: clears, two: answer, want: [[ok, ok], [rest, ok]] },
+      { name: "다시 발송된 것으로 읽음 ↔ 다른 주문을 빼는 33", lay: () => lay(2, asks, clears, canceled), one: x => read(x, false), two: answer, want: [[ok, rest], [ok, ok]], kept: true },
+    ];
+    let ran = 0; for (const p of pairs) for (const iso of isos) for (const n of [0, 1] as const) { const x = await p.lay(), [f, g] = n ? [p.two(x), p.one(x)] : [p.one(x), p.two(x)], want = [...p.want[n]]; if (iso === "REPEATABLE READ" && want[0] === ok && !(n && p.kept)) want[1] = serial; assert.deepEqual(await race(iso, f, g, false, x), want, `${p.name} / ${iso} / ${n ? "뒤" : "앞"}쪽 먼저`); ran++; }
+    process.stdout.write(`통과 MC06 받은 파일의 물음이 생기거나 사라지는 짝 ${pairs.length}개를 순서와 격리 수준을 바꿔 ${ran}번. 묻는 중인 주문이 다시 보내지거나 새 파일에 남는 일 0건, 40P01 0건\n`);
   }
 } finally { await e.close(); }

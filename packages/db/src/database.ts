@@ -1040,6 +1040,7 @@ export interface OrderItemsTable {
   dispatch_wait_chosen_at: Date | null;
   quantity_unit: "listing" | "sale_option";
   last_unshipped_at: Date | null;
+  undispatched_read_at: Date | null;
   recipient_not_collected: Generated<boolean>;
 }
 

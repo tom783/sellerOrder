@@ -25,7 +25,7 @@ try {
     return result;
   }
   // T277-184(DB.md §27), T277-321(§16.5), T277-242(§36.2)가 더한 열은 옛 행에서 비어 있고, 접수 없는 옛 주문의 수량 단위는 listing이다.
-  const added: Record<string, unknown> = { slot_released: false, advanced_from_at: null, dispatch_wait_chosen_at: null, quantity_unit: "listing", mapping_multiplier: null, last_unshipped_at: null, recipient_not_collected: false };
+  const added: Record<string, unknown> = { slot_released: false, advanced_from_at: null, dispatch_wait_chosen_at: null, quantity_unit: "listing", mapping_multiplier: null, last_unshipped_at: null, undispatched_read_at: null, recipient_not_collected: false };
   const original = await facts();
   const functionQuery = "SELECT oid,proname,prosrc,proacl,proowner,proconfig,prosecdef FROM pg_proc WHERE pronamespace='public'::regnamespace ORDER BY oid";
   const functions = (await db.query(functionQuery)).rows;
