@@ -1,4 +1,6 @@
-# sellerOrder DB 계약 — 0.1.0-draft.55 상품 연결을 바꾸거나 해제할 때의 남은 전이
+# sellerOrder DB 계약 — 0.1.0-draft.56 인증이 users를 잠그는 세기
+
+> T277-317은 로그인한 요청의 인증이 `users`를 `FOR UPDATE` 대신 `FOR NO KEY UPDATE`로 잠그게 했다. 대표 인증 없이 송장을 넣는 저장이 commit 때 외래 키로 `users`를 확인하며 인증과 서로 기다리던 교착(`40P01`)이 없어진다. 함수 하나의 잠금 한 줄만 바뀌고 표·열·색인·권한은 그대로다. 호출하는 곳, `users`를 가리키는 외래 키 25개, 계정 종료에서 달라진 한 가지와 서버가 지킬 순서는 **§35**다. §13.5·§21.7·§23.7·§23.13의 잠금 글도 맞췄다. 격리 PG17 시험까지이며 운영 실행은 포함하지 않는다.
 
 > T277-174는 상품 연결을 바꾸거나 해제할 때 남아 있던 네 전이(TRN-MAP-08·09, TRN-ORD-48, TRN-RET-27)를 더하고, 연결되지 않은 주문과 반품·교환이 들어온 원 주문이 발주대기로 가는 것, 줄에 옛 연결을 따르는 보내지 않은 주문을 두고 가는 것을 DB가 거부하게 했다. 그 주문만 다른 공급처로 정한 주문의 처리도 상품의 공급처만 바꿀 때와 연결을 바꿀 때로 나눴다(§27.6.1). 규칙, 두 세션의 결과와 잠금 순서, 적용과 되돌리기는 **§34**다. 새 표·열·색인은 없다. 격리 PG17 시험까지이며 서버(T277-203)와 운영 실행은 포함하지 않는다.
 
@@ -1896,7 +1898,7 @@ R63(msg_e84bb49e3910)은 R61의 뜻을 실제 제출값별 true=agree/false=decl
 
 `users.first_effective_closure_request_id`는 같은 user의 최초 유효 종료를 가리키는 단일 복합 FK다. closure의 accepted_at은 서버가 잠금 아래 처음 유효 접수한 T이며 purge_due_at=T+720시간, closure_policy_revision=SCR11-R61이다. requested_at/completed_at/회수 완료·이관 현재 시각에서 합성하지 않는다. 첫 참조·연결 판·source/reason·T/due는 불변이다. 기존 연결별 UNIQUE는 유지한다. 다른 key/동일 종료의 재시도는 BE가 기존 접수를 재조회하며 충돌을 새 효력으로 만들지 않는다.
 
-owner 접수는 같은 user/seller의 requestAccountClosure typed receipt를 요구한다. user/연결 잠금 아래 첫 참조·withdrawn/disabled·모든 세션 회수·귀속된 pending/exchanging OIDC 무효화·unlink_pending·기기 회수 의도를 한 transaction에 저장하며 deferred guard가 부분 상태를 거부한다. R64(msg_079c6a2f0383)에 따라 새 job/등록/명령/AI·lease/attempt/쓰기 허가 인수는 seller 문맥(app.seller_id=행 seller_id/RLS)에서 owner users 행을 **내부 FOR SHARE**로 잠근 뒤 종료/ambiguous 상태를23514로 거부한다. user 문맥 없는 정상 seller worker를 허용하며 user를 owner로 주입하지 않는다. SHARE끼리는 호환되고 종료의 FOR UPDATE와 충돌한다. 사용자 요청의 so_auth_lock_user 검사는 세션·동의·종료·시도에서 유지한다. 첫 접수는 기존 account_leases의 만료 상한과 활성 AI 인수를 회수하고 같은 generation의 lease 연장/종료 AI 인수 부활도 admission에서 거부하며 기기의 회수 의도를 남긴다. 업무 상태 전이를 새로 만들거나 외부 진행 효과를 DB 갱신만으로 취소했다고 보지 않는다. 종료 전에 미귀속이던 OIDC도 이후 발급 시 같은 user의 자격을 다시 검사한다. 실제 시스템 요청/owner 세션·외부 카카오/기기/원장 내구성은 BE 검증 대상이다.
+owner 접수는 같은 user/seller의 requestAccountClosure typed receipt를 요구한다. user/연결 잠금 아래 첫 참조·withdrawn/disabled·모든 세션 회수·귀속된 pending/exchanging OIDC 무효화·unlink_pending·기기 회수 의도를 한 transaction에 저장하며 deferred guard가 부분 상태를 거부한다. R64(msg_079c6a2f0383)에 따라 새 job/등록/명령/AI·lease/attempt/쓰기 허가 인수는 seller 문맥(app.seller_id=행 seller_id/RLS)에서 owner users 행을 **내부 FOR SHARE**로 잠근 뒤 종료/ambiguous 상태를23514로 거부한다. user 문맥 없는 정상 seller worker를 허용하며 user를 owner로 주입하지 않는다. SHARE끼리는 호환되고 종료가 users를 잡는 FOR NO KEY UPDATE(T277-317, §35)와 충돌한다. 사용자 요청의 so_auth_lock_user 검사는 세션·동의·종료·시도에서 유지한다. 첫 접수는 기존 account_leases의 만료 상한과 활성 AI 인수를 회수하고 같은 generation의 lease 연장/종료 AI 인수 부활도 admission에서 거부하며 기기의 회수 의도를 남긴다. 업무 상태 전이를 새로 만들거나 외부 진행 효과를 DB 갱신만으로 취소했다고 보지 않는다. 종료 전에 미귀속이던 OIDC도 이후 발급 시 같은 user의 자격을 다시 검사한다. 실제 시스템 요청/owner 세션·외부 카카오/기기/원장 내구성은 BE 검증 대상이다.
 
 `so_claim_closure_attempt`·`so_finish_closure_attempt`·`so_complete_account_closure`는 user/연결 generation/현재 attempt_sequence에 묶인 CAS만 수용한다. 낡은 결과는 반영하지 않고 불명은 retry_wait에 남긴다. auth의 closure/attempt 직접 UPDATE·attempt INSERT 권한은 회수한다. 완료 guard는 provider·기기 회수·원장 근거를 요구하며 completed는 **회수 절차 완료**이지 전체 파기 증거가 아니다.
 
@@ -5139,7 +5141,7 @@ CHECK는 결과가 NULL이면 통과시키므로 비교에 쓰는 열은 `IS NOT
 3. **결과** `so_push_attempt_finish(발송 ID, 시도 번호, 결과, 상태 코드, 다음 시각)`: `attempt_count = 시도 번호 AND state IN ('sending','unknown')`일 때만 반영한다. 404·명시된 410이면 이 조건과 무관하게 구독을 끝낸다. 401·403이면 이 조건과 무관하게 유효한 구독에 `send_blocked_at`을 적는다. `unknown`에서는 접수, 구독 무효, 중지, 거절로만 바뀌고 `retry_wait`로는 가지 않는다.
 4. **기한 정리** `so_push_attempt_expire(개수)`: DB 시각으로 `attempt_deadline_at`이 지난 `sending`을 `unknown`(`attempt_timeout`)으로, `give_up_at`이 지난 대기 발송을 `cancelled`(`expired`)로 바꾼다.
 
-잠금 순서는 **대표 user(`FOR SHARE`) → 거래 연결(필요할 때) → 구독 → 발송 행(ID 순)**이다. 계정 종료가 user를 `FOR UPDATE`로 잡으므로(§13.5) 둘은 한 줄로 선다. 등록·해제·무효 처리도 같은 순서를 쓴다.
+잠금 순서는 **대표 user(`FOR SHARE`) → 거래 연결(필요할 때) → 구독 → 발송 행(ID 순)**이다. 계정 종료가 user를 `FOR NO KEY UPDATE`로 잡고(§13.5·§35) 이 잠금은 `FOR SHARE`와 부딪치므로 둘은 한 줄로 선다. **`FOR SHARE`를 빠뜨리면 외래 키 검사만으로는 종료를 기다리지 않는다.** 등록·해제·무효 처리도 같은 순서를 쓴다.
 
 남는 틈은 있다. 시작 transaction을 커밋한 뒤 HTTP가 나가기 전에 해제나 권한 회수가 끝나면 그 한 건은 나갈 수 있다. DB로 없앨 수 없으므로 시도 제한 시간으로 짧게 만들 뿐이다.
 
@@ -5973,6 +5975,8 @@ commit 때의 값만 보면 앞선 단계가 조건을 지운다. 예를 들어 
 
 모든 동작은 `so_lock_mutation_roots`로 **공급처 → 상품주문(UUID 오름차순) → 발주서** 순서로 잠그고 다시 읽는다(§12.1과 같은 순서). 발주서를 먼저 잠그면 교착이 날 수 있다. 취소 수집 worker도 같은 순서를 쓴다. 배정에서 공급처와 발주서를 알아낸 뒤 잠그고, 그 사이 배정이 바뀌었으면 처음부터 다시 한다. 답을 기다리는 주문의 취소는 `감지됨`에 둔다.
 
+로그인한 요청은 이보다 먼저 인증이 `users`를 잠근다. 공급처의 답이나 worker처럼 대표 인증 없이 저장하는 쪽은 `users`를 잠그지 않고 commit 때 외래 키로만 확인한다. 인증의 잠금은 외래 키 검사와 부딪치지 않으므로 둘은 교착하지 않는다(T277-317, §35). 상품주문을 잠근 뒤에 작업·기기·임대·명령을 새로 맡기면 다시 교착할 수 있다. 순서는 §35.6이다.
+
 이미 있는 판을 다시 받을 때는 판 행만 `FOR SHARE`로 잠근다. 판을 만들 때는 위 순서로 잠근 뒤 자산을 잠근다. 판을 만드는 trigger는 발주서 행의 `updated_at`을 쓴다. 그래서 `REPEATABLE READ`로 먼저 시작한 "빼기"도 `40001`이 되고 받은 파일을 보지 못한 채 지나가지 않는다.
 
 두 답과 PO-17은 화면에서 본 발주서의 `mutation_revision`을, CAN-24·47과 RET-18은 클레임 쪽 판을 전제로 받는다. 진 쪽은 `40001`이고 API의 412 `VERSION_CONFLICT`에 해당한다.
@@ -6205,7 +6209,7 @@ FROM state_events e WHERE e.batch_id=$1 AND e.transition_id IN ('TRN-PO-11','TRN
 
 **판매자가 전할 발주인지**는 DB가 TRN-CAN-27로 가린다. TRN-CAN-27은 `판매자전달대기`에서만 오고, 그 상태에는 판매자가 전할 발주만 들어간다(TRN-CAN-23, 자체 출고는 `so_self_dispatch_guard`가 거부). 기획의 전이 문장은 "미가입 공급처"라고 적지만 BR-024와 계약(`notifyPath`)은 **전한 길**로 가른다. 지금 연결된 공급처라도 파일로 전한 발주면 판매자가 알린다. 그래서 `suppliers`의 종류나 연결을 보지 않는다. 연결로 올린 발주를 담을 표(`trade_link_batches`·`trade_links`)는 T277-144가 만든다. 그 전에는 연결로 올린 발주가 없으므로 모두 판매자가 전한다. 길을 고르는 일은 TRN-CAN-23을 쓰는 서버의 몫이다.
 
-**두 세션.** 서버는 `so_lock_mutation_roots`로 상품주문을 **반드시 먼저 잠근다**(§23.7). 잠그면 교착이 없고 결과가 아래 표와 같다.
+**두 세션.** 서버는 `so_lock_mutation_roots`로 상품주문을 **반드시 먼저 잠근다**(§23.7). 이 순서를 지켜도 인증의 `users` 잠금과 공급처의 송장 저장이 교착하던 것은 T277-317이 없앴다(§35). 잠그면 교착이 없고 결과가 아래 표와 같다.
 
 먼저 잠그지 않으면 교착할 수 있다. A가 이행을 옮기고(예: TRN-ORD-30), B가 "전달함"의 클레임 판부터 올리고, A가 클레임을 옮기면(예: TRN-CAN-30) 둘이 상품주문과 클레임을 엇갈려 기다려 한쪽이 `40P01`로 끊긴다. 답(TRN-CAN-07·08)과 거부(36)도 같다. 끊긴 쪽은 통째로 되돌아가므로 자료는 한쪽 것만 온전히 남는다. TRN-CAN-24도 같다.
 
@@ -9906,3 +9910,138 @@ down은 네 전이의 사건이 하나라도 있으면 55000으로 멈추고 아
 | 200 · 5,000, 줄의 행 20 | 해제 | 1.12(1.11~1.49) | 1.29(1.27~1.41) | 0.28(0.26~0.33) | **0.41(0.40~0.42)** | 800 → 800 | 21 | 5.8 |
 
 `COMMIT`은 가장 큰 크기에서도 3초 안이고 대기 주문 수에 비례한다. 두는 주문은 줄 전체 검사마다 한 번씩 더 본다. `verify-mapping-transitions-load.ts`가 작은 크기로 불린 횟수, 읽은 이행 수(그 판매자의 주문 수의 100배), `COMMIT` 5초의 상한을 통계가 없을 때와 있을 때 CI에서 본다. 자료를 넣기 전에 autovacuum을 꺼 재는 사이에 통계가 생기지 않게 한다. 인자를 주면 위 표를 다시 잴 수 있다.
+
+## 35. 인증이 users를 잠그는 세기 (T277-317)
+
+### 35.1 무엇이 엇갈렸나
+
+`20261229010000_auth_user_lock.sql`. 로그인한 요청은 `so_auth_lock_user`로 `users`의 대표 행을 잠근 뒤 상품주문을 잠근다. 대표 인증 없이 송장을 넣는 저장은 상품주문을 잠근 뒤 commit에서 `shipments.submitted_by`의 외래 키(`fk_103`)로 `users`를 확인한다. 외래 키 검사는 `FOR KEY SHARE`이고, 인증의 `FOR UPDATE`와 부딪친다.
+
+| 때 | 대표의 요청 | 송장 저장 |
+| --- | --- | --- |
+| 1 | | 상품주문을 잠그고 송장을 넣음. `users`는 아직 안 잠금 |
+| 2 | `users`를 `FOR UPDATE`로 잠금 | |
+| 3 | 상품주문을 기다림 | |
+| 4 | | `COMMIT`의 외래 키 검사가 `users`를 기다림 → `40P01` |
+
+격리 PG17 두 세션으로 시작 순서 2가지와 앞 잠금(`so_lock_mutation_roots`) 유무 2가지를 돌렸다. 고치기 전에는 넷 다 대표의 요청이 `40P01`로 끊겼고, 고친 뒤에는 넷 다 두 저장이 끝났다(AL01). 앞 잠금의 순서를 지켜도 났으므로 서버의 순서만으로는 막지 못한다.
+
+### 35.2 고른 방법
+
+`so_auth_lock_user`의 `FOR UPDATE`를 `FOR NO KEY UPDATE`로 바꾼다. 바뀌는 것은 이 한 곳이다.
+
+| 상대 | `FOR UPDATE`(전) | `FOR NO KEY UPDATE`(뒤) |
+| --- | --- | --- |
+| 다른 인증, 계정 종료, `users`의 UPDATE | 기다림 | 기다림 |
+| 새 작업·기기·임대를 맡는 검사(`FOR SHARE`) | 기다림 | 기다림 |
+| 외래 키 검사(`FOR KEY SHARE`) | 기다림 | **안 기다림** |
+
+`FOR UPDATE`가 더 막던 것은 행을 지우거나 키를 바꾸는 일이다. `users`의 유일 키는 `id`와 `auth_subject`뿐이고 둘 다 고칠 수 없다(`so_auth_user_snapshot`). 인증도 이 행을 지우지 않는다. 그래서 강한 잠금이 지키던 것이 없다.
+
+| 버린 안 | 까닭 |
+| --- | --- |
+| 송장 저장이 `users`를 먼저 잠금 | 외래 키마다 저장하는 쪽을 모두 고쳐야 하고, 하나를 빠뜨리면 다시 교착한다. 공급처의 저장이 대표의 요청을 통째로 기다린다 |
+| 인증이 상품주문을 먼저 잠금 | 누구인지 확인하기 전에 업무 행을 잠근다 |
+| 외래 키를 지움 | 없는 사용자를 가리키는 기록을 막지 못한다 |
+| `FOR SHARE`나 `FOR KEY SHARE`로 더 낮춤 | 인증끼리, 인증과 종료가 한 줄로 서지 않는다(AL10의 변이) |
+| `40P01`을 받아 다시 하기만 함 | 대표의 요청이 이유 없이 503으로 끝난다. 그래도 다시 하는 규칙은 남긴다(§35.6) |
+
+### 35.3 so_auth_lock_user를 부르는 곳
+
+| 부르는 곳 | 이 잠금으로 지키는 것 | 바뀐 뒤 |
+| --- | --- | --- |
+| `so_assert_auth_access`, `so_logout_owner_session`, `so_auth_receipt_result`, `so_auth_receipt_snapshot`, `so_confirm_consent_receipt`, `so_template_owner`(모두 `so_auth_current_connection`을 거침) | 종료나 회수가 끼어들지 않은 채 자격을 읽음 | 같음. 종료와 회수는 `users`나 세션 행에서 기다린다 |
+| `so_auth_session_snapshot`, `so_session_guard`, `so_local_identity_session_guard` | 종료된 사용자에게 새 세션을 주지 않음 | 같음 |
+| `so_auth_connection_snapshot` | 종료 중 다시 연결하지 않음 | 같음 |
+| `so_auth_consent_source` | 동의 사건의 차례 | 같음 |
+| `so_auth_closure_accept` | 종료 한 번, 세션·연결·기기·임대 회수 | 같음. 로그인 거래만 §35.5의 차이가 있다 |
+| `so_auth_inbox_guard`, `so_claim_closure_attempt`, `so_finish_closure_attempt`, `so_complete_account_closure` | 카카오 해제와 종료 시도의 차례 | 같음 |
+| `so_local_identity_namespace_guard`, `so_local_identity_verification_guard` | 시험용 신원 | 같음 |
+
+인증은 `users` 말고도 `kakao_connections`와 `seller_sessions`를 `FOR UPDATE`로, `auth_consent_head`와 시험용 `auth_local_test_gate`를 `FOR SHARE`로 잠근다. 앞의 두 표를 가리키는 외래 키 13개는 모두 인증 쪽 표의 것이고 업무 표는 없다. 로그인 거래의 `fk_262`를 뺀 나머지는 `so_auth_lock_user`를 먼저 지난다. 지금은 같은 교착이 나는 길이 없다(읽고 판단). **업무 표에 세션이나 연결을 가리키는 외래 키를 더하면 같은 교착이 생긴다.**
+
+### 35.4 users를 가리키는 외래 키 25개
+
+끝의 두 개를 뺀 23개는 commit에서 검사한다. "교착"은 상품주문을 잠근 채 넣는 저장과 대표의 요청이 엇갈릴 때다.
+
+| 외래 키와 열 | 전의 교착 | 뒤의 교착 | 근거 |
+| --- | --- | --- | --- |
+| `fk_044` `mapping_rules.approved_by` | 날 수 있음 | 없음 | 읽고 판단 |
+| `fk_050` `option_cost_versions.approved_by` | 날 수 있음 | 없음 | 읽고 판단 |
+| `fk_068` `orders.payment_confirmed_by` | 날 수 있음 | 없음 | AL02에서 돌림 |
+| `fk_100` `po_exclusions.override_by` | 날 수 있음 | 없음 | 읽고 판단 |
+| `fk_103` `shipments.submitted_by` | 날 수 있음 | 없음 | AL01에서 돌림 |
+| `fk_119` `supplier_replies.actor_user_id` | 날 수 있음 | 없음 | 읽고 판단 |
+| `fk_126` `delivery_attempts.confirmed_by` | 날 수 있음 | 없음 | AL02에서 돌림 |
+| `fk_149` `ai_tasks.applied_by` | 날 수 있음 | 없음 | 읽고 판단 |
+| `fk_158` `exceptions.assignee_id` | 날 수 있음 | 없음 | 읽고 판단 |
+| `fk_204` `notifications.recipient_user_id` | 날 수 있음 | 없음 | 읽고 판단 |
+| `fk_241` `share_attempts.created_by_user_id` | 날 수 있음 | 없음 | 읽고 판단 |
+| `fk_245` `desktop_push_subscriptions.user_id` | 날 수 있음 | 없음 | AL02에서 돌림 |
+| `fk_247` `order_forms.created_by_user_id` | 날 수 있음 | 없음 | 읽고 판단 |
+| `fk_018` `runner_registrations.replacement_confirmed_by` | 날 수 있음 | 외래 키로는 없음. 새 등록은 `FOR SHARE`도 잡아 §35.6의 순서가 필요하다 | 읽고 판단 |
+| `fk_001` `user_consent_events.user_id` | 없음. 같은 transaction이 `so_auth_lock_user`를 먼저 지난다 | 없음 | 세션·연결은 AL04, 나머지는 읽고 판단 |
+| `fk_002` `seller_sessions.user_id` | 없음. 같은 transaction이 `so_auth_lock_user`를 먼저 지난다 | 없음 | 세션·연결은 AL04, 나머지는 읽고 판단 |
+| `fk_003` `signup_command_receipts.user_id` | 없음. 같은 transaction이 `so_auth_lock_user`를 먼저 지난다 | 없음 | 세션·연결은 AL04, 나머지는 읽고 판단 |
+| `fk_004` `kakao_connections.user_id` | 없음. 같은 transaction이 `so_auth_lock_user`를 먼저 지난다 | 없음 | 세션·연결은 AL04, 나머지는 읽고 판단 |
+| `fk_005` `account_closure_requests.user_id` | 없음. 같은 transaction이 `so_auth_lock_user`를 먼저 지난다 | 없음 | 세션·연결은 AL04, 나머지는 읽고 판단 |
+| `fk_006` `account_closure_attempts.user_id` | 없음. 같은 transaction이 `so_auth_lock_user`를 먼저 지난다 | 없음 | 세션·연결은 AL04, 나머지는 읽고 판단 |
+| `fk_007` `kakao_unlink_inbox.user_id` | 없음. 같은 transaction이 `so_auth_lock_user`를 먼저 지난다 | 없음 | 세션·연결은 AL04, 나머지는 읽고 판단 |
+| `local_identity_verifications_user_id_fkey` `local_identity_verifications.user_id` | 없음. 위와 같다. 이 둘만 미루지 않고 문장 끝에서 검사한다 | 없음 | 읽고 판단 |
+| `reconsent_command_receipts_user_id_fkey` `reconsent_command_receipts.user_id` | 없음. 위와 같다. 이 둘만 미루지 않고 문장 끝에서 검사한다 | 없음 | 읽고 판단 |
+| `fk_261` `oidc_login_transactions.verified_user_id` | 상품주문을 잠그지 않아 고리가 없음 | 교착은 없음. **계정 종료와 만나는 결과가 달라진다**(§35.5) | AL04·AL05에서 돌림 |
+| `fk_000` `sellers.owner_user_id` | 대표를 바꾸는 함수와 서버가 없음 | 없음 | 역할만 흉내 내 AL07에서 돌림 |
+
+외래 키가 늘거나 검사하는 때가 바뀌면 AL11이 실패한다. 그때 이 표를 다시 본다.
+
+### 35.5 계정 종료, 세션 회수, 대표 바꿈
+
+| 겹친 것 | 결과 | 전과 다른가 |
+| --- | --- | --- |
+| 종료 ↔ 새 세션, 다시 연결, 기기 등록 | 한 줄로 선다. 종료된 사용자에게 산 세션·연결·회수하지 않은 기기가 남지 않는다 | 같음(AL04) |
+| 종료 ↔ 알림 구독 | 둘 다 저장된다 | 결과는 같고, 외래 키만 거치면 기다리지 않는다(AL04). 발송은 §21.7의 `FOR SHARE`가 막는다 |
+| 종료 ↔ `users`를 먼저 잠근 로그인 거래 | 한 줄로 선다 | 같음(AL04) |
+| **종료 ↔ `users`를 먼저 잠그지 않은 로그인 거래** | 아래 표 | **다름** |
+| 로그아웃 ↔ 새 로그인 | 누른 세션만 끝난다 | 같음(AL06) |
+| 대표 바꿈 ↔ 새 대표의 종료 | 둘 다 저장된다. 전에도 막지 않았다. 옛 대표의 세션이 있으면 `23503`(`fk_253`)이다 | 같음(AL07). 대표를 바꾸는 함수와 서버는 없다 |
+
+로그인 거래가 `verified_user_id`를 적으면서 `users`를 먼저 잠그지 않을 때는 이렇다. 모두 실제로 돌렸다.
+
+| 먼저 씀 | 먼저 commit | 고치기 전 | 고친 뒤 |
+| --- | --- | --- | --- |
+| 거래 | 거래 | 거래가 종료를 기다림. 종료되고 거래가 남음 | 종료가 `23514`(`so_auth_closure_atomic`) |
+| 거래 | 종료 | 종료되고 거래가 남음 | 같음 |
+| 종료 | 거래 | 거래가 종료를 기다림. 종료되고 거래가 남음 | 종료가 `23514` |
+| 종료 | 종료 | 종료되고 거래가 남음 | 같음 |
+| 거래가 외래 키 검사까지 마침 | 거래 | 종료가 기다렸다가 거래까지 끝냄 | 종료가 `23514` |
+
+- 거부된 종료는 아무것도 남기지 않는다. 다시 누르면 거래까지 끝나고 남는 것이 없다.
+- 두 판에서 남은 거래로는 새 세션을 만들지 못한다(`23514`).
+- **지금은 이 길이 없다.** 서버와 DB 함수 어디에도 `verified_user_id`를 적는 코드가 없다. 카카오 로그인을 만들 때 §35.6의 2를 지키면 전과 같다.
+
+### 35.6 서버가 지킬 순서와 남은 교착
+
+1. 로그인한 요청은 인증 → `so_lock_mutation_roots`(§23.7) 순서다. 그대로다.
+2. **카카오 로그인은 `verified_user_id`를 적기 전에 같은 transaction에서 `users`를 `FOR NO KEY UPDATE`로 잠근다.** 어기면 겹친 계정 종료가 `23514`로 거부될 수 있다.
+3. **작업·기기·임대·명령을 새로 맡는 저장은 상품주문을 잠그기 전에 넣는다.** `so_account_admission_guard`가 종료를 막으려고 `users`를 `FOR SHARE`로 잡고, 이 잠금은 인증과 부딪친다. 상품주문을 먼저 잠그면 고친 뒤에도 `40P01`이다(AL09). 해당하는 표는 `jobs`, `runner_devices`, `runner_registrations`, `account_leases`, `ai_claims`, `human_checks`, `job_attempts`, `job_write_permits`, `runner_commands`다.
+4. `40P01`을 받으면 되돌리고 transaction을 처음부터 다시 한다.
+
+`users`를 `FOR UPDATE`로 잡는 곳이 둘 남았다. 이 판은 고치지 않았다.
+
+| 곳 | 영향 |
+| --- | --- |
+| `so_signup_guard`(가입과 `users`를 고칠 때 commit에서) | 종료도 여기를 지난다. 외래 키만 거치는 저장을 commit 동안 기다리게 한다 |
+| 서버의 로그인과 재동의(`identity-sessions.ts`, `consent-repository.ts`) | 상품주문을 잠그지 않아 교착은 없다. 끝날 때까지 외래 키만 거치는 저장이 기다린다 |
+
+### 35.7 적용과 되돌리기
+
+함수 하나를 `CREATE OR REPLACE`로 바꾼다. 표를 잠그거나 훑지 않고 있던 행도 그대로다. 열린 인증을 기다리지 않는다(AU02). `lock_timeout`은 5초, `statement_timeout`은 60초다. 이미 시작한 요청은 옛 잠금으로 끝난다. 서버와 순서를 맞출 필요는 없고, **공급처가 송장을 내는 서버를 켜기 전에** 적용한다.
+
+down은 언제나 되고 본문을 직전 판으로 되돌린다. 되돌리면 교착이 다시 난다. **운영 DB에는 적용하지 않았다.**
+
+### 35.8 시험
+
+| 격리 PG17 시험(`packages/db/scripts`) | 보는 것 |
+| --- | --- |
+| `verify-auth-user-lock.ts`(AL01~AL11) | 교착의 전과 뒤, 다른 외래 키, 종료·회수·대표 바꿈의 전과 뒤, 남은 교착, 변이 넷, 외래 키 목록 |
+| `verify-auth-user-lock-upgrade.ts`(AU01~AU02) | 빈 DB와 upgrade의 구조 비교, 권한·OID·행 보존, 열린 인증이 있을 때의 적용, down/up |

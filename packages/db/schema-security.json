@@ -219,6 +219,10 @@
     {
       "file": "20261228090000_mapping_transitions.sql",
       "sha256": "f70e3627b00e536c850394e48ce5e462cd27f041e23c06a078f90ebb28a3f25d"
+    },
+    {
+      "file": "20261229010000_auth_user_lock.sql",
+      "sha256": "6ee4704df91b35b01577f4f7dfa0c3ccbc3751107aff85bfc85d363f7db295b3"
     }
   ],
   "schema": [

@@ -517,7 +517,7 @@ CREATE FUNCTION public.so_auth_lock_user(p_user uuid) RETURNS public.users
 DECLARE u users; BEGIN
  IF current_setting('role') IN ('sellerorder_auth','sellerorder_app') AND p_user IS DISTINCT FROM so_user_id() THEN
   RAISE EXCEPTION 'so_auth_lock_user: 다른 user 문맥' USING ERRCODE='42501'; END IF;
- SELECT * INTO u FROM users WHERE id=p_user FOR UPDATE;
+ SELECT * INTO u FROM users WHERE id=p_user FOR NO KEY UPDATE;
  IF u.id IS NULL THEN RAISE EXCEPTION 'so_auth_lock_user: user 없음' USING ERRCODE='42501'; END IF;
  RETURN u;
 END $$;
@@ -24378,4 +24378,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261228060000'),
     ('20261228070000'),
     ('20261228080000'),
-    ('20261228090000');
+    ('20261228090000'),
+    ('20261229010000');

@@ -94,7 +94,9 @@ try {
     const current = functions.find(x => x.oid === fn.oid);
     assert(current, fn.proname);
     // T277-332(§30.9)에서 조회 본문을 바꾼 함수도 OID와 보안 메타데이터를 비교한다.
-    assert.deepEqual(fn.proname === "so_read_ids_valid" ? { ...current, prosrc: fn.prosrc } : current, fn, fn.proname);
+    // T277-317(§35)은 인증의 users 잠금 한 낱말만 바꿨다. 그 문장만 바꿔 견줘 나머지 본문도 계속 본다.
+    const expected = fn.proname === "so_auth_lock_user" ? { ...fn, prosrc: fn.prosrc.replace("WHERE id=p_user FOR UPDATE;", "WHERE id=p_user FOR NO KEY UPDATE;") } : fn;
+    assert.deepEqual(fn.proname === "so_read_ids_valid" ? { ...current, prosrc: fn.prosrc } : current, expected, fn.proname);
   }
   assert.equal((await db.query("SELECT count(*)::int n FROM schema_migrations")).rows[0].n, migrations.length);
   process.stdout.write("통과 PL01 직전040000판 자료·솔트·기존 함수/ACL 보존·050000 이관/재실행\n");

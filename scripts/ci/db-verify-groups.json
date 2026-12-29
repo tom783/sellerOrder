@@ -158,6 +158,10 @@
     [
       "node",
       "scripts/verify-unknown-order-quantities.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-auth-user-lock.ts"
     ]
   ],
   "c": [
