@@ -27093,8 +27093,7 @@ components:
         slots: {type: array, maxItems: 5000, items: {$ref: '#/components/schemas/DispatchTimeSlot'}}
       if: {properties: {mode: {const: supplier_default}}}
       then: {properties: {slots: {maxItems: 0}}}
-      else: {properties: {slots: {minItems: 1}}}
-      description: mode가 공급처와 같게와 따로 정함을 명시한다. 따로 정함에서 모두 꺼진 줄도 보존한다.
+      description: mode가 공급처와 같게와 따로 정함을 가른다. 따로 정한 일정에서 줄이 없거나 모두 꺼져 있어도 그 설정을 보존한다.
     ProductOrderSettingsAmount:
       type: integer
       minimum: 0

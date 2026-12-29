@@ -157,7 +157,8 @@ describe("상품 발주 설정 공개 계약", () => {
 
   it("묶음과 옵션의 시각, 상품 기본값과 명시적 공급처 상속을 구별한다", () => {
     check("ProductOrderSettingsSchedule", follows);
-    check("ProductOrderSettingsSchedule", { mode: "custom", slots: [] }, false);
+    check("ProductOrderSettingsSchedule", { mode: "custom", slots: [] });
+    check("ProductOrderSettingsSchedule", { slots: [] }, false);
     check("ProductOrderSettingsSchedule", { ...custom, mode: "supplier_default" }, false);
     check("ProductOrderSettingsSchedule", { mode: "custom", slots: [{ ...custom.slots[0], enabled: false }] });
     check("ProductOrderSettingsSchedule", { mode: "custom", slots: [{ ...custom.slots[0], weekdays: [8] }] }, false);

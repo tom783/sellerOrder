@@ -1853,7 +1853,7 @@ export interface components {
             salesOptionId: components["schemas"]["ProductOrderSettingsId"];
             name: string;
         };
-        /** @description mode가 공급처와 같게와 따로 정함을 명시한다. 따로 정함에서 모두 꺼진 줄도 보존한다. */
+        /** @description mode가 공급처와 같게와 따로 정함을 가른다. 따로 정한 일정에서 줄이 없거나 모두 꺼져 있어도 그 설정을 보존한다. */
         ProductOrderSettingsSchedule: {
             /** @enum {string} */
             mode: "supplier_default" | "custom";
