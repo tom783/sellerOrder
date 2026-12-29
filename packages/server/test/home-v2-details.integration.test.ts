@@ -94,7 +94,7 @@ describe("취소의 종류와 공급처의 답", () => {
       await cancel(v, "멈춘 주문의 취소", "이행중단", "감지됨");
       await cancel(v, "가르지 못한 취소", "발주전송됨", "감지됨", undefined, { supplier: farm });
       const canceled = await cancel(v, "취소가 끝난 출고", "송장수령", "출고됨", "TRN-CAN-05", { supplier: farm, item: { cancel_confirmed_at: hours(-1) } });
-      await shipment(v, canceled.run, "100000000002", { source: "marketplace" });
+      await shipment(v, canceled.run, "100000000002", { source: "marketplace", submitted_by: null });
     });
     const farm = named(ids.farm!, "감귤 농장");
     const expected: Record<string, [string | null, object | null, object | null | undefined]> = {

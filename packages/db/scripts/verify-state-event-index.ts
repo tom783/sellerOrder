@@ -50,6 +50,8 @@ const moves: Move[] = rules.filter(r => !OUTSIDE.includes(r.d)).map(r => { const
 async function bare() {
   for (const t of [...tables, "state_events"]) await db.query(`ALTER TABLE ${t} DISABLE TRIGGER ALL; ALTER TABLE ${t} SET (autovacuum_enabled=false)`);
   for (const t of tables) { const x = (await db.query("SELECT (SELECT string_agg(format('DROP CONSTRAINT %I',conname),',') FROM pg_constraint WHERE conrelid=$1::regclass AND contype='c') c,(SELECT string_agg(format('ALTER %I DROP NOT NULL',attname),',') FROM pg_attribute WHERE attrelid=$1::regclass AND attnum>0 AND NOT attisdropped AND attnotnull AND attname NOT IN ('id','seller_id','version')) n", [t])).rows[0]; for (const part of [x.c, x.n]) if (part) await db.query(`ALTER TABLE ${t} ${part}`); }
+  // TRN-ORD-60·62가 합쳐 한 번인 규칙(DB.md §36.3)은 이 함수의 것이 아니다. 같은 전이의 사건을 둘 넣는 사례를 막으므로 뺀다.
+  await db.query("DROP INDEX state_events_not_shipped_once");
   for (const t of triggers) await db.query(`ALTER TABLE ${t.table} ENABLE TRIGGER ${t.name}`);
 }
 type Subject = { id: string; seller: string };
