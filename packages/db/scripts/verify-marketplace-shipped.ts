@@ -78,6 +78,7 @@ try {
     await b.save(a, seen(day(2))); const rev = (await facts(db, of(51))).revision; await yes("앞으로", seen(day(3))); await yes("같은 시각", seen(day(2)));
     for (const v of [day(1), null]) assert.equal(said(await b.attempt(a, seen(v))), `23514 ${back}`); for (const v of ["infinity", new Date(Date.now() + 3600000)]) assert.equal(said(await b.attempt(a, seen(v))), "23514 발송 전이라고 확인한 시각은 지금보다 뒤일 수 없음"); assert.equal(said(await b.attempt(a, c => c.query("UPDATE order_items SET last_unshipped_at='-infinity' WHERE id=$1", [of(52).item]))), `23514 new row for relation "order_items" violates check constraint "order_items_last_unshipped"`);
     await unhooked("처음 넣을 때 앞날의 확인 시각", c => m.fresh(c, { last_unshipped_at: new Date(Date.now() + 3600000) }), "발송 전이라고 확인한 시각은 지금보다 뒤일 수 없음", "marketplace_facts_insert", "order_items");
+    await unhooked("처음 넣을 때 앞날의 발송되지 않음", c => m.fresh(c, { undispatched_read_at: new Date(Date.now() + 3600000) }), "발송되지 않은 것으로 읽은 시각은 지금보다 뒤일 수 없음", "marketplace_facts_insert", "order_items");
     await b.save(a, seen(day(3))); assert.equal((await facts(db, of(51))).revision, rev, "발송 전 확인은 읽을 때마다 바뀌므로 판을 올리지 않음");
     ok("MS03 끝낸 근거·발송 시각·확인 시각을 저장하고 상품주문의 판이 오름. 발송 전 확인 시각은 뒤로 가지 않음");
   }

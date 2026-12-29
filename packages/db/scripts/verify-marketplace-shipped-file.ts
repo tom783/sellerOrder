@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type pg from "pg";
 import { flush, id } from "./g11-fixture.ts";
+import { outcome } from "./g11-test-env.ts";
 import * as h from "./manual-handoff-fixture.ts";
 import { talk, type Basis } from "./marketplace-shipped-fixture.ts";
+import { templateContext } from "./supplier-template-test.ts";
 
 // T277-242 받은 발주 파일에 든 주문이 판매처에서 이미 발송됨(DB.md §36.5). TRN-ORD-61과 51, TRN-PO-33~36·17·08, 물음이 사라지는 때. 격리 PG17 전용.
 const question = /<!-- sql:marketplace-shipped-question -->\n```sql\n([\s\S]*?)```/.exec(await readFile(new URL("../../../docs/contracts/DB.md", import.meta.url), "utf8"))?.[1]; assert(question, "문서의 물음 조회");
@@ -119,6 +121,24 @@ try {
     await bad("관측 시각을 함께 적지 않음", c, order, set("undispatched_read_at=clock_timestamp()"), [FACT, "NEW.undispatched_read_at=NEW.external_observed_at AND ", ""]);
     await bad("앞날", c, { message: "발송되지 않은 것으로 읽은 시각은 지금보다 뒤일 수 없음", by: FACT }, read(k, true, new Date(Date.now() + 3600000).toISOString()), [FACT, "NEW.undispatched_read_at>clock_timestamp()", "false"]); await x.deny("무한 시각", c, {}, read(k, true, "infinity")); await x.run(c, read(k, true)); await bad("지우기", c, order, set("undispatched_read_at=NULL"));
     x.ok("MF08 발송되지 않은 것으로 읽은 시각은 관측 시각과 함께, 앞선 읽기보다 늦을 때만 적음");
+
+    { // 발송되지 않은 것으로 읽은 적이 있으면 관측 시각이 뒤로 가지 못한다. 앞의 읽기를 다시 저장해 그 뒤에 읽은 발송됨을 지우면 이중 발송이 된다.
+      const earlier = { message: "앞선 읽기보다 이른 관측 시각", by: FACT }, d = await open(1), j = d.items[0]!, observed = (at: string): Do => db => db.query("UPDATE order_items SET external_observed_at=$2 WHERE id=$1", [j.item, at]), check = "OLD.undispatched_read_at IS NOT NULL AND NEW.external_observed_at<OLD.external_observed_at", when = " OR (new.external_observed_at < old.external_observed_at)";
+      /** trigger의 조건에서 관측 시각을 뺀 채 돌린다. 저장되면 그 조건이 막고 있던 것이다. */
+      const unwatched = async (label: string, act: Do) => {
+        await x.root.query("BEGIN"); const def = (await h.one(x.root, "SELECT pg_get_triggerdef(oid) d FROM pg_trigger WHERE tgname='marketplace_facts_update'")).d as string; assert.equal(def.split(when).length, 2, "변이 위치 하나 필요");
+        await x.root.query(`DROP TRIGGER marketplace_facts_update ON order_items; ${def.replace(when, "")}`); await templateContext(x.root, d);
+        const r = await outcome((async () => { await act(x.root); await flush(x.root); })()); await x.root.query("ROLLBACK"); assert.equal(r.error, undefined, `${label}: 변이에서 ${r.error?.message}`); killed++;
+      };
+      const first = await h.now(x.root), old = "2026-01-01T00:00:00Z", two = all(observed(old), read(j, true, "2026-01-02T00:00:00Z"));
+      // 발송되지 않은 것으로 읽은 적이 없으면 전과 같이 되돌려도 저장된다.
+      await x.run(d, observed(await h.now(x.root))); await x.run(d, observed(first)); const free = await x.mutant(d, FACT, "OLD.undispatched_read_at IS NOT NULL AND NEW.external_observed_at<", "NEW.external_observed_at<", observed(old)); assert(free?.message.includes(earlier.message), free?.message); killed++; await x.run(d, observed(old));
+      await x.run(d, ask(d, j)); const t1 = await h.now(x.root); await x.run(d, read(j, true, t1)); assert.equal(await count(d), 0); await x.run(d, read(j, true, t1)); assert.equal(await count(d), 0, "바로 이어서 같은 읽기를 다시 저장");
+      await x.run(d, read(j, false)); assert.equal(await count(d), 1);
+      for (const [label, act] of [["앞의 읽기를 다시 저장", read(j, true, t1)], ["앞의 읽기를 다시 저장하고 다시 보냄", all(read(j, true, t1), again(d))], ["관측 시각을 되돌린 뒤 발송되지 않음을 적는 두 문장", two]] as [string, Do][]) { await bad(label, d, earlier, act, [FACT, check, "false"]); await unwatched(label, act); }
+      assert.equal(await count(d), 1); await bad("거부된 뒤의 PO-08", d, asked, again(d)); await x.run(d, read(j, true)); assert.equal(await count(d), 0); await sentAgain(d);
+      x.ok("MF16 발송되지 않은 것으로 읽은 주문은 관측 시각이 뒤로 가지 않아 앞의 읽기를 다시 저장해도 물음이 남음. 바로 이은 재시도와 읽은 적 없는 주문은 전과 같음");
+    }
 
     // 반품·교환이 들어온 주문은 발송 상태가 돌아와도 남는다. 61을 다시 적지 않았어도, 클레임이 끝났어도 같다.
     for (const basis of ["dispatch_status", "claim"] as Basis[]) for (const closed of [false, true]) {

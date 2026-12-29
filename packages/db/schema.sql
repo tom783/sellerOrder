@@ -3639,6 +3639,8 @@ CREATE FUNCTION public.so_marketplace_fact_guard() RETURNS trigger
  IF TG_OP='UPDATE' THEN
   IF OLD.recipient_not_collected AND NOT NEW.recipient_not_collected THEN RAISE EXCEPTION '받는 사람을 가져오지 않았다는 표시는 되돌릴 수 없음' USING ERRCODE='23514'; END IF;
   IF OLD.last_unshipped_at IS NOT NULL AND (NEW.last_unshipped_at>=OLD.last_unshipped_at) IS NOT TRUE THEN RAISE EXCEPTION '발송 전이라고 확인한 시각은 뒤로 갈 수 없음' USING ERRCODE='23514'; END IF;
+  IF OLD.undispatched_read_at IS NOT NULL AND NEW.external_observed_at<OLD.external_observed_at THEN
+   RAISE EXCEPTION '앞선 읽기보다 이른 관측 시각' USING ERRCODE='23514'; END IF;
   -- 늦게 끝난 읽기가 그 사이의 읽기를 덮지 못하게 한다. 관측 시각과 한 UPDATE로 적어야 마지막 읽기인지 안다.
   IF NEW.undispatched_read_at IS DISTINCT FROM OLD.undispatched_read_at AND (NEW.undispatched_read_at=NEW.external_observed_at AND NEW.undispatched_read_at>OLD.external_observed_at) IS NOT TRUE THEN
    RAISE EXCEPTION '발송되지 않은 것으로 읽은 시각은 앞선 읽기보다 늦은 관측 시각과 함께 기록' USING ERRCODE='23514'; END IF;
@@ -17461,7 +17463,7 @@ CREATE TRIGGER marketplace_facts_once BEFORE UPDATE ON public.fulfillment_runs F
 -- Name: order_items marketplace_facts_update; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE TRIGGER marketplace_facts_update BEFORE UPDATE ON public.order_items FOR EACH ROW WHEN (((old.last_unshipped_at IS DISTINCT FROM new.last_unshipped_at) OR (old.undispatched_read_at IS DISTINCT FROM new.undispatched_read_at) OR (old.recipient_not_collected IS DISTINCT FROM new.recipient_not_collected))) EXECUTE FUNCTION public.so_marketplace_fact_guard();
+CREATE TRIGGER marketplace_facts_update BEFORE UPDATE ON public.order_items FOR EACH ROW WHEN (((old.last_unshipped_at IS DISTINCT FROM new.last_unshipped_at) OR (old.undispatched_read_at IS DISTINCT FROM new.undispatched_read_at) OR (old.recipient_not_collected IS DISTINCT FROM new.recipient_not_collected) OR (new.external_observed_at < old.external_observed_at))) EXECUTE FUNCTION public.so_marketplace_fact_guard();
 
 
 --

@@ -659,6 +659,8 @@ LANGUAGE plpgsql SET search_path TO 'pg_catalog','public','pg_temp' AS $$ BEGIN
  IF TG_OP='UPDATE' THEN
   IF OLD.recipient_not_collected AND NOT NEW.recipient_not_collected THEN RAISE EXCEPTION '받는 사람을 가져오지 않았다는 표시는 되돌릴 수 없음' USING ERRCODE='23514'; END IF;
   IF OLD.last_unshipped_at IS NOT NULL AND (NEW.last_unshipped_at>=OLD.last_unshipped_at) IS NOT TRUE THEN RAISE EXCEPTION '발송 전이라고 확인한 시각은 뒤로 갈 수 없음' USING ERRCODE='23514'; END IF;
+  IF OLD.undispatched_read_at IS NOT NULL AND NEW.external_observed_at<OLD.external_observed_at THEN
+   RAISE EXCEPTION '앞선 읽기보다 이른 관측 시각' USING ERRCODE='23514'; END IF;
   -- 늦게 끝난 읽기가 그 사이의 읽기를 덮지 못하게 한다. 관측 시각과 한 UPDATE로 적어야 마지막 읽기인지 안다.
   IF NEW.undispatched_read_at IS DISTINCT FROM OLD.undispatched_read_at AND (NEW.undispatched_read_at=NEW.external_observed_at AND NEW.undispatched_read_at>OLD.external_observed_at) IS NOT TRUE THEN
    RAISE EXCEPTION '발송되지 않은 것으로 읽은 시각은 앞선 읽기보다 늦은 관측 시각과 함께 기록' USING ERRCODE='23514'; END IF;
@@ -672,7 +674,7 @@ CREATE TRIGGER marketplace_facts_once BEFORE UPDATE ON public.fulfillment_runs F
  WHEN (OLD.dispatched_confirmed_at IS NOT NULL AND (OLD.marketplace_dispatched_at IS DISTINCT FROM NEW.marketplace_dispatched_at OR OLD.marketplace_close_basis IS DISTINCT FROM NEW.marketplace_close_basis)) EXECUTE FUNCTION public.so_marketplace_fact_guard();
 CREATE TRIGGER marketplace_facts_insert BEFORE INSERT ON public.order_items FOR EACH ROW WHEN (NEW.last_unshipped_at IS NOT NULL OR NEW.undispatched_read_at IS NOT NULL) EXECUTE FUNCTION public.so_marketplace_fact_guard();
 CREATE TRIGGER marketplace_facts_update BEFORE UPDATE ON public.order_items FOR EACH ROW
- WHEN (OLD.last_unshipped_at IS DISTINCT FROM NEW.last_unshipped_at OR OLD.undispatched_read_at IS DISTINCT FROM NEW.undispatched_read_at OR OLD.recipient_not_collected IS DISTINCT FROM NEW.recipient_not_collected) EXECUTE FUNCTION public.so_marketplace_fact_guard();
+ WHEN (OLD.last_unshipped_at IS DISTINCT FROM NEW.last_unshipped_at OR OLD.undispatched_read_at IS DISTINCT FROM NEW.undispatched_read_at OR OLD.recipient_not_collected IS DISTINCT FROM NEW.recipient_not_collected OR NEW.external_observed_at<OLD.external_observed_at) EXECUTE FUNCTION public.so_marketplace_fact_guard();
 
 CREATE FUNCTION public.so_recipient_not_collected_guard() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$ BEGIN
