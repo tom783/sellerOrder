@@ -13,24 +13,39 @@ describe("격리 DB 연결 종료", () => {
       const testedPool = mode === "external" ? new pg.Pool({ connectionString: f.appUrl }) : f.pool;
       const client = await testedPool.connect();
       await client.query("SELECT 1");
-      let ended = false, dropBeforeEnd = false;
-      client.once("end", () => { ended = true; });
+      const name = new URL(f.adminUrl).pathname.slice(1);
+      let ended = false, dropBeforeDisconnect: boolean | undefined;
+      const clientEnded = new Promise<void>(resolve => client.once("end", () => {
+        ended = true;
+        resolve();
+      }));
       // Observe forced termination in the old implementation without masking it.
       const errors: string[] = [];
       client.on("error", (error: Error & { code?: string }) => errors.push(error.code ?? error.message));
       testedPool.on("error", (error: Error & { code?: string }) => errors.push(error.code ?? error.message));
       const originalClientEnd = client.end.bind(client);
-      let resumeEnd!: () => void;
-      let notifyEndRequested!: () => void;
-      const endRequested = new Promise<void>(resolve => { notifyEndRequested = resolve; });
+      const endAllowed = Promise.withResolvers<void>();
+      const endRequested = Promise.withResolvers<void>();
       client.end = ((callback: () => void) => {
-        resumeEnd = () => { originalClientEnd(callback); };
-        notifyEndRequested();
+        void endAllowed.promise.then(() => { originalClientEnd(callback); });
+        endRequested.resolve();
       }) as typeof client.end;
+      const externalChecked = Promise.withResolvers<void>();
+      const externalConnectionCounts: number[] = [];
       const originalQuery = pg.Client.prototype.query;
       pg.Client.prototype.query = function (this: pg.Client, ...args: unknown[]) {
-        if (typeof args[0] === "string" && args[0].startsWith("DROP DATABASE ") && args[0].includes(new URL(f.adminUrl).pathname.slice(1))) {
-          dropBeforeEnd = !ended;
+        const query = args[0];
+        if (typeof query === "string" && query.startsWith("DROP DATABASE ") && query.includes(name)) {
+          // PostgreSQL can remove an external session before Node emits end.
+          dropBeforeDisconnect = mode === "external" ? externalConnectionCounts.at(-1) !== 0 : !ended;
+        }
+        if (mode === "external" && typeof query === "string" && query.includes("FROM pg_stat_activity WHERE datname=$1") && Array.isArray(args[1]) && args[1][0] === name) {
+          const check = Reflect.apply(originalQuery, this, args) as Promise<pg.QueryResult<{ count: number }>>;
+          return check.then(result => {
+            externalConnectionCounts.push(result.rows[0]!.count);
+            externalChecked.resolve();
+            return result;
+          });
         }
         return Reflect.apply(originalQuery, this, args);
       } as typeof pg.Client.prototype.query;
@@ -47,18 +62,24 @@ describe("격리 DB 연결 종료", () => {
         client.release(mode === "removed" ? new Error("연결 제거 시험") : undefined);
         const externalClosing = mode === "external" ? testedPool.end() : undefined;
         const closing = f.close();
-        await endRequested;
-        await poolEnded;
-        await setupEnded;
-        // Let the fixture continue after pool.end, while client.end stays gated.
-        await nextTurn();
-        resumeEnd();
-        await externalClosing;
-        await closing;
-        expect(dropBeforeEnd).toBe(false);
-        expect(ended).toBe(true);
+        await endRequested.promise;
+        if (mode === "external") {
+          // Keep the session open through the first check. A premature DROP can
+          // finish cleanup without a check and must still reach the assertions.
+          await Promise.race([externalChecked.promise, closing]);
+        } else {
+          await poolEnded;
+          await setupEnded;
+          // Let the fixture continue after pool.end, while client.end stays gated.
+          await nextTurn();
+        }
+        endAllowed.resolve();
+        await Promise.all([externalClosing, closing, clientEnded]);
+        expect(dropBeforeDisconnect).toBe(false);
+        if (mode === "external") expect(externalConnectionCounts[0]).toBeGreaterThan(0);
         expect(errors).toEqual([]);
       } finally {
+        endAllowed.resolve();
         pg.Client.prototype.query = originalQuery;
       }
     });
