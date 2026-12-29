@@ -396,41 +396,42 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
       expect((await failed.json()).code).toBe("TEMPORARILY_UNAVAILABLE");
     } finally { await retryHttp.close(); }
   });
-  it("홈 스냅샷을 만드는 동안 다른 트랜잭션이 상품을 보관하면 실제 직렬화 충돌을 재시도한다", async () => {
-    const isolated = await pg.owner("보관 경합 판매자"), seeded = await seedReadProvider(pg, isolated);
-    const reads = new ReadProvider(), products = reads.snapshots.products.bind(reads.snapshots);
-    let attempts = 0, conflict: unknown;
-    reads.snapshots.products = async (...args) => {
-      attempts++;
-      if (attempts === 1) await pg.setup.query("UPDATE products SET retired_at=clock_timestamp() WHERE id=$1", [seeded.productIds[0]]);
-      try { return await products(...args); }
-      catch (error) { conflict = error; throw error; }
-    };
-    const retryHttp = await readProviderHttp(pg, reads);
+  // 스냅샷은 업무 행을 외래 키로 잡지 않는다(DB.md §39). 읽는 사이에 끝난 저장과 충돌하지 않고, 읽기 시작한 때의 답이 통째로 온다.
+  it("홈 스냅샷을 만드는 동안 다른 트랜잭션이 상품 이름을 바꾸면 이어 읽기까지 읽기 시작한 때의 값이다", async () => {
+    const isolated = await pg.owner("이름 변경 경합 판매자"); await seedReadProvider(pg, isolated, 3);
+    const rename = (word: string) => pg.setup.query("UPDATE products SET name=$2||' '||right(name,3) WHERE seller_id=$1", [isolated.sellerId, word]); await rename("앞");
+    const reads = new ReadProvider(), products = reads.snapshots.products.bind(reads.snapshots); let attempts = 0;
+    reads.snapshots.products = async (...args) => { attempts++; await rename("뒤"); return products(...args); };
+    const together = await readProviderHttp(pg, reads);
+    type Page = { snapshot: string; asOf: string; items: { productName: string }[]; nextCursor: string | null };
+    const page = async (query: string): Promise<Page> => { const response = await together.get(`/home/product-sales?sort=registered&limit=1${query}`, isolated.token); expect(response.status, await response.clone().text()).toBe(200); return response.json(); };
     try {
-      const response = await retryHttp.get("/home/summary", isolated.token);
-      expect(response.status, await response.clone().text()).toBe(200);
-      expect(conflict).toMatchObject({ code: "40001" }); expect(attempts).toBe(2);
-      expect((await pg.setup.query("SELECT count(*)::int n FROM read_snapshots WHERE seller_id=$1", [isolated.sellerId])).rows[0].n).toBe(2);
-    } finally { await retryHttp.close(); }
+      const pages = [await page("")]; expect(attempts).toBe(1);
+      while (pages.at(-1)!.nextCursor) { await rename(`더 뒤 ${pages.length}`); pages.push(await page(`&cursor=${pages.at(-1)!.nextCursor}`)); }
+      expect(attempts).toBe(1); expect(new Set(pages.map(p => `${p.snapshot} ${p.asOf}`)).size).toBe(1);
+      expect(pages.flatMap(p => p.items.map(x => x.productName)).sort()).toEqual(["앞 000", "앞 001", "앞 002"]);
+      reads.snapshots.products = products;
+      expect((await page("")).items[0]!.productName).toMatch(/^더 뒤 2 /);
+    } finally { await together.close(); }
   });
-  it("매번 다른 상품 보관으로 실제 40001이 반복되면 503이며 미완성 스냅샷은 남지 않는다", async () => {
+  it("홈을 만들 때마다 다른 상품이 보관돼도 한 번에 읽기 시작한 때의 답을 주고 이어 읽기는 끊긴다", async () => {
     const isolated = await pg.owner("반복 보관 경합 판매자"), seeded = await seedReadProvider(pg, isolated, 3);
-    const reads = new ReadProvider(), products = reads.snapshots.products.bind(reads.snapshots);
-    let attempts = 0; const conflicts: unknown[] = [];
-    reads.snapshots.products = async (...args) => {
-      await pg.setup.query("UPDATE products SET retired_at=clock_timestamp() WHERE id=$1", [seeded.productIds[attempts++]]);
-      try { return await products(...args); }
-      catch (error) { conflicts.push(error); throw error; }
-    };
-    const retryHttp = await readProviderHttp(pg, reads);
+    const reads = new ReadProvider(), products = reads.snapshots.products.bind(reads.snapshots); let attempts = 0;
+    reads.snapshots.products = async (...args) => { await pg.setup.query("UPDATE products SET retired_at=clock_timestamp() WHERE id=$1", [seeded.productIds[attempts++]]); return products(...args); };
+    const together = await readProviderHttp(pg, reads);
+    const stored = async (token: string) => (await pg.setup.query("SELECT p.product_id id,p.archived FROM read_snapshot_products p JOIN read_snapshot_tokens t ON t.snapshot_id=p.snapshot_id WHERE t.id=$1 ORDER BY p.registered_position", [token])).rows;
     try {
-      const response = await retryHttp.get("/home/summary", isolated.token);
-      expect(response.status).toBe(503); expect(await response.json()).toMatchObject({ code: "TEMPORARILY_UNAVAILABLE" });
-      expect(attempts).toBe(3); expect(conflicts).toHaveLength(3);
-      expect(conflicts.every(error => (error as { code?: string }).code === "40001")).toBe(true);
-      expect((await pg.setup.query("SELECT count(*)::int n FROM read_snapshots WHERE seller_id=$1", [isolated.sellerId])).rows[0].n).toBe(0);
-    } finally { await retryHttp.close(); }
+      for (let n = 0; n < 3; n++) {
+        const response = await together.get("/home/summary", isolated.token); expect(response.status, await response.clone().text()).toBe(200); expect(attempts).toBe(n + 1);
+        const { snapshot } = await response.json() as S["HomeSummary"], rows = await stored(snapshot);
+        // 이번에 보관한 상품은 아직 보관 전이고, 앞에서 보관한 상품은 없다. 한 답에 앞뒤가 섞이지 않는다.
+        expect(rows.map(row => row.id).sort()).toEqual(seeded.productIds.slice(n).sort()); expect(rows.every(row => row.archived === false)).toBe(true);
+        const next = await together.get(`/home/tasks?homeSnapshot=${snapshot}`, isolated.token);
+        expect(next.status).toBe(400); expect(await next.json()).toMatchObject({ code: "INVALID_CURSOR" });
+      }
+      // 실패해서 버린 것이 없다. 부를 때마다 홈과 연결 스냅샷 하나씩이다.
+      expect((await pg.setup.query("SELECT count(*)::int n FROM read_snapshots WHERE seller_id=$1", [isolated.sellerId])).rows[0].n).toBe(6);
+    } finally { await together.close(); }
   });
   it("연결이 해제된 주문의 옛 옵션은 연결 할 일에 귀속하지 않고 활성 규칙을 따른다", async () => {
     const isolated = await pg.owner("옛 옵션이 남은 연결 판매자");

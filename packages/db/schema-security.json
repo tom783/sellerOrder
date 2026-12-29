@@ -243,6 +243,10 @@
     {
       "file": "20261230030000_auth_read_access.sql",
       "sha256": "33d0bd98a821b6980e24b2fe9feb49a9cebbaad4f9aed060eb9ffea5856353e6"
+    },
+    {
+      "file": "20261230040000_snapshot_source_refs.sql",
+      "sha256": "58ed3d899812075dd6062a7dd90442c9ebba91d31c3c1a33a5ca22c9065b5e35"
     }
   ],
   "schema": [
@@ -3610,6 +3614,14 @@
       ]
     },
     {
+      "proname": "so_read_snapshot_sources",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_read_snapshot_task_facts",
       "prosecdef": true,
       "owner": "sellerorder_owner",
@@ -4003,6 +4015,14 @@
     },
     {
       "proname": "so_snapshot_immutable",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_snapshot_source_refs",
       "prosecdef": false,
       "owner": "sellerorder_owner",
       "acl": [

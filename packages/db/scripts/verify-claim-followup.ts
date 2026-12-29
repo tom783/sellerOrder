@@ -144,9 +144,10 @@ try {
   const where = (e: Refused | (Error & { constraint?: string; code?: string }) | undefined) => { const x = e as { code?: string; constraint?: string; message?: string } | undefined; return x ? `${x.code} ${x.constraint ?? x.message}` : "저장됨"; };
   /** 제약의 조각을 바꾼 채 한 줄을 넣어 본다. */
   async function mutant(client: pg.Client, name: string, turn: Turn, row: Row) {
-    const def = (await client.query("SELECT pg_get_constraintdef(oid) d FROM pg_constraint WHERE conname=$1", [name])).rows[0].d as string; let body = "";
+    // 다른 표의 행을 가리키는 열은 외래 키가 아니라 trigger가 본다(DB.md §39).
+    const sources = name === "read_snapshot_sources", def = sources ? "" : (await client.query("SELECT pg_get_constraintdef(oid) d FROM pg_constraint WHERE conname=$1", [name])).rows[0].d as string; let body = "";
     if (turn !== "모두") { assert.equal(def.split(turn[0]).length, 2, `${name}: ${turn[0]}`); body = def.replace(turn[0], () => turn[1]); }
-    await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ"); try { await client.query(`ALTER TABLE read_snapshot_tasks DROP CONSTRAINT ${name}${body && `,ADD CONSTRAINT ${name} ${body} NOT VALID`}`); await client.query("SET LOCAL ROLE sellerorder_app"); await client.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [s.seller, s.user]); const made = await home(client, s, {}, [s.product]); return where((await outcome(orderTask(client, s, made.root, row).then(() => client.query("SET CONSTRAINTS ALL IMMEDIATE")))).error); } finally { await client.query("ROLLBACK"); }
+    await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ"); try { await client.query(sources ? `ALTER TABLE read_snapshot_tasks DISABLE TRIGGER ${name}` : `ALTER TABLE read_snapshot_tasks DROP CONSTRAINT ${name}${body && `,ADD CONSTRAINT ${name} ${body} NOT VALID`}`); await client.query("SET LOCAL ROLE sellerorder_app"); await client.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [s.seller, s.user]); const made = await home(client, s, {}, [s.product]); return where((await outcome(orderTask(client, s, made.root, row).then(() => client.query("SET CONSTRAINTS ALL IMMEDIATE")))).error); } finally { await client.query("ROLLBACK"); }
   }
   const bad: [string, Row, string, Turn][] = [
     ["모르는 종류", stop({ claim_task: "shipment_resume" }), K, "모두"],
@@ -191,9 +192,8 @@ try {
 
   // CF04 다른 판매자의 공급처, 다른 판매자가 읽는 것, 공급처의 삭제
   const foreignSupplier = async (now: boolean) => { await open(app, s); const h = await home(app, s, {}, [s.product]); const r = await outcome(orderTask(app, s, h.root, notice({ prior_return_type: "return", prior_return_supplier_id: t.supplier })).then(() => now ? app.query("SET CONSTRAINTS ALL IMMEDIATE") : app.query("SELECT 1"))); await app.query("ROLLBACK"); return where(r.error); };
-  assert.equal(await foreignSupplier(false), "23503 read_snapshot_task_prior_supplier"); assert.equal(await mutant(db, "read_snapshot_task_prior_supplier", "모두", notice({ prior_return_type: "return", prior_return_supplier_id: t.supplier })), "저장됨"); killed(1);
+  assert.equal(await foreignSupplier(false), "23503 read_snapshot_task_prior_supplier"); assert.equal(await mutant(db, "read_snapshot_sources", "모두", notice({ prior_return_type: "return", prior_return_supplier_id: t.supplier })), "저장됨"); killed(1);
   await open(app, t); assert.equal((await app.query("SELECT count(*)::int n FROM read_snapshot_tasks WHERE snapshot_id=$1", [root])).rows[0].n, 0); await app.query("ROLLBACK");
-  assert.deepEqual((await db.query("SELECT condeferrable d,condeferred f,convalidated v FROM pg_constraint WHERE conname='read_snapshot_task_prior_supplier'")).rows, [{ d: true, f: false, v: true }]);
   ok("CF04 다른 판매자의 공급처는 앞 물건의 공급처로 저장되지 않음, 다른 판매자는 이 홈을 읽지 못함");
 
   // CF05 앞 판까지의 열 목록은 verify-home-snapshot-facts.ts HF08이 본다. 여기는 이 판이 더한 열이다. 받는 사람, 시각, 이름은 넣지 않는다. 열을 더하면 개인정보인지 다시 보고 이 목록도 고친다.
