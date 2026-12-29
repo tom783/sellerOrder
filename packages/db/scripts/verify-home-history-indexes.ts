@@ -5,10 +5,9 @@ import { DAY, ground, INDEXES, plan, plans, statements, type Plan, type Statemen
 
 // 홈과 상품 목록이 오늘 할 일을 찾는 색인(T277-385). 서버의 조회를 실제로 불러 답이 기대와 같은지, 이력이 12배여도 읽는 행이 늘지 않는지 본다. 시간은 보지 않는다. 격리 PG17 전용.
 const ok = (label: string) => process.stdout.write(`통과 ${label}\n`), SMALL = 4_000, TIMES = 12, OPEN = 200;
-const e = await environment("homehistory");
+const e = await environment("homehistory", { statistics: false });
 try {
   await e.migrate(); const db = await e.client(), app = await e.client("sellerorder_app"), names = Object.keys(INDEXES) as (keyof typeof INDEXES)[];
-  for (const table of ["state_events", "order_items", "purchase_orders", "po_lines", "claims", "fulfillment_runs"]) await db.query(`ALTER TABLE ${table} SET (autovacuum_enabled=false)`);
   const a = await ground(db), b = await ground(db);
 
   // HI01 경계 값. 기대하는 답을 여기에 적는다.
