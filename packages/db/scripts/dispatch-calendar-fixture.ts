@@ -154,6 +154,6 @@ export async function stage(label: string, through?: string) {
     try { const value = await first(app), later = outcome((async () => { const v = await second(rival); await rival.query("COMMIT"); return v; })()); if (waits) await blocked(e.control, p2, p1); await app.query("COMMIT"); const r = await later; return { first: value, second: r.value, error: r.error }; }
     finally { await app.query("ROLLBACK"); await rival.query("ROLLBACK"); }
   }
-  return { e, db, app, rival, a, b, day, kst, as, begin, ok, same, attempt, deny, allow, mutant, killed, move, turn, event, change41, supplier, slot, hours, closed, target, dates, rest, retire, enable, open, option, own, order, assign, lock, release, place, save, press, receive, collect, state, batchOf, where, next, uses, register, disconnect, home, race, flush, insert, total: () => passed };
+  return { e, db, app, rival, a, b, rules, day, kst, as, begin, ok, same, attempt, deny, allow, mutant, killed, move, turn, event, change41, supplier, slot, hours, closed, target, dates, rest, retire, enable, open, option, own, order, assign, lock, release, place, save, press, receive, collect, state, batchOf, where, next, uses, register, disconnect, home, race, flush, insert, total: () => passed };
 }
 export type Stage = Awaited<ReturnType<typeof stage>>;

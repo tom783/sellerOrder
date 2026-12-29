@@ -18,6 +18,13 @@ export async function linked(db: pg.Client, seller: string | null, source: strin
   const mapping_rule_id = (await db.query("INSERT INTO mapping_rules(seller_id,listing_id,sales_source_id,external_product_id,option_text_exact,sale_option_id,quantity_multiplier,revision,approved_by,approved_at) SELECT id,$2,$3,$4,'합성',$5,1,1,owner_user_id,clock_timestamp() FROM sellers WHERE id=$1 RETURNING id", [seller, listing_id, source, key, option])).rows[0].id as string;
   return { listing_id, mapping_rule_id };
 }
+/** 상품 하나와 그 연결을 만든다. 상품이 무엇인지는 보지 않는 시험이 연결된 주문을 넣을 때 쓴다. */
+export async function linkedOption(db: pg.Client, seller: string, source: string): Promise<Link & { sale_option_id: string }> {
+  const supplier = (await db.query("INSERT INTO suppliers(seller_id,name,kind,contact_ref,delivery_channel,send_mode,confirmed_batch_count,confirmation_due_rule) VALUES($1,'합성 연결','supplier','합성','portal_notification','review',0,'합성') RETURNING id", [seller])).rows[0].id as string;
+  const product = (await db.query("INSERT INTO products(seller_id,name,default_supplier_id) VALUES($1,'합성 연결',$2) RETURNING id", [seller, supplier])).rows[0].id as string;
+  const sale_option_id = (await db.query("INSERT INTO sale_options(seller_id,product_id,name) VALUES($1,$2,'합성 연결') RETURNING id", [seller, product])).rows[0].id as string;
+  return { sale_option_id, ...await linked(db, seller, source, sale_option_id) };
+}
 /** 주문의 상품 연결을 바꾼다. 판매 옵션과 연결을 함께 옮기고, 옵션이 없으면 둘 다 비운다. */
 export async function relink(db: pg.Client, items: string[], option: string | null) {
   for (const item of items) {
@@ -26,3 +33,6 @@ export async function relink(db: pg.Client, items: string[], option: string | nu
     await db.query("UPDATE order_items SET sale_option_id=$2,listing_id=coalesce($3,listing_id),mapping_rule_id=$4 WHERE id=$1", [item, option, to?.listing_id ?? null, to?.mapping_rule_id ?? null]);
   }
 }
+/** 연결을 풀어 확정 전 차수에서 뺀 줄에 제외 기록을 남긴다. 먼저 다른 까닭으로 뺀 기록은 그대로 둔다. 줄을 끝낸 뒤에 부른다. */
+export const unlinkedOut = (db: pg.Client, runs: string[]) => db.query(`INSERT INTO po_exclusions(seller_id,batch_id,order_item_id,line_id,reason,checked_at) SELECT l.seller_id,l.batch_id,l.order_item_id,l.id,'매칭 필요',clock_timestamp()
+  FROM po_lines l JOIN purchase_orders p ON p.id=l.batch_id WHERE l.fulfillment_id=ANY($1) AND l.ended_at>=transaction_timestamp() AND p.frozen_at IS NULL AND NOT EXISTS(SELECT 1 FROM po_exclusions e WHERE e.line_id=l.id AND e.override_by IS NULL) ORDER BY l.id`, [runs]);

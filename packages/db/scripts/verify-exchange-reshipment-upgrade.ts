@@ -15,7 +15,7 @@ import { fixture } from "./supplier-template-test.ts";
 const migration = "20261228080000_exchange_reshipment.sql";
 const execute = promisify(execFile);
 const work = await mkdtemp(join(tmpdir(), "sellerorder-exchange-reshipment-"));
-const before = join(work, "before");
+const before = join(work, "before"), through = join(work, "through");
 const upgraded = await environment("exchangereshipup");
 const empty = await environment("exchangereshipempty");
 const linked = await environment("exchangereshipreply");
@@ -24,11 +24,16 @@ const dump = async (url: URL) => (await execute("pg_dump", ["--schema-only", "-d
 
 try {
   await mkdir(before);
+  await mkdir(through);
   for (const file of (await readdir("migrations")).filter(file => file.endsWith(".sql") && file < migration)) {
     await copyFile(join("migrations", file), join(before, file));
   }
+  // 뒤에 더한 판이 있어도 이 판까지만 올리고 내린다
+  for (const file of (await readdir("migrations")).filter(file => file.endsWith(".sql") && file <= migration)) {
+    await copyFile(join("migrations", file), join(through, file));
+  }
   await upgraded.migrate(before);
-  await empty.migrate();
+  await empty.migrate(through);
   const original = await dump(upgraded.target), fresh = await dump(empty.target);
   const db = await upgraded.client(), app = await upgraded.client("sellerorder_app");
   await db.query("BEGIN");
@@ -54,16 +59,16 @@ try {
     JOIN order_recipients r ON r.seller_id=i.seller_id AND r.order_item_id=i.id WHERE c.id=$1`, [first])).rows;
 
   const originalFacts = await facts();
-  const rollback = (target = upgraded) => execute("dbmate", ["--migrations-dir", "migrations", "--no-dump-schema", "rollback"],
+  const rollback = (target = upgraded) => execute("dbmate", ["--migrations-dir", through, "--no-dump-schema", "rollback"],
     { env: target.env });
-  await upgraded.migrate();
+  await upgraded.migrate(through);
   assert.equal(await dump(upgraded.target), fresh);
   assert.deepEqual(await facts(), originalFacts);
   assert.equal((await db.query("SELECT return_observed_state FROM claims WHERE id=$1", [first])).rows[0].return_observed_state, null);
   await rollback();
   assert.equal(await dump(upgraded.target), original);
   assert.deepEqual(await facts(), originalFacts);
-  await upgraded.migrate();
+  await upgraded.migrate(through);
   assert.equal(await dump(upgraded.target), fresh);
   assert.deepEqual(await facts(), originalFacts);
   process.stdout.write("통과 XRU01 빈 DB·직전 판 이관 일치, 기존 행·회수 사건·가림 기한 보존, down/up 구조·권한 동일\n");
@@ -136,7 +141,7 @@ try {
   const replies = bench(replyDb, replyApp);
   await replies.load();
   const oldOrder = await replies.make(replySeller, "manual", "출고중지됨");
-  await linked.migrate();
+  await linked.migrate(through);
   assert.deepEqual((await replyDb.query(`SELECT stop_delivery_event_id FROM state_events
     WHERE fulfillment_id=$1 AND transition_id='TRN-ORD-14'`, [oldOrder.run])).rows, [{ stop_delivery_event_id: null }]);
   const order = await replies.make(replySeller, "manual", "발주전송됨");
