@@ -75,23 +75,24 @@ async function expectReadDeadlines(reads: Promise<Response>[]) {
 }
 
 describe("네 조회 요청의 전체 10초 한도", () => {
-  it("풀이 가득 차도 네 조회는 503을 돌려주고 같은 풀에서 기다린 품목명 저장은 성공한다", async () => {
+  it("포화된 풀에서 네 조회가 503으로 끝난 뒤 같은 풀의 품목명 저장은 성공한다", async () => {
     const target = await seed(owner);
     const { optionRevision } = await (await get(owner, target.option, target.supplier)).json();
     const sessions = new OwnerSessions(pg.manifestDigest, base);
     const authenticate = vi.spyOn(sessions, "authenticate");
     const held = await Promise.all(Array.from({ length: pg.pool.options.max! }, () => pg.pool.connect()));
     const reads = startDeadlineReads(sessions);
-    const save = put("연결을 기다린 품목명", optionRevision, randomUUID(), owner, target.option, target.supplier);
     const checked = expectReadDeadlines(reads);
+    let save: Promise<Response> | undefined;
     try {
-      await expect.poll(() => pg.pool.waitingCount).toBe(reads.length + 1);
       await checked;
+      save = put("연결을 기다린 품목명", optionRevision, randomUUID(), owner, target.option, target.supplier);
+      await expect.poll(() => pg.pool.waitingCount).toBe(reads.length + 1);
     } finally {
       for (const client of held) client.release();
       await Promise.allSettled([...reads, save, checked]);
     }
-    const saved = await save;
+    const saved = await save!;
     expect(saved.status).toBe(200);
     expect((await saved.json()).itemName).toBe("연결을 기다린 품목명");
     expect((await (await get(owner, target.option, target.supplier)).json()).itemName).toBe("연결을 기다린 품목명");

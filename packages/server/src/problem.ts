@@ -14,9 +14,9 @@ export class ApiError extends Error {
 export function requestId(): string { return randomUUID(); }
 
 /** Allowlisted categories only: never serialize an Error, SQLSTATE, stack or input. */
-function unexpectedCategory(error: unknown): string {
+export function unexpectedCategory(error: unknown): string {
   const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
-  if (code === "57014" || code === "25P03") return "database_timeout";
+  if (code === "57014" || code === "25P03" || code === "25P04") return "database_timeout";
   if (typeof code === "string" && /^[0-9A-Z]{5}$/.test(code)) return "database_failure";
   return "internal_failure";
 }
