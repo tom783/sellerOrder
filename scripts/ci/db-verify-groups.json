@@ -162,6 +162,10 @@
     [
       "node",
       "scripts/verify-auth-user-lock.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-auth-user-lock-closure.ts"
     ]
   ],
   "c": [

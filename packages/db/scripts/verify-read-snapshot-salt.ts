@@ -4,6 +4,7 @@ import { copyFile, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type pg from "pg";
+import { lowered } from "./auth-user-lock-fixture.ts";
 import { environment, outcome } from "./g11-test-env.ts";
 import { fixture } from "./supplier-template-test.ts";
 import { insert } from "./g11-fixture.ts";
@@ -70,8 +71,8 @@ try {
     const current = afterFunctions.find(x => x.oid === fn.oid);
     assert(current, fn.proname);
     // T277-332(§30.9)의 조회 본문만 빼고 OID와 보안 메타데이터를 계속 비교한다.
-    // T277-317(§35)은 인증의 users 잠금 한 낱말만 바꿨다. 그 문장만 바꿔 견줘 나머지 본문도 계속 본다.
-    const expected = fn.proname === "so_auth_lock_user" ? { ...fn, prosrc: fn.prosrc.replace("WHERE id=p_user FOR UPDATE;", "WHERE id=p_user FOR NO KEY UPDATE;") } : fn;
+    // T277-317(§35)은 두 함수가 users를 잠그는 한 낱말씩만 바꿨다. 그 문장만 바꿔 견줘 나머지 본문도 계속 본다.
+    const expected = lowered(fn);
     assert.deepEqual(fn.proname === "so_read_ids_valid" ? { ...current, prosrc: fn.prosrc } : current, expected, fn.proname);
   }
   assert.deepEqual((await db.query("SELECT expires_at,forget_at,request_digest,scope_digest FROM read_snapshot_tokens WHERE id=ANY($1::uuid[]) ORDER BY id", [[legacy.token, orphan.token]])).rows, before);

@@ -10,6 +10,10 @@ export type Run = (c: pg.Client) => Promise<unknown>;
 export type Lock = "NO KEY UPDATE" | "UPDATE" | "SHARE" | "KEY SHARE" | "없음";
 const NOW = "WHERE id=p_user FOR NO KEY UPDATE;", BEFORE = "WHERE id=p_user FOR UPDATE;";
 
+const SIGNUP_NOW = "WHERE id=NEW.id FOR NO KEY UPDATE;", SIGNUP_BEFORE = "WHERE id=NEW.id FOR UPDATE;";
+/** 이 판이 바꾼 두 함수의 앞 판 본문을 새 잠금으로 옮긴다. 앞 판부터 올리며 함수를 견주는 시험이 나머지 본문까지 계속 보게 한다. */
+export const lowered = <T extends { proname?: string; prosrc?: string }>(f: T): T => f.proname === "so_auth_lock_user" ? { ...f, prosrc: f.prosrc!.replace(BEFORE, NOW) } : f.proname === "so_signup_guard" ? { ...f, prosrc: f.prosrc!.replace(SIGNUP_BEFORE, SIGNUP_NOW) } : f;
+
 /** 지금 판의 함수에서 users를 잠그는 말만 바꾼다. 말이 본문에 한 번 있고 실제로 바뀌었는지 먼저 본다. */
 export async function lockWith(db: pg.Client, original: string, lock: Lock) {
   assert.equal(original.split(NOW).length, 2, "so_auth_lock_user의 잠금 문장은 하나");
@@ -17,7 +21,13 @@ export async function lockWith(db: pg.Client, original: string, lock: Lock) {
   assert.equal(body === original, lock === "NO KEY UPDATE"); if (lock === "UPDATE") assert.equal(body.split(BEFORE).length, 2);
   await db.query(body); assert.equal(await definition(db), body);
 }
-export const definition = async (db: pg.Client) => (await db.query("SELECT pg_get_functiondef('so_auth_lock_user(uuid)'::regprocedure) d")).rows[0].d as string;
+export const definition = async (db: pg.Client, name = "so_auth_lock_user(uuid)") => (await db.query("SELECT pg_get_functiondef($1::regprocedure) d", [name])).rows[0].d as string;
+/** 가입 검사가 users를 다시 잠그는 말만 바꾼다. */
+export async function signupWith(db: pg.Client, original: string, lock: "NO KEY UPDATE" | "UPDATE" | "없음") {
+  assert.equal(original.split(SIGNUP_NOW).length, 2, "so_signup_guard의 잠금 문장은 하나");
+  const body = original.replace(SIGNUP_NOW, lock === "없음" ? "WHERE id=NEW.id;" : `WHERE id=NEW.id FOR ${lock};`); assert.equal(body === original, lock === "NO KEY UPDATE");
+  await db.query(body); assert.equal(await definition(db, "so_signup_guard()"), body);
+}
 export const pid = async (c: pg.Client) => (await c.query("SELECT pg_backend_pid() p")).rows[0].p as number;
 /** 결과 한 줄: 저장됨, 또는 SQLSTATE와 거부한 말. */
 export const told = (r: { error: Error & { code?: string } | undefined }) => r.error ? `${r.error.code} ${r.error.message.split("\n")[0]}` : "저장됨";

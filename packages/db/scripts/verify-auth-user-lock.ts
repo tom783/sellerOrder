@@ -11,8 +11,9 @@ try {
   const db = await e.client(), mon = await e.client(), owner = await e.client(), app = await e.client("sellerorder_app"), W = await e.client("sellerorder_app"), P = await e.client("sellerorder_auth"), X = await e.client("sellerorder_auth");
   for (const c of [db, owner, W, P, X]) await c.query("SET lock_timeout='20s'");
   const [op, wp, pp, xp] = await Promise.all([owner, W, P, X].map(f.pid)) as [number, number, number, number];
-  const s = await f.shop(db, app), { a, b, policy } = s, original = await f.definition(db);
-  const use = (lock: f.Lock) => f.lockWith(db, original, lock);
+  const s = await f.shop(db, app), { a, b, policy } = s, original = await f.definition(db), signup = await f.definition(db, "so_signup_guard()");
+  // UPDATE는 고치기 전의 판이다. 그때는 가입 검사도 FOR UPDATE였다.
+  const use = async (lock: f.Lock) => { await f.lockWith(db, original, lock); await f.signupWith(db, signup, lock === "UPDATE" ? "UPDATE" : "NO KEY UPDATE"); };
   const dead = "40P01 deadlock detected", saved = "저장됨", twice = ["UPDATE", "NO KEY UPDATE"] as const;
 
   /** 대표 요청은 users를 쥐고 상품주문을 기다리고, 대표 인증이 없는 저장은 상품주문을 쥐고 commit한다. */
@@ -101,9 +102,9 @@ try {
     "새 세션": { 쥠: [["문장", saved, saved, none]], 검사까지: [["문장", saved, saved, none]], "종료 먼저": [["문장", saved, unlinked, none]] },
     "다시 연결": { 쥠: [["문장", relink, saved, again]], 검사까지: [["문장", relink, saved, again]], "종료 먼저": [["문장", saved, "23514 so_auth_connection_snapshot: 종료 중 재연결 금지", none]] },
     "기기 등록": { 쥠: [["문장", saved, saved, none]], 검사까지: [["문장", saved, saved, none]], "종료 먼저": [["문장", saved, "23514 so_account_admission_guard: 종료/연결 불명 신규 인수 차단", none]] },
-    "알림 구독": { 쥠: [["안 기다림", saved, saved, none]], 검사까지: [["문장", saved, saved, none], ["COMMIT", saved, saved, none]], "종료 먼저": [["COMMIT", saved, saved, none], ["안 기다림", saved, saved, none]] },
+    "알림 구독": { 쥠: [["안 기다림", saved, saved, none]], 검사까지: [["문장", saved, saved, none], ["안 기다림", saved, saved, none]], "종료 먼저": [["COMMIT", saved, saved, none], ["안 기다림", saved, saved, none]] },
     "OIDC, users 먼저": { 쥠: [["문장", saved, saved, none]], 검사까지: [["문장", saved, saved, none]], "종료 먼저": [["문장", saved, saved, still]] },
-    "OIDC만": { 쥠: [["안 기다림", saved, saved, still]], 검사까지: [["문장", saved, saved, none], ["COMMIT", atomic, saved, open]], "종료 먼저": [["COMMIT", saved, saved, still], ["안 기다림", atomic, saved, open]] },
+    "OIDC만": { 쥠: [["안 기다림", saved, saved, still]], 검사까지: [["문장", saved, saved, none], ["안 기다림", saved, saved, still]], "종료 먼저": [["COMMIT", saved, saved, still], ["안 기다림", atomic, saved, open]] },
   };
   for (const [name, act] of Object.entries(acts)) for (const mode of ["쥠", "검사까지", "종료 먼저"] as const) for (const [n, lock] of twice.entries()) {
     await use(lock); const { row, p } = await against(act, mode), want = expected[name]![mode]; assert.deepEqual(row, want[n] ?? want[0], `${name} ${mode} ${lock}`);
@@ -111,7 +112,7 @@ try {
     if (row[1] === atomic) { await P.query("BEGIN"); await f.closeAccount(P, p.session); assert.equal(await f.commit(P), saved); assert.equal(await left(p), none); }
     if (row[3] === still) { await X.query("BEGIN"); const r = await f.outcome(f.login(X, p.u, policy, "owner")); assert.equal(f.told(r), unlinked); await X.query("ROLLBACK"); }
   }
-  out("AL04 계정 종료와 새 세션·다시 연결·기기 등록·알림 구독·OIDC가 겹친 18가지를 고치기 전과 나란히: 종료된 사용자에게 산 세션·연결·회수하지 않은 기기 0. OIDC가 users를 먼저 잠그지 않을 때만 종료가 23514로 거부되고 다시 누르면 끝남");
+  out("AL04 계정 종료와 새 세션·다시 연결·기기 등록·알림 구독·OIDC가 겹친 18가지를 고치기 전과 나란히: 종료된 사용자에게 산 세션·연결·회수하지 않은 기기 0. OIDC가 users를 먼저 잠그지 않고 먼저 commit할 때만 종료가 23514로 거부되고 다시 누르면 끝남");
 
   // AL05 users를 먼저 잠그지 않은 로그인 거래와 종료. 쓴 순서와 commit 순서를 모두 바꾼다. 고친 뒤에 달라지는 것은 거래가 먼저 commit할 때 하나다.
   for (const [n, lock] of twice.entries()) for (const wrote of ["거래", "종료"]) for (const committed of ["거래", "종료"]) { await use(lock);

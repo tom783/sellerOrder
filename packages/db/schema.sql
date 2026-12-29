@@ -6178,7 +6178,7 @@ CREATE FUNCTION public.so_signup_guard() RETURNS trigger
     AS $$
 DECLARE u record; required_count integer;
 BEGIN
-  SELECT * INTO u FROM users WHERE id=NEW.id FOR UPDATE;
+  SELECT * INTO u FROM users WHERE id=NEW.id FOR NO KEY UPDATE;
   IF u.signup_completed_at IS NOT NULL AND (TG_OP='INSERT' OR OLD.signup_completed_at IS NULL) THEN
     SELECT count(*) INTO required_count FROM (
       SELECT DISTINCT ON(consent_kind) consent_kind,action FROM user_consent_events WHERE user_id=u.id AND consent_kind IN ('terms','privacy_processing') ORDER BY consent_kind,sequence DESC
