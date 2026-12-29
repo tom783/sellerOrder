@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { fixture } from "./pg-fixture.ts";
-import { dayEnd, homeValues, hours, kstAt, when } from "./fixtures/home-values.ts";
+import { homeBusinessDay, homeValues, when, type HomeDates } from "./fixtures/home-values.ts";
 import { schemaErrors, webErrors } from "./fixtures/openapi-schema.ts";
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
 import type { S } from "../src/read-model.ts";
@@ -9,7 +9,10 @@ import type { S } from "../src/read-model.ts";
 // T277-228 (가)의 검수 지적(R435)과 그 뒤 결정(R439·R442). 저장된 실제 스냅샷을 HTTP로 읽는다.
 type V = ReturnType<typeof homeValues>;
 let pg: Awaited<ReturnType<typeof fixture>>, http: Awaited<ReturnType<typeof readProviderHttp>>;
-beforeAll(async () => { pg = await fixture(); http = await readProviderHttp(pg); });
+let startDay: Awaited<ReturnType<typeof homeBusinessDay>>;
+let dayEnd: HomeDates["dayEnd"], hours: HomeDates["hours"], kstAt: HomeDates["kstAt"];
+beforeAll(async () => { pg = await fixture(); startDay = await homeBusinessDay(pg); http = await readProviderHttp(pg); });
+beforeEach(async () => { ({ dayEnd, hours, kstAt } = await startDay()); });
 afterAll(async () => { await http?.close(); await pg?.close(); });
 
 async function get<T>(schema: string, path: string, token: string): Promise<T> {
@@ -19,7 +22,7 @@ async function get<T>(schema: string, path: string, token: string): Promise<T> {
   return body as T;
 }
 async function read(label: string, work: (v: V) => Promise<void>) {
-  const o = await pg.owner(label), v = homeValues(pg, o);
+  const o = await pg.owner(label), v = homeValues(pg, o, hours);
   await v.build(async () => { await v.source(); await work(v); });
   const summary = await get<S["HomeSummary"]>("HomeSummary", "/home/summary", o.token);
   const { items } = await get<{ items: S["HomeTask"][] }>("HomeTaskPage", `/home/tasks?limit=50&homeSnapshot=${summary.snapshot}`, o.token);
@@ -37,25 +40,26 @@ describe("가장 가까운 마감 (R435·R439)", () => {
     const listing = await v.listing("연결할 상품", "발견됨");
     for (const due of dues) { const { item } = await v.order(null, "매칭필요", { due, item: { listing_id: listing } }), id = await v.exception("order_item", item, "발주", due, true); await v.put("exception_targets", { exception_id: id, order_item_id: item }); }
   };
-  const cases: [string, (v: V) => Promise<void>, number, object][] = [
-    ["급한 발주서의 −1시간과 +2시간", v => batch(v, [hours(-1), hours(2)]), 1, unknown],
-    ["거기에 +20시간인 급한 일", async v => { await batch(v, [hours(-1), hours(2)]); await urgent(v, hours(20)); }, 2, unknown],
-    ["연결 할 일의 −1시간과 +2시간", v => mapping(v, [hours(-1), hours(2)]), 1, unknown],
-    ["주문이 하나인 발주서의 −1시간과 +20시간인 급한 일", async v => { await batch(v, [hours(-1)]); await urgent(v, hours(20)); }, 2, scheduled("shipping", hours(20))],
-    ["주문이 하나인 발주서의 −1시간", v => batch(v, [hours(-1)]), 1, none],
-    ["주문이 하나인 연결 할 일의 −1시간", v => mapping(v, [hours(-1)]), 1, none],
-    ["여럿이어도 가장 이른 기한이 남은 발주서", v => batch(v, [hours(1), hours(2)]), 1, scheduled("shipping", hours(1))],
-    ["여럿이어도 가장 이른 기한이 남은 연결 할 일", v => mapping(v, [hours(1), hours(2)]), 1, scheduled("shipping", hours(1))],
-    ["처음부터 기한을 모르는 급한 일만", v => urgent(v, null), 1, none],
-    ["처음부터 기한을 모르는 급한 일과 +5시간", async v => { await urgent(v, null); await urgent(v, hours(5)); }, 2, scheduled("shipping", hours(5))],
+  const cases: [string, (v: V) => Promise<void>, number, () => object][] = [
+    ["급한 발주서의 −1시간과 +2시간", v => batch(v, [hours(-1), hours(2)]), 1, () => unknown],
+    ["거기에 +20시간인 급한 일", async v => { await batch(v, [hours(-1), hours(2)]); await urgent(v, hours(20)); }, 2, () => unknown],
+    ["연결 할 일의 −1시간과 +2시간", v => mapping(v, [hours(-1), hours(2)]), 1, () => unknown],
+    ["주문이 하나인 발주서의 −1시간과 +20시간인 급한 일", async v => { await batch(v, [hours(-1)]); await urgent(v, hours(20)); }, 2, () => scheduled("shipping", hours(20))],
+    ["주문이 하나인 발주서의 −1시간", v => batch(v, [hours(-1)]), 1, () => none],
+    ["주문이 하나인 연결 할 일의 −1시간", v => mapping(v, [hours(-1)]), 1, () => none],
+    ["여럿이어도 가장 이른 기한이 남은 발주서", v => batch(v, [hours(1), hours(2)]), 1, () => scheduled("shipping", hours(1))],
+    ["여럿이어도 가장 이른 기한이 남은 연결 할 일", v => mapping(v, [hours(1), hours(2)]), 1, () => scheduled("shipping", hours(1))],
+    ["처음부터 기한을 모르는 급한 일만", v => urgent(v, null), 1, () => none],
+    ["처음부터 기한을 모르는 급한 일과 +5시간", async v => { await urgent(v, null); await urgent(v, hours(5)); }, 2, () => scheduled("shipping", hours(5))],
   ];
-  it.each(cases)("%s", async (label, work, urgentCount, expected) => {
+  it.each(cases)("%s", async (label, work, urgentCount, makeExpected) => {
+    const expected = makeExpected();
     const { summary } = await read(label, work);
     expect(summary).toMatchObject({ taskCoverage: "complete", urgent: { value: urgentCount } }); expect(summary.nearestDeadline).toEqual(expected);
   });
   it("같은 스냅샷을 다시 읽으면 주문이 끝난 뒤에도 답이 같다", async () => {
     const { o, summary } = await read("다시 읽기", v => mapping(v, [hours(-1), hours(2)]));
-    await homeValues(pg, o).build(async () => { await pg.setup.query("UPDATE fulfillment_runs SET state='이행중단',ended_at=now(),state_changed_at=now() WHERE seller_id=$1", [o.sellerId]); });
+    await homeValues(pg, o, hours).build(async () => { await pg.setup.query("UPDATE fulfillment_runs SET state='이행중단',ended_at=now(),state_changed_at=now() WHERE seller_id=$1", [o.sellerId]); });
     expect((await get<S["HomeSummary"]>("HomeSummary", `/home/summary?homeSnapshot=${summary.snapshot}`, o.token)).nearestDeadline).toEqual(unknown);
     expect((await get<S["HomeSummary"]>("HomeSummary", "/home/summary", o.token)).snapshot).not.toBe(summary.snapshot);
   });
@@ -126,9 +130,10 @@ describe("쪽을 넘기는 사이의 급한 공급처 줄 (R442)", () => {
     const { run } = await v.order(await option(v, "힣 상품"), "송장오류", { due: hours(5) }); await v.exception("fulfillment", run, "송장", hours(5), true);
   });
   it.each([
-    ["발주 시각이 바뀌어도", "UPDATE purchase_orders SET scheduled_at=CASE WHEN scheduled_at=$2 THEN $2::timestamptz+interval '5 days' ELSE scheduled_at-interval '9 days' END WHERE seller_id=$1", [kstAt(1, 9)]],
-    ["공급처 이름이 바뀌어도", "UPDATE suppliers SET name=CASE left(name,1) WHEN '나' THEN '하 공급처' WHEN '다' THEN '0 공급처' ELSE '거 공급처' END WHERE seller_id=$1", []],
-  ] as [string, string, Date[]][])("%s 줄이 빠지거나 겹치지 않는다", async (_, change, values) => {
+    ["발주 시각이 바뀌어도", "UPDATE purchase_orders SET scheduled_at=CASE WHEN scheduled_at=$2 THEN $2::timestamptz+interval '5 days' ELSE scheduled_at-interval '9 days' END WHERE seller_id=$1", () => [kstAt(1, 9)]],
+    ["공급처 이름이 바뀌어도", "UPDATE suppliers SET name=CASE left(name,1) WHEN '나' THEN '하 공급처' WHEN '다' THEN '0 공급처' ELSE '거 공급처' END WHERE seller_id=$1", () => []],
+  ] as [string, string, () => Date[]][])("%s 줄이 빠지거나 겹치지 않는다", async (_, change, makeValues) => {
+    const values = makeValues();
     const { o, summary } = await seed(), path = `/home/tasks?view=rows&limit=1&homeSnapshot=${summary.snapshot}`;
     type Page = { items: S["HomeTaskRow"][]; nextCursor: string | null };
     const walk = async (interrupt?: () => Promise<void>) => {
@@ -139,7 +144,7 @@ describe("쪽을 넘기는 사이의 급한 공급처 줄 (R442)", () => {
     const before = await walk();
     // 금액을 모르는 급한 상품 줄이 먼저고, 공급처 줄은 이름이 아니라 발주 시각 순이다.
     expect(before.map(row => row.displayName)).toEqual(["힣 상품", "나 공급처", "다 공급처", "가 공급처"]);
-    const after = await walk(() => homeValues(pg, o).build(async () => { await pg.setup.query(change, [o.sellerId, ...values]); }));
+    const after = await walk(() => homeValues(pg, o, hours).build(async () => { await pg.setup.query(change, [o.sellerId, ...values]); }));
     expect(after.map(row => row.id)).toEqual(before.map(row => row.id)); expect(new Set(after.map(row => row.id)).size).toBe(4);
     expect(after.map(row => row.supplierTask?.scheduledAt)).toEqual(before.map(row => row.supplierTask?.scheduledAt));
   });

@@ -71,8 +71,8 @@ const problem = (code: string, path: string, extra: object = {}) => ({ type: "ab
 
 // ── 계약의 등록부를 푸는 참조 함수 ───────────────────────────────────────────
 type Order = { id: string; state: "발주대기" | "발주보류" | "매칭필요"; batch: string; redelivery?: boolean };
-/** 지금 연결을 따르던, 아직 발주 안 된 주문. 보내는 중이면 sending이다. */
-function affected(orders: Order[]): Order[] | "sending" {
+/** 발주서 기준으로 옮기거나 되돌릴 주문. 보내는 중이면 sending이다. */
+function affected<T extends Order>(orders: T[]): T[] | "sending" {
   const { states, moves, retained } = contract.impact.affected;
   if (orders.some(order => contract.impact.blocked.states.includes(order.batch))) return "sending";
   return orders.filter(order => {
@@ -82,15 +82,13 @@ function affected(orders: Order[]): Order[] | "sending" {
   });
 }
 type Sold = { id: string; listing: string; option: string | null; multiplier: number; ownSupplier?: boolean; unit?: "listing" | "sale_option" };
-/** 줄의 대상 주문(R467). live는 줄의 저장 행마다 지금 연결된 옵션, chosen은 다른 상품에 연결할 때 고른 옵션이다. 발주서의 조건은 affected가 따로 본다. */
-function targets(orders: Sold[], live: Record<string, { option: string; multiplier: number }>, chosen?: string) {
+/** 줄의 대상 주문(R467·R507). 발주서의 조건은 affected가 따로 본다. */
+function targets<T extends Sold>(orders: T[], listings: string[], chosen?: string) {
   const rule = contract.impact.affected.orders;
   return orders.filter(order => {
-    if (rule.listing === "member_of_this_line" && !(order.listing in live)) return false;
+    if (rule.listing === "member_of_this_line" && !listings.includes(order.listing)) return false;
     if (rule.quantityUnit && (order.unit ?? "listing") !== rule.quantityUnit) return false;
-    const now = live[order.listing];
-    if (rule.option === "same_as_live_connection_of_its_listing" && order.option !== now?.option) return false;
-    if (rule.multiplier !== "not_compared" && order.multiplier !== now?.multiplier) return false;
+    if (rule.option === "present" && order.option === null) return false;
     return !(chosen && rule.connectOnly === "option_differs_from_chosen" && order.option === chosen);
   });
 }
@@ -240,32 +238,72 @@ describe("다른 상품에 연결과 해제 (완료 기준 ③)", () => {
     expect(own.retained).toEqual([...supplier.retained, "failed_unknown_received", "left_possibly_sent_batch", "exchange_resend", "supplier_unavailable_undecided", "self_ship_listed"]);
     expect(supplier.exchangeResend).toBe("retain_original_unless_disconnected");
     expect(own.moves, "거래처 상품 연결이 끊긴 교환 재발송").toContain("stopped_disconnected");
-    expect(own.orders).toEqual({ listing: "member_of_this_line", quantityUnit: "listing", option: "same_as_live_connection_of_its_listing", multiplier: "not_compared", connectOnly: "option_differs_from_chosen" });
+    expect(own.orders).toEqual({ listing: "member_of_this_line", quantityUnit: "listing", option: "present", multiplier: "not_compared", connectOnly: "option_differs_from_chosen" });
     expect(section).toContain("시각만 지났고 아직 열린 발주서면 세고, 재확인 중이면 409다");
     expect([own.moves, own.fileException, contract.impact.blocked.states, contract.impact.blocked.reason]).toEqual([supplier.moves, supplier.fileException, supplier.blockedStates, supplier.blockedReasonCode]);
     for (const name of contract.impact.blocked.operations) expect(conflictSchemas(name), name).toContain("DispatchInProgressProblem");
     expect(contract.impact.blocked.operations).toEqual(["previewMappingLineChange", "connectMappingLine", "unlinkMappingLine"]);
   });
-  it("대상은 이 줄에서 팔렸고 판매 옵션이 지금 연결과 같은 주문이고, 배수는 견주지 않는다 (R467)", () => {
+  it("이 줄에서 판매 옵션이 있는 주문을 세고, 배수는 견주지 않는다 (R467·R507)", () => {
     const sold = (id: string, listing: string, option: string | null, multiplier = 1, ownSupplier = false): Sold => ({ id, listing, option, multiplier, ownSupplier }), ids = (orders: Sold[]) => orders.map(order => order.id);
-    const one = { a: { option: "X", multiplier: 2 } }, orders = [sold("새 배수", "a", "X", 2), sold("전 배수", "a", "X", 1), sold("옛 상품", "a", "W"), sold("기다림", "a", null), sold("다른 줄", "z", "X", 2)];
-    expect(ids(targets(orders, one, "Y")), "다른 상품에 연결").toEqual(["새 배수", "전 배수"]);
-    expect(ids(targets(orders, one)), "해제").toEqual(["새 배수", "전 배수"]);
-    const two = { a: { option: "X", multiplier: 1 }, b: { option: "Y", multiplier: 1 } }, mixedLine = [sold("x1", "a", "X"), sold("x2", "a", "X"), sold("x3", "a", "X", 1, true), sold("y1", "b", "Y"), sold("y2", "b", "Y", 1, true)];
-    const chosen = targets(mixedLine, two, "X");
+    const orders = [sold("새 배수", "a", "X", 2), sold("전 배수", "a", "X", 1), sold("옛 상품", "a", "W"), sold("기다림", "a", null), sold("다른 줄", "z", "X", 2)];
+    expect(ids(targets(orders, ["a"], "Y")), "다른 상품에 연결").toEqual(["새 배수", "전 배수", "옛 상품"]);
+    expect(ids(targets(orders, ["a"])), "해제").toEqual(["새 배수", "전 배수", "옛 상품"]);
+    const mixedLine = [sold("x1", "a", "X"), sold("x2", "a", "X"), sold("x3", "a", "X", 1, true), sold("y1", "b", "Y"), sold("y2", "b", "Y", 1, true)];
+    const chosen = targets(mixedLine, ["a", "b"], "X");
     expect([chosen.length, chosen.filter(order => order.ownSupplier).length], "문서의 예: X를 고름").toEqual([2, 1]);
-    expect(targets(mixedLine, two).length, "해제는 둘 다").toBe(5);
+    expect(targets(mixedLine, ["a", "b"]).length, "해제는 둘 다").toBe(5);
     expect(section).toContain("| Y 2건 | X, 배수 2 | `affectedOrderCount` 2, `reroutedOrderCount` 1 |");
     expect(section).toContain("| X 3건 | X, 배수 1 그대로 | 없음 |");
   });
+  it("X → Y 뒤 남은 두 주문을 Y → Z와 해제에 세고 X로 돌아갈 때는 둔다 (R507)", () => {
+    type Candidate = Sold & Order & { option: string; supplier: string; supplierEvents: string[] };
+    const earlier: Candidate = { id: "늦게 등록한 주문서 링크", listing: "a", option: "X", multiplier: 2, state: "발주대기", batch: "unassigned", supplier: "공급처 X", supplierEvents: [] };
+    const returned: Candidate = { ...earlier, id: "대체 공급처를 정해 돌아온 주문", multiplier: 1, supplier: "공급처 Y", supplierEvents: ["TRN-ORD-18"] };
+    const current: Candidate = { ...earlier, id: "지금 연결의 주문", option: "Y", supplier: "공급처 Y", state: "발주보류", batch: "claim_held" };
+    const kept: Candidate = { ...returned, id: "이미 나갔을 수 있는 주문", batch: "left_possibly_sent_batch" };
+    const candidates = [earlier, returned, current, kept];
+    const suppliersByOption = new Map([["X", "공급처 X"], ["Y", "공급처 Y"]]);
+    const rule = contract.impact.rerouted;
+    expect(rule).toEqual({ within: "affected", selectedBy: "TRN-ORD-18", noLaterTransition: ["TRN-ORD-35", "TRN-ORD-36", "TRN-ORD-46", "TRN-ORD-47"], compare: { actual: "fulfillment_supplier", expected: "supplier_for_orders_stored_sale_option" } });
+    const counts = (orders: Candidate[], chosen?: string) => {
+      const moved = affected(targets(orders, ["a"], chosen));
+      if (moved === "sending") throw new Error("보내는 중인 주문");
+      const rerouted = moved.filter(order => {
+        const selected = order.supplierEvents.lastIndexOf(rule.selectedBy);
+        return selected >= 0 && !order.supplierEvents.slice(selected + 1).some(event => rule.noLaterTransition.includes(event)) &&
+          order.supplier !== suppliersByOption.get(order.option);
+      });
+      return { affected: moved, rerouted };
+    };
+    for (const chosen of ["Z", undefined]) {
+      const impact: Impact = { line: key, action: chosen ? "connect" : "unlink", from: [y], to: chosen ?? null, joining: [], ...counts(candidates, chosen) };
+      expect(impact.affected.map(order => order.id)).toEqual([earlier.id, returned.id, current.id]);
+      expect(impact.rerouted.map(order => order.id)).toEqual([returned.id]);
+      const sameCount = candidates.map(order => order === earlier ? { ...order, id: "다른 옛 주문" } : order);
+      expect(changedCode(impact, { ...impact, ...counts(sameCount, chosen) })).toBe("LINE_ORDERS_CHANGED");
+      const sameSupplier = candidates.map(order => order === returned ? { ...order, supplier: "공급처 X" } : order);
+      expect(counts(sameSupplier, chosen).rerouted).toEqual([]);
+      const laterMove = candidates.map(order => order === returned ? { ...order, supplierEvents: ["TRN-ORD-18", "TRN-ORD-46"] } : order);
+      expect(counts(laterMove, chosen).rerouted).toEqual([]);
+    }
+    const back = counts(candidates, "X");
+    expect(back).toEqual({ affected: [current], rerouted: [] });
+    expect(section).toContain("Y → X로 돌아가면 두 주문은 이미 X이므로 옮기지 않는다. 각 주문의 `mapping_rule_id`와 배수를 유지");
+    const preview = schemas.MappingLineChangePreview.properties;
+    expect(preview.affectedOrderCount.description).toContain("새 옵션과 이미 같은 주문은 옮기지 않고 전 배수 그대로이며 세지 않는다");
+    expect(preview.reroutedOrderCount.description).toContain("그 주문에 저장된 판매 옵션의 발주 설정이 가리키는 공급처");
+    expect(schemas.MappingLineConnectResult.properties.movedOrderCount.description).toContain("확인받은 affectedOrderCount와 같은 주문을 센다");
+    expect(schemas.MappingLineImpactToken.description).toContain("affectedOrderCount, joiningOrderCount, reroutedOrderCount 각각에 해당하는 주문 집합");
+    for (const name of ["connectMappingLine", "unlinkMappingLine"] as const) expect(operation(name).description, name).toContain("옛 주문서 링크로 뒤늦게 등록된 주문과 옛 상품에서 대체 공급처를 정해 발주대기가 된 주문도 포함");
+  });
   it("내 상품을 직접 고른 주문은 연결을 바꾸거나 해제해도 그대로이고 어느 수에도 세지 않는다 (R478)", () => {
-    const twice = { a: { option: "X", multiplier: 2 } };
     const followed: Sold = { id: "판매처 주문", listing: "a", option: "X", multiplier: 2 }, rerouted: Sold = { ...followed, id: "공급처를 따로 정함", ownSupplier: true };
     const picked: Sold[] = [{ ...followed, id: "직접 입력", unit: "sale_option" }, { ...rerouted, id: "직접 입력하고 공급처를 따로 정함", unit: "sale_option" }];
     for (const chosen of ["Y", undefined]) {
-      const moved = targets([followed, rerouted, ...picked], twice, chosen);
+      const moved = targets([followed, rerouted, ...picked], ["a"], chosen);
       expect([moved.map(order => order.id), moved.filter(order => order.ownSupplier).length], chosen ?? "해제").toEqual([["판매처 주문", "공급처를 따로 정함"], 1]);
-      expect(targets(picked, twice, chosen)).toEqual([]);
+      expect(targets(picked, ["a"], chosen)).toEqual([]);
     }
     // 배수를 읽지 못해 매칭 필요가 된 주문은 판매 옵션이 차 있어도 새 연결을 따른다.
     const unread: Sold = { ...followed, id: "수량을 모름" }, waiting: Sold = { ...followed, id: "기다림", option: null };
@@ -299,8 +337,26 @@ describe("다른 상품에 연결과 해제 (완료 기준 ③)", () => {
     expect(api["x-dispatch-supplier-change-contract"].alternateSupplier).toContain("otherwise_retained");
     expect(operation("connectMappingLine").description).toContain("다른 공급처로 정해 둔 주문도 새 상품의 공급처로 간다");
     expect(operation("unlinkMappingLine").description).toContain("다시 연결하면 연결한 상품의 공급처로 간다");
-    expect(contract.storage.mustReconcile).toContain("connectMappingLine을 켜지 않는다");
-    expect(section).toContain("표를 나누고 시험하기 전에는 `connectMappingLine`을 켜지 않는다");
+    expect(contract.storage.orderScope).toContain("기획 PR #404의 R507 확인과 DB.md §16.5·§27.6.1·§34가 일치한다");
+    expect(section).toContain("DB.md §27.6.1의 변경·해제 기준과 같다");
+  });
+  it("빠뜨린 주문이 남으면 DB가 거부하고, 서버가 줄의 사건을 함께 적는다 (R509)", () => {
+    const { rejected, withoutLineEvents, record } = contract.serverRules.missedOrders;
+    for (const source of [rejected, section]) {
+      expect(source).toContain("새 옵션과 다른 안 보낸 주문");
+      expect(source).toContain("해제 뒤 판매 옵션이 남은 안 보낸 주문");
+      expect(source).toContain("23514로 저장 전체를 거부한다");
+    }
+    for (const source of [withoutLineEvents, section]) {
+      expect(source).toContain("TRN-MAP-07·08");
+      expect(source).toContain("규칙만 바꾸거나 퇴역시키면");
+      expect(source).toContain("남은 주문을 보지 않는다");
+      expect(source).toContain("TRN-MAP-02만 적어도 같다");
+    }
+    for (const source of [record, section]) {
+      expect(source).toContain("같은 트랜잭션에서 바뀐 행마다 해당 사건을 적");
+      expect(source).toContain("TRN-MAP-07과 TRN-MAP-09를 함께 적는다");
+    }
   });
   it("연결은 이름과 확인값을 늘 보내고 applyFuture를 받지 않으며, 해제는 확인값이 있어야 한다", () => {
     const connect = { line: key, shownNames: ["감귤3kg"], target, impactToken: "token-1" };
@@ -416,7 +472,7 @@ describe("여는 조건과 옛 쓰기 (완료 기준 ⑤)", () => {
       for (const text of ["T277-318", "T277-319", "비개방"]) expect(operation(name)["x-contract-availability"], name).toContain(text);
       expect(operation(name)["x-db-status"], name).toContain("수렴 필요");
     }
-    expect(contract.storage).toMatchObject({ documentOnly: { mapping_approvals: "T277-318", mapping_approval_names: "T277-318" }, missingTransitions: { "TRN-MAP-08": "T277-174", "TRN-ORD-48": "T277-174", "TRN-MAP-09": "T277-174" }, lastConfirmedValues: "T277-272" });
+    expect(contract.storage).toMatchObject({ documentOnly: { mapping_approvals: "T277-318", mapping_approval_names: "T277-318" }, mappingTransitions: { transitions: ["TRN-MAP-08", "TRN-ORD-48", "TRN-MAP-09"], source: "DB PR #395, DB.md §34" }, lastConfirmedValues: "T277-272" });
     expect(contract.storage.beforeReady).toContain("404");
     expect(contract.enableOrder).toEqual(["contract", "storage", "multiplied_quantities", "server_read", "web", "server_writes"]);
     expect(section).toContain("저장이 준비되기 전에는 다섯을 모두 켜지 않는다(404)");
@@ -426,7 +482,7 @@ describe("여는 조건과 옛 쓰기 (완료 기준 ⑤)", () => {
     expect(contract.pendingStorage).toBeUndefined();
     for (const word of ["R462의 답을", "R463의 답을", "R466의 답을", "R473", "답을 기다린다", "추천안"]) { expect(section).not.toContain(word); for (const name of all) expect(JSON.stringify(operation(name)), name).not.toContain(word); }
     expect(section).toContain("공급처를 따로 정한 교환 재발송도 그대로 두고 어느 수에도 세지 않는다(R466)");
-    for (const word of ["기획 PR 345", "기획 PR 348", "기획 PR 350", "기획 PR 351", "기획 PR 352", "R462", "R463", "R464", "R466", "R467", "R468", "R472", "R475", "R476"]) expect(contract.planning).toContain(word);
+    for (const word of ["기획 PR 345", "기획 PR 348", "기획 PR 350", "기획 PR 351", "기획 PR 352", "기획 PR 404", "R462", "R463", "R464", "R466", "R467", "R468", "R472", "R475", "R476", "R507", "R509"]) expect(contract.planning).toContain(word);
   });
   it("옛 쓰기 셋은 요청을 그대로 두고 갈 곳을 적는다", () => {
     for (const [path, method, name] of replacedOperations) {
@@ -595,8 +651,8 @@ describe("검수에서 정한 동작", () => {
     expect(contract.multipliedQuantities).toMatchObject({ dispatchForm: "T277-321", contract: "T277-322", otherOperations: "T277-330" });
     expect(contract.screen).toEqual({ confirm: "T277-292", connect: "T277-292" });
     const order = section.slice(section.indexOf("### 켜는 순서"), section.indexOf("### 옛 쓰기")).split("\n").filter(line => /^\d\. /.test(line));
-    expect(order.map(line => line.match(/T277-\d+/g) ?? [])).toEqual([["T277-174"], ["T277-318", "T277-174", "T277-272"], ["T277-321", "T277-322", "T277-330"], ["T277-319"], ["T277-292"], []]);
-    expect(order.at(-1)).toBe("6. 쓰기 셋을 켠다.");
+    expect(order.map(line => line.match(/T277-\d+/g) ?? [])).toEqual([["T277-318", "T277-174", "T277-272"], ["T277-321", "T277-322", "T277-330"], ["T277-319"], ["T277-292"], []]);
+    expect(order.at(-1)).toBe("5. 쓰기 셋을 켠다.");
   });
 });
 

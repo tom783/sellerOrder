@@ -6,9 +6,10 @@ import { Commands, idempotencyKey, requestFingerprint } from "./commands.ts";
 import { signupConsentSchema, reconsentSchema, type ConsentManifest, type SignupConsent } from "./consent-manifest.ts";
 import { ConsentRepository } from "./consent-repository.ts";
 import { ApiError, jsonResponse, problemResponse, requestId } from "./problem.ts";
-import { inTenant, limitTransaction, writeTransaction } from "./transaction.ts";
+import { inTenant, writeTransaction } from "./transaction.ts";
 import { bodyLimits, readJsonBody } from "./request-body.ts";
 import { withWriteDeadline } from "./request-deadline.ts";
+import { readTransaction, withReadDeadline } from "./read-deadline.ts";
 
 export class SellerAuthApi {
   readonly db: Kysely<Database>;
@@ -24,19 +25,20 @@ export class SellerAuthApi {
   async getConsentDocuments(request: Request): Promise<Response> {
     const traceId = requestId();
     try {
-      const signup = sessionCookie(request, "signup"), reconsent = sessionCookie(request, "reconsent");
-      if ((!signup && !reconsent) || (signup && reconsent)) throw new ApiError("CONSENT_SESSION_INVALID");
-      const proof = signup ?? reconsent!;
-      const body = await this.db.transaction().execute(async tx => {
-        await limitTransaction(tx);
-        const session = await this.consents.identify(tx, proof, this.manifest, signup ? "signup" : "reconsent");
-        if (session.session_kind !== (signup ? "signup" : "reconsent")) throw new ApiError("CONSENT_SESSION_INVALID");
-        await this.consents.documents(tx, session);
-        const csrfToken = sessionCsrf(proof.token);
-        if (tokenHash(csrfToken) !== session.csrf_secret_hash) throw new ApiError("TEMPORARILY_UNAVAILABLE");
-        return { purpose: session.session_kind, documents: this.manifest.documents, csrfToken, expiresAt: session.expires_at.toISOString() };
+      return await withReadDeadline(request, async deadline => {
+        const signup = sessionCookie(request, "signup"), reconsent = sessionCookie(request, "reconsent");
+        if ((!signup && !reconsent) || (signup && reconsent)) throw new ApiError("CONSENT_SESSION_INVALID");
+        const proof = signup ?? reconsent!;
+        const body = await readTransaction(this.db, deadline, undefined, async tx => {
+          const session = await this.consents.identify(tx, proof, this.manifest, signup ? "signup" : "reconsent");
+          if (session.session_kind !== (signup ? "signup" : "reconsent")) throw new ApiError("CONSENT_SESSION_INVALID");
+          await this.consents.documents(tx, session);
+          const csrfToken = sessionCsrf(proof.token);
+          if (tokenHash(csrfToken) !== session.csrf_secret_hash) throw new ApiError("TEMPORARILY_UNAVAILABLE");
+          return { purpose: session.session_kind, documents: this.manifest.documents, csrfToken, expiresAt: session.expires_at.toISOString() };
+        });
+        return jsonResponse(body, traceId, 200, { "referrer-policy": "no-referrer" });
       });
-      return jsonResponse(body, traceId, 200, { "referrer-policy": "no-referrer" });
     } catch (error) { return problemResponse(error, traceId); }
   }
 
@@ -83,18 +85,19 @@ export class SellerAuthApi {
   async getSession(request: Request): Promise<Response> {
     const traceId = requestId();
     try {
-      const credential = ownerCredential(request);
-      const body = await this.db.transaction().execute(async tx => {
-        await limitTransaction(tx);
-        await sql`select set_config('app.consent_manifest_digest', ${this.manifest.digest}, true)`.execute(tx);
-        const principal = await this.sessions.authenticate(tx, credential);
-        const proof = sessionCookie(request, "owner")!;
-        const csrfToken = sessionCsrf(proof.token);
-        if (tokenHash(csrfToken) !== principal.csrfHash) throw new ApiError("TEMPORARILY_UNAVAILABLE");
-        const now = (await sql<{ now: Date }>`select clock_timestamp() now`.execute(tx)).rows[0]!.now;
-        return { sellerId: principal.sellerId, principalId: principal.actor.id, role: "대표", csrfToken, serverTime: now.toISOString() };
+      return await withReadDeadline(request, async deadline => {
+        const credential = ownerCredential(request);
+        const body = await readTransaction(this.db, deadline, undefined, async tx => {
+          await sql`select set_config('app.consent_manifest_digest', ${this.manifest.digest}, true)`.execute(tx);
+          const principal = await this.sessions.authenticate(tx, credential);
+          const proof = sessionCookie(request, "owner")!;
+          const csrfToken = sessionCsrf(proof.token);
+          if (tokenHash(csrfToken) !== principal.csrfHash) throw new ApiError("TEMPORARILY_UNAVAILABLE");
+          const now = (await sql<{ now: Date }>`select clock_timestamp() now`.execute(tx)).rows[0]!.now;
+          return { sellerId: principal.sellerId, principalId: principal.actor.id, role: "대표", csrfToken, serverTime: now.toISOString() };
+        });
+        return jsonResponse(body, traceId);
       });
-      return jsonResponse(body, traceId);
     } catch (error) { return problemResponse(error, traceId); }
   }
 
