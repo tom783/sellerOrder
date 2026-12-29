@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import type pg from "pg";
 import * as f from "./auth-user-lock-fixture.ts";
 
@@ -11,6 +12,13 @@ export const begin = (c: pg.Client, iso: Iso = "RC") => c.query(`BEGIN ISOLATION
 export async function check(c: pg.Client, p: One, sql: string) { await f.context(c, p.u, p.session.policy); return (await c.query(sql, [p.session.session])).rows[0]; }
 /** 확인한 뒤 앱 역할로 본문을 읽는다. */
 export async function body(c: pg.Client, p: One) { await c.query("SET LOCAL ROLE sellerorder_app"); await c.query("SELECT set_config('app.seller_id',$1,true)", [p.u.seller]); assert.equal((await c.query("SELECT id FROM sellers")).rowCount, 1); }
+/** 스냅숏을 만드는 읽기처럼 확인한 뒤 앱 역할로 실제 스냅숏(판매 상품 연결)을 넣는다. root가 외래 키로 sellers를 잡는 것까지 서버와 같다. */
+export async function issue(c: pg.Client, p: One) {
+  await body(c, p); const s = { seller_id: p.u.seller }, root = await f.insert(c, "read_snapshots", { ...s, actor_user_id: p.u.user, kind: "connection_rows", visibility_digest: randomBytes(32), request_fingerprint_salt: randomBytes(32) });
+  await f.insert(c, "read_snapshot_coverage", { ...s, snapshot_id: root, dataset: "connection_rows", state: "complete", observed_as_of: new Date(), stale: false }); await f.insert(c, "read_snapshot_tokens", { ...s, snapshot_id: root, kind: "listing_connection_rows" });
+}
+/** 확인의 종류에 맞는 본문. 스냅숏 읽기면 실제로 넣는다. */
+export const work = (c: pg.Client, p: One, sql: string) => sql === SNAPSHOT ? issue(c, p) : body(c, p);
 export const revision = async (c: pg.Client, p: One) => (await c.query("SELECT revision FROM auth_access_gates WHERE user_id=$1", [p.u.user])).rows[0]?.revision as string | undefined;
 export const source = async (c: pg.Client, name: string) => (await c.query("SELECT pg_get_functiondef($1::regprocedure) d", [name])).rows[0].d as string;
 export const NAMES = { read: "so_assert_auth_read(uuid,boolean)", revoke: "so_auth_revoke_guard()", strong: "so_assert_auth_access(uuid,text)", connection: "so_auth_current_connection(uuid)", key: "so_auth_access_key(uuid)", fence: "so_lock_consent_fence(text)" } as const;
@@ -27,6 +35,7 @@ export function revokes(policy: f.Context["policy"]): Record<string, Kind> {
     "모든 기기 로그아웃": own("UPDATE seller_sessions SET revoked_at=clock_timestamp() WHERE user_id=$1 AND revoked_at IS NULL", user),
     "세션 회전": { by: "owner", run: async (c, p) => { const n = await f.login(c, p.u, policy, "owner"); await f.context(c, p.u, policy, "sellerorder_owner"); await c.query("UPDATE seller_sessions SET replaced_at=clock_timestamp(),replaced_by_session_id=$1 WHERE id=$2", [n.session, p.session.session]); } },
     "필수 동의 철회": own("INSERT INTO user_consent_events(user_id,sequence,consent_kind,policy_version,action,occurred_at) VALUES($1,50,'terms',$2,'withdraw',clock_timestamp())", p => [p.u.user, policy.terms]),
+    "개인정보 동의 철회": own("INSERT INTO user_consent_events(user_id,sequence,consent_kind,policy_version,action,occurred_at) VALUES($1,50,'privacy_processing',$2,'withdraw',clock_timestamp())", p => [p.u.user, policy.privacy]),
     "계정 종료": { by: "auth", run: (c, p) => f.closeAccount(c, p.session) },
     "계정 정지": own("UPDATE users SET disabled_at=clock_timestamp() WHERE id=$1", user),
     "카카오 연결 끊김": own("UPDATE kakao_connections SET state='unlinked',unlink_confirmed_at=clock_timestamp() WHERE id=$1", p => [p.u.connection]),

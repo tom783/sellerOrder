@@ -23,8 +23,12 @@ REVOKE ALL ON FUNCTION public.so_auth_gate_create() FROM PUBLIC;
 
 -- 채우기의 대부분은 users를 잠그기 전에 한다. 잠근 뒤에는 그 사이에 가입한 사람만 더 넣는다.
 INSERT INTO public.auth_access_gates(user_id) SELECT id FROM public.users;
--- 여기서부터 끝까지 로그인한 요청의 확인이 멈춘다. 서버의 모든 길이 users 행을 먼저 잠그므로, users를 먼저 잡으면 나머지 표를 쥔 요청이 없어 교착하지 않는다.
+-- 여기서부터 끝까지 로그인한 요청의 확인이 멈춘다. 쓰는 요청은 모두 users 행을 먼저 잠그므로, users를 먼저 잡으면 나머지 표에 쓰던 요청이 없어 교착하지 않는다.
+-- 기다림의 끝: users 5초, 나머지 네 표는 문장 하나로 합쳐 2초. 이 뒤의 DDL은 이미 쥔 잠금만 써서 더 기다리지 않는다.
 LOCK TABLE public.users IN EXCLUSIVE MODE;
+SET LOCAL statement_timeout='2s';
+LOCK TABLE public.seller_sessions,public.user_consent_events,public.kakao_connections,public.kakao_unlink_inbox IN SHARE ROW EXCLUSIVE MODE;
+SET LOCAL statement_timeout='60s';
 CREATE TRIGGER auth_gate_create AFTER INSERT ON public.users FOR EACH ROW EXECUTE FUNCTION public.so_auth_gate_create();
 INSERT INTO public.auth_access_gates(user_id) SELECT u.id FROM public.users u WHERE NOT EXISTS(SELECT 1 FROM public.auth_access_gates g WHERE g.user_id=u.id);
 ALTER TABLE public.auth_access_gates ADD CONSTRAINT auth_access_gates_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
@@ -69,7 +73,8 @@ END $$;
 REVOKE ALL ON FUNCTION public.so_assert_auth_read(uuid,boolean),public.so_auth_access_key(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.so_assert_auth_read(uuid,boolean) TO sellerorder_auth;
 
--- 열 이름을 trigger의 UPDATE OF에 적지 않고 WHEN으로만 본다. 다른 trigger가 같은 저장에서 값을 바꿔도 놓치지 않는다.
+-- 세 표의 UPDATE는 열 이름을 UPDATE OF에 적지 않고 WHEN으로만 본다. 다른 trigger가 같은 저장에서 값을 바꿔도 놓치지 않는다.
+-- 통지(auth_revoke_inbox)만 UPDATE OF를 쓴다. INSERT와 한 trigger라 WHEN이 OLD를 볼 수 없다. assignment_state를 바꾸는 BEFORE trigger를 만들면 이 trigger를 나눈다.
 -- 열을 하나씩 견준다. (a,b) IS DISTINCT FROM (c,d)로 적으면 덤프해 복원한 DB의 정의가 글자로 달라진다.
 -- 빼앗는 일. 서버가 아니라 trigger가 잡으므로 빠뜨릴 수 없다. 확인이 읽는 값이 늘면 trigger도 더한다(verify-auth-read-covers.ts가 찾는다).
 CREATE FUNCTION public.so_auth_revoke_guard() RETURNS trigger
@@ -106,8 +111,19 @@ SET LOCAL lock_timeout='5s';
 SET LOCAL statement_timeout='60s';
 
 -- 서버의 읽기 전환을 먼저 되돌린다. 새 확인을 부르는 서버가 남아 있으면 그 읽기가 모두 실패한다. 잃는 자료는 없다.
--- 올릴 때와 같은 까닭으로 users를 먼저 잡는다. trigger를 떼려면 읽기까지 막는 잠금이 든다.
-LOCK TABLE public.users IN ACCESS EXCLUSIVE MODE;
+-- trigger를 떼려면 읽기까지 막는 잠금이 든다. 서버의 첫 문장은 seller_sessions와 users를 함께 읽고, 로그인은 users부터 잡는다.
+-- 어느 표를 먼저 기다려도 한쪽과 교착하므로 기다리지 않는다. 다섯 표를 한 번에 얻을 수 있을 때까지 놓고 다시 해 보고, 5초 안에 틈이 없으면 55P03으로 끝난다.
+DO $$ DECLARE until timestamptz:=clock_timestamp()+interval '5 seconds'; BEGIN
+ LOOP
+  BEGIN
+   LOCK TABLE public.seller_sessions,public.users,public.user_consent_events,public.kakao_connections,public.kakao_unlink_inbox IN ACCESS EXCLUSIVE MODE NOWAIT;
+   EXIT;
+  EXCEPTION WHEN lock_not_available THEN
+   IF clock_timestamp()>=until THEN RAISE; END IF;
+  END;
+  PERFORM pg_sleep(0.02);
+ END LOOP;
+END $$;
 DROP TRIGGER auth_revoke_inbox ON public.kakao_unlink_inbox;
 DROP TRIGGER auth_revoke_connection ON public.kakao_connections;
 DROP TRIGGER auth_revoke_consent_delete ON public.user_consent_events;

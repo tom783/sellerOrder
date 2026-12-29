@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import type pg from "pg";
 import { submit } from "./g11-fixture.ts";
 import { environment, outcome } from "./g11-test-env.ts";
-import { begin, body, check, f, loosen, mutate, NAMES, READ, revokes, SNAPSHOT, source, STRONG, type Iso, type One } from "./auth-read-access-fixture.ts";
+import { begin, body, check, f, loosen, mutate, NAMES, READ, revokes, SNAPSHOT, source, STRONG, work, type Iso, type One } from "./auth-read-access-fixture.ts";
 
 // T277-381 읽기·저장과 권한을 빼앗는 일의 두 세션(DB.md §38.5). 기다렸는지는 시간이 아니라 pg_blocking_pids로, 결과는 오류 번호와 문구로 가린다. 격리 PG17 전용.
 const e = await environment("authreadconcurrency"), out = (text: string) => process.stdout.write(`통과 ${text}\n`), saved = "저장됨";
@@ -27,7 +27,7 @@ try {
     for (const iso of ["RR", "RC"] as const) for (const [name, one, two, waiting] of [["읽기×읽기", READ, READ, false], ["읽기×저장", READ, STRONG, false], ["저장×읽기", STRONG, READ, false], ["저장×저장", STRONG, STRONG, true]] as const) {
       await begin(R, one === READ ? iso : "RC"); await check(R, p, one); if (one === STRONG) await rename(R); await begin(S, two === READ ? iso : "RC"); const run = outcome((async () => { await check(S, p, two); if (two === STRONG) await rename(S); })()); assert.equal(await waits(run, S, R), waiting, `${name} ${iso}`);
       if (waiting) assert.equal(await f.commit(R), saved); assert.ifError((await run).error); await body(S, p); if (!waiting) { await body(R, p); assert.equal(await f.commit(R), saved); } assert.equal(await f.commit(S), saved); }
-    const five = [R, S, V, Q, W]; for (const c of five) { await begin(c, "RR"); await check(c, p, c === W ? SNAPSHOT : READ); } assert.equal((await mon.query("SELECT count(*)::int n FROM pg_locks WHERE NOT granted AND pid=ANY($1)", [five.map(pid)])).rows[0].n, 0); for (const c of five) assert.equal(await f.commit(c), saved); }
+    const five = [R, S, V, Q, W]; for (const c of five) { await begin(c, "RR"); await check(c, p, c === W ? SNAPSHOT : READ); } assert.equal((await mon.query("SELECT count(*)::int n FROM pg_locks WHERE NOT granted AND pid=ANY($1)", [five.map(pid)])).rows[0].n, 0); for (const c of five) { await work(c, p, c === W ? SNAPSHOT : READ); assert.equal(await f.commit(c), saved); } }
   out("AY01 읽기끼리, 읽기와 저장(상호 저장)은 두 순서 모두 함께 가고 저장끼리는 한 줄. 읽기 다섯을 함께 열어도 기다리지 않음");
 
   // AY02 빼앗는 일 × 읽기·저장 × 순서 셋. 빼앗긴 뒤에 지나간 것이 있으면 이름을 모은다.
@@ -37,7 +37,7 @@ try {
     for (const name of names) for (const [who, iso, sql] of peers) { const X = side(name), run = kinds[name]!.run;
       { // 읽기나 저장이 먼저
         const p = await person(); await begin(R, iso); await check(R, p, sql); await X.query("BEGIN"); const r = outcome(run(X, p)); cells++;
-        if (await waits(r, X, R)) { await body(R, p); assert.equal(await f.commit(R), saved, name); assert.equal(await end(X, await r), saved, name); } else { assert.equal(await end(X, await r), saved, name); leaked.push(`${name} ${who} ${iso} 먼저`); await R.query("ROLLBACK"); } }
+        if (await waits(r, X, R)) { await work(R, p, sql); assert.equal(await f.commit(R), saved, name); assert.equal(await end(X, await r), saved, name); } else { assert.equal(await end(X, await r), saved, name); leaked.push(`${name} ${who} ${iso} 먼저`); await R.query("ROLLBACK"); } }
       { // 빼앗는 일이 먼저, 아직 commit 전
         const p = await person(); await X.query("BEGIN"); await run(X, p); await begin(R, iso); const r = outcome(check(R, p, sql)); cells++; if (!await waits(r, R, X)) await r; assert.equal(await f.commit(X), saved, name); const z = await settle(R, p, iso, sql, await r); if (z === "통과") { leaked.push(`${name} ${who} ${iso} 뒤`); await R.query("ROLLBACK"); } else assert.match(z, refused, `${name} ${who}`); }
       if (iso === "RR") { // 스냅숏을 먼저 뜨고, 빼앗는 일이 끝난 뒤 확인
@@ -46,20 +46,20 @@ try {
   }
   { const { leaked, cells } = await matrix(PEERS); assert.deepEqual(leaked, []); out(`AY02 빼앗는 일 ${Object.keys(kinds).length}가지 × 읽기 둘·저장, 순서까지 ${cells}칸: 먼저 온 쪽이 끝나기를 기다리고, 빼앗긴 뒤 지나간 것 0`); }
 
-  // AY03 옛 서버의 읽기(저장용 확인을 RR로 부름)와 새 서버의 읽기가 함께 도는 동안. 옛 읽기의 구멍 셋은 이 판 전부터 있던 것이고 두 일의 서버가 없다(DB.md §38.6).
-  const OLD: Cell[] = [["옛 읽기", "RC", STRONG], ["옛 읽기", "RR", STRONG]], KNOWN = ["필수 동의 철회", "연결 해제 통지", "동의 기록 삭제"].flatMap(k => [`${k} 옛 읽기 RR 뒤`, `${k} 옛 읽기 RR 스냅숏 먼저`]).sort();
+  // AY03 옛 서버의 읽기(저장용 확인을 RR로 부름)와 새 서버의 읽기가 함께 도는 동안. 옛 읽기의 구멍 넷은 이 판 전부터 있던 것이다. 동의 철회는 재동의에서 필수 동의를 거절하는 서버의 길로 지금도 난다(DB.md §38.6).
+  const OLD: Cell[] = [["옛 읽기", "RC", STRONG], ["옛 읽기", "RR", STRONG]], HOLES = ["필수 동의 철회", "개인정보 동의 철회", "연결 해제 통지", "동의 기록 삭제"], KNOWN = HOLES.flatMap(k => [`${k} 옛 읽기 RR 뒤`, `${k} 옛 읽기 RR 스냅숏 먼저`]).sort();
   { const leaked: string[] = []; let cells = 0;
     for (const name of Object.keys(kinds)) for (const [who, oi, os] of OLD) for (const [, ni, ns] of PEERS.slice(0, 2)) for (const oldFirst of [true, false]) { const X = side(name), run = kinds[name]!.run; cells++;
       { // 둘 다 확인을 마친 뒤: 하나만 끝나서는 빼앗지 못한다
-        const p = await person(), order: [pg.Client, Iso, string][] = oldFirst ? [[R, oi, os], [S, ni, ns]] : [[S, ni, ns], [R, oi, os]]; for (const [c, iso, sql] of order) { await begin(c, iso); await check(c, p, sql); } await X.query("BEGIN"); let done = false; const r = outcome(run(X, p)).then(x => { done = true; return x; }); const [first, last] = [order[0]![0], order[1]![0]];
+        const p = await person(), order: [pg.Client, Iso, string][] = oldFirst ? [[R, oi, os], [S, ni, ns]] : [[S, ni, ns], [R, oi, os]]; for (const [c, iso, sql] of order) { await begin(c, iso); await check(c, p, sql); } await X.query("BEGIN"); let done = false; const r = outcome(run(X, p)).then(x => { done = true; return x; }); const [[first, , one], [last, , two]] = order as [[pg.Client, Iso, string], [pg.Client, Iso, string]];
         const blockers = async () => { for (let n = 0; n < 300; n++) { const b = (await mon.query("SELECT pg_blocking_pids($1) b", [pid(X)])).rows[0].b as number[]; if (b.length || done) return b; await mon.query("SELECT pg_sleep(0.01)"); } return []; };
-        assert((await blockers()).length, `${name}: 둘을 기다림`); await body(first, p); assert.equal(await f.commit(first), saved); await mon.query("SELECT pg_sleep(0.01)"); assert.deepEqual(await blockers(), [pid(last)], `${name}: 남은 하나를 기다림`); await body(last, p); assert.equal(await f.commit(last), saved); assert.equal(await end(X, await r), saved, name); }
+        assert((await blockers()).length, `${name}: 둘을 기다림`); await work(first, p, one); assert.equal(await f.commit(first), saved); await mon.query("SELECT pg_sleep(0.01)"); assert.deepEqual(await blockers(), [pid(last)], `${name}: 남은 하나를 기다림`); await work(last, p, two); assert.equal(await f.commit(last), saved); assert.equal(await end(X, await r), saved, name); }
       { // 빼앗는 일이 먼저: 둘 다 기다렸다가 거부된다
         const p = await person(); await X.query("BEGIN"); await run(X, p); await begin(R, oi); await begin(S, ni); const a = outcome(check(R, p, os)), b = outcome(check(S, p, ns)); assert(await waits(a, R, X), `${name} 옛 읽기`); assert(await waits(b, S, X), `${name} 새 읽기`); assert.equal(await f.commit(X), saved);
         // 옛 확인은 사용자 행을 쥐므로 새 확인보다 먼저 끝낸다.
         const z = await settle(R, p, oi, os, await a); if (z === "통과") { leaked.push(`${name} ${who} ${oi} 뒤`); await R.query("ROLLBACK"); } else assert.match(z, refused); assert.match(await settle(S, p, ni, ns, await b), refused, `${name} 새 읽기`); } }
     assert.deepEqual([...new Set(leaked)].sort(), KNOWN.filter(k => k.endsWith(" 뒤"))); const alone = await matrix(OLD); assert.deepEqual(alone.leaked.sort(), KNOWN);
-    out(`AY03 옛 읽기와 새 읽기를 섞은 ${cells}조합: 빼앗는 일은 둘 다 끝나야 가고, 새 읽기가 빼앗긴 뒤 지나간 것 0. 옛 읽기(REPEATABLE READ)가 지나간 것은 전부터 있던 셋(${["필수 동의 철회", "연결 해제 통지", "동의 기록 삭제"].join(", ")})뿐`); }
+    out(`AY03 옛 읽기와 새 읽기를 섞은 ${cells}조합: 빼앗는 일은 둘 다 끝나야 가고, 새 읽기가 빼앗긴 뒤 지나간 것 0. 옛 읽기(REPEATABLE READ)가 지나간 것은 전부터 있던 넷(${HOLES.join(", ")})뿐`); }
 
   // AY04 줄: 빼앗는 일이 기다리는 동안 새로 온 읽기는 앞지르지 못한다.
   const overtakes = async () => { const p = await person(); await begin(R, "RR"); await check(R, p, READ); await V.query("BEGIN"); const leave = outcome(kinds.로그아웃!.run(V, p)); assert(await waits(leave, V, R)); await begin(S, "RR"); const late = outcome(check(S, p, READ)), passed = !await waits(late, S, V); if (passed) { await late; await S.query("COMMIT"); } assert.equal(await f.commit(R), saved); assert.equal(await end(V, await leave), saved); const z = passed ? "앞지름" : await settle(S, p, "RR", READ, await late); if (z === "통과") await S.query("ROLLBACK"); return z; };
@@ -83,7 +83,7 @@ try {
     await login(Q); const save = outcome((async () => { await V.query("BEGIN"); await f.sign(V, s.session); await asApp(V); await f.roots(V, o.item); })()).then(r => end(V, r)); await parked(V); const second = outcome(login(S)).then(r => end(S, r)); await parked(S); const ship = f.commit(W); if (lock === "UPDATE") await parked(W); const first = await f.commit(Q), r = await Promise.all([save, second, ship]); told[`로그인 ${lock}`] = [first, ...r]; }
   assert.equal(told["로그인 UPDATE"]!.filter(x => x.startsWith("40P01")).length, 1); assert.deepEqual(told["로그인 NO KEY UPDATE"], [saved, saved, saved, saved]);
   { // 읽기, 송장 저장, 대표의 저장
-    const o = await b.make(a, "manual", "발주전송됨"); await begin(R, "RR"); await check(R, me, SNAPSHOT); await W.query("BEGIN"); await f.seller(W, a); await f.roots(W, o.item); await b.ship(W, a, o.run, new Date(Date.now() - 3600_000)); const save = outcome((async () => { await V.query("BEGIN"); await f.sign(V, s.session); await asApp(V); await f.roots(V, o.item); })()); await parked(V); assert.equal(await f.commit(W), saved); await body(R, me); assert.equal(await f.commit(R), saved); assert.equal(await end(V, await save), saved); }
+    const o = await b.make(a, "manual", "발주전송됨"); await begin(R, "RR"); await check(R, me, SNAPSHOT); await W.query("BEGIN"); await f.seller(W, a); await f.roots(W, o.item); await b.ship(W, a, o.run, new Date(Date.now() - 3600_000)); const save = outcome((async () => { await V.query("BEGIN"); await f.sign(V, s.session); await asApp(V); await f.roots(V, o.item); })()); await parked(V); assert.equal(await f.commit(W), saved); await work(R, me, SNAPSHOT); assert.equal(await f.commit(R), saved); assert.equal(await end(V, await save), saved); }
   { // 읽기 → 로그아웃이 기다림 → 동의 판 활성이 표를 기다림 → 나중에 온 읽기
     const p = await f.person(db, now); await begin(R, "RR"); await check(R, p, READ); await V.query("BEGIN"); const leave = outcome(kinds.로그아웃!.run(V, p)).then(r => end(V, r)); await parked(V); await O.query("BEGIN; SET LOCAL ROLE sellerorder_owner"); const act = outcome(O.query("LOCK TABLE auth_consent_head IN EXCLUSIVE MODE")).then(r => end(O, r)); await parked(O); await begin(S, "RR"); const late = outcome(check(S, p, READ)); await parked(S);
     assert.equal(await f.commit(R), saved); assert.deepEqual(await Promise.all([leave, act]), [saved, saved]); assert.match(await settle(S, p, "RR", READ, await late), /^42501 /); }

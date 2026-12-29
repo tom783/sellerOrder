@@ -9,11 +9,11 @@ try {
   await e.migrate(); const db = await e.client(), A = await e.client("sellerorder_auth"); await db.query("SET lock_timeout='5s'");
   await db.query("BEGIN"); const policy = await f.activate(db, "합성-판-1"); await db.query("COMMIT"); const kinds = revokes(policy), fresh = () => f.person(db, policy);
 
-  type Where = (p: One) => [string, unknown[]];
+  type Where = (p: One) => [string, unknown[]]; const consent = (kind: "terms" | "privacy_processing"): Where => p => [`id=(SELECT id FROM user_consent_events WHERE user_id=$1 AND consent_kind='${kind}' ORDER BY sequence DESC LIMIT 1)`, [p.u.user]];
   // 확인이 읽는 표와 그 사람의 행. 아래 READERS의 본문에 나온 표가 여기나 ELSEWHERE에 없으면 실패한다.
   const TABLES: Record<string, Where> = {
     users: p => ["id=$1", [p.u.user]], seller_sessions: p => ["id=$1", [p.session.session]], kakao_connections: p => ["id=$1", [p.u.connection]],
-    user_consent_events: p => ["id=(SELECT id FROM user_consent_events WHERE user_id=$1 AND consent_kind='terms' ORDER BY sequence DESC LIMIT 1)", [p.u.user]],
+    user_consent_events: p => consent("terms")(p),
     auth_consent_head: () => ["singleton", []], auth_consent_snapshots: () => ["id=(SELECT current_snapshot_id FROM auth_consent_head)", []],
     // 확인 함수가 아니라 서버가 먼저 찾을 때 읽는다.
     sellers: p => ["id=$1", [p.u.seller]],
@@ -45,7 +45,7 @@ try {
     for (const [t, where] of Object.entries(TABLES)) { const p = await fresh(), [w, a] = where(p);
       for (const c of (await db.query("SELECT attname n,format_type(atttypid,NULL) d FROM pg_attribute WHERE attrelid=$1::regclass AND attnum>0 AND NOT attisdropped AND attgenerated='' ORDER BY attnum", [t])).rows as { n: string; d: string }[]) seen.push(await one(`${t}.${c.n}`, p, `UPDATE ${t} SET ${c.n}=${other(t, c)} WHERE ${w}`, a));
       seen.push(await one(t, p, `DELETE FROM ${t} WHERE ${w}`, a)); }
-    { const p = await fresh(), [w, a] = TABLES.user_consent_events!(p); seen.push(await one("user_consent_events(파기 범위에 넣음)", p, `DELETE FROM user_consent_events WHERE ${w}`, a, "CREATE TEMP TABLE so_retention_delete_scope ON COMMIT DROP AS SELECT 'user_consent_events'::text table_name,id FROM user_consent_events")); }
+    for (const [kind, name] of [["terms", "이용약관"], ["privacy_processing", "개인정보"]] as const) { const p = await fresh(), [w, a] = consent(kind)(p); seen.push(await one(`user_consent_events(${name}, 파기 범위에 넣음)`, p, `DELETE FROM user_consent_events WHERE ${w}`, a, "CREATE TEMP TABLE so_retention_delete_scope ON COMMIT DROP AS SELECT 'user_consent_events'::text table_name,id FROM user_consent_events")); }
     const real = new Set((await db.query("SELECT relname n FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind IN ('r','v','m','p')")).rows.map(r => r.n as string));
     const functions = new Set((await db.query("SELECT DISTINCT proname n FROM pg_proc WHERE pronamespace='public'::regnamespace")).rows.map(r => r.n as string));
     const bodies = (await db.query("SELECT proname n,prosrc s FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname=ANY($1)", [READERS])).rows as { n: string; s: string }[]; assert.equal(bodies.length, READERS.length);
@@ -55,11 +55,12 @@ try {
     }
     return seen;
   }
+  const GONE = ["user_consent_events(개인정보, 파기 범위에 넣음)", "user_consent_events(이용약관, 파기 범위에 넣음)"];
   const bad = (seen: Seen[]) => seen.filter(s => ["빈틈", "두 확인이 다름", "확인 필요"].includes(s.how)).map(s => `${s.how} ${s.what}`).sort();
 
   const seen = await covers(), count = (how: Seen["how"]) => seen.filter(s => s.how === how).length; assert.deepEqual(bad(seen), [], JSON.stringify(seen.filter(s => ["빈틈", "두 확인이 다름", "확인 필요"].includes(s.how)), null, 1));
   // 판이 오르는 열이 줄면 trigger가 빠진 것이고, 늘면 다시 본다.
-  assert.deepEqual(seen.filter(s => s.how === "판이 오름").map(s => s.what).sort(), ["kakao_connections.state", "seller_sessions.revoked_at", "user_consent_events(파기 범위에 넣음)", "users.disabled_at", "users.kakao_disconnected_at", "users.withdrawn_at"]);
+  assert.deepEqual(seen.filter(s => s.how === "판이 오름").map(s => s.what).sort(), ["kakao_connections.state", "seller_sessions.revoked_at", ...GONE, "users.disabled_at", "users.kakao_disconnected_at", "users.withdrawn_at"]);
   for (const what of Object.keys(ELSE)) assert(seen.some(s => s.what === what), `목록에 남은 옛 열: ${what}`);
   out(`RC01 확인이 읽는 표 ${Object.keys(TABLES).length}개의 열과 DELETE ${seen.length}가지: 막힘 ${count("막힘")}, 판이 오름 ${count("판이 오름")}, 답이 그대로 ${count("답이 그대로")}, 아래에서 따로 봄 ${count("다른 곳에서")}, 빈틈 0`);
 
@@ -70,7 +71,10 @@ try {
   assert.equal((await relink()).how, "판이 오름");
   { const p = await fresh(); await A.query("BEGIN"); await f.closeAccount(A, p.session); await A.query("COMMIT"); await db.query("BEGIN"); await db.query(OWNER); assert.match(f.told(await outcome(db.query("UPDATE account_closure_requests SET user_id=gen_random_uuid() WHERE user_id=$1", [p.u.user]))), /^23514 so_auth_closure_accept/); await db.query("ROLLBACK"); }
   { const p = await fresh(); await db.query("BEGIN"); await kinds["연결 해제 통지"]!.run(db, p); await db.query("COMMIT"); await db.query("BEGIN"); await db.query(OWNER); assert.match(f.told(await outcome(db.query("UPDATE kakao_unlink_inbox SET user_id=gen_random_uuid() WHERE user_id=$1", [p.u.user]))), /^(42501|23514) /); await db.query("ROLLBACK"); }
-  out("RC02 로그아웃, 회전, 필수 동의 철회, 종료, 정지, 연결 끊김, 해제 통지, 연결 바꾸기는 판이 오르고 확인이 거부됨. 종료 요청과 통지는 다른 사람에게 옮길 수 없음");
+  // 이미 적힌 통지의 분류가 뒤에 바뀌어 빼앗는 길. INSERT가 아니라 UPDATE라 kinds로는 보지 못한다.
+  const LATER = "통지 ignored → ambiguous", later = async () => { const p = await fresh(); await db.query("BEGIN"); await db.query(OWNER); await db.query("INSERT INTO kakao_unlink_inbox(user_id,provider_app_ref,observed_connection_id,observed_generation,referrer_type,first_received_at,last_received_at,assignment_state) VALUES($1,'G11-합성',$2,1,'UNLINK_FROM_APPS',clock_timestamp(),clock_timestamp(),'ignored')", [p.u.user, p.u.connection]); await db.query("COMMIT"); return one(LATER, p, "UPDATE kakao_unlink_inbox SET assignment_state='ambiguous' WHERE user_id=$1", [p.u.user]); };
+  { const r = await later(); assert.equal(r.how, "판이 오름"); assert.match(r.why, /^(42501|23514) /); }
+  out("RC02 로그아웃, 회전, 이용약관 동의 철회, 개인정보 동의 철회, 종료, 정지, 연결 끊김, 해제 통지, 무시한 통지를 뒤에 불명으로 바꾸기, 연결 바꾸기는 판이 오르고 확인이 거부됨. 종료 요청과 통지는 다른 사람에게 옮길 수 없음");
 
   // RC03 세션 행의 id와 DELETE는 가리키는 외래 키가 있을 때만 막힌다. 외래 키가 없으면 판이 오른다.
   const loose = async () => { const p = await fresh(), [w, a] = TABLES.seller_sessions!(p); return [await one("세션 id(외래 키 없음)", p, `UPDATE seller_sessions SET id=gen_random_uuid() WHERE ${w}`, a), await one("세션 DELETE(외래 키 없음)", p, `DELETE FROM seller_sessions WHERE ${w}`, a)]; };
@@ -82,13 +86,13 @@ try {
   const TRIGGERS: [string, string, string[]][] = [
     ["users", "auth_revoke_user", ["users.current_kakao_connection_id를 다른 연결로", "users.disabled_at", "users.kakao_disconnected_at", "users.withdrawn_at"]],
     ["seller_sessions", "auth_revoke_session", ["seller_sessions.id", "seller_sessions.revoked_at"]], ["seller_sessions", "auth_revoke_session_delete", ["seller_sessions"]],
-    ["user_consent_events", "auth_revoke_consent", ["필수 동의 철회"]], ["user_consent_events", "auth_revoke_consent_delete", ["user_consent_events(파기 범위에 넣음)"]],
-    ["kakao_connections", "auth_revoke_connection", ["kakao_connections.state"]], ["kakao_unlink_inbox", "auth_revoke_inbox", ["연결 해제 통지"]],
+    ["user_consent_events", "auth_revoke_consent", ["필수 동의 철회", "개인정보 동의 철회"]], ["user_consent_events", "auth_revoke_consent_delete", [...GONE]],
+    ["kakao_connections", "auth_revoke_connection", ["kakao_connections.state"]], ["kakao_unlink_inbox", "auth_revoke_inbox", ["연결 해제 통지", LATER]],
   ];
   assert.deepEqual((await db.query("SELECT tgrelid::regclass::text||' '||tgname n FROM pg_trigger WHERE tgfoid='so_auth_revoke_guard()'::regprocedure ORDER BY 1")).rows.map(r => r.n), TRIGGERS.map(([t, n]) => `${t} ${n}`).sort());
   const byRow = async (name: string) => { const p = await fresh(), was = await revision(db, p); await db.query("BEGIN"); await kinds[name]!.run(db, p); const same = await revision(db, p) === was; await db.query("ROLLBACK"); return same ? [name] : []; };
   for (const [table, name, expected] of TRIGGERS) { await db.query(`ALTER TABLE ${table} DISABLE TRIGGER ${name}`);
-    const found = [...bad(await covers()).map(x => x.replace(/^빈틈 /, "")), ...((await relink()).how === "빈틈" ? ["users.current_kakao_connection_id를 다른 연결로"] : []), ...await byRow("필수 동의 철회"), ...await byRow("연결 해제 통지")].sort();
+    const found = [...bad(await covers()).map(x => x.replace(/^빈틈 /, "")), ...((await relink()).how === "빈틈" ? ["users.current_kakao_connection_id를 다른 연결로"] : []), ...await byRow("필수 동의 철회"), ...await byRow("개인정보 동의 철회"), ...await byRow("연결 해제 통지"), ...((await later()).how === "빈틈" ? [LATER] : [])].sort();
     assert.deepEqual(found, expected.sort(), name); await db.query(`ALTER TABLE ${table} ENABLE TRIGGER ${name}`); }
   assert.deepEqual(bad(await covers()), []);
   out(`RC04 빼앗는 trigger ${TRIGGERS.length}개를 하나씩 끈 변이를 모두 잡고, 잡힌 값이 그 trigger가 맡은 것과 같음`);

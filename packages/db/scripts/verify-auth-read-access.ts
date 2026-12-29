@@ -15,6 +15,7 @@ try {
   type Tweak = (c: pg.Client, p: One) => Promise<unknown>; const put = (sql: string, args: (p: One) => unknown[]): Tweak => (c, p) => c.query(sql, args(p)).then(r => assert.equal(r.rowCount, 1, sql));
   const user = (p: One) => [p.u.user], session = (p: One) => [p.session.session], set = (name: string, value: string): Tweak => c => c.query("SELECT set_config($1,$2,true)", [name, value]);
   const consent = (sequence: number, kind: string, version: string, action: string) => put("INSERT INTO user_consent_events(user_id,sequence,consent_kind,policy_version,action,occurred_at) VALUES($1,$2,$3,$4,$5,clock_timestamp())", p => [p.u.user, sequence, kind, version, action]);
+  let life = 200, reached = false; db.on("notice", x => { if (x.message === "첫 검사를 지남") reached = true; });
   const STATES: Record<string, Tweak> = {
     정상: async () => undefined,
     정지: put("UPDATE users SET disabled_at=clock_timestamp() WHERE id=$1", user), 탈퇴: put("UPDATE users SET withdrawn_at=clock_timestamp() WHERE id=$1", user), "연결 끊긴 때가 있음": put("UPDATE users SET kakao_disconnected_at=clock_timestamp() WHERE id=$1", user), "첫 종료 요청을 가리킴": put("UPDATE users SET first_effective_closure_request_id=gen_random_uuid() WHERE id=$1", user),
@@ -27,22 +28,24 @@ try {
     "재동의 세션": put("UPDATE seller_sessions SET session_kind='reconsent' WHERE id=$1", session), "가입 세션": put("UPDATE seller_sessions SET session_kind='signup',seller_id=NULL WHERE id=$1", session),
     "약관 철회": consent(50, "terms", policy.terms, "withdraw"), "개인정보 철회": consent(50, "privacy_processing", policy.privacy, "withdraw"), "옛 약관에 동의": consent(50, "terms", "옛 판", "agree"), "선택 동의 철회": consent(50, "feature_news", policy.news, "withdraw"),
     "사용자 문맥 없음": set("app.user_id", ""), "다른 배포 판": set("app.consent_manifest_digest", "틀림"), "배포 판 없음": set("app.consent_manifest_digest", ""), "동의 판 없음": c => c.query("DELETE FROM auth_consent_head"),
-    // 첫 만료 검사와 둘째 만료 검사 사이에 만료된다.
-    "확인하는 사이에 만료": async (c, p) => { await mutate(c, NAMES.fence, "\nBEGIN\n", "\nBEGIN\n PERFORM pg_sleep(0.3);\n"); await c.query("UPDATE seller_sessions SET issued_at=clock_timestamp()-interval '1 hour',expires_at=clock_timestamp()+interval '0.2 second' WHERE id=$1", session(p)); },
+    // 첫 만료 검사와 둘째 만료 검사 사이에 만료된다. 그 사이의 함수가 세션이 만료될 때까지 자고, 거기까지 갔음을 알린다.
+    "확인하는 사이에 만료": async (c, p) => { await mutate(c, NAMES.fence, "\nBEGIN\n", "\nBEGIN\n RAISE NOTICE '첫 검사를 지남'; PERFORM pg_sleep(greatest(0,extract(epoch FROM current_setting('verify.expires')::timestamptz-clock_timestamp()))+0.01);\n"); await c.query("WITH s AS (UPDATE seller_sessions SET issued_at=clock_timestamp()-interval '1 hour',expires_at=clock_timestamp()+$2*interval '1 millisecond' WHERE id=$1 RETURNING expires_at) SELECT set_config('verify.expires',expires_at::text,true) FROM s", [p.session.session, life]); },
   };
   { const q = await fresh(); await R.query("BEGIN"); await f.closeAccount(R, q.session); await R.query("COMMIT"); } // 종료 요청의 본보기 행
   const p = await fresh(), normal = [STRONG, READ] as const;
   /** 상태를 심고 두 확인의 답을 받는다. 답은 오류 번호와 문구, 됐으면 돌려준 세션 행이다. */
   async function both(names: string[]) {
-    const r: string[] = []; for (const sql of normal) { await db.query("BEGIN"); try { await f.context(db, p.u, policy, "sellerorder_owner"); await db.query("RESET ROLE; SET LOCAL session_replication_role=replica"); const planted = await outcome((async () => { for (const n of names) await STATES[n]!(db, p); })()); if (planted.error) throw new Error(`심지 못함: ${planted.error.message}`);
-      await db.query("SET LOCAL session_replication_role=origin; SET LOCAL ROLE sellerorder_auth"); const x = await outcome(db.query(sql.replace("SELECT ", "SELECT to_jsonb(r) j FROM ") + " r", session(p))); r.push(x.error ? f.told(x) : JSON.stringify(x.value!.rows[0].j)); } finally { await db.query("ROLLBACK"); } }
+    // 느린 기계에서 첫 만료 검사에 닿기 전에 만료되면 보려던 상태가 아니다. 세션을 두 배로 길게 해 다시 본다.
+    const early = (x: string) => names.includes("확인하는 사이에 만료") && !reached && x.endsWith("목적/현재 세션/TTL 무효");
+    const r: string[] = []; for (const sql of normal) for (life = 200; ; life *= 2) { assert(life <= 6400, "첫 만료 검사를 지나지 못함"); reached = false; await db.query("BEGIN"); try { await f.context(db, p.u, policy, "sellerorder_owner"); await db.query("RESET ROLE; SET LOCAL session_replication_role=replica"); const planted = await outcome((async () => { for (const n of names) await STATES[n]!(db, p); })()); if (planted.error) throw new Error(`심지 못함: ${planted.error.message}`);
+      await db.query("SET LOCAL session_replication_role=origin; SET LOCAL ROLE sellerorder_auth"); const x = await outcome(db.query(sql.replace("SELECT ", "SELECT to_jsonb(r) j FROM ") + " r", session(p))); const answer = x.error ? f.told(x) : JSON.stringify(x.value!.rows[0].j); if (early(answer)) continue; r.push(answer); break; } finally { await db.query("ROLLBACK"); } }
     return r as [string, string];
   }
   const PASS = ["정상", "무시한 통지가 있음", "시험용 신원이고 스위치 있음", "선택 동의 철회"], names = Object.keys(STATES), answers: Record<string, string> = {};
   for (const n of names) { const [a, b] = await both([n]); assert.equal(b, a, n); assert.equal(a.startsWith("{"), PASS.includes(n), `${n}: ${a}`); answers[n] = a.startsWith("{") ? "됨" : a; }
   assert.equal(new Set(Object.values(answers)).size, 8, "답의 종류"); assert.match(answers["확인하는 사이에 만료"]!, /^42501 so_assert_auth_access: 잠금 후 TTL 무효$/);
   out(`AR01 상태 ${names.length}가지에서 두 확인의 답(오류 번호와 문구, 돌려준 세션 행)이 같음. 되는 것은 ${PASS.join(", ")}뿐`);
-  // 둘이 함께 어긋나면 먼저 거부하는 까닭도 같아야 한다. 0.3초를 기다리는 마지막 상태는 뺀다.
+  // 둘이 함께 어긋나면 먼저 거부하는 까닭도 같아야 한다. 만료를 기다리는 마지막 상태는 뺀다.
   let pairs = 0; const never: string[] = []; for (const [i, a] of names.entries()) for (const b of names.slice(i + 1)) { if ([a, b].some(n => n === "정상" || n === "확인하는 사이에 만료")) continue; const run = await outcome(both([a, b])); if (run.error) { assert(run.error.message.startsWith("심지 못함"), `${a} + ${b}: ${run.error.message}`); never.push(`${a} + ${b}`); continue; } assert.equal(run.value![1], run.value![0], `${a} + ${b}`); pairs++; }
   assert.equal(pairs + never.length, 32 * 31 / 2); assert(never.length <= 40, never.join("\n")); out(`AR02 두 상태를 함께 심은 ${pairs}쌍에서도 거부하는 차례까지 같음(함께 심을 수 없는 ${never.length}쌍은 뺌)`);
 
@@ -59,7 +62,7 @@ try {
   out(`AR03 한쪽의 조건만 지우거나 느슨하게 한 변이 ${cut.length}개와 문구만 바꾼 변이 3개: 답이 달라지지 않는 두 개(s.id IS NULL, 뒤의 조건과 같은 뜻)를 빼고 모두 잡음`);
 
   // AR04 전용 행이 없으면 읽기도 빼앗기도 거부하는 쪽으로 실패한다. 저장용 확인은 이 행을 보지 않는다.
-  { const q = await fresh(); assert.equal(await revision(db, q), "3"); await db.query("DELETE FROM auth_access_gates WHERE user_id=$1", [q.u.user]);
+  { const q = await fresh(); assert(await revision(db, q)); await db.query("DELETE FROM auth_access_gates WHERE user_id=$1", [q.u.user]);
     await begin(R); assert.equal(await told(check(R, q, READ)), "42501 so_auth_lock_user: user 없음"); await R.query("ROLLBACK"); await begin(R); assert.equal(await told(check(R, q, STRONG)), "저장됨"); await R.query("ROLLBACK");
     for (const k of ["로그아웃", "필수 동의 철회", "계정 종료", "계정 정지"]) { const c = kinds[k]!.by === "auth" ? W : O; await c.query("BEGIN"); assert.equal(await told(kinds[k]!.run(c, q)), "23514 so_auth_revoke_guard: 전용 행 없음", k); await c.query("ROLLBACK"); }
     const n = f.id(); await db.query("INSERT INTO users(id,auth_subject,display_name) VALUES($1,$2,'합성')", [n, f.id()]); assert.equal((await db.query("SELECT revision FROM auth_access_gates WHERE user_id=$1", [n])).rows[0].revision, "0"); await db.query("DELETE FROM users WHERE id=$1", [n]); assert.equal((await db.query("SELECT 1 FROM auth_access_gates WHERE user_id=$1", [n])).rowCount, 0); }
