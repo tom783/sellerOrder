@@ -15,12 +15,12 @@ type Shop = Awaited<ReturnType<typeof t.shop>>;
 type Case = { x?: string; i: Placed; g?: Shop; was?: string };
 /** 같은 자료에서 셋을 각각 돌리고 되돌린다: 공급처 변경, 상품 연결 변경, 연결 해제 */
 const kinds = ["공급처 변경", "상품 연결 변경", "연결 해제"] as const;
-type Want = { fate: "move" | "sent" | "chosen" | "resend" | "busy"; closes?: string; held?: boolean; place?: boolean; stays?: boolean };
+type Want = { fate: "move" | "sent" | "chosen" | "resend" | "busy"; closes?: string; held?: boolean; place?: boolean; stays?: boolean; mapped?: Want };
 let cells = 0; const table: string[] = [];
-async function cell(label: string, want: Want, make: (g: Shop) => Promise<Case>, shop: { from?: string; to?: string; timed?: boolean } = {}) {
+async function cell(label: string, wanted: Want, make: (g: Shop) => Promise<Case>, shop: { from?: string; to?: string; timed?: boolean } = {}) {
   const g0 = await t.shop(db, shop), k = await make(g0), g = k.g ?? g0; await step(); const got: string[] = [];
   for (const kind of kinds) {
-    await db.query("SAVEPOINT kind"); const other = await t.option(db, g.to), plan: Plan = kind === "공급처 변경" ? t.supplierPlan(g, g.to, k.was ?? g.s) : kind === "상품 연결 변경" ? { ...t.mappingPlan(g, other.option, g.to), was: k.was ?? g.s } : { ...t.unlinkPlan(g), was: k.was ?? g.s };
+    const want = kind !== "공급처 변경" && wanted.mapped || wanted; await db.query("SAVEPOINT kind"); const other = await t.option(db, g.to), plan: Plan = kind === "공급처 변경" ? t.supplierPlan(g, g.to, k.was ?? g.s) : kind === "상품 연결 변경" ? { ...t.mappingPlan(g, other.option, g.to), was: k.was ?? g.s } : { ...t.unlinkPlan(g), was: k.was ?? g.s };
     const name = `${label} · ${kind}`, before = { s: await t.supplierOf(k.i), l: await t.lines(k.i), v: await one(db, "SELECT version FROM fulfillment_runs WHERE id=$1", [k.i.run]) }, r = await outcome((async () => { const v = await t.change(db, plan); await flush(db); return v; })());
     if (want.fate === "busy") same(`${name}: 저장하지 않음`, "BUSY", r.error?.code);
     else {
@@ -37,7 +37,7 @@ async function cell(label: string, want: Want, make: (g: Shop) => Promise<Case>,
     }
     got.push(kind); cells++; await db.query("ROLLBACK TO SAVEPOINT kind");
   }
-  table.push(`${label} | ${want.fate === "move" ? `옮김${want.closes ? `, 빈 차수 ${want.closes}` : ""}` : want.fate === "busy" ? "저장하지 않음" : "둠"}`); void got;
+  const told = (w: Want) => w.fate === "move" ? `옮김${w.closes ? `, 빈 차수 ${w.closes}` : ""}` : w.fate === "busy" ? "저장하지 않음" : "둠"; table.push(`${label} | ${told(wanted)}${wanted.mapped ? `. 연결을 바꾸거나 풀면 ${told(wanted.mapped)}` : ""}`); void got;
 }
 const batchOf = async (p: Promise<{ x: string; items: Placed[] }>): Promise<Case> => { const v = await p; return { x: v.x, i: v.items[0]! }; };
 /** 이 주문을 발주서에서 뺀 기록. 재확인에서 빠진 것과 같다. */
@@ -77,7 +77,7 @@ try {
     for (const reason of [null, "provider_timeout"]) await cell(`까닭 ${reason ?? "없는"} 전달실패에서 빠져 다음 발주에 있음(PO-39)`, { fate: "sent" }, async g => { const { x, i } = await batchOf(t.past(db, g.s, g.option, 1, "전달실패", reason)); await step(); await t.before(() => t.release(db, x!, i.item)); await t.move(db, x!, "PO-39", "", { actor_type: "owner", actor_id: a.user, reason_code: "removed_from_home" }); return { i, x: await t.place(db, g.s, NEXT, i) }; });
     // 보내는 중의 보류와 빼기는 이제 저장되지 않는다(DB.md §31). 전에 저장된 주문이 있을 때 옮기지 않는 것만 본다
     await cell("전송중에 보류됐다가 풀려 다음 발주에 있음, 앞 차수는 전달됨", { fate: "sent" }, async g => { const { x, i } = await batchOf(t.past(db, g.s, g.option, 1, "전송중")); await step(); await t.before(() => t.move(db, i.run, "ORD-05")); await h.delivered(db, await t.sheet(db, g.s, x!)); await step(); await t.move(db, i.run, "ORD-06"); await t.before(() => t.release(db, x!, i.item)); return { i, x: await t.place(db, g.s, NEXT, i) }; });
-    await cell("대체 공급처를 따로 고름", { fate: "chosen" }, async g => ({ i: await substitute(g.s, await t.partner(db), g.option) }));
+    await cell("대체 공급처를 따로 고름", { fate: "chosen", mapped: { fate: "move", closes: "PO-42" } }, async g => { const i = await substitute(g.s, await t.partner(db), g.option); return { i, x: (await t.batchOf(i.item))! }; });
     await cell("원래 공급처의 교환 재발송", { fate: "resend" }, async g => ({ i: await t.replacement(db, g.s, g.option) }));
     await cell("전송전확인", { fate: "busy" }, g => batchOf(t.past(db, g.s, g.option, 1, "전송전확인"))); await cell("전송중", { fate: "busy" }, g => batchOf(t.past(db, g.s, g.option, 1, "전송중")));
     for (const row of table) process.stdout.write(`표 ${row}\n`); ok(`SW01 옮기는 것과 두는 것 ${table.length}가지를 공급처 변경, 상품 연결 변경, 연결 해제로 ${cells}번`);

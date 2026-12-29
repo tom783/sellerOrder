@@ -14,8 +14,8 @@ const id = randomUUID, now = new Date(Date.now() - 1000), provider = new Date(no
 type Row = Record<string, unknown>;
 type Expected = { code: string; message: string; guard?: string; constraint?: string };
 const originGuard = "so_unmatched_cancel_event";
-const required = "so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01 필요";
-const timeMismatch = "so_unmatched_cancel_event: CAN01/ORD34 원 시각 불일치";
+const required = "so_unmatched_cancel_event: system/현재 유효 run/동일 transaction CAN01·CAN09 필요";
+const timeMismatch = "so_unmatched_cancel_event: CAN01·CAN09/ORD34 원 시각 불일치";
 const sentHistory = "so_unmatched_cancel_event: 동일 상품주문 전체 run 전송/전달/발송 이력 금지";
 const named = (message: string): Expected => ({ code: "23514", message, guard: originGuard });
 async function insert(table: string, given: Row) {

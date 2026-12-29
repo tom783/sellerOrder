@@ -47,7 +47,7 @@ describe("DB 전 본문·쿠키·경로 경계", () => {
   });
   it("한도와 같은 본문은 허용하고 한 바이트 초과·깨진 UTF-8·JSON은 DB 전에 거부한다", async () => {
     let started = 0;
-    const api = new OwnerApi({ transaction() { started++; throw new Error("DB를 열면 안 됩니다."); } } as unknown as Kysely<Database>);
+    const api = new OwnerApi({ connection() { started++; throw new Error("DB를 열면 안 됩니다."); } } as unknown as Kysely<Database>);
     const exact = new TextEncoder().encode(`"${"a".repeat(bodyLimits.maxBytes - 2)}"`);
     expect((await readJsonBody(streamRequest([exact])) as string).length).toBe(bodyLimits.maxBytes - 2);
     for (const [body, code, status] of [[new Uint8Array(bodyLimits.maxBytes + 1), "PAYLOAD_TOO_LARGE", 413], [new Uint8Array([0xff]), "BAD_REQUEST", 400], [new TextEncoder().encode("{"), "BAD_REQUEST", 400]] as const) {
@@ -81,21 +81,20 @@ describe("DB 전 본문·쿠키·경로 경계", () => {
         return Reflect.construct(target, args);
       },
     }));
-    const limit = vi.spyOn(transactions, "limitTransaction").mockResolvedValue();
+    const transaction = vi.spyOn(transactions, "writeTransaction").mockImplementation(async (_db, _deadline, work) => work({} as Parameters<typeof work>[0]));
     const sessions = new OwnerSessions("a".repeat(64), "https://seller.invalid");
     let beforeAuthentication: number[] = [];
     const authenticate = vi.spyOn(sessions, "authenticate").mockImplementation(async () => {
       beforeAuthentication = [...allocations];
       throw new ApiError("UNAUTHENTICATED");
     });
-    const db = { transaction: () => ({ execute: async (work: (tx: unknown) => Promise<unknown>) => work({}) }) };
     try {
-      expect((await new OwnerApi(db as unknown as Kysely<Database>, sessions).command(request, operation)).status).toBe(401);
+      expect((await new OwnerApi({} as Kysely<Database>, sessions).command(request, operation)).status).toBe(401);
       expect(authenticate).toHaveBeenCalledOnce();
       expect(beforeAuthentication).toContain(1);
       expect(Math.max(...beforeAuthentication)).toBeLessThanOrEqual(bytes.byteLength * 2);
       expect(beforeAuthentication).not.toContain(bodyLimits.maxBytes);
-    } finally { vi.unstubAllGlobals(); limit.mockRestore(); authenticate.mockRestore(); }
+    } finally { vi.unstubAllGlobals(); transaction.mockRestore(); authenticate.mockRestore(); }
   });
   it.each([1024, 16384])("1바이트 청크 %i개의 버퍼 할당 횟수는 로그 상한 이하다", async byteLength => {
     const value = "a".repeat(byteLength - 2);
@@ -127,14 +126,14 @@ describe("DB 전 본문·쿠키·경로 경계", () => {
     expect(request.body!.locked).toBe(false);
   });
   it("잘못된·중복 쿠키는 본문과 DB를 읽기 전에 거부한다", async () => {
-    const db = { transaction: vi.fn() };
+    const db = { connection: vi.fn() };
     const api = new OwnerApi(db as unknown as Kysely<Database>);
     for (const value of ["", "so_session=broken", `${cookie}; ${cookie}`, `${cookie}; so_session`, `${cookie}; so_session =broken`, cookie.replace(".xxx", ".%78xx"), `${cookie}.extra`]) {
       const request = streamRequest([], { headers: { ...headers, cookie: value } });
       expect((await api.command(request, operation)).status).toBe(401);
       expect(() => ownerCredential(request)).toThrow("UNAUTHENTICATED");
     }
-    expect(db.transaction).not.toHaveBeenCalled();
+    expect(db.connection).not.toHaveBeenCalled();
   });
   it("잘못된 경로 인코딩은 서비스 생성 전에 400/404다", async () => {
     const create = vi.fn();

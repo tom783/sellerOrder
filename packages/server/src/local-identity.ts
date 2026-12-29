@@ -5,6 +5,7 @@ import type { ConsentManifest } from "./consent-manifest.ts";
 import type { LocalLoginService } from "./local-test-login.ts";
 import { VerifiedIdentitySessions, type IdentitySessionSource } from "./identity-sessions.ts";
 import { ApiError } from "./problem.ts";
+import type { RequestDeadline } from "./request-deadline.ts";
 
 const provider = "local-test:auth-1";
 export function localTestUserId(label: string): string {
@@ -25,8 +26,8 @@ export class LocalIdentityLogin implements LocalLoginService {
     return { id, column: "local_identity_verification_id", timestamp: sql<Date>`(select verified_at from local_identity_verifications where id=${id}::uuid and user_id=${identity.userId}::uuid)` };
   } };
   constructor(db: Kysely<Database>, manifest: ConsentManifest) { this.sessions = new VerifiedIdentitySessions(db, manifest); }
-  login(label: string) {
+  login(label: string, deadline?: RequestDeadline) {
     const userId = localTestUserId(label);
-    return this.sessions.login({ userId, subject: `${provider}:${userId}`, providerAppRef: provider, displayName: `시험 계정 ${label}` }, this.source);
+    return this.sessions.login({ userId, subject: `${provider}:${userId}`, providerAppRef: provider, displayName: `시험 계정 ${label}` }, this.source, deadline);
   }
 }

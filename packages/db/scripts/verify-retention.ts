@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { registerFile } from "./file-asset-test.ts";
-import { relink, withUnit } from "./order-link-fixture.ts";
+import { linkedOption, relink, withUnit } from "./order-link-fixture.ts";
 
 // 이 스크립트는 합성 자료만 쓰는 전용 격리 DB 시험이다. 마지막 경합 자료는 DB 폐기로 정리한다.
 const url = process.env.DB_VERIFY_DATABASE_URL;
@@ -245,10 +245,12 @@ try {
 
   // 줄의 공급처는 이행의 공급처와 같아야 한다(T277-206).
   const supplier = await insert("suppliers", { seller_id: a.seller, name: "합성", kind: "supplier", contact_ref: "합성", delivery_channel: "portal_notification", send_mode: "review", confirmed_batch_count: 0, confirmation_due_rule: "합성" });
+  // 연결되지 않은 주문은 발주보류가 될 수 없다(T277-174). 접수에서 온 주문은 내 상품을 바로 고른 것이다.
+  const link = await linkedOption(db, a.seller, a.source);
   async function orderRecord(at: string, intake?: string) {
     const instant = new Date(at);
     const order = await insert("orders", { seller_id: a.seller, sales_source_id: a.source, external_order_id: id(), origin: "manual", ordered_at: instant, ...(intake ? { intake_id: intake } : {}) });
-    const item = await insert("order_items", { ...(intake ? { quantity_unit: "sale_option" } : {}), seller_id: a.seller, order_id: order, sales_source_id: a.source, external_order_item_id: id(), quantity: 1,
+    const item = await insert("order_items", { ...(intake ? { quantity_unit: "sale_option", sale_option_id: link.sale_option_id } : link), seller_id: a.seller, order_id: order, sales_source_id: a.source, external_order_item_id: id(), quantity: 1,
       name_snapshot: "감귤", option_snapshot: "합성", external_status_raw: "SYNTHETIC", external_order_type: "SALE", external_observed_at: instant, gross_line_krw: null });
     const fulfillment = await insert("fulfillment_runs", { seller_id: a.seller, order_item_id: item, supplier_id: supplier, kind: "primary", state: "신규", option_snapshot: {}, components_snapshot: [] });
     await insert("order_recipients", { seller_id: a.seller, order_item_id: item, encrypted_name: Buffer.from("합성"), privacy_state: "보관" });

@@ -40,26 +40,31 @@ async function expectReadDeadline(reads: Promise<Response>[]) {
 }
 
 describe("조회 요청의 전체 10초 한도", () => {
-  it("세 조회는 풀이 가득 차도 503을 돌려주고 늦은 연결을 돌려준다. 대기 중인 저장은 성공한다", async () => {
+  it("풀이 가득 차면 조회와 저장이 모두 503으로 끝나고, 같은 키로 재요청하면 한 번만 저장된다", async () => {
     const writer = await pg.owner("연결 대기 저장 시험");
+    const headers = { "idempotency-key": randomUUID() };
+    const save = () => call("PUT", { businessName: "연결을 기다린 저장" }, writer, headers);
     const held = await Promise.all(Array.from({ length: pg.pool.options.max! }, () => pg.pool.connect()));
     const authenticated = vi.spyOn(sessions, "authenticate");
     const reads = startReads();
-    const save = call("PUT", { businessName: "연결을 기다린 저장" }, writer);
+    const pending = save();
     try {
       try {
-        await expectReadDeadline(reads);
+        await expectReadDeadline([...reads, pending]);
         expect(authenticated).not.toHaveBeenCalled();
-        // pg의 대기열에서 저장 요청도 아직 커넥션을 기다린다.
-        expect(pg.pool.waitingCount).toBeGreaterThanOrEqual(1);
       } finally {
         for (const client of held) client.release();
-        await Promise.all([...reads, save]);
+        await Promise.all([...reads, pending]);
       }
-      const saved = await save;
+      await expect.poll(() => pg.pool.idleCount).toBe(held.length);
+      expect(authenticated).not.toHaveBeenCalled();
+      expect((await pg.setup.query("SELECT business_name FROM sellers WHERE id=$1", [writer.sellerId])).rows[0].business_name).toBeNull();
+      expect((await pg.setup.query("SELECT count(*)::int AS n FROM command_receipts WHERE seller_id=$1", [writer.sellerId])).rows[0].n).toBe(0);
+      const saved = await save();
       expect(saved.status).toBe(200);
+      expect(saved.headers.get("idempotency-replayed")).toBe("false");
       expect(await saved.json()).toEqual({ businessName: "연결을 기다린 저장", isSet: true });
-      expect(authenticated).toHaveBeenCalledTimes(1);
+      expect((await save()).headers.get("idempotency-replayed")).toBe("true");
       expect(pg.pool.waitingCount).toBe(0);
       expect(pg.pool.idleCount).toBe(held.length);
     } finally {
