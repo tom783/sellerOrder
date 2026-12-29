@@ -81,7 +81,9 @@ export class HomeReader {
     return { state: row.state, asOf: row.observed_as_of?.toISOString() ?? null, stale: row.stale };
   }
 
-  async model(context: TenantContext, facts: SourceFacts, selection: SnapshotSelection, forSummary = false) {
+  async model(context: TenantContext, facts: SourceFacts, selection: SnapshotSelection, { forSummary = false, affectedScope = "all" }: {
+    forSummary?: boolean; affectedScope?: "all" | "non_mapping" | "none";
+  } = {}) {
     const storedRows = await context.tx.selectFrom("read_snapshot_tasks").selectAll().where("snapshot_id", "=", selection.root.id).orderBy("position").execute();
     const unclassified = storedRows.filter(row => homeTaskGroup(row) === undefined || !reasons[row.action_key]
       || row.action_key === "supplier_item_name_missing" && row.due_at === null
@@ -98,19 +100,19 @@ export class HomeReader {
       console.warn(JSON.stringify({ event: "home_unclassified_snapshot_tasks", count: unclassified.length, counts }));
     }
     const products = await context.tx.selectFrom("read_snapshot_products").selectAll().where("snapshot_id", "=", selection.root.id).execute();
-    const listingIds = [...new Set(rows.filter(row => row.target_kind === "mapping_group").flatMap(row => row.listing_ids))];
-    const orderItems = listingIds.length ? await context.tx.selectFrom("order_items").select(["id", "listing_id"])
-      .where(sql<boolean>`listing_id = any(${listingIds}::uuid[])`).execute() : [];
-    const itemsByListing = new Map<string, string[]>();
-    for (const item of orderItems) if (item.listing_id) { const ids = itemsByListing.get(item.listing_id) ?? []; ids.push(item.id); itemsByListing.set(item.listing_id, ids); }
-    const claimIds = [...new Set(rows.flatMap(row => row.target_kind === "claim" && row.target_id ? [row.target_id] : []))];
+    const claimIds = affectedScope !== "none" ? [...new Set(rows.flatMap(row => row.target_kind === "claim" && row.target_id ? [row.target_id] : []))] : [];
     const claims = claimIds.length ? await context.tx.selectFrom("claims").select(["id", "order_item_id"])
-      .where(sql<boolean>`id = any(${claimIds}::uuid[])`).execute() : [];
+      .where("seller_id", "=", context.sellerId).where(sql<boolean>`id=any(${claimIds}::uuid[])`).execute() : [];
     const productById = new Map(products.map(p => [p.product_id, p]));
     const exceptionById = new Map(facts.exceptions.map(e => [e.id, e]));
-    const targetsByException = new Map<string, typeof facts.targets>();
-    for (const target of facts.targets) { const group = targetsByException.get(target.exception_id) ?? []; group.push(target); targetsByException.set(target.exception_id, group); }
+    const exceptionIds = affectedScope !== "none" ? [...new Set(rows.filter(row => row.target_kind !== "mapping_group").flatMap(row => row.exception_ids))] : [];
+    // Resolved exceptions can still be referenced by an existing snapshot.
+    const targets = exceptionIds.length ? await context.tx.selectFrom("exception_targets").select(["exception_id", "order_item_id"])
+      .where("seller_id", "=", context.sellerId).where(sql<boolean>`exception_id=any(${exceptionIds}::uuid[])`).execute() : [];
+    const targetsByException = new Map<string, typeof targets>();
+    for (const target of targets) { const group = targetsByException.get(target.exception_id) ?? []; group.push(target); targetsByException.set(target.exception_id, group); }
     const claimsById = new Map(claims.map(c => [c.id, c]));
+    const mappingCounts = affectedScope === "all" ? await this.mappingAffected(context, selection, rows) : undefined;
     const project = (row: Task): S["HomeTask"] => {
       const target: S["HomeTaskTarget"] = { kind: row.target_kind === "mapping_group" ? "listing_connection" : ["collection_scope", "operation_scope"].includes(row.target_kind) ? "connection" : row.target_kind as S["HomeTaskTarget"]["kind"], id: row.target_id, salesSourceId: null, listingIdentity: null };
       if (row.target_kind === "mapping_group") {
@@ -125,7 +127,6 @@ export class HomeReader {
       const affected = new Set(row.exception_ids.flatMap(id => (targetsByException.get(id) ?? []).flatMap(t => t.order_item_id === null ? [] : [t.order_item_id])));
       if (row.target_kind === "order_item") affected.add(row.target_id!);
       if (row.target_kind === "claim") { const claim = claimsById.get(row.target_id!); if (claim) affected.add(claim.order_item_id); }
-      if (row.target_kind === "mapping_group") for (const listing of row.listing_ids) for (const id of itemsByListing.get(listing) ?? []) affected.add(id);
       if (row.target_kind === "batch" && row.action_key === "send_batch") for (const line of includedByBatch.get(row.target_id!) ?? []) {
         if (line.remaining !== false) affected.add(line.order_item_id);
       }
@@ -155,7 +156,7 @@ export class HomeReader {
         state, ...(listing ? { listing } : {}),
         // 추천 수량은 재고를 만드는 T277-126이 저장한다. 그 전에는 모름이다.
         ...(row.action_key === "inventory_low_stock" ? { recommendedOrderQuantity: null } : {}),
-        dueAt: row.due_at?.toISOString() ?? null, reason: reasons[row.action_key]!, affectedCount: affected.size || row.listing_ids.length || 1,
+        dueAt: row.due_at?.toISOString() ?? null, reason: reasons[row.action_key]!, affectedCount: mappingCounts?.get(row.id) || affected.size || row.listing_ids.length || 1,
         // A home read offers navigation; it never invents a write capability.
         actions: [] };
     };
@@ -216,27 +217,42 @@ export class HomeReader {
 
   async summary(context: TenantContext, facts: SourceFacts, query: ReadQuery, home?: HomeFacts): Promise<S["HomeSummary"]> {
     const selection = await this.snapshots.select(context, facts, query, home);
-    return (await this.model(context, facts, selection, true)).model.summary();
+    return (await this.model(context, facts, selection, { forSummary: true, affectedScope: "none" })).model.summary();
   }
+  private async mappingAffected(context: TenantContext, selection: SnapshotSelection, rows: Task[]) {
+    const mappingIds = rows.filter(row => row.target_kind === "mapping_group").map(row => row.id);
+    // The legacy affected count includes past orders of each listing as well as
+    // explicit exception targets. Return the distinct count, not the order IDs.
+    return new Map(mappingIds.length ? (await sql<{ id: string; n: number }>`
+      select r.id, (select count(*)::integer from (
+        select i.id from order_items i where i.seller_id=r.seller_id and i.listing_id=any(r.listing_ids)
+        union
+        select t.order_item_id from exception_targets t where t.seller_id=r.seller_id
+          and t.exception_id=any(r.exception_ids) and t.order_item_id is not null
+      ) as affected) as n from read_snapshot_tasks r
+      where r.seller_id=${context.sellerId}::uuid and r.snapshot_id=${selection.root.id}::uuid and r.id=any(${mappingIds}::uuid[])`.execute(context.tx)).rows.map(row => [row.id, row.n]) : []);
+  }
+
   async tasks(context: TenantContext, facts: SourceFacts, query: ReadQuery, home?: HomeFacts): Promise<S["HomeTaskPage"]> {
-    const selection = await this.snapshots.select(context, facts, query, home), { model, tasks } = await this.model(context, facts, selection);
+    const selection = await this.snapshots.select(context, facts, query, home), { model, tasks } = await this.model(context, facts, selection, { affectedScope: "non_mapping" });
     const filter = query.filter!, scope = query.scope ?? "all", category = query.category ?? null;
     const all = tasks.filter(({ task }) => (filter === "all" || task.urgent === (filter === "urgent")) && (scope !== "unrelated" || task.relation === "unrelated") && (!category || task.category === category));
     const page = all.filter(r => r.position > selection.after).slice(0, query.limit + 1), visible = page.slice(0, query.limit), hasMore = page.length > query.limit;
     const coverage = { ...await this.coverage(context, selection, "tasks"), state: model.input.taskCoverage, stale: model.input.taskStale };
     const details = await homeTaskDetails(context, facts, visible.map(r => r.row));
+    const mappingCounts = await this.mappingAffected(context, selection, visible.map(({ row }) => row));
     const items = visible.map(({ task, row }): S["HomeTask"] => {
       const extra = details.get(row.id)!;
       // 회수 지연은 생길 때부터 급하고 맡거나 미룬 동안만 급하지 않다. 그 뒤에 근거가 바뀌었으면 지금 어느 종류인지 말하지 않는다.
       // 앞 물건은 회수 할 일에만 있는 값이라 함께 뺀다. 주문번호, 클레임, 공급처는 종류와 상관없이 맞다.
       if (row.claim_task === "collection_delayed" && task.state === "열림" && extra.detail) { extra.detail.claimTask = null; delete extra.detail.priorReturn; }
-      return { ...task, ...extra };
+      return { ...task, affectedCount: mappingCounts.get(row.id) || task.affectedCount, ...extra };
     });
     return { snapshot: selection.token, asOf: model.input.asOf, coverage: coverage.state, filter, scope, category, total: observed(all.length, coverage), items, hasMore,
       nextCursor: hasMore ? await this.snapshots.cursor(context, selection, query, visible.at(-1)!.position) : null };
   }
   async taskRows(context: TenantContext, facts: SourceFacts, query: ReadQuery, home?: HomeFacts): Promise<S["HomeTaskRowPage"]> {
-    const selection = await this.snapshots.select(context, facts, query, home), { model, tasks, products } = await this.model(context, facts, selection);
+    const selection = await this.snapshots.select(context, facts, query, home), { model, tasks, products } = await this.model(context, facts, selection, { affectedScope: "none" });
     const coverage = { ...await this.coverage(context, selection, "tasks"), state: model.input.taskCoverage, stale: model.input.taskStale };
     const workPeriod = { ...kstPeriod(model.input.asOf), from: selection.root.work_from.toISOString(), to: selection.root.work_to.toISOString() };
     const productFacts = products.map(product => ({ id: product.product_id, name: product.product_name,
@@ -267,7 +283,7 @@ export class HomeReader {
       nextCursor: hasMore ? await this.snapshots.cursor(context, selection, query, selection.after + visible.length) : null };
   }
   async dispatches(context: TenantContext, facts: SourceFacts, query: ReadQuery, home?: HomeFacts): Promise<S["HomeDispatchPage"]> {
-    const selection = await this.snapshots.select(context, facts, query, home), { model, tasks, products } = await this.model(context, facts, selection);
+    const selection = await this.snapshots.select(context, facts, query, home), { model, tasks, products } = await this.model(context, facts, selection, { affectedScope: "none" });
     // 발주 요약 전체의 값이라 어느 쪽에서나 같은 스냅샷 값을 읽는다.
     const excludedOrders = await readExcludedOrders(context, selection.root, tasks.map(({ row }) => row), new Map(products.map(product => [product.product_id, product])));
     const root = selection.root;

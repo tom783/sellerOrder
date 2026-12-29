@@ -1,7 +1,7 @@
 import { sql, type Selectable } from "kysely";
 import type { Database } from "@sellerorder/db";
 import type { TenantContext } from "./transaction.ts";
-import { digest, kstPeriod, scalarCompare } from "./read-request.ts";
+import { kstPeriod, scalarCompare } from "./read-request.ts";
 import { stoppedStatuses } from "./home-catalog-sql.ts";
 import { safeInteger, type Coverage, type ProductFact, type S } from "./read-model.ts";
 
@@ -49,7 +49,7 @@ export const currentRead = (connection: ReadConnection | undefined, checkpoint: 
 
 /** Stateless repository shared by the product, dashboard and subsequent home readers. */
 export class ReadSourceRepository {
-  async load(context: TenantContext): Promise<SourceFacts> {
+  async load(context: TenantContext, scope: "catalog" | "home_projection" | "connection_rows" = "catalog"): Promise<SourceFacts> {
     const { tx } = context;
     const asOf = (await sql<{ now: Date }>`select transaction_timestamp() as now`.execute(tx)).rows[0]!.now.toISOString();
     const products = await tx.selectFrom("products").selectAll()
@@ -61,10 +61,6 @@ export class ReadSourceRepository {
     const connections = await tx.selectFrom("channel_connections").selectAll().orderBy("id").execute();
     const checkpoints = await tx.selectFrom("collection_checkpoints as c").innerJoin("execution_scopes as s", "s.id", "c.scope_id")
       .select(["c.id", "s.connection_id", "c.operation_kind", "c.last_complete_until", "c.window_from", "c.window_to", "c.last_success_at", "c.last_observed_at"]).orderBy("c.id").execute();
-    // No recipient value/ciphertext enters this repository, response, snapshot or log.
-    const masked = await tx.selectFrom("order_recipients").select("order_item_id")
-      .where(eb => eb.or([eb("masked_at", "is not", null), eb("mask_due_at", "<=", sql<Date>`clock_timestamp()`)]))
-      .orderBy("order_item_id").execute();
     const activeSources = sources.filter(s => s.retired_at === null);
     const activeSourceIds = new Set(activeSources.map(s => s.id));
     const activeListings = listings.filter(l => l.retired_at === null && activeSourceIds.has(l.sales_source_id));
@@ -72,15 +68,6 @@ export class ReadSourceRepository {
     const activeProducts = products.filter(p => p.retired_at === null);
     const productIds = new Set(activeProducts.map(p => p.id));
     const activeMappings = mappings.filter(m => m.retired_at === null);
-    const exceptions = await tx.selectFrom("exceptions").selectAll().where("resolved_at", "is", null)
-      .where("state", "in", ["열림", "긴급", "담당중", "미룸"]).orderBy("id").execute();
-    const targets = await tx.selectFrom("exception_targets").selectAll().orderBy("id").execute();
-    const itemOptions = await tx.selectFrom("order_items").select(["id", "sale_option_id", "sales_source_id"]).execute();
-    const optionById = new Map(options.map(o => [o.id, o]));
-    const itemProduct = new Map(itemOptions.map(i => [i.id, i.sale_option_id ? optionById.get(i.sale_option_id)?.product_id : undefined]));
-    const schedule = await tx.selectFrom("schedule_slots").select(["schedule_id", "local_time"])
-      .where("enabled", "=", true).where("retired_at", "is", null).execute();
-    const definitions = await tx.selectFrom("product_schedules").selectAll().execute();
     const byOperation = (operations: readonly string[]): Coverage => {
       const remote = activeSources.filter(s => s.kind === "toss");
       if (!remote.length) return { state: "complete", asOf, stale: false };
@@ -111,12 +98,37 @@ export class ReadSourceRepository {
       dispatches: byOperation(["order.collect", "claim.read"]), sales: byOperation(["order.collect", "claim.read"]) };
     // Only current access/active/redaction and coverage boundaries invalidate a snapshot.
     // Adding data or changing amounts/names does not re-sort its stored population.
-    const visibility = digest(["owner-read-v1", products.filter(p => p.retired_at !== null).map(p => p.id),
+    // Preserve the existing JSON digest byte for byte, so outstanding cursors still work.
+    // PostgreSQL folds the ordered UUIDs into the digest without returning recipient rows.
+    const beforeMask = ["owner-read-v1", products.filter(p => p.retired_at !== null).map(p => p.id),
       options.filter(o => o.retired_at !== null).map(o => o.id), listings.filter(l => l.retired_at !== null).map(l => l.id),
       sources.filter(s => s.retired_at !== null).map(s => s.id), connections.filter(c => c.revoked_at !== null || c.state === "해제됨").map(c => c.id),
-      mappings.filter(m => m.retired_at !== null).map(m => m.id),
-      masked.map(r => r.order_item_id), Object.values(coverage).map(c => [c.state, c.stale]), failedOrderSourceUnknown,
-      connections.map(c => [c.id, c.sales_source_id]), checkpoints.map(c => [c.id, c.connection_id])]);
+      mappings.filter(m => m.retired_at !== null).map(m => m.id)];
+    const afterMask = [Object.values(coverage).map(c => [c.state, c.stale]), failedOrderSourceUnknown,
+      connections.map(c => [c.id, c.sales_source_id]), checkpoints.map(c => [c.id, c.connection_id])];
+    const visibility = (await sql<{ digest: Buffer }>`
+      select sha256(convert_to(${JSON.stringify(beforeMask).slice(0, -1)} || ',[' ||
+        coalesce(string_agg(to_json(order_item_id)::text, ',' order by order_item_id), '') ||
+        '],' || ${JSON.stringify(afterMask).slice(1)}, 'UTF8')) as digest
+      from order_recipients where seller_id=${context.sellerId}::uuid
+        and (masked_at is not null or mask_due_at<=clock_timestamp())`.execute(tx)).rows[0]!.digest;
+    const common = { asOf, visibility, listedNow, failedOrderCheckpointIds, failedOrderSourceUnknown, options, listings: activeListings,
+      sources: activeSources, mappings: activeMappings, connections, coverage };
+    if (scope === "connection_rows") return { ...common, products: [], exceptions: [], targets: [] };
+
+    const exceptions = await tx.selectFrom("exceptions").selectAll().where("seller_id", "=", context.sellerId).where("resolved_at", "is", null)
+      .where("state", "in", ["열림", "긴급", "담당중", "미룸"]).orderBy("id").execute();
+    if (scope === "home_projection") return { ...common, products: [], exceptions, targets: [] };
+    const targets = exceptions.length ? await tx.selectFrom("exception_targets").selectAll().where("seller_id", "=", context.sellerId)
+      .where(sql<boolean>`exception_id=any(${exceptions.map(e => e.id)}::uuid[])`).orderBy("id").execute() : [];
+    const targetItems = [...new Set(targets.flatMap(target => target.order_item_id ?? []))];
+    const itemOptions = targetItems.length ? await tx.selectFrom("order_items").select(["id", "sale_option_id"]).where("seller_id", "=", context.sellerId)
+      .where(sql<boolean>`id=any(${targetItems}::uuid[])`).execute() : [];
+    const optionById = new Map(options.map(o => [o.id, o]));
+    const itemProduct = new Map(itemOptions.map(i => [i.id, i.sale_option_id ? optionById.get(i.sale_option_id)?.product_id : undefined]));
+    const schedule = await tx.selectFrom("schedule_slots").select(["schedule_id", "local_time"])
+      .where("enabled", "=", true).where("retired_at", "is", null).execute();
+    const definitions = await tx.selectFrom("product_schedules").selectAll().execute();
     const optionsByProduct = new Map<string, typeof activeOptions>();
     for (const option of activeOptions) { const rows = optionsByProduct.get(option.product_id) ?? []; rows.push(option); optionsByProduct.set(option.product_id, rows); }
     const listingById = new Map(activeListings.map(l => [l.id, l])), sourceById = new Map(activeSources.map(s => [s.id, s]));
@@ -131,10 +143,26 @@ export class ReadSourceRepository {
       if (line && sourceById.get(line.sales_source_id)!.kind !== "manual") channelLines.set(mapping.sale_option_id, (channelLines.get(mapping.sale_option_id) ?? false) || sellsOn(line));
     }
     const directSources = new Map<string, Set<string>>();
-    for (const item of itemOptions) {
-      const option = item.sale_option_id ? optionById.get(item.sale_option_id) : undefined;
-      if (!option || option.retired_at !== null || channelLines.get(option.id) === false || sourceById.get(item.sales_source_id)?.kind !== "manual") continue;
-      const ids = directSources.get(option.product_id) ?? new Set<string>(); ids.add(item.sales_source_id); directSources.set(option.product_id, ids);
+    const manualSources = activeSources.filter(s => s.kind === "manual").map(s => s.id);
+    const directOptions = activeOptions.filter(o => channelLines.get(o.id) !== false);
+    // A historic direct sale still establishes a selling source. Only the existence of
+    // one order per option/source pair affects the catalog.
+    if (manualSources.length && directOptions.length) {
+      const direct = (await sql<{ option_id: string; source_id: string }>`
+        select o.option_id, s.source_id
+        from unnest(${directOptions.map(o => o.id)}::uuid[]) as o(option_id)
+        cross join unnest(${manualSources}::uuid[]) as s(source_id)
+        cross join lateral (
+          select 1 from order_items i where i.seller_id=${context.sellerId}::uuid
+            and i.sale_option_id=o.option_id and i.sales_source_id=s.source_id
+          limit 1
+        ) as first_order`.execute(tx)).rows;
+      for (const row of direct) {
+        const productId = optionById.get(row.option_id)!.product_id;
+        const ids = directSources.get(productId) ?? new Set<string>();
+        ids.add(row.source_id);
+        directSources.set(productId, ids);
+      }
     }
     for (const mapping of activeMappings) {
       const option = optionById.get(mapping.sale_option_id);
@@ -161,8 +189,7 @@ export class ReadSourceRepository {
         supplierId: p.default_supplier_id, scheduleTimes: definition?.enabled ? [...slotsBySchedule.get(definition.id) ?? []].sort() : [],
         todoCount: ownExceptions.length, urgentCount: ownExceptions.filter(isUrgent).length };
     });
-    return { asOf, visibility, listedNow, failedOrderCheckpointIds, failedOrderSourceUnknown, products: catalog.filter(p => productIds.has(p.id)), archivedProducts: catalog.filter(p => !productIds.has(p.id)), options, listings: activeListings, sources: activeSources,
-      mappings: activeMappings, connections, exceptions, targets, coverage };
+    return { ...common, products: catalog.filter(p => productIds.has(p.id)), archivedProducts: catalog.filter(p => !productIds.has(p.id)), exceptions, targets };
   }
 
   async revenue(context: TenantContext, facts: SourceFacts, period: S["Period"], productIds?: string[], channel?: string): Promise<Map<string, S["Revenue"]>> {
