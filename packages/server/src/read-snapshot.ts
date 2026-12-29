@@ -196,11 +196,17 @@ export class ReadSnapshotRepository {
     return { root, token: await this.namespace(context, root) };
   }
 
+  private async productRevenue(context: TenantContext, facts: SourceFacts, period: S["Period"], channel?: string): Promise<Map<string, S["Revenue"]>> {
+    const workPeriod = kstPeriod(facts.asOf);
+    const work = await this.source.workRevenue(context, facts, channel);
+    if (period.from === workPeriod.from && period.to === workPeriod.to) return work;
+    return this.source.revenue(context, facts, period, facts.products.map(product => product.id), channel);
+  }
+
   async newSales(context: TenantContext, facts: SourceFacts, query: ReadQuery): Promise<{ root: ReadRoot; token: string }> {
     const period = { ...kstPeriod(facts.asOf), ...(query.from ? { from: query.from, to: query.to! } : {}) };
     const root = await this.createRoot(context, facts, "sales", null, period);
-    await this.source.workRevenue(context, facts);
-    await this.products(context, root, facts, await this.source.revenue(context, facts, period));
+    await this.products(context, root, facts, await this.productRevenue(context, facts, period));
     await this.coverage(context, root, "products", facts.coverage.products); await this.coverage(context, root, "sales", facts.coverage.sales);
     return { root, token: await this.namespace(context, root, query) };
   }
@@ -209,8 +215,7 @@ export class ReadSnapshotRepository {
     const connection = await this.connectionRows(context, facts);
     const period = { ...kstPeriod(facts.asOf), ...(query.from ? { from: query.from, to: query.to! } : {}) };
     const root = await this.createRoot(context, facts, "products", connection.token, period);
-    await this.source.workRevenue(context, facts, query.salesChannel);
-    const display = await this.source.revenue(context, facts, period, facts.products.map(p => p.id), query.salesChannel);
+    const display = await this.productRevenue(context, facts, period, query.salesChannel);
     // Freeze the original request population; a later mapping/channel change cannot
     // apply a current filter to the fixed initial page population.
     const population = facts.products.filter(p => (!query.q || p.name.normalize("NFC").toLowerCase().includes(query.q)) && (!query.salesChannel || p.channels.includes(query.salesChannel)));

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { sql } from "kysely";
 import { fixture } from "./pg-fixture.ts";
 import { homeValues, hours, when } from "./fixtures/home-values.ts";
 import { schemaErrors, webErrors } from "./fixtures/openapi-schema.ts";
@@ -9,7 +10,9 @@ import { unknownValues } from "../src/home-task-facts.ts";
 import { HomeReadRepository, type HomeFacts, type TaskFact } from "../src/read-home.ts";
 import { ReadProvider } from "../src/read-provider.ts";
 import { ReadSnapshotRepository } from "../src/read-snapshot.ts";
-import type { S } from "../src/read-model.ts";
+import { storedRevenue, type S } from "../src/read-model.ts";
+import { OwnerSessions, ownerCredential } from "../src/auth.ts";
+import { inTenant } from "../src/transaction.ts";
 
 // T277-228 (가). 판매 중 고정, 나머지 N, 판매 현황, 재고 품절의 원인.
 type Http = Awaited<ReturnType<typeof readProviderHttp>>;
@@ -132,6 +135,116 @@ it("판매 현황의 옵션 수와 판매처는 확인된 0과 모름을 가르�
   expect(rows.get("나 옵션도 판매처도 없음")).toMatchObject({ salesOptionCount: 0, salesChannels: null });
   expect(rows.get("다 판매처에서 삭제됨")).toMatchObject({ salesOptionCount: 1, salesChannels: null });
   expect(rows.get("라 이름을 담지 못함")).toMatchObject({ salesOptionCount: 1, salesChannels: null });
+});
+
+it("KST 날짜 경계·취소·공급가 이력·연결 변경의 판매 집계를 PG17에서 기존 쿼리와 견준다", async () => {
+  const owner = await pg.owner("판매 집계 회귀"), v = homeValues(pg, owner);
+  const from = "2025-05-10T15:00:00.000Z", to = "2025-05-11T15:00:00.000Z";
+  const beforeFrom = "2025-05-10T14:59:59.999Z", changeAt = "2025-05-11T03:00:00.000Z";
+  const { first, second, moved, oldRule } = await v.build(async () => {
+    const manual = await v.source(), remote = await v.remote("토스쇼핑");
+    const connection = (await pg.setup.query("SELECT id FROM channel_connections WHERE sales_source_id=$1", [remote])).rows[0].id;
+    const first = await v.product("공급가가 바뀐 상품"), second = await v.product("공급가 미입력 상품");
+    const listing = await v.listing("판매처 상품", "연결됨", first.option, { sales_source_id: remote });
+    const oldRule = (await pg.setup.query("SELECT id FROM mapping_rules WHERE listing_id=$1", [listing])).rows[0].id;
+    const order = (source: string, orderedAt: string, paidAt: string | null) => v.put("orders", {
+      sales_source_id: source, ordered_at: orderedAt, paid_at: paidAt, external_order_id: randomUUID(),
+      origin: source === remote ? "api" : "manual", connection_id: source === remote ? connection : null,
+    });
+    const line = (orderId: string, option: string, source: string, more = {}) => v.put("order_items", {
+      order_id: orderId, sale_option_id: option, sales_source_id: source, external_order_item_id: randomUUID(),
+      name_snapshot: "합성", option_snapshot: "기본", external_status_raw: "합성", external_order_type: "SALE", external_observed_at: changeAt,
+      quantity: 2, quantity_unit: "listing", gross_line_krw: 1200, discount_line_krw: 100, price_basis: "합성 미승인 근거", ...more,
+    });
+    for (const [amount, effectiveFrom] of [[400, null], [550, changeAt]] as const) {
+      await v.put("option_cost_versions", { sale_option_id: first.option, amount_krw: amount, approved_by: owner.userId,
+        initial_backfill: effectiveFrom === null, effective_from: effectiveFrom, recorded_at: effectiveFrom ?? beforeFrom, cost_contract_revision: "SUPPLY-COST-1" });
+    }
+    await line(await order(manual, beforeFrom, from), first.option, manual);
+    await line(await order(manual, from, to), first.option, manual);
+    await line(await order(remote, beforeFrom, from), first.option, remote);
+    await line(await order(remote, changeAt, null), first.option, remote);
+    await line(await order(remote, changeAt, to), first.option, remote);
+    await line(await order(manual, from, changeAt), first.option, manual, { cancel_confirmed_at: changeAt });
+    await line(await order(manual, from, changeAt), first.option, manual, { return_confirmed_at: changeAt });
+    await line(await order(manual, from, changeAt), first.option, manual, { external_order_type: "EXCHANGE_REPLACEMENT" });
+    const partial = await order(manual, from, changeAt);
+    await line(partial, first.option, manual, { cancel_confirmed_at: changeAt });
+    await line(partial, second.option, manual);
+    const moved = await line(await order(remote, from, changeAt), first.option, remote, { listing_id: listing, mapping_rule_id: oldRule });
+    return { first, second, moved, oldRule };
+  });
+
+  const compare = async (unknown: number[]) => {
+    const legacy = await pg.db.transaction().execute(async tx => {
+      const credential = ownerCredential(new Request("https://seller.invalid", { headers: { cookie: `so_session=${owner.token}` } }));
+      const principal = await new OwnerSessions(pg.manifestDigest).authenticate(tx, credential);
+      return inTenant(tx, principal.sellerId, principal.actor, async context => {
+        expect((await sql`select
+          (select amount_krw::int from so_option_cost_at(${first.option}::uuid, ${from}::timestamptz)) as initial,
+          (select amount_krw::int from so_option_cost_at(${first.option}::uuid, ${changeAt}::timestamptz)) as revised,
+          (select amount_krw::int from so_option_cost_at(${second.option}::uuid, ${changeAt}::timestamptz)) as missing`.execute(context.tx)).rows[0]).toEqual({ initial: 400, revised: 550, missing: null });
+        // ce9ba33의 집계식과 결제·기간 조건을 같은 앱 권한으로 실행한다.
+        return (await sql<{ product_id: string; unknown_amount_count: number }>`with facts as (
+          select opt.product_id, i.cancel_confirmed_at, i.return_confirmed_at, null::numeric as amount,
+            c.amount_krw*i.quantity::numeric as cost
+          from order_items i join orders o on o.seller_id=i.seller_id and o.id=i.order_id
+          join sales_sources src on src.seller_id=o.seller_id and src.id=o.sales_source_id
+          left join sale_options opt on opt.seller_id=i.seller_id and opt.id=i.sale_option_id
+          left join lateral so_option_cost_at(i.sale_option_id, case when src.kind='toss' then o.ordered_at else o.paid_at end) c on true
+          where o.seller_id=${owner.sellerId}::uuid and o.paid_at is not null and i.external_order_type<>'EXCHANGE_REPLACEMENT'
+            and (case when src.kind='toss' then o.ordered_at else o.paid_at end)>=${from}::timestamptz
+            and (case when src.kind='toss' then o.ordered_at else o.paid_at end)<${to}::timestamptz
+            and opt.product_id=any(${[first.product, second.product]}::uuid[])
+        ) select product_id, sum(amount) filter(where cancel_confirmed_at is null and return_confirmed_at is null) as sales_amount,
+          sum(cost) filter(where amount is not null and cost is not null and cancel_confirmed_at is null and return_confirmed_at is null) as supply_cost_amount,
+          sum(amount-cost) filter(where amount is not null and cost is not null and cancel_confirmed_at is null and return_confirmed_at is null) as sales_less_supply_cost,
+          count(*) filter(where amount is null and cancel_confirmed_at is null and return_confirmed_at is null)::int as unknown_amount_count,
+          count(*) filter(where amount is not null and cost is null and cancel_confirmed_at is null and return_confirmed_at is null)::int as missing_cost_sale_count,
+          count(*) filter(where cancel_confirmed_at is not null)::int as cancel_count,
+          count(*) filter(where return_confirmed_at is not null)::int as return_count
+        from facts group by product_id`.execute(context.tx)).rows;
+      });
+    });
+    const page = await get<S["ProductPage"]>("ProductPage", `/products?from=${from}&to=${to}`, owner.token);
+    const current = new Map(page.items.map(item => [item.id, storedRevenue(item.revenue!)]));
+    expect([first.product, second.product].map(id => current.get(id)?.unknown_amount_count)).toEqual(unknown);
+    expect(current.get(first.product)).toMatchObject({ cancel_count: 2, return_count: 1, sales_amount: null, sales_less_supply_cost: null });
+    expect(current).toEqual(new Map(legacy.map(({ product_id, ...row }) => [product_id, { ...row, stale: false }])));
+  };
+
+  await compare([3, 1]);
+  await v.build(async () => {
+    await pg.setup.query("UPDATE mapping_rules SET retired_at=$2 WHERE id=$1", [oldRule, changeAt]);
+    const next = await pg.setup.query(`INSERT INTO mapping_rules(seller_id, listing_id, sales_source_id, external_product_id,
+      option_text_exact, sale_option_id, quantity_multiplier, revision, approved_by, approved_at)
+      SELECT seller_id, listing_id, sales_source_id, external_product_id, option_text_exact, $2, quantity_multiplier, 2, approved_by, $3
+      FROM mapping_rules WHERE id=$1 RETURNING id`, [oldRule, second.option, changeAt]);
+    await pg.setup.query("UPDATE order_items SET sale_option_id=$2, mapping_rule_id=$3 WHERE id=$1", [moved, second.option, next.rows[0].id]);
+  });
+  await compare([2, 2]);
+});
+
+it("상품 목록과 홈 상품 매출은 같은 기간을 한 번 집계하고 다른 기간은 각각 저장한다", async () => {
+  const owner = await seedProducts("한 요청의 판매 집계", async v => { await v.product("상품"); });
+  const reads = new ReadProvider(), revenue = vi.spyOn(reads.source, "revenue"), server = await serve(reads);
+  const products = "/products?sort=work_priority";
+  const first = await get<S["ProductPage"]>("ProductPage", products, owner.token, server);
+  expect(revenue).toHaveBeenCalledTimes(1);
+  const row = first.items[0]!;
+  expect(row.revenue).toEqual(row.workSortRevenue);
+
+  revenue.mockClear();
+  const period = row.revenue!.period, query = `from=${period.from}&to=${period.to}`;
+  const sales = await get<S["HomeProductSalesPage"]>("HomeProductSalesPage", `/home/product-sales?${query}`, owner.token, server);
+  expect(sales.items[0]!.revenue?.period).toEqual(period);
+  expect(revenue).toHaveBeenCalledTimes(1);
+
+  revenue.mockClear();
+  const previous = await get<S["ProductPage"]>("ProductPage", `${products}&from=2025-01-01T00:00:00Z&to=2025-01-02T00:00:00Z`, owner.token, server);
+  expect(previous.items[0]!.revenue?.period.from).toBe("2025-01-01T00:00:00.000Z");
+  expect(previous.items[0]!.workSortRevenue?.period).toEqual(period);
+  expect(revenue).toHaveBeenCalledTimes(2);
 });
 
 describe("파는 판매처의 확인된 없음과 모름 (R441)", () => {
