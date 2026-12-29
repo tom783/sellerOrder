@@ -24,8 +24,10 @@ const suggested = (value: string): Binding | undefined => {
   const key = normalized(value);
   return Object.hasOwn(rules, key) ? rules[key] : undefined;
 };
-export async function inspectWorkbook(file: Buffer, sheetIndex: number, headerRowNumber: number, previous: Draft | null) {
-  const deadline = inspectionDeadline(), workbook = await scanWorkbook(file, deadline);
+export async function inspectWorkbook(file: Buffer, sheetIndex: number, headerRowNumber: number, previous: Draft | null,
+  requestExpiresAt = Number.POSITIVE_INFINITY) {
+  const deadline = Math.min(inspectionDeadline(), requestExpiresAt);
+  const workbook = await scanWorkbook(file, deadline);
   try {
     let validWorkbookType = false;
     await parseXml(workbook, "[Content_Types].xml", tag => {
