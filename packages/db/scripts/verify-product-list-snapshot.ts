@@ -4,6 +4,7 @@ import { copyFile, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type pg from "pg";
+import { lowered } from "./auth-user-lock-fixture.ts";
 import { environment, outcome } from "./g11-test-env.ts";
 import { fixture, templateContext } from "./supplier-template-test.ts";
 import { id, insert } from "./g11-fixture.ts";
@@ -94,7 +95,9 @@ try {
     const current = functions.find(x => x.oid === fn.oid);
     assert(current, fn.proname);
     // T277-332(§30.9)에서 조회 본문을 바꾼 함수도 OID와 보안 메타데이터를 비교한다.
-    assert.deepEqual(fn.proname === "so_read_ids_valid" ? { ...current, prosrc: fn.prosrc } : current, fn, fn.proname);
+    // T277-317(§35)은 두 함수가 users를 잠그는 한 낱말씩만 바꿨다. 그 문장만 바꿔 견줘 나머지 본문도 계속 본다.
+    const expected = lowered(fn);
+    assert.deepEqual(fn.proname === "so_read_ids_valid" ? { ...current, prosrc: fn.prosrc } : current, expected, fn.proname);
   }
   assert.equal((await db.query("SELECT count(*)::int n FROM schema_migrations")).rows[0].n, migrations.length);
   process.stdout.write("통과 PL01 직전040000판 자료·솔트·기존 함수/ACL 보존·050000 이관/재실행\n");
