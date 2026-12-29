@@ -68,6 +68,10 @@ function withoutTaskDetail(api: ReturnType<typeof parse>) {
 /** T277-227과 T277-251의 추가분만 확인하고 뗀 계약. 나머지는 이전 기준과 계속 대조한다. 현재 모양은 home-v2.contract.test.ts가 검증한다. */
 export function withoutHomeV2(source: ReturnType<typeof parse>) {
   const api = structuredClone(source), all = api.components.schemas;
+  // T277-357의 다섯 값과 표시 자료만 떼고 이전 BatchLine 계약을 대조한다.
+  const exclusionReason = all.BatchLine.properties.exclusionReason;
+  deepStrictEqual(exclusionReason.anyOf[0].enum.splice(-5), ["RECHECK_FAILED", "MARKETPLACE_SHIPPED", "SUPPLY_CONNECTION_REMOVED", "SUPPLY_PRODUCT_CHANGED", "SUPPLY_OUT_OF_STOCK"]);
+  delete exclusionReason["x-t277-357-exclusion-reasons"];
   withoutQuantityUnit(api);
   withoutMappingLine(api);
   withoutShipCheck(api);
