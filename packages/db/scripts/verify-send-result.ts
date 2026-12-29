@@ -195,8 +195,8 @@ try {
       await b.save(a, play(o, "PO-01")); await yes(`${k} 돌아온 주문을 그대로 보냄`, play(o, "PO-03", "PO-06", "ORD-08")); await b.save(a, play(o, ...closing)); await no(`${k} 앞 발주서로만 나간 주문의 이행중단`, play(o, "PO-03"), words.stopped, [stopRule(" AND e.recorded_at>l.created_at", "")]); }
     { // 나. 이행중단 뒤 가린 주문.
       const [o, n] = await pair(k); await b.save(a, play(o, "PO-01")); await b.save(a, play(n, ...closing)); await b.mask(a, n.item); assert.equal((await db.query("SELECT state FROM fulfillment_runs WHERE id=$1", [n.run])).rows[0].state, "수취인가림"); await no(`${k} 이행중단 뒤 가린 주문`, play(o, "PO-03"), words.stopped, [stopRule(" OR f.state='수취인가림' AND f.stopped_at IS NOT NULL", "")]);
-      // 발송 뒤 가린 주문은 발송처리완료와 같이 T277-242가 정한다. 지금은 저장된다.
-      await t.plant("UPDATE fulfillment_runs SET dispatched_confirmed_at=stopped_at,stopped_at=NULL WHERE id=$1", [n.run]); await needed(`${k} 발송 뒤 가린 주문(지금 동작)`, play(o, "PO-03"), stopRule("f.state='수취인가림' AND f.stopped_at IS NOT NULL", "f.state='수취인가림'"), words.stopped); }
+      // 발송 뒤 가린 주문은 발송처리완료와 같다(T277-242, DB.md §36.4).
+      await t.plant("UPDATE fulfillment_runs SET dispatched_confirmed_at=stopped_at,stopped_at=NULL WHERE id=$1", [n.run]); await no(`${k} 발송 뒤 가린 주문`, play(o, "PO-03"), "보내기 전에 판매처에서 발송된 주문이 남은 발주서는 보낼 수 없음", [stopRule(" OR f.state='수취인가림' AND f.dispatched_confirmed_at IS NOT NULL", "")]); }
     { // 보낸 뒤 취소가 끝난 주문이 든 발주서의 재알림. 가린 뒤에도 같다.
       const [o, n] = await pair(k); for (const x of first) await b.save(a, play(o, x)); await b.save(a, async c => { await play(o, "PO-06", "ORD-08")(c); await play(n, "ORD-08")(c); }); await b.save(a, async c => { n.claim = await play(n, "CAN-03", "ORD-12", "ORD-14")(c) as string; }); await b.save(a, play(n, "확인", "CAN-04", "CAN-09", "ORD-28")); await b.save(a, play(o, "PO-12"));
       const pass = (label: string) => needed(`${k} ${label}`, play(o, "PO-14"), stopRule(sentStop, " THEN '중단'"), words.stopped); await pass("보낸 뒤 취소가 끝난 주문의 재알림"); await yes(`${k} 재알림이 실패한 뒤 다시`, play(o, "PO-14", "PO-07:post_failed", "PO-08")); await b.mask(a, n.item); await pass("보낸 뒤 취소가 끝나고 가린 주문의 재알림"); }

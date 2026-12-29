@@ -55,3 +55,5 @@ T277-17 draft.7의 현재 물리 경계는89개 테이블·추가 `2026121402100
 
 
 R58의 DB draft.8은 기존4개 바이트를 보존하고 `20261214043600_unmatched_cancel.sql`로 TRN-ORD-34만 추가한다(89테이블 유지, catalog180+1). `db:verify`에는 승인 취소 경로의 실제 commit/부정·tenant 검사가, `db:verify:migrations`에는 직전4개 upgrade/기존 카탈로그·사건/함수 OID·ACL과 preflight 권한·전역 집계/실패 전달 검사가 추가됐다. 이 검사는 격리 합성 자료를 commit할 수 있으므로 운영에서 실행하지 않는다. [별도 R58 증거](../../docs/db/T277-17-r58-verification.md)와 [same-SHA migrate 인계](../../docs/db/T277-17-core-runbook.md)를 따른다. 운영 pnpm/소스트리/--record/types 검사·fixture는 전제하지 않는다.
+
+T277-242는 `20261230010000_marketplace_shipped.sql`로 판매처에서 이미 발송된 주문을 끝내는 저장을 더한다. `db:verify`에 전이·받은 파일·두 세션·저장 시간 시험 넷, `db:verify:migrations`에 직전 판에서 올리고 내리는 시험 하나가 있다. 판매처에서 읽은 송장은 `submitted_by`와 `carrier_code`가 비므로 생성 타입이 null을 받는다. 규칙과 적용 순서는 [DB.md §36](../../docs/contracts/DB.md)이다.
