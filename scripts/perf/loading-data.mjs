@@ -20,7 +20,7 @@ async function withSeedPool(address, name, work) {
 async function seedSql(pool, apply) {
   const client = await pool.connect();
   try {
-    await client.query("BEGIN; SET LOCAL session_replication_role=replica; SET LOCAL synchronous_commit=off; SET LOCAL jit=off");
+    await client.query("BEGIN; SET LOCAL session_replication_role=replica; SET LOCAL synchronous_commit=off; SET LOCAL jit=off; SET LOCAL work_mem='32MB'");
     await apply(client);
     await client.query("COMMIT");
   } catch (error) {
@@ -70,6 +70,7 @@ export async function withLoadingData(use) {
             await client.query("SELECT perf.history($1,300,0,29)", [owner.sellerId]);
             await client.query("SELECT perf.todo($1,300,30)", [owner.sellerId]);
           })));
+          await pool.query("VACUUM ANALYZE");
         });
         await admin.query("CREATE DATABASE sellerorder_loading_h TEMPLATE sellerorder_loading_s");
         await withSeedPool(address, "sellerorder_loading_h", pool =>
