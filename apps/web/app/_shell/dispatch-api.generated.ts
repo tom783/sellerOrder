@@ -1849,7 +1849,7 @@ export interface components {
             nextDispatch: components["schemas"]["ProductOrderSettingsNextDispatch"];
             /** @description 공급처 없음 묶음에서는 null이다. */
             details: components["schemas"]["ProductOrderSettingsOptionDetails"] | null;
-            /** @description 이 옵션을 골라 공급처를 바꾸면 옮길 상품주문 수. 미리보기의 orderImpact.orderCount와 같은 범위이며 파일 수령으로 남는 주문은 제외한다. */
+            /** @description 이 옵션을 골라 공급처를 바꾸면 옮길 상품주문 수. 공급처 없는 옵션이면 공급처를 정할 때 풀릴 주문 수다. 미리보기의 orderImpact.orderCount와 같은 범위이며 파일 수령으로 남는 주문은 제외한다. */
             unsentOrderCount: number;
             /** @description 현재 공급처의 품절 여부. T277-126·155 전에는 생략하며 필드가 없으면 화면에 품절을 표시하지 않는다. */
             currentSupplierSoldOut?: boolean;
@@ -1949,7 +1949,7 @@ export interface components {
             /** Format: date-time */
             asOf: string;
             revision: components["schemas"]["Revision"];
-            /** @description 최초 지정에서 시각을 함께 보낼 때 이번 저장으로 새로 생기거나 길어지는 3일 이상의 기간 중 앞으로 1년 안에 가장 먼저 시작하는 하나. 시작일이 같으면 끝이 늦은 쪽을 택하고 끝이 null인 기간을 우선한다(R520). 해당 기간이 없으면 null이다. 그 밖에는 null이다. */
+            /** @description 최초 지정에서 시각을 함께 보낼 때 이번 저장으로 새로 생기거나 길어지는 3일 이상의 기간 중 앞으로 1년 안에 가장 먼저 시작하는 하나. 시작일이 같을 때만 끝이 null인 쪽, 그다음 끝이 늦은 쪽을 택한다(R520). 해당 기간이 없으면 null이다. 그 밖에는 null이다. */
             noOrderPeriod: components["schemas"]["DispatchNoOrderPeriod"] | null;
             comparison: components["schemas"]["ProductOrderSettingsComparison"];
             effect: components["schemas"]["ProductOrderSettingsSupplierEffect"];
@@ -2053,7 +2053,7 @@ export interface components {
             /** Format: date-time */
             asOf: string;
             revision: components["schemas"]["Revision"];
-            /** @description 이번 저장으로 새로 생기거나 길어지는 3일 이상의 기간 중 앞으로 1년 안에 가장 먼저 시작하는 하나. 시작일이 같으면 끝이 늦은 쪽을 택하고 끝이 null인 기간을 우선한다(R520). 해당 기간이 없으면 null이다. */
+            /** @description 이번 저장으로 새로 생기거나 길어지는 3일 이상의 기간 중 앞으로 1년 안에 가장 먼저 시작하는 하나. 시작일이 같을 때만 끝이 null인 쪽, 그다음 끝이 늦은 쪽을 택한다(R520). 해당 기간이 없으면 null이다. */
             noOrderPeriod: components["schemas"]["DispatchNoOrderPeriod"] | null;
             comparison: components["schemas"]["ProductOrderSettingsComparison"];
             effect: components["schemas"]["ProductOrderSettingsScheduleEffect"];
