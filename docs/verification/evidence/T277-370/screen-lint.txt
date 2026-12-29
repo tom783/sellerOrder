@@ -1,0 +1,47 @@
+[claim-pending]
+화면 검사 http://127.0.0.1:55410/?product=product-1 (업무 화면) · 폭 1440·390·320·1024 · 채움말 목록: references/web-screen-rules.md
+[경고] W1 div.task-list-top>button.control-row.task-unrelated>span h2 위 14px 머리글 "상품과 무관한 할 일 3건" · 4절 가
+[경고] W1 a.control-row.task-row>span.task-row-text>span.task-note h2 위 14px 머리글 "할 일 1건" · 4절 가
+[경고] W1 div>div.home-selection>p h1 위 14px 머리글 "선택한 상품 / 상품 상세" · 4절 가
+[경고] W6 document 표 행을 찾지 못함(tbody tr·role=row 없음) · 2절 업무 화면
+규칙별: W1 3 · W6 1
+기본기(참고): 14px 미만 글자 0% · 크기 3종 · 굵기 4종 · 버튼·입력칸 높이 3종(36px 미만 0) · 간격 10종(4px 격자 밖 10.9%) · 그림자 1종 · 모서리 3종
+검사: FAIL 0 · 경고 4 · 예외 0
+
+[claim-shipped]
+화면 검사 http://127.0.0.1:55477/?product=product-1 (업무 화면) · 폭 1440·390·320·1024 · 채움말 목록: references/web-screen-rules.md
+[경고] W1 div.task-list-top>button.control-row.task-unrelated>span h2 위 14px 머리글 "상품과 무관한 할 일 3건" · 4절 가
+[경고] W1 a.control-row.task-row>span.task-row-text>span.task-note h2 위 14px 머리글 "할 일 1건" · 4절 가
+[경고] W1 div>div.home-selection>p h1 위 14px 머리글 "선택한 상품 / 상품 상세" · 4절 가
+[경고] W6 document 표 행을 찾지 못함(tbody tr·role=row 없음) · 2절 업무 화면
+규칙별: W1 3 · W6 1
+기본기(참고): 14px 미만 글자 0% · 크기 3종 · 굵기 4종 · 버튼·입력칸 높이 3종(36px 미만 0) · 간격 10종(4px 격자 밖 10.9%) · 그림자 1종 · 모서리 3종
+검사: FAIL 0 · 경고 4 · 예외 0
+
+[tracking-warning]
+화면 검사 http://127.0.0.1:55613/?product=product-1 (업무 화면) · 폭 1440·390·320·1024 · 채움말 목록: references/web-screen-rules.md
+[경고] W1 div.task-list-top>button.control-row.task-unrelated>span h2 위 14px 머리글 "상품과 무관한 할 일 3건" · 4절 가
+[경고] W1 div>div.home-selection>p h1 위 14px 머리글 "선택한 상품 / 상품 상세" · 4절 가
+[경고] W6 document 표 행을 찾지 못함(tbody tr·role=row 없음) · 2절 업무 화면
+규칙별: W1 2 · W6 1
+기본기(참고): 14px 미만 글자 0% · 크기 3종 · 굵기 4종 · 버튼·입력칸 높이 3종(36px 미만 0) · 간격 10종(4px 격자 밖 11.1%) · 그림자 1종 · 모서리 3종
+검사: FAIL 0 · 경고 3 · 예외 0
+
+[claim-legacy]
+화면 검사 http://127.0.0.1:55746/?product=product-1 (업무 화면) · 폭 1440·390·320·1024 · 채움말 목록: references/web-screen-rules.md
+[경고] W1 div.task-list-top>button.control-row.task-unrelated>span h2 위 14px 머리글 "상품과 무관한 할 일 3건" · 4절 가
+[경고] W1 a.control-row.task-row>span.task-row-text>span.task-note h2 위 14px 머리글 "할 일 1건" · 4절 가
+[경고] W1 div>div.home-selection>p h1 위 14px 머리글 "선택한 상품 / 상품 상세" · 4절 가
+[경고] W6 document 표 행을 찾지 못함(tbody tr·role=row 없음) · 2절 업무 화면
+규칙별: W1 3 · W6 1
+기본기(참고): 14px 미만 글자 0% · 크기 3종 · 굵기 4종 · 버튼·입력칸 높이 3종(36px 미만 0) · 간격 10종(4px 격자 밖 10.9%) · 그림자 1종 · 모서리 3종
+검사: FAIL 0 · 경고 4 · 예외 0
+
+[tracking-legacy]
+화면 검사 http://127.0.0.1:55913/?product=product-1 (업무 화면) · 폭 1440·390·320·1024 · 채움말 목록: references/web-screen-rules.md
+[경고] W1 div.task-list-top>button.control-row.task-unrelated>span h2 위 14px 머리글 "상품과 무관한 할 일 3건" · 4절 가
+[경고] W1 div>div.home-selection>p h1 위 14px 머리글 "선택한 상품 / 상품 상세" · 4절 가
+[경고] W6 document 표 행을 찾지 못함(tbody tr·role=row 없음) · 2절 업무 화면
+규칙별: W1 2 · W6 1
+기본기(참고): 14px 미만 글자 0% · 크기 3종 · 굵기 4종 · 버튼·입력칸 높이 3종(36px 미만 0) · 간격 10종(4px 격자 밖 11.1%) · 그림자 1종 · 모서리 3종
+검사: FAIL 0 · 경고 3 · 예외 0
