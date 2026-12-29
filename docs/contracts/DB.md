@@ -2103,9 +2103,9 @@ freeze writer도 기존 순서대로 supplier 등 전제 root를 먼저 잠그�
 
 `po_exclusions.reason`에 서버가 적는 값은 아래 열세 개뿐이다. **표에 없는 값은 적지 않는다.** 새 까닭이 필요하면 값을 쓰는 서버보다 먼저 이 표에 줄을 더한다. 글자는 띄어쓰기까지 같아야 한다.
 
-공개 까닭은 API.md §15의 닫힌 enum이다. 표의 **지금 계약의 값**이 지금 낼 수 있는 값이고, 설명이 정확히 맞는 값이 enum에 없으면 `null`이다. `null`은 "이 차수에서 빠졌지만 공개 까닭이 아직 없음"이고 포함이 아니다. **뒤에 낼 값**은 이름만 정했고 지금 enum에는 없다. 계약 PR(T277-357)이 들어가고 읽는 쪽이 검증된 뒤에 `null` 대신 낸다. 그 전에는 내지 않는다. "—"는 바뀌지 않는다는 뜻이다. "적는 때"는 확정 전에 차수에서 뺄 때다. 확정한 뒤와 보내기를 시작한 뒤에 제외를 적을지 줄을 끝낼지는 §31.8의 표를 따른다.
+공개 까닭은 API.md §15의 닫힌 enum이다. 표의 **서버가 지금 내는 값**이 `null`이면 "이 차수에서 빠졌지만 공개 까닭을 아직 내지 않음"이고 포함이 아니다. **읽는 쪽이 검증된 뒤에 낼 값** 다섯은 T277-357(PR #422)이 API.md §15와 openapi enum에 더한다. enum에 들어간 뒤에도 읽는 쪽이 새 값을 처리하는지 검증을 마칠 때까지 서버는 이 다섯 저장값을 `included=false`, `exclusionReason=null`, `templateMissingColumns=[]`로 낸다. "—"는 바뀌지 않는다는 뜻이다. "적는 때"는 확정 전에 차수에서 뺄 때다. 확정한 뒤와 보내기를 시작한 뒤에 제외를 적을지 줄을 끝낼지는 §31.8의 표를 따른다.
 
-| 저장값 | 공개 `exclusionReason`: 지금 계약의 값 | 뒤에 낼 값(T277-357) | 적는 때와 적는 쪽 | 판매자가 되살림 | 근거 |
+| 저장값 | 공개 `exclusionReason`: 서버가 지금 내는 값 | 읽는 쪽이 검증된 뒤에 낼 값(T277-357) | 적는 때와 적는 쪽 | 판매자가 되살림 | 근거 |
 | --- | --- | --- | --- | --- | --- |
 | `재조회 실패` | `null` | `RECHECK_FAILED` | 보내기 직전에 판매처를 다시 읽지 못함. 보내는 서버(T277-215) | **됨.** 발송 기한이 오늘인 주문의 "확인 없이 보내기"만. `override_by`·`override_at`을 적는다 | SERVICE_SPEC BR-005·DEC-015, DB-INVARIANT-04, §30.5, API.md의 `decidePreflightFailure` |
 | `클레임 보류` | `CLAIM_OPEN` | — | 열린 클레임으로 TRN-ORD-05를 적으며 뺌. "클레임 확인 필요"로 멈춘 교환 재발송도 같다(그 교환은 열려 있다, §32.3). 클레임을 읽는 서버(T277-218), 보내는 서버(T277-215) | 안 됨. 클레임이 끝나면 다음 차수의 새 줄 | SERVICE_SPEC BR-004, TRN-ORD-05 |
@@ -2123,10 +2123,10 @@ freeze writer도 기존 순서대로 supplier 등 전제 root를 먼저 잠그�
 
 "안 됨"은 업무 규칙이다. DB가 까닭만 보고 되살리기를 거부하는 것은 `양식 필수 칸 비어 있음` 하나이고, 나머지는 서버가 `override_by`를 적지 않아야 한다. 확정할 때 배수 없이 빠진 줄은 까닭과 관계없이 거부한다(§16.5).
 
-**이름을 고른 기준.** main의 서버가 이미 읽는 글자를 그대로 쓴다. 아직 읽는 곳이 없는 여섯 값은 SERVICE_SPEC SCR-01의 까닭 이름을 따르고, `받는 사람 없음`만 짧게 줄였다.
+**이름을 고른 기준.** 이 표를 정할 때 main의 서버가 이미 읽던 글자를 그대로 썼다. 그때 읽는 곳이 없던 여섯 값은 SERVICE_SPEC SCR-01의 까닭 이름을 따르고, `받는 사람 없음`만 짧게 줄였다.
 
 - 판매처 취소만 영어 코드인 것은 차수를 세는 서버가 이미 이 글자를 읽어 줄을 셈에서 빼기 때문이다(`read-batch-lines.ts`). 할 일 "취소 확인"(§31.6)은 다른 일이므로 제외 사유의 이름으로 쓰지 않는다.
-- `CLAIM_OPEN`, `MAPPING_INCOMPLETE`, `EXCHANGE_DUPLICATE_SUSPECTED`, `TEMPLATE_REQUIRED_EMPTY`, `QUANTITY_UNKNOWN`, `SHIP_CHECK_REQUIRED`, `RECIPIENT_UNAVAILABLE`, `PREFLIGHT_FAILED`와 표의 뒤에 낼 값 다섯은 공개 값이다. 저장값으로 적지 않는다. 홈은 앞의 세 까닭이 풀렸는지를 한국어 글자로 알기 때문에 영어로 적으면 풀려서 다음 발주를 기다리는 주문 하나 때문에 빠진 주문 전체를 확인하지 못한 것으로 낼 수 있다(`home-excluded-orders.ts`).
+- `CLAIM_OPEN`, `MAPPING_INCOMPLETE`, `EXCHANGE_DUPLICATE_SUSPECTED`, `TEMPLATE_REQUIRED_EMPTY`, `QUANTITY_UNKNOWN`, `SHIP_CHECK_REQUIRED`, `RECIPIENT_UNAVAILABLE`, `PREFLIGHT_FAILED`와 표의 "읽는 쪽이 검증된 뒤에 낼 값" 다섯은 공개 값이다. 저장값으로 적지 않는다. 홈은 앞의 세 까닭이 풀렸는지를 한국어 글자로 알기 때문에 영어로 적으면 풀려서 다음 발주를 기다리는 주문 하나 때문에 빠진 주문 전체를 확인하지 못한 것으로 낼 수 있다(`home-excluded-orders.ts`).
 - `재조회 실패`를 `PREFLIGHT_FAILED`로 내지 않는다. 그 값의 설명은 "사전 조건 실패"이고, 공급처가 다르거나 양식이 없는 것까지 뜻해 판매자에게 판매처를 다시 읽지 못했다고 말해 주지 못한다.
 
 **한 줄에 제외는 하나다(R506).** `po_exclusions_line_once`가 판매자·차수·상품주문·줄마다 한 행만 받는다.
@@ -2154,14 +2154,14 @@ freeze writer도 기존 순서대로 supplier 등 전제 root를 먼저 잠그�
 | 원 이행 | `order_items.cancel_confirmed_at` |
 | 교환 재발송 이행 | 위의 값, 또는 `cancel_replacement_run_id`가 그 이행인 클레임의 `claims.replacement_cancel_confirmed_at` |
 
-전달된 뒤에 취소가 끝난 주문과 끝나지 않은 줄은 제외 수에 남는다. 세 조건으로 뺀 줄은 `order_items.cancel_confirmed_at`을 NULL로 바로잡으면(§26.2) 다시 센다. `claims.replacement_cancel_confirmed_at`은 한 번 적으면 DB가 바꾸지 못하게 한다. **서버는 아직 이렇게 읽지 않는다.** 저장 사유가 `ORDER_CANCELED`인지만 보며, T277-356이 고친다.
+전달된 뒤에 취소가 끝난 주문과 끝나지 않은 줄은 제외 수에 남는다. 세 조건으로 뺀 줄은 `order_items.cancel_confirmed_at`을 NULL로 바로잡으면(§26.2) 다시 센다. `claims.replacement_cancel_confirmed_at`은 한 번 적으면 DB가 바꾸지 못하게 한다. 서버는 이 조건대로 읽는다(`read-batch-lines.ts`, T277-356).
 
 **홈이 까닭이 풀린 것을 아는 조건(R506).** 홈은 옛 제외 행이 남은 채 다음 발주를 기다리는 주문을 만나면 그 까닭이 풀렸는지 알아야 한다. 모르면 빠진 주문 전체가 모름이다. 저장값을 모두 "이행 상태로 풀린 것을 아는 까닭"(`home-excluded-orders.ts`의 `resolvedByState`)에 넣으면 안 된다. 아직 막힌 주문이 빠진 주문에서 말없이 사라진다.
 
 | 저장값 | 이행 상태만으로 풀린 것을 아나 | 홈의 판정 |
 | --- | --- | --- |
 | `매칭 필요`, `클레임 보류`, `교환 중복 의심` | 안다 | 지금 서버가 이렇게 읽는다 |
-| `quantity_unknown` | 안다. 단, 주문이 `quantity_unit='listing'`이고 `sale_option_id`는 있는데 `mapping_rule_id`가 비었으면 모름으로 둔다. 다른 차수가 준비 중이면 배수를 모르는 채 이행이 `발주대기`로 남는다(§16.5.1) | T277-356이 넣는다 |
+| `quantity_unknown` | 안다. 단, 주문이 `quantity_unit='listing'`이고 `sale_option_id`는 있는데 `mapping_rule_id`가 비었으면 모름으로 둔다. 다른 차수가 준비 중이면 배수를 모르는 채 이행이 `발주대기`로 남는다(§16.5.1) | 지금 서버가 이렇게 읽는다(T277-356) |
 | `발송 확인`, `받는 사람 없음`, `거래처 상품 연결 끊김`, `거래처 상품 바뀜`, `거래처 품절` | 모른다. 까닭이 풀리지 않아도 이행이 `발주대기`나 `매칭필요`에 남는다. 거래처 셋이 `발주대기`에 남는 근거는 §27.6의 "실을 수 있는 주문의 조건" 4번이다 | 저장을 여는 서버가 값을 적기 전에, 그 까닭을 내는 판정과 풀렸을 때 옛 행을 무시하는 판정을 함께 넣는다. 그 전까지는 모름이 맞다 |
 | `판매처에서 이미 발송됨` | 해당 없음. 이행이 끝나 홈의 기다리는 주문에 걸리지 않는다 | 이 값을 적는 서버가 `marketplace_shipped` 판정을 함께 넣는다. 넣지 않으면 모름도 되지 않고 조용히 빠진다 |
 
@@ -2171,7 +2171,7 @@ freeze writer도 기존 순서대로 supplier 등 전제 root를 먼저 잠그�
 
 **서버가 적을 값이 아닌 글자.** `합성`, `합성 제외`, `새 까닭`, `다른 사유`, `연결 확인 필요`, `확인하지 못함`, `template_required_missing`은 시험이 지어낸 글자다. `template_required_missing`은 예외의 종류(`exceptions.kind`)로는 맞는 값이고 제외 사유로는 아니다. 시험이 저장값으로 쓴 `CLAIM_OPEN`과 `MAPPING_INCOMPLETE`도 서버가 적을 값이 아니다. 모르는 글자를 읽으면 `included=false`, `exclusionReason=null`, `templateMissingColumns=[]`로 낸다.
 
-**CHECK로 닫는다(migration은 T277-358).** 지금은 자유 문자열이고 DB가 막지 않는다. 표의 열세 값만 받는 CHECK를 값을 적는 첫 서버보다 먼저 더한다. 서버 시험이 넣는 글자는 T277-356이 먼저 표의 값으로 바꾼다. 순서가 바뀌면 그 시험이 23514로 실패한다.
+**CHECK로 닫는다(migration은 T277-358).** 지금은 자유 문자열이고 DB가 막지 않는다. 표의 열세 값만 받는 CHECK를 값을 적는 첫 서버보다 먼저 더한다. 서버 시험이 넣는 글자는 T277-356이 표의 값으로 바꿨다. DB 시험(`packages/db/scripts`)에는 `합성`, `합성 제외`, `연결 확인 필요`, `확인하지 못함`, `MAPPING_INCOMPLETE`를 넣는 곳이 남아 있어 CHECK를 더하는 변경이 함께 바꾼다. 바꾸지 않으면 그 시험이 23514로 실패한다.
 
 | 견준 것 | 자유 문자열로 둠 | CHECK로 닫음(고름) |
 | --- | --- | --- |
