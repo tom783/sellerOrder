@@ -2,7 +2,7 @@
 
 화면을 만들거나 검수하거나 구현하기 전에 이 한 장을 먼저 읽는다. 지난 대화는 읽지 않는다. 120줄 안으로 둔다.
 
-- 주인: 디자인 총괄 · 마지막 정리: 2026-12-27
+- 주인: 디자인 총괄 · 마지막 정리: 2026-12-28
 - 지금 판: 판매자 홈 v2 · 확정
 
 ## 읽는 순서
@@ -22,6 +22,7 @@
 - 이전 판, 쓰지 않음: 판매자 홈 v1 열두 장([네 장](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=571-110) · [여덟 장](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=585-189)). 확정하지 않았던 할 일 0건·확인 중·확인 못 함 [여덟 장](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=613-11848)은 v2가 대신한다. 발주 시각과 쉬는 날의 [앞선 휴대폰 흐름](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=978-1032)과 [공휴일 비교 판](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1082-50157). PC에서 고치는 자리의 [고르기 판](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1174-50397)은 견준 그림이다(F-049). 견준 그림 셋도 쓰지 않는다: [발주 설정을 묶는 법](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1267-50346)(F-053), [공급처 바꾸기의 순서](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1267-50347)(F-054), [주문을 열었을 때의 순서](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1348-50348)(F-056)
 - 주문 목록과 검색 결과의 줄 순서 확정(F-059). 일반 목록에서는 상태를 먼저 훑고, 홈과 목록의 검색 결과에서는 일치값과 주문을 구별할 정보를 먼저 본다. [주문 목록과 검색 결과](blocks/order-list.md) · [확정 섹션](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1689-2) · [Figma 개발 메모](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1702-2175)
 - 확정: 기존 상품 연결에서 새 상품·옵션·수량을 고르는 중 바뀔 주문을 먼저 보고, 저장 직전에 최신 연결과 주문을 다시 확인한다(오너 2026-12-27, F-060). [상품 연결과 변경 확인](blocks/product-mapping.md) · [확정 시안과 시작점](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1803-11433) · [Figma 개발 메모](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1803-11452)
+- 확정: 홈 발송 확인에서 판매처 상태·송장과 발송 기한을 나누고, 판매처 확인을 PC는 두 답 옆에, 휴대폰은 고정된 두 답 위에 둔다(오너 2026-12-28, F-061). 발주 요약의 빠진 주문과 받은 파일, 주문 상세의 공급처 발송 정정도 확정판에서 이어 본다. [할 일 상세](blocks/task-detail.md#발송-확인) · [발주 요약](blocks/order-summary.md) · [주문 상세](blocks/order-detail.md#공급처-발송-정정) · [확정 페이지](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1946-2) · [개발 인계](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1947-20)
 
 ## 아직 정하지 않은 것
 
