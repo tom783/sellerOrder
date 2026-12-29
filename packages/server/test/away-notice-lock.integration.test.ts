@@ -109,7 +109,8 @@ describe("홈 열기 잠금과 홈 읽기의 격리", () => {
     expect(performance.now() - started).toBeLessThan(11_000);
     expect(response.status).toBe(503);
     expect(await response.json()).toMatchObject({ code: "TEMPORARILY_UNAVAILABLE", retryable: true });
-    await expect.poll(() => sqlState).toBe("25P04");
+    // PostgreSQL may reach the local statement limit or the transaction limit first.
+    await expect.poll(() => sqlState).toMatch(/^(25P04|57014)$/);
     expect((await pg.setup.query("SELECT 1 FROM seller_home_visits WHERE seller_id=$1", [who.sellerId])).rowCount).toBe(1);
     expect((await get("/home/away-notice", who)).status).toBe(200);
   }, 20_000);

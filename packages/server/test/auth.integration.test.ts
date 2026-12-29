@@ -73,7 +73,7 @@ describe("세션과 동의 문서 조회의 전체 10초 한도", () => {
       await sql`select pg_sleep(4)`.execute(tx);
       try { await sql`select pg_sleep(4)`.execute(tx); }
       catch (error) {
-        if (error && typeof error === "object" && "code" in error && error.code === "25P04") cancelled.push(path);
+        if (error && typeof error === "object" && "code" in error && (error.code === "25P04" || error.code === "57014")) cancelled.push(path);
         throw error;
       }
     }
