@@ -27,7 +27,7 @@ const answers = (row: Task) => row.action_key === "supplier_resolution" || row.c
 const asksSupplier = new Set(["cancel_before_shipping", "cancel_while_sending", "canceled_shipment", "collection_notice", "collection_delayed", "shipment_resume_notice", "send_back_to_customer"]);
 function showsSupplier(row: Task) {
   if (row.relation === "unlinked_claim") return false;
-  // 재발송을 이미 보낸 교환에는 늘 주고, 공급처를 모르면 모름이다(API.md §21). 직접 출고의 재발송은 보냈는지부터 모름이라 여기 오지 않는다(R484).
+  // 교환 확인에서 공급처가 재발송을 보냈을 때만 공급처를 주고, 읽지 못하면 null이다(API.md §23).
   if (row.claim_task === "claim_check") return row.replacement_state === "shipped";
   // 물건을 돌려보내는 일은 답이 아니라 그 물건을 보낸 길로 정한다. 답은 다른 이행의 것일 수 있다(R446).
   if (row.claim_task === "send_back_to_customer") return row.send_back_self_ship !== true;
@@ -162,7 +162,7 @@ export async function homeTaskDetails(context: TenantContext, facts: SourceFacts
       if (issue.sentBy !== "seller") detail.sentOutsideConnection = issue.sentBy === null ? null : false;
     }
     if (row.claim_task === "already_shipped") detail.marketplaceDispatched = row.marketplace_dispatched;
-    if (row.claim_task === "claim_check" && row.claim_type === "exchange") detail.replacement = row.replacement_state as Detail["replacement"];
+    if (row.claim_task === "claim_check" && row.claim_type === "exchange") detail.replacement = row.replacement_state;
     if (row.claim_task === "send_back_to_customer") detail.recipientMasked = row.recipient_masked;
     if (showsSupplier(row) && row.claim_task !== null && outsideTasks.has(row.claim_task)) detail.sentOutsideConnection = row.sent_outside_connection;
     if (row.claim_task === "collection_notice" || row.claim_task === "collection_delayed") { const prior = priorReturn(row); if (prior !== undefined) detail.priorReturn = prior; }

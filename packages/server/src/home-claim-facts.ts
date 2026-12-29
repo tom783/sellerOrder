@@ -64,13 +64,20 @@ export function cancelAnswer({ task, claim, last, supplier, replacement, unlinke
   return stopped.has(last.transition) ? answered("stopped", repliedAt ?? last.at) : null;
 }
 
-const notSent = new Set(["신규", "매칭필요", "발주대기"]), sent = new Set(["발주전송됨", "공급사확인", "송장수령", "송장오류", "송장반영중", "반영확인필요", "발송처리완료"]);
+const notSent = new Set(["신규", "매칭필요", "발주대기"]);
+// 재발송은 송장반영중·반영확인필요를 거치지 않지만, 읽으면 송장을 넣은 상태로 본다(API.md §23).
+const trackingEntered = new Set(["송장수령", "송장오류", "송장반영중", "반영확인필요", "발송처리완료"]);
 /** 교환 재발송의 상태(DB.md §30.3). 보류는 그 교환이 승인 뒤 다르게 끝났을 때만 우리가 멈춘 것이고, 그 밖의 보류는 까닭을 모른다. */
-export function replacementState(linked: boolean, run: Run | undefined, sending: boolean, otherOutcome: boolean): TaskValues["replacement"] {
-  if (!linked) return "none";
+export function replacementState(run: Run | undefined, { hasReplacement, sending, otherOutcome, selfShip }: {
+  hasReplacement: boolean; sending: boolean; otherOutcome: boolean; selfShip: boolean;
+}): TaskValues["replacement"] {
+  if (!hasReplacement) return "none";
   if (!run || sending) return null;
   if (run.state === "발주보류") return otherOutcome ? "stopped" : null;
-  return notSent.has(run.state) ? "none" : sent.has(run.state) ? "shipped" : null;
+  if (notSent.has(run.state)) return "none";
+  if (run.state === "공급사확인") return selfShip ? "self_ship_tracking_pending" : "shipped";
+  if (trackingEntered.has(run.state)) return selfShip ? "self_ship_shipped" : "shipped";
+  return !selfShip && run.state === "발주전송됨" ? "shipped" : null;
 }
 
 /** 기한을 모르면 급하지 않은 종류와, 생길 때부터 급한 종류(API.md §21). */

@@ -248,34 +248,63 @@ describe("반품과 교환", () => {
       expect({ kind: detail(name).claimTask, replacement: detail(name).replacement, supplier: detail(name).supplier }, name).toEqual({ kind: "claim_check", replacement, supplier });
   });
 
-  it("직접 출고의 재발송은 보냈는지 가르지 못해 모름이고, 멈춘 것과 아직 안 보낸 것과 공급처가 보낸 것은 그대로다 (T277-343)", async () => {
+  it("재발송의 발주 경로와 송장 상태를 홈 스냅샷에 고정하고 공급처 필드를 계약대로 준다 (T277-370)", async () => {
     type Way = "self" | "manual" | null;
-    // 발주서가 있으면 전한 길로, 없으면 이행의 공급처 종류로 직접 출고인지 정한다. 그래서 둘을 엇갈리게도 둔다.
-    const cases: [name: string, state: string, channel: Way, supplier: "self" | "farm" | null, replacement: string | null][] = [
-      ...["발주전송됨", "공급사확인", "송장수령", "발송처리완료"].flatMap(state => [[`발주서로 직접 ${state}`, state, "self", "farm", null], [`발주서 없이 직접 ${state}`, state, null, "self", null]] as typeof cases),
+    type Case = [name: string, state: string, channel: Way, supplier: "self" | "farm" | null, replacement: TaskValues["replacement"]];
+    // 발주서의 길과 이행의 공급처 종류도 엇갈리게 둔다.
+    const directStates: [state: string, replacement: Case[4]][] = [
+      ["공급사확인", "self_ship_tracking_pending"], ["송장수령", "self_ship_shipped"], ["송장오류", "self_ship_shipped"], ["발송처리완료", "self_ship_shipped"],
+      ["송장반영중", "self_ship_shipped"], ["반영확인필요", "self_ship_shipped"], ["발주전송됨", null],
+    ];
+    const cases: Case[] = [
+      ...directStates.flatMap(([state, replacement]): Case[] => [[`발주서로 직접 ${state}`, state, "self", "farm", replacement], [`발주서 없이 직접 ${state}`, state, null, "self", replacement]]),
       ["발주서로 직접 기다림", "발주대기", "self", "farm", "none"], ["발주서 없이 직접 기다림", "발주대기", null, "self", "none"],
       ["발주서로 직접 멈춤", "발주보류", "self", "farm", "stopped"], ["발주서 없이 직접 멈춤", "발주보류", null, "self", "stopped"],
-      ...["공급사확인", "송장수령", "발송처리완료"].map(state => [`공급처가 ${state}`, state, "manual", "farm", "shipped"] as typeof cases[number]),
+      ...["발주전송됨", "공급사확인", "송장수령", "송장오류", "송장반영중", "반영확인필요", "발송처리완료"].map((state): Case => [`공급처가 ${state}`, state, "manual", "farm", "shipped"]),
       ["지금은 직접 출고인 공급처가 보냄", "공급사확인", "manual", "self", "shipped"], ["발주서 없이 공급처가 보냄", "공급사확인", null, "farm", "shipped"], ["보낸 공급처를 모름", "공급사확인", null, null, "shipped"],
     ];
-    const ids: Record<string, string> = {};
-    const { o, summary, detail } = await seeded("직접 재발송", async v => {
+    const ids: Record<string, string> = {}, checked: { name: string; claim: string; run: string; unlinked: boolean; replacement: Case[4]; supplierId: string | null }[] = [];
+    const { o, v, summary, tasks } = await seeded("직접 재발송", async v => {
       ids.farm = await v.supplier("보낸 농장"); ids.self = await v.supplier("직접 출고", { kind: "self" });
-      for (const [name, state, channel, supplier, replacement] of cases) {
-        const { item } = await v.order((await v.product(name)).option, "발송처리완료", { run: { ended_at: hours(-20) } });
+      for (const unlinked of [false, true]) for (const [name, state, channel, supplier, replacement] of cases) {
+        const displayName = unlinked ? `미연결 ${name}` : name;
+        const option = unlinked ? null : (await v.product(displayName)).option;
+        const { item } = await v.order(option, "발송처리완료", { item: { name_snapshot: displayName }, run: { ended_at: hours(-20) } });
         const claim = await v.claim(item, "exchange", "재발송대기", null, null, replacement === "stopped" ? { exchange_outcome: "rejected", exchange_outcome_at: hours(-1) } : {});
-        const run = await v.put("fulfillment_runs", { order_item_id: item, kind: "replacement", replacement_claim_id: claim, option_snapshot: "{}", components_snapshot: "[]", state, supplier_id: supplier && ids[supplier] });
+        const supplierId = supplier && ids[supplier]!;
+        const run = await v.put("fulfillment_runs", { order_item_id: item, kind: "replacement", replacement_claim_id: claim, option_snapshot: "{}", components_snapshot: "[]", state, supplier_id: supplierId });
         await pg.setup.query("UPDATE claims SET replacement_run_id=$2 WHERE id=$1", [claim, run]); await v.exception("claim", claim, "클레임", null, false);
-        const delivered = replacement === null || replacement === "shipped";
-        if (channel) await v.batch(ids[supplier!]!, [{ item, run }], past(), delivered ? "전달됨" : "차수열림", { ...(delivered ? sent : {}), channel_snapshot: channel });
+        const ready = replacement !== "none" && replacement !== "stopped";
+        if (channel) await v.batch(supplierId!, [{ item, run }], past(), ready ? channel === "self" ? "확인완료" : "전달됨" : "차수열림",
+          { ...(ready && channel === "manual" ? sent : {}), channel_snapshot: channel });
+        checked.push({ name: displayName, claim, run, unlinked, replacement, supplierId: replacement === "shipped" && !unlinked ? supplierId : null });
       }
     });
-    const suppliers = { farm: named(ids.farm!, "보낸 농장"), self: named(ids.self!, "직접 출고") };
-    expect(Object.fromEntries(cases.map(([name]) => [name, { kind: detail(name).claimTask, replacement: detail(name).replacement, supplier: detail(name).supplier }])))
-      .toEqual(Object.fromEntries(cases.map(([name, , , supplier, replacement]) => [name, { kind: "claim_check", replacement, supplier: replacement === "shipped" ? supplier && suppliers[supplier] : undefined }])));
-    // 모름으로 내도 할 일의 줄이 빠지지 않는다.
+    const stored = await pg.setup.query("SELECT target_id, replacement_state, detail_supplier_id FROM read_snapshot_tasks WHERE seller_id=$1 AND snapshot_id=(SELECT snapshot_id FROM read_snapshot_tokens WHERE seller_id=$1 AND id=$2)", [o.sellerId, summary.snapshot]);
+    const byClaim = new Map(tasks.map(task => [task.target.id, task]));
+    const savedByClaim = new Map(stored.rows.map(row => [row.target_id, row]));
+    const suppliers = new Map([[ids.farm, named(ids.farm!, "보낸 농장")], [ids.self, named(ids.self!, "직접 출고")]]);
+    expect(byClaim.size).toBe(checked.length);
+    expect(savedByClaim.size).toBe(checked.length);
+    for (const { name, claim, unlinked, replacement, supplierId } of checked) {
+      const task = byClaim.get(claim);
+      expect(task, name).toMatchObject({ relation: unlinked ? "unlinked_claim" : "product", detail: { claimTask: "claim_check", replacement } });
+      expect(savedByClaim.get(claim), name).toMatchObject({ replacement_state: replacement, detail_supplier_id: supplierId });
+      if (replacement === "shipped" && !unlinked) expect(task!.detail!.supplier, name).toEqual(supplierId ? suppliers.get(supplierId) : null);
+      else expect(task!.detail, name).not.toHaveProperty("supplier");
+      expect(task!.detail, name).not.toHaveProperty("supplierAnswer");
+    }
     expect(summary.taskCoverage).toBe("complete");
-    expect((await rowsOf(o.token, summary.snapshot)).map(row => row.displayName).sort()).toEqual(cases.map(([name]) => name).sort());
+    expect((await rowsOf(o.token, summary.snapshot)).map(row => row.displayName).sort()).toEqual(checked.map(({ name }) => name).sort());
+
+    const pending = checked.find(row => row.name === "발주서 없이 직접 공급사확인")!;
+    await v.build(() => pg.setup.query("UPDATE fulfillment_runs SET state='송장수령' WHERE seller_id=$1 AND id=$2", [o.sellerId, pending.run]));
+    const fresh = await get<S["HomeSummary"]>("HomeSummary", "/home/summary", o.token);
+    for (const [snapshot, replacement] of [[summary.snapshot, "self_ship_tracking_pending"], [fresh.snapshot, "self_ship_shipped"]] as const) {
+      const current = (await tasksOf(o.token, snapshot, http, 100)).find(task => task.target.id === pending.claim);
+      expect(current?.detail).toMatchObject({ replacement });
+      expect(current!.detail).not.toHaveProperty("supplier");
+    }
   });
 });
 
