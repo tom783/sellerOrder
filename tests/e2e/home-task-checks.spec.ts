@@ -16,6 +16,35 @@ const line = (page: Page, name: string) => list(page).locator(".task-row").filte
 const gone = (page: Page) => list(page).getByText("보던 할 일은 처리됐거나 없어졌어요", { exact: true });
 const recheck = (page: Page) => list(page).getByRole("button", { name: /다시 확인하기$/ });
 
+test("교환 재발송 안내와 공급처 정보는 재발송 상태에 맞게 보인다(T277-370)", async ({ page }) => {
+  const { supplier, orderNumber, claimTask } = claimCheckExchange.detail!;
+  const live = await kindApi(page, { tasks: [], claim: claimRead, order: orderRead("COMPLETED_EXCHANGE") });
+  const shipped = { replacement: "shipped" };
+  const sent = "재발송을 이미 보냈어요";
+  const askSupplier = `${sent}. 공급처에 직접 확인해 주세요`;
+  for (const [name, patch, message, supplierRows] of [
+    ["직접 출고 송장 입력 후", { replacement: "self_ship_shipped" }, sent, []],
+    ["직접 출고 송장 입력 전", { replacement: "self_ship_tracking_pending" }, "재발송을 아직 안 보냈으면 보내지 마세요", []],
+    ["공급처를 읽지 못함", { ...shipped, supplier: null }, askSupplier, [["공급처", "확인 못 함"]]],
+    ["공급처를 읽음", { ...shipped, supplier }, askSupplier, [["공급처", "통영예시수산"], ["연락처", "확인 못 함"]]],
+    ["공급처 필드 생략", shipped, sent, []],
+    ["재발송을 멈춤", { replacement: "stopped" }, "재발송을 멈췄어요", []],
+    ["재발송 없음", { replacement: "none" }, null, []],
+    ["현재 서버의 직접 출고", { replacement: null }, null, []],
+    ["재발송 필드 생략", {}, null, []],
+    ["모르는 재발송 상태", { replacement: "future_state" }, null, []],
+  ] as const) await test.step(name, async () => {
+    live.tasks = [{ ...claimCheckExchange, detail: { orderNumber, claimTask, ...patch } }];
+    await page.goto(home);
+    await expect(reason(page)).toContainText("판매처에서 교환이 끝난 것으로 보여요. 판매처에서 확인해 주세요");
+    await expect(detail(page).getByText("TS-100277", { exact: true })).toBeVisible();
+    const secondLine = reason(page).locator(".task-value-line");
+    if (message === null) await expect(secondLine).toHaveCount(0);
+    else await expect(secondLine).toHaveText(message);
+    expect((await rows(page)).filter(([name]) => name === "공급처" || name === "연락처")).toEqual(supplierRows);
+  });
+});
+
 test("재고와 판매처 상태는 따로 읽은 값으로 적고, 읽지 못하면 모른다고 한다", async ({ page }) => {
   const live = await kindApi(page, { tasks: [] });
   const after = async (task: object, patch: object) => { Object.assign(live, { tasks: [task], inventory: null, claim: null, order: null, product: detailProduct({ optionCount: 1 }), ...patch }); await page.goto(home); await expect(reason(page)).toBeVisible(); await expect.poll(async () => (await rows(page)).flat()).not.toContain("확인 중"); return [await reason(page).textContent(), ...(await rows(page)).slice(-1)]; };

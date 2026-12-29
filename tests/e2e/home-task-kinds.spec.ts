@@ -119,6 +119,24 @@ test("송장 입력은 기한을 모르면 그 자리에 주문한 날을, 교�
   }
 });
 
+test("직접 출고 송장 입력은 교환이 다르게 끝났을 때만 경고한다(T277-370)", async ({ page }) => {
+  const live = await kindApi(page, { tasks: [] });
+  const original = "직접 보내는 주문이에요. 보낸 뒤 송장을 넣어 주세요";
+  const warning = "판매처에서 교환이 끝난 것으로 보여요. 아직 안 보냈으면 보내지 마세요. 이미 보냈으면 송장을 넣어 주세요";
+  for (const [patch, message] of [
+    [{ exchangeEndedDifferently: true }, warning],
+    [{ exchangeEndedDifferently: false }, original], // 판매처가 교환 승인으로 돌아옴
+    [{}, original], // 옛 서버
+    [{ exchangeEndedDifferently: "true" }, original],
+  ] as const) {
+    live.tasks = [{ ...trackingInput, detail: { ...trackingInput.detail, ...patch } }];
+    await page.goto(home);
+    await expect(reason(page)).toHaveText(message);
+    await expect(detail(page).getByText("TS-100251", { exact: true })).toBeVisible();
+    await expect(detail(page).locator(".task-rows dt").filter({ hasText: /^(공급처|연락처)$/ })).toHaveCount(0);
+  }
+});
+
 test("발송 마감은 기한의 종류를 알 때 그 시각을 까닭에 적고, 날짜만 알면 시각을 지어내지 않는다", async ({ page }) => {
   const live = await kindApi(page, { tasks: [] });
   const when = (kind: string, at: string | null, date = "2026-12-24") => ({ deadline: { kind, when: { precision: at ? "datetime" : "date", date, at } } });

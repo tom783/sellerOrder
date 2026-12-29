@@ -8,6 +8,7 @@ import type { DetailTask } from "./product-tasks.ts";
 import { TaskReason, TaskRows } from "./task-detail.tsx";
 import { dayLabel, whenLabel } from "./task-format.ts";
 import type { TaskBodyProps } from "./task-kinds.tsx";
+import { Sentences } from "./task-text.tsx";
 import { channelRow, nextDispatchText, optionRow, orderRow, recentSalesRow, shippingDueRow, supplierName, taskRow, unknown, waitingRows } from "./task-values.ts";
 
 /** 상품과 주문의 할 일 상세. 글은 COPY의 종류별 상세, 정보 줄은 SERVICE_SPEC "할 일의 상세" 표를 따른다. 서버가 없는 버튼과 입력 칸은 두지 않는다(R371). */
@@ -74,7 +75,11 @@ export function TrackingInput({ task, productId, product, single, now }: TaskBod
   const orderedOn = task.orderedAt && new Date(Date.parse(task.orderedAt) + 9 * 3_600_000).toISOString().slice(0, 10);
   const known = task.deadline?.kind === "shipping" || task.deadline?.kind === "exchange_claim";
   return <>
-    <TaskReason urgent={task.urgent} icon="sales">직접 보내는 주문이에요. 보낸 뒤 송장을 넣어 주세요</TaskReason>
+    <TaskReason urgent={task.urgent} icon="sales">
+      {task.detail?.exchangeEndedDifferently === true
+        ? <Sentences parts={["판매처에서 교환이 끝난 것으로 보여요.", "아직 안 보냈으면 보내지 마세요.", "이미 보냈으면 송장을 넣어 주세요"]} />
+        : "직접 보내는 주문이에요. 보낸 뒤 송장을 넣어 주세요"}
+    </TaskReason>
     <TaskRows rows={[single && taskRow(task), optionRow(task, productId), channelRow(task, product), orderRow(task),
       known ? shippingDueRow(task, now) : ["주문한 날", orderedOn ? dayLabel(orderedOn, now) : unknown]]} />
   </>;

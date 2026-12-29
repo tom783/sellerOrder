@@ -239,6 +239,50 @@ describe("R98 제외 enum·구조화 목록·기획68 수용 사례", () => {
   });
 });
 
+describe("T277-357 발주서 줄의 제외 사유", () => {
+  const line = api.components.schemas.BatchLine.examples[0];
+  const field = api.components.schemas.BatchLine.properties.exclusionReason;
+  const additions = field["x-t277-357-exclusion-reasons"];
+  const cases = [
+    ["RECHECK_FAILED", "재조회 실패", "판매처에서 확인하지 못해 보내지 않음"],
+    ["MARKETPLACE_SHIPPED", "판매처에서 이미 발송됨", "판매처에서 이미 발송되어 보내지 않음"],
+    ["SUPPLY_CONNECTION_REMOVED", "거래처 상품 연결 끊김", "거래처 상품 연결이 끊겨 보내지 않음"],
+    ["SUPPLY_PRODUCT_CHANGED", "거래처 상품 바뀜", "거래처 상품이 바뀌어 보내지 않음"],
+    ["SUPPLY_OUT_OF_STOCK", "거래처 품절", "거래처 상품이 품절이라 보내지 않음"],
+  ] as const;
+  const section = (value: string, start: string, end: string) => value.slice(value.indexOf(start), value.indexOf(end));
+  const publicTable = section(document, "### 제외 코드·구조화 목록·소비자 호환", "### 기획68의 주문별 처리");
+  const db = readFileSync(new URL("../../../docs/contracts/DB.md", import.meta.url), "utf8");
+  const dbTable = section(db, "### 16.3.1 제외의 저장 사유와 공개 까닭", "**한 줄에 제외는 하나다(R506).**");
+  const copy = readFileSync(new URL("../../../docs/COPY.md", import.meta.url), "utf8");
+  const labels = copy.split("\n").find(row => row.startsWith("| 빠진 까닭 |"))?.split("|")[3]?.trim().split(" · ");
+
+  it("기존 제외 코드 아홉 개와 새 다섯 개만 허용하고 소비자 검증 전에는 null을 유지한다", () => {
+    const codes = cases.map(([code]) => code);
+    expect(field.anyOf[0].enum).toEqual([
+      "CLAIM_OPEN", "ORDER_CANCELED", "MAPPING_INCOMPLETE", "PREFLIGHT_FAILED", "EXCHANGE_DUPLICATE_SUSPECTED", "TEMPLATE_REQUIRED_EMPTY",
+      "SHIP_CHECK_REQUIRED", "RECIPIENT_UNAVAILABLE", "QUANTITY_UNKNOWN", ...codes,
+    ]);
+    expect(Object.keys(additions.reasons)).toEqual(codes);
+    expect(additions.emissionEnabled).toBe(false);
+    expect(additions.beforeConsumerVerification).toEqual({ included: false, exclusionReason: null, templateMissingColumns: [] });
+    check(schema("BatchLine"), { ...line, ...additions.beforeConsumerVerification });
+  });
+
+  it.each(cases)("%s는 DB 저장값과 COPY 문구에 대응하는 제외 줄에서만 허용된다", (code, storedReason, label) => {
+    const dbRow = dbTable.split("\n").find(row => row.startsWith(`| \`${storedReason}\` |`));
+    expect(dbRow?.split("|").slice(2, 4).map(cell => cell.trim())).toContain(`\`${code}\``);
+    expect(labels).toContain(label);
+    const entry = additions.reasons[code];
+    expect(entry).toEqual({ storedReason, meaning: expect.stringMatching(/제외$/), label });
+    expect(publicTable).toContain(`| ${code} | ${entry.meaning}. 저장값 \`${storedReason}\`. 화면 글 “${label}” |`);
+    check(schema("BatchLine"), { ...line, included: false, exclusionReason: code });
+    check(schema("BatchLine"), { ...line, included: true, exclusionReason: code }, false);
+    check(schema("BatchLine"), { ...line, included: false, exclusionReason: storedReason }, false);
+    check(schema("BatchLine"), { ...line, included: false, exclusionReason: label }, false);
+  });
+});
+
 describe("R98 일반 업로드·오류 매핑·BE 인수 경계", () => {
   for (const path of ["/files", "/runner/files"]) {
     it(`${path}의 enum 밖 목적422와 실제 파일 형식415를 구별한다`, async () => {

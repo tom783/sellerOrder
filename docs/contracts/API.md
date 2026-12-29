@@ -865,7 +865,7 @@ Job.decisionCode/decisionPolicyRevision/decisionReason은 같은 수용 판정 �
 | BatchLine.optionQuantity | listing이면 po_lines.quantity × §26 표 2의 배수, sale_option이면 po_lines.quantity. 확정 뒤 첫 전송 전에 제외된 줄은 확정 당시 예정 수량(R492) | 저장은 T277-321 |
 | BatchLine.excludedBeforeFirstSend | §26의 R492 이력 표시 조건을 충족할 때만 true | 확정·제외·전송 기록에서 파생 |
 | BatchLine.included | po_lines 존재 여부 vs po_exclusions | 대응/파생 |
-| BatchLine.exclusionReason | po_exclusions.reason을 공개 enum 코드로 변환. 양식 필수 누락은 TEMPLATE_REQUIRED_EMPTY, 표시 문장은 templateMissingColumns로 조립 | 기존5개 유지·신규 enum/소비자 전환 gate(§15) |
+| BatchLine.exclusionReason | po_exclusions.reason을 공개 enum 코드로 변환. 양식 필수 누락은 TEMPLATE_REQUIRED_EMPTY, 표시 문장은 templateMissingColumns로 조립 | 공개 값과 소비자 전환 조건은 §15 |
 | BatchLine.revision | purchase_orders.mutation_revision 독립 쓰기 root 후보·전파 DAG, HTTP validator 아님 | R42/R43 수용·T277-17 저장 선행 |
 | Tracking.carrierCode | shipments.carrier_code | 대응/파생 |
 | Tracking.trackingNumber | shipments.tracking_number_raw(정규화 키는 비노출) | 대응/파생 |
@@ -2019,6 +2019,13 @@ CORE_VALUE 끝 점검: 상품→판매 옵션에서 공급처 품목명을 확�
 | SHIP_CHECK_REQUIRED | 이미 보냈는지 확인해야 하는 주문(§24). 홈의 빠진 까닭 `ship_check`와 같은 사실. 저장은 T277-310 |
 | RECIPIENT_UNAVAILABLE | 받는 사람 정보를 가져오지 못했거나 가져오는 중인 주문(§24). 홈의 `recipient_unavailable`과 같은 사실. 저장은 T277-310 |
 | QUANTITY_UNKNOWN | 상품은 연결됐는데 연결한 수량을 확인하지 못한 주문(§26). 홈의 `quantity_unknown`과 같은 사실이고 글은 “수량을 확인하지 못해 보내지 않음”. 저장은 T277-336 |
+| RECHECK_FAILED | 보내기 직전에 판매처를 다시 조회하지 못해 제외. 저장값 `재조회 실패`. 화면 글 “판매처에서 확인하지 못해 보내지 않음” |
+| MARKETPLACE_SHIPPED | 판매처에서 이미 발송된 것을 확인해 제외. 저장값 `판매처에서 이미 발송됨`. 화면 글 “판매처에서 이미 발송되어 보내지 않음” |
+| SUPPLY_CONNECTION_REMOVED | 공급 상품 연결이 해제되어 제외. 저장값 `거래처 상품 연결 끊김`. 화면 글 “거래처 상품 연결이 끊겨 보내지 않음” |
+| SUPPLY_PRODUCT_CHANGED | 공급 상품이 바뀌어 재확인이 필요해 제외. 저장값 `거래처 상품 바뀜`. 화면 글 “거래처 상품이 바뀌어 보내지 않음” |
+| SUPPLY_OUT_OF_STOCK | 거래처가 공유한 재고 상태가 품절이라 제외. 저장값 `거래처 품절`. 화면 글 “거래처 상품이 품절이라 보내지 않음” |
+
+T277-357(R506)의 다섯 공개 값과 저장값은 DB.md §16.3.1을, 화면 글은 [COPY.md](../COPY.md)의 발주 요약 ‘빠진 까닭’을 따른다(거래처 품절 문구 R516). 읽는 쪽의 처리 검증을 마칠 때까지 이 다섯 저장값의 `BatchLine` 응답은 `included=false`, `exclusionReason=null`, `templateMissingColumns=[]`다. `RECHECK_FAILED`는 판매처를 다시 조회하지 못한 경우에 해당하며, 기존 `PREFLIGHT_FAILED`는 사전 조건 실패에 대한 값이다.
 
 화면 문구를 exclusionReason 안에 넣거나 enum을 자유 문장으로 넓히지 않는다. `templateMissingColumns`의 기존 필드가 칸 이름과 binding을 담으므로 별도 표시 문자열/빈 사유 필드를 추가하지 않는다. 각 원소는 `templateVersionId`, `templateRevision`, `position`, `header`, `binding`, `code`가 모두 필수다. 원 머리글이 빈 사용 열은 header를 바꾸지 않고 기존 position으로 “열 {position}”을 표시한다. binding=unit_quantity의 이 사유는 구성2개 이상에만 해당하므로 묶음 문구를 고를 수 있다. 구성0개는 별도 기존 코드라 묶음으로 잘못 표시하지 않는다. 실제 양식판의 required 칸인지·제외/예외 원자 저장은 BE/DB 인수 사항이다.
 
