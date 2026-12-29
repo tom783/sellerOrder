@@ -418,6 +418,16 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     supplierFacts["x-state-transitions"] = supplierFacts["x-state-transitions"].filter((row: { id: string }) => !["TRN-CAN-29", "TRN-ORD-14", "TRN-ORD-15", "TRN-ORD-28", "TRN-ORD-31"].includes(row.id));
     expect(supplierFacts["x-state-transitions"][0]).toEqual({ id: "TRN-CAN-07", behavior: "BEH-CANCEL", from: "판매자확인필요", to: "판매처처리가능", condition: "판매처 취소 완료 전의 중지함. 확인 방법 메모. 자체 출고는 판매자가 직접 답하므로 메모 없음" });
     supplierFacts["x-state-transitions"][0].condition = "확인 방법 메모";
+    // DEC-051에서 의도적으로 바꾼 부분만 이전 판으로 돌려 기존 계약 해시를 대조한다.
+    delete compatible["x-purchase-order-line-number-contract"];
+    delete compatible.components.schemas.OrderItem.properties.purchaseOrderLineNumber;
+    delete compatible.components.schemas.OrderItem.properties.matchedPurchaseOrderLineNumber;
+    delete compatible.components.schemas.ImportRowValues.properties.purchaseOrderLineNumber;
+    delete compatible.paths["/orders/{orderItemId}/tracking"].put.requestBody.content["application/json"].schema.properties.purchaseOrderLineNumber;
+    for (const name of ["PurchaseOrderLineNumber", "PurchaseOrderLineNumberInput"]) delete compatible.components.schemas[name];
+    const search = compatible["x-work-read-contract"].search;
+    search.orderFields = search.orderFields.filter((field: string) => field !== "current_purchase_order_line_number" && field !== "previous_purchase_order_line_number");
+    delete search.orderMatch;
     compatible.info.version = "0.1.0-draft.13";
     expect(before.sourceCommit).toBe("a9aed1dd995363e8c2081285a4533387159f54f6");
     // DEC-043은 포털 경로 제거와 거래 경로 추가를 포함한다. 기존 R163·DEC-043 기준 해시는 이력으로 보존한다. T277-105는 송금·전환 공개 계약과 정책 메타데이터를 추가한다.

@@ -1,4 +1,4 @@
-// docs/contracts/openapi.yaml의 읽기 계약. pnpm api:web-types로 재생성합니다.
+// docs/contracts/openapi.yaml의 셸 조회·송장 입력 계약. pnpm api:web-types로 재생성합니다.
 export interface paths {
     "/products": {
         parameters: {
@@ -254,6 +254,126 @@ export interface paths {
         get: operations["listHomeProductSales"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orders/{orderItemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 상품주문 상태 축·수취인·기록 조회
+         * @description 상품주문 상태 축·수취인·기록 조회 판매자 주문 상세는 주문 묶음의 판매처 주문번호(externalOrderId)와 공급처와 발주 묶음의 자체 발주 번호(purchaseOrderLineNumber)를 구별한다(DEC-051).
+         */
+        get: operations["getOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orders/{orderItemId}/tracking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 판매자가 송장 입력·수정
+         * @description 송장 검증·동일 번호 다른 상품주문 충돌 차단. 입력은 판매처 반영 완료 아님. 클레임/취소 보류 유지, 유효 송장은 판매자 범위 예약 원자성. 미가입 공급처의 송장 엑셀에서 온 입력은 purchaseOrderLineNumber를 함께 보낸다. 띄어쓰기·하이픈(-)·영문 대소문자를 무시하고 판매자·공급처·실제 전달된 대상 발주 줄에서 전체 일치시킨다. 미발급·형식 오류·미일치·다른 줄 번호는 송장과 접수를 저장하기 전에 422 TRACKING_INVALID로 거절하고 errors에 번호 칸과 까닭을 넣는다. 판매자가 해당 주문을 열어 직접 송장을 입력하는 기존 호출은 번호 칸을 생략한다.
+         */
+        put: operations["recordTracking"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 업로드 엑셀 행별 검증 시작
+         * @description 검사 완료 uploadId+형식 판 고정. 같은 원본/행은 원 판매 경로+외부 주문번호+줄 번호 또는 자체 import identity로 중복 억제. 아직 주문 등록 아님. kind=tracking인 미가입 공급처 송장 엑셀은 실제 전달된 발주 줄의 자체 발주 번호(purchaseOrderLineNumber)로 검증한다. 번호가 빠졌거나 자기 발주 줄과 일치하지 않는 행은 확인필요와 행의 errors를 반환한다(DEC-051·R512).
+         */
+        post: operations["createImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/imports/{importId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 엑셀 검증/부분 성공·행 오류 조회
+         * @description 엑셀 검증/부분 성공·행 오류 조회
+         */
+        get: operations["getImport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/imports/{importId}/rows/{rowId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 엑셀 오류 행 수정 후 재검사
+         * @description 검증 완료·아직 반영 안 된 해당 행만. 입력한 칸으로 수정한 뒤 행 전체 재검증. 잘못된 수량/연락처는 이유와 입력 유지, 재검증 통과 전 등록 금지. 반영된 다른 행을 재등록하지 않는다. 미가입 공급처 송장 엑셀의 번호는 values.purchaseOrderLineNumber로 고친다. 대상 줄이 이미 정해졌다면 다른 발주 줄의 번호로 바꿔 끼우지 않는다.
+         */
+        put: operations["correctImportRow"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/imports/{importId}/commit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 선택한 통과 행만 반영
+         * @description 행별 원자적·부분 성공. 검증 실패 행 등록 금지, 결제 N은 결제대기만. 같은 파일 재업로드도 의미상 원 키로 중복 감지, 달라진 행은 판매자 확인. 반영/오류 수정 완료 또는 폐기 때 원본 실제 삭제, 대상 가림보다 오래 보관 불가. 미가입 공급처 송장 엑셀의 통과 행도 반영 시 현재 귀속과 실제 전달된 대상 발주 줄의 자체 발주 번호 전체 일치를 다시 검사한다. 일치하지 않는 행은 확인필요와 errors를 반환하며, 그 행의 송장·효과·성공 접수를 기록하지 않는다.
+         */
+        post: operations["commitImport"];
         delete?: never;
         options?: never;
         head?: never;
@@ -852,6 +972,10 @@ export interface components {
             optionName: string;
             connectionId: string | null;
             salesChannel: string;
+            /** @description 공급처와 발주 묶음에 표시할 현재 발주 줄의 자체 발주 번호. 직접 출고·발주 줄 없음·번호 없음·옛 서버면 필드가 없고 화면은 발주 번호 줄을 숨긴다. */
+            purchaseOrderLineNumber?: components["schemas"]["PurchaseOrderLineNumber"];
+            /** @description listOrders.q가 일치한 공급처에 전달된 현재 또는 이전 발주 줄의 표시 번호. 자체 발주 번호로 일치한 결과에서만 준다. 현재 발주 줄과 달라도 이 값을 검색 결과에 보인다. */
+            matchedPurchaseOrderLineNumber?: components["schemas"]["PurchaseOrderLineNumber"];
             externalOrderId: string | null;
             externalOrderProductId: string | null;
             rawState: string;
@@ -893,6 +1017,11 @@ export interface components {
             /** @description 반품이나 교환이 다시 들어온 주문에 앞 물건이 아직 있을 수 있는지(T277-285, R421). 새 클레임이 열려 있고 그 클레임에 도착이나 검수 기록이 없는 동안만 준다. null은 보일 줄이 없는 것이고 모름이 아니다. 필드가 없으면 옛 서버이거나 이력이나 공급처를 확인하지 못한 것이며 줄을 보이지 않는다. */
             priorReturn?: components["schemas"]["PriorReturn"] | null;
         } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
+        /**
+         * @description DEC-051·R512. 발주 줄을 만들 때 무작위 여덟 글자를 부여하며 판매자 안에서 유일하다. 첫 글자는 허용 영문이고 나머지는 허용 영문과 2~9다. 서버 공통 포매터가 가운데 하이픈(-)을 한 번 넣어 파일·문구·송장 엑셀의 출력과 주문 화면에 같은 값을 준다.
+         * @example K7M9-4X2P
+         */
+        PurchaseOrderLineNumber: string;
         /** @enum {string} */
         OrderState: "신규" | "매칭필요" | "발주대기" | "발주보류" | "발주전송됨" | "공급사확인" | "공급사불가" | "출고중지요청" | "출고중지됨" | "송장수령" | "송장오류" | "송장반영중" | "반영확인필요" | "발송처리완료" | "이행중단" | "수취인가림";
         /** @description masked=true면 모든 수취인 원 필드는 null. 마스킹 문자열로 원문 일부를 새지 않는다. 안심번호 우선. masked=false이고 notCollected=true가 아닌데 나머지 칸이 모두 null이면 받는 사람 정보를 모르는 것이다. notCollected 필드가 있는지로 판단하지 않는다. recipient=null로 온 멈춘 주문과, 이미 발송됐지만 취소가 열려 있어 끝내지 못한 주문이 이 모양이다. 모르는 동안에는 발주하지 않는다(T277-241). */
@@ -2070,6 +2199,88 @@ export interface components {
             /** @description 지금 이 상품을 파는 판매처(T277-227). 필드가 없으면 옛 서버, null은 모름, 빈 목록은 확인된 없음이다. 이름의 NFC Unicode scalar 순, 같으면 salesSourceId 순이다. */
             salesChannels?: components["schemas"]["HomeSalesChannel"][] | null;
         } & unknown;
+        /** @description 송장 입력의 원문. 띄어쓰기·하이픈(-)을 제거하고 영문 대소문자를 무시한 뒤 허용 문자로 된 여덟 글자 전체가 전달된 대상 줄 번호와 일치해야 한다. 모양 또는 귀속이 틀리면 발주 번호 칸 오류로 처리한다. */
+        PurchaseOrderLineNumberInput: string;
+        /** @description 검증과 등록 분리. 통과 행만 선택해 반영한다. 원본과 검증 스냅샷을 동일 업로드 ID로 고정한다. */
+        Import: {
+            /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
+            id: string;
+            revision: components["schemas"]["Revision"];
+            /** @enum {string} */
+            kind: "orders" | "products" | "tracking";
+            /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
+            fileId: string;
+            /** @enum {string} */
+            state: "검증중" | "검증완료" | "반영중" | "반영완료" | "일부반영" | "실패";
+            validRowCount: number;
+            invalidRowCount: number;
+            ignoredColumns: string[];
+            rows: components["schemas"]["ImportRow"][];
+        };
+        ImportRow: {
+            /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
+            rowId: string;
+            rowNumber: number;
+            revision: components["schemas"]["Revision"];
+            /** @enum {string} */
+            state: "통과" | "확인필요" | "반영됨";
+            intakeId: string | null;
+            errors: components["schemas"]["FieldError"][];
+            values: components["schemas"]["ImportRowValues"];
+            /** @description 이 줄을 지금 반영하면 보낼 내 판매 옵션 수량(R478, T277-322). 연결되지 않은 줄이면 판매처 주문 수량과 같다. null은 연결됐는데 배수를 읽지 못한 것이고 화면은 "수량 확인 못 함(판매처 주문 {listingQuantity}개)"를 보인다. 주문 엑셀(kind=orders)이고 values.quantity가 1 이상의 정수일 때만 준다. 그런데도 필드가 없으면 옛 서버다. */
+            optionQuantity?: number | null;
+            /** @description 판매처 주문 수량. null은 이 화면에서나 파일에서 내 상품을 바로 고른 줄이라 판매처 주문 수량이 없는 것이고 모름이 아니다. 보이는 규칙은 OrderItem.listingQuantity와 같다. */
+            listingQuantity?: number | null;
+            /** @description 상품을 연결하거나 내 상품을 바로 골라 보낼 개수가 바뀐 줄의 바꾸기 전 optionQuantity(R478). 화면은 줄 아래에 "보낼 개수가 {quantityChangedFrom}개에서 {optionQuantity}개로 바뀌었어요. 확인해 주세요"를 보인다. 필드가 없으면 그렇게 바뀐 적이 없거나, 바꾸기 전이나 지금의 수를 모르거나, 판매자가 그 뒤에 수량 칸을 직접 고친 것이다. */
+            quantityChangedFrom?: number;
+        } & (unknown & unknown & unknown);
+        /** @description 행의 입력 값. 형식 오류는 fieldErrors로 보존하고 등록 필수 값을 느슨하게 만들지 않는다. 대상 kind별 허용 칸만 서버 검증. 원문은 일반 로그에 없음. */
+        ImportRowValues: {
+            productId?: string | null;
+            salesOptionId?: string | null;
+            salesChannel?: string | null;
+            quantity?: number | null;
+            recipient?: components["schemas"]["RecipientDraft"] | null;
+            paymentConfirmed?: boolean | null;
+            orderedAt?: string | null;
+            saleAmount?: components["schemas"]["Money"] | null;
+            carrierCode?: string | null;
+            trackingNumber?: string | null;
+            /** @description kind=tracking의 미가입 공급처 발주 번호 칸. 번호가 없는 줄은 null이며 검증 오류가 붙는다. 반영할 때는 현재 전달 줄에 일치한 번호만 쓴다. 그 밖의 kind와 값을 읽을 수 없는 옛 서버에서는 생략한다. */
+            purchaseOrderLineNumber?: components["schemas"]["PurchaseOrderLineNumberInput"] | null;
+            externalOrderId?: string | null;
+            externalOrderProductId?: string | null;
+            productName?: string | null;
+            optionText?: string | null;
+        };
+        /** @description 초안은 누락/잘못된 입력을 보존한다. 등록 검증은 Recipient로 별도 수행하며 API가 임의 값을 채우지 않는다. */
+        RecipientDraft: {
+            name?: string | null;
+            phone?: string | null;
+            postalCode?: string | null;
+            address1?: string | null;
+            address2?: string | null;
+        };
+        /** @description 200은 행별 접수 결과이며 판매처 발송 완료가 아니다. 각 행 내부 원자적, 행 사이 부분 성공. 같은 키 재전송은 최초 행별 결과 전체 재현. */
+        RowReceipt: {
+            /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
+            receiptId: string;
+            /**
+             * Format: date-time
+             * @description RFC 3339 UTC, Z 표기. 업무 판정은 Asia/Seoul.
+             */
+            acceptedAt: string;
+            results: components["schemas"]["RowResult"][];
+        };
+        RowResult: {
+            /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
+            rowId: string;
+            /** @enum {string} */
+            outcome: "accepted" | "duplicate" | "rejected";
+            revision: number | null;
+            code: ("BAD_REQUEST" | "IDEMPOTENCY_KEY_REQUIRED" | "INVALID_CURSOR" | "UNAUTHENTICATED" | "DEVICE_TOKEN_INVALID" | "OTP_INVALID" | "CALLBACK_AUTH_INVALID" | "OWNER_REQUIRED" | "SCOPE_FORBIDDEN" | "DEVICE_REVOKED" | "CSRF_INVALID" | "RECOVERY_EPOCH_MISMATCH" | "NOT_FOUND" | "IDEMPOTENCY_KEY_REUSED" | "INVALID_TRANSITION" | "ACTIVE_BATCH_CONFLICT" | "TRACKING_DUPLICATE" | "CLAIM_OPEN" | "ORDER_CANCELED" | "PREFLIGHT_FAILED" | "EXTERNAL_RESULT_UNKNOWN" | "RETRY_NOT_SAFE" | "CAUSE_NOT_RESOLVED" | "ROW_LOCKED" | "DEVICE_REPLACEMENT_REQUIRED" | "DEVICE_REPLACEMENT_PENDING" | "PAIRING_CODE_USED" | "LEASE_LOST" | "SEQUENCE_CONFLICT" | "TASK_ALREADY_CLAIMED" | "AI_PROPOSAL_CONFLICT" | "POLICY_UNRESOLVED" | "FILE_NOT_READY" | "EXCHANGE_DUPLICATE_SUSPECTED" | "BUSINESS_WINDOW_CLOSED" | "BUDGET_EXHAUSTED" | "LINK_EXPIRED" | "PAIRING_CODE_EXPIRED" | "CHALLENGE_EXPIRED" | "TASK_EXPIRED" | "FILE_EXPIRED" | "CURSOR_EXPIRED" | "NOT_AFTER_EXCEEDED" | "VERSION_CONFLICT" | "PAYLOAD_TOO_LARGE" | "FILE_TYPE_UNSUPPORTED" | "VALIDATION_FAILED" | "TRACKING_INVALID" | "PHOTO_REQUIRED" | "MAPPING_INCOMPLETE" | "PROCEDURE_SIGNATURE_INVALID" | "NORMALIZATION_INVALID" | "PII_NOT_REDACTED" | "AI_RESULT_INVALID" | "CAPABILITY_UNAVAILABLE" | "RUNTIME_SIGNATURE_INVALID" | "RUNNER_UPDATE_REQUIRED" | "PRECONDITION_REQUIRED" | "RATE_LIMITED" | "OTP_RATE_LIMITED" | "CLAIM_REFRESH_COOLDOWN" | "TEMPORARILY_UNAVAILABLE" | "CONTROL_LEDGER_UNAVAILABLE" | "SERVER_RECOVERY_IN_PROGRESS") | null;
+            errors: components["schemas"]["FieldError"][];
+        } & unknown;
     };
     responses: {
         /** @description 400 오류: BAD_REQUEST, IDEMPOTENCY_KEY_REQUIRED, INVALID_CURSOR, KAKAO_CALLBACK_INVALID, KAKAO_LOGIN_CANCELED */
@@ -2151,6 +2362,50 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description 409 오류: TRADE_CONNECTION_REVOKED, TRADE_CONNECTION_REVOKED_AFTER_EFFECT, TRADE_INVITATION_SELF, TRADE_ALREADY_CONNECTED, IDEMPOTENCY_KEY_REUSED, INVALID_TRANSITION, ACTIVE_BATCH_CONFLICT, TRACKING_DUPLICATE, CLAIM_OPEN, ORDER_CANCELED, PREFLIGHT_FAILED, EXTERNAL_RESULT_UNKNOWN, RETRY_NOT_SAFE, CAUSE_NOT_RESOLVED, ROW_LOCKED, DEVICE_REPLACEMENT_REQUIRED, DEVICE_REPLACEMENT_PENDING, PAIRING_CODE_USED, LEASE_LOST, SEQUENCE_CONFLICT, TASK_ALREADY_CLAIMED, AI_PROPOSAL_CONFLICT, POLICY_UNRESOLVED, FILE_NOT_READY, EXCHANGE_DUPLICATE_SUSPECTED, BUSINESS_WINDOW_CLOSED, BUDGET_EXHAUSTED, CONSENT_VERSION_CONFLICT, CONSENT_SUBMISSION_PENDING, JOB_INPUT_REVISION_MISMATCH, ORDER_FORM_SELECTION_CHANGED */
+        Error409: {
+            headers: {
+                /** @description 추적 ID */
+                "X-Request-ID"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description 412 오류: VERSION_CONFLICT */
+        Error412: {
+            headers: {
+                /** @description 추적 ID */
+                "X-Request-ID"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description 422 오류: VALIDATION_FAILED, TRACKING_INVALID, PHOTO_REQUIRED, PHOTO_PIXEL_LIMIT_EXCEEDED, MAPPING_INCOMPLETE, PROCEDURE_SIGNATURE_INVALID, NORMALIZATION_INVALID, PII_NOT_REDACTED, AI_RESULT_INVALID, CAPABILITY_UNAVAILABLE, RUNTIME_SIGNATURE_INVALID, SIGNUP_CONSENT_REQUIRED, BUSINESS_WINDOW_START_EQUALS_END, RECONSENT_CONSENT_REQUIRED, BUSINESS_NAME_REQUIRED */
+        Error422: {
+            headers: {
+                /** @description 추적 ID */
+                "X-Request-ID"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description 428 오류: PRECONDITION_REQUIRED */
+        Error428: {
+            headers: {
+                /** @description 추적 ID */
+                "X-Request-ID"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
     parameters: {
         /** @description R146/R147 getHomeSummary 또는 homeFilter 상품 응답의 불투명 token. 첫 요청의 처리 줄·차수·상품 집합·정렬 순서만 고정한다. 같은 token으로 cursor 없이 임의 from/to의 listProducts를 읽으면 표시 매출과 ProductPage.asOf는 요청 시점의 현재 읽기이며 최초 MVCC/asOf로 소급하지 않는다. homeSelection.asOf와 작업/차수의 기준은 최초 시각이다. 상품 요청은 homeFilter와 함께만 허용하며 단독은400 BAD_REQUEST. 현재 권한/활성/가림을 매 요청 재검사하고 범위·token/cursor/기존 cursor 조건 불일치는400 INVALID_CURSOR다. 최초 DB asOf+900초에 만료되며 조회·페이지로 연장하지 않는다. 비민감 만료 기록은 expires_at+24시간까지 유지해 확인되는 만료는410 CURSOR_EXPIRED, 그 뒤 발급 여부를 구별할 수 없으면400 INVALID_CURSOR다. 두 응답 모두 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. R153의 SCR-05와 최초 DB asOf 시각만 공유하며 만료·수명·판별 근거·정리는 독립이다. 일반 cursor 보존 시간·PII/원문/일반 로그 규범은 바꾸지 않는다. */
@@ -2164,6 +2419,10 @@ export interface components {
         To: string;
         /** @description R146/R147 판매 읽기 전용 불투명 token. homeSnapshot/연결 필요 token과 별도 이름 공간이다. 처음 표시한 기간의 상품·결제/클레임·유효 공급가·정렬·행·합계·asOf를 고정한다. from/to는 함께 지정한 UTC Z의 from<to 구간이며 생략은 첫 asOf의 KST 오늘 포함30일이다. 후속 기간 생략은 고정 기간을 유지하고 다른 기간/정렬·현재 인가/가림/활성 범위·token/cursor 불일치는400 INVALID_CURSOR다. 최초 DB asOf+900초 만료이며 요청·페이지로 연장하지 않는다. 비민감 만료 기록은 expires_at+24시간까지 유지해 확인되는 만료는410 CURSOR_EXPIRED, 그 뒤 발급 여부를 구별할 수 없으면400 INVALID_CURSOR다. 두 응답 모두 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 일반 cursor 보존 시간·PII/일반 로그 규범은 바꾸지 않는다. */
         ProductSalesSnapshot: string;
+        /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+        IdempotencyKey: string;
+        /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+        ExpectedRevision: string & unknown;
     };
     requestBodies: never;
     headers: never;
@@ -2300,7 +2559,7 @@ export interface operations {
                 /** @description 불투명 cursor. 같은 권한·필터·정렬에서만 재사용한다. */
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit"];
-                /** @description 주문번호(externalOrderId/externalOrderProductId) 또는 지금 열람 가능한 RecipientView.name의 OR 검색. 상품명은 listProducts q, 구매자 이름은 1단계 제외. 앞뒤 공백 제거→NFC→Unicode 기본 소문자 변환 뒤 리터럴 부분 문자열, 와일드카드/정규식 없음. 빈 정규화 결과400 BAD_REQUEST. 현재 seller/권한/가림을 먼저 적용하며 숨긴 원문/가린 이름/다른 seller는 결과 존재·cursor·건수에도 영향 없음. 다른 필터와 AND, cursor는 정규화 q/권한/필터/정렬/snapshot에 결합. query·cursor·원문을 로그/추적/오류/URL 이력에 기록하지 않는다. */
+                /** @description SCR-02·DEC-051·R512. 주문번호(externalOrderId/externalOrderProductId, 공급처에 전달한 현재·이전 발주 줄의 자체 발주 번호) 또는 현재 열람 가능한 RecipientView.name을 찾는다. NFC로 정규화하고 띄어쓰기·하이픈(-)·영문 대소문자를 가리지 않는다. 주문번호는 전체 일치 또는 앞에서부터 네 글자 이상, 받는 사람 이름은 전체 일치만 허용한다. 자체 발주 번호가 일치하면 해당 주문을 한 번 반환하고 matchedPurchaseOrderLineNumber에 일치한 발주 줄의 표시값을 넣는다. 상품명은 listProducts q, 구매자 이름은 제외한다. 빈 정규화 결과는 400 BAD_REQUEST다. 현재 판매자·권한·가림을 먼저 적용하며 숨긴 원문·가린 이름·다른 판매자의 값은 결과·cursor·건수에 영향이 없다. 다른 필터와 AND, cursor는 정규화 q·권한·필터·정렬·snapshot에 결합한다. 검색어·cursor·원문을 로그·추적·오류·URL 이력에 남기지 않는다. */
                 q?: string;
                 productId?: string;
                 salesOptionId?: string;
@@ -2683,6 +2942,275 @@ export interface operations {
             403: components["responses"]["Error403"];
             /** @description 홈·판매 snapshot/cursor는 최초 DB asOf+900초에 만료되고 요청·페이지 이동으로 연장되지 않는다. expires_at+24시간까지 기록으로 확인되는 만료는 CURSOR_EXPIRED다. 기존 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 그 뒤 확인 불가는400 INVALID_CURSOR다. */
             410: components["responses"]["Error410"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 정상 결과. 빈 목록도 정상이다. */
+            200: {
+                headers: {
+                    /** @description 개인정보·권한별 응답은 저장 캐시 금지. */
+                    "Cache-Control"?: "no-store";
+                    /** @description 추적 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderItem"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    recordTracking: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path: {
+                orderItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description 미가입 공급처 송장 엑셀에서 온 입력에 필요하다. 직접 입력 호출은 생략하며 엑셀에서 번호가 빠진 행은 직접 입력으로 처리하지 않는다. */
+                    purchaseOrderLineNumber?: components["schemas"]["PurchaseOrderLineNumberInput"];
+                    carrierCode: string;
+                    trackingNumber: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 정상 결과. 빈 목록도 정상이다. */
+            200: {
+                headers: {
+                    /** @description 개인정보·권한별 응답은 저장 캐시 금지. */
+                    "Cache-Control"?: "no-store";
+                    /** @description 추적 ID */
+                    "X-Request-ID"?: string;
+                    /** @description 최초 접수 결과 재생 여부 */
+                    "Idempotency-Replayed"?: boolean;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderItem"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    createImport: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "orders" | "products" | "tracking";
+                    /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
+                    fileId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 정상 결과. 빈 목록도 정상이다. */
+            201: {
+                headers: {
+                    /** @description 개인정보·권한별 응답은 저장 캐시 금지. */
+                    "Cache-Control"?: "no-store";
+                    /** @description 추적 ID */
+                    "X-Request-ID"?: string;
+                    /** @description 최초 접수 결과 재생 여부 */
+                    "Idempotency-Replayed"?: boolean;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Import"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                importId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 정상 결과. 빈 목록도 정상이다. */
+            200: {
+                headers: {
+                    /** @description 개인정보·권한별 응답은 저장 캐시 금지. */
+                    "Cache-Control"?: "no-store";
+                    /** @description 추적 ID */
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Import"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    correctImportRow: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path: {
+                importId: string;
+                rowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportRowValues"];
+            };
+        };
+        responses: {
+            /** @description 정상 결과. 빈 목록도 정상이다. */
+            200: {
+                headers: {
+                    /** @description 개인정보·권한별 응답은 저장 캐시 금지. */
+                    "Cache-Control"?: "no-store";
+                    /** @description 추적 ID */
+                    "X-Request-ID"?: string;
+                    /** @description 최초 접수 결과 재생 여부 */
+                    "Idempotency-Replayed"?: boolean;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportRow"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    commitImport: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path: {
+                importId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    rows: {
+                        /** @description 불투명 ID. 판매처 원 식별자도 문자열로 보존한다. */
+                        rowId: string;
+                        expectedRevision: components["schemas"]["Revision"];
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description 정상 결과. 빈 목록도 정상이다. */
+            200: {
+                headers: {
+                    /** @description 개인정보·권한별 응답은 저장 캐시 금지. */
+                    "Cache-Control"?: "no-store";
+                    /** @description 추적 ID */
+                    "X-Request-ID"?: string;
+                    /** @description 최초 접수 결과 재생 여부 */
+                    "Idempotency-Replayed"?: boolean;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RowReceipt"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            410: components["responses"]["Error410"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
         };

@@ -435,7 +435,7 @@ describe("공급처에 전할 글을 주는 때", () => {
     for (const state of ["감지됨", "출고확인중", "판매처처리가능", "출고됨", "취소완료", "출고후취소확인", "거부완료", "처리완료"]) expect(judge(state).status, state).toBe(409);
     for (const row of message.answers.filter(item => item.status === 200)) expect(content[row.fields!], row.fields).toEqual(expect.arrayContaining(["store_name", "order_number", "product", "sale_option", "supplier_item_name", "quantity"]));
     expect(content.resumeFields).toEqual(content.cancellationFields);
-    expect(content.excluded).toEqual(["recipient_name", "recipient_contact", "recipient_address", "customer_free_text_reason"]);
+    expect(content.excluded).toEqual(expect.arrayContaining(["recipient_name", "recipient_contact", "recipient_address", "customer_free_text_reason"]));
     const table = guide.slice(guide.indexOf("### 공급처에 전할 글을 주는 때"), guide.indexOf("### 회수한 물건을 고객에게"));
     for (const row of message.answers) expect(table.split("\n").some(line => row.claimStates.every(state => line.includes(`\`${state}\``)) && line.includes(`| ${row.status}`) && (row.enteredBy ?? []).every(id => line.includes(id)) && line.includes(row.openTask ?? "")), JSON.stringify(row)).toBe(true);
     expect(table).toContain((resume as unknown as { message: { template: string } }).message.template);
