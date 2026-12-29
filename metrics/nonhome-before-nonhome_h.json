@@ -1,0 +1,378 @@
+{
+  "variant": "before",
+  "db": "nonhome_h",
+  "start": "22.85/27.61/21.41",
+  "end": "15.21/24.04/20.64",
+  "results": [
+    {
+      "screen": "detail",
+      "run": 1,
+      "firstBody": 988.9000000357628,
+      "paintedBody": 996,
+      "firstRow": 7712.100000023842,
+      "clearAt": 7712.100000023842,
+      "lcp": 7728,
+      "lcpArea": "list",
+      "bodyLcp": null,
+      "api": [
+        {
+          "path": "/v1/seller/business-name",
+          "start": 213,
+          "end": 322,
+          "status": 200
+        },
+        {
+          "path": "/v1/products/00df0a86-383a-4687-a42e-a2da5f700dc4",
+          "start": 213,
+          "end": 981,
+          "status": 200
+        },
+        {
+          "path": "/v1/home/summary",
+          "start": 213,
+          "end": 4472,
+          "status": 200
+        },
+        {
+          "path": "/v1/products",
+          "start": 214,
+          "end": 7696,
+          "status": 200
+        }
+      ]
+    },
+    {
+      "screen": "detail",
+      "run": 2,
+      "firstBody": 481.39999997615814,
+      "paintedBody": 492,
+      "firstRow": 8352.599999964237,
+      "clearAt": 8352.599999964237,
+      "lcp": 8364,
+      "lcpArea": "list",
+      "bodyLcp": null,
+      "api": [
+        {
+          "path": "/v1/products/00df0a86-383a-4687-a42e-a2da5f700dc4",
+          "start": 135,
+          "end": 477,
+          "status": 200
+        },
+        {
+          "path": "/v1/seller/business-name",
+          "start": 135,
+          "end": 478,
+          "status": 200
+        },
+        {
+          "path": "/v1/home/summary",
+          "start": 135,
+          "end": 4148,
+          "status": 200
+        },
+        {
+          "path": "/v1/products",
+          "start": 135,
+          "end": 8324,
+          "status": 200
+        }
+      ]
+    },
+    {
+      "screen": "detail",
+      "run": 3,
+      "firstBody": 4256.399999976158,
+      "paintedBody": 4272,
+      "firstRow": 7091,
+      "clearAt": 7091,
+      "lcp": 7100,
+      "lcpArea": "list",
+      "bodyLcp": null,
+      "api": [
+        {
+          "path": "/v1/products/00df0a86-383a-4687-a42e-a2da5f700dc4",
+          "start": 123,
+          "end": 4243,
+          "status": 200
+        },
+        {
+          "path": "/v1/seller/business-name",
+          "start": 123,
+          "end": 4245,
+          "status": 200
+        },
+        {
+          "path": "/v1/home/summary",
+          "start": 124,
+          "end": 3957,
+          "status": 200
+        },
+        {
+          "path": "/v1/products",
+          "start": 124,
+          "end": 7060,
+          "status": 200
+        }
+      ]
+    },
+    {
+      "screen": "detail",
+      "run": 4,
+      "firstBody": 491.30000001192093,
+      "paintedBody": 500,
+      "firstRow": 7277.900000035763,
+      "clearAt": 7277.900000035763,
+      "lcp": 7296,
+      "lcpArea": "list",
+      "bodyLcp": null,
+      "api": [
+        {
+          "path": "/v1/products/00df0a86-383a-4687-a42e-a2da5f700dc4",
+          "start": 140,
+          "end": 483,
+          "status": 200
+        },
+        {
+          "path": "/v1/seller/business-name",
+          "start": 140,
+          "end": 484,
+          "status": 200
+        },
+        {
+          "path": "/v1/home/summary",
+          "start": 140,
+          "end": 3256,
+          "status": 200
+        },
+        {
+          "path": "/v1/products",
+          "start": 141,
+          "end": 7259,
+          "status": 200
+        }
+      ]
+    },
+    {
+      "screen": "detail",
+      "run": 5,
+      "firstBody": 616.8999999761581,
+      "paintedBody": 628,
+      "firstRow": 7005.800000011921,
+      "clearAt": 7005.800000011921,
+      "lcp": 7016,
+      "lcpArea": "list",
+      "bodyLcp": null,
+      "api": [
+        {
+          "path": "/v1/products/00df0a86-383a-4687-a42e-a2da5f700dc4",
+          "start": 163,
+          "end": 602,
+          "status": 200
+        },
+        {
+          "path": "/v1/seller/business-name",
+          "start": 163,
+          "end": 606,
+          "status": 200
+        },
+        {
+          "path": "/v1/home/summary",
+          "start": 163,
+          "end": 4135,
+          "status": 200
+        },
+        {
+          "path": "/v1/products",
+          "start": 163,
+          "end": 6981,
+          "status": 200
+        }
+      ]
+    },
+    {
+      "screen": "mapping",
+      "run": 1,
+      "firstBody": 6516.099999964237,
+      "paintedBody": null,
+      "firstRow": 4245.399999976158,
+      "clearAt": 6516.099999964237,
+      "lcp": 6528,
+      "lcpArea": "body",
+      "bodyLcp": 6528,
+      "api": [
+        {
+          "path": "/v1/products",
+          "start": 142,
+          "end": 4229,
+          "status": 200
+        },
+        {
+          "path": "/v1/listing-connection-rows",
+          "start": 142,
+          "end": 6501,
+          "status": 200
+        },
+        {
+          "path": "/v1/seller/business-name",
+          "start": 142,
+          "end": 6509,
+          "status": 200
+        },
+        {
+          "path": "/v1/home/summary",
+          "start": 142,
+          "end": 10162,
+          "status": 503
+        }
+      ]
+    },
+    {
+      "screen": "mapping",
+      "run": 2,
+      "firstBody": 5197.199999988079,
+      "paintedBody": null,
+      "firstRow": 8322.899999976158,
+      "clearAt": 8322.899999976158,
+      "lcp": 5208,
+      "lcpArea": "body",
+      "bodyLcp": 5208,
+      "api": [
+        {
+          "path": "/v1/seller/business-name",
+          "start": 95,
+          "end": 2935,
+          "status": 200
+        },
+        {
+          "path": "/v1/listing-connection-rows",
+          "start": 95,
+          "end": 5184,
+          "status": 200
+        },
+        {
+          "path": "/v1/home/summary",
+          "start": 96,
+          "end": 2933,
+          "status": 200
+        },
+        {
+          "path": "/v1/products",
+          "start": 96,
+          "end": 8298,
+          "status": 200
+        }
+      ]
+    },
+    {
+      "screen": "mapping",
+      "run": 3,
+      "firstBody": 2439.699999988079,
+      "paintedBody": null,
+      "firstRow": 9010.399999976158,
+      "clearAt": 9010.399999976158,
+      "lcp": 2452,
+      "lcpArea": "body",
+      "bodyLcp": 2452,
+      "api": [
+        {
+          "path": "/v1/listing-connection-rows",
+          "start": 104,
+          "end": 2420,
+          "status": 200
+        },
+        {
+          "path": "/v1/seller/business-name",
+          "start": 104,
+          "end": 2421,
+          "status": 200
+        },
+        {
+          "path": "/v1/home/summary",
+          "start": 105,
+          "end": 5215,
+          "status": 200
+        },
+        {
+          "path": "/v1/products",
+          "start": 105,
+          "end": 8977,
+          "status": 200
+        }
+      ]
+    },
+    {
+      "screen": "mapping",
+      "run": 4,
+      "firstBody": 2237.100000023842,
+      "paintedBody": null,
+      "firstRow": 7894.900000035763,
+      "clearAt": 7918.300000011921,
+      "lcp": 2256,
+      "lcpArea": "body",
+      "bodyLcp": 2256,
+      "api": [
+        {
+          "path": "/v1/listing-connection-rows",
+          "start": 98,
+          "end": 2227,
+          "status": 200
+        },
+        {
+          "path": "/v1/home/summary",
+          "start": 98,
+          "end": 4998,
+          "status": 200
+        },
+        {
+          "path": "/v1/seller/business-name",
+          "start": 98,
+          "end": 7881,
+          "status": 200
+        },
+        {
+          "path": "/v1/products",
+          "start": 99,
+          "end": 7881,
+          "status": 200
+        }
+      ]
+    },
+    {
+      "screen": "mapping",
+      "run": 5,
+      "firstBody": 2382.5,
+      "paintedBody": null,
+      "firstRow": 5254.099999964237,
+      "clearAt": 5254.099999964237,
+      "lcp": 2400,
+      "lcpArea": "body",
+      "bodyLcp": 2400,
+      "api": [
+        {
+          "path": "/v1/listing-connection-rows",
+          "start": 101,
+          "end": 2373,
+          "status": 200
+        },
+        {
+          "path": "/v1/seller/business-name",
+          "start": 101,
+          "end": 2377,
+          "status": 200
+        },
+        {
+          "path": "/v1/products",
+          "start": 101,
+          "end": 5239,
+          "status": 200
+        },
+        {
+          "path": "/v1/home/summary",
+          "start": 101,
+          "end": 8852,
+          "status": 200
+        }
+      ]
+    }
+  ]
+}

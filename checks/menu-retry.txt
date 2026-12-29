@@ -1,0 +1,6 @@
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/work-menu.spec.ts:18:1 › 먼저 확인할 일 수는 홈에서는 메뉴에 없고 다른 화면에서만 이름과 함께 붙는다 (675ms)
+
+  1 passed (1.2s)

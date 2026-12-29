@@ -1,0 +1,854 @@
+{
+ "url": "http://127.0.0.1:55984/products/00df0a86-383a-4687-a42e-a2da5f700dc4",
+ "work": true,
+ "fillerSource": "references/web-screen-rules.md",
+ "views": {
+  "320": {
+   "overflow": 0,
+   "causes": []
+  },
+  "390": {
+   "overflow": 0,
+   "causes": []
+  },
+  "1024": {
+   "overflow": 0,
+   "causes": []
+  },
+  "1440": {
+   "fonts": [
+    {
+     "fams": [
+      "pretendard"
+     ],
+     "chars": 5773
+    }
+   ],
+   "sizes": [
+    {
+     "px": 20,
+     "members": [
+      20
+     ],
+     "chars": 25,
+     "els": 5
+    },
+    {
+     "px": 14,
+     "members": [
+      15,
+      14
+     ],
+     "chars": 8476,
+     "els": 471
+    }
+   ],
+   "glass": 0,
+   "motion": {
+    "count": 0,
+    "unreadSheets": [],
+    "sample": []
+   },
+   "reducedMotion": true,
+   "tableRows": {
+    "total": 0,
+    "firstScreen": 0
+   }
+  }
+ },
+ "findings": [
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W3",
+   "sel": "div.product-results>ul>li",
+   "value": "줄 폭 40.2em",
+   "allowed": false,
+   "vp": "1440"
+  },
+  {
+   "id": "W6",
+   "sel": "document",
+   "value": "표 행을 찾지 못함(tbody tr·role=row 없음)",
+   "allowed": false,
+   "vp": "1440"
+  }
+ ],
+ "basics": {
+  "390": {
+   "chars": 209,
+   "under14Pct": 0,
+   "sizes": [
+    20,
+    15,
+    14
+   ],
+   "weights": [
+    "400",
+    "500",
+    "600",
+    "700"
+   ],
+   "ctrlHeights": [
+    48
+   ],
+   "small36": 0,
+   "gapMain": [
+    4,
+    8,
+    12,
+    16,
+    20,
+    24
+   ],
+   "offLadderPct": 0,
+   "shadows": 0,
+   "radii": [
+    "8",
+    "4",
+    "16"
+   ]
+  },
+  "1440": {
+   "chars": 6111,
+   "under14Pct": 0,
+   "sizes": [
+    15,
+    14
+   ],
+   "weights": [
+    "400",
+    "500"
+   ],
+   "ctrlHeights": [
+    40
+   ],
+   "small36": 0,
+   "gapMain": [
+    4,
+    8,
+    12,
+    16,
+    20
+   ],
+   "offLadderPct": 0.5,
+   "shadows": 0,
+   "radii": [
+    "8",
+    "12",
+    "4",
+    "16"
+   ]
+  },
+  "line": "기본기(참고): 14px 미만 글자 0% · 크기 2종 · 굵기 2종 · 버튼·입력칸 높이 1종(36px 미만 0) · 간격 5종(사다리 밖 0.5%) · 그림자 0종 · 모서리 4종",
+  "ladder": {
+   "values": [
+    4,
+    8,
+    12,
+    16,
+    20,
+    24,
+    28,
+    40
+   ],
+   "source": "base.tokens.json"
+  }
+ },
+ "counts": {
+  "FAIL": 0,
+  "WARN": 101,
+  "ALLOW": 0
+ }
+}

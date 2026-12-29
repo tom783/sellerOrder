@@ -1,0 +1,106 @@
+측정 시작 2026-12-30 01:12:03 KST
+before nonhome_s detail 1 3339 4915 4915 4936 list []
+before nonhome_s detail 2 2818 2600 2818 2632 list []
+before nonhome_s detail 3 1573 2266 2290 2280 list []
+before nonhome_s detail 4 662 602 662 616 list []
+before nonhome_s detail 5 195 714 714 724 list []
+before nonhome_s mapping 1 809 626 1272 820 body []
+before nonhome_s mapping 2 1420 1174 1420 1428 body []
+before nonhome_s mapping 3 502 1381 1381 512 body []
+before nonhome_s mapping 4 879 1301 1317 888 body []
+before nonhome_s mapping 5 306 1162 1162 316 body []
+중앙값 before nonhome_s detail {
+  firstBody: 1573,
+  paintedBody: 1584,
+  firstRow: 2266,
+  clearAt: 2290,
+  lcp: 2280,
+  load: '23.83/28.50/21.33 → 25.10/28.43/21.51'
+}
+중앙값 before nonhome_s mapping {
+  firstBody: 809,
+  paintedBody: NaN,
+  firstRow: 1174,
+  clearAt: 1317,
+  lcp: 820,
+  load: '23.83/28.50/21.33 → 25.10/28.43/21.51'
+}
+after nonhome_s detail 1 443 1043 1043 1060 list []
+after nonhome_s detail 2 244 785 785 800 list []
+after nonhome_s detail 3 180 669 669 680 list []
+after nonhome_s detail 4 226 735 735 752 list []
+after nonhome_s detail 5 220 820 820 844 list []
+after nonhome_s mapping 1 328 871 871 340 body []
+after nonhome_s mapping 2 322 878 878 332 body []
+after nonhome_s mapping 3 359 847 847 368 body []
+after nonhome_s mapping 4 325 776 776 336 body []
+after nonhome_s mapping 5 354 856 856 364 body []
+중앙값 after nonhome_s detail {
+  firstBody: 226,
+  paintedBody: 236,
+  firstRow: 785,
+  clearAt: 785,
+  lcp: 800,
+  load: '25.10/28.43/21.51 → 23.62/27.84/21.46'
+}
+중앙값 after nonhome_s mapping {
+  firstBody: 328,
+  paintedBody: NaN,
+  firstRow: 856,
+  clearAt: 856,
+  lcp: 340,
+  load: '25.10/28.43/21.51 → 23.62/27.84/21.46'
+}
+before nonhome_h detail 1 989 7712 7712 7728 list []
+before nonhome_h detail 2 481 8353 8353 8364 list []
+before nonhome_h detail 3 4256 7091 7091 7100 list []
+before nonhome_h detail 4 491 7278 7278 7296 list []
+before nonhome_h detail 5 617 7006 7006 7016 list []
+before nonhome_h mapping 1 6516 4245 6516 6528 body [ [ '/v1/home/summary', 503 ] ]
+before nonhome_h mapping 2 5197 8323 8323 5208 body []
+before nonhome_h mapping 3 2440 9010 9010 2452 body []
+before nonhome_h mapping 4 2237 7895 7918 2256 body []
+before nonhome_h mapping 5 2383 5254 5254 2400 body []
+중앙값 before nonhome_h detail {
+  firstBody: 617,
+  paintedBody: 628,
+  firstRow: 7278,
+  clearAt: 7278,
+  lcp: 7296,
+  load: '22.85/27.61/21.41 → 15.21/24.04/20.64'
+}
+중앙값 before nonhome_h mapping {
+  firstBody: 2440,
+  paintedBody: NaN,
+  firstRow: 7895,
+  clearAt: 7918,
+  lcp: 2452,
+  load: '22.85/27.61/21.41 → 15.21/24.04/20.64'
+}
+after nonhome_h detail 1 878 5630 5630 5648 list []
+after nonhome_h detail 2 439 3728 3728 3744 list []
+after nonhome_h detail 3 518 3335 3335 3352 list []
+after nonhome_h detail 4 381 3151 3151 3160 list []
+after nonhome_h detail 5 451 3447 3447 3456 list []
+after nonhome_h mapping 1 2372 5332 5332 2384 body []
+after nonhome_h mapping 2 2200 5792 5792 2212 body []
+after nonhome_h mapping 3 2216 5316 5316 2228 body []
+after nonhome_h mapping 4 2133 5061 5061 2144 body []
+after nonhome_h mapping 5 2237 5028 5028 2248 body []
+중앙값 after nonhome_h detail {
+  firstBody: 451,
+  paintedBody: 464,
+  firstRow: 3447,
+  clearAt: 3447,
+  lcp: 3456,
+  load: '15.11/23.87/20.60 → 12.09/21.03/19.81'
+}
+중앙값 after nonhome_h mapping {
+  firstBody: 2216,
+  paintedBody: NaN,
+  firstRow: 5316,
+  clearAt: 5316,
+  lcp: 2228,
+  load: '15.11/23.87/20.60 → 12.09/21.03/19.81'
+}
+측정 종료 2026-12-30 01:15:45 KST

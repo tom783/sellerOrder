@@ -1,0 +1,8 @@
+after detail desktop { page: [ 1440, 1440 ], area: [ 980, 792 ], list: [ 11800, 576 ] }
+after detail tablet { page: [ 1024, 1024 ], area: [ 980, 664 ], list: [ 11800, 448 ] }
+after detail mobile { page: [ 390, 390 ], area: [ 839, 839 ], list: [ 0, 0 ] }
+after detail narrow { page: [ 320, 320 ], area: [ 860, 860 ], list: [ 0, 0 ] }
+after mapping desktop { page: [ 1440, 1440 ], area: [ 3748, 792 ], list: [ 11800, 576 ] }
+after mapping tablet { page: [ 1024, 1024 ], area: [ 3748, 664 ], list: [ 11800, 448 ] }
+after mapping mobile { page: [ 390, 390 ], area: [ 3761, 3761 ], list: [ 0, 0 ] }
+after mapping narrow { page: [ 320, 320 ], area: [ 3761, 3761 ], list: [ 0, 0 ] }
