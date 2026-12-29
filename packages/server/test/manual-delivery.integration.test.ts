@@ -523,14 +523,13 @@ describe("두 요청이 겹침", () => {
     const pressed = await behind(o, walk(o, "송장", "ORD-15"), walk(o, "CAN-08"), () => press(o.claim, "manual-delivered", at), true);
     expect(pressed).toMatchObject({ status: 409, body: { currentState: "출고됨" } }); expect(await marks(o.claim)).toEqual([]);
   });
-  // 알려진 한계: 대표 인증 없이 송장을 넣는 저장은 commit 때 submitted_by의 외래 키로 users를 기다린다.
-  // 누른 쪽은 users를 쥔 채 상품주문을 기다리므로 교착한다. 누른 쪽이 지고 아무것도 남지 않으며, 다시 보내면 지금 상태로 답한다.
-  it("대표 인증 없이 넣은 송장과 엇갈리면 503이고 아무것도 남지 않으며 다시 보낼 수 있다", async () => {
+  // 송장을 넣는 저장은 commit 때 submitted_by의 외래 키로 users를 확인한다. 인증이 쥔 users 행을 기다리지 않으므로(DB.md §35) 교착하지 않는다.
+  it("대표 인증 없이 넣은 송장(이미 보냈대요)이 먼저면 교착 없이 기다렸다가 409고 아무것도 남지 않는다", async () => {
     const o = await asking("CAN-27"), at = await version(o.claim), key = randomUUID(), count = await receipts();
     const pressed = await behind(o, walk(o, "송장", "ORD-15"), walk(o, "CAN-08"), () => press(o.claim, "manual-delivered", at, { key }));
-    expect(pressed).toMatchObject({ status: 503, body: { retryable: true } });
+    expect(pressed).toMatchObject({ status: 409, body: { code: "INVALID_TRANSITION", currentState: "출고됨" } });
     expect(await marks(o.claim)).toEqual([]); expect(await receipts()).toBe(count); expect((await events("claim_id", o.claim)).at(-1)).toBe("CAN-08");
-    expect(JSON.parse(logs.splice(0).join())).toEqual({ event: "request_failed", traceId: pressed.body.traceId, category: "database_failure" });
+    expect(logs.splice(0)).toEqual([]);
     expect(await press(o.claim, "manual-delivered", at, { key })).toMatchObject({ status: 409, body: { currentState: "출고됨" } });
   });
   it("전달함이 먼저면 공급처의 답이 이어서 저장된다", async () => {

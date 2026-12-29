@@ -517,7 +517,7 @@ CREATE FUNCTION public.so_auth_lock_user(p_user uuid) RETURNS public.users
 DECLARE u users; BEGIN
  IF current_setting('role') IN ('sellerorder_auth','sellerorder_app') AND p_user IS DISTINCT FROM so_user_id() THEN
   RAISE EXCEPTION 'so_auth_lock_user: 다른 user 문맥' USING ERRCODE='42501'; END IF;
- SELECT * INTO u FROM users WHERE id=p_user FOR UPDATE;
+ SELECT * INTO u FROM users WHERE id=p_user FOR NO KEY UPDATE;
  IF u.id IS NULL THEN RAISE EXCEPTION 'so_auth_lock_user: user 없음' USING ERRCODE='42501'; END IF;
  RETURN u;
 END $$;
@@ -6178,7 +6178,7 @@ CREATE FUNCTION public.so_signup_guard() RETURNS trigger
     AS $$
 DECLARE u record; required_count integer;
 BEGIN
-  SELECT * INTO u FROM users WHERE id=NEW.id FOR UPDATE;
+  SELECT * INTO u FROM users WHERE id=NEW.id FOR NO KEY UPDATE;
   IF u.signup_completed_at IS NOT NULL AND (TG_OP='INSERT' OR OLD.signup_completed_at IS NULL) THEN
     SELECT count(*) INTO required_count FROM (
       SELECT DISTINCT ON(consent_kind) consent_kind,action FROM user_consent_events WHERE user_id=u.id AND consent_kind IN ('terms','privacy_processing') ORDER BY consent_kind,sequence DESC
@@ -24378,4 +24378,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261228060000'),
     ('20261228070000'),
     ('20261228080000'),
-    ('20261228090000');
+    ('20261228090000'),
+    ('20261229010000');
