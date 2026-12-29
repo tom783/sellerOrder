@@ -148,9 +148,9 @@ try {
   await run(theirs, releaseTheirs); assert.equal(await held(), 0);
   await deny("배정 직접 지우기", mine, { code: "42501" }, db => db.query("DELETE FROM po_assignments WHERE batch_id=$1", [mine.batch]));
   await deny("안 끝난 줄의 배정 풀기", mine, { by: "so_release_ended_assignment", message: "끝난 줄의 배정 없음" }, db => db.query("SELECT so_release_ended_assignment($1,$2)", [mine.batch, mine.items[0]!.item]));
-  assert.deepEqual((await root.query("SELECT p.proname FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND has_function_privilege('sellerorder_app',p.oid,'EXECUTE') AND (p.proname LIKE 'so\\_handoff\\_%' OR p.proname LIKE 'so\\_confirmation\\_%' OR p.proname IN ('so_batch_answer_counts','so_release_ended_assignment')) ORDER BY 1")).rows.map(r => r.proname), ["so_batch_answer_counts", "so_confirmation_due_at", "so_confirmation_started_at", "so_handoff_exchange_question", "so_release_ended_assignment"]);
+  assert.deepEqual((await root.query("SELECT p.proname FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND has_function_privilege('sellerorder_app',p.oid,'EXECUTE') AND (p.proname LIKE 'so\\_handoff\\_%' OR p.proname LIKE 'so\\_confirmation\\_%' OR p.proname IN ('so_batch_answer_counts','so_release_ended_assignment')) ORDER BY 1")).rows.map(r => r.proname), ["so_batch_answer_counts", "so_confirmation_due_at", "so_confirmation_started_at", "so_handoff_dispatch_asked", "so_handoff_exchange_question", "so_release_ended_assignment"]);
   assert.equal(await count("pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.prosecdef AND (p.proname LIKE 'so\\_handoff\\_%' OR p.proname LIKE 'so\\_confirmation\\_%' OR p.proname='so_release_ended_assignment') AND NOT coalesce(p.proconfig::text LIKE '%search_path=pg_catalog, public, pg_temp%',false)"), 0);
-  ok("MH09 다른 판매자의 판·기록·배정은 보이지도 바뀌지도 않음. 파일 전달 관련 앱 실행 허용 함수 5개");
+  ok("MH09 다른 판매자의 판·기록·배정은 보이지도 바뀌지도 않음. 파일 전달 관련 앱 실행 허용 함수 6개");
 
   // MH10 보존: 원본 파기 뒤 판과 기록은 남고 다시 받지 못한다. 판이 하나인 차수의 5년 파기는 함께 지운다(판이 둘 이상일 때는 DB.md §23.10, T277-213)
   const k = await make(2, { bare: true }); await run(k, db => h.download(db, k)); const kept = await h.current(root, k); await run(k, db => h.mark(db, k));
