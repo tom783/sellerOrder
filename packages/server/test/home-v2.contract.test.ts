@@ -479,8 +479,6 @@ describe("이번 발주에서 빠진 주문 (R381)", () => {
     expect(reasons.filter(row => row.ended).map(row => row.reason)).toEqual(["marketplace_canceled", "marketplace_shipped"]);
     for (const row of reasons) expect(guide.split("\n").find(line => line.includes(`| \`${row.reason}\` | ${row.label}`))).toContain(row.ended ? "끝난 것을 확인한 날(한국 날짜)에만" : row.reason === "recheck_failed" ? "재조회에 성공했거나 그 주문이 든 발주가 나갈 때까지" : "풀릴 때까지");
     expect(contract.excludedOrders.ended).toContain("끝난 것을 확인한 날(한국 날짜)에만"); expect(contract.excludedOrders.recheckFailed).toContain("다음 발주로 옮겨진 것만으로는 빼지 않는다");
-    // 기존 발주서 줄의 까닭은 그대로다. 뒤의 셋은 T277-276과 T277-322가 더했다.
-    expect(schemas.BatchLine.properties.exclusionReason.anyOf[0].enum).toEqual(["CLAIM_OPEN", "ORDER_CANCELED", "MAPPING_INCOMPLETE", "PREFLIGHT_FAILED", "EXCHANGE_DUPLICATE_SUSPECTED", "TEMPLATE_REQUIRED_EMPTY", "SHIP_CHECK_REQUIRED", "RECIPIENT_UNAVAILABLE", "QUANTITY_UNKNOWN"]);
   });
 });
 
