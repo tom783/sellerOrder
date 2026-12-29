@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { fixture } from "./pg-fixture.ts";
-import { homeValues, hours, kstAt } from "./fixtures/home-values.ts";
+import { homeBusinessDay, homeValues, type HomeDates } from "./fixtures/home-values.ts";
 import { schemaErrors, webErrors } from "./fixtures/openapi-schema.ts";
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
 import { HomeReadRepository, type HomeFacts } from "../src/read-home.ts";
@@ -20,7 +20,10 @@ type Page = S["HomeDispatchPage"];
 type Order = { item: string; run: string };
 type More = { item?: Record<string, unknown>; run?: Record<string, unknown> };
 let pg: Awaited<ReturnType<typeof fixture>>, http: Http;
-beforeAll(async () => { pg = await fixture(); http = await readProviderHttp(pg); });
+let startDay: Awaited<ReturnType<typeof homeBusinessDay>>;
+let hours: HomeDates["hours"], kstAt: HomeDates["kstAt"];
+beforeAll(async () => { pg = await fixture(); startDay = await homeBusinessDay(pg); http = await readProviderHttp(pg); });
+beforeEach(async () => { ({ hours, kstAt } = await startDay()); });
 afterAll(async () => { await http?.close(); await pg?.close(); });
 
 async function get<T>(schema: string, path: string, token: string, client = http): Promise<T> {
@@ -30,7 +33,7 @@ async function get<T>(schema: string, path: string, token: string, client = http
   return body as T;
 }
 async function read(label: string, build: (v: Values, owner: Owner) => Promise<void>) {
-  const o = await pg.owner(label), v = homeValues(pg, o);
+  const o = await pg.owner(label), v = homeValues(pg, o, hours);
   await v.build(async () => { await v.source(); await build(v, o); });
   return { o, v, ...await again(o) };
 }
@@ -84,7 +87,7 @@ describe("빠진 까닭", () => {
     const seen = await read("까닭마다 하나", async v => {
       const farm = ids.farm = await v.supplier("과수원"), today = await v.batch(farm, [], onDay(0)), template = await templateOf(v, farm, ["받는 분 주소", "전화", "　"], ["recipient_address", "recipient_phone", "recipient_address"]);
       const order = async (name: string, state: string, more: More = {}, product = withSupplier(farm)) => { const { option } = await v.product(name, product), made = await v.order(option, state, more); ids[name] = made.item; return made; };
-      await order("판매처 취소", "이행중단", { item: { cancel_confirmed_at: new Date() }, run: { ended_at: new Date() } });
+      await order("판매처 취소", "이행중단", { item: { cancel_confirmed_at: hours(0) }, run: { ended_at: hours(0) } });
       const asked = await order("취소 요청", "발주보류"); await v.exception("claim", await v.claim(asked.item, "cancel", "판매처처리가능"), "클레임", hours(5), false);
       const exchange = randomUUID(), resend = await order("교환 확인", "발주보류", { run: { kind: "replacement", replacement_claim_id: exchange } });
       await v.claim(resend.item, "exchange", "재발송대기", null, null, { id: exchange, exchange_outcome: "rejected", exchange_outcome_at: hours(-2) }); await v.exception("claim", exchange, "클레임", null, false);
@@ -113,7 +116,7 @@ describe("빠진 까닭", () => {
       const unlinked = await v.listing("연결도 안 된 취소 요청", "발견됨"); await cancel(await v.order(null, "매칭필요", { item: { listing_id: unlinked } }));
       const make = async (name: string, state: string, product: object = withSupplier(farm), more: More = {}) => v.order((await v.product(name, product as never)).option, state, more);
       await cancel(await make("공급처도 없는 취소 요청", "발주대기", {}));
-      const done = await make("취소 요청 뒤 취소 완료", "이행중단", withSupplier(farm), { item: { cancel_confirmed_at: new Date() }, run: { ended_at: new Date() } }); await v.claim(done.item, "cancel", "판매처처리가능");
+      const done = await make("취소 요청 뒤 취소 완료", "이행중단", withSupplier(farm), { item: { cancel_confirmed_at: hours(0) }, run: { ended_at: hours(0) } }); await v.claim(done.item, "cancel", "판매처처리가능");
       const exchange = randomUUID(), both = await make("취소도 있는 멈춘 재발송", "발주보류", withSupplier(farm), { run: { kind: "replacement", replacement_claim_id: exchange } });
       await v.claim(both.item, "exchange", "재발송대기", null, null, { id: exchange, exchange_outcome: "rejected", exchange_outcome_at: hours(-2) }); await cancel(both);
       const failed = async (name: string, product: object) => { const order = await make(name, "발주대기", product, { item: { external_observed_at: hours(-30) } }); await exclude(v, today, order, "재조회 실패", hours(-25)); return order; };
@@ -243,7 +246,7 @@ describe("세는 때와 세지 않는 것", () => {
       // 내일 이후 발주에서만 빠진 주문. 까닭을 모르는 보류라도 어차피 세지 않는다.
       const later = await make("내일 발주", "발주보류"); await v.claim(later.item, "cancel", "판매처처리가능"); await exclude(v, await on(later, 1), later, "클레임 보류");
       const hold = await make("내일 발주의 모르는 보류", "발주보류"); await exclude(v, await on(hold, 1), hold, "발송 확인");
-      const ended = await make("내일 발주의 취소", "이행중단", { item: { cancel_confirmed_at: new Date() }, run: { ended_at: new Date() } }); await exclude(v, await on(ended, 1), ended, "클레임 보류");
+      const ended = await make("내일 발주의 취소", "이행중단", { item: { cancel_confirmed_at: hours(0) }, run: { ended_at: hours(0) } }); await exclude(v, await on(ended, 1), ended, "클레임 보류");
       // SCN-EXC-11: "빼기"와 공급처를 바꿔 옮긴 주문은 새 줄이 뒤의 발주에 있다.
       for (const [name, supplier] of [["빼기", farm], ["공급처를 바꿈", old]] as const) { const order = await make(name), from = await on(order, 0, "취소됨", {}, supplier); await pg.setup.query("UPDATE po_lines SET ended_at=$2,created_at=$3 WHERE batch_id=$1", [from, hours(-1), hours(-40)]); await pg.setup.query("DELETE FROM po_assignments WHERE batch_id=$1", [from]); await on(order, 1); }
       await make("발주 시각이 없어 기다림");
@@ -254,8 +257,8 @@ describe("세는 때와 세지 않는 것", () => {
       // 끝났거나 이미 나간 주문
       await make("어제 끝난 취소", "이행중단", { item: { cancel_confirmed_at: kstAt(-1, 23) }, run: { ended_at: hours(-1) } });
       await make("이미 보냈다고 답한 주문", "이행중단", { run: { ended_at: hours(-1) } });
-      const gone = await make("나간 뒤 취소", "이행중단", { item: { cancel_confirmed_at: new Date() }, run: { ended_at: new Date() } }); await on(gone, -1, "전달됨", sent());
-      await make("출고된 주문의 취소", "송장수령", { item: { cancel_confirmed_at: new Date() } });
+      const gone = await make("나간 뒤 취소", "이행중단", { item: { cancel_confirmed_at: hours(0) }, run: { ended_at: hours(0) } }); await on(gone, -1, "전달됨", sent());
+      await make("출고된 주문의 취소", "송장수령", { item: { cancel_confirmed_at: hours(0) } });
       const returned = await make("어제 들어온 반품", "발주보류"); await v.claim(returned.item, "return", "접수감지", null, null, { created_at: kstAt(-1, 12) });
       const suspect = await make("교환 중복 의심"); await exclude(v, await today(), suspect, "교환 중복 의심");
       const ready = await make("오늘 나갈 주문"); await on(ready, 0);
@@ -264,7 +267,7 @@ describe("세는 때와 세지 않는 것", () => {
     expect((await stored(seen.summary.snapshot))[0]).toMatchObject({ excluded_order_count: "0", order_item_id: null });
   });
   it("자정을 넘기면 어제 끝난 취소는 세지 않고 막힌 주문은 그대로 세며, 내일이던 발주가 오늘이 된다", async () => {
-    const o = await pg.owner("자정"), v = homeValues(pg, o), day = (text: string) => new Date(`${text}+09:00`);
+    const o = await pg.owner("자정"), v = homeValues(pg, o, hours), day = (text: string) => new Date(`${text}+09:00`);
     await v.build(async () => {
       await v.source(); const farm = await v.supplier("과수원"), make = async (name: string, state: string, more: More = {}) => v.order((await v.product(name, withSupplier(farm))).option, state, more);
       await make("끝난 취소", "이행중단", { item: { cancel_confirmed_at: day("2026-12-26T23:59:59.999") }, run: { ended_at: day("2026-12-26T23:59:59.999") } });
@@ -295,15 +298,15 @@ describe("모름", () => {
     const farm = await v.supplier("과수원"), held = await v.order((await v.product("취소 요청", withSupplier(farm))).option, "발주보류"); await v.claim(held.item, "cancel", "판매처처리가능"); await build(v, farm);
   });
   it.each<[string, string, (v: Values, farm: string) => Promise<unknown>]>([
-    ["오늘 반품이 온 보내지 않은 주문", "claim_on_unsent", async (v, farm) => v.claim((await v.order((await v.product("상품", withSupplier(farm))).option, "발주보류")).item, "return", "접수감지")],
-    ["오늘 들어와 끝난 교환", "claim_on_unsent", async (v, farm) => v.claim((await v.order((await v.product("상품", withSupplier(farm))).option, "발주대기")).item, "exchange", "처리완료", null, null, { closed_at: new Date() })],
+    ["오늘 반품이 온 보내지 않은 주문", "claim_on_unsent", async (v, farm) => v.claim((await v.order((await v.product("상품", withSupplier(farm))).option, "발주보류")).item, "return", "접수감지", null, null, { created_at: hours(0) })],
+    ["오늘 들어와 끝난 교환", "claim_on_unsent", async (v, farm) => v.claim((await v.order((await v.product("상품", withSupplier(farm))).option, "발주대기")).item, "exchange", "처리완료", null, null, { created_at: hours(0), closed_at: hours(0) })],
     ["판매처가 만든 재발송의 반품", "resend_shipped", async (v, farm) => v.claim((await v.order((await v.product("상품", withSupplier(farm))).option, "발주보류", { item: { external_order_type: "EXCHANGE_REPLACEMENT" } })).item, "return", "접수감지", null, null, { created_at: kstAt(-3, 9) })],
     ["까닭이 없는 보류", "hold_reason", async (v, farm) => v.order((await v.product("상품", withSupplier(farm))).option, "발주보류")],
     ["아직 살피지 않은 주문", "unjudged_order", async (v, farm) => v.order((await v.product("상품", withSupplier(farm))).option, "신규")],
     ["칸을 모르는 빈칸", "template_columns", async (v, farm) => { const order = await v.order((await v.product("상품", withSupplier(farm))).option, "발주대기"); await v.exception("order_item", order.item, "발주", null, false, { kind: "template_required_missing", supplier_id: farm }); }],
     ["확인한 때가 무한대인 재조회 실패", "recheck_time", async (v, farm) => { const order = await v.order((await v.product("상품", withSupplier(farm))).option, "발주대기"); await exclude(v, await v.batch(farm, [order], onDay(0)), order, "재조회 실패"); await pg.setup.query("UPDATE po_exclusions SET checked_at='infinity' WHERE order_item_id=$1", [order.item]); }],
-    ["확인한 날이 내일인 취소", "cancel_date", async (v, farm) => v.order((await v.product("상품", withSupplier(farm))).option, "이행중단", { item: { cancel_confirmed_at: kstAt(1, 9) }, run: { ended_at: new Date() } })],
-    ["무한대인 취소 확인", "cancel_date", async (v, farm) => { const order = await v.order((await v.product("상품", withSupplier(farm))).option, "이행중단", { run: { ended_at: new Date() } }); await pg.setup.query("UPDATE order_items SET cancel_confirmed_at='infinity' WHERE id=$1", [order.item]); }],
+    ["확인한 날이 내일인 취소", "cancel_date", async (v, farm) => v.order((await v.product("상품", withSupplier(farm))).option, "이행중단", { item: { cancel_confirmed_at: kstAt(1, 9) }, run: { ended_at: hours(0) } })],
+    ["무한대인 취소 확인", "cancel_date", async (v, farm) => { const order = await v.order((await v.product("상품", withSupplier(farm))).option, "이행중단", { run: { ended_at: hours(0) } }); await pg.setup.query("UPDATE order_items SET cancel_confirmed_at='infinity' WHERE id=$1", [order.item]); }],
   ])("까닭을 정하지 못한 주문이 하나라도 있으면 전체가 모름이고 수를 적지 않는다: %s", async (label, gap, build) => {
     const warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
@@ -389,7 +392,7 @@ describe("줄로 묶기", () => {
 describe("다음 발주", () => {
   const kst = (at: string) => new Date(Date.parse(at) + 9 * 3_600_000).toISOString();
   it.each(["/home/dispatches", "/home/summary", "/home/tasks", "/products?homeFilter=today_dispatch"])("최초 요청 %s에서 발급한 홈 토큰은 일정을 바꿔도 그대로다", async firstPath => {
-    const o = await pg.owner(`다음 발주 고정 ${firstPath}`), v = homeValues(pg, o);
+    const o = await pg.owner(`다음 발주 고정 ${firstPath}`), v = homeValues(pg, o, hours);
     const timetable = await v.build(async () => {
       await v.source();
       const farm = await v.supplier("과수원"), { option } = await v.product("발주 상품", withSupplier(farm));
@@ -423,7 +426,7 @@ describe("다음 발주", () => {
     expect(persisted.rows).toEqual([{ as_of: new Date(first.asOf), next_dispatch_state: "scheduled", next_dispatch_at: new Date(first.nextDispatch!.at!), next_dispatch_reason: null }]);
   });
   it("기존 토큰의 미기록은 생략하고 새 토큰의 미확인은 unknown으로 저장한다", async () => {
-    const o = await pg.owner("옛 홈 토큰과 새 미확인"), v = homeValues(pg, o);
+    const o = await pg.owner("옛 홈 토큰과 새 미확인"), v = homeValues(pg, o, hours);
     await v.build(async () => {
       await v.source();
       const farm = await v.supplier("과수원");

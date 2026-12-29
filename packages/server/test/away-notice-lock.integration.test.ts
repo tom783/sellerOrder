@@ -4,7 +4,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import pgDriver from "pg";
 import { sql } from "kysely";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { OwnerApi } from "../src/owner-api.ts";
 import { OwnerSessions } from "../src/auth.ts";
 import { tokenHash } from "../src/auth.ts";
@@ -86,6 +86,35 @@ async function secondDevice(who: typeof owner) {
 }
 
 describe("홈 열기 잠금과 홈 읽기의 격리", () => {
+  it("홈 열기 마지막 안내 조회가 앞선 방문 기록과 같은 10초 한도를 쓴다", async () => {
+    const who = await pg.owner("마지막 안내 조회 한도"), sessions = new OwnerSessions(pg.manifestDigest, "http://seller.invalid");
+    const authenticate = sessions.authenticate.bind(sessions);
+    let attempts = 0, sqlState: unknown;
+    vi.spyOn(sessions, "authenticate").mockImplementation(async (tx, credential) => {
+      attempts++;
+      if (attempts === 1) await sql`select pg_sleep(4)`.execute(tx);
+      // Recording and counting each authenticate before and after their effect.
+      if (attempts === 5) {
+        try { await sql`select pg_sleep(7)`.execute(tx); }
+        catch (error) {
+          sqlState = error && typeof error === "object" && "code" in error ? error.code : undefined;
+          throw error;
+        }
+      }
+      return authenticate(tx, credential);
+    });
+    const api = new OwnerApi(pg.db, sessions);
+    const started = performance.now();
+    const response = await routeWebApi(new Request(`${base}/v1/home/open`, { method: "POST", headers: headers(who) }), () => api);
+    expect(performance.now() - started).toBeLessThan(11_000);
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ code: "TEMPORARILY_UNAVAILABLE", retryable: true });
+    // PostgreSQL may reach the local statement limit or the transaction limit first.
+    await expect.poll(() => sqlState).toMatch(/^(25P04|57014)$/);
+    expect((await pg.setup.query("SELECT 1 FROM seller_home_visits WHERE seller_id=$1", [who.sellerId])).rowCount).toBe(1);
+    expect((await get("/home/away-notice", who)).status).toBe(200);
+  }, 20_000);
+
   it("열기 기록이 잠겨도 홈 요약은 먼저 응답한다", async () => {
     await pg.setup.query("BEGIN");
     await pg.setup.query("LOCK TABLE seller_home_visits IN ACCESS EXCLUSIVE MODE");

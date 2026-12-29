@@ -2,12 +2,14 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { publish, revision } from "../../db/scripts/supplier-template-test.ts";
 import { fixture } from "./pg-fixture.ts";
+import { businessDay } from "./fixtures/business-day.ts";
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
 import { seedReadProvider, seedTodayDispatch } from "./fixtures/read-provider.ts";
 
 // T277-214 제외는 줄마다(DB.md §16.2·§23.1), 구성 SKU의 공급처는 서로 갈렸을 때만(§16.2·§22.6).
 let pg: Awaited<ReturnType<typeof fixture>>, http: Awaited<ReturnType<typeof readProviderHttp>>;
-beforeAll(async () => { pg = await fixture(); http = await readProviderHttp(pg); });
+let startDay: Awaited<ReturnType<typeof businessDay>>;
+beforeAll(async () => { pg = await fixture(); startDay = await businessDay(pg); http = await readProviderHttp(pg); });
 afterAll(async () => { await http?.close(); await pg?.close(); });
 type Owner = Awaited<ReturnType<typeof pg.owner>>;
 type Line = { id: string; item: string; run: string; product: string };
@@ -21,6 +23,7 @@ async function write<T>(owner: Owner, run: () => Promise<T>) {
   } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
 }
 async function seed(label: string, count = 2) {
+  await startDay();
   const owner = await pg.owner(label), data = await seedReadProvider(pg, owner, count), { batch, supplier } = await seedTodayDispatch(pg, owner, data);
   const lines: Line[] = (await pg.setup.query("SELECT l.id,l.order_item_id item,l.fulfillment_id run,o.product_id product FROM po_lines l JOIN order_items i ON i.id=l.order_item_id JOIN sale_options o ON o.id=i.sale_option_id WHERE l.batch_id=$1 ORDER BY o.product_id", [batch])).rows;
   return { owner, data, batch, supplier, lines };
