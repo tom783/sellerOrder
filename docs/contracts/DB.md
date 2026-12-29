@@ -2103,7 +2103,7 @@ freeze writer도 기존 순서대로 supplier 등 전제 root를 먼저 잠그�
 
 `po_exclusions.reason`에 서버가 적는 값은 아래 열세 개뿐이다. **표에 없는 값은 적지 않는다.** 새 까닭이 필요하면 값을 쓰는 서버보다 먼저 이 표에 줄을 더한다. 글자는 띄어쓰기까지 같아야 한다.
 
-공개 까닭은 API.md §15의 닫힌 enum이다. 표의 **서버가 지금 내는 값**이 `null`이면 "이 차수에서 빠졌지만 공개 까닭을 아직 내지 않음"이고 포함이 아니다. **읽는 쪽이 검증된 뒤에 낼 값** 다섯은 T277-357(PR #422)이 API.md §15와 openapi enum에 더한다. enum에 들어간 뒤에도 읽는 쪽이 새 값을 처리하는지 검증을 마칠 때까지 서버는 이 다섯 저장값을 `included=false`, `exclusionReason=null`, `templateMissingColumns=[]`로 낸다. "—"는 바뀌지 않는다는 뜻이다. "적는 때"는 확정 전에 차수에서 뺄 때다. 확정한 뒤와 보내기를 시작한 뒤에 제외를 적을지 줄을 끝낼지는 §31.8의 표를 따른다.
+공개 까닭은 API.md §15의 닫힌 enum이다. 표의 **서버가 지금 내는 값**이 `null`이면 "이 차수에서 빠졌지만 공개 까닭을 아직 내지 않음"이고 포함이 아니다. **읽는 쪽이 검증된 뒤에 낼 값** 다섯은 T277-357(PR #422)이 API.md §15와 openapi enum에 더했다. enum에 들어갔어도 읽는 쪽이 새 값을 처리하는지 검증을 마칠 때까지 서버는 이 다섯 저장값을 `included=false`, `exclusionReason=null`, `templateMissingColumns=[]`로 낸다. "—"는 바뀌지 않는다는 뜻이다. "적는 때"는 확정 전에 차수에서 뺄 때다. 확정한 뒤와 보내기를 시작한 뒤에 제외를 적을지 줄을 끝낼지는 §31.8의 표를 따른다.
 
 | 저장값 | 공개 `exclusionReason`: 서버가 지금 내는 값 | 읽는 쪽이 검증된 뒤에 낼 값(T277-357) | 적는 때와 적는 쪽 | 판매자가 되살림 | 근거 |
 | --- | --- | --- | --- | --- | --- |
@@ -8853,7 +8853,7 @@ DB는 아래 규칙을 검사로 강제하지 않는다. 어느 주문을 세야
 | `cancel_requested` | 열린 취소 클레임과 `발주보류` | 앎 |
 | `exchange_check` | 재발송 이행이 `발주보류`이고 그 교환의 `claims.exchange_outcome`이 있음(§32.3) | 앎 |
 | `mapping_required` | 이행 `매칭필요` | 앎 |
-| `quantity_unknown` | 이행 `매칭필요`이고 주문이 `quantity_unit='listing'`, `sale_option_id` 있음, `mapping_rule_id` 없음. 연결 줄이 `재확인필요`면 `mapping_required`다(R506) | 저장은 열림(§30.12). 내는 서버는 T277-339이며 그 전에는 `mapping_required`로 센다 |
+| `quantity_unknown` | 이행 `매칭필요`이고 주문이 `quantity_unit='listing'`, `sale_option_id` 있음, `mapping_rule_id` 없음. 연결 줄이 `재확인필요`면 `mapping_required`다(R506) | 저장은 열림(§30.12). 내는 서버는 T277-339다. 그 전에는 `mapping_required`로 세고, 공급처도 없으면 `missing_supplier`로 센다 |
 | `missing_supplier` | 옵션과 상품의 공급처 | 앎 |
 | `supply_connection_removed`, `supply_product_changed`, `supply_out_of_stock` | 공급 상품 연결 표가 없음 | T277-155 |
 | `template_required_empty` | `po_exclusions`, `po_exclusion_template_columns` | 앎 |
@@ -9145,27 +9145,28 @@ FK는 같은 스냅샷의 상품과 할 일만 가리키게 하는 규칙이라 
 
 주문의 배수를 정말 읽지 못하는지, 할 일이 "연결 필요"인지는 다른 까닭과 같이 DB가 보지 않고 서버가 지킨다(§30.5).
 
-**까닭을 늘어놓은 곳.** DB 안에서 이 표의 까닭을 글자로 적은 곳은 다섯이다. 까닭을 더하는 다음 작업(T277-310)도 이 다섯을 본다.
+**까닭을 늘어놓은 곳.** DB 안에서 이 표의 까닭을 글자로 적은 곳은 새 CHECK까지 여섯이다. 까닭을 더하는 다음 작업(T277-310)도 이 여섯을 본다.
 
 | 곳 | 이번에 |
 | --- | --- |
 | `read_snapshot_excluded_orders_reason_check` | 더함 |
 | `read_snapshot_excluded_product` | 더함 |
+| `read_snapshot_excluded_task_required` | 새로 둠. 할 일 `none`을 거부할 까닭을 적는다 |
 | `read_snapshot_excluded_ended`, `read_snapshot_excluded_columns` | 그대로. 적힌 까닭에만 값을 허락하므로 새 까닭은 저절로 거부된다 |
 | `so_read_snapshot_excluded_guard` | 그대로. 상품 없이 받는 네 까닭과 주문의 옵션 상품을 받지 않는 `mapping_required`만 적혀 있다 |
 
-`read_snapshot_excluded_task_required`도 까닭을 적는다. 계약은 `ship_check`와 `recipient_unavailable`에도 `none`을 허락하지 않고 `recipient_unavailable`에는 상품도 요구하므로, T277-310이 두 까닭을 열 때 함께 더한다. 수를 세는 `so_read_snapshot_excluded_limit`·`so_read_snapshot_excluded_total`과 정리 함수는 까닭을 가리지 않는다.
+계약은 `ship_check`와 `recipient_unavailable`에도 `none`을 허락하지 않고 `recipient_unavailable`에는 상품도 요구한다. T277-310이 두 까닭을 열 때 `read_snapshot_excluded_task_required`와 `read_snapshot_excluded_product`에도 맞게 더한다. 수를 세는 `so_read_snapshot_excluded_limit`·`so_read_snapshot_excluded_total`과 정리 함수는 까닭을 가리지 않는다.
 
-**올리기.** DB → 까닭을 내는 서버(T277-339) 순서다. 새 까닭을 모르는 서버의 저장은 전과 같다. 제약 셋을 한 `ALTER TABLE`에서 바꿔 표를 한 번만 훑고 행을 다시 쓰지 않는다. 있던 행은 모두 앞 판의 까닭이라 어긋날 수 없다. 이 표에만 `ACCESS EXCLUSIVE`를 잡는다. 홈의 root만 저장한 transaction은 기다리지 않고, 빠진 주문을 이미 넣은 transaction은 끝나기를 기다린다. 5초를 넘기면 통째로 되돌려지므로(`55P03`) 다시 실행한다.
+**올리기.** DB → 까닭을 내는 서버(T277-339) 순서다. 새 까닭을 모르는 서버의 저장은 전과 같다. 제약 셋을 한 `ALTER TABLE`에서 바꿔 표를 한 번만 훑고 행을 다시 쓰지 않는다. 있던 행은 모두 앞 판의 까닭이라 어긋날 수 없다. 이 표에만 `ACCESS EXCLUSIVE`를 잡는다. 홈의 root만 저장한 transaction은 기다리지 않고, 빠진 주문을 이미 넣은 transaction은 끝나기를 기다린다. 이 표를 읽거나 쓰는 transaction이 열려 있으면 적용이 기다리고, 그동안 새로 온 홈 읽기와 저장도 최대 5초 함께 기다린다. 5초를 넘기면 통째로 되돌려지므로(`55P03`) 다시 실행한다.
 
 `NOT VALID`로 더하고 다른 파일에서 `VALIDATE`하지 않는다. 격리 PG 17.12에서 이 표에 1,000,000행(135MB)을 두고 세 번 잰 적용이 0.40~0.41초, 되돌리기가 0.32~0.33초였다. 홈 스냅샷은 15분이면 만료되고 정리(`so_cleanup_read_snapshots`)가 이 행을 지우므로 이보다 많이 쌓일 까닭이 없다. 운영의 행 수는 재지 않았다. 적용하기 전에 세어 100만을 크게 넘으면 정리부터 돌린다.
 
-**되돌리기.** 새 까닭을 내는 서버를 먼저 되돌린다. 언제나 된다.
+**되돌리기.** 새 까닭을 내는 서버를 먼저 되돌린다. 저장된 자료 때문에 막히지는 않는다. `read_snapshots`나 `read_snapshot_excluded_orders`를 읽거나 쓰는 transaction이 5초 넘게 열려 있으면 `55P03`으로 끝나고 아무것도 바뀌지 않으므로 다시 실행한다.
 
 - 앞 판은 `quantity_unknown`을 담지 못한다. **이 까닭이 든 홈 스냅샷을 토큰까지 통째로 지운다.** §30.8·§30.11과 같은 방법이다. 이 까닭이 없는 홈과 다른 판매자의 홈은 그대로다.
 - 그 행만 지우면 `excluded_order_count`와 행 수가 어긋나고 빠진 주문이 적게 보인다. `mapping_required`로 바꿔 적으면 판매자에게 거짓 까닭을 보인다. 둘 다 하지 않는다.
 - 오류로 멈추지 않는 까닭: 홈 스냅샷은 만든 지 15분이면 만료되는 읽기용 사본이고 다시 읽으면 원천에서 새로 만든다. 주문, 연결, 제외 기록(`po_exclusions`)은 건드리지 않는다. 멈추게 하면 만료된 행까지 정리될 때까지 급한 되돌리기가 막힌다.
-- 지운 홈을 보던 화면이 옛 토큰으로 다음 쪽을 부르면 400 `INVALID_CURSOR`를 받고, 새로 읽으면 홈이 다시 만들어진다. 앞 판의 서버는 그 주문을 `mapping_required`로 센다.
+- 지운 홈을 보던 화면이 옛 토큰으로 다음 쪽을 부르면 400 `INVALID_CURSOR`를 받고, 새로 읽으면 홈이 다시 만들어진다. 앞 판의 서버는 그 주문을 `mapping_required`로 세고, 공급처도 없으면 `missing_supplier`로 센다.
 - `read_snapshots`, `read_snapshot_excluded_orders`를 이 순서로 `ACCESS EXCLUSIVE`로 먼저 잡는다. 홈을 저장하는 중이면 그 저장이 끝나기를 기다렸다가, 그 사이 저장된 이 까닭의 홈까지 지운다.
 
 **시험.** `verify-home-quantity-unknown.ts` QN01~QN03(까닭 열둘마다의 상품·할 일 짝, 열지 않은 까닭, 앱 역할의 COMMIT, 변이)과 `verify-home-quantity-unknown-upgrade.ts` QU01~QU04(앞 판의 23514, 자료가 있는 앞 판에서 올리기, 이 까닭이 없을 때와 있을 때의 되돌리기와 다시 올리기, 홈을 저장하는 중의 이관)다. 시험하지 못한 것: 이 까닭을 스스로 판정하는 서버(T277-339), 운영 자료.
