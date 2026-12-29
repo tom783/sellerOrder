@@ -200,20 +200,32 @@ describe("현재 보이는 자료만 검색하는 최소 계약", () => {
     check("OrderPage", orderPage);
     check("OrderItem", maskedOrder);
     check("OrderItem", { ...order, matchedName: "원문" }, false);
-    expect(contract.search.orderFields).toEqual(["externalOrderId", "externalOrderProductId", "recipient.name"]);
+    expect(contract.search.orderFields).toEqual(["externalOrderId", "externalOrderProductId", "recipient.name", "current_purchase_order_line_number", "previous_purchase_order_line_number"]);
     expect(contract.search.excludedFields).toContain("buyerName");
     expect(contract.search.authorization).toBe("current_seller_role_retention_mask_before_match_on_every_page");
   });
   it("열람 projection 인수 예에서 가린 이름·타 seller 원문이 일치 여부를 바꾸지 않는다", () => {
-    const normalize = (value: string) => value.trim().normalize("NFC").toLowerCase();
-    // 검색 구현이 아니라 허용 projection의 인수 oracle이다. 실제 저장 검색은 BE에서 같은 사례를 실행한다.
-    const matches = (item: typeof order | typeof maskedOrder, query: string, visible = true) => visible &&
-      [item.externalOrderId, item.externalOrderProductId, ...(item.recipient.masked ? [] : [item.recipient.name])]
-        .some(value => value !== null && normalize(value).includes(normalize(query)));
+    const normalize = (value: string) => value.normalize("NFC").replace(/[\s-]/gu, "").replace(/[A-Z]/g, letter => letter.toLowerCase());
+    const matches = (item: typeof order | typeof maskedOrder, query: string, visible = true) => {
+      const key = normalize(query);
+      if (!visible || !key) return false;
+      const numberMatches = [item.externalOrderId, item.externalOrderProductId].some(value => {
+        if (value === null) return false;
+        const number = normalize(value);
+        return number === key || key.length >= contract.search.orderMatch.number.minimumPrefixLength && number.startsWith(key);
+      });
+      return numberMatches || (!item.recipient.masked && item.recipient.name !== null && normalize(item.recipient.name) === key);
+    };
     expect(matches(order, " 합성수취인 ")).toBe(true);
     expect(matches(maskedOrder, "합성수취인")).toBe(false);
     expect(matches(maskedOrder, "test-order-001")).toBe(true);
     expect(matches(order, "합성수취인", false)).toBe(false);
+    expect(matches(order, " 합성 - 수취인 ")).toBe(true);
+    expect(matches(order, "수취인")).toBe(false);
+    expect(matches(maskedOrder, "T E s t")).toBe(true);
+    expect(matches(maskedOrder, "test-oRDeR-0")).toBe(true);
+    expect(matches(maskedOrder, "order")).toBe(false);
+    expect(matches(maskedOrder, "tes")).toBe(false);
     expect(matches(order, "%")).toBe(false);
     expect(matches(order, "_")).toBe(false);
     expect(matches({ ...order, recipient: { ...order.recipient, name: "가" } }, "가")).toBe(true);

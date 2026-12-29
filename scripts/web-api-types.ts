@@ -2,7 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { parse } from "yaml";
 import openapiTS, { astToString, type SchemaObject } from "openapi-typescript";
 
-// Generate the shell's read operations and their transitive components from OpenAPI.
+// Generate the shell's read operations and the seller order/tracking contract from OpenAPI.
 const root = new URL("../", import.meta.url);
 const source = parse(await readFile(new URL("docs/contracts/openapi.yaml", root), "utf8"));
 const components: Record<string, Record<string, SchemaObject>> = {};
@@ -21,23 +21,32 @@ function include(value: unknown) {
     } else include(child);
   }
 }
-const paths = Object.fromEntries([
+const readPaths = [
   "/products", "/products/{productId}", "/dashboard", "/orders", "/batches", "/exceptions", "/listings", "/listing-connection-rows",
   "/home/summary", "/home/tasks", "/home/dispatches", "/home/products/{productId}/dispatches",
-  "/home/product-sales",
-].map(path => {
-  const get = source.paths[path]?.get;
-  if (!get) throw new Error(`읽기 operation 없음: GET ${path}`);
-  include(get);
-  return [path, { get }];
+  "/home/product-sales", "/orders/{orderItemId}",
+];
+const trackingOperations = [
+  ["/orders/{orderItemId}/tracking", "put"],
+  ["/imports", "post"],
+  ["/imports/{importId}", "get"],
+  ["/imports/{importId}/rows/{rowId}", "put"],
+  ["/imports/{importId}/commit", "post"],
+] as const;
+const shellOperations = [...readPaths.map(path => [path, "get"] as const), ...trackingOperations];
+const paths = Object.fromEntries(shellOperations.map(([path, method]) => {
+  const operation = source.paths[path]?.[method];
+  if (!operation) throw new Error(`셸 operation 없음: ${method.toUpperCase()} ${path}`);
+  include(operation);
+  return [path, { [method]: operation }];
 }));
-const generated = `// docs/contracts/openapi.yaml의 읽기 계약. pnpm api:web-types로 재생성합니다.\n${astToString(await openapiTS({ openapi: source.openapi, info: source.info, paths, components }))}`;
+const generated = `// docs/contracts/openapi.yaml의 셸 조회·송장 입력 계약. pnpm api:web-types로 재생성합니다.\n${astToString(await openapiTS({ openapi: source.openapi, info: source.info, paths, components }))}`;
 const target = new URL("apps/web/app/_shell/api.generated.ts", root);
 if (process.argv.includes("--check")) {
-  if (await readFile(target, "utf8") !== generated) throw new Error("웹 읽기 타입이 OpenAPI 원본과 다릅니다.");
+  if (await readFile(target, "utf8") !== generated) throw new Error("웹 셸 조회·송장 입력 타입이 OpenAPI 원본과 다릅니다.");
 } else await writeFile(target, generated);
 
-// 거래·수불 계약은 셸 읽기 12경로와 별도 생성 파일로 제공한다.
+// 거래·수불 계약은 셸 계약과 별도 생성 파일로 제공한다.
 const tradeComponents: Record<string, Record<string, SchemaObject>> = {};
 function includeTrade(value: unknown) {
   if (!value || typeof value !== "object") return;
