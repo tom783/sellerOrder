@@ -284,6 +284,55 @@ describe("② 할 일 \"발송 확인\"", () => {
   });
 });
 
+describe("발송 확인의 판매처 (T277-363)", () => {
+  const tasks = [shipCheckTask, unlinkedShipCheckTask];
+  const channel = { salesSourceId: listing.salesSourceId, name: "토스쇼핑" };
+  const anotherChannel = { salesSourceId: "source-2", name: "스마트스토어" };
+
+  it("연결·미연결 주문은 주문의 판매처 하나 또는 null을 받는다", () => {
+    for (const task of tasks) {
+      check("HomeTask", { ...task, salesChannels: [channel] }, true, `${task.relation}의 판매처`);
+      check("HomeTask", { ...task, salesChannels: null }, true, `${task.relation}의 판매처를 모름`);
+    }
+    expect(contract.homeTask.salesChannels).toMatchObject({
+      field: "HomeTask.salesChannels",
+      relations: ["product", "unlinked_order"],
+      source: "order_items.sales_source_id",
+    });
+  });
+
+  it("연결·미연결 주문 모두 빈 목록과 판매처 둘을 거부한다", () => {
+    for (const task of tasks) {
+      check("HomeTask", { ...task, salesChannels: [] }, false, `${task.relation}의 빈 목록`);
+      check("HomeTask", { ...task, salesChannels: [channel, anotherChannel] }, false, `${task.relation}의 판매처 둘`);
+    }
+  });
+
+  it("판매처 이름은 상세 맨 위와 같고 이름을 모르면 판매처라고 적는다", () => {
+    const heading = "상세 맨 위 “{판매처} · 주문번호”와 같은 이름";
+    const fallback = "null이거나 옛 응답에서 빠졌으면 화면은 “판매처”를 쓴다. 상품 전체의 판매처로 채우지 않는다.";
+    expect(contract.homeTask.salesChannels.name).toContain(`sales_sources.label. COPY의 ${heading}`);
+    expect(contract.homeTask.salesChannels.fallback).toBe(fallback);
+    expect(section).toContain(`\`sales_sources.label\`이며, [COPY](../COPY.md)의 ${heading}`);
+    expect(section).toContain(fallback);
+    const copy = read("docs/COPY.md");
+    expect(copy.split("\n").find(line => line.startsWith("| 발송 확인의 상세 |"))).toContain(`${heading}, 모르면: 판매처`);
+    expect(copy.split("\n").find(line => line.startsWith("| 〃 두 답을 누른 동안과 저장하지 못함 |"))).toContain("{판매처}는 위 줄과 같음(모르면: 판매처)");
+  });
+
+  it("옛 응답의 판매처 생략을 두 관계에서 받는다", () => {
+    for (const task of tasks) check("HomeTask", without(task, "salesChannels"), true, task.relation);
+    expect(contract.homeTask.salesChannels.omitted).toBe("옛 응답의 필드 생략을 허용한다.");
+    expect(section).toContain("필드 생략은 §21의 선택 필드 호환 관례에 따라 받는다.");
+  });
+
+  it("다른 할 일은 판매처 생략, null, 빈 목록, 여러 판매처를 계속 받는다", () => {
+    const task = { ...shipCheckTask, processingAction: "tracking_confirmation", taskKind: undefined, badgeKind: "tracking_check", detail: { orderNumber: "1" } };
+    accept("HomeTask", [["생략", without(task, "salesChannels")], ["모름", { ...task, salesChannels: null }],
+      ["확인된 없음", { ...task, salesChannels: [] }], ["여러 판매처", { ...task, salesChannels: [channel, anotherChannel] }]]);
+  });
+});
+
 describe("③ 두 답", () => {
   const answer = operation("answerShipCheck"), refetch = operation("refetchOrderRecipient");
   const command = (shipCheck: unknown, state = "succeeded", extra: object = {}) => ({ id: "c", state, resourceId: "order-1", jobIds: [], acceptedAt: checkedAt, completedAt: checkedAt, errors: [], ...(shipCheck ? { shipCheck } : {}), ...extra });

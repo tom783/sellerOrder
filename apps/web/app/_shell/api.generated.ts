@@ -1299,7 +1299,7 @@ export interface components {
              * @description 주문한 날(R374). target.kind=order_item일 때만 준다. 원천은 orders.ordered_at이다. 필드가 없으면 옛 서버이거나 대상이 상품주문이 아니고 null은 모르는 것이다.
              */
             orderedAt?: string | null;
-            /** @description 이 할 일이 걸린 판매처. 상세에 판매채널 줄이 있는 종류에만 준다. 재고의 할 일(안전재고 부족, 재고 품절, 재고 불일치, 재고 확인)과 거래처 상품의 할 일(거래처 재고 품절, 바뀜, 연결 끊김)에는 없다. 필드가 없으면 옛 서버이거나 그 줄이 없는 종류이고 null은 모름, 빈 목록은 확인된 없음이다. */
+            /** @description 이 할 일이 걸린 판매처. 발송 확인은 상품 연결 여부와 관계없이 이 주문의 판매처 하나 또는 모르면 null이다(x-ship-check-contract.homeTask.salesChannels). 그 밖에는 상세에 판매채널 줄이 있는 종류에만 준다. 재고의 할 일(안전재고 부족, 재고 품절, 재고 불일치, 재고 확인)과 거래처 상품의 할 일(거래처 재고 품절, 바뀜, 연결 끊김)에는 없다. 필드가 없으면 옛 서버이거나 그 줄이 없는 종류이고 null은 모름이다. 발송 확인 외의 할 일에서 빈 목록은 확인된 없음이다. */
             salesChannels?: components["schemas"]["HomeSalesChannel"][] | null;
             /** @description 상품과 연결되지 않은 할 일의 연결 줄. unlinked_claim과 unlinked_order에서 필수이고 unlinked_sale에는 줄 수 있다. */
             listing?: components["schemas"]["HomeTaskListing"];
