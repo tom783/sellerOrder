@@ -9,7 +9,7 @@ import { fixture } from "./pg-fixture.ts";
 import { homeValues, hours } from "./fixtures/home-values.ts";
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
 import type { S } from "../src/read-model.ts";
-import { seedOpenHistory } from "./fixtures/order-history.ts";
+import { seedHistoryBoundaries, seedOpenHistory } from "./fixtures/order-history.ts";
 import { seedReadProvider, seedTodayDispatch } from "./fixtures/read-provider.ts";
 
 let pg: Awaited<ReturnType<typeof fixture>>, http: Awaited<ReturnType<typeof readProviderHttp>>;
@@ -161,6 +161,40 @@ it("연결된 판매 줄의 공급사불가 주문은 공급처 품절 할 일�
     target: { kind: "order_item", id: item }, products: [{ productId: product }] }]);
 });
 
+it("오래된 이행 예외와 발주 줄, 확인 시각을 모르는 취소를 읽는다", async () => {
+  const owner = await pg.owner("주문 이력 선택 경계"), ids = await seedHistoryBoundaries(pg, owner);
+  await pg.db.transaction().setIsolationLevel("repeatable read").execute(async tx => {
+    const request = new Request("https://seller.invalid", { headers: { cookie: `so_session=${owner.token}` } });
+    const principal = await new OwnerSessions(pg.manifestDigest).authenticate(tx, ownerCredential(request));
+    await inTenant(tx, principal.sellerId, principal.actor, async context => {
+      const { home } = await new ReadProvider().current(context);
+      // 클레임이 없는 합성 자료에서는 공개 행을 만들기 전 단계의 판정을 확인한다.
+      expect(home.tasks.filter(task => task.action === "canceled_shipment"), "④ 취소된 주문 출고").toMatchObject([
+        { target: ids.canceled, kind: "order_item", urgent: true, products: [ids.product], exceptions: [ids.exception] },
+      ]);
+      expect(home.excludedGaps, "음의 무한대 취소").toEqual({ cancel_date: 1 });
+    });
+  });
+
+  const response = await http.get("/home/summary", owner.token);
+  expect(response.status, await response.clone().text()).toBe(200);
+  const summary: S["HomeSummary"] = await response.json();
+  expect(summary.pendingDispatch, "⑦ 밀린 발주").toMatchObject({ state: "known", pendingBatchCount: 1, pendingOrderCount: 1, overdueBatchCount: 1 });
+  expect(summary.pendingDispatch.sentTodayOrderCount, "⑧ 오늘 보낸 주문").toBe(1);
+  const tasks = await http.get(`/home/tasks?homeSnapshot=${summary.snapshot}`, owner.token);
+  expect(tasks.status, await tasks.clone().text()).toBe(200);
+  expect(await tasks.json()).toMatchObject({ items: [{ processingAction: "send_batch", target: { id: ids.pending }, affectedCount: 1 }] });
+  const dispatches = await http.get(`/home/dispatches?homeSnapshot=${summary.snapshot}`, owner.token);
+  expect(dispatches.status, await dispatches.clone().text()).toBe(200);
+  expect(await dispatches.json()).toMatchObject({
+    items: expect.arrayContaining([
+      expect.objectContaining({ id: ids.pending, group: "overdue", includedOrderCount: 1 }),
+      expect.objectContaining({ id: ids.sent, group: "sent_today", includedOrderCount: 1 }),
+    ]),
+    excludedOrders: { state: "uncollected", orderCount: null },
+  });
+});
+
 it("닫힌 이력이 늘어도 조회 결과 행 수가 늘지 않고, 오래된 열린 일은 남긴다", async () => {
   const owner = await pg.owner("장기 이력과 열린 일"), ids = await seedOpenHistory(pg, owner);
   const reads = new ReadProvider(), homeLoad = vi.spyOn(reads.home, "load");
@@ -215,11 +249,13 @@ it("닫힌 이력이 늘어도 조회 결과 행 수가 늘지 않고, 오래된
         gen_random_uuid() AS exception,gen_random_uuid() AS run,gen_random_uuid() AS job FROM generate_series(1,1024) n`);
       await pg.setup.query(`INSERT INTO orders(id,seller_id,sales_source_id,external_order_id,origin,ordered_at,created_at)
         SELECT ord,$1,$2,'닫힘-'||n,'manual',now()-interval '365 days',now()-interval '365 days' FROM long_history`, [owner.sellerId, source!.id]);
-      await pg.setup.query(`INSERT INTO order_items(id,seller_id,order_id,sales_source_id,external_order_item_id,sale_option_id,quantity,quantity_unit,name_snapshot,option_snapshot,external_status_raw,external_order_type,external_observed_at,created_at)
-        SELECT item,$1,ord,$2,'닫힘-'||n,$3,1,'sale_option','합성','','합성','SALE',now()-interval '365 days',now()-interval '365 days' FROM long_history`,
+      await pg.setup.query(`INSERT INTO order_items(id,seller_id,order_id,sales_source_id,external_order_item_id,sale_option_id,quantity,quantity_unit,name_snapshot,option_snapshot,external_status_raw,external_order_type,external_observed_at,created_at,cancel_confirmed_at)
+        SELECT item,$1,ord,$2,'닫힘-'||n,$3,1,'sale_option','합성','','합성','SALE',now()-interval '365 days',now()-interval '365 days',
+          CASE WHEN n%2=0 THEN now()-interval '360 days' END FROM long_history`,
       [owner.sellerId, source!.id, ids.option]);
       await pg.setup.query(`INSERT INTO fulfillment_runs(id,seller_id,order_item_id,kind,state,option_snapshot,components_snapshot,created_at,ended_at)
-        SELECT run,$1,item,'primary','수취인가림','{}','[]',now()-interval '365 days',now()-interval '360 days' FROM long_history`, [owner.sellerId]);
+        SELECT run,$1,item,'primary',(ARRAY['수취인가림','발송처리완료','이행중단'])[n%3+1],'{}','[]',now()-interval '365 days',
+          CASE WHEN n%4<>0 THEN now()-interval '360 days' END FROM long_history`, [owner.sellerId]);
       await pg.setup.query(`INSERT INTO order_recipients(seller_id,order_item_id,privacy_state,mask_due_at,masked_at)
         SELECT $1,item,'가려짐',now()-interval '270 days',now()-interval '270 days' FROM long_history`, [owner.sellerId]);
       await pg.setup.query(`INSERT INTO exceptions(id,seller_id,kind,cause_domain,cause_id,category,immediate_action,state,resolved_at)
@@ -239,7 +275,7 @@ it("닫힌 이력이 늘어도 조회 결과 행 수가 늘지 않고, 오래된
         SELECT $1,job,0,'supplier.upload','합성',$2,'scheduled',$3,0,gen_random_uuid(),0,$2 FROM long_history`, [owner.sellerId, closed, batch]);
     });
     const later = await measure();
-    expect(later.counts).toEqual(first.counts);
+    expect(later.counts, "닫힌 이력 증가 전후의 반환 행 수").toEqual(first.counts);
     expect(later.tasks.value.items.map(task => task.processingAction).sort()).toEqual(actions.sort());
     expect(homeLoad).toHaveBeenCalledTimes(2);
   } finally { await api.close(); }

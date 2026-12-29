@@ -79,6 +79,43 @@ export async function seedOpenHistory(pg: Fixture, owner: Owner) {
   });
 }
 
+/** Each order here enters through just one branch of the home history selection. */
+export async function seedHistoryBoundaries(pg: Fixture, owner: Owner) {
+  const v = homeValues(pg, owner);
+  return v.build(async () => {
+    await v.source();
+    const supplier = await v.supplier("경계 시험 공급처");
+    const { product, option } = await v.product("경계 시험 상품", { default_supplier_id: supplier });
+    const oldOrder = (state: string, end: Date | null) => v.order(option, state, {
+      orderedAt: old, item: { created_at: old }, run: { created_at: old, ended_at: end, supplier_id: supplier },
+    });
+    // ④ has no claim, target row, or batch line that would also select this order.
+    const canceled = await oldOrder("발송처리완료", null);
+    await pg.setup.query("UPDATE order_items SET cancel_confirmed_at=$2 WHERE id=$1", [canceled.item, old]);
+    const exception = await v.exception("fulfillment", canceled.run, "클레임", null, false);
+
+    // ⑦ exercises a DB-permitted combination of an ended run and an open batch line.
+    const pending = await v.batch(supplier, [await oldOrder("발송처리완료", daysAgo(179))], old);
+    const { rows: [clock] } = await pg.setup.query<{ delivered: Date; ended: Date }>(`
+      SELECT kst_midnight + (t - kst_midnight) / 2 AS delivered, t + interval '1 millisecond' AS ended
+      FROM (SELECT transaction_timestamp() AS t, date_trunc('day', transaction_timestamp() AT TIME ZONE 'Asia/Seoul')
+        AT TIME ZONE 'Asia/Seoul' AS kst_midnight) clock`);
+    const { delivered, ended } = clock!;
+    // ⑧ relies on its actual delivery event, even though both the run and line are now ended.
+    const sent = await v.batch(supplier, [await oldOrder("발송처리완료", ended)], daysAgo(181));
+    const attempt = await v.put("delivery_attempts", { batch_id: sent, channel: "manual", confirmation_kind: "provider", confirmed_at: delivered });
+    const event = await v.put("state_events", { domain: "batch", batch_id: sent, transition_id: "TRN-PO-06", from_state: "전송중", to_state: "전달됨",
+      actor_type: "system", occurred_at: delivered, recorded_at: delivered, policy_revision: "합성", correlation_id: randomUUID() });
+    await pg.setup.query(`UPDATE purchase_orders SET state='전달됨', frozen_at=$2::timestamptz, delivered_at=$2,
+      delivery_attempt_id=$3, delivery_evidence_event_id=$4 WHERE id=$1`, [sent, delivered, attempt, event]);
+    await pg.setup.query("UPDATE po_lines SET ended_at=$2 WHERE batch_id=$1", [sent, ended]);
+
+    const indefinite = await oldOrder("이행중단", daysAgo(179));
+    await pg.setup.query("UPDATE order_items SET cancel_confirmed_at='-infinity' WHERE id=$1", [indefinite.item]);
+    return { product, canceled: canceled.item, exception, pending, sent };
+  });
+}
+
 /** Repeatable selection of states and ages. UUIDs are fixture identifiers only. */
 export async function seedRandomHistory(pg: Fixture, owner: Owner, seed: number) {
   const v = homeValues(pg, owner);
