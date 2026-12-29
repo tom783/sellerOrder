@@ -2487,7 +2487,7 @@ TRN-CAN-45와 TRN-CAN-29의 넓힌 행위자는 기획 문서와 DB 전이가 �
 
 | null의 뜻 | 필드 |
 | --- | --- |
-| **모름**뿐이다. 없음은 다른 값으로 준다 | `HomeTaskRow.badge`, `badgeKind`, `claim.shipped`, `orderedAt`, `salesChannels`(없음은 빈 목록), `products[].orderCount`, `recommendedOrderQuantity`, `detail`의 `supplier`·`supplierAnswer`·`claimState`·`inspection`·`missingFields`·`waitingOrderCount`·`templateMissingColumns`·`claimTask`·`recipientMasked`·`sentOutsideConnection`·`shipment`·`marketplaceDispatched`·`replacement`·`trackingIssue`·`connectionCheck`·`supplyLink`, `shipment`의 `receivedAt`·`uploadedAt`(올린 적이 없다는 뜻이 아님), `observedMarketplaceTracking.tracking.carrierCode`, `shipCheck.tracking.carrierCode`, `shipCheck.shippingDeadline`, `trackingIssue`의 `reason`·`sentBy`·`duplicates`(겹치지 않음은 빈 목록)·`duplicates[].uploaded`, `connectionCheck`의 `reason`·`previousProduct`, `supplyLink`의 `quantityMultiplier`·`changes`·`unlinkedAt`·`unlinkedBy`, 전과 지금의 `before`(전에 값이 없었음은 빈 문자열), `HomeSummary.taskGroupCounts`(확인된 0건은 빈 객체), `OptionInventory.hasOpenReplenishment`, `InventoryLedgerEntry.recountedAfterDispatch`, 판매 현황 줄의 `salesOptionCount`·`salesChannels` |
+| **모름**뿐이다. 없음은 다른 값으로 준다 | `HomeTaskRow.badge`, `badgeKind`, `claim.shipped`, `orderedAt`, `salesChannels`(발송 확인은 §24, 그 밖의 할 일에서 없음은 빈 목록), `products[].orderCount`, `recommendedOrderQuantity`, `detail`의 `supplier`·`supplierAnswer`·`claimState`·`inspection`·`missingFields`·`waitingOrderCount`·`templateMissingColumns`·`claimTask`·`recipientMasked`·`sentOutsideConnection`·`shipment`·`marketplaceDispatched`·`replacement`·`trackingIssue`·`connectionCheck`·`supplyLink`, `shipment`의 `receivedAt`·`uploadedAt`(올린 적이 없다는 뜻이 아님), `observedMarketplaceTracking.tracking.carrierCode`, `shipCheck.tracking.carrierCode`, `shipCheck.shippingDeadline`, `trackingIssue`의 `reason`·`sentBy`·`duplicates`(겹치지 않음은 빈 목록)·`duplicates[].uploaded`, `connectionCheck`의 `reason`·`previousProduct`, `supplyLink`의 `quantityMultiplier`·`changes`·`unlinkedAt`·`unlinkedBy`, 전과 지금의 `before`(전에 값이 없었음은 빈 문자열), `HomeSummary.taskGroupCounts`(확인된 0건은 빈 객체), `OptionInventory.hasOpenReplenishment`, `InventoryLedgerEntry.recountedAfterDispatch`, 판매 현황 줄의 `salesOptionCount`·`salesChannels` |
 | **없음**뿐이다. 읽지 못했으면 그 줄이나 할 일을 확인하지 못한 것이다 | `detail.orderNumber`(직접·SNS 주문이라 판매처 주문번호가 없음), `detail.lastCollectedAt`(아직 한 번도 성공하지 않음), `detail.priorReturn`(앞 물건에 관해 보일 줄이 없음), `detail.supplyLink.requestedAt`(답을 기다리는 요청이 없음), `detail.trackingIssue.duplicates[].orderNumber`(직접·SNS 주문이라 판매처 주문번호가 없음), 빠진 주문 줄의 `productId`(연결된 상품이 없음), `supplierTask.scheduledAt`(발주 시각이 없어 기다리는 주문), `detail.shipCheck.tracking`(판매처에 송장이 없음), `detail.shipCheck.reason`(물을 까닭이 이미 사라지고 받는 사람 정보만 남음) |
 | **함께 온 값이 가른다** | 빠진 주문 줄의 `taskId`(`taskState`), 빠진 주문의 `orderCount`·`items`·`omittedOrderCount`(`state`), `nearestDeadline.deadline`(`state`), `observedMarketplaceTracking.tracking`(`state`), `supplierAnswer`의 답과 시각(`state`), `inspection`의 결과·장수·시각(`state`), `marketplaceCheck.checkedAt`(`result`), `detail.nextDispatch.at`(`state`), `detail.earliestShippingDeadline`(`waitingOrderCount`가 0이면 센 주문이 없음, 1 이상이면 아는 기한이 없음, null이면 모름) |
 | **없음과 모름이 함께** 들어 있다. 화면이 둘을 똑같이 보인다 | `deadline`과 `badge.deadline`(기한 줄을 숨김), `selfShipCarrierCode`(칸을 비워 둠), `supplierTask.earliestDeadline`(기한을 적지 않음) |
@@ -2595,7 +2595,7 @@ SCR-01 "할 일의 상세" 표의 정보 줄마다 어디서 읽는지 적는다
 | --- | --- | --- |
 | 재고의 할 일이 아닌 것 | 처리할 일 | **`HomeTask.badgeKind`**, `taskCount` |
 | 모두(재고의 할 일은 판매 옵션이 둘 이상일 때만) | 판매 옵션 | 기존 `products[].optionName`. 연결되지 않은 주문은 **`listing.optionName`** |
-| 재고의 할 일도 거래처 상품의 할 일도 아닌 것 | 판매채널 | **`HomeTask.salesChannels`**. 연결 확인은 그 판매처 하나다. 줄이 없는 종류에는 필드를 주지 않는다 |
+| 재고의 할 일도 거래처 상품의 할 일도 아닌 것 | 판매채널 | **`HomeTask.salesChannels`**. 연결 확인은 그 판매처 하나다. 발송 확인의 판매처는 §24를 따른다. 줄이 없는 종류에는 필드를 주지 않는다 |
 | 발송 마감, 안전재고, 공급처 없음 | 최근 30일 판매 | 기존 `HomeTaskRow.sortRevenue`, `getProduct.revenue` |
 | 품절 | 주문번호 | **`detail.orderNumber`** |
 | 품절 | 공급처와 답한 시각, 까닭 | **`detail.supplier`**, **`detail.supplierAnswer`** |
@@ -3649,7 +3649,12 @@ TRN-ORD-61과 TRN-PO-17의 결과, TRN-ORD-51의 "보냈으면 조건에 맞을 
 | 분류와 배지 | `category=발주·상품`(R449), `badgeKind=ship_check`("발송 확인"). 분류별 건수는 `preparation`에 센다. 배지 순서는 송장 반영 확인 다음 |
 | 묶음 | `other`. 급해지면 `shipping_deadline` |
 | 상세 | `detail.orderNumber`(직접 주문이면 null)와 `detail.shipCheck` |
+| 이 주문의 판매처 | `HomeTask.salesChannels`. 연결된 주문(`relation=product`)과 연결되지 않은 주문(`relation=unlinked_order`) 모두 이 주문의 판매처 하나 또는 모르면 null을 준다. 빈 목록과 둘 이상은 거부한다 |
 | 상품이 연결되지 않은 주문 | `relation=unlinked_order`, 줄은 `kind=unlinked_order`. 줄 이름은 판매처 상품명, `optionName`은 판매처 옵션, `sortRevenue=null`이다. 같은 연결 줄의 것은 한 줄에 모아 세고, 연결하면 그 상품의 줄로 옮긴다. R376과 같다 |
+
+판매처는 상품주문의 `order_items.sales_source_id`로 읽는다. `salesChannels[0].name`은 그 판매처의 `sales_sources.label`이며, [COPY](../COPY.md)의 상세 맨 위 “{판매처} · 주문번호”와 같은 이름이다(항목 580). 화면은 발송 확인의 문구·이름표·버튼·처리 결과에서 이 이름을 쓴다.
+
+`salesChannels`가 null이거나 옛 응답에서 빠졌으면 화면은 “판매처”를 쓴다. 상품 전체의 판매처로 채우지 않는다. 필드 생략은 §21의 선택 필드 호환 관례에 따라 받는다.
 
 `detail.shipCheck`가 주는 것은 다음과 같다. 주문 상세의 `OrderItem.shipCheck`는 단계, 까닭, 송장, 그 송장이 지금은 없는지만 주고 나머지는 주문의 `rawState`, `lastCheckedAt`, `shipmentDueAt`, `revision`을 쓴다.
 
