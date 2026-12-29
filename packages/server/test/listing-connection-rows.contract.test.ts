@@ -428,6 +428,27 @@ describe("R153 SCR-05 독립 snapshot·token 보존", () => {
     const search = compatible["x-work-read-contract"].search;
     search.orderFields = search.orderFields.filter((field: string) => field !== "current_purchase_order_line_number" && field !== "previous_purchase_order_line_number");
     delete search.orderMatch;
+    // 상품 발주 설정은 선택 저장과 공급처별 가격을 새 경로에만 추가한다.
+    const orderSettingsOperations = [
+      "getProductOrderSettings", "listProductDispatchSupplierCandidates", "previewProductDispatchSupplierChange",
+      "saveProductDispatchSupplierChange", "previewProductDispatchSchedule", "saveProductDispatchSchedule",
+      "saveProductOrderOptionDetails", "getSupplierOptionSupplyCost", "updateSupplierOptionSupplyCost",
+    ];
+    for (const screen of ["SCR-05", "SCR-13"]) {
+      compatible["x-screen-operations"][screen] = compatible["x-screen-operations"][screen].filter((name: string) => !orderSettingsOperations.includes(name));
+    }
+    for (const path of Object.keys(compatible.paths)) {
+      if (path.startsWith("/products/{productId}/order-settings") || path === "/sales-options/{salesOptionId}/supply-cost/{supplierId}") delete compatible.paths[path];
+    }
+    for (const name of Object.keys(compatible.components.schemas)) {
+      if (name.startsWith("ProductOrderSettings")) delete compatible.components.schemas[name];
+    }
+    delete compatible.components.responses.ProductOrderSettingsConflict409;
+    delete compatible["x-product-order-settings-contract"];
+    if (compatible["x-quantity-unit-contract"]) {
+      const quantity = compatible["x-quantity-unit-contract"];
+      quantity.fields = quantity.fields.filter((row: { at: string[] }) => !row.at.includes("ProductOrderSettingsCost.partnerQuantityMultiplier"));
+    }
     compatible.info.version = "0.1.0-draft.13";
     expect(before.sourceCommit).toBe("a9aed1dd995363e8c2081285a4533387159f54f6");
     // DEC-043은 포털 경로 제거와 거래 경로 추가를 포함한다. 기존 R163·DEC-043 기준 해시는 이력으로 보존한다. T277-105는 송금·전환 공개 계약과 정책 메타데이터를 추가한다.

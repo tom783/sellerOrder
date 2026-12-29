@@ -401,6 +401,170 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/products/{productId}/order-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 상품의 발주 설정 읽기
+         * @description 보관되지 않은 판매 옵션을 실효 공급처별로 모아 읽는다. 설정·보기용 후보 계산·조회 실패는 상태를 바꾸지 않는다.
+         */
+        get: operations["getProductOrderSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/{productId}/order-settings/supplier-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 고른 옵션이 갈 수 있는 공급처 보기
+         * @description 고른 옵션에 실제로 적용될 일정과 공급처별 공급가를 계산한다. 지금 공급처와 고를 수 없는 공급처도 사유와 함께 반환하며 어떤 설정도 바꾸지 않는다.
+         */
+        post: operations["listProductDispatchSupplierCandidates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/{productId}/order-settings/supplier-change/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 고른 옵션의 공급처 변경 미리보기
+         * @description 선택·대상 공급처의 자격을 다시 검사한다. 처음 정할 때 풀리는 주문과 공급처를 바꿀 때 이동하는 주문을 구별하고 남는 옵션과 시각을 보여 준다. 전송전확인·전송중이면 409다.
+         */
+        post: operations["previewProductDispatchSupplierChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/{productId}/order-settings/supplier-change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 고른 옵션의 공급처와 수정한 품목명·공급가 저장
+         * @description 공급처 변경과 수정한 모든 칸, 주문 이동과 할 일 반영을 한 트랜잭션으로 확정한다. 일정 설정값은 보존하며 저장 때 실제 이동을 다시 계산한다. 전송전확인·전송중이면 전체 무변경 409다.
+         */
+        post: operations["saveProductDispatchSupplierChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/{productId}/order-settings/schedule/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 고른 옵션의 발주 시각 미리보기
+         * @description 같은 공급처 묶음의 선택에 대해 옵션별 앞·뒤 실제 시각과 옮겨지는 주문을 계산한다. 설정과 주문은 바꾸지 않는다.
+         */
+        post: operations["previewProductDispatchSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/{productId}/order-settings/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 고른 옵션의 발주 시각 저장
+         * @description 같은 공급처 묶음의 선택에 일정만 적용하고 선택 밖 옵션의 실효 시각을 보존한다. 저장 시 실제 영향을 다시 계산한다.
+         */
+        post: operations["saveProductDispatchSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/{productId}/order-settings/option-details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 공급처 묶음의 품목명과 공급가 변경분 저장
+         * @description 같은 현재 공급처가 보내는 옵션의 지정한 칸만 한 트랜잭션으로 저장한다. 어느 칸이든 실패하면 모두 되돌린다.
+         */
+        patch: operations["saveProductOrderOptionDetails"];
+        trace?: never;
+    };
+    "/sales-options/{salesOptionId}/supply-cost/{supplierId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 지정한 공급처의 판매 옵션 공급가 읽기
+         * @description 판매자 소유 옵션과 공급처의 짝을 조회하고 공급가가 없으면 200과 모름을 돌려준다.
+         */
+        get: operations["getSupplierOptionSupplyCost"];
+        /**
+         * 지정한 공급처의 판매 옵션 공급가 기록 또는 비움
+         * @description 지정한 공급처와 옵션의 짝에만 판매자가 정한 내 판매 옵션 한 개의 공급가를 저장한다. 합의한 공급가가 있는 짝은 읽기 전용이다.
+         */
+        put: operations["updateSupplierOptionSupplyCost"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1631,6 +1795,298 @@ export interface components {
             /** @description 매칭 필요로 돌아간 주문 수. 확인받은 affectedOrderCount와 같다. */
             returnedOrderCount: number;
         };
+        /** @description 판매자 범위의 불투명 ID. 주문 ID나 표시 줄 ID를 옵션 또는 공급처 ID로 쓰지 않는다. */
+        ProductOrderSettingsId: string;
+        ProductOrderSettingsRead: {
+            productId: components["schemas"]["ProductOrderSettingsId"];
+            revision: components["schemas"]["Revision"];
+            optionCount: number;
+            /** Format: date-time */
+            asOf: string;
+            /** @constant */
+            timezone: "Asia/Seoul";
+            groups: components["schemas"]["ProductOrderSettingsGroup"][];
+        };
+        /** @description 상품 기본 묶음은 항상 첫 줄에 둔다. 기본 공급처가 있더라도 현재 그 공급처가 보내는 옵션이 없으면 기본 묶음은 빈 options로 준다. */
+        ProductOrderSettingsGroup: {
+            supplier: components["schemas"]["ProductOrderSettingsSupplier"] | null;
+            /** @description 이 묶음의 공급처를 새 옵션이 따른다. 상품 기본 공급처가 비었으면 공급처 없음 묶음이 true다. */
+            productDefault: boolean;
+            /** @description 묶음 옵션의 실효 시각 가운데 가장 이른 값 */
+            nextDispatch: components["schemas"]["ProductOrderSettingsNextDispatch"];
+            /** @description 공급처 자체의 시각. 상품의 별도 시각을 반영하기 전 값이다. */
+            supplierNextDispatch: components["schemas"]["ProductOrderSettingsNextDispatch"];
+            /** @description 이 공급처 또는 발주 시각을 정할 때까지 기다리는 상품주문 수. */
+            waitingOrderCount: number;
+            options: components["schemas"]["ProductOrderSettingsOption"][];
+        };
+        ProductOrderSettingsSupplier: {
+            id: components["schemas"]["ProductOrderSettingsId"];
+            name: string;
+            /**
+             * @description 자체 출고의 일정 화면은 내 발주 시각과 쉬는 날이다.
+             * @enum {string}
+             */
+            kind: "supplier" | "self";
+        };
+        /** @description 설정한 적 없음·모두 꺼짐·1년 안에 없음·공급처 없음을 구분한다. 계산 실패는 503이다. */
+        ProductOrderSettingsNextDispatch: {
+            /** @enum {string} */
+            state: "scheduled" | "not_configured" | "all_disabled" | "none_within_year" | "no_supplier";
+            /** Format: date-time */
+            at: string | null;
+        };
+        ProductOrderSettingsOption: {
+            option: components["schemas"]["ProductOrderSettingsOptionRef"];
+            revision: components["schemas"]["Revision"];
+            schedule: components["schemas"]["ProductOrderSettingsSchedule"];
+            /**
+             * @description 상품의 일정 설정을 따르는지, 옵션에서 명시했는지 가른다.
+             * @enum {string}
+             */
+            scheduleSource: "product" | "option";
+            nextDispatch: components["schemas"]["ProductOrderSettingsNextDispatch"];
+            /** @description 공급처 없음 묶음에서는 null이다. */
+            details: components["schemas"]["ProductOrderSettingsOptionDetails"] | null;
+        };
+        ProductOrderSettingsOptionRef: {
+            salesOptionId: components["schemas"]["ProductOrderSettingsId"];
+            name: string;
+        };
+        /** @description mode가 공급처와 같게와 따로 정함을 명시한다. 따로 정함에서 모두 꺼진 줄도 보존한다. */
+        ProductOrderSettingsSchedule: {
+            /** @enum {string} */
+            mode: "supplier_default" | "custom";
+            slots: components["schemas"]["DispatchTimeSlot"][];
+        };
+        /** @description 현재 또는 고를 공급처에 대한 옵션 품목명과 공급가. 이어진 거래처 상품이 있으면 itemName은 null, itemNameRequired는 false다. */
+        ProductOrderSettingsOptionDetails: {
+            salesOptionId: components["schemas"]["ProductOrderSettingsId"];
+            revision: components["schemas"]["Revision"];
+            /** @description 이 공급처의 발주 파일에 필요한 판매자 입력 품목명이다. */
+            itemNameRequired: boolean;
+            itemName: string | null;
+            supplyCost: components["schemas"]["ProductOrderSettingsCost"];
+            /** @description 판매자가 볼 수 있는 이어진 거래처 상품 이름. 활성 연결이 없거나 거래 기능 개방 전에는 생략한다. 배수는 supplyCost에 있다. */
+            tradeProduct?: {
+                name: string;
+            };
+        };
+        /** @description 합의한 경우에만 거래처 상품 단가에 배수를 곱한다. 판매자가 적은 금액에는 배수를 곱하지 않는다. 다른 공급처의 금액으로 대신하지 않는다. */
+        ProductOrderSettingsCost: {
+            supplierId: components["schemas"]["ProductOrderSettingsId"];
+            salesOptionId: components["schemas"]["ProductOrderSettingsId"];
+            revision: components["schemas"]["ProductOrderSettingsCostRevision"];
+            /** @enum {string} */
+            source: "entered" | "agreed" | "unknown";
+            /** @description 내 판매 옵션 한 개의 공급가 */
+            optionAmountKrw: components["schemas"]["ProductOrderSettingsAmount"] | null;
+            /** @description 합의한 거래처 상품 한 개의 공급가 */
+            partnerUnitAmountKrw?: components["schemas"]["ProductOrderSettingsAmount"];
+            /** @description 내 판매 옵션 한 개에 해당하는 거래처 상품 수량. 연결로 확인된 배수는 합의한 공급가가 없어도 제공한다. */
+            partnerQuantityMultiplier?: number;
+        } & (unknown & unknown);
+        /** @description 공급처와 옵션의 짝의 현재 공급가 판. 판이 아직 없으면 null이다. 비운 기존 판과 최초 미기록을 구별한다. */
+        ProductOrderSettingsCostRevision: number | null;
+        /** @description 원 단위 정수. 0원도 수치이며 빈 금액은 null이다. */
+        ProductOrderSettingsAmount: number;
+        /** @description 옵션 ID마다 한 번만 받는다. 같은 상품의 현재 같은 공급처 묶음에서만 고를 수 있다. 서로 다른 판으로 같은 ID를 반복해도 422다. */
+        ProductOrderSettingsSelection: {
+            /** @description null은 공급처 최초 지정에 사용하는 공급처 없음 묶음이다. */
+            sourceSupplierId: components["schemas"]["ProductOrderSettingsId"] | null;
+            options: components["schemas"]["ProductOrderSettingsSelectedOption"][];
+        };
+        ProductOrderSettingsSelectedOption: {
+            salesOptionId: components["schemas"]["ProductOrderSettingsId"];
+            expectedRevision: components["schemas"]["Revision"];
+        };
+        /** @description 지금 공급처가 있으면 첫 줄이다. 나머지는 실제 다음 시각·표시 이름·ID 순이며 시각이 없으면 맨 뒤다. 설정할 공급처가 없으면 빈 목록이다. */
+        ProductOrderSettingsCandidates: {
+            productId: components["schemas"]["ProductOrderSettingsId"];
+            revision: components["schemas"]["Revision"];
+            /** Format: date-time */
+            asOf: string;
+            items: components["schemas"]["ProductOrderSettingsCandidate"][];
+        };
+        /** @description 대상 공급처에 대해 고른 옵션마다 optionDetails 한 줄을 준다. 한 옵션이라도 차단되면 그 후보 전체를 고를 수 없다. */
+        ProductOrderSettingsCandidate: {
+            supplier: components["schemas"]["ProductOrderSettingsSupplier"];
+            /** @enum {string} */
+            status: "current" | "selectable" | "blocked";
+            /** @description 이 후보를 쓸 때 이미 쓴 차수를 건너뛴 고른 옵션의 실제 다음 시각 중 가장 이른 값 */
+            nextDispatch: components["schemas"]["ProductOrderSettingsNextDispatch"];
+            supplierNextDispatch: components["schemas"]["ProductOrderSettingsNextDispatch"];
+            /** @description 기존 발송 기한을 실제 다음 발주가 넘기는 대상 상품주문 수. 1 이상이면 늦음 표시다. */
+            lateOrderCount: number;
+            blockers?: components["schemas"]["ProductOrderSettingsBlocker"][];
+            optionDetails: components["schemas"]["ProductOrderSettingsOptionDetails"][];
+        };
+        ProductOrderSettingsBlocker: {
+            option: components["schemas"]["ProductOrderSettingsOptionRef"];
+            /** @enum {string} */
+            reason: "connection_required" | "sold_out" | "reconfirmation_required";
+            connectionId?: components["schemas"]["ProductOrderSettingsId"];
+            linkId?: components["schemas"]["ProductOrderSettingsId"];
+            /** @description 거래처 상품 바뀜 할 일의 HomeTask.id */
+            taskId?: components["schemas"]["ProductOrderSettingsId"];
+            /**
+             * Format: date-time
+             * @description 답을 기다리는 연결 요청의 시각. null이면 요청 대기가 없다.
+             */
+            requestedAt?: string | null;
+        } & (unknown & unknown);
+        /** @description initialSchedule은 기존 공급처 없는 옵션을 처음 정할 때만 보낼 수 있다. 생략하면 저장된 시각 설정을 그대로 사용한다. */
+        ProductOrderSettingsSupplierChange: {
+            selection: components["schemas"]["ProductOrderSettingsSelection"];
+            targetSupplierId: components["schemas"]["ProductOrderSettingsId"];
+            initialSchedule?: components["schemas"]["ProductOrderSettingsSchedule"];
+        };
+        ProductOrderSettingsSupplierPreview: {
+            /** Format: date-time */
+            asOf: string;
+            revision: components["schemas"]["Revision"];
+            comparison: components["schemas"]["ProductOrderSettingsComparison"];
+            effect: components["schemas"]["ProductOrderSettingsSupplierEffect"];
+            /** @description 미리보기 시점의 대상 공급처별 품목명과 공급가 판이다. */
+            optionDetails: components["schemas"]["ProductOrderSettingsOptionDetails"][];
+        };
+        /** @description 지정한 상품·판매자·선택·종류·예상 판과 비교 사실에 묶인 미리보기 값. 권한이 아니며 URI나 로그에 남기지 않는다. */
+        ProductOrderSettingsComparison: string;
+        /** @description assign의 orderImpact는 공급처가 없어 기다리던 주문이 새 공급처에 이어지는 결과, change는 아직 보내지 않은 주문을 옮기는 결과다. */
+        ProductOrderSettingsSupplierEffect: {
+            /** @enum {string} */
+            kind: "assign" | "change";
+            targetSupplier: components["schemas"]["ProductOrderSettingsSupplier"];
+            /** @description 저장 후 새로 생긴 옵션도 새 상품 기본 공급처를 따른다. */
+            productSupplierChanges: boolean;
+            /** @description 상품의 보관되지 않은 옵션이 하나면 true다. */
+            singleOptionProduct: boolean;
+            retainedOptions: components["schemas"]["ProductOrderSettingsRetainedOption"][];
+            optionDispatches: components["schemas"]["ProductOrderSettingsOptionDispatch"][];
+            orderImpact: components["schemas"]["ProductOrderSettingsOrderImpact"];
+            retainedFileOrderCount: number;
+            retainedOrderCount: number;
+        };
+        ProductOrderSettingsRetainedOption: {
+            option: components["schemas"]["ProductOrderSettingsOptionRef"];
+            supplier: components["schemas"]["ProductOrderSettingsSupplier"] | null;
+        };
+        /** @description 설정으로 계산한 발주 시각과 설정 원문을 모두 제공한다. 설정 원문이 유지되어도 실제로 나갈 때는 공급처 일정에 맞춰 달라질 수 있다. */
+        ProductOrderSettingsOptionDispatch: {
+            option: components["schemas"]["ProductOrderSettingsOptionRef"];
+            before: components["schemas"]["ProductOrderSettingsNextDispatch"];
+            after: components["schemas"]["ProductOrderSettingsNextDispatch"];
+            beforeSchedule: components["schemas"]["ProductOrderSettingsSchedule"];
+            afterSchedule: components["schemas"]["ProductOrderSettingsSchedule"];
+        };
+        /** @description 실제 배정 기준으로 이미 쓴 시각은 건너뛴다. 시각마다 옵션별 주문 수를 표시한다. 배정된 총합과 기다리는 수의 합이 orderCount다. */
+        ProductOrderSettingsOrderImpact: {
+            orderCount: number;
+            /**
+             * Format: date-time
+             * @description 옮기거나 풀리는 주문이 배정되는 가장 이른 시각. byTime이 비면 null이다.
+             */
+            nextDispatchAt: string | null;
+            byTime: components["schemas"]["ProductOrderSettingsOrdersAt"][];
+            /** @description 발주 시각이 없어 기다리는 영향 대상 주문 수 */
+            waitingOrderCount: number;
+            waitingOptions: components["schemas"]["ProductOrderSettingsOrderCount"][];
+            lateOrderCount: number;
+        };
+        ProductOrderSettingsOrdersAt: {
+            /** Format: date-time */
+            at: string;
+            orderCount: number;
+            options: components["schemas"]["ProductOrderSettingsOrderCount"][];
+        };
+        ProductOrderSettingsOrderCount: {
+            option: components["schemas"]["ProductOrderSettingsOptionRef"];
+            orderCount: number;
+        };
+        ProductOrderSettingsSupplierSave: {
+            change: components["schemas"]["ProductOrderSettingsSupplierChange"];
+            comparison: components["schemas"]["ProductOrderSettingsComparison"];
+            /** @description 기존 공급처에서 옮겨지는 주문의 확인을 받았을 때만 true다. 최초 지정은 false다. */
+            confirmedOrderMove: boolean;
+            /** @description 고른 모든 옵션의 대상 공급처 공급가 판. 같은 옵션은 한 번만. */
+            expectedCosts: components["schemas"]["ProductOrderSettingsExpectedCost"][];
+            /** @description 고른 옵션 중 바꾼 칸만 포함한다. 같은 옵션은 한 번만. 변경한 칸이 없으면 빈 배열이다. */
+            optionChanges: components["schemas"]["ProductOrderSettingsOptionPatch"][];
+        } & unknown;
+        ProductOrderSettingsExpectedCost: {
+            salesOptionId: components["schemas"]["ProductOrderSettingsId"];
+            expectedRevision: components["schemas"]["ProductOrderSettingsCostRevision"];
+        };
+        ProductOrderSettingsOptionPatch: {
+            salesOptionId: components["schemas"]["ProductOrderSettingsId"];
+            /** @description 생략하면 유지. null이면 비운다. */
+            itemName?: string | null;
+            /** @description 생략하면 유지. null이면 모름. 0은 0원. */
+            supplyCostKrw?: components["schemas"]["ProductOrderSettingsAmount"] | null;
+        } | unknown | unknown;
+        /** @description 저장할 때 다시 계산한 실제 배정 또는 대기와 품목명·공급가다. */
+        ProductOrderSettingsSupplierResult: {
+            /** Format: date-time */
+            asOf: string;
+            revision: components["schemas"]["Revision"];
+            effect: components["schemas"]["ProductOrderSettingsSupplierEffect"];
+            optionDetails: components["schemas"]["ProductOrderSettingsOptionDetails"][];
+        };
+        /** @description 공급처 없는 옵션은 일정만 고칠 수 없다. SOURCE_SUPPLIER_REQUIRED 사유의 422다. */
+        ProductOrderSettingsScheduleChange: {
+            selection: components["schemas"]["ProductOrderSettingsAssignedSelection"];
+            schedule: components["schemas"]["ProductOrderSettingsSchedule"];
+        };
+        ProductOrderSettingsAssignedSelection: components["schemas"]["ProductOrderSettingsSelection"] & {
+            sourceSupplierId: components["schemas"]["ProductOrderSettingsId"];
+        };
+        ProductOrderSettingsSchedulePreview: {
+            /** Format: date-time */
+            asOf: string;
+            revision: components["schemas"]["Revision"];
+            comparison: components["schemas"]["ProductOrderSettingsComparison"];
+            effect: components["schemas"]["ProductOrderSettingsScheduleEffect"];
+        };
+        ProductOrderSettingsScheduleEffect: {
+            /** @description 저장 뒤 새 옵션에 적용할 상품 기본 시각이 바뀐다. */
+            productScheduleChanges: boolean;
+            optionDispatches: components["schemas"]["ProductOrderSettingsOptionDispatch"][];
+            /** @description 상품 기본값 변경 전에 이전 상품 설정을 옵션에 명시해 실효 값을 보존할 다른 공급처 묶음 옵션. 공급처와 같게도 모드로 보존한다. */
+            preservedSalesOptionIds: components["schemas"]["ProductOrderSettingsId"][];
+            movedBatches: components["schemas"]["DispatchMovedBatch"][];
+            orderImpact: components["schemas"]["ProductOrderSettingsOrderImpact"];
+        };
+        ProductOrderSettingsScheduleSave: {
+            change: components["schemas"]["ProductOrderSettingsScheduleChange"];
+            comparison: components["schemas"]["ProductOrderSettingsComparison"];
+        };
+        ProductOrderSettingsScheduleResult: {
+            /** Format: date-time */
+            asOf: string;
+            revision: components["schemas"]["Revision"];
+            effect: components["schemas"]["ProductOrderSettingsScheduleEffect"];
+        };
+        /** @description 선택 옵션, 비용 판, 변경 행의 ID 집합은 같고 각 배열에서 한 번만 나와야 한다. */
+        ProductOrderSettingsDetailsSave: {
+            selection: components["schemas"]["ProductOrderSettingsAssignedSelection"];
+            expectedCosts: components["schemas"]["ProductOrderSettingsExpectedCost"][];
+            optionChanges: components["schemas"]["ProductOrderSettingsOptionPatch"][];
+        };
+        ProductOrderSettingsDetailsResult: {
+            revision: components["schemas"]["Revision"];
+            optionDetails: components["schemas"]["ProductOrderSettingsOptionDetails"][];
+        };
+        ProductOrderSettingsCostRead: {
+            productId: components["schemas"]["ProductOrderSettingsId"];
+            productRevision: components["schemas"]["Revision"];
+            optionRevision: components["schemas"]["Revision"];
+            supplyCost: components["schemas"]["ProductOrderSettingsCost"];
+        };
+        ProductOrderSettingsCostWrite: {
+            expectedProductRevision: components["schemas"]["Revision"];
+            expectedSupplyCostRevision: components["schemas"]["ProductOrderSettingsCostRevision"];
+            amountKrw: components["schemas"]["ProductOrderSettingsAmount"] | null;
+        };
     };
     responses: {
         /** @description 400 오류: BAD_REQUEST, IDEMPOTENCY_KEY_REQUIRED, INVALID_CURSOR, KAKAO_CALLBACK_INVALID, KAKAO_LOGIN_CANCELED */
@@ -1790,6 +2246,28 @@ export interface components {
             };
             content: {
                 "application/problem+json": components["schemas"]["BatchRemoveConflict"];
+            };
+        };
+        /** @description 대상 옵션의 발주가 진행 중이거나 공급처 자격·주문 이동 확인을 다시 받아야 하거나 멱등키를 다른 요청에 썼다. 변경은 적용되지 않았다. */
+        ProductOrderSettingsConflict409: {
+            headers: {
+                "Cache-Control"?: "no-store";
+                "X-Request-ID"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["DispatchInProgressProblem"] | (components["schemas"]["Problem"] & {
+                    /** @constant */
+                    status?: 409;
+                    /** @constant */
+                    code?: "PREFLIGHT_FAILED";
+                    errors: unknown;
+                }) | (components["schemas"]["Problem"] & {
+                    /** @constant */
+                    status?: 409;
+                    /** @constant */
+                    code?: "IDEMPOTENCY_KEY_REUSED";
+                });
             };
         };
     };
@@ -2710,6 +3188,367 @@ export interface operations {
                 };
             };
             412: components["responses"]["Error412"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getProductOrderSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                productId: components["schemas"]["ProductOrderSettingsId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 현재 조회 또는 저장 전 계산 결과 */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductOrderSettingsRead"];
+                };
+            };
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listProductDispatchSupplierCandidates: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path: {
+                productId: components["schemas"]["ProductOrderSettingsId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductOrderSettingsSelection"];
+            };
+        };
+        responses: {
+            /** @description 현재 조회 또는 저장 전 계산 결과 */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductOrderSettingsCandidates"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    previewProductDispatchSupplierChange: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path: {
+                productId: components["schemas"]["ProductOrderSettingsId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductOrderSettingsSupplierChange"];
+            };
+        };
+        responses: {
+            /** @description 현재 조회 또는 저장 전 계산 결과 */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductOrderSettingsSupplierPreview"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["ProductOrderSettingsConflict409"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    saveProductDispatchSupplierChange: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                productId: components["schemas"]["ProductOrderSettingsId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductOrderSettingsSupplierSave"];
+            };
+        };
+        responses: {
+            /** @description 원자 저장 완료 또는 동일 요청의 최초 확정 결과 */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-ID"?: string;
+                    /** @description 최초 확정 응답 재생 여부 */
+                    "Idempotency-Replayed"?: boolean;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductOrderSettingsSupplierResult"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["ProductOrderSettingsConflict409"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    previewProductDispatchSchedule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+            };
+            path: {
+                productId: components["schemas"]["ProductOrderSettingsId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductOrderSettingsScheduleChange"];
+            };
+        };
+        responses: {
+            /** @description 현재 조회 또는 저장 전 계산 결과 */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductOrderSettingsSchedulePreview"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    saveProductDispatchSchedule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                productId: components["schemas"]["ProductOrderSettingsId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductOrderSettingsScheduleSave"];
+            };
+        };
+        responses: {
+            /** @description 원자 저장 완료 또는 동일 요청의 최초 확정 결과 */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-ID"?: string;
+                    /** @description 최초 확정 응답 재생 여부 */
+                    "Idempotency-Replayed"?: boolean;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductOrderSettingsScheduleResult"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    saveProductOrderOptionDetails: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                productId: components["schemas"]["ProductOrderSettingsId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductOrderSettingsDetailsSave"];
+            };
+        };
+        responses: {
+            /** @description 원자 저장 완료 또는 동일 요청의 최초 확정 결과 */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-ID"?: string;
+                    /** @description 최초 확정 응답 재생 여부 */
+                    "Idempotency-Replayed"?: boolean;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductOrderSettingsDetailsResult"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getSupplierOptionSupplyCost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                salesOptionId: components["schemas"]["ProductOrderSettingsId"];
+                supplierId: components["schemas"]["ProductOrderSettingsId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 현재 조회 또는 저장 전 계산 결과 */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductOrderSettingsCostRead"];
+                };
+            };
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    updateSupplierOptionSupplyCost: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 해당 operation의 쓰기 root 또는 명시 상태 판. 따옴표 없는 정규 10진 0~9007199254740991. JSON 배열은 행별 expectedRevision. 인증 후 receipt 재생 우선, 최초 누락428·범위/형식400·충돌412. 동적 GET ETag로 쓰지 않는다. */
+                "X-Expected-Revision": components["parameters"]["ExpectedRevision"];
+                /** @description 사용자 행동/전송 단위로 한 번 발행하고 같은 요청의 재전송에 재사용하는 UUID. 보존 TTL은 DB·기술 수렴 대기. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                salesOptionId: components["schemas"]["ProductOrderSettingsId"];
+                supplierId: components["schemas"]["ProductOrderSettingsId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductOrderSettingsCostWrite"];
+            };
+        };
+        responses: {
+            /** @description 원자 저장 완료 또는 동일 요청의 최초 확정 결과 */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-ID"?: string;
+                    /** @description 최초 확정 응답 재생 여부 */
+                    "Idempotency-Replayed"?: boolean;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductOrderSettingsCostRead"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
             428: components["responses"]["Error428"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
