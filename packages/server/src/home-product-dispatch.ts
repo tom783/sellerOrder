@@ -15,11 +15,11 @@ export async function readHomeProductDispatches(context: TenantContext, query: R
   productId = productId.toLowerCase();
   const product = await context.tx.selectFrom("products").select(["id", "name"]).where("seller_id", "=", context.sellerId).where("id", "=", productId).executeTakeFirst();
   if (!product) throw new ApiError("NOT_FOUND");
-  const { facts, home } = await reads.current(context);
+  const { facts, home } = await reads.homeRequest(context, query);
   const selection = await reads.snapshots.select(context, facts, query, home);
   const snapshotProduct = await context.tx.selectFrom("read_snapshot_products").select("product_name").where("seller_id", "=", context.sellerId)
     .where("snapshot_id", "=", selection.root.id).where("product_id", "=", productId).executeTakeFirst();
-  const { model } = await reads.homePages.model(context, facts, selection);
+  const { model } = await reads.homePages.model(context, facts, selection, { affectedScope: "none" });
   const snapshotAsOf = selection.root.as_of.toISOString();
   const known = model.summary().pendingDispatch.state === "known";
   // The model omits retries with different order sets. Product attribution can

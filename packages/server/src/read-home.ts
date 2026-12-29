@@ -11,7 +11,7 @@ import { calmWithoutDue, cancelAnswer, claimTask, replacementState, selfShip, so
 import { collectionKey, currentShipments, lastClaimEvents, lastCollected, priorReturns, selfSuppliers, soldOutTimes, stopReplyTimes } from "./home-detail-source.ts";
 import { excludedOrders, type ExcludedGap, type ExcludedOrder } from "./home-excluded-orders.ts";
 import type { S } from "./read-model.ts";
-import { activeBatchExclusion, batchLineEligible } from "./read-batch-lines.ts";
+import { readHomeHistory } from "./read-home-history.ts";
 
 export interface TaskFact {
   action: string; kind: Selectable<Database["read_snapshot_tasks"]>["target_kind"]; target: string | null;
@@ -40,36 +40,8 @@ export interface HomeFacts {
 export class HomeReadRepository {
   async load(context: TenantContext, facts: SourceFacts): Promise<HomeFacts> {
     const { tx } = context;
-    const items = await tx.selectFrom("order_items").select(["id", "listing_id", "sale_option_id", "quantity_unit", "mapping_rule_id",
-      "cancel_confirmed_at", "dispatch_due_at", "mutation_revision", "external_order_type"]).execute();
-    const runs = await tx.selectFrom("fulfillment_runs").select(["id", "order_item_id", "state", "ended_at", "kind", "replacement_claim_id", "created_at", "supplier_id", "current_shipment_id"]).execute();
-    const batches = await tx.selectFrom("purchase_orders").selectAll().execute();
     const period = kstPeriod(facts.asOf), dayFrom = new Date(Date.parse(period.to) - 86_400_000), dayTo = new Date(period.to);
-    // Evaluate frozen inclusion and each actual success event in PostgreSQL, so
-    // comparisons preserve the stored microseconds and share the read transaction.
-    // An exclusion removes one line, not the order: a returned order has a new line (DB.md §16.2).
-    const lines = (await sql<{ id: string; batch_id: string; order_item_id: string; fulfillment_id: string; fulfillment_kind: string; ended_at: Date | null; eligible: boolean; sent_today: boolean }>`
-      with successes as materialized (
-        select e.batch_id, min(e.occurred_at) as first_success
-        from state_events e where e.seller_id=${context.sellerId}::uuid and e.domain='batch' and e.to_state='전달됨'
-          and e.transition_id not in ('TRN-PO-37','TRN-PO-40') and e.occurred_at>=${dayFrom} and e.occurred_at<${dayTo}
-        group by e.batch_id
-      ), excluded as materialized (
-        select distinct e.line_id from po_exclusions e
-        where e.seller_id=${context.sellerId}::uuid and ${activeBatchExclusion}
-      )
-      select l.id,l.batch_id,l.order_item_id,l.fulfillment_id,l.ended_at,f.kind as fulfillment_kind,
-        ${batchLineEligible} as eligible,
-        (success.first_success is not null and (l.ended_at is null or l.ended_at>success.first_success)) as sent_today
-      from po_lines l join purchase_orders b on b.seller_id=l.seller_id and b.id=l.batch_id
-      join fulfillment_runs f on f.seller_id=l.seller_id and f.id=l.fulfillment_id
-      left join successes success on success.batch_id=l.batch_id
-      left join excluded e on e.line_id=l.id
-      left join batch_template_line_snapshots t on t.seller_id=l.seller_id and t.snapshot_id=b.template_snapshot_id and t.line_id=l.id
-      where l.seller_id=${context.sellerId}::uuid`.execute(tx)).rows;
-    const jobs = await tx.selectFrom("jobs").select(["id", "kind", "connection_id", "state"]).execute();
-    const inputs = await tx.selectFrom("job_input_snapshots").select(["job_id", "batch_id"]).execute();
-    const claims = await tx.selectFrom("claims").select(["id", "order_item_id", "closed_at", "kind", "cancel_state", "return_state", "deadline_at", "deadline_date_only", "replacement_run_id", "exchange_outcome", "created_at"]).execute();
+    const { items, runs, batches, lines, jobs, inputs, claims } = await readHomeHistory(context, facts, dayFrom, dayTo);
     const linesByBatch = new Map<string, typeof lines>();
     for (const line of lines) { const rows = linesByBatch.get(line.batch_id) ?? []; rows.push(line); linesByBatch.set(line.batch_id, rows); }
     const batchById = new Map(batches.filter(batch => batch.state !== "취소됨").map(batch => [batch.id, batch]));

@@ -21,11 +21,11 @@ async function read(facts: HomeDispatchFact[], optionName = "보관된 옵션") 
   const model = new HomeReadModel(input(facts));
   const chain = { select: () => chain, where: () => chain, executeTakeFirst: async () => ({ id: product, name: "상품", product_name: "상품" }) };
   const context = { sellerId: "seller", tx: { selectFrom: () => chain } } as unknown as TenantContext;
-  const reads = { current: async () => ({ facts: { options: [{ id: "option", name: optionName, retired_at: new Date() }] }, home: {} }),
+  const reads = { homeRequest: async () => ({ facts: { options: [{ id: "option", name: optionName, retired_at: new Date() }] }, home: {} }),
     snapshots: { select: async () => ({ root: { id: "root", as_of: new Date(asOf) }, token: "token" }) }, homePages: { model: async () => ({ model }) } } as unknown as ReadProvider;
   vi.mocked(readHomeProductQuantities).mockImplementation(async (_context, _snapshot, _product, ids) => ({ quantityAsOf: asOf, incomplete: false,
     items: ids.map(batchId => ({ batchId, salesOptionId: "option", orderCount: 1, quantity: 1 })) }));
-  return readHomeProductDispatches(context, { operation: "listHomeProductDispatches", limit: 50 } as ReadQuery, product, reads);
+  return readHomeProductDispatches(context, { operation: "listHomeProductDispatches", limit: 50, snapshot: "token" } satisfies ReadQuery, product, reads);
 }
 
 it.each(["sent", "unknown", "today"] as const)("%s 발주의 상품 미확인은 확인된 줄을 유지하고 부분 확인이다", async kind => {

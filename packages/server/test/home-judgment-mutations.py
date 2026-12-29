@@ -20,8 +20,28 @@ variants = {
     "근거 순서 무시": ("read-home.ts", "].sort((a, b) => a - b).map(index => facts.exceptions[index]!)", "].map(index => facts.exceptions[index]!)", "exceptionId"),
     "매칭필요 무시": ("read-home.ts", "item?.listing_id && matchingItems.has(item.id)", "item?.listing_id", "supplier_resolution"),
     "차수 제외 무시": ("read-batch-lines.ts", "then t.line_id is not null else e.line_id is null end", "then t.line_id is not null else true end", "to deeply equal"),
-    "묶음 영향 누락": ("home-reader.ts", 'if (row.target_kind === "mapping_group") for (const listing of row.listing_ids) for (const id of itemsByListing.get(listing) ?? []) affected.add(id);', "", "to be 3"),
+    "묶음 영향 누락": ("home-reader.ts", """        select i.id from order_items i where i.seller_id=r.seller_id and i.listing_id=any(r.listing_ids)
+        union
+""", "", "to be 3"),
     "대기 주문 0": ("read-snapshot.ts", "String(new Set(g.members.flatMap(m => [...waitingByListing.get(m.id) ?? []])).size)", '"0"', "to be 1"),
+    "④ 이행 예외 가지 삭제": ("read-home-history.ts", """    select f.order_item_id from fulfillment_runs f where f.seller_id=${sellerId}::uuid
+      and f.id=any(${causes("fulfillment")}::uuid[]) and f.ended_at is null
+    union
+""", "", "④ 취소된 주문 출고"),
+    "⑦ 미전달 발주 가지 삭제": ("read-home-history.ts", """    select l.order_item_id from purchase_orders b
+      join po_lines l on l.seller_id=b.seller_id and l.batch_id=b.id and l.ended_at is null
+      where b.seller_id=${sellerId}::uuid and b.channel_snapshot is distinct from 'self'
+        and b.state<>'취소됨' and (b.delivered_at is null or b.state='전달실패')
+    union
+""", "", "⑦ 밀린 발주"),
+    "⑧ 오늘 전달 발주 가지 삭제": ("read-home-history.ts", """    union
+    select l.order_item_id from ${successRows}
+      join po_lines l on l.seller_id=${sellerId}::uuid and l.batch_id=success.batch_id
+        and (l.ended_at is null or l.ended_at>success.first_success)""", "", "⑧ 오늘 보낸 주문"),
+    "⑧ 전달 뒤 끝난 줄 누락": ("read-home-history.ts", "and (l.ended_at is null or l.ended_at>success.first_success)`", "and l.ended_at is null`", "⑧ 오늘 보낸 주문"),
+    "음의 무한대 취소 누락": ("read-home-history.ts", " or i.cancel_confirmed_at='-infinity'", "", "음의 무한대 취소"),
+    "오래된 취소까지 읽기": ("read-home-history.ts", "(i.cancel_confirmed_at>=${dayFrom} or i.cancel_confirmed_at='-infinity')", "i.cancel_confirmed_at is not null", "닫힌 이력 증가 전후의 반환 행 수"),
+    "끝 상태까지 읽기": ("read-home-history.ts", "and f.state not in ('발송처리완료','이행중단','수취인가림')", "", "닫힌 이력 증가 전후의 반환 행 수"),
 }
 targeted_cases = {
     "보관 옵션의 주문 할 일 누락": (archived, "주문이 걸린 보관 옵션"),
@@ -29,6 +49,9 @@ targeted_cases = {
     "경로 미확인 혼합 차수의 상품 누락": (archived, "경로 미확인 발주는 요약에만 표시 \\(보낼 발주 상품 목록: partial\\)"),
     "근거 순서 무시": (regression, "여러 판매 줄의 기한 없는 긴급 매칭"),
     "매칭필요 무시": (regression, "연결된 판매 줄의 공급사불가 주문"),
+    **dict.fromkeys(("④ 이행 예외 가지 삭제", "⑦ 미전달 발주 가지 삭제", "⑧ 오늘 전달 발주 가지 삭제", "⑧ 전달 뒤 끝난 줄 누락", "음의 무한대 취소 누락"),
+                    (regression, "오래된 이행 예외와 발주 줄")),
+    **dict.fromkeys(("오래된 취소까지 읽기", "끝 상태까지 읽기"), (regression, "닫힌 이력이 늘어도")),
 }
 if not os.environ.get("DATABASE_URL"):
     raise SystemExit("격리 PostgreSQL 17 DATABASE_URL이 필요합니다")
