@@ -560,6 +560,8 @@ export interface FulfillmentRunsTable {
   state_changed_at: Generated<Date>;
   state: "신규" | "매칭필요" | "발주대기" | "발주보류" | "발주전송됨" | "공급사확인" | "공급사불가" | "출고중지요청" | "출고중지됨" | "송장수령" | "송장오류" | "송장반영중" | "반영확인필요" | "발송처리완료" | "이행중단" | "수취인가림";
   confirmation_wait_until: Date | null;
+  marketplace_dispatched_at: Date | null;
+  marketplace_close_basis: "dispatch_status" | "dispatched_at" | "claim" | null;
 }
 
 export interface HumanChecksTable {
@@ -1037,6 +1039,8 @@ export interface OrderItemsTable {
   mutation_revision: ColumnType<string, undefined, never>;
   dispatch_wait_chosen_at: Date | null;
   quantity_unit: "listing" | "sale_option";
+  last_unshipped_at: Date | null;
+  recipient_not_collected: Generated<boolean>;
 }
 
 export interface OrderRecipientsTable {
@@ -1717,11 +1721,11 @@ export interface ShipmentsTable {
   seller_id: string;
   fulfillment_id: string;
   revision: string;
-  carrier_code: string;
+  carrier_code: string | null;
   tracking_number_raw: string;
   tracking_number_key: string;
   validation_result: JsonValue;
-  submitted_by: string;
+  submitted_by: string | null;
   source: string;
   observed_at: Date;
   superseded_at: Date | null;
