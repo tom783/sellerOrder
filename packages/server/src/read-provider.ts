@@ -26,8 +26,8 @@ export class ReadProvider {
   }
   private async snapshotFacts(context: TenantContext, scope?: "catalog" | "home_projection" | "connection_rows"): Promise<SourceFacts> {
     const facts = await this.source.load(context, scope);
-    // Classification and route are frozen in the snapshot. Fresh access, masking
-    // and collection boundaries still enter every call to the binding and lock.
+    // Classification and route are frozen in the snapshot. Current access and
+    // collection boundaries still enter every call to the binding and lock.
     facts.visibility = digest([facts.visibility.toString("hex"), facts.coverage.tasks.state, facts.coverage.tasks.stale]);
     return facts;
   }

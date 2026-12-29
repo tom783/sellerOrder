@@ -46,7 +46,7 @@ const storedValues = (v: TaskValues) => ({ badge_kind: v.badgeKind, deadline_kin
   supplier_answer_state: v.supplierAnswer?.state ?? null, supplier_answer_result: v.supplierAnswer?.result ?? null, supplier_answered_at: v.supplierAnswer?.answeredAt ?? null, detail_supplier_id: v.supplierId,
   waiting_order_count: v.waiting ? String(v.waiting.count) : null, earliest_shipping_due_at: v.waiting?.earliest ?? null, last_collected_at: v.lastCollectedAt, replacement_state: v.replacement,
   shipment_id: v.shipment?.id ?? null, order_revision: v.shipment?.orderRevision ?? null,
-  recipient_masked: v.recipientMasked ?? null, sent_outside_connection: v.sentOutsideConnection ?? null, send_back_self_ship: v.sendBackSelfShip ?? null,
+  sent_outside_connection: v.sentOutsideConnection ?? null, send_back_self_ship: v.sendBackSelfShip ?? null,
   ...priorColumns(v.priorReturn ?? null) });
 
 function snapshotError(error: unknown): never {

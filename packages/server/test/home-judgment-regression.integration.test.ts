@@ -281,7 +281,7 @@ it("닫힌 이력이 늘어도 조회 결과 행 수가 늘지 않고, 오래된
   } finally { await api.close(); }
 });
 
-it("홈 다음 쪽을 읽을 때 판매자 권한, 가림 기한과 현재 상품 연결을 다시 확인한다", async () => {
+it("홈 다음 쪽을 읽을 때 판매자 권한과 현재 상품 연결을 다시 확인하고 다른 주문의 가림은 이어 읽는다", async () => {
   const owner = await pg.owner("스냅숏 연결 경계"), other = await pg.owner("다른 스냅숏 판매자");
   const ids = await seedOpenHistory(pg, owner), reads = new ReadProvider(), load = vi.spyOn(reads.home, "load");
   const api = await readProviderHttp(pg, reads);
@@ -300,8 +300,7 @@ it("홈 다음 쪽을 읽을 때 판매자 권한, 가림 기한과 현재 상�
     const v = homeValues(pg, owner);
     await v.build(() => v.put("order_recipients", { order_item_id: ids.canceled, privacy_state: "보관", mask_due_at: hours(-1) }));
     const masked = await api.get(beforeMask, owner.token);
-    expect(masked.status).toBe(400);
-    expect(await masked.json()).toMatchObject({ code: "INVALID_CURSOR" });
+    expect(masked.status).toBe(200);
     const beforeRetirement = await nextPage();
     await pg.setup.query("UPDATE mapping_rules SET retired_at=clock_timestamp() WHERE id=$1", [ids.mapping]);
     const retired = await api.get(beforeRetirement, owner.token);

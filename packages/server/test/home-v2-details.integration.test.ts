@@ -208,6 +208,26 @@ describe("새로 아는 기한과 가장 가까운 마감", () => {
       const canceled = await cancel(v, "취소가 끝난 출고", "송장수령", "출고됨", "TRN-CAN-05", { item: { cancel_confirmed_at: hours(-1) } }); expect(canceled.claim).toBeTruthy();
     })).toEqual(scheduled("shipping", dayEnd(1), true));
   });
+  it("늦게 기록한 과거 종결이 바로 가려져도 같은 홈의 임박 기한을 바꾸지 않는다", async () => {
+    let item = "", run = "";
+    const { o, v, summary } = await seeded("늦게 들어온 종결과 가림", async v => {
+      const listing = await v.listing("종결이 늦게 들어오는 상품", "재확인필요", (await v.product("재확인 상품")).option);
+      ({ item, run } = await v.order(null, "매칭필요", { due: hours(-1), item: { listing_id: listing } }));
+      await v.put("order_recipients", { order_item_id: item, privacy_state: "보관", encrypted_name: Buffer.from("가림 시험") });
+      await v.order(null, "매칭필요", { due: hours(9), item: { listing_id: listing } });
+      await v.exception("listing", listing, "상품", null, true);
+    });
+    expect(summary.nearestDeadline).toEqual({ state: "uncollected", deadline: null });
+    // 수집 서버가 나중에 받은 종결 및 파기의 최종 저장 행을 재현한다.
+    await v.build(async () => {
+      const terminalAt = hours(-31 * 24), maskedAt = hours(-1);
+      await pg.setup.query("UPDATE fulfillment_runs SET state='수취인가림',stopped_at=$2,state_changed_at=$3 WHERE id=$1", [run, terminalAt, maskedAt]);
+      await pg.setup.query("UPDATE order_recipients SET privacy_state='가림',encrypted_name=NULL,mask_due_at=$2,masked_at=$3 WHERE order_item_id=$1", [item, terminalAt, maskedAt]);
+    });
+    const old = await get<S["HomeSummary"]>("HomeSummary", `/home/summary?homeSnapshot=${summary.snapshot}`, o.token);
+    expect(old.nearestDeadline).toEqual(summary.nearestDeadline);
+    expect((await get<S["HomeSummary"]>("HomeSummary", "/home/summary", o.token)).nearestDeadline).toEqual(scheduled("shipping", hours(9)));
+  });
 });
 
 describe("반품과 교환", () => {
@@ -591,8 +611,10 @@ describe("만드는 서버가 아직 없는 할 일의 읽는 길", () => {
     const { detail, named: task } = await read("돌려보내기", async v => {
       farm = await v.supplier("물건이 있는 농장");
       const back: Partial<TaskValues> = { badgeKind: "return_check", claimType: "return", claimState: "거부완료", claimShipped: true }, selfShip = { state: "self_ship", result: null, answeredAt: null } as const, stopped = { state: "answered", result: "out_of_stock", answeredAt: null } as const;
-      for (const [name, values] of [["직접 보낸 물건", { ...back, sendBackSelfShip: true, supplierAnswer: stopped, recipientMasked: true }], ["공급처에 있는 물건", { ...back, supplierId: farm, supplierAnswer: selfShip, recipientMasked: false }], ["보낸 길을 모름", { ...back, supplierAnswer: selfShip }]] as [string, Partial<TaskValues>][]) {
+      for (const [name, values] of [["직접 보낸 물건", { ...back, sendBackSelfShip: true, supplierAnswer: stopped }], ["공급처에 있는 물건", { ...back, supplierId: farm, supplierAnswer: selfShip }], ["보낸 길을 모름", { ...back, supplierAnswer: selfShip }]] as [string, Partial<TaskValues>][]) {
         const order = await v.order((await v.product(name)).option, "발송처리완료"), claim = await v.claim(order.item, "return", "거부완료", null, null, { closed_at: hours(-1) }); made.push({ name, item: order.item, claim, evidence: await v.exception("order_item", order.item, "클레임", null, false), values });
+        if (name === "직접 보낸 물건") await v.put("order_recipients", { order_item_id: order.item, privacy_state: "가림", mask_due_at: hours(-2), masked_at: hours(-1) });
+        if (name === "공급처에 있는 물건") await v.put("order_recipients", { order_item_id: order.item, privacy_state: "보관", encrypted_address: Buffer.from("합성 주소"), mask_due_at: hours(1) });
       }
       const resume = await v.order((await v.product("다시 보내기")).option, "출고중지됨"), claim = await v.claim(resume.item, "cancel", "고객철회됨", null, null, { closed_at: hours(-1) });
       made.push({ name: "다시 보내기", item: resume.item, claim, evidence: await v.exception("order_item", resume.item, "클레임", null, false), values: { badgeKind: "cancel_check", claimType: "cancel", claimState: "고객철회됨", claimShipped: false, supplierId: farm, sentOutsideConnection: true } });

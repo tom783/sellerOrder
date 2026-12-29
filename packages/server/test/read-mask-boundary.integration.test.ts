@@ -1,0 +1,222 @@
+import { randomUUID } from "node:crypto";
+import { sql, type CompiledQuery } from "kysely";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { unknownValues } from "../src/home-task-facts.ts";
+import { HomeReadRepository, type HomeFacts, type TaskFact } from "../src/read-home.ts";
+import type { S } from "../src/read-model.ts";
+import { ReadProvider } from "../src/read-provider.ts";
+import { type TenantContext } from "../src/transaction.ts";
+import { fixture } from "./pg-fixture.ts";
+import { homeValues, hours } from "./fixtures/home-values.ts";
+import { schemaErrors } from "./fixtures/openapi-schema.ts";
+import { readProviderHttp } from "./fixtures/read-provider-http.ts";
+
+type Owner = Awaited<ReturnType<Awaited<ReturnType<typeof fixture>>["owner"]>>;
+type Page = { items: unknown[]; nextCursor: string | null };
+const personal = ["합성 수취인 387", "010-0000-0387", "합성 배송주소 387", "합성 배송메모 387", "합성 수취인 387.xlsx"];
+let pg: Awaited<ReturnType<typeof fixture>>, http: Awaited<ReturnType<typeof readProviderHttp>>;
+
+class StoredFollowup extends HomeReadRepository {
+  readonly rows = new Map<string, TaskFact[]>();
+  override async load(...args: Parameters<HomeReadRepository["load"]>): Promise<HomeFacts> {
+    const home = await super.load(...args);
+    return { ...home, tasks: [...home.tasks, ...(this.rows.get(args[0].sellerId) ?? [])] };
+  }
+}
+
+class BoundaryReads extends ReadProvider {
+  checkedAt?: string;
+  override async listHomeTasks(...args: Parameters<ReadProvider["listHomeTasks"]>) {
+    if (this.checkedAt) {
+      const { tx } = args[0];
+      // 시험 세션의 함수 이름 해석만 바꾼다. DB 서버의 시계, 보존 함수, 토큰 만료는 그대로다.
+      await sql`select set_config('search_path','mask_test,pg_catalog,public',true),
+        set_config('mask_test.checked_at',${this.checkedAt},true)`.execute(tx);
+    }
+    return super.listHomeTasks(...args);
+  }
+}
+
+const followupSource = new StoredFollowup();
+const reads = new BoundaryReads(undefined, followupSource);
+let queries: CompiledQuery[] = [];
+beforeAll(async () => {
+  pg = await fixture();
+  await pg.setup.query(`CREATE SCHEMA mask_test;
+    CREATE FUNCTION mask_test.clock_timestamp() RETURNS timestamptz LANGUAGE sql VOLATILE
+      AS $$ SELECT current_setting('mask_test.checked_at')::timestamptz $$;
+    GRANT USAGE ON SCHEMA mask_test TO sellerorder_app`);
+  const executor = pg.db.getExecutor();
+  const db = pg.db.withPlugin({
+    transformQuery({ node, queryId }) { queries.push(executor.compileQuery(node, queryId)); return node; },
+    async transformResult({ result }) { return result; },
+  });
+  http = await readProviderHttp({ ...pg, db }, reads);
+});
+afterAll(async () => { await http?.close(); await pg?.close(); });
+
+async function get<T>(owner: Owner, schema: string, path: string): Promise<T> {
+  const response = await http.get(path, owner.token);
+  const data = await response.json();
+  expect(response.status, JSON.stringify(data)).toBe(200);
+  expect(schemaErrors(schema, data), path).toEqual([]);
+  for (const value of personal) expect(JSON.stringify(data), path).not.toContain(value);
+  return data;
+}
+
+function withoutCursor<T extends { nextCursor: string | null }>(page: T) {
+  return { ...page, nextCursor: page.nextCursor !== null };
+}
+
+async function seed(owner: Owner, due: string) {
+  const v = homeValues(pg, owner);
+  return v.build(async () => {
+    const source = await v.source(), products: string[] = [], items: string[] = [], followups: TaskFact[] = [];
+    for (const kind of ["가림 기한", "미수집", "모름", "물리 파기 완료"]) {
+      const { option, product } = await v.product(kind); products.push(product);
+      const { item, run } = await v.order(option, "발송처리완료", { run: { ended_at: hours(-2) } }); items.push(item);
+      const claim = await v.claim(item, "return", "거부완료", null, null, { closed_at: hours(-1) });
+      const evidence = await v.exception("order_item", item, "클레임", null, false, { state: "해결됨", resolved_at: hours(-1) });
+      followups.push({ action: "send_back_to_customer", kind: "order_item", target: item, operation: null, category: "클레임",
+        urgent: false, dueAt: null, relation: "product", products: [product], exceptions: [evidence], listings: [], jobs: [],
+        values: { ...unknownValues(), claimTask: "send_back_to_customer", claimType: "return", claimState: "거부완료", claimId: claim, claimShipped: true, badgeKind: "return_check" } });
+      if (kind === "가림 기한") {
+        await v.put("order_recipients", { order_item_id: item, privacy_state: "보관", mask_due_at: due,
+          encrypted_name: Buffer.from(personal[0]!), encrypted_phone: Buffer.from(personal[1]!), encrypted_address: Buffer.from(personal[2]!), encrypted_memo: Buffer.from(personal[3]!) });
+      }
+      if (kind === "미수집" || kind === "물리 파기 완료") {
+        await v.put("order_recipients", { order_item_id: item, privacy_state: "가림", mask_due_at: hours(-2), masked_at: hours(-1) });
+      }
+      if (kind === "미수집") {
+        await v.put("state_events", { domain: "fulfillment", fulfillment_id: run, transition_id: "TRN-ORD-49", from_state: "신규",
+          to_state: "발송처리완료", actor_type: "system", occurred_at: hours(-3), policy_revision: "합성", correlation_id: randomUUID(), aggregate_version: 1 });
+      }
+      await v.listing(kind, "발견됨");
+    }
+    const supplier = await v.supplier("가림과 무관한 공급처");
+    await v.batch(supplier, [], hours(0));
+    followupSource.rows.set(owner.sellerId, followups);
+    return { source, products, items };
+  });
+}
+
+async function addHistory(owner: Owner, source: string, count: number) {
+  const v = homeValues(pg, owner);
+  await v.build(async () => {
+    await pg.setup.query(`WITH historical_orders AS (
+      INSERT INTO orders(seller_id,sales_source_id,external_order_id,origin,ordered_at)
+      SELECT $1,$2,gen_random_uuid()::text,'manual',now()-interval '1 year' FROM generate_series(1,$3::integer) RETURNING id
+    ), historical_items AS (
+      INSERT INTO order_items(seller_id,order_id,sales_source_id,external_order_item_id,quantity,quantity_unit,name_snapshot,option_snapshot,external_status_raw,external_order_type,external_observed_at)
+      SELECT $1,id,$2,id::text,1,'listing','과거 주문','','합성','SALE',now()-interval '1 year' FROM historical_orders RETURNING id
+    ), historical_runs AS (
+      INSERT INTO fulfillment_runs(seller_id,order_item_id,kind,state,option_snapshot,components_snapshot,ended_at)
+      SELECT $1,id,'primary','수취인가림','{}','[]',now()-interval '1 year' FROM historical_items RETURNING id
+    ), historical_events AS (
+      INSERT INTO state_events(seller_id,domain,fulfillment_id,transition_id,from_state,to_state,actor_type,occurred_at,policy_revision,correlation_id,aggregate_version)
+      SELECT $1,'fulfillment',id,'TRN-ORD-33','이행중단','수취인가림','system',now()-interval '1 year','합성',gen_random_uuid(),2 FROM historical_runs
+    )
+    INSERT INTO order_recipients(seller_id,order_item_id,privacy_state,mask_due_at,masked_at)
+    SELECT $1,id,'가림',now()-interval '1 year',now()-interval '1 year' FROM historical_items`, [owner.sellerId, source, count]);
+  });
+  await pg.setup.query("ANALYZE order_items, order_recipients, fulfillment_runs, state_events");
+}
+
+type Plan = {
+  "Relation Name"?: string; "Actual Rows": number; "Actual Loops": number; "Rows Removed by Filter"?: number;
+  "Rows Removed by Index Recheck"?: number; Plans?: Plan[];
+};
+function readRows(plan: Plan): number {
+  const visited = plan["Relation Name"] ? plan["Actual Loops"] * (plan["Actual Rows"] + (plan["Rows Removed by Filter"] ?? 0) + (plan["Rows Removed by Index Recheck"] ?? 0)) : 0;
+  return visited + (plan.Plans ?? []).reduce((sum, child) => sum + readRows(child), 0);
+}
+
+async function maskingRows(owner: Owner, expectedItems: string[]) {
+  const masking = queries.filter(query => /\border_recipients\b/i.test(query.sql));
+  expect(masking).toHaveLength(1);
+  const query = masking[0]!;
+  expect(query.parameters.filter(Array.isArray)).toEqual([expectedItems]);
+  expect(query.sql).not.toMatch(/encrypted_|phone_kind|privacy_state|\bselect\s+\*/i);
+  await pg.setup.query("BEGIN");
+  try {
+    await pg.setup.query("SET LOCAL ROLE sellerorder_app");
+    await pg.setup.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [owner.sellerId, owner.userId]);
+    const result = await pg.setup.query<{ "QUERY PLAN": { Plan: Plan }[] }>(`EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ${query.sql}`, [...query.parameters]);
+    return readRows(result.rows[0]!["QUERY PLAN"][0]!.Plan);
+  } finally { await pg.setup.query("ROLLBACK"); }
+}
+
+it("기한 직전·정확히·직후에 같은 HTTP 토큰을 쓰고 그 쪽의 가림 표시만 바꾼다", async () => {
+  const owner = await pg.owner("가림 경계 판매자");
+  const { rows: [time] } = await pg.setup.query<{ before: string; due: string; after: string }>(`WITH t AS (SELECT clock_timestamp()+interval '1 hour' AS due)
+    SELECT (due-interval '1 microsecond')::text AS before,due::text,(due+interval '1 microsecond')::text AS after FROM t`);
+  const { source, products, items } = await seed(owner, time!.due);
+  await addHistory(owner, source, 128);
+  const summary = await get<S["HomeSummary"]>(owner, "HomeSummary", "/home/summary");
+  // 기발급 스냅샷이 갖고 있던 표시를 반대로 둬도 읽을 때의 원천만 사용한다.
+  await homeValues(pg, owner).build(() => pg.setup.query(`UPDATE read_snapshot_tasks t SET recipient_masked=t.target_id=$2
+    FROM read_snapshot_tokens k WHERE k.id=$1 AND t.snapshot_id=k.snapshot_id AND t.claim_task='send_back_to_customer'`, [summary.snapshot, items[0]]));
+
+  const taskPath = `/home/tasks?homeSnapshot=${summary.snapshot}&category=${encodeURIComponent("클레임")}&limit=1`;
+  const taskSchema = "HomeTaskPage";
+  reads.checkedAt = time!.before;
+  const pagePaths = [taskPath], before: S["HomeTaskPage"][] = [];
+  for (const path of pagePaths) {
+    const page = await get<S["HomeTaskPage"]>(owner, taskSchema, path);
+    before.push(page);
+    if (page.nextCursor) pagePaths.push(`${taskPath}&cursor=${page.nextCursor}`);
+  }
+  expect(Object.fromEntries(before.map(page => [page.items[0]!.target.id, page.items[0]!.detail?.recipientMasked])))
+    .toEqual({ [items[0]!]: false, [items[1]!]: false, [items[2]!]: null, [items[3]!]: true });
+  const targetPage = pagePaths[before.findIndex(page => page.items[0]?.target.id === items[0])]!;
+  queries = [];
+  await get(owner, taskSchema, targetPage);
+  const shortRead = await maskingRows(owner, [items[0]!]);
+  expect(shortRead).toBeGreaterThan(0);
+
+  const sales = await get<S["HomeProductSalesPage"]>(owner, "HomeProductSalesPage", "/home/product-sales?limit=1");
+  const product = await get<S["ProductPage"]>(owner, "ProductPage", "/products?limit=1");
+  const connections = await get<S["ListingConnectionRowPage"]>(owner, "ListingConnectionRowPage", "/listing-connection-rows?limit=1");
+  const rowsPath = `/home/tasks?view=rows&homeSnapshot=${summary.snapshot}&limit=1`;
+  const rows = await get<S["HomeTaskRowPage"]>(owner, "HomeTaskRowPage", rowsPath);
+  for (const page of [sales, product, connections, rows]) expect(page.nextCursor).not.toBeNull();
+  const unchanged = [
+    ["HomeSummary", `/home/summary?homeSnapshot=${summary.snapshot}`],
+    ["HomeTaskRowPage", `${rowsPath}&cursor=${rows.nextCursor}`],
+    ["HomeDispatchPage", `/home/dispatches?homeSnapshot=${summary.snapshot}`],
+    ["HomeProductDispatches", `/home/products/${products[0]}/dispatches?homeSnapshot=${summary.snapshot}`],
+    ["HomeProductSalesPage", `/home/product-sales?salesSnapshot=${sales.snapshot}&limit=1&cursor=${sales.nextCursor}`],
+    ["ProductPage", `/products?limit=1&cursor=${product.nextCursor}`],
+    ["ListingConnectionRowPage", `/listing-connection-rows?limit=1&cursor=${connections.nextCursor}`],
+  ] as const;
+  const frozen = (data: Page) => Object.hasOwn(data, "nextCursor") ? withoutCursor(data) : data;
+  queries = [];
+  const previous = await Promise.all(unchanged.map(async ([schema, path]) => frozen(await get<Page>(owner, schema, path))));
+  expect(queries.filter(query => /\border_recipients\b/i.test(query.sql))).toHaveLength(0);
+
+  for (const checkedAt of [time!.due, time!.after]) {
+    reads.checkedAt = checkedAt;
+    for (const [index, path] of pagePaths.entries()) {
+      const page = await get<S["HomeTaskPage"]>(owner, taskSchema, path);
+      const expected = structuredClone(before[index]!);
+      if (expected.items[0]!.target.id === items[0]) expected.items[0]!.detail!.recipientMasked = true;
+      expect(withoutCursor(page)).toEqual(withoutCursor(expected));
+      if (page.nextCursor) {
+        const next = await get<S["HomeTaskPage"]>(owner, taskSchema, `${taskPath}&cursor=${page.nextCursor}`);
+        expect(next.items.map(task => task.id)).toEqual(before[index + 1]!.items.map(task => task.id));
+      }
+    }
+    expect(await Promise.all(unchanged.map(async ([schema, path]) => frozen(await get<Page>(owner, schema, path))))).toEqual(previous);
+    const { rows: [recipient] } = await pg.setup.query("SELECT masked_at, encrypted_address IS NOT NULL AS retained FROM order_recipients WHERE order_item_id=$1", [items[0]]);
+    expect(recipient).toEqual({ masked_at: null, retained: true });
+  }
+
+  await addHistory(owner, source, 11 * 128);
+  queries = [];
+  await get(owner, taskSchema, targetPage);
+  expect(await maskingRows(owner, [items[0]!])).toBe(shortRead);
+  queries = [];
+  expect(await Promise.all(unchanged.map(async ([schema, path]) => frozen(await get<Page>(owner, schema, path))))).toEqual(previous);
+  expect(queries.filter(query => /\border_recipients\b/i.test(query.sql))).toHaveLength(0);
+  reads.checkedAt = undefined;
+});
