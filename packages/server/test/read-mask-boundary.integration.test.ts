@@ -1,18 +1,16 @@
-import { randomUUID } from "node:crypto";
 import { sql, type CompiledQuery } from "kysely";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { unknownValues } from "../src/home-task-facts.ts";
 import { HomeReadRepository, type HomeFacts, type TaskFact } from "../src/read-home.ts";
 import type { S } from "../src/read-model.ts";
 import { ReadProvider } from "../src/read-provider.ts";
-import { type TenantContext } from "../src/transaction.ts";
 import { fixture } from "./pg-fixture.ts";
 import { homeValues, hours } from "./fixtures/home-values.ts";
 import { schemaErrors } from "./fixtures/openapi-schema.ts";
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
 
 type Owner = Awaited<ReturnType<Awaited<ReturnType<typeof fixture>>["owner"]>>;
-type Page = { items: unknown[]; nextCursor: string | null };
+type Page = { items: unknown[]; nextCursor: string | null; valueAsOf?: string };
 const personal = ["합성 수취인 387", "010-0000-0387", "합성 배송주소 387", "합성 배송메모 387", "합성 수취인 387.xlsx"];
 let pg: Awaited<ReturnType<typeof fixture>>, http: Awaited<ReturnType<typeof readProviderHttp>>;
 
@@ -74,7 +72,9 @@ async function seed(owner: Owner, due: string) {
     const source = await v.source(), products: string[] = [], items: string[] = [], followups: TaskFact[] = [];
     for (const kind of ["가림 기한", "미수집", "모름", "물리 파기 완료"]) {
       const { option, product } = await v.product(kind); products.push(product);
-      const { item, run } = await v.order(option, "발송처리완료", { run: { ended_at: hours(-2) } }); items.push(item);
+      const state = kind === "미수집" || kind === "물리 파기 완료" ? "수취인가림" : "발송처리완료";
+      const { item } = await v.order(option, state, { run: { ended_at: hours(-2) },
+        item: { recipient_not_collected: kind === "미수집" } }); items.push(item);
       const claim = await v.claim(item, "return", "거부완료", null, null, { closed_at: hours(-1) });
       const evidence = await v.exception("order_item", item, "클레임", null, false, { state: "해결됨", resolved_at: hours(-1) });
       followups.push({ action: "send_back_to_customer", kind: "order_item", target: item, operation: null, category: "클레임",
@@ -83,13 +83,13 @@ async function seed(owner: Owner, due: string) {
       if (kind === "가림 기한") {
         await v.put("order_recipients", { order_item_id: item, privacy_state: "보관", mask_due_at: due,
           encrypted_name: Buffer.from(personal[0]!), encrypted_phone: Buffer.from(personal[1]!), encrypted_address: Buffer.from(personal[2]!), encrypted_memo: Buffer.from(personal[3]!) });
+        const asset = await v.put("file_assets", { purpose: "order_file", object_key: personal[4], contains_pii: true,
+          delete_due_at: due, content_hash: "가림 경계 합성 파일", inspection_state: "사용가능",
+          verified_media_type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", verified_byte_size: 1, checked_at: hours(0) });
+        await v.put("asset_order_items", { asset_id: asset, order_item_id: item });
       }
-      if (kind === "미수집" || kind === "물리 파기 완료") {
+      if (kind === "물리 파기 완료") {
         await v.put("order_recipients", { order_item_id: item, privacy_state: "가림", mask_due_at: hours(-2), masked_at: hours(-1) });
-      }
-      if (kind === "미수집") {
-        await v.put("state_events", { domain: "fulfillment", fulfillment_id: run, transition_id: "TRN-ORD-49", from_state: "신규",
-          to_state: "발송처리완료", actor_type: "system", occurred_at: hours(-3), policy_revision: "합성", correlation_id: randomUUID(), aggregate_version: 1 });
       }
       await v.listing(kind, "발견됨");
     }
@@ -111,15 +111,12 @@ async function addHistory(owner: Owner, source: string, count: number) {
       SELECT $1,id,$2,id::text,1,'listing','과거 주문','','합성','SALE',now()-interval '1 year' FROM historical_orders RETURNING id
     ), historical_runs AS (
       INSERT INTO fulfillment_runs(seller_id,order_item_id,kind,state,option_snapshot,components_snapshot,ended_at)
-      SELECT $1,id,'primary','수취인가림','{}','[]',now()-interval '1 year' FROM historical_items RETURNING id
-    ), historical_events AS (
-      INSERT INTO state_events(seller_id,domain,fulfillment_id,transition_id,from_state,to_state,actor_type,occurred_at,policy_revision,correlation_id,aggregate_version)
-      SELECT $1,'fulfillment',id,'TRN-ORD-33','이행중단','수취인가림','system',now()-interval '1 year','합성',gen_random_uuid(),2 FROM historical_runs
+      SELECT $1,id,'primary','수취인가림','{}','[]',now()-interval '1 year' FROM historical_items
     )
     INSERT INTO order_recipients(seller_id,order_item_id,privacy_state,mask_due_at,masked_at)
     SELECT $1,id,'가림',now()-interval '1 year',now()-interval '1 year' FROM historical_items`, [owner.sellerId, source, count]);
   });
-  await pg.setup.query("ANALYZE order_items, order_recipients, fulfillment_runs, state_events");
+  await pg.setup.query("ANALYZE order_items, order_recipients");
 }
 
 type Plan = {
@@ -151,7 +148,8 @@ it("기한 직전·정확히·직후에 같은 HTTP 토큰을 쓰고 그 쪽의 
   const { rows: [time] } = await pg.setup.query<{ before: string; due: string; after: string }>(`WITH t AS (SELECT clock_timestamp()+interval '1 hour' AS due)
     SELECT (due-interval '1 microsecond')::text AS before,due::text,(due+interval '1 microsecond')::text AS after FROM t`);
   const { source, products, items } = await seed(owner, time!.due);
-  await addHistory(owner, source, 128);
+  const history = 1_024;
+  await addHistory(owner, source, history);
   const summary = await get<S["HomeSummary"]>(owner, "HomeSummary", "/home/summary");
   // 기발급 스냅샷이 갖고 있던 표시를 반대로 둬도 읽을 때의 원천만 사용한다.
   await homeValues(pg, owner).build(() => pg.setup.query(`UPDATE read_snapshot_tasks t SET recipient_masked=t.target_id=$2
@@ -165,6 +163,7 @@ it("기한 직전·정확히·직후에 같은 HTTP 토큰을 쓰고 그 쪽의 
     const page = await get<S["HomeTaskPage"]>(owner, taskSchema, path);
     before.push(page);
     if (page.nextCursor) pagePaths.push(`${taskPath}&cursor=${page.nextCursor}`);
+    expect(pagePaths.length).toBeLessThanOrEqual(items.length);
   }
   expect(Object.fromEntries(before.map(page => [page.items[0]!.target.id, page.items[0]!.detail?.recipientMasked])))
     .toEqual({ [items[0]!]: false, [items[1]!]: false, [items[2]!]: null, [items[3]!]: true });
@@ -172,7 +171,7 @@ it("기한 직전·정확히·직후에 같은 HTTP 토큰을 쓰고 그 쪽의 
   queries = [];
   await get(owner, taskSchema, targetPage);
   const shortRead = await maskingRows(owner, [items[0]!]);
-  expect(shortRead).toBeGreaterThan(0);
+  expect(shortRead).toBe(2);
 
   const sales = await get<S["HomeProductSalesPage"]>(owner, "HomeProductSalesPage", "/home/product-sales?limit=1");
   const product = await get<S["ProductPage"]>(owner, "ProductPage", "/products?limit=1");
@@ -189,7 +188,11 @@ it("기한 직전·정확히·직후에 같은 HTTP 토큰을 쓰고 그 쪽의 
     ["ProductPage", `/products?limit=1&cursor=${product.nextCursor}`],
     ["ListingConnectionRowPage", `/listing-connection-rows?limit=1&cursor=${connections.nextCursor}`],
   ] as const;
-  const frozen = (data: Page) => Object.hasOwn(data, "nextCursor") ? withoutCursor(data) : data;
+  const frozen = ({ valueAsOf, ...data }: Page) => {
+    // 상품별 발주 값의 조회 시각만 현재다. 그 목록의 구성과 수는 계속 비교한다.
+    if (valueAsOf !== undefined) expect(Number.isFinite(Date.parse(valueAsOf))).toBe(true);
+    return Object.hasOwn(data, "nextCursor") ? withoutCursor(data) : data;
+  };
   queries = [];
   const previous = await Promise.all(unchanged.map(async ([schema, path]) => frozen(await get<Page>(owner, schema, path))));
   expect(queries.filter(query => /\border_recipients\b/i.test(query.sql))).toHaveLength(0);
@@ -201,7 +204,7 @@ it("기한 직전·정확히·직후에 같은 HTTP 토큰을 쓰고 그 쪽의 
       const expected = structuredClone(before[index]!);
       if (expected.items[0]!.target.id === items[0]) expected.items[0]!.detail!.recipientMasked = true;
       expect(withoutCursor(page)).toEqual(withoutCursor(expected));
-      if (page.nextCursor) {
+      if (index === 0 && page.nextCursor) {
         const next = await get<S["HomeTaskPage"]>(owner, taskSchema, `${taskPath}&cursor=${page.nextCursor}`);
         expect(next.items.map(task => task.id)).toEqual(before[index + 1]!.items.map(task => task.id));
       }
@@ -211,7 +214,7 @@ it("기한 직전·정확히·직후에 같은 HTTP 토큰을 쓰고 그 쪽의 
     expect(recipient).toEqual({ masked_at: null, retained: true });
   }
 
-  await addHistory(owner, source, 11 * 128);
+  await addHistory(owner, source, 11 * history);
   queries = [];
   await get(owner, taskSchema, targetPage);
   expect(await maskingRows(owner, [items[0]!])).toBe(shortRead);

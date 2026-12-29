@@ -55,11 +55,7 @@ async function recipientMasking(context: TenantContext, itemIds: string[]): Prom
   const { rows } = await sql<{ id: string; masked: boolean | null }>`
     with checked_at as materialized (select clock_timestamp() as at)
     select i.id, case
-      when exists (
-        select 1 from fulfillment_runs f join state_events e on e.seller_id=f.seller_id and e.fulfillment_id=f.id
-        where f.seller_id=i.seller_id and f.order_item_id=i.id and f.kind='primary'
-          and e.domain='fulfillment' and e.transition_id='TRN-ORD-49'
-      ) then false
+      when i.recipient_not_collected then false
       when r.order_item_id is not null then r.masked_at is not null or coalesce(r.mask_due_at<=checked_at.at, false)
     end as masked
     from order_items i cross join checked_at

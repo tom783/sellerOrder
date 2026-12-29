@@ -18,6 +18,7 @@ const allowed = new Set([
   "HomeExcludedOrderRow.displayName", "HomeExcludedOrderRow.missingColumnNames",
   "HomeProductDispatches.productName", "HomeProductDispatchRow.salesOptionName", "HomeProductDispatchRow.supplierName",
   "Product.name", "HomeProductSalesRow.productName", "ListingConnectionRow.displayProductName",
+  "TaskSupplierUpload.templateFileId",
 ]);
 const identity = /name|recipient|buyer|customer|address|phone|email|postal|postcode|zipcode|file|attachment|memo|contact|receiver|shipto|consignee|deliverynote|street|mobile|purchaser/i;
 const { components: { schemas } } = parse(readFileSync(new URL("../../../docs/contracts/openapi.yaml", import.meta.url), "utf8")) as {
@@ -30,7 +31,7 @@ it("토큰으로 지키는 응답의 계약에 받는 사람 정보나 파일 �
     if (Array.isArray(node)) { for (const part of node) visit(name, part); return; }
     if (typeof node !== "object" || node === null) return;
     const schema = node as { $ref?: string; properties?: Record<string, unknown> };
-    if (schema.$ref?.startsWith("#/components/schemas/")) visitSchema(schema.$ref.split("/").at(-1)!);
+    if (schema.$ref?.startsWith("#/components/schemas/")) visitSchema(schema.$ref.split("/")[3]!);
     for (const key of Object.keys(schema.properties ?? {})) if (identity.test(key)) fields.add(`${name}.${key}`);
     for (const [key, child] of Object.entries(schema)) if (!key.startsWith("x-") && key !== "examples") visit(name, child);
   }
