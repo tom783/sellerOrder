@@ -9802,6 +9802,7 @@ CASE
     ELSE 0
 END)) IS TRUE)),
     CONSTRAINT read_snapshot_task_recipient_masked CHECK (((recipient_masked IS NULL) OR (NOT (claim_task IS DISTINCT FROM 'send_back_to_customer'::text)))),
+    CONSTRAINT read_snapshot_task_self_ship_resend CHECK (((detail_supplier_id IS NULL) OR (replacement_state IS NULL) OR (replacement_state <> ALL (ARRAY['self_ship_shipped'::text, 'self_ship_tracking_pending'::text])))),
     CONSTRAINT read_snapshot_task_send_back_self_ship CHECK ((((send_back_self_ship IS NULL) OR (send_back_self_ship AND (claim_task = 'send_back_to_customer'::text) AND (detail_supplier_id IS NULL))) IS TRUE)),
     CONSTRAINT read_snapshot_task_sent_outside CHECK ((((sent_outside_connection IS NULL) OR ((claim_task = ANY (ARRAY['cancel_before_shipping'::text, 'collection_notice'::text, 'shipment_resume_notice'::text])) AND ((NOT sent_outside_connection) OR ((detail_supplier_id IS NOT NULL) AND (COALESCE(supplier_answer_state, ''::text) <> ALL (ARRAY['before_order'::text, 'self_ship'::text])))))) IS TRUE)),
     CONSTRAINT read_snapshot_task_shipment CHECK ((num_nonnulls(shipment_id, order_revision) = ANY (ARRAY[0, 2]))),
@@ -9834,7 +9835,7 @@ END),
     CONSTRAINT read_snapshot_tasks_position_check CHECK (("position" > 0)),
     CONSTRAINT read_snapshot_tasks_prior_return_type_check CHECK ((prior_return_type = ANY (ARRAY['none'::text, 'return'::text, 'exchange'::text]))),
     CONSTRAINT read_snapshot_tasks_relation_check CHECK ((relation = ANY (ARRAY['product'::text, 'unlinked_sale'::text, 'unlinked_claim'::text, 'unrelated'::text]))),
-    CONSTRAINT read_snapshot_tasks_replacement_state_check CHECK ((replacement_state = ANY (ARRAY['none'::text, 'stopped'::text, 'shipped'::text]))),
+    CONSTRAINT read_snapshot_tasks_replacement_state_check CHECK ((replacement_state = ANY (ARRAY['none'::text, 'stopped'::text, 'shipped'::text, 'self_ship_shipped'::text, 'self_ship_tracking_pending'::text]))),
     CONSTRAINT read_snapshot_tasks_supplier CHECK (((supplier_id IS NULL) OR ((action_key = 'supplier_item_name_missing'::text) AND (target_kind = 'sale_option'::text)))),
     CONSTRAINT read_snapshot_tasks_supplier_answer_result_check CHECK ((supplier_answer_result = ANY (ARRAY['out_of_stock'::text, 'stopped'::text, 'already_shipped'::text]))),
     CONSTRAINT read_snapshot_tasks_supplier_answer_state_check CHECK ((supplier_answer_state = ANY (ARRAY['before_order'::text, 'self_ship'::text, 'needs_delivery'::text, 'waiting'::text, 'answered'::text, 'not_asked'::text]))),
@@ -24381,4 +24382,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261228080000'),
     ('20261228090000'),
     ('20261229010000'),
-    ('20261229020000');
+    ('20261229020000'),
+    ('20261229030000');

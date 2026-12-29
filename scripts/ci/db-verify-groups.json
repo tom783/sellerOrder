@@ -199,6 +199,10 @@
     ],
     [
       "node",
+      "scripts/verify-home-self-ship-resend.ts"
+    ],
+    [
+      "node",
       "scripts/verify-home-visits.ts"
     ],
     [

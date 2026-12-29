@@ -1,4 +1,6 @@
-# sellerOrder DB 계약 — 0.1.0-draft.57 홈 스냅샷이 수량을 확인하지 못한 주문을 받음
+# sellerOrder DB 계약 — 0.1.0-draft.58 홈 스냅샷이 직접 출고 재발송의 두 값을 받음
+
+> T277-375는 홈 스냅샷의 교환 재발송 상태(`read_snapshot_tasks.replacement_state`)가 `self_ship_shipped`(직접 출고, 송장을 넣음)와 `self_ship_tracking_pending`(직접 출고, 송장 입력 전)을 받게 했다. 두 값은 교환의 `claim_check`에만 있고 공급처(`detail_supplier_id`)와 함께 둘 수 없다. 짝의 근거, 값을 적은 곳, 시험은 **§30.13**, 적용과 되돌리기는 **§30.8**이다. 되돌리면 두 값이 든 홈 스냅샷만 토큰까지 지운다. 새 표·열·색인은 없고 기존 행은 고치지 않는다. 값을 내는 서버(T277-370)와 운영 실행은 포함하지 않는다.
 
 > T277-355는 홈 스냅샷의 이번 발주에서 빠진 주문(`read_snapshot_excluded_orders`)이 까닭 `quantity_unknown`을 받게 했다. 상품이 있어야 하고 할 일이 `none`일 수 없다. 짝의 근거, 까닭을 늘어놓은 곳, 적용과 되돌리기는 **§30.12**다. 되돌리면 이 까닭이 든 홈 스냅샷만 토큰까지 지운다. 새 표·열·색인은 없다. `ship_check`와 `recipient_unavailable`은 아직 받지 않는다(T277-310). 까닭을 내는 서버(T277-339)와 운영 실행은 포함하지 않는다.
 >
@@ -8776,21 +8778,24 @@ down은 새 전이의 사건이 하나라도 있거나 2회차가 하나라도 �
 | `claim_type`, `claim_state`, `claim_shipped` | 구분, 그 구분의 상태, 참거짓 | `claim_type`의 NULL은 클레임이 아님. 나머지는 모름 |
 | `supplier_answer_state` | `before_order`, `self_ship`, `needs_delivery`, `waiting`, `answered`, `not_asked` | `not_asked`는 물은 적이 없음을 확인한 것 |
 | `supplier_answer_result`, `supplier_answered_at` | 결과 셋, 시각 | `answered`일 때만 있다. 그때의 NULL은 모름 |
-| `detail_supplier_id` | 공급처 | 기존 `supplier_id`는 고유 키에 들어 있어 넓히지 않았다. 돌려보내기에서는 돌아온 물건이 있는 원래 공급처이고, NULL일 때 직접 출고인지는 `send_back_self_ship`이 가른다(§30.11) |
+| `detail_supplier_id` | 공급처 | 기존 `supplier_id`는 고유 키에 들어 있어 넓히지 않았다. 돌려보내기에서는 돌아온 물건이 있는 원래 공급처이고, NULL일 때 직접 출고인지는 `send_back_self_ship`이 가른다(§30.11). 교환의 `claim_check`에서는 재발송을 보낸 공급처이고 직접 출고의 두 값과 함께 있으면 거부한다(§30.13) |
 | `waiting_order_count`, `earliest_shipping_due_at` | 0 이상, 시각 | 수 0은 확인된 0건이고 기한을 가질 수 없다. 수가 1 이상인데 기한이 NULL이면 아는 기한이 없음. 시각의 형식은 §27.8 |
 | `last_collected_at` | 시각 | **한 번도 성공하지 않음**(`facts_version=1`인 수집 할 일) |
 | `claim_task` | 8개와 §30.11의 2개 | 클레임일 때만 |
 | `claim_id` | 클레임 | 대상이 클레임이면 늘 NULL이고 `target_id`를 읽는다. 대상이 상품주문인 `canceled_shipment`에서 NULL은 모름이며 서버는 그 할 일을 확인하지 못한 것으로 다룬다. 다른 주문의 클레임은 거부 |
 | `marketplace_dispatched` | 참거짓 | `already_shipped`에만 |
-| `replacement_state` | `none`, `stopped`, `shipped` | 교환의 `claim_check`에만 |
+| `replacement_state` | `none`, `stopped`, `shipped`, `self_ship_shipped`, `self_ship_tracking_pending` | 교환의 `claim_check`에만. NULL은 모름. 뒤의 둘은 직접 출고이고 `detail_supplier_id`가 NULL이어야 한다(§30.13) |
 | `connection_check_reason` | 4개 | `connection_check` 배지에만 |
 | `shipment_id`, `order_revision` | 송장, 그 주문의 판 | 둘이 함께 있거나 함께 없다. 그 주문의 이행에 달린, **고쳐지지 않은**(`superseded_at IS NULL`) 송장이고 판이 스냅샷이 본 `mutation_revision`과 같아야 한다. 고쳐진 옛 송장을 지금의 판과 함께 넣으면 23514 |
 | `stock_causes` | `own`, `trading_partner` | `inventory_out_of_stock`에만. 이 순서로 한 번씩만 |
 
 - **재고 품절**(R401): 급하거나 `due_at`이 있으면 `stock_causes`에 `trading_partner`가 있어야 한다. 원인을 모르면 둘 다 거부한다. 읽기 판정한(`derived_on_read`) 급한 재고 줄을 막는 `read_snapshot_tasks_catalog_target`은 그대로다. 재고 품절은 예외 행이 근거라 이 제약에 걸리지 않고, 풀면 근거 없는 급한 줄이 들어온다. T277-155는 거래처 품절의 예외를 근거로 저장한다.
 - 원인이 근거 예외의 종류(`stock_out`은 `own`, `supply_out_of_stock`은 `trading_partner`)와 같은지는 **DB가 아직 보지 못한다.** 판매 옵션을 원인으로 갖는 예외를 `so_relational_guard`가 거부하기 때문이다. T277-126·155가 그 예외를 열 때 이 대조를 더해야 한다.
-- **교환 재발송의 상태**를 정하는 법: `claims.replacement_run_id`가 NULL이거나 그 이행이 `신규`·`매칭필요`·`발주대기`면 `none`, 공급처에 보낸 것이 확인된 상태(`발주전송됨` 이후)면 `shipped`다. 보냈는지 확인하는 중이면 NULL이다. 우리가 멈춘 것(`stopped`)은 그 이행이 `발주보류`이고 그 클레임의 `exchange_outcome`이 있는 것이다(§32.3). `exchange_outcome`이 없는 `발주보류`는 다른 클레임이 까닭이거나 까닭을 모르는 것이므로 NULL이다.
-- **직접 출고 재발송의 새 홈 스냅샷**(R484, [PR #367](https://github.com/tom783/sellerOrder/pull/367)). `claims.replacement_run_id`가 가리키는 이행을 `shipped`로 판정했고 그 이행이 직접 출고라면, T277-342의 발송 여부 구분을 쓰기 전까지 `read_snapshot_tasks.replacement_state`에 NULL(모름)을 저장한다. 상세는 `detail.replacement=null`을 내고 `detail.supplier`를 생략한다. 해당 이행의 발주서가 있으면 그 발주서의 `channel_snapshot='self'`, 없으면 해당 이행의 공급처 `suppliers.kind='self'`로 직접 출고를 판정한다. 그 이행의 발주서가 여럿이면 취소된 발주서를 빼고, 끝나지 않은 발주 줄이 있는 것을 먼저, 없으면 줄이 가장 나중에 끝난 것을 본다(`packages/server/src/read-home.ts`의 `lineByRun`). `none`·`stopped`와 직접 출고가 아닌 `shipped`는 위 판정을 따른다.
+- **교환 재발송의 상태**를 정하는 법: `claims.replacement_run_id`가 NULL이거나 그 이행이 `신규`·`매칭필요`·`발주대기`면 `none`, 공급처에 보낸 것이 확인된 상태(`발주전송됨` 이후)면 `shipped`다. 그 이행이 직접 출고면 `shipped`를 저장하지 않고 다음 항목을 따른다. 보냈는지 확인하는 중이면 NULL이다. 우리가 멈춘 것(`stopped`)은 그 이행이 `발주보류`이고 그 클레임의 `exchange_outcome`이 있는 것이다(§32.3). `exchange_outcome`이 없는 `발주보류`는 다른 클레임이 까닭이거나 까닭을 모르는 것이므로 NULL이다.
+- **직접 출고 재발송의 홈 스냅샷**(R484). `claims.replacement_run_id`가 가리키는 이행을 위에서 `shipped`로 판정했고 그 이행이 직접 출고일 때다. **저장은 열렸고(T277-375, §30.13) 내는 서버는 T277-370이다.**
+  - T277-370 서버가 켜지기 전(지금, [PR #367](https://github.com/tom783/sellerOrder/pull/367)): `read_snapshot_tasks.replacement_state`에 NULL(모름)을 저장한다. 상세는 `detail.replacement=null`을 내고 `detail.supplier`를 생략한다.
+  - 켜진 뒤: 이행이 `공급사확인`이면 `self_ship_tracking_pending`, `송장수령`·`송장오류`·`발송처리완료`면 `self_ship_shipped`를 저장한다. 생기지 않아야 하는 `송장반영중`·`반영확인필요`를 읽어도 `self_ship_shipped`다(API.md §23의 표). 어느 쪽도 `detail_supplier_id`는 NULL이다. 가를 근거가 없으면 그대로 NULL이다.
+  - 직접 출고의 판정은 켜기 전과 뒤가 같다. 해당 이행의 발주서가 있으면 그 발주서의 `channel_snapshot='self'`, 없으면 해당 이행의 공급처 `suppliers.kind='self'`로 직접 출고를 판정한다. 그 이행의 발주서가 여럿이면 취소된 발주서를 빼고, 끝나지 않은 발주 줄이 있는 것을 먼저, 없으면 줄이 가장 나중에 끝난 것을 본다(`packages/server/src/read-home.ts`의 `lineByRun`). `none`·`stopped`와 직접 출고가 아닌 `shipped`는 위 판정을 따른다.
 - **클레임의 구분과 상태는 원천과 견준다.** 넣은 값이 그 클레임의 `kind`, 상태와 다르면 거부한다. 서버와 DB가 같은 스냅샷을 읽으므로 어긋나면 서버의 잘못이다.
 - `claim_task`의 목록은 T277-251의 계약(PR #293, 병합 `50575fb`)과 같다. T277-168의 계약이 더한 "다시 보내 달라고 알리기"와 "돌려보내기"는 T277-286이 더했다(§30.11). 이미 있는 행이 넓힌 목록에 모두 들기 때문에 검증이 실패하지 않는다. 되돌리면 두 값이 든 홈 스냅샷을 통째로 지우므로 만료되기를 기다리지 않는다.
 - 원천을 견주는 검사는 새 trigger `read_snapshot_task_facts`가 한다. 대상이 클레임이거나 `claim_id`나 `shipment_id`가 있을 때만 돈다. `so_read_snapshot_guard`는 고치지 않았다.
@@ -8926,6 +8931,14 @@ ROLLBACK;
 
 - **올리는 동안의 잠금**: `020200`은 맨 먼저 `read_snapshots`, `read_snapshot_tasks`를 이 순서로 `ACCESS EXCLUSIVE`로 잡는다. 홈을 저장하는 transaction이 같은 순서로 넣으므로 그 저장이 끝나기를 기다렸다가 간다. 먼저 잡지 않으면 홈이 root를 넣고 할 일을 넣기 전에 이관이 들어와 서로 기다린다(`40P01`). 새 FK 때문에 `suppliers`, `claims`, `shipments`, `order_items`, `purchase_orders`에도 쓰기를 막는 잠금을 잡는다. **5초 안에 잠금을 얻지 못하거나(`55P03`) 그래도 교착하면(`40P01`) 이관이 통째로 되돌려진다. 다시 실행하면 된다.** 되돌리기는 `read_snapshots`를 먼저 잡게 돼 있어 같은 두 세션 시험에서 교착하지 않았고 잠금 문장을 두지 않았다.
 - **되돌리기**: 언제나 된다. 이런 것이 사라지고 다시 올려도 모름이다: 클레임 기한이 날짜만인지, 할 일의 새 열, 빠진 주문과 그 수. 앞 판은 `unlinked_claim`을 담지 못하므로 그 줄이 있는 홈 스냅샷은 토큰까지 통째로 지운다. 그 줄만 지우면 할 일이 모자란 홈이 되기 때문이다. 보던 화면은 다시 읽어야 한다. 새 값을 내는 서버를 먼저 되돌린다.
+
+**직접 출고 재발송의 두 값을 여는 판**(`20261229030000_home_self_ship_resend.sql`, T277-375).
+
+- **적용 순서**: 두 값을 읽는 웹(PR #423, 병합됨) → 이 migration → 두 값을 쓰는 서버(T277-370). 제약을 넓히기 전에 서버가 두 값을 쓰면 그 판매자의 홈 저장 전체가 23514로 실패한다. 두 값을 모르는 서버의 저장은 전과 같다.
+- **올리는 동안의 잠금**: 제약 둘을 한 `ALTER TABLE`에서 바꿔 `read_snapshot_tasks`를 한 번만 훑고 행을 다시 쓰지 않는다. 이 표에만 `ACCESS EXCLUSIVE`를 잡는다. 홈의 root만 넣은 transaction은 기다리지 않고, 할 일을 이미 읽거나 넣은 transaction은 끝나기를 기다린다. 적용이 기다리는 동안 새로 온 홈 읽기와 저장도 최대 5초 함께 기다린다. 이 표를 읽거나 쓰는 transaction이 5초 넘게 열려 있으면 `55P03`으로 끝나고 아무것도 바뀌지 않는다. 다시 실행한다.
+- **되돌리기**: **두 값을 쓰는 서버를 먼저 멈추거나 되돌린다.** 남아 있으면 되돌린 뒤 그 서버의 홈 저장이 23514로 실패한다. 앞 판은 두 값을 담지 못하므로 **두 값이 든 홈 스냅샷만 토큰까지 통째로 지운다.** 나머지 홈, 주문, 클레임은 그대로다. 그 할 일만 지우면 할 일이 모자란 홈이 되고, NULL로 바꿔 적으면 이미 나간 토큰의 답이 중간에 달라진다. 저장된 값 때문에 멈추지는 않는다. 홈 스냅샷은 만든 지 15분이면 만료되는 사본이고 다시 읽으면 원천에서 새로 만들어지며, 그때 앞 판의 서버는 직접 출고를 NULL로 저장한다. 지운 홈을 보던 화면이 옛 토큰으로 다음 쪽을 부르면 400 `INVALID_CURSOR`를 받는다.
+- **되돌리는 동안의 잠금**: 맨 먼저 `read_snapshots`, `read_snapshot_tasks`를 이 순서로 `ACCESS EXCLUSIVE`로 잡는다. 홈을 저장하는 중이면 끝나기를 기다렸다가 그 사이 저장된 두 값의 홈까지 지운다. 순서를 뒤집으면 홈을 저장하는 transaction과 교착하고(`40P01`), 잡지 않으면 기다리는 사이 저장된 값 때문에 되돌리기가 실패한다. 두 표 가운데 하나라도 읽거나 쓰는 transaction이 5초 넘게 열려 있으면 `55P03`으로 끝나고 아무것도 바뀌지 않는다. 다시 실행한다.
+- **PR #367 이전 홈 토큰의 만료 확인**(마지막으로 발급할 수 있던 때부터 900초, API.md §23의 켜는 순서 2번)은 판매자에게 공개하기 전의 관문이다. 이 migration을 병합하거나 적용하는 조건이 아니다.
 
 ### 30.9 잰 시간
 
@@ -9170,6 +9183,44 @@ FK는 같은 스냅샷의 상품과 할 일만 가리키게 하는 규칙이라 
 - `read_snapshots`, `read_snapshot_excluded_orders`를 이 순서로 `ACCESS EXCLUSIVE`로 먼저 잡는다. 홈을 저장하는 중이면 그 저장이 끝나기를 기다렸다가, 그 사이 저장된 이 까닭의 홈까지 지운다.
 
 **시험.** `verify-home-quantity-unknown.ts` QN01~QN03(까닭 열둘마다의 상품·할 일 짝, 열지 않은 까닭, 앱 역할의 COMMIT, 변이)과 `verify-home-quantity-unknown-upgrade.ts` QU01~QU04(앞 판의 23514, 자료가 있는 앞 판에서 올리기, 이 까닭이 없을 때와 있을 때의 되돌리기와 다시 올리기, 홈을 저장하는 중의 이관)다. 시험하지 못한 것: 이 까닭을 스스로 판정하는 서버(T277-339), 운영 자료.
+
+### 30.13 직접 출고 재발송의 두 값 (T277-375)
+
+`20261229030000_home_self_ship_resend.sql`. `read_snapshot_tasks.replacement_state`가 `self_ship_shipped`와 `self_ship_tracking_pending`을 받는다. 뜻은 API.md §23의 "교환을 승인한 뒤 정하지 않은 결과"와 openapi `HomeTaskDetail.replacement`를 따른다. 적용과 되돌리기는 §30.8이다.
+
+**짝.**
+
+| 짝 | 정한 것 | 막는 것 |
+| --- | --- | --- |
+| 할 일 | 교환의 `claim_check`에만 | 있던 `read_snapshot_task_claim_task`. `replacement_state`가 NULL인지만 묻고 값을 적지 않아 두 값에도 그대로 걸린다 |
+| 공급처(`detail_supplier_id`) | **없어야 한다.** | 새 `read_snapshot_task_self_ship_resend` |
+
+공급처를 DB가 막는 근거는 이 행의 `detail_supplier_id`가 재발송을 보낸 공급처만 뜻한다는 것이다.
+
+- 쓰는 곳: 교환의 `claim_check`가 이 열에 넣는 값은 `packages/server/src/read-home.ts:443` 하나이고, `replacement`가 `shipped`이며 연결된 주문일 때만 재발송 이행의 공급처를 넣는다. 나머지는 NULL이다. 그 값은 `read-home.ts:482`에서 합쳐져 `read-snapshot.ts:46`이 그대로 저장한다. `read-home.ts:488`·`494`·`506`이 넣는 다른 뜻의 공급처는 대상이 상품주문이거나 차수인 할 일의 것이라 이 행에 오지 않는다.
+- 읽는 곳: `home-detail-reader.ts:31`과 `143`은 `claim_check`에서 `shipped`일 때만 이 열을 `detail.supplier`로 낸다. 이 열을 달리 읽는 `home-detail-reader.ts:117`은 송장 확인 배지에서만 쓴다.
+- 직접 출고의 공급처는 서버도 NULL로 둔다. `supplierOf`가 직접 출고면 `id`를 NULL로 돌려주기 때문이다(`read-home.ts:353~357`).
+- 계약은 두 값에서 `supplier` 필드를 금지한다(API.md §23의 표, openapi `HomeTaskDetail`의 `supplier: false`).
+
+서버가 어기면 그 판매자의 홈 저장 전체가 23514로 실패한다. 계약이 허락하는 줄(연결된 주문과 연결되지 않은 주문에서 값 다섯과 NULL, 연결된 주문의 `shipped`와 공급처)과 이 열을 쓰는 다른 할 일은 걸리지 않는 것을 시험했다. `none`·`stopped`·NULL과 공급처를 함께 두는 것은 전처럼 DB가 막지 않고 서버가 지킨다. 재발송이 정말 직접 출고인지, 송장을 넣었는지도 DB가 원천과 견주지 않는다.
+
+**값을 글자로 적은 곳.** 값을 더하는 다음 작업은 이 일곱 곳을 본다. DB의 trigger와 함수에는 이 값을 적은 곳이 없다.
+
+| 곳 | 이번에 |
+| --- | --- |
+| `read_snapshot_tasks_replacement_state_check` | 두 값을 더함 |
+| `read_snapshot_task_self_ship_resend` | 새로 둠. 공급처를 가질 수 없는 값을 적는다 |
+| `packages/db/src/database.ts`의 `replacement_state` | 생성 파일이라 다시 만듦 |
+| `packages/server/src/home-task-facts.ts:26`의 `replacement` 형 | 그대로. T277-370이 넓힌다 |
+| `packages/server/src/home-claim-facts.ts:69~74`의 `replacementState` | 그대로. T277-370 |
+| `packages/server/src/read-home.ts:442~443` | 그대로. 직접 출고의 `shipped`를 NULL로 바꾸는 곳. T277-370 |
+| `packages/server/src/home-detail-reader.ts:31` | 그대로. `shipped`에만 공급처를 낸다 |
+
+계약(API.md §23, openapi)과 웹(`home-api.ts`, `home/claim-check-tasks.tsx`, 생성 형)은 PR #412·#423이 두 값을 이미 더했다.
+
+**잰 시간.** 격리 PG 17.12에서 `read_snapshot_tasks`에 1,000,001행(표 313MB, 색인까지 802MB)을 두고 세 번 잰 적용이 0.27~0.28초, 되돌리기가 0.51초였다. 두 값이 든 홈 100개(할 일 10만 줄)를 지우는 되돌리기는 한 번 재어 1.4초였다. 그래서 `NOT VALID` 뒤 `VALIDATE`로 나누지 않는다. 운영의 행 수는 재지 않았다. 적용하기 전에 세어 100만을 크게 넘으면 정리(`so_cleanup_read_snapshots`)부터 돌린다.
+
+**시험.** `verify-home-self-ship-resend.ts` SR01~SR03(값마다의 저장과 거부, 할 일과 공급처 짝, 앱 역할의 COMMIT과 다른 연결의 읽기, 변이)과 `verify-home-self-ship-resend-upgrade.ts` SU01~SU06(앞 판의 23514, 자료가 있는 앞 판에서 올리기, 새 값이 없을 때와 있을 때의 되돌리기와 다시 올리기, 홈을 저장하는 중의 이관, `55P03`, 되돌리기의 변이)이다. 시험하지 못한 것: 두 값을 스스로 판정하는 서버(T277-370), 운영 자료.
 
 ## 31. 발주서를 보내는 중에 온 취소 (T277-256)
 
