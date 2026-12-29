@@ -88,7 +88,8 @@ const taskDetail = z.object({
   claimId: z.string().min(1).optional().catch(undefined),
   shipment: z.object({ carrierCode: z.string().min(1), trackingNumber: z.string().min(1), receivedAt: at, uploadedAt: at.optional(), source: z.string().optional() }).nullable().optional().catch(null),
   marketplaceDispatched: z.boolean().nullable().optional().catch(null),
-  replacement: z.enum(["none", "stopped", "shipped"]).nullable().optional().catch(null),
+  replacement: z.enum(["none", "stopped", "shipped", "self_ship_shipped", "self_ship_tracking_pending"] satisfies NonNullable<components["schemas"]["HomeTaskDetail"]["replacement"]>[]).nullable().optional().catch(null),
+  exchangeEndedDifferently: z.boolean().optional().catch(undefined),
   recipientMasked: z.boolean().nullable().optional().catch(null),
   sentOutsideConnection: z.boolean().nullable().optional().catch(null),
   /** null은 보일 줄이 없는 것이고, 필드가 없으면 확인하지 못한 것이다. supplier가 없으면 판매자가 직접 받은 물건이다. */

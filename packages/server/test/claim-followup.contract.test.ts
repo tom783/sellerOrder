@@ -568,7 +568,7 @@ describe("교환을 승인한 뒤 정하지 않은 결과", () => {
     ["발송처리완료", "self_ship_shipped", "재발송을 이미 보냈어요"],
     ["송장반영중", "self_ship_shipped", "재발송을 이미 보냈어요"],
     ["반영확인필요", "self_ship_shipped", "재발송을 이미 보냈어요"],
-  ] as const)("직접 출고 이행 상태 %s의 값은 %s이고 옛 웹에서도 클레임 상세가 열린다", (state, replacement, line) => {
+  ] as const)("직접 출고 이행 상태 %s의 값은 %s이고 웹의 클레임 상세에도 남는다", (state, replacement, line) => {
     const { senderProjection } = contract.exchangeCheck;
     expect(senderProjection.selfShip[state]).toBe(replacement);
     expect(senderProjection.forbiddenForSelfShip).toEqual(["shipped"]);
@@ -582,9 +582,9 @@ describe("교환을 승인한 뒤 정하지 않은 결과", () => {
     expect(schemas.HomeTaskDetail.properties.replacement.enum).toContain(replacement);
     expect(schemaErrors("HomeTaskDetail", { replacement, supplier: null })).not.toEqual([]);
     expect(schemaErrors("HomeTaskDetail", { replacement, contact: "연락처" })).not.toEqual([]);
-    const oldWeb = homeTaskPageSchema.parse(page(set(exchange, { replacement })));
-    expect(oldWeb.items).toHaveLength(1);
-    expect(oldWeb.items[0]).toMatchObject({ id: exchange.id, unsupported: false, detail: { claimTask: "claim_check", replacement: null, orderNumber: "1" } });
+    const web = homeTaskPageSchema.parse(page(set(exchange, { replacement })));
+    expect(web.items).toHaveLength(1);
+    expect(web.items[0]).toMatchObject({ id: exchange.id, unsupported: false, detail: { claimTask: "claim_check", replacement, orderNumber: "1" } });
   });
 
   it("송장오류의 공급처 발송은 shipped이고 직접 출고 재발송에 송장 반영 상태는 생기지 않는다", () => {
@@ -611,7 +611,7 @@ describe("교환을 승인한 뒤 정하지 않은 결과", () => {
     expect(homeTaskPageSchema.parse(page(bridge)).items[0]).toMatchObject({ detail: { replacement: null } });
   });
 
-  it("송장 입력의 경고와 승인 복귀를 구분하고 옛 웹에서는 할 일을 유지한다 (SCN-ORD-28)", () => {
+  it("웹은 송장 입력의 경고와 승인 복귀를 구분하고 옛 서버 응답도 읽는다 (SCN-ORD-28)", () => {
     const tracking = api["x-self-ship-task-contract"].exchangeEndedDifferently;
     const { warning, default: original } = tracking;
     const copy = read("docs/COPY.md").split("\n").find(line => line.startsWith("| 송장 입력의 상세 |"));
@@ -630,10 +630,10 @@ describe("교환을 승인한 뒤 정하지 않은 결과", () => {
       ["클레임 확인 필요의 true", set(exchange, { exchangeEndedDifferently: true })],
       ["클레임 확인 필요의 false", set(exchange, { exchangeEndedDifferently: false })],
     ]);
-    for (const task of [exchangeTrackingInput, recovered, legacy]) {
+    for (const [task, expected] of [[exchangeTrackingInput, true], [recovered, false], [legacy, undefined]] as const) {
       const item = homeTaskPageSchema.parse(page(task)).items[0];
       expect(item).toMatchObject({ id: exchangeTrackingInput.id, unsupported: false, taskKind: "self_ship_tracking_required", detail: { orderNumber: "1" } });
-      expect(item?.unsupported === false && item.detail).not.toHaveProperty("exchangeEndedDifferently");
+      expect(item?.unsupported === false && item.detail?.exchangeEndedDifferently).toBe(expected);
     }
   });
 });

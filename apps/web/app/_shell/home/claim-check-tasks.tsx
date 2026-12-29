@@ -76,10 +76,13 @@ export function ClaimCheck(props: TaskBodyProps) {
   const { task, now, round } = props, exchange = task.badgeKind === "exchange_check", replacement = exchange ? task.detail?.replacement : null;
   const { order, reads } = useOrderState(task, round);
   const supplier = task.detail?.supplier;
-  const secondLine = {
+  const secondLine = replacement ? {
+    none: null,
     stopped: ["재발송을 멈췄어요"],
     shipped: supplier === undefined ? ["재발송을 이미 보냈어요"] : ["재발송을 이미 보냈어요.", "공급처에 직접 확인해 주세요"],
-  };
+    self_ship_shipped: ["재발송을 이미 보냈어요"],
+    self_ship_tracking_pending: ["재발송을 아직 안 보냈으면 보내지 마세요"],
+  }[replacement] : null;
   const rows = claimRows(props);
   if (replacement === "shipped") {
     // 보낸 공급처를 읽지 못했을 때는 공급처 줄만 남긴다(R484).
@@ -89,7 +92,7 @@ export function ClaimCheck(props: TaskBodyProps) {
   return <>
     <TaskReason urgent={task.urgent} icon="sales">
       <Sentences parts={[exchange ? "판매처에서 교환이 끝난 것으로 보여요." : "취소로 끝난 주문인데 판매처에서는 취소되지 않은 것으로 보여요.", "판매처에서 확인해 주세요"]} />
-      {(replacement === "stopped" || replacement === "shipped") && <span className="task-value-line"><Sentences parts={secondLine[replacement]} /></span>}
+      {secondLine && <span className="task-value-line"><Sentences parts={secondLine} /></span>}
     </TaskReason>
     <TaskRows rows={[...rows, marketplaceStateRow(order, now), (exchange ? claimDueRow : cancelDueRow)("처리 기한", task, now)]} />
     <ReadRecheck target="order" reads={reads} />
