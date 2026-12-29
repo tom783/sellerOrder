@@ -4,7 +4,7 @@ import { sql, type Kysely, type Transaction } from "kysely";
 import type { Database, JsonValue } from "@sellerorder/db";
 import { OwnerSessions, ownerCredential } from "./auth.ts";
 import { Commands, idempotencyKey, requestFingerprint, type CommandReference } from "./commands.ts";
-import { inTenant, limitTransaction, writeTransaction, type TenantContext } from "./transaction.ts";
+import { inTenant, writeTransaction, type TenantContext } from "./transaction.ts";
 import { ApiError, jsonResponse, problemResponse, requestId, unexpectedCategory } from "./problem.ts";
 import { bodyLimits, readEmptyBody, readJsonBody } from "./request-body.ts";
 import { expectedRevision } from "./state-changes.ts";
@@ -13,7 +13,7 @@ import { readHomeProductDispatches } from "./home-product-dispatch.ts";
 import { readProduct } from "./read-product.ts";
 import { readQuery, type ReadOperation, type ReadQuery } from "./read-request.ts";
 import { readTransaction, withReadDeadline } from "./read-deadline.ts";
-import { withWriteDeadline, type RequestDeadline } from "./request-deadline.ts";
+import { withRequestDeadline, withWriteDeadline, type RequestDeadline } from "./request-deadline.ts";
 import { parseBusinessName } from "./business-name.ts";
 import { checkDraft, columnErrors, fromDb, preview, saveSchema, templateDraftJsonBytes, templateDraftJsonLimit, toDb } from "./supplier-template.ts";
 import { inspectWorkbook } from "./supplier-template-inspect.ts";
@@ -47,11 +47,9 @@ export class OwnerApi {
     return inTenant(tx, principal.sellerId, principal.actor, work);
   }
 
-  private templateRead<T>(request: Request, credential: ReturnType<typeof ownerCredential>, work: (context: TenantContext) => Promise<T>): Promise<T> {
-    return this.db.transaction().execute(async tx => {
-      await limitTransaction(tx);
-      return this.authenticated(tx, request, credential, work);
-    });
+  private templateRead<T>(request: Request, credential: ReturnType<typeof ownerCredential>, deadline: RequestDeadline,
+    work: (context: TenantContext) => Promise<T>): Promise<T> {
+    return readTransaction(this.db, deadline, undefined, tx => this.authenticated(tx, request, credential, work));
   }
 
   // Authentication locks session rows. Do not hold those locks while an away
@@ -302,34 +300,41 @@ export class OwnerApi {
   async previewSupplierTemplate(request: Request, supplierId: string): Promise<Response> {
     const traceId = requestId();
     try {
-      const draft = checkDraft(await readJsonBody(request));
-      const value = await this.templateRead(request, ownerCredential(request), async context => {
-        await this.supplier(context, supplierId);
-        return preview(draft);
+      return await withReadDeadline(request, async deadline => {
+        const draft = checkDraft(await readJsonBody(request, { ...bodyLimits, signal: deadline.signal }));
+        const value = await this.templateRead(request, ownerCredential(request), deadline, async context => {
+          await this.supplier(context, supplierId);
+          return preview(draft);
+        });
+        return jsonResponse(value, traceId);
       });
-      return jsonResponse(value, traceId);
     } catch (error) { return templateProblemResponse(error, traceId); }
   }
 
   async inspectSupplierTemplate(request: Request, supplierId: string): Promise<Response> {
     const traceId = requestId();
     try {
-      const credential = ownerCredential(request);
-      await this.templateRead(request, credential, async context => { await this.supplier(context, supplierId); });
-      const result = await withInspection(async () => {
-        const upload = await readTemplateUpload(request);
-        const state = await this.templateRead(request, credential, async context => {
-          const supplier = await this.supplier(context, supplierId);
-          const version = supplier.current_template_version_id ? await this.templateVersion(context, supplierId, supplier.current_template_version_id) : null;
-          return { revision: Number(supplier.mutation_revision), version };
-        });
-        const inspection = await inspectWorkbook(upload.file, upload.sheetIndex, upload.headerRowNumber,
-          state.version ? checkDraft(state.version.definition) : null);
-        if (templateDraftJsonBytes(inspection.draft) > templateDraftJsonLimit) throw new TemplateDraftTooLargeError();
-        await this.templateRead(request, credential, async context => { await this.supplier(context, supplierId); });
-        return { supplierId, supplierRevision: state.revision, baseTemplateVersionId: state.version?.id ?? null, ...inspection };
+      const { credential, remainingMs } = await withReadDeadline(request, async deadline => {
+        const credential = ownerCredential(request);
+        await this.templateRead(request, credential, deadline, async context => { await this.supplier(context, supplierId); });
+        return { credential, remainingMs: deadline.remaining() };
       });
-      return jsonResponse(result, traceId);
+      return await withInspection(async () => {
+        // Only multipart reception runs under its own upload and idle limits.
+        const upload = await readTemplateUpload(request);
+        return withRequestDeadline(remainingMs, request.signal, async deadline => {
+          const state = await this.templateRead(request, credential, deadline, async context => {
+            const supplier = await this.supplier(context, supplierId);
+            const version = supplier.current_template_version_id ? await this.templateVersion(context, supplierId, supplier.current_template_version_id) : null;
+            return { revision: Number(supplier.mutation_revision), version };
+          });
+          const inspection = await inspectWorkbook(upload.file, upload.sheetIndex, upload.headerRowNumber,
+            state.version ? checkDraft(state.version.definition) : null, performance.now() + deadline.remaining());
+          if (templateDraftJsonBytes(inspection.draft) > templateDraftJsonLimit) throw new TemplateDraftTooLargeError();
+          await this.templateRead(request, credential, deadline, async context => { await this.supplier(context, supplierId); });
+          return jsonResponse({ supplierId, supplierRevision: state.revision, baseTemplateVersionId: state.version?.id ?? null, ...inspection }, traceId);
+        });
+      });
     } catch (error) { return templateProblemResponse(error, traceId); }
   }
 

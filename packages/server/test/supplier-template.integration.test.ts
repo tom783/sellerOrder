@@ -3,6 +3,7 @@ import { once } from "node:events";
 import { readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { setTimeout as delay } from "node:timers/promises";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { parse } from "yaml";
 import { Kysely, PostgresDialect } from "kysely";
@@ -56,6 +57,94 @@ async function inspect(bytes: Buffer, target = supplier, sheetIndex = "1") {
   const form = new FormData(); form.set("file", new Blob([Uint8Array.from(bytes)]), "합성.xlsx"); form.set("sheetIndex", sheetIndex); form.set("headerRowNumber", "1");
   return fetch(`${base}/v1/suppliers/${target}/template/inspect`, { method: "POST", headers: { cookie: `so_session=${owner.token}`, origin: base, "x-csrf-token": owner.csrf }, body: form });
 }
+
+function streamInspection() {
+  const boundary = `inspection-${randomUUID()}`;
+  const prefix = Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="test.xlsx"\r\n\r\n`);
+  const suffix = Buffer.from(`\r\n--${boundary}\r\nContent-Disposition: form-data; name="sheetIndex"\r\n\r\n1\r\n--${boundary}\r\nContent-Disposition: form-data; name="headerRowNumber"\r\n\r\n1\r\n--${boundary}--\r\n`);
+  const { promise: receiving, resolve: markReceiving } = Promise.withResolvers<void>();
+  let controller!: ReadableStreamDefaultController<Uint8Array>;
+  const body = new ReadableStream<Uint8Array>({ start(c) { controller = c; }, pull() { markReceiving(); } }, { highWaterMark: 0 });
+  const init: RequestInit & { duplex: "half" } = { method: "POST", duplex: "half", body,
+    headers: { cookie: `so_session=${owner.token}`, origin: base, "x-csrf-token": owner.csrf, "content-type": `multipart/form-data; boundary=${boundary}` } };
+  const incoming = new Request(`${base}/v1/suppliers/${supplier}/template/inspect`, init);
+  return {
+    incoming, receiving,
+    begin: () => controller.enqueue(prefix),
+    send: (chunk: Uint8Array) => controller.enqueue(chunk),
+    finish: () => { controller.enqueue(suffix); controller.close(); },
+  };
+}
+
+async function expectTemplateDeadline(response: Promise<Response>, withinMs: number) {
+  const result = await Promise.race([response, delay(withinMs, undefined, { ref: false }).then(() => {
+    throw new Error(`${withinMs}ms 안에 양식 요청의 응답이 없습니다.`);
+  })]);
+  expect(result.status).toBe(503);
+  expect(await result.json()).toMatchObject({ code: "TEMPORARILY_UNAVAILABLE", retryable: true });
+}
+
+describe("양식 검사와 미리보기의 조회 시간 한도", () => {
+  it("본문이 10초 넘게 정상적으로 도착하는 양식 검사도 성공한다", async () => {
+    const bytes = await workbook(), stream = streamInspection();
+    const api = new OwnerApi(pg.db, new OwnerSessions(pg.manifestDigest, base));
+    const pending = routeWebApi(stream.incoming, () => api);
+    await stream.receiving;
+    stream.begin();
+    stream.send(bytes.subarray(0, 64));
+    await delay(5_250);
+    stream.send(bytes.subarray(64, 128));
+    await delay(5_250);
+    stream.send(bytes.subarray(128));
+    stream.finish();
+    const result = await pending;
+    expect(result.status).toBe(200);
+    expect((await result.json()).draft.columns).toHaveLength(3);
+  }, 20_000);
+
+  it("양식 검사 수신 뒤 연결이 포화되면 수신 전 대기를 뺀 시간에 503을 내고 연결을 반환한다", async () => {
+    const bytes = await workbook(), stream = streamInspection();
+    const sessions = new OwnerSessions(pg.manifestDigest, base), api = new OwnerApi(pg.db, sessions);
+    const authenticate = vi.spyOn(sessions, "authenticate");
+    const holdPool = () => Promise.all(Array.from({ length: pg.pool.options.max! }, () => pg.pool.connect()));
+    const beforeUpload = await holdPool();
+    const pending = routeWebApi(stream.incoming, () => api);
+    try { await delay(4_000); }
+    finally { for (const client of beforeUpload) client.release(); }
+    await stream.receiving;
+    const afterUpload = await holdPool();
+    try {
+      stream.begin();
+      stream.send(bytes);
+      stream.finish();
+      await expectTemplateDeadline(pending, 7_500);
+    } finally {
+      for (const client of afterUpload) client.release();
+      await Promise.allSettled([pending]);
+    }
+    await expect.poll(() => [pg.pool.waitingCount, pg.pool.idleCount]).toEqual([0, afterUpload.length]);
+    expect(authenticate).toHaveBeenCalledTimes(1);
+    expect((await inspect(bytes)).status).toBe(200);
+  }, 20_000);
+
+  it("풀이 포화되면 양식 미리보기는 503을 반환하고 만료 뒤 인증하지 않는다", async () => {
+    const sessions = new OwnerSessions(pg.manifestDigest, base), api = new OwnerApi(pg.db, sessions);
+    const authenticate = vi.spyOn(sessions, "authenticate");
+    const held = await Promise.all(Array.from({ length: pg.pool.options.max! }, () => pg.pool.connect()));
+    const incoming = new Request(`${base}/v1/suppliers/${supplier}/template/preview`, { method: "POST",
+      headers: { cookie: `so_session=${owner.token}`, origin: base, "x-csrf-token": owner.csrf, "content-type": "application/json" }, body: JSON.stringify(definition) });
+    const pending = routeWebApi(incoming, () => api);
+    try { await expectTemplateDeadline(pending, 11_000); }
+    finally {
+      for (const client of held) client.release();
+      await Promise.allSettled([pending]);
+    }
+    await expect.poll(() => [pg.pool.waitingCount, pg.pool.idleCount]).toEqual([0, held.length]);
+    expect(authenticate).not.toHaveBeenCalled();
+    expect((await request("POST", `${supplier}/template/preview`, definition)).status).toBe(200);
+  }, 20_000);
+});
+
 describe("양식 조회·저장·미리보기 실제 HTTP와 PG17", () => {
   it.each([
     ["libreoffice-7.4-synthetic.xlsx", "1", 3],
