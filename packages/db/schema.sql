@@ -147,6 +147,44 @@ END $$;
 
 
 --
+-- Name: so_assert_auth_read(uuid, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_assert_auth_read(p_session uuid, p_issues_snapshot boolean DEFAULT false) RETURNS public.seller_sessions
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE me uuid:=so_user_id(); u users; c kakao_connections; s seller_sessions; p auth_consent_snapshots; BEGIN
+ -- 순서: 동의 판 → 줄 → 전용 행. 빼앗는 쪽(so_auth_revoke_guard)과 같다. users는 잠그지 않는다.
+ PERFORM 1 FROM auth_consent_head WHERE singleton FOR SHARE;
+ PERFORM pg_advisory_xact_lock_shared(381,so_auth_access_key(me));
+ -- 스냅숏 뒤에 빼앗겼으면 RR은 여기서 40001이고 서버가 처음부터 다시 한다. RC는 아래 문장이 새 값을 읽는다.
+ PERFORM 1 FROM auth_access_gates WHERE user_id=me FOR SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'so_auth_lock_user: user 없음' USING ERRCODE='42501'; END IF;
+ SELECT * INTO u FROM users WHERE id=me;
+ IF u.id IS NULL THEN RAISE EXCEPTION 'so_auth_lock_user: user 없음' USING ERRCODE='42501'; END IF;
+ SELECT * INTO c FROM kakao_connections WHERE user_id=u.id AND id=u.current_kakao_connection_id;
+ IF u.disabled_at IS NOT NULL OR u.withdrawn_at IS NOT NULL OR u.kakao_disconnected_at IS NOT NULL
+  OR u.first_effective_closure_request_id IS NOT NULL OR c.id IS NULL OR c.state<>'linked'
+  OR EXISTS(SELECT 1 FROM account_closure_requests WHERE user_id=u.id)
+  OR EXISTS(SELECT 1 FROM kakao_unlink_inbox WHERE user_id=u.id AND assignment_state='ambiguous') THEN
+  RAISE EXCEPTION 'so_auth_current_connection: 종료/연결 불명 또는 무효' USING ERRCODE='23514'; END IF;
+ IF so_is_local_identity(u.auth_subject) THEN PERFORM so_lock_local_identity_gate(); END IF;
+ SELECT * INTO s FROM seller_sessions WHERE user_id=u.id AND id=p_session;
+ IF s.id IS NULL OR s.revoked_at IS NOT NULL OR s.replaced_at IS NOT NULL OR clock_timestamp()>=s.expires_at
+  OR s.kakao_connection_id IS DISTINCT FROM c.id OR s.connection_generation IS DISTINCT FROM c.generation OR s.session_kind<>'owner' THEN
+  RAISE EXCEPTION 'so_assert_auth_access: 목적/현재 세션/TTL 무효' USING ERRCODE='42501'; END IF;
+ p:=so_lock_consent_fence(current_setting('app.consent_manifest_digest',true));
+ IF clock_timestamp()>=s.expires_at THEN RAISE EXCEPTION 'so_assert_auth_access: 잠금 후 TTL 무효' USING ERRCODE='42501'; END IF;
+ IF NOT so_auth_required_agree(s.user_id,p.id) THEN
+  RAISE EXCEPTION 'so_assert_auth_access: 현재 필수판 재동의 필요' USING ERRCODE='42501'; END IF;
+ -- 읽기로 확인한 transaction은 저장하지 못한다. 스냅숏을 발급하는 읽기만 예외다.
+ IF p_issues_snapshot IS NOT TRUE THEN PERFORM set_config('transaction_read_only','on',true); END IF;
+ RETURN s;
+END $$;
+
+
+--
 -- Name: so_assert_mutation_revisions(text[], uuid[], bigint[]); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -283,6 +321,16 @@ CREATE FUNCTION public.so_attempt_input() RETURNS trigger
   RAISE EXCEPTION 'attempt 입력판/절대 한계 불일치' USING ERRCODE='23514'; END IF;
  RETURN NULL;
 END $$;
+
+
+--
+-- Name: so_auth_access_key(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_auth_access_key(p_user uuid) RETURNS integer
+    LANGUAGE sql IMMUTABLE STRICT
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ SELECT hashtext(p_user::text) $$;
 
 
 --
@@ -450,6 +498,17 @@ DECLARE u users; c kakao_connections; BEGIN
  IF public.so_is_local_identity(u.auth_subject) THEN PERFORM public.so_lock_local_identity_gate(); END IF;
  RETURN c;
 END $$;
+
+
+--
+-- Name: so_auth_gate_create(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_auth_gate_create() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ INSERT INTO auth_access_gates(user_id) VALUES(NEW.id) ON CONFLICT DO NOTHING; RETURN NULL; END $$;
 
 
 --
@@ -671,6 +730,25 @@ CREATE FUNCTION public.so_auth_required_agree(p_user uuid, p_snapshot uuid) RETU
  ) e JOIN auth_consent_snapshots s ON s.id=p_snapshot
  WHERE action='agree' AND policy_version=CASE consent_kind WHEN 'terms' THEN s.terms_version ELSE s.privacy_version END
 $$;
+
+
+--
+-- Name: so_auth_revoke_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_auth_revoke_guard() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE uid uuid; BEGIN
+ IF TG_TABLE_NAME='users' THEN uid:=NEW.id; ELSIF TG_OP='DELETE' THEN uid:=OLD.user_id; ELSE uid:=NEW.user_id; END IF;
+ PERFORM 1 FROM users WHERE id=uid FOR NO KEY UPDATE;
+ PERFORM 1 FROM auth_consent_head WHERE singleton FOR SHARE;
+ PERFORM pg_advisory_xact_lock(381,so_auth_access_key(uid));
+ UPDATE auth_access_gates SET revision=revision+1 WHERE user_id=uid;
+ IF NOT FOUND THEN RAISE EXCEPTION 'so_auth_revoke_guard: 전용 행 없음' USING ERRCODE='23514'; END IF;
+ RETURN NULL;
+END $$;
 
 
 --
@@ -7986,6 +8064,19 @@ ALTER TABLE ONLY public.asset_order_items FORCE ROW LEVEL SECURITY;
 
 
 --
+-- Name: auth_access_gates; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.auth_access_gates (
+    user_id uuid NOT NULL,
+    revision bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT auth_access_gates_revision_check CHECK ((revision >= 0))
+);
+
+ALTER TABLE ONLY public.auth_access_gates FORCE ROW LEVEL SECURITY;
+
+
+--
 -- Name: auth_consent_head; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -11240,6 +11331,14 @@ ALTER TABLE ONLY public.asset_order_items
 
 ALTER TABLE ONLY public.asset_order_items
     ADD CONSTRAINT asset_order_items_seller_id_id_key UNIQUE (seller_id, id);
+
+
+--
+-- Name: auth_access_gates auth_access_gates_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_access_gates
+    ADD CONSTRAINT auth_access_gates_pkey PRIMARY KEY (user_id);
 
 
 --
@@ -16536,6 +16635,13 @@ CREATE TRIGGER auth_consent_source BEFORE INSERT ON public.user_consent_events F
 
 
 --
+-- Name: users auth_gate_create; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_gate_create AFTER INSERT ON public.users FOR EACH ROW EXECUTE FUNCTION public.so_auth_gate_create();
+
+
+--
 -- Name: kakao_unlink_inbox auth_inbox_guard; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -16561,6 +16667,55 @@ CREATE TRIGGER auth_oidc_snapshot BEFORE INSERT OR UPDATE ON public.oidc_login_t
 --
 
 CREATE CONSTRAINT TRIGGER auth_reconsent_result AFTER INSERT OR UPDATE ON public.reconsent_command_receipts DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.so_auth_receipt_result();
+
+
+--
+-- Name: kakao_connections auth_revoke_connection; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_revoke_connection AFTER UPDATE ON public.kakao_connections FOR EACH ROW WHEN ((old.state IS DISTINCT FROM new.state)) EXECUTE FUNCTION public.so_auth_revoke_guard();
+
+
+--
+-- Name: user_consent_events auth_revoke_consent; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_revoke_consent AFTER INSERT ON public.user_consent_events FOR EACH ROW WHEN ((new.consent_kind = ANY (ARRAY['terms'::text, 'privacy_processing'::text]))) EXECUTE FUNCTION public.so_auth_revoke_guard();
+
+
+--
+-- Name: user_consent_events auth_revoke_consent_delete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_revoke_consent_delete AFTER DELETE ON public.user_consent_events FOR EACH ROW WHEN ((old.consent_kind = ANY (ARRAY['terms'::text, 'privacy_processing'::text]))) EXECUTE FUNCTION public.so_auth_revoke_guard();
+
+
+--
+-- Name: kakao_unlink_inbox auth_revoke_inbox; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_revoke_inbox AFTER INSERT OR UPDATE OF assignment_state ON public.kakao_unlink_inbox FOR EACH ROW WHEN ((new.assignment_state = 'ambiguous'::text)) EXECUTE FUNCTION public.so_auth_revoke_guard();
+
+
+--
+-- Name: seller_sessions auth_revoke_session; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_revoke_session AFTER UPDATE ON public.seller_sessions FOR EACH ROW WHEN (((old.id IS DISTINCT FROM new.id) OR (old.revoked_at IS DISTINCT FROM new.revoked_at) OR (old.replaced_at IS DISTINCT FROM new.replaced_at))) EXECUTE FUNCTION public.so_auth_revoke_guard();
+
+
+--
+-- Name: seller_sessions auth_revoke_session_delete; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_revoke_session_delete AFTER DELETE ON public.seller_sessions FOR EACH ROW EXECUTE FUNCTION public.so_auth_revoke_guard();
+
+
+--
+-- Name: users auth_revoke_user; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER auth_revoke_user AFTER UPDATE ON public.users FOR EACH ROW WHEN (((old.disabled_at IS DISTINCT FROM new.disabled_at) OR (old.withdrawn_at IS DISTINCT FROM new.withdrawn_at) OR (old.kakao_disconnected_at IS DISTINCT FROM new.kakao_disconnected_at) OR (old.first_effective_closure_request_id IS DISTINCT FROM new.first_effective_closure_request_id) OR (old.current_kakao_connection_id IS DISTINCT FROM new.current_kakao_connection_id))) EXECUTE FUNCTION public.so_auth_revoke_guard();
 
 
 --
@@ -18804,6 +18959,14 @@ ALTER TABLE ONLY public.asset_intakes
 
 ALTER TABLE ONLY public.job_attempts
     ADD CONSTRAINT attempt_input FOREIGN KEY (seller_id, job_id, input_revision) REFERENCES public.job_input_snapshots(seller_id, job_id, input_revision) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: auth_access_gates auth_access_gates_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_access_gates
+    ADD CONSTRAINT auth_access_gates_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
 
 
 --
@@ -22373,6 +22536,12 @@ CREATE POLICY asset_intakes_owner ON public.asset_intakes TO sellerorder_owner U
 ALTER TABLE public.asset_order_items ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: auth_access_gates; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.auth_access_gates ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: auth_consent_head; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -22782,6 +22951,13 @@ CREATE POLICY migration_owner ON public.ai_tasks TO sellerorder_owner USING (tru
 --
 
 CREATE POLICY migration_owner ON public.asset_order_items TO sellerorder_owner USING (true) WITH CHECK (true);
+
+
+--
+-- Name: auth_access_gates migration_owner; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY migration_owner ON public.auth_access_gates TO sellerorder_owner USING (true) WITH CHECK (true);
 
 
 --
@@ -24773,4 +24949,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261229020000'),
     ('20261229030000'),
     ('20261230010000'),
-    ('20261230020000');
+    ('20261230020000'),
+    ('20261230030000');

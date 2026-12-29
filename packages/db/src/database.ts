@@ -159,6 +159,11 @@ export interface AssetOrderItemsTable {
   updated_at: Generated<Date>;
 }
 
+export interface AuthAccessGatesTable {
+  user_id: string;
+  revision: Generated<string>;
+}
+
 export interface AuthConsentHeadTable {
   singleton: ColumnType<boolean, boolean | undefined, never>;
   current_snapshot_id: ColumnType<string, string, never>;
@@ -1977,6 +1982,7 @@ export interface Database {
   ai_tasks: AiTasksTable;
   asset_intakes: AssetIntakesTable;
   asset_order_items: AssetOrderItemsTable;
+  auth_access_gates: AuthAccessGatesTable;
   auth_consent_head: AuthConsentHeadTable;
   auth_consent_snapshots: AuthConsentSnapshotsTable;
   auth_local_test_gate: AuthLocalTestGateTable;
