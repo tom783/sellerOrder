@@ -27,7 +27,9 @@ try {
   const rewritten = new Set(["so_mutation_targets", "so_relational_guard", "so_snapshot_immutable", "so_transition_rules", "so_unmatched_cancel_event", "so_finish_asset_purge", "so_refresh_order_retention", "so_retention_source_evidence", "so_purge_pii", "so_terminal_integrity", "so_terminal_integrity_trigger", "so_batch_facts", "so_read_deadline_event", "so_template_binding_guard", "so_create_batch_template_snapshot", "so_set_supplier_item_name", "so_template_exclusion_identity", "so_template_exclusion_guard", "so_template_snapshot_complete", "so_state_event_required", "so_recipient_retention_guard", "so_purge_record_primitive"]);
   for (const f of functions) {
     const actual = current.find(x => x.oid === f.oid); assert(actual);
-    assert.deepEqual(rewritten.has(f.proname) ? { ...actual, prosrc: f.prosrc } : actual, f, f.proname);
+    // T277-317(§35)은 인증의 users 잠금 한 낱말만 바꿨다. 그 문장만 바꿔 견줘 나머지 본문도 계속 본다.
+    const expected = f.proname === "so_auth_lock_user" ? { ...f, prosrc: f.prosrc.replace("WHERE id=p_user FOR UPDATE;", "WHERE id=p_user FOR NO KEY UPDATE;") } : f;
+    assert.deepEqual(rewritten.has(f.proname) ? { ...actual, prosrc: f.prosrc } : actual, expected, f.proname);
   }
   const versions = (await readdir(new URL("../migrations/", import.meta.url))).filter(file => file.endsWith(".sql")).sort().map(file => file.split("_")[0]);
   assert.deepEqual((await db.query("SELECT version FROM schema_migrations ORDER BY version")).rows.map(row => row.version), versions);
