@@ -502,8 +502,9 @@ describe("다음 발주", () => {
   });
   it("발주서 빈칸의 다음 발주는 그 주문 하나의 일정이고 발주 요약의 값과 다르다", async () => {
     const seen = await read("빈칸의 다음 발주", async v => {
-      const early = await v.supplier("이른 공급처"), farm = await v.supplier("과수원"), named = await v.supplier("품목명 공급처"), bare = await v.supplier("시각 없는 공급처"); await scheduled(v, early, "00:01"); await scheduled(v, farm, "09:00"); await scheduled(v, named, "09:00");
-      await v.product("이른 상품", withSupplier(early));
+      const farm = await v.supplier("과수원"), named = await v.supplier("품목명 공급처"), bare = await v.supplier("시각 없는 공급처"); await scheduled(v, farm, "09:00"); await scheduled(v, named, "09:00");
+      // 오늘과 내일 09:00 차수를 미리 보내 두면, 09:00 전후 모두 이 주문은 요약의 첫 예정 차수에 실릴 수 없다.
+      for (const day of [0, 1]) await v.batch(farm, [], kstAt(day, 9), "전달됨", sent());
       const sheet = async (name: string, supplier: string | null, more: More = {}, on = supplier) => { const order = await v.order((await v.product(name, on ? withSupplier(on) : {})).option, "발주대기", more); await v.exception("order_item", order.item, "발주", null, false, { kind: "template_required_missing", supplier_id: supplier }); };
       await sheet("빈칸", farm); await sheet("시각이 없음", bare); await sheet("공급처를 모름", null, {}, farm); await sheet("주문이 온 때를 모름", farm);
       await pg.setup.query("UPDATE fulfillment_runs f SET created_at='infinity' FROM order_items i,sale_options s,products p WHERE i.id=f.order_item_id AND s.id=i.sale_option_id AND p.id=s.product_id AND p.name='주문이 온 때를 모름'");
