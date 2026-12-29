@@ -9630,10 +9630,11 @@ CASE
     WHEN (product_id IS NULL) THEN (num_nonnulls(listing_source_id, listing_product_name, option_name) = 3)
     ELSE (num_nonnulls(listing_source_id, listing_external_product_id, listing_product_name, option_name) = 0)
 END),
-    CONSTRAINT read_snapshot_excluded_orders_reason_check CHECK ((reason = ANY (ARRAY['marketplace_canceled'::text, 'marketplace_shipped'::text, 'cancel_requested'::text, 'exchange_check'::text, 'mapping_required'::text, 'missing_supplier'::text, 'supply_connection_removed'::text, 'supply_product_changed'::text, 'supply_out_of_stock'::text, 'template_required_empty'::text, 'recheck_failed'::text]))),
+    CONSTRAINT read_snapshot_excluded_orders_reason_check CHECK ((reason = ANY (ARRAY['marketplace_canceled'::text, 'marketplace_shipped'::text, 'cancel_requested'::text, 'exchange_check'::text, 'mapping_required'::text, 'quantity_unknown'::text, 'missing_supplier'::text, 'supply_connection_removed'::text, 'supply_product_changed'::text, 'supply_out_of_stock'::text, 'template_required_empty'::text, 'recheck_failed'::text]))),
     CONSTRAINT read_snapshot_excluded_orders_task_state_check CHECK ((task_state = ANY (ARRAY['available'::text, 'none'::text, 'uncollected'::text]))),
-    CONSTRAINT read_snapshot_excluded_product CHECK (((product_id IS NOT NULL) OR (reason <> ALL (ARRAY['missing_supplier'::text, 'supply_connection_removed'::text, 'supply_product_changed'::text, 'supply_out_of_stock'::text, 'template_required_empty'::text])))),
-    CONSTRAINT read_snapshot_excluded_task CHECK (((task_id IS NOT NULL) = (task_state = 'available'::text)))
+    CONSTRAINT read_snapshot_excluded_product CHECK (((product_id IS NOT NULL) OR (reason <> ALL (ARRAY['quantity_unknown'::text, 'missing_supplier'::text, 'supply_connection_removed'::text, 'supply_product_changed'::text, 'supply_out_of_stock'::text, 'template_required_empty'::text])))),
+    CONSTRAINT read_snapshot_excluded_task CHECK (((task_id IS NOT NULL) = (task_state = 'available'::text))),
+    CONSTRAINT read_snapshot_excluded_task_required CHECK (((task_state <> 'none'::text) OR (reason <> 'quantity_unknown'::text)))
 );
 
 ALTER TABLE ONLY public.read_snapshot_excluded_orders FORCE ROW LEVEL SECURITY;
@@ -24379,4 +24380,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261228070000'),
     ('20261228080000'),
     ('20261228090000'),
-    ('20261229010000');
+    ('20261229010000'),
+    ('20261229020000');

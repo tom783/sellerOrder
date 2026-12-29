@@ -195,6 +195,10 @@
     ],
     [
       "node",
+      "scripts/verify-home-quantity-unknown.ts"
+    ],
+    [
+      "node",
       "scripts/verify-home-visits.ts"
     ],
     [

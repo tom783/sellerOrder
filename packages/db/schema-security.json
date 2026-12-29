@@ -223,6 +223,10 @@
     {
       "file": "20261229010000_auth_user_lock.sql",
       "sha256": "9d3f0aef219879bb4e5643e1e8701ea13374ec42d7a102613c6f47e79d280bee"
+    },
+    {
+      "file": "20261229020000_home_quantity_unknown.sql",
+      "sha256": "1e17626621450b6764559f69ebab746be53acd03581e15c6bf0f5c96272b1681"
     }
   ],
   "schema": [
