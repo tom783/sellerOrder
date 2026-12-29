@@ -97,8 +97,12 @@ export class ReadSnapshotRepository {
   async connectionRows(context: TenantContext, facts: SourceFacts): Promise<{ root: ReadRoot; token: string }> {
     const root = await this.createRoot(context, facts, "connection_rows");
     const groups = this.source.connectionRows(facts);
-    const waiting = await context.tx.selectFrom("order_items as i").innerJoin("fulfillment_runs as f", "f.order_item_id", "i.id")
-      .select(["i.id", "i.listing_id"]).where("f.ended_at", "is", null).where("f.state", "in", ["매칭필요", "발주대기"]).execute();
+    const listings = groups.flatMap(group => group.members.map(member => member.id));
+    const waiting = listings.length ? await context.tx.selectFrom("fulfillment_runs as f")
+      .innerJoin("order_items as i", join => join.onRef("i.seller_id", "=", "f.seller_id").onRef("i.id", "=", "f.order_item_id"))
+      .select(["i.id", "i.listing_id"]).where("f.seller_id", "=", context.sellerId)
+      .where("f.ended_at", "is", null).where("f.state", "in", ["매칭필요", "발주대기"])
+      .where(sql<boolean>`i.listing_id=any(${listings}::uuid[])`).execute() : [];
     const waitingByListing = new Map<string, Set<string>>();
     for (const item of waiting) if (item.listing_id) { const ids = waitingByListing.get(item.listing_id) ?? new Set<string>(); ids.add(item.id); waitingByListing.set(item.listing_id, ids); }
     const rows = groups.map((g, index) => ({ seller_id: context.sellerId, snapshot_id: root.id,
