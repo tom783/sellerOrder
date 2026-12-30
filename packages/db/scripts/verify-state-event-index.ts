@@ -21,7 +21,7 @@ type Trigger = { name: string; table: string; column: string; domain: string; ke
 type Move = Trigger & { transition: string; from: string; to: string };
 type Result = { saved: boolean; code?: string; message?: string; by?: string; constraint?: string };
 const triggers: Trigger[] = TRIGGERS.map(([name, table, column, domain, key]) => ({ name, table, column, domain, key })), tables = [...new Set(triggers.map(t => t.table))];
-const e = await environment("stateevent"); await e.migrate(); const db = await e.client(), lanes: pg.Client[] = []; for (let n = 0; n < LANES; n++) lanes.push(await e.client());
+const e = await environment("stateevent", { statistics: false }); await e.migrate(); const db = await e.client(), lanes: pg.Client[] = []; for (let n = 0; n < LANES; n++) lanes.push(await e.client());
 
 // ---- 1. 목록: 색인 식 · 함수의 식 · CHECK · trigger · 표의 열을 위에 적은 것과 저마다 견준다
 const names = (text: string) => [...text.matchAll(/\b(?:e\.)?([a-z_]+_id)\b/g)].map(m => m[1]!);
@@ -48,7 +48,7 @@ const rules = (await db.query("SELECT transition_id t,domain d,from_state f,to_s
 const moves: Move[] = rules.filter(r => !OUTSIDE.includes(r.d)).map(r => { const t = triggers.find(t => t.domain === r.d); assert(t, `${r.t}: 이 domain의 trigger가 목록에 없음`); assert.deepEqual([r.r, r.c, r.k], [t.table, t.column, t.key], r.t); return { ...t, transition: r.t, from: r.f, to: r.o }; });
 /** 다른 검사가 먼저 거부하면 견준 뜻이 없다. 이 함수의 trigger 12개만 남기고 표 11개와 사건 표의 다른 trigger·외래 키와, 표 11개의 CHECK·NOT NULL을 뗀다. 사건 표의 CHECK와 색인은 그대로 둔다. */
 async function bare() {
-  for (const t of [...tables, "state_events"]) await db.query(`ALTER TABLE ${t} DISABLE TRIGGER ALL; ALTER TABLE ${t} SET (autovacuum_enabled=false)`);
+  for (const t of [...tables, "state_events"]) await db.query(`ALTER TABLE ${t} DISABLE TRIGGER ALL`);
   for (const t of tables) { const x = (await db.query("SELECT (SELECT string_agg(format('DROP CONSTRAINT %I',conname),',') FROM pg_constraint WHERE conrelid=$1::regclass AND contype='c') c,(SELECT string_agg(format('ALTER %I DROP NOT NULL',attname),',') FROM pg_attribute WHERE attrelid=$1::regclass AND attnum>0 AND NOT attisdropped AND attnotnull AND attname NOT IN ('id','seller_id','version')) n", [t])).rows[0]; for (const part of [x.c, x.n]) if (part) await db.query(`ALTER TABLE ${t} ${part}`); }
   // TRN-ORD-60·62가 합쳐 한 번인 규칙(DB.md §36.3)은 이 함수의 것이 아니다. 같은 전이의 사건을 둘 넣는 사례를 막으므로 뺀다.
   await db.query("DROP INDEX state_events_not_shipped_once");
@@ -150,7 +150,7 @@ try {
   for (const t of triggers) process.stdout.write(`  ${t.name}(${t.table}): ${moves.filter(m => m.name === t.name).map(m => m.transition.replace("TRN-", "")).join(" ")}\n`);
   ok(`IX03 전이 ${moves.length}개(전이 표 ${rules.length}개 가운데 ${OUTSIDE.join()} ${rules.length - moves.length}개는 이 함수를 쓰지 않음)마다 저장을 전과 뒤에 넣음: ${all.length}건씩, 저장 ${saved}, 거부 ${all.length - saved}(이 함수 ${all.filter(r => r.by === NAME).length}, 색인의 UNIQUE ${all.filter(r => r.code === "23505").length}), 이 함수가 판정한 저장 ${all.length - all.filter(r => r.code === "23505").length}, 거부하지 않고 끝난 호출 ${one - zero}번씩, 이 함수에 이른 전이 ${reached.length}개, 다른 것 0`);
 
-  // 사건 한 종류에 500건씩. 통계가 없을 때와 있을 때를 보려고 autovacuum은 bare에서 껐다.
+  // 사건 한 종류에 500건씩. 통계가 없을 때와 있을 때를 보려고 autovacuum은 표를 만들 때부터 껐다.
   await db.query("TRUNCATE state_events CASCADE"); for (const t of triggers) await db.query(`INSERT INTO state_events(seller_id,domain,${t.key},transition_id,from_state,to_state,actor_type,occurred_at,policy_revision,correlation_id,aggregate_version) SELECT $1,$2,gen_random_uuid(),'TRN-시험','앞','뒤','system',clock_timestamp(),'T277-245',gen_random_uuid(),1 FROM generate_series(1,500)`, [SELLER, t.domain]);
   const modes = ["force_custom_plan", "force_generic_plan"], stats = async () => Number((await db.query("SELECT count(*) n FROM pg_stats WHERE tablename='state_events'")).rows[0].n); assert.equal(await stats(), 0);
   for (const analyzed of [false, true]) { if (analyzed) { await db.query("ANALYZE state_events"); assert(await stats() > 0); } for (const mode of modes) assert.deepEqual(await plans(mode, 1), [], `${mode}, 통계 ${analyzed ? "있음" : "없음"}`); assert.deepEqual(await plans("auto", 12), [], `auto, 통계 ${analyzed ? "있음" : "없음"}`); }
