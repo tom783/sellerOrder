@@ -61,16 +61,29 @@ class DbGroupsTest(unittest.TestCase):
             self.assertEqual(db_groups.main(), 1)
             run.assert_not_called()
 
+    def test_migration_groups_keep_all_commands_in_order(self):
+        split = db_groups.MIGRATION_SPLIT
+        commands = [*self.commands[:2], split, *self.commands[2:]]
+        available = self.available | {split[1]}
+        groups = db_groups.split_migrations(commands, available)
+        self.assertEqual(list(groups.values()), [commands[:2], commands[2:]])
+        with self.assertRaisesRegex(ValueError, '분할 시작 명령'):
+            db_groups.split_migrations(self.commands, available)
+        with self.assertRaisesRegex(ValueError, '시험 중복'):
+            db_groups.split_migrations([*commands, split], available)
+
     def test_unregistered_file_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)
             (base / 'scripts').mkdir()
             for command in self.commands:
                 (base / command[1]).write_text('')
+            split = db_groups.MIGRATION_SPLIT
+            (base / split[1]).write_text('')
             (base / 'scripts/verify-new.ts').write_text('')
             (base / 'package.json').write_text(json.dumps({'scripts': {
                 'db:verify': ' && '.join(' '.join(command) for command in self.commands),
-                'db:verify:migrations': 'node scripts/verify-one.ts',
+                'db:verify:migrations': ' && '.join(('node scripts/verify-one.ts', ' '.join(split))),
                 'db:verify:retention:suite': 'node scripts/verify-two.ts'}}))
             manifest = base / 'groups.json'
             manifest.write_text(json.dumps(self.groups))
