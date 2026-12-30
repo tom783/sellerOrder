@@ -11,7 +11,7 @@ import { lineGround, type Goods, type Line } from "./mapping-line-fixture.ts";
 type Size = { wait: number; past: number; other: number; kept: number; rows: number };
 type Scene = Size & { line: Line; to: Goods };
 const sizes = (process.argv[2] ?? "50:500:200,200:2000:200:200").split(",").map((x): Size => { const [wait = 0, past = 0, other = 0, kept = 0, rows = 1] = x.split(":").map(Number); return { wait, past, other, kept, rows }; });
-const measure = !!process.argv[2], times = Number(process.argv[3] ?? (measure ? 3 : 1)), t = await lineGround("mapload", process.env.MAPPING_LOAD_MIGRATIONS), { app, db, a } = t;
+const measure = !!process.argv[2], times = Number(process.argv[3] ?? (measure ? 3 : 1)), t = await lineGround("mapload", process.env.MAPPING_LOAD_MIGRATIONS, { statistics: false }), { app, db, a } = t;
 const base = t.e.target.pathname.slice(1), user = app.user!, made: string[] = [];
 
 /** 정상 문장으로 만든 주문 하나를 검사 없이 베낀다. */
@@ -52,8 +52,7 @@ let turned = true;
 for (const c of [t.app, t.rival, t.db]) c.on("error", () => undefined);
 try {
   turned = !!(await db.query("SELECT 1 FROM so_transition_rules() WHERE transition_id='TRN-MAP-08'")).rowCount;
-  // 자료를 넣거나 재는 사이에 autovacuum이 통계를 만들면 통계 없는 경우가 우연히 통과한다. 사본도 이 설정을 물려받는다.
-  await db.query("DO $$ DECLARE r record; BEGIN FOR r IN SELECT c.oid::regclass c FROM pg_class c WHERE c.relnamespace='public'::regnamespace AND c.relkind='r' LOOP EXECUTE format('ALTER TABLE %s SET (autovacuum_enabled=false)',r.c); END LOOP; END $$");
+  // 자료를 넣거나 재는 사이에 autovacuum이 통계를 만들면 통계 없는 경우가 우연히 통과한다. 표를 만들 때부터 꺼 두었고(statistics: false) 사본도 물려받는다.
   const scenes: Scene[] = []; for (const z of sizes) scenes.push(await scene(z)); assert.equal(await stats(db), 0, "통계 없이 시작"); for (const c of [t.app, t.rival, t.db]) await c.end();
   for (const analyzed of [false, true]) {
     if (analyzed) { const c = new pg.Client({ connectionString: t.e.target.toString() }); await c.connect(); await c.query("VACUUM ANALYZE"); await c.end(); }
