@@ -371,7 +371,7 @@ describe("③ 두 답", () => {
     expect(contract.answers.already_shipped).toMatchObject({ dispatchedAt: null, payout: false, supplierNotice: false, excludedOrders: false });
     expect(transitions.get("TRN-ORD-67")!.effects).toContain("발송 시각은 모름으로 남김");
     expect(transitions.get("TRN-ORD-67")!.effects).toContain("송금할 금액에 넣지 않음");
-    expect(contract.answers.stock.when).toContain("발송 전(발송 시각도 송장도 없음)이라고 확인한 시각이 수량을 센 시각보다 뒤일 때만");
+    expect(contract.answers.stock.when).toContain("발송 전(발송 상태도 발송 시각도 송장도 없음)이라고 확인한 시각이 수량을 센 시각보다 뒤일 때만");
   });
   const results = new Map((contract.results as { result: string; commandState: string; saved: boolean; taskAfter: string; operations: string[] }[]).map(row => [row.result, row]));
   const supplier = { supplierId: "s", name: "온담푸드" };
@@ -580,7 +580,7 @@ describe("③ 두 답", () => {
   it("판이 오르는 때, 60초 하한 없음, 끝나지 않은 명령, 재고의 확인 시각을 정한다", () => {
     expect(contract.orderRevision).toBe("판매처의 송장, 반품·교환, 상태나 이 할 일의 단계가 바뀌면 OrderItem.revision이 올라야 한다. 오르지 않으면 보지 못한 값에 답하게 된다. 저장은 T277-310이다.");
     expect(section).toContain("판매처의 송장, 반품·교환, 상태나 이 할 일의 단계가 바뀌면 `OrderItem.revision`이 오른다");
-    expect(section).toMatch(/\| 판매처의 송장, 반품·교환, 상태, 할 일의 단계가 바뀌면 `OrderItem.revision`이 오름 \| T277-310 \|/);
+    expect(section).toContain("| 판매처의 송장, 반품·교환, 상태, 할 일의 단계가 바뀌면 `OrderItem.revision`이 오름 | 해당 열이나 표를 더하는 작업에서 적용(T277-242·376·310) |");
     expect(contract.answers.cooldown).toMatch(/^없음\. syncClaim·syncOrder·recheck의 60초에 세지도 막히지도 않는다/);
     expect(answer.description).toContain("60초 하한은 적용하지 않는다"); expect(refetch.description).toContain("60초 하한은 적용하지 않고");
     const { deadlineSeconds, afterDeadline, appliesTo, closedBy, deadline, lateWorker, screen } = contract.inProgress;
@@ -593,7 +593,8 @@ describe("③ 두 답", () => {
     expect(deadline).toContain("Command.acceptedAt에서 센 절대 시각"); expect(deadline).toContain("늘리지 않는다"); expect(lateWorker).toContain("저장하지 않는다"); expect(screen).toContain(`${deadlineSeconds}초까지`);
     for (const text of [`접수한 때(\`acceptedAt\`)부터 ${deadlineSeconds}초인 절대 시각`, `화면도 ${deadlineSeconds}초까지만 기다린다`, "제한 시각을 다시 보고 저장하지 않는다"]) expect(section).toContain(text);
     expect(contract.answers.stock.afterEvidenceGone).toContain("발송 전이라고 확인한 시각으로 치지 않는다");
-    expect(section).toMatch(/\| 마지막으로 발송 전이라고 확인한 시각\. .+사라진 것을 본 읽기로 바꾸지 않는다 \| T277-242, T277-310 \|/);
+    expect(contract.answers.stock.afterEvidenceGone).toContain("송장 없이 발송됨으로 보였다가 돌아온 읽기");
+    expect(section).toMatch(/\| 마지막으로 발송 전\(발송 상태도 발송 시각도 송장도 없음\)이라고 확인한 시각\. .+발송 상태나 발송 시각을 처음 보기 전의 것을 남기고, 그것이 사라진 것을 본 읽기로 바꾸지 않는다\. 송장 없이 발송됨으로 보였다가 돌아온 읽기도 같은 규칙을 따른다\(R526\) \| T277-242, T277-310 \|/);
   });
   it("결과의 값이 맞지 않으면 명세와 공용 스키마가 같이 거부한다", () => {
     const good: Example[] = [["이미 보냄", command({ result: "answered_shipped", checkedAt })], ...Object.entries(next).map(([kind, value]) => [`다음 ${kind}`, command({ result: "answered_not_shipped", checkedAt, next: value })] as Example), ["시각을 모르는 다음 발주", command({ result: "answered_not_shipped", checkedAt, next: { ...next.next_dispatch, nextDispatch: { state: "unknown", at: null, asOf: checkedAt } } })],

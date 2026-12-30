@@ -180,6 +180,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/home/menu-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 메뉴의 먼저 확인할 일 수와 확인 상태 조회
+         * @description T277-384. 같은 확인 기준과 시각에서 getHomeSummary.urgent와 같은 seller 전체 처리 줄 수다. 상품·검색·기간 조건을 받지 않는다. 홈·연결 스냅숏과 cursor를 만들거나 갱신하지 않는다. 옛 서버의 404 NOT_FOUND는 미지원으로 보고 기존 getHomeSummary로 읽는다.
+         */
+        get: operations["getHomeMenuSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/home/tasks": {
         parameters: {
             query?: never;
@@ -189,7 +209,7 @@ export interface paths {
         };
         /**
          * 전체·긴급·남은 할 일의 처리 줄과 상품과 무관한 일 조회
-         * @description 원 예외 행 목록이 아닌 읽기 전용 처리 줄 또는 가운데 표시줄이다. 같은 연결 줄의 개별 주문 예외를 합치고 같은 처리 ID를 긴급과 남은 할 일에 중복 배치하지 않는다. filter 생략은 전체 할 일 선택과 같다. q는 view=rows에서만 허용하며 productId/표시 기간은 받지 않는다. view=rows에서는 scope/category를 받지 않는다. 요약은 검색과 독립이다. 원 예외 상세·조치는 기존 getException 등에서 현재 권한/판을 재확인한다.
+         * @description 원 예외 행 목록이 아닌 읽기 전용 처리 줄 또는 가운데 표시줄이다. 같은 연결 줄의 개별 주문 예외를 합치고 같은 처리 ID를 긴급과 남은 할 일에 중복 배치하지 않는다. filter 생략은 전체 할 일 선택과 같다. q는 view=rows에서만, productId는 view=tasks(생략 포함)에서만 허용한다. 표시 기간은 받지 않는다. view=rows에서는 scope/category를 받지 않는다. 요약은 검색과 독립이다. 원 예외 상세·조치는 기존 getException 등에서 현재 권한/판을 재확인한다.
          */
         get: operations["listHomeTasks"];
         put?: never;
@@ -1365,12 +1385,21 @@ export interface components {
             /** Format: date-time */
             at: string | null;
         } & unknown;
+        /** @description 같은 권한과 확인 기준에서 홈 요약 띠와 같은 먼저 확인할 일 수다. 분류되지 않은 일이나 미확인 근거 때문에 전체를 확인하지 못했거나, 홈의 전체 할 일이 0이지만 최근 값이 아니면(R439) failed와 uncollected/null을 준다. complete의 알려진 0은 확인된 0이다. */
+        HomeMenuSummary: {
+            urgent: components["schemas"]["CountObservation"];
+            /**
+             * @description 서버는 확인을 끝낸 뒤 응답한다. 요청 중 표시는 웹에서만 한다.
+             * @enum {string}
+             */
+            taskCheckState: "complete" | "failed";
+        } & unknown;
         /**
          * @description 처리 줄마다 정확히 하나. 상품 연결 필요·재확인필요·매칭 필요는 발주·상품이다. R144 발주서 업로드 사람 확인 초과는 batch 정본·상품 연관을 유지하면서 연결·실행기에 속한다. 복수 업무 정본 대상을 임의 한 category로 고정하지 않는다.
          * @enum {string}
          */
         HomeTaskCategory: "발주·상품" | "송장" | "연결·실행기" | "클레임";
-        /** @description 전체 대상을 정규화·긴급 제외·종류별 유일 귀속한 뒤 filter/scope/category를 AND 적용해 total을 세고 페이지를 자른다. 요청 filter 생략은 응답 filter=all이며 종류 미지정일 때 total은 summary의 urgent와 remainingTodos 합이다. unrelated는 해당 무관 수의 합이다. urgent/remaining 및 종류 지정은 해당 집계와 같다. 이 처리 줄 조회는 화면 표시줄 조회와 구별한다. 순서는 긴급→열린 줄(담당중 포함)→미룸, 같은 단계는 dueAt 오름차순 NULL 마지막→처리 ID Unicode scalar 오름차순이다. 처리 줄을 페이지 사이에서 나누지 않는다. hasMore는 nextCursor!=null과 같다. partial의 빈 페이지는 확인된 0이 아니다. */
+        /** @description 전체 대상을 정규화·긴급 제외·종류별 유일 귀속한 뒤 filter/scope/category를 AND 적용해 total을 세고 페이지를 자른다. 요청 filter 생략은 응답 filter=all이며 종류 미지정일 때 total은 summary의 urgent와 remainingTodos 합이다. unrelated는 해당 무관 수의 합이다. urgent/remaining 및 종류 지정은 해당 집계와 같다. 이 처리 줄 조회는 화면 표시줄 조회와 구별한다. 순서는 긴급→열린 줄(담당중 포함)→미룸, 같은 단계는 dueAt 오름차순 NULL 마지막→처리 ID Unicode scalar 오름차순이다. 처리 줄을 페이지 사이에서 나누지 않는다. hasMore는 nextCursor!=null과 같다. partial의 빈 페이지는 확인된 0이 아니다. productId를 주면 상품 조건까지 적용한 뒤 total을 세고 페이지를 자른다. coverage와 total은 그 상품 상세의 요청 범위 전체에 대한 값이고 후속 페이지에도 같다. 미확인 근거가 그 범위에 영향을 줄 수 있으면 complete로 답하지 않는다. */
         HomeTaskPage: {
             items: components["schemas"]["HomeTask"][];
             nextCursor: string | null;
@@ -1378,6 +1407,11 @@ export interface components {
             /** Format: date-time */
             asOf: string;
             snapshot: string;
+            /**
+             * Format: uuid
+             * @description 상품 조건을 적용했을 때만 모든 페이지에 정규화한 요청 상품 UUID를 반환한다. 빈 페이지에도 포함한다.
+             */
+            productId?: string;
             /** @enum {string} */
             filter: "all" | "urgent" | "remaining_todos";
             /** @enum {string} */
@@ -2785,6 +2819,34 @@ export interface operations {
             503: components["responses"]["Error503"];
         };
     };
+    getHomeMenuSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 먼저 확인할 일 수와 확인 상태. 확인 실패는 미확인이고 확인된 0과 구별한다. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    "X-Request-ID"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeMenuSummary"];
+                };
+            };
+            /** @description 본문 또는 쿼리 매개변수는 받지 않는다. */
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
     listHomeTasks: {
         parameters: {
             query?: {
@@ -2798,6 +2860,8 @@ export interface operations {
                 view?: "tasks" | "rows";
                 /** @description rows에서만 허용하는 상품명 검색. 대상 상품 하나라도 맞으면 공유 줄을 한 번 반환한다. */
                 q?: string;
+                /** @description T277-380. tasks에서 scope=all(생략 포함)과 함께 쓴다. 현재 권한 내 상품 UUID를 소문자로 정규화한다. products에 그 상품이 속한 처리 줄을 한 번씩, filter·category와 함께 페이지 절단 전에 고른다. 공유 일은 해당하면 포함하고, 다른 상품의 일·상품과 무관한 일·미연결 판매와 클레임· 별도 발주서 줄(pending_dispatch)·발주 시각이 없어 기다리는 공급처 줄(dispatch_time_missing)은 제외한다. 첫 페이지에서 homeSnapshot을 주면 같은 기준을 쓰고 생략하면 새 기준에서 이 상품을 확인한다. 다음 페이지에 같은 productId와 snapshot을 쓴다. 이전 서버가 첫 요청을 400 BAD_REQUEST로 거절하거나 200에 productId를 빠뜨리면 기존 전체 처리 줄을 끝까지 읽어 같은 조건으로 거른다. */
+                productId?: string;
                 /** @description rows에서만 허용한다. false는 접힌 발주서를 items에서 제외하고 true는 전체를 제공한다. cursor 범위에 결합한다. */
                 expandDispatch?: boolean;
                 /** @description rows의 선택 발주서는 접지 않는다. 조건 밖의 발주서를 포함한다는 뜻은 아니다. cursor 범위에 결합한다. */
@@ -2814,7 +2878,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description 처리 줄 페이지와 같은 조건의 페이지 절단 전 전체 수. */
+            /** @description 처리 줄 페이지와 같은 조건의 페이지 절단 전 전체 수. 상품 조건을 적용한 모든 페이지에 HomeTaskPage.productId가 있어야 한다. */
             200: {
                 headers: {
                     "Cache-Control"?: "no-store";
@@ -2825,10 +2889,12 @@ export interface operations {
                     "application/json": components["schemas"]["HomeTaskPage"] | components["schemas"]["HomeTaskRowPage"];
                 };
             };
-            /** @description tasks에 q를 보내거나 rows에 scope 또는 category를 보내면 400 BAD_REQUEST다. 홈·판매 snapshot/cursor의 범위 불일치 또는 expires_at+24시간 뒤 발급 여부 확인 불가는 INVALID_CURSOR다. INVALID_CURSOR이면 기존 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 일반 cursor의 보존 시간은 바꾸지 않는다. T277-119 이후 실제 서버는 filter 생략을 전체로 처리하며 view·q 요청은 T277-132 구현 전까지 400으로 거절한다. */
+            /** @description tasks에 q를 보내거나 rows에 scope·category·productId를 보내거나 scope=unrelated와 productId를 함께 보내면 400 BAD_REQUEST다. 빈 값·잘못된 UUID·중복 productId도 BAD_REQUEST다. 다른 상품(또는 상품 조건의 유무가 다름)을 포함한 홈·판매 snapshot/cursor 범위 불일치나 expires_at+24시간 뒤 발급 여부 확인 불가는 INVALID_CURSOR다. 만료된 cursor라도 확인 가능한 범위가 다르면 INVALID_CURSOR가 우선이다. INVALID_CURSOR이면 기존 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 일반 cursor의 보존 시간은 바꾸지 않는다. T277-119 이후 실제 서버는 filter 생략을 전체로 처리하며 view·q 요청은 T277-132 구현 전까지 400으로 거절한다. */
             400: components["responses"]["Error400"];
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
+            /** @description productId가 현재 권한으로 읽을 수 없는 상품이거나 없는 상품이면 같은 NOT_FOUND다. */
+            404: components["responses"]["Error404"];
             /** @description 홈·판매 snapshot/cursor는 최초 DB asOf+900초에 만료되고 요청·페이지 이동으로 연장되지 않는다. expires_at+24시간까지 기록으로 확인되는 만료는 CURSOR_EXPIRED다. 기존 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 그 뒤 확인 불가는400 INVALID_CURSOR다. */
             410: components["responses"]["Error410"];
             429: components["responses"]["Error429"];

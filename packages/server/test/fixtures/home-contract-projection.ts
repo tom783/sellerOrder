@@ -16,6 +16,34 @@ const dispatchBefore = JSON.parse(readFileSync(new URL("./home-t277-122-before.j
 export function projectHome116(current: ReturnType<typeof parse>) {
   const source = withoutHomeV2(current);
   const currentOperation = source.paths["/home/tasks"].get;
+  // T277-380에서 추가한 상품 조건과 메뉴 읽기만 빼고 기존 계약을 대조한다.
+  const productQuery = currentOperation.parameters.find(({ name }: { name?: string }) => name === "productId");
+  deepStrictEqual(productQuery?.required, false);
+  deepStrictEqual(productQuery?.schema, { type: "string", format: "uuid" });
+  const page = source.components.schemas.HomeTaskPage;
+  deepStrictEqual(page.required.includes("productId"), false);
+  deepStrictEqual(page.properties.productId?.format, "uuid");
+  deepStrictEqual(page.dependentSchemas?.productId, { properties: { scope: { const: "all" } } });
+  delete page.properties.productId;
+  delete page.dependentSchemas.productId;
+  if (Object.keys(page.dependentSchemas).length === 0) delete page.dependentSchemas;
+  page.description = page.description.replace(
+    " productId를 주면 상품 조건까지 적용한 뒤 total을 세고 페이지를 자른다. coverage와 total은 그 상품 상세의 요청 범위 전체에 대한 값이고 후속 페이지에도 같다. 미확인 근거가 그 범위에 영향을 줄 수 있으면 complete로 답하지 않는다.",
+    "",
+  );
+  currentOperation.parameters = currentOperation.parameters.filter(({ name }: { name?: string }) => name !== "productId");
+  currentOperation.description = currentOperation.description.replace(
+    "q는 view=rows에서만, productId는 view=tasks(생략 포함)에서만 허용한다. 표시 기간은 받지 않는다.",
+    "q는 view=rows에서만 허용하며 productId/표시 기간은 받지 않는다.",
+  );
+  delete currentOperation.responses["404"];
+  delete currentOperation["x-error-codes"]["404"];
+  currentOperation.responses["200"].description = currentOperation.responses["200"].description.replace(
+    " 상품 조건을 적용한 모든 페이지에 HomeTaskPage.productId가 있어야 한다.", "",
+  );
+  delete source.paths["/home/menu-summary"];
+  delete source.components.schemas.HomeMenuSummary;
+  source["x-screen-operations"]["SCR-01"] = source["x-screen-operations"]["SCR-01"].filter((name: string) => name !== "getHomeMenuSummary");
   // T277-179의 추가분만 독립적으로 확인하고 제거한 뒤 PR #213 원형을 계속 보호한다.
   const previous = structuredClone(source.components.schemas);
   const legacyNext = JSON.parse(readFileSync(new URL("./dispatch-next-legacy.json", import.meta.url), "utf8"));
