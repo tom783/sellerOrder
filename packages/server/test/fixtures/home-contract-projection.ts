@@ -16,6 +16,31 @@ const dispatchBefore = JSON.parse(readFileSync(new URL("./home-t277-122-before.j
 export function projectHome116(current: ReturnType<typeof parse>) {
   const source = withoutHomeV2(current);
   const currentOperation = source.paths["/home/tasks"].get;
+  // T277-392의 조건과 응답만 빼고 기존 계약을 대조한다.
+  const selection = currentOperation.parameters.find(({ name }: { name?: string }) => name === "taskSelection");
+  deepStrictEqual(selection?.required, false);
+  deepStrictEqual(selection?.content, { "application/json": { schema: { $ref: "#/components/schemas/HomeTaskSelection" } } });
+  currentOperation.parameters = currentOperation.parameters.filter(({ name }: { name?: string }) => name !== "taskSelection");
+  const filterContract = source["x-home-filter-contract"];
+  deepStrictEqual(filterContract.cursorScope.includes("task filter/scope/category/productId/taskSelection"), true);
+  filterContract.cursorScope = filterContract.cursorScope.replace("/productId/taskSelection", "/productId");
+  const page = source.components.schemas.HomeTaskPage;
+  deepStrictEqual(page.properties.taskSelection?.$ref, "#/components/schemas/HomeTaskSelection");
+  deepStrictEqual(page.dependentSchemas?.taskSelection, { not: { required: ["productId"] }, properties: { scope: { const: "all" } } });
+  delete page.properties.taskSelection;
+  delete page.properties.supplierTask;
+  delete page.dependentSchemas.taskSelection;
+  page.allOf = page.allOf.filter((rule: { if?: { required?: string[] } }) => !rule.if?.required?.includes("taskSelection"));
+  page.description = page.description.replace(" taskSelection도 적용한 전체 범위의 coverage와 total을 모든 쪽에 동일하게 반환한다.", "");
+  currentOperation.responses["200"].description = currentOperation.responses["200"].description.replace(
+    " taskSelection 조건을 적용한 모든 페이지에 HomeTaskPage.taskSelection이 있어야 한다.", "",
+  );
+  const restartSelection = " 홈 화면의 taskSelection 조회와 기존 전체 조회도 getHomeSummary로 새 homeSnapshot을 받은 뒤 첫 페이지부터 한 번만 자동 재조회한다.";
+  currentOperation.responses["400"].description = currentOperation.responses["400"].description.replace(
+    " 빈 값·중복 쿼리·정규화 후 중복 ID·잘못된 taskSelection 또는 homeSnapshot 누락이나 view=rows·scope=unrelated·productId와의 조합은 BAD_REQUEST다. taskSelection이 다르거나 한쪽에만 있는 cursor는 INVALID_CURSOR다." + restartSelection, "",
+  );
+  currentOperation.responses["410"].description = currentOperation.responses["410"].description.replace(restartSelection, "");
+
   // T277-380에서 추가한 상품 조건과 메뉴 읽기만 빼고 기존 계약을 대조한다.
   const productQuery = currentOperation.parameters.find(({ name }: { name?: string }) => name === "productId");
   deepStrictEqual(productQuery?.required, false);
@@ -28,10 +53,8 @@ export function projectHome116(current: ReturnType<typeof parse>) {
   const menu = source.paths["/home/menu-summary"].get;
   deepStrictEqual(menu.responses["503"]?.$ref, "#/components/responses/Error503");
   deepStrictEqual(menu.description.includes("홈·연결 스냅숏과 cursor를 만들거나 갱신하지 않는다."), true);
-  const filterContract = source["x-home-filter-contract"];
   deepStrictEqual(filterContract.cursorScope.includes("task filter/scope/category/productId"), true);
   filterContract.cursorScope = filterContract.cursorScope.replace("task filter/scope/category/productId", "task filter/scope/category");
-  const page = source.components.schemas.HomeTaskPage;
   deepStrictEqual(page.required.includes("productId"), false);
   deepStrictEqual(page.properties.productId?.format, "uuid");
   deepStrictEqual(page.dependentSchemas?.productId, { properties: { scope: { const: "all" } } });
@@ -52,9 +75,10 @@ export function projectHome116(current: ReturnType<typeof parse>) {
   currentOperation.responses["200"].description = currentOperation.responses["200"].description.replace(
     " 상품 조건을 적용한 모든 페이지에 HomeTaskPage.productId가 있어야 한다.", "",
   );
-  currentOperation.responses["410"].description = currentOperation.responses["410"].description.replace(
-    " 상품 조회는 getHomeSummary로 새 homeSnapshot을 받은 뒤 같은 상품의 첫 페이지부터 한 번만 자동 재조회한다.", "",
-  );
+  const restartProduct = " 상품 조회는 getHomeSummary로 새 homeSnapshot을 받은 뒤 같은 상품의 첫 페이지부터 한 번만 자동 재조회한다.";
+  deepStrictEqual(currentOperation.responses["400"].description.includes(restartProduct), true);
+  deepStrictEqual(currentOperation.responses["410"].description.includes(restartProduct), true);
+  currentOperation.responses["410"].description = currentOperation.responses["410"].description.replace(restartProduct, "");
   delete source.paths["/home/menu-summary"];
   delete source.components.schemas.HomeMenuSummary;
   source["x-screen-operations"]["SCR-01"] = source["x-screen-operations"]["SCR-01"].filter((name: string) => name !== "getHomeMenuSummary");
