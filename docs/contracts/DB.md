@@ -8791,7 +8791,7 @@ down은 새 전이의 사건이 하나라도 있거나 2회차가 하나라도 �
 | `supplier_answer_state` | `before_order`, `self_ship`, `needs_delivery`, `waiting`, `answered`, `not_asked` | `not_asked`는 물은 적이 없음을 확인한 것 |
 | `supplier_answer_result`, `supplier_answered_at` | 결과 셋, 시각 | `answered`일 때만 있다. 그때의 NULL은 모름 |
 | `detail_supplier_id` | 공급처 | 기존 `supplier_id`는 고유 키에 들어 있어 넓히지 않았다. 돌려보내기에서는 돌아온 물건이 있는 원래 공급처이고, NULL일 때 직접 출고인지는 `send_back_self_ship`이 가른다(§30.11). 교환의 `claim_check`에서는 재발송을 보낸 공급처이고 직접 출고의 두 값과 함께 있으면 거부한다(§30.13) |
-| `waiting_order_count`, `earliest_shipping_due_at` | 0 이상, 시각 | 서버는 연결 할 일(`mapping_group`)이면 연결 상태와 상관없이 수를 넣고 다른 할 일은 NULL로 둔다. 대상과의 짝은 DB가 막지 않는다. 수 0은 확인된 0건이고 기한을 가질 수 없다. 수가 1 이상인데 기한이 NULL이면 아는 기한이 없음. 시각의 형식은 §27.8. 임박 기한에 쓰는 법은 표 아래 |
+| `waiting_order_count`, `earliest_shipping_due_at` | 0 이상, 시각 | 서버는 연결 할 일(`mapping_group`) 가운데 `재확인필요`인 판매 줄이 든 것과 `relation`이 `unlinked_sale`인 것에만 수를 넣는다. 나머지 연결 할 일과 다른 할 일은 NULL이다. 대상과의 짝은 DB가 막지 않는다. 수 0은 확인된 0건이고 기한을 가질 수 없다. 수가 1 이상인데 기한이 NULL이면 아는 기한이 없음. 시각의 형식은 §27.8. 세는 주문은 표 아래 |
 | `last_collected_at` | 시각 | **한 번도 성공하지 않음**(`facts_version=1`인 수집 할 일) |
 | `claim_task` | 8개와 §30.11의 2개 | 클레임일 때만 |
 | `claim_id` | 클레임 | 대상이 클레임이면 늘 NULL이고 `target_id`를 읽는다. 대상이 상품주문인 `canceled_shipment`에서 NULL은 모름이며 서버는 그 할 일을 확인하지 못한 것으로 다룬다. 다른 주문의 클레임은 거부 |
@@ -8803,7 +8803,12 @@ down은 새 전이의 사건이 하나라도 있거나 2회차가 하나라도 �
 
 - **재고 품절**(R401): 급하거나 `due_at`이 있으면 `stock_causes`에 `trading_partner`가 있어야 한다. 원인을 모르면 둘 다 거부한다. 읽기 판정한(`derived_on_read`) 급한 재고 줄을 막는 `read_snapshot_tasks_catalog_target`은 그대로다. 재고 품절은 예외 행이 근거라 이 제약에 걸리지 않고, 풀면 근거 없는 급한 줄이 들어온다. T277-155는 거래처 품절의 예외를 근거로 저장한다.
 - 원인이 근거 예외의 종류(`stock_out`은 `own`, `supply_out_of_stock`은 `trading_partner`)와 같은지는 **DB가 아직 보지 못한다.** 판매 옵션을 원인으로 갖는 예외를 `so_relational_guard`가 거부하기 때문이다. T277-126·155가 그 예외를 열 때 이 대조를 더해야 한다.
-- **연결 할 일의 임박 기한**(`HomeSummary.nearestDeadline`)은 스냅샷에 고정한 `waiting_order_count`를 쓴다(T277-387). 세는 것은 그 줄의 `매칭필요` 주문이다. 취소가 열린 주문, 반품·교환이 들어온 원 주문, 승인 뒤 다르게 끝난 교환의 재발송은 뺀다. 할 일에는 가장 이른 기한 하나만 있으므로, 급한 할 일의 `due_at`이 `as_of`까지 이미 지났으면 이 수와 근거 예외의 수 가운데 큰 쪽을 본다. 1을 넘으면 다음 기한을 알 수 없어 홈의 임박 기한 전체가 `uncollected`다. 수가 NULL이면 몇 건인지 모르는 것이라 역시 `uncollected`다. `due_at`이 아직 오지 않았으면 이 수와 상관없이 그 기한을 쓴다. 주문을 다시 세지 않으므로 스냅샷 뒤에 늦게 기록된 종결이나 파기가 이 수를 바꾸지 않는다.
+- **`waiting_order_count`가 세는 주문**은 그 할 일의 판매 줄에 붙은 `매칭필요` 주문이다. 취소가 열린 주문, 반품·교환이 들어온 원 주문, 승인 뒤 다르게 끝난 교환의 재발송은 뺀다. 임박 기한에는 이 수를 쓰지 않는다.
+- **연결 할 일의 임박 기한**(`HomeSummary.nearestDeadline`)은 당시 끝나지 않은 주문을 원천에서 센다(T277-387). 할 일에는 가장 이른 기한 하나만 있어서다. 급한 연결 할 일의 `due_at`이 `as_of`까지 이미 지났을 때만 센다. 아직 오지 않았으면 세지 않고 그 기한을 쓴다.
+  - 세는 것: 그 할 일의 판매 줄(`listing_ids`)에 붙고 `as_of`까지 저장된 상품주문 가운데, `as_of`까지 만들어진 이행이 그때 끝나지 않은 것이다. `매칭필요`만이 아니라 `발주대기`도 든다. `waiting_order_count`와 다른 수다.
+  - 끝난 상태는 `발송처리완료`, `이행중단`, `수취인가림`이다.
+  - 지금은 끝났지만 상태가 `as_of` 뒤에 바뀐(`state_changed_at`) 이행은 그때의 상태로 판단한다. `발송처리완료`나 `이행중단`이고 `ended_at`이 비었거나 `as_of` 뒤면 그때 끝나지 않은 것으로 본다. 그 밖에는 스냅샷(`read_snapshots.mvcc_snapshot`)에 보이지 않은 이행 상태 사건(`state_events`) 가운데 첫 번째의 바뀌기 전 상태(`from_state`)를 본다. 그래서 과거 시각의 종결이 `as_of` 뒤에 늦게 적히거나 바로 가려져도 같은 토큰의 답이 바뀌지 않는다.
+  - 이 수와 근거 예외의 수 가운데 큰 쪽이 1을 넘으면 다음 기한을 알 수 없어 홈의 임박 기한 전체가 `uncollected`다. 그런 주문을 하나도 찾지 못해도 몇 건인지 모르는 것으로 보아 `uncollected`다.
 - **교환 재발송의 상태**를 정하는 법: `claims.replacement_run_id`가 NULL이거나 그 이행이 `신규`·`매칭필요`·`발주대기`면 `none`, 공급처에 보낸 것이 확인된 상태(`발주전송됨` 이후)면 `shipped`다. 그 이행이 직접 출고면 `shipped`를 저장하지 않고 다음 항목을 따른다. 보냈는지 확인하는 중이면 NULL이다. 우리가 멈춘 것(`stopped`)은 그 이행이 `발주보류`이고 그 클레임의 `exchange_outcome`이 있는 것이다(§32.3). `exchange_outcome`이 없는 `발주보류`는 다른 클레임이 까닭이거나 까닭을 모르는 것이므로 NULL이다.
 - **직접 출고 재발송의 홈 스냅샷**(R484). `claims.replacement_run_id`가 가리키는 이행을 위에서 `shipped`로 판정했고 그 이행이 직접 출고일 때다. **저장은 열렸고(T277-375, §30.13) 내는 서버는 T277-370이다.**
   - T277-370 서버가 켜지기 전(지금, [PR #367](https://github.com/tom783/sellerOrder/pull/367)): `read_snapshot_tasks.replacement_state`에 NULL(모름)을 저장한다. 상세는 `detail.replacement=null`을 내고 `detail.supplier`를 생략한다.
