@@ -239,6 +239,10 @@
     {
       "file": "20261230020000_home_history_indexes.sql",
       "sha256": "b61ece5968b6522c2d8d96a8e4b8f1d18b2c5808e30b9ef8319b4383fa524ef8"
+    },
+    {
+      "file": "20261230030000_auth_read_access.sql",
+      "sha256": "33d0bd98a821b6980e24b2fe9feb49a9cebbaad4f9aed060eb9ffea5856353e6"
     }
   ],
   "schema": [
@@ -379,6 +383,15 @@
       "relforcerowsecurity": true,
       "acl": [
         "sellerorder_app=arw/sellerorder_owner",
+        "sellerorder_owner=arwdDxtm/sellerorder_owner"
+      ]
+    },
+    {
+      "relname": "auth_access_gates",
+      "owner": "sellerorder_owner",
+      "relrowsecurity": true,
+      "relforcerowsecurity": true,
+      "acl": [
         "sellerorder_owner=arwdDxtm/sellerorder_owner"
       ]
     },
@@ -2028,6 +2041,15 @@
       ]
     },
     {
+      "proname": "so_assert_auth_read",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_auth=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_assert_mutation_revisions",
       "prosecdef": true,
       "owner": "sellerorder_owner",
@@ -2095,6 +2117,14 @@
       ]
     },
     {
+      "proname": "so_auth_access_key",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_auth_closure_accept",
       "prosecdef": true,
       "owner": "sellerorder_owner",
@@ -2128,6 +2158,14 @@
     },
     {
       "proname": "so_auth_current_connection",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_auth_gate_create",
       "prosecdef": true,
       "owner": "sellerorder_owner",
       "acl": [
@@ -2184,6 +2222,14 @@
     },
     {
       "proname": "so_auth_required_agree",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_auth_revoke_guard",
       "prosecdef": true,
       "owner": "sellerorder_owner",
       "acl": [
