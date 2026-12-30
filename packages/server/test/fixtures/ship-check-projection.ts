@@ -17,7 +17,7 @@ export const handoffFields = ["heldReplacementOrderCount", "shipCheckOrderCount"
 export const exclusionReasons = ["SHIP_CHECK_REQUIRED", "RECIPIENT_UNAVAILABLE"];
 // 기존 글에 더하거나 고친 문장만 이전 문구로 되돌린다.
 const exclusionNote = " SHIP_CHECK_REQUIRED는 이미 보냈는지 확인해야 하는 주문, RECIPIENT_UNAVAILABLE은 받는 사람 정보를 가져오지 못했거나 가져오는 중인 주문이다(T277-276). 홈의 빠진 까닭 ship_check, recipient_unavailable과 같은 사실이다.";
-const exclusionStorage = "대응/파생. SHIP_CHECK_REQUIRED와 RECIPIENT_UNAVAILABLE의 저장은 T277-310";
+const exclusionStorage = "대응/파생. SHIP_CHECK_REQUIRED와 RECIPIENT_UNAVAILABLE의 저장은 T277-376";
 const trackingNote = " 판매자가 \"이미 보냈어요\"라고 답해 끝난 주문은 발송을 확인한 것이 아니므로 confirmedAt이 null이다(T277-276).";
 const exceptionNote = " ship_check(발송 확인)는 상품주문 하나가 원인이고(causeId) 상품이 연결되지 않은 주문에도 생긴다. dueAt과 urgentAt은 함께 있거나 함께 없다(x-ship-check-contract).";
 const taskNote = " ship_check(발송 확인)는 상품주문 단위이고 상품이 연결되지 않은 주문에도 생긴다.";

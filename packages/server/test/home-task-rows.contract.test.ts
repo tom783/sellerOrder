@@ -118,7 +118,7 @@ describe("홈 표시줄과 확인 상태 계약", () => {
     expect(operation.parameters.find((parameter: { name?: string }) => parameter.name === "filter").required).toBe(false);
     expect(operation.parameters.find((parameter: { name?: string }) => parameter.name === "view").schema.enum).toEqual(["tasks", "rows"]);
     expect(badRequest).toContain("tasks에 q");
-    expect(badRequest).toContain("rows에 scope 또는 category");
+    expect(badRequest).toContain("rows에 scope·category·productId");
     expect(badRequest).toContain("400 BAD_REQUEST");
     expect(badRequest).toContain("T277-119 이후 실제 서버");
     expect(badRequest).toContain("filter 생략을 전체로 처리");
