@@ -26,7 +26,7 @@ export function projectHome116(current: ReturnType<typeof parse>) {
   filterContract.cursorScope = filterContract.cursorScope.replace("/productId/taskSelection", "/productId");
   const page = source.components.schemas.HomeTaskPage;
   deepStrictEqual(page.properties.taskSelection?.$ref, "#/components/schemas/HomeTaskSelection");
-  deepStrictEqual(page.dependentSchemas?.taskSelection, { not: { required: ["productId"] }, properties: { scope: { const: "all" } } });
+  deepStrictEqual(page.dependentSchemas?.taskSelection, { properties: { scope: { const: "all" }, productId: false } });
   delete page.properties.taskSelection;
   delete page.properties.supplierTask;
   delete page.dependentSchemas.taskSelection;
@@ -37,7 +37,7 @@ export function projectHome116(current: ReturnType<typeof parse>) {
   );
   const restartSelection = " 홈 화면의 taskSelection 조회와 기존 전체 조회도 getHomeSummary로 새 homeSnapshot을 받은 뒤 첫 페이지부터 한 번만 자동 재조회한다.";
   currentOperation.responses["400"].description = currentOperation.responses["400"].description.replace(
-    " 빈 값·중복 쿼리·정규화 후 중복 ID·잘못된 taskSelection 또는 homeSnapshot 누락이나 view=rows·scope=unrelated·productId와의 조합은 BAD_REQUEST다. taskSelection이 다르거나 한쪽에만 있는 cursor는 INVALID_CURSOR다." + restartSelection, "",
+    " 빈 값·중복 쿼리·정규화 후 중복 ID·잘못된 taskSelection·taskSelection 요청의 homeSnapshot 누락 또는 view=rows·scope=unrelated·productId와의 조합은 BAD_REQUEST다. taskSelection이 다르거나 한쪽에만 있는 cursor는 INVALID_CURSOR다." + restartSelection, "",
   );
   currentOperation.responses["410"].description = currentOperation.responses["410"].description.replace(restartSelection, "");
 
@@ -139,6 +139,10 @@ export function projectHome116(current: ReturnType<typeof parse>) {
   deepStrictEqual(additions[1].then.properties.target.properties.kind.const, "supplier");
   const targets = previous.HomeTaskTarget.properties.kind.enum as string[];
   deepStrictEqual(targets.pop(), "supplier");
+  // 가림 변경으로 승인된 두 문장만 되돌려 기존 상품 목록 계약을 대조한다.
+  const maskNote = "현재 인가와 활성·연결·수집 범위를 매 호출 재검사하고 범위 변경은400으로 차단한다. 받는 사람 정보의 가림 기한 도래나 물리 파기만으로 토큰이나 cursor가 무효가 되지 않는다.";
+  deepStrictEqual(previous.ProductPage.description.includes(maskNote), true);
+  previous.ProductPage.description = previous.ProductPage.description.replace(maskNote, "현재 인가·가림·활성·coverage를 매 호출 재검사하고 범위 변경은400으로 차단한다.");
   for (const name of Object.keys(dispatchApproved.schemas)) deepStrictEqual(previous[name], dispatchApproved.schemas[name], name);
   deepStrictEqual(source.components.schemas.Batch.properties.channel, dispatchApproved.channel);
   for (const [path, schema] of Object.entries(dispatchApproved.paths)) deepStrictEqual(source.paths[path].get, schema, path);
@@ -229,7 +233,11 @@ export function projectHome116(current: ReturnType<typeof parse>) {
     responseSchema.$ref = "#/components/schemas/HomeTaskPage";
   }
   if (operation.responses[400]?.description !== undefined) operation.responses[400].description = old.responses[400].description;
-  if (api["x-home-filter-contract"]?.rowView) delete api["x-home-filter-contract"].rowView;
+  const homeContract = api["x-home-filter-contract"];
+  if (homeContract.rowView) delete homeContract.rowView;
+  // T277-387이 바꾼 토큰 범위 설명만 이전 판으로 되돌려 나머지 계약을 대조한다.
+  deepStrictEqual(homeContract.cursorScope, "현재 seller/권한/활성/연결/수집 범위 + home snapshot + operation + 정규화 q/기존 상품 조건/homeFilter/sort 또는 task filter/scope/category. KST 자정 뒤에도 기존 snapshot 날짜/정렬 키/집합 고정.");
+  homeContract.cursorScope = prior.homeContract.cursorScope;
   return api;
 }
 

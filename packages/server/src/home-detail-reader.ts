@@ -49,6 +49,21 @@ type Listed = { id: string; product_name_raw: string; option_text_raw: string; r
 const shipmentSources: readonly string[] = ["portal", "seller", "file", "platform"];
 const orderNumber = (order: Pick<Order, "kind" | "number">) => order.kind === "manual" ? null : order.number.length >= 1 && order.number.length <= 100 ? order.number : undefined;
 
+/** 돌려보내기 상세에 필요한 주문만 지금 시각으로 확인한다. TRN-ORD-49는 처음부터 수취인을 수집하지 않은 근거다. */
+async function recipientMasking(context: TenantContext, itemIds: string[]): Promise<Map<string, boolean | null>> {
+  if (!itemIds.length) return new Map();
+  const { rows } = await sql<{ id: string; masked: boolean | null }>`
+    with checked_at as materialized (select clock_timestamp() as at)
+    select i.id, case
+      when i.recipient_not_collected then false
+      when r.order_item_id is not null then r.masked_at is not null or coalesce(r.mask_due_at<=checked_at.at, false)
+    end as masked
+    from order_items i cross join checked_at
+    left join order_recipients r on r.seller_id=i.seller_id and r.order_item_id=i.id
+    where i.seller_id=${context.sellerId}::uuid and i.id=any(${itemIds}::uuid[])`.execute(context.tx);
+  return new Map(rows.map(row => [row.id, row.masked]));
+}
+
 /**
  * 한 쪽에 보일 할 일의 상세(API.md §21, DB.md §30). 판정은 스냅샷에 고정한 열로 하고, 이름과 송장처럼 읽을 때의 값만 여기서 묶어 읽는다.
  * 이 값들을 모르는 서버가 만든 행(facts_version이 NULL)에는 상세를 주지 않는다.
@@ -83,6 +98,7 @@ export async function homeTaskDetails(context: TenantContext, facts: SourceFacts
   }), new Date(facts.asOf));
   const sourceIds = ids(rows.map(row => row.target_kind === "mapping_group" ? row.listing_source_id : ["collection_scope", "operation_scope", "connection"].includes(row.target_kind) ? connectionSource.get(row.target_id!) ?? null : null));
   const sourceNames = new Map(sourceIds.length ? (await context.tx.selectFrom("sales_sources").select(["id", "label"]).where(sql<boolean>`id = any(${sourceIds}::uuid[])`).execute()).map(row => [row.id, row.label]) : []);
+  const masking = await recipientMasking(context, ids(known.map(row => row.claim_task === "send_back_to_customer" ? itemOf(row) ?? null : null)));
   const selling = new Map([...facts.products, ...(facts.archivedProducts ?? [])].map(product => [product.id, product.sellingSources]));
 
   /** 판매처를 찾지 못했거나 이름을 계약이 담지 못하면 일부만 주지 않고 모름이다. */
@@ -163,7 +179,7 @@ export async function homeTaskDetails(context: TenantContext, facts: SourceFacts
     }
     if (row.claim_task === "already_shipped") detail.marketplaceDispatched = row.marketplace_dispatched;
     if (row.claim_task === "claim_check" && row.claim_type === "exchange") detail.replacement = row.replacement_state;
-    if (row.claim_task === "send_back_to_customer") detail.recipientMasked = row.recipient_masked;
+    if (row.claim_task === "send_back_to_customer") detail.recipientMasked = item ? masking.get(item) ?? null : null;
     if (showsSupplier(row) && row.claim_task !== null && outsideTasks.has(row.claim_task)) detail.sentOutsideConnection = row.sent_outside_connection;
     if (row.claim_task === "collection_notice" || row.claim_task === "collection_delayed") { const prior = priorReturn(row); if (prior !== undefined) detail.priorReturn = prior; }
     if (row.action_key === "template_input") detail.nextDispatch = sheets.get(row.id)!;
