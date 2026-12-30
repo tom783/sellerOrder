@@ -20,7 +20,9 @@ export async function seedReadProvider(pg: Fixture, owner: Owner, count = 1) {
     }
     for (const amount of [1000, 2000]) {
       const order = randomUUID();
-      await pg.setup.query("INSERT INTO orders(id,seller_id,sales_source_id,external_order_id,origin,ordered_at,paid_at,seller_confirmed_at,payment_confirmed_by) VALUES($1::uuid,$2,$3,$1::text,'manual',clock_timestamp(),clock_timestamp(),clock_timestamp(),$4)", [order, owner.sellerId, sourceId, owner.userId]);
+      await pg.setup.query(`WITH confirmation AS (SELECT clock_timestamp() AS at)
+        INSERT INTO orders(id,seller_id,sales_source_id,external_order_id,origin,ordered_at,paid_at,seller_confirmed_at,payment_confirmed_by)
+        SELECT $1::uuid,$2,$3,$1::text,'manual',at,at,at,$4 FROM confirmation`, [order, owner.sellerId, sourceId, owner.userId]);
       await pg.setup.query("INSERT INTO order_items(seller_id,order_id,sales_source_id,external_order_item_id,sale_option_id,quantity,quantity_unit,name_snapshot,option_snapshot,external_status_raw,external_order_type,external_observed_at,gross_line_krw,discount_line_krw,price_basis) VALUES($1,$2::uuid,$3,$2::text,$4,1,'listing','가 합성 상품','기본 옵션','결제확인','SALE',clock_timestamp(),$5,100,'seller_confirmed')", [owner.sellerId, order, sourceId, optionIds[0], amount]);
     }
     await pg.setup.query("COMMIT");

@@ -77,7 +77,9 @@ describe("T277-88 상품 snapshot 실제 HTTP", () => {
     const before = await body(path), id = before.items[0]!.id;
     const target = (await pg.setup.query("SELECT i.id,i.order_id FROM order_items i JOIN sale_options o ON o.id=i.sale_option_id WHERE o.product_id=$1 ORDER BY i.id LIMIT 1", [id])).rows[0];
     expect(before.items[0]!.todoCount).toBe(0); expect(before.items[0]!.urgentCount).toBe(0);
-    await pg.setup.query("UPDATE orders SET paid_at=clock_timestamp(),seller_confirmed_at=clock_timestamp(),payment_confirmed_by=$2 WHERE id=$1", [target.order_id, owner.userId]);
+    await pg.setup.query(`WITH confirmation AS (SELECT clock_timestamp() AS at)
+      UPDATE orders SET paid_at=confirmation.at,seller_confirmed_at=confirmation.at,payment_confirmed_by=$2
+      FROM confirmation WHERE id=$1`, [target.order_id, owner.userId]);
     const e = (await pg.setup.query("INSERT INTO exceptions(seller_id,kind,cause_domain,cause_id,category,immediate_action,state) VALUES($1,'template_required_missing','order_item',$2,'발주',true,'열림') RETURNING id", [owner.sellerId, target.id])).rows[0].id;
     await pg.setup.query("INSERT INTO exception_targets(seller_id,exception_id,order_item_id) VALUES($1,$2,$3)", [owner.sellerId, e, target.id]);
     const changed = await body(path);
