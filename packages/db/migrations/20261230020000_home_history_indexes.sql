@@ -4,6 +4,9 @@ SET LOCAL lock_timeout='5s';
 SET LOCAL statement_timeout='60s';
 
 -- T277-385: 홈과 상품 목록이 오늘 보낸 발주, 오늘 취소된 주문, 직접 판매한 옵션, 보낼 발주서, 열린 클레임을 찾을 때 지난 이력을 훑지 않게 한다. 답은 그대로다.
+-- 저장이 앞 표를 고친 뒤 뒤 표를 쓰는 순서대로 먼저 모두 잠근다. 색인마다 따로 잠그면 저장과 서로 기다리다 한쪽이 끊긴다.
+LOCK TABLE public.order_items,public.purchase_orders,public.po_lines,public.claims,public.state_events IN SHARE MODE;
+
 -- 오늘 전달된 차수를 찾는 길. 전달됨이 된 차수의 사건만 담는다.
 CREATE INDEX state_events_batch_delivered ON public.state_events(seller_id,occurred_at,batch_id)
  WHERE domain='batch' AND to_state='전달됨';
@@ -31,6 +34,8 @@ CREATE INDEX claims_open ON public.claims(seller_id,order_item_id)
 SET LOCAL ROLE sellerorder_owner;
 SET LOCAL lock_timeout='5s';
 SET LOCAL statement_timeout='60s';
+-- up과 같은 순서로 먼저 모두 잠근다. DROP INDEX는 읽기까지 막는 잠금을 쓰므로 처음부터 그 잠금을 잡는다.
+LOCK TABLE public.order_items,public.purchase_orders,public.po_lines,public.claims,public.state_events IN ACCESS EXCLUSIVE MODE;
 DROP INDEX public.claims_open;
 DROP INDEX public.po_lines_open;
 DROP INDEX public.purchase_orders_undelivered;
