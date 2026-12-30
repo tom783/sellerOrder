@@ -610,7 +610,7 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
       expect(JSON.parse(entry)).toEqual({ event: "home_unclassified_evidence", count: 1, counts: { "unclassified:connection": 1 } });
     } finally { logger.mockRestore(); }
   });
-  it("현재 다른 사용자·활성·가림 변경을 모든 홈 읽기에서 재검사한다", async () => {
+  it("현재 사용자·활성 변경을 재검사하고 다른 주문의 가림·파기 뒤에도 홈과 매출을 유지한다", async () => {
     const s = await summary(), other = await pg.owner("다른 홈 판매자");
     expect((await get(`/home/summary?homeSnapshot=${s.snapshot}`, other.token)).status).toBe(400);
     await pg.setup.query("UPDATE products SET retired_at=clock_timestamp() WHERE id=$1", [data.productIds[124]]);
@@ -622,6 +622,8 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
     expect((await pg.setup.query("UPDATE order_items i SET listing_id=r.listing_id,mapping_rule_id=r.id FROM mapping_rules r WHERE i.id=$1 AND r.seller_id=i.seller_id AND r.sale_option_id=i.sale_option_id AND r.retired_at IS NULL", [maskItem])).rowCount).toBe(1);
     const fresh = await summary(); expect(fresh.snapshot).not.toBe(s.snapshot);
     const sales = await body<S["HomeProductSalesPage"]>("/home/product-sales?limit=1");
+    const salesPath = `/home/product-sales?salesSnapshot=${sales.snapshot}&limit=1&cursor=${sales.nextCursor}`;
+    const salesBefore = await body<S["HomeProductSalesPage"]>(salesPath);
     // Reuse the retention suite's original terminal-event path; do not forge mask_due_at.
     await pg.setup.query("BEGIN");
     try {
@@ -636,8 +638,9 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
       await pg.setup.query("SELECT so_purge_pii('order_item',$1)", [maskItem]);
       await pg.setup.query("COMMIT");
     } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
-    expect((await get(`/home/summary?homeSnapshot=${fresh.snapshot}`)).status).toBe(400);
-    expect((await get(`/home/product-sales?salesSnapshot=${sales.snapshot}`)).status).toBe(400);
+    expect(await summary(fresh.snapshot)).toEqual(fresh);
+    const salesAfter = await body<S["HomeProductSalesPage"]>(salesPath);
+    expect({ ...salesAfter, nextCursor: !!salesAfter.nextCursor }).toEqual({ ...salesBefore, nextCursor: !!salesBefore.nextCursor });
     await pg.setup.query("UPDATE seller_sessions SET revoked_at=clock_timestamp() WHERE id=$1", [owner.sessionId]);
     expect((await get("/home/summary")).status).toBe(401);
   });

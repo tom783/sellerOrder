@@ -166,7 +166,7 @@ it("다른 판매자의 클레임과 없는 클레임은 같은 404이고, 로�
 it("읽어도 어떤 표의 어떤 행도 바뀌지 않는다", async () => {
   const made = await v.build(async () => { const made = await claim("return", "판매처처리대기", { version: 1000 }); await event(made.id, "TRN-RET-03", "판매처처리대기"); await reply(made.id, made.item, "inspection", "정상", hours(-3)); return made; });
   const tables = (await pg.setup.query("SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY 1")).rows.map(row => row.tablename as string);
-  const stored = async () => (await pg.setup.query(tables.map(name => `SELECT '${name}' t,count(*)::int n,md5(coalesce(string_agg(x::text,'|' ORDER BY x::text),'')) h FROM public."${name}" x`).join(" UNION ALL "))).rows;
+  const stored = async () => (await pg.setup.query(tables.map(name => `SELECT '${name}' t,count(*)::int n,md5(coalesce(string_agg(x::text,'|' ORDER BY x::text),'')) h FROM public."${name}" x`).join(" UNION ALL ") + " ORDER BY t")).rows;
   const before = await stored(); expect(before.find(row => row.t === "claims").n).toBeGreaterThan(0);
   expect((await read(made.id)).status).toBe(200); expect((await read(made.id, { query: "?includeTradeInspectionReplies=true" })).status).toBe(200);
   expect((await read(randomUUID())).status).toBe(404);

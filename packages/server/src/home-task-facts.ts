@@ -30,7 +30,7 @@ export interface TaskValues {
   /** 앞 반품·교환으로 받은 물건(DB.md §30.11). supplierId가 null이면 판매자가 받은 것이다. 없으면 확인하지 못한 것이다. */
   priorReturn?: "none" | { type: "return" | "exchange"; supplierId: string | null } | null;
   /** 돌려보내기(DB.md §30.11)에만 쓴다. 만드는 서버는 아직 없다. */
-  recipientMasked?: boolean | null; sendBackSelfShip?: true | null;
+  sendBackSelfShip?: true | null;
 }
 export type MissingField = NonNullable<S["HomeTaskDetail"]["missingFields"]>[number];
 export type SupplierAnswer = { state: S["HomeTaskSupplierAnswer"]["state"]; result: S["HomeTaskSupplierAnswer"]["result"]; answeredAt: Date | null };
