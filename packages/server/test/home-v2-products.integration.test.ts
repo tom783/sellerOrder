@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { sql } from "kysely";
+import { CompiledQuery, Kysely, PostgresDialect, sql } from "kysely";
+import pgDriver from "pg";
 import { fixture } from "./pg-fixture.ts";
 import { homeValues, hours, when } from "./fixtures/home-values.ts";
 import { schemaErrors, webErrors } from "./fixtures/openapi-schema.ts";
@@ -9,6 +10,10 @@ import type { TaskSources } from "../src/home-catalog-sql.ts";
 import { unknownValues } from "../src/home-task-facts.ts";
 import { HomeReadRepository, type HomeFacts, type TaskFact } from "../src/read-home.ts";
 import { ReadProvider } from "../src/read-provider.ts";
+import { readProduct } from "../src/read-product.ts";
+import { ReadSourceRepository } from "../src/read-source.ts";
+import { kstPeriod } from "../src/read-request.ts";
+import type { Database } from "@sellerorder/db";
 import { ReadSnapshotRepository } from "../src/read-snapshot.ts";
 import { storedRevenue, type S } from "../src/read-model.ts";
 import { OwnerSessions, ownerCredential } from "../src/auth.ts";
@@ -162,7 +167,7 @@ it("KST 날짜 경계·취소·공급가 이력·연결 변경의 판매 집계�
     }
     await line(await order(manual, beforeFrom, from), first.option, manual);
     await line(await order(manual, from, to), first.option, manual);
-    await line(await order(remote, beforeFrom, from), first.option, remote);
+    await line(await order(remote, beforeFrom, from), second.option, remote);
     await line(await order(remote, changeAt, null), first.option, remote);
     await line(await order(remote, changeAt, to), first.option, remote);
     await line(await order(manual, from, changeAt), first.option, manual, { cancel_confirmed_at: changeAt });
@@ -211,6 +216,13 @@ it("KST 날짜 경계·취소·공급가 이력·연결 변경의 판매 집계�
     expect([first.product, second.product].map(id => current.get(id)?.unknown_amount_count)).toEqual(unknown);
     expect(current.get(first.product)).toMatchObject({ cancel_count: 2, return_count: 1, sales_amount: null, sales_less_supply_cost: null });
     expect(current).toEqual(new Map(legacy.map(({ product_id, ...row }) => [product_id, { ...row, stale: false }])));
+    for (const id of [first.product, second.product]) {
+      const response = await http.get(`/products/${id}?from=${from}&to=${to}`, owner.token);
+      const detail = await response.json() as S["Product"];
+      expect(response.status, JSON.stringify(detail)).toBe(200);
+      expect(schemaErrors("Product", detail)).toEqual([]);
+      expect(storedRevenue(detail.revenue!)).toEqual(current.get(id));
+    }
   };
 
   await compare([3, 1]);
@@ -226,13 +238,32 @@ it("KST 날짜 경계·취소·공급가 이력·연결 변경의 판매 집계�
 });
 
 it("상품 목록과 홈 상품 매출은 같은 기간을 한 번 집계하고 다른 기간은 각각 저장한다", async () => {
-  const owner = await seedProducts("한 요청의 판매 집계", async v => { await v.product("상품"); });
+  const owner = await pg.owner("한 요청의 판매 집계"), v = homeValues(pg, owner);
+  const { rows: [clock] } = await pg.setup.query<{ at: Date }>("SELECT clock_timestamp() AS at");
+  const work = kstPeriod(clock!.at.toISOString());
+  const day = 86_400_000;
+  const early = new Date(Date.parse(work.from) + 2 * day).toISOString();
+  const late = new Date(Date.parse(work.to) - 2 * day).toISOString();
+  const middle = new Date(Date.parse(work.from) + 15 * day).toISOString();
+  await v.build(async () => {
+    const manual = await v.source(), remote = await v.remote("토스쇼핑"), { option } = await v.product("상품");
+    const listing = await v.listing("판매처 상품", "연결됨", option, { sales_source_id: remote });
+    const { rows: [rule] } = await pg.setup.query<{ id: string }>("SELECT id FROM mapping_rules WHERE listing_id=$1", [listing]);
+    const { rows: [connection] } = await pg.setup.query<{ id: string }>("SELECT id FROM channel_connections WHERE sales_source_id=$1", [remote]);
+    const direct = await v.put("orders", { sales_source_id: manual, origin: "manual", external_order_id: randomUUID(), ordered_at: early, paid_at: early });
+    const toss = await v.put("orders", { sales_source_id: remote, origin: "api", connection_id: connection!.id, external_order_id: randomUUID(), ordered_at: late, paid_at: late });
+    const line = { sale_option_id: option, quantity: 1, quantity_unit: "listing", name_snapshot: "합성", option_snapshot: "기본",
+      external_order_type: "SALE", external_status_raw: "합성", external_observed_at: late };
+    await v.put("order_items", { ...line, order_id: direct, sales_source_id: manual, external_order_item_id: randomUUID() });
+    await v.put("order_items", { ...line, order_id: toss, sales_source_id: remote, external_order_item_id: randomUUID(), listing_id: listing, mapping_rule_id: rule!.id });
+  });
   const reads = new ReadProvider(), revenue = vi.spyOn(reads.source, "revenue"), server = await serve(reads);
   const products = "/products?sort=work_priority";
   const first = await get<S["ProductPage"]>("ProductPage", products, owner.token, server);
   expect(revenue).toHaveBeenCalledTimes(1);
   const row = first.items[0]!;
   expect(row.revenue).toEqual(row.workSortRevenue);
+  expect(row.revenue?.unknownAmountCount).toBe(2);
 
   revenue.mockClear();
   const period = row.revenue!.period, query = `from=${period.from}&to=${period.to}`;
@@ -240,11 +271,77 @@ it("상품 목록과 홈 상품 매출은 같은 기간을 한 번 집계하고 
   expect(sales.items[0]!.revenue?.period).toEqual(period);
   expect(revenue).toHaveBeenCalledTimes(1);
 
-  revenue.mockClear();
-  const previous = await get<S["ProductPage"]>("ProductPage", `${products}&from=2025-01-01T00:00:00Z&to=2025-01-02T00:00:00Z`, owner.token, server);
-  expect(previous.items[0]!.revenue?.period.from).toBe("2025-01-01T00:00:00.000Z");
-  expect(previous.items[0]!.workSortRevenue?.period).toEqual(period);
-  expect(revenue).toHaveBeenCalledTimes(2);
+  for (const [from, to] of [[period.from, middle], [middle, period.to]] as const) {
+    revenue.mockClear();
+    const previous = await get<S["ProductPage"]>("ProductPage", `${products}&from=${from}&to=${to}`, owner.token, server);
+    expect(previous.items[0]!.revenue).toMatchObject({ period: { from, to }, unknownAmountCount: 1 });
+    expect(previous.items[0]!.workSortRevenue).toMatchObject({ period, unknownAmountCount: 2 });
+    expect(revenue).toHaveBeenCalledTimes(2);
+  }
+
+  const filtered = await get<S["ProductPage"]>("ProductPage", `${products}&salesChannel=${encodeURIComponent("토스쇼핑")}&from=${period.from}&to=${middle}`, owner.token, server);
+  expect(filtered.items[0]!.revenue?.unknownAmountCount).toBe(0);
+  expect(filtered.items[0]!.workSortRevenue?.unknownAmountCount).toBe(1);
+});
+
+type RevenuePlan = {
+  "Relation Name"?: string;
+  "Actual Rows": number;
+  "Actual Loops": number;
+  "Rows Removed by Filter"?: number;
+  "Rows Removed by Index Recheck"?: number;
+  Plans?: RevenuePlan[];
+};
+
+it("상품 하나의 PG17 실행 계획은 기간과 대상 밖 주문이 늘어도 주문과 줄을 더 읽지 않는다", async () => {
+  const owner = await pg.owner("상품 하나 집계 실행 계획"), v = homeValues(pg, owner);
+  const { source, target, unrelated } = await v.build(async () => {
+    const source = await v.source(), target = await v.product("조회할 상품"), unrelated = await v.product("다른 상품");
+    return { source, target, unrelated };
+  });
+  const seed = (count: number, option: string, daysAgo: number) => v.build(() => pg.setup.query(`
+    WITH new_orders AS (
+      INSERT INTO orders(seller_id,sales_source_id,external_order_id,origin,ordered_at,paid_at)
+      SELECT $1,$2,gen_random_uuid()::text,'manual',now()-$3*interval '1 day',now()-$3*interval '1 day'
+      FROM generate_series(1,$4::int) RETURNING id
+    ) INSERT INTO order_items(seller_id,order_id,sales_source_id,external_order_item_id,sale_option_id,quantity,quantity_unit,
+      name_snapshot,option_snapshot,external_status_raw,external_order_type,external_observed_at)
+    SELECT $1,id,$2,gen_random_uuid()::text,$5,1,'listing','합성','기본','합성','SALE',now() FROM new_orders`,
+    [owner.sellerId, source, daysAgo, count, option]));
+  let statement: CompiledQuery | undefined;
+  const db = new Kysely<Database>({
+    dialect: new PostgresDialect({ pool: new pgDriver.Pool({ connectionString: pg.appUrl, max: 1 }) }),
+    log: event => { if (event.level === "query" && event.query.sql.includes("group by product_id")) statement = event.query; },
+  });
+  const measure = async () => {
+    statement = undefined;
+    await pg.setup.query("ANALYZE orders; ANALYZE order_items; ANALYZE sale_options");
+    return db.transaction().execute(tx => inTenant(tx, owner.sellerId, { type: "owner", id: owner.userId }, async context => {
+      const product = await readProduct(context, { operation: "getProduct", limit: 50 }, target.product, new ReadSourceRepository());
+      expect(product.revenue?.unknownAmountCount).toBe(3);
+      if (!statement) throw new Error("실제 상품 조회의 집계 SQL을 찾지 못했습니다.");
+      const explain = CompiledQuery.raw(
+        `EXPLAIN (ANALYZE, FORMAT JSON) ${statement.sql}`, [...statement.parameters]);
+      const { rows } = await tx.executeQuery<{ "QUERY PLAN": [{ Plan: RevenuePlan }] }>(explain);
+      const nodes: RevenuePlan[] = [];
+      const visit = (node: RevenuePlan) => { nodes.push(node); node.Plans?.forEach(visit); };
+      visit(rows[0]!["QUERY PLAN"][0].Plan);
+      const inspected = (relation: string) => nodes.filter(node => node["Relation Name"] === relation).reduce((count, node) => count +
+        (node["Actual Rows"] + (node["Rows Removed by Filter"] ?? 0) + (node["Rows Removed by Index Recheck"] ?? 0)) * node["Actual Loops"], 0);
+      return { orders: inspected("orders"), items: inspected("order_items") };
+    }));
+  };
+  try {
+    await seed(3, target.option, 1);
+    await seed(20, unrelated.option, 365);
+    const before = await measure();
+    await seed(4000, unrelated.option, 365);
+    const after = await measure();
+    expect(after.orders).toBeLessThanOrEqual(before.orders);
+    expect(after.items).toBeLessThanOrEqual(before.items);
+    expect(after.orders).toBeGreaterThan(0);
+    expect(after.items).toBeGreaterThan(0);
+  } finally { await db.destroy(); }
 });
 
 describe("파는 판매처의 확인된 없음과 모름 (R441)", () => {

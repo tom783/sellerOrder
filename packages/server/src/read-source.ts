@@ -202,6 +202,11 @@ export class ReadSourceRepository {
         where o.seller_id=${context.sellerId}::uuid and o.paid_at is not null
           and sale.sold_at>=${period.from}::timestamptz and sale.sold_at<${period.to}::timestamptz
           ${channel ? sql`and src.label=${channel}` : sql``}
+          ${productIds?.length === 1 ? sql`and o.id=any(array(
+            select item.order_id
+            from sale_options option join order_items item on item.seller_id=option.seller_id and item.sale_option_id=option.id
+            where option.seller_id=${context.sellerId}::uuid and option.product_id=${productIds[0]}::uuid
+          ))` : sql``}
       ), facts as materialized (
         -- Keep the product filter after the date-bounded order-item join. The
         -- cost of a confirmed sale is resolved once, using the same sale time.
