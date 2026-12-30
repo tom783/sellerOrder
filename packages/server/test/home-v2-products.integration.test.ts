@@ -295,19 +295,24 @@ type RevenuePlan = {
 
 it("상품 하나의 PG17 실행 계획은 기간과 대상 밖 주문이 늘어도 주문과 줄을 더 읽지 않는다", async () => {
   const owner = await pg.owner("상품 하나 집계 실행 계획"), v = homeValues(pg, owner);
-  const { source, target, unrelated } = await v.build(async () => {
-    const source = await v.source(), target = await v.product("조회할 상품"), unrelated = await v.product("다른 상품");
-    return { source, target, unrelated };
+  const { source, target, unrelatedOptions } = await v.build(async () => {
+    const source = await v.source(), target = await v.product("조회할 상품");
+    const unrelatedOptions: string[] = [];
+    for (let index = 0; index < 40; index++) unrelatedOptions.push((await v.product(`다른 상품 ${index}`)).option);
+    return { source, target, unrelatedOptions };
   });
-  const seed = (count: number, option: string, daysAgo: number) => v.build(() => pg.setup.query(`
+  const seed = (count: number, options: string[], daysAgo: number) => v.build(() => pg.setup.query(`
     WITH new_orders AS (
       INSERT INTO orders(seller_id,sales_source_id,external_order_id,origin,ordered_at,paid_at)
       SELECT $1,$2,gen_random_uuid()::text,'manual',now()-$3*interval '1 day',now()-$3*interval '1 day'
       FROM generate_series(1,$4::int) RETURNING id
+    ), numbered AS (
+      SELECT id,row_number() OVER () - 1 AS position FROM new_orders
     ) INSERT INTO order_items(seller_id,order_id,sales_source_id,external_order_item_id,sale_option_id,quantity,quantity_unit,
       name_snapshot,option_snapshot,external_status_raw,external_order_type,external_observed_at)
-    SELECT $1,id,$2,gen_random_uuid()::text,$5,1,'listing','합성','기본','합성','SALE',now() FROM new_orders`,
-    [owner.sellerId, source, daysAgo, count, option]));
+    SELECT $1,id,$2,gen_random_uuid()::text,($5::uuid[])[1 + position % cardinality($5::uuid[])],
+      1,'listing','합성','기본','합성','SALE',now() FROM numbered`,
+    [owner.sellerId, source, daysAgo, count, options]));
   let statement: CompiledQuery | undefined;
   const db = new Kysely<Database>({
     dialect: new PostgresDialect({ pool: new pgDriver.Pool({ connectionString: pg.appUrl, max: 1 }) }),
@@ -332,10 +337,10 @@ it("상품 하나의 PG17 실행 계획은 기간과 대상 밖 주문이 늘어
     }));
   };
   try {
-    await seed(3, target.option, 1);
-    await seed(20, unrelated.option, 365);
+    await seed(3, [target.option], 1);
+    await seed(20, unrelatedOptions, 365);
     const before = await measure();
-    await seed(4000, unrelated.option, 365);
+    await seed(4000, unrelatedOptions, 365);
     const after = await measure();
     expect(after.orders).toBeLessThanOrEqual(before.orders);
     expect(after.items).toBeLessThanOrEqual(before.items);
