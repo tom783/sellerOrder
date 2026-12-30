@@ -40,4 +40,12 @@ roles+=("caddy")
 port=$(docker inspect "$proxy" --format '{{(index (index .NetworkSettings.Ports "8080/tcp") 0).HostPort}}')
 python3 scripts/ci/caddy-fixture.py wait "$port"
 python3 scripts/ci/caddy-fixture.py test "$port"
-echo 'Caddy validate·경로/쿼리 보존·내부 경로 404·WebSocket 101/프레임 왕복 통과(합성 서버).' >> "$GITHUB_STEP_SUMMARY"
+docker stop "${containers[0]}" >/dev/null
+marker='synthetic-listing-name-caddy'
+status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --get \
+  --data-urlencode "taskSelection={\"kind\":\"listing\",\"listingIdentity\":{\"productNameRaw\":\"$marker\"}}" \
+  "http://127.0.0.1:$port/v1/home/tasks?limit=1")
+[[ $status == 502 ]]
+proxy_log=$(docker logs "$proxy" 2>&1)
+[[ $proxy_log == *'"uri":"/v1/home/tasks?limit=1"'* && $proxy_log != *"$marker"* ]]
+echo 'Caddy validate·경로/쿼리 보존·내부 경로 404·WebSocket 왕복·502 오류 로그의 taskSelection 가림 통과(합성 서버).' >> "$GITHUB_STEP_SUMMARY"

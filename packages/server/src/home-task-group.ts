@@ -12,6 +12,7 @@ export function homeTaskGroup(task: SnapshotTask): S["HomeTaskGroup"] | null | u
   if (task.relation === "unrelated") return null;
   if (task.category === "클레임" || task.action_key === "supplier_resolution" || task.action_key === "inventory_out_of_stock") return "stock_claim";
   if (task.action_key === "send_batch") return task.derived_on_read ? "pending_dispatch" : task.urgent && task.due_at !== null ? "shipping_deadline" : undefined;
+  if (task.action_key === "dispatch_time_missing") return task.urgent ? "shipping_deadline" : "connection_inventory";
   if (!connection.has(task.action_key) && !other.has(task.action_key)) return undefined;
   if (task.urgent) return task.due_at === null ? undefined : "shipping_deadline";
   return connection.has(task.action_key) ? "connection_inventory" : "other";
