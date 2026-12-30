@@ -474,7 +474,9 @@ describe("PG17 쓰기 경계·G11 실제 역할", () => {
       expect((await api().command(original, operation)).status).toBe(202);
       await test.setup.query("BEGIN; SET LOCAL ROLE sellerorder_owner");
       if (mode === "ambiguous") {
-        await test.setup.query("INSERT INTO kakao_unlink_inbox(user_id,provider_app_ref,observed_connection_id,observed_generation,referrer_type,first_received_at,last_received_at) VALUES($1,'격리시험',$2,1,'UNLINK_FROM_APPS',clock_timestamp(),clock_timestamp())", [who.userId, who.connectionId]);
+        await test.setup.query(`WITH receipt AS (SELECT clock_timestamp() AS at)
+          INSERT INTO kakao_unlink_inbox(user_id,provider_app_ref,observed_connection_id,observed_generation,referrer_type,first_received_at,last_received_at)
+          SELECT $1,'격리시험',$2,1,'UNLINK_FROM_APPS',at,at FROM receipt`, [who.userId, who.connectionId]);
       } else {
         const source = { user: who.userId, seller: who.sellerId, connection: who.connectionId, session: who.sessionId,
           kind: "owner", policy: { manifest: test.manifestDigest } } as Context;

@@ -502,7 +502,9 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
     expect(first.productCount.value).toBe(125); expect(first.items).toHaveLength(1); expect(first.totals!.unknownAmountCount).toBe(2); expect(first.totals!.salesAmount).toBeNull();
     expect(first.items[0]!.revenue).toMatchObject({ salesAmount: null, unknownAmountCount: 2 });
     const prior = await body<S["HomeProductSalesPage"]>(`/home/product-sales?salesSnapshot=${first.snapshot}&sort=registered&limit=100&cursor=${first.nextCursor}`);
-    await pg.setup.query("UPDATE orders SET paid_at=clock_timestamp(),seller_confirmed_at=clock_timestamp(),payment_confirmed_by=$2 WHERE id=(SELECT order_id FROM order_items WHERE sale_option_id=$1 ORDER BY id LIMIT 1)", [data.optionIds[1], owner.userId]);
+    await pg.setup.query(`WITH confirmation AS (SELECT clock_timestamp() AS at)
+      UPDATE orders SET paid_at=confirmation.at,seller_confirmed_at=confirmation.at,payment_confirmed_by=$2
+      FROM confirmation WHERE id=(SELECT order_id FROM order_items WHERE sale_option_id=$1 ORDER BY id LIMIT 1)`, [data.optionIds[1], owner.userId]);
     const next = await body<S["HomeProductSalesPage"]>(`/home/product-sales?salesSnapshot=${first.snapshot}&sort=registered&limit=100&cursor=${first.nextCursor}`);
     expect({ ...next, nextCursor: null }).toEqual({ ...prior, nextCursor: null }); expect(next.totals).toEqual(first.totals); expect(next.items[0]!.revenue!.salesAmount).toEqual({ amount: 0, currency: "KRW" });
     const fresh = await body<S["HomeProductSalesPage"]>("/home/product-sales?sort=registered&limit=2"); expect(fresh.totals!.unknownAmountCount).toBe(3);
@@ -538,7 +540,14 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
     await pg.setup.query("INSERT INTO collection_checkpoints(seller_id,scope_id,operation_kind,last_success_at,window_to) VALUES($1,$2,'order.collect',clock_timestamp(),clock_timestamp())", [remote.sellerId, scope]);
     const partial = await body<S["HomeProductSalesPage"]>("/home/product-sales", remote.token);
     expect(partial.coverage).toBe("partial"); expect(partial.totals!.salesAmount).toBeNull(); expect(partial.totals!.stale).toBe(true);
-    for (const operation of ["order.collect", "claim.read", "product.list"]) await pg.setup.query("INSERT INTO collection_checkpoints(seller_id,scope_id,operation_kind,last_success_at,last_complete_until,window_to) VALUES($1,$2,$3,clock_timestamp()-interval '1 day',clock_timestamp()-interval '1 day',clock_timestamp()-interval '1 day') ON CONFLICT(seller_id,scope_id,operation_kind) DO UPDATE SET last_success_at=excluded.last_success_at,last_complete_until=excluded.last_complete_until,window_to=excluded.window_to", [remote.sellerId, scope, operation]);
+    for (const operation of ["order.collect", "claim.read", "product.list"]) {
+      await pg.setup.query(`WITH completed AS (SELECT clock_timestamp()-interval '1 day' AS at)
+        INSERT INTO collection_checkpoints(seller_id,scope_id,operation_kind,last_success_at,last_complete_until,window_to)
+        SELECT $1,$2,$3,at,at,at FROM completed
+        ON CONFLICT(seller_id,scope_id,operation_kind) DO UPDATE SET
+          last_success_at=excluded.last_success_at,last_complete_until=excluded.last_complete_until,window_to=excluded.window_to`,
+      [remote.sellerId, scope, operation]);
+    }
     const empty = await body<S["HomeProductSalesPage"]>("/home/product-sales", remote.token);
     expect(empty.coverage).toBe("complete"); expect(empty.totals!.salesAmount).toEqual({ amount: 0, currency: "KRW" }); expect(empty.totals!.unknownAmountCount).toBe(0);
     for (const operation of ["order.collect", "claim.read"] as const) await seedCollectionDelay(pg, remote, operation);
