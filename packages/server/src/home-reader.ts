@@ -96,8 +96,8 @@ export class HomeReader {
     return { state: row.state, asOf: row.observed_as_of?.toISOString() ?? null, stale: row.stale };
   }
 
-  async model(context: TenantContext, facts: SourceFacts, selection: SnapshotSelection, { forSummary = false, affectedScope = "all" }: {
-    forSummary?: boolean; affectedScope?: "all" | "non_mapping" | "none";
+  async model(context: TenantContext, facts: SourceFacts, selection: SnapshotSelection, { forSummary = false, affectedScope = "all", taskFilter }: {
+    forSummary?: boolean; affectedScope?: "all" | "non_mapping" | "none"; taskFilter?: (row: Task) => boolean;
   } = {}) {
     const storedRows = await context.tx.selectFrom("read_snapshot_tasks").selectAll().where("snapshot_id", "=", selection.root.id).orderBy("position").execute();
     const unclassified = storedRows.filter(row => homeTaskGroup(row) === undefined || !reasons[row.action_key]
@@ -108,7 +108,8 @@ export class HomeReader {
       || row.target_kind === "mapping_group" && (row.listing_source_id === null
         || row.listing_external_product_id === null && (row.listing_product_name?.length ?? 0) > 200));
     const omitted = new Set(unclassified.map(row => row.id));
-    const rows = storedRows.filter(row => !omitted.has(row.id));
+    // 상품 범위를 알 수 없는 근거도 확인 상태에 남기고, 처리 줄의 상세는 선택된 상품에 대해서만 만든다.
+    const rows = storedRows.filter(row => !omitted.has(row.id) && (taskFilter?.(row) ?? true));
     if (unclassified.length) {
       const counts: Record<string, number> = {};
       for (const row of unclassified) { const action = reasons[row.action_key] ? row.action_key : "unknown"; counts[action] = (counts[action] ?? 0) + 1; }
@@ -249,10 +250,20 @@ export class HomeReader {
   }
 
   async tasks(context: TenantContext, facts: SourceFacts, query: ReadQuery, home?: HomeFacts): Promise<S["HomeTaskPage"]> {
-    const selection = await this.snapshots.select(context, facts, query, home), { model, tasks } = await this.model(context, facts, selection, { affectedScope: "non_mapping" });
+    const selection = await this.snapshots.select(context, facts, query, home);
+    const { productId } = query;
+    if (productId) {
+      const product = await context.tx.selectFrom("products").select("id")
+        .where("seller_id", "=", context.sellerId).where("id", "=", productId).executeTakeFirst();
+      if (!product) throw new ApiError("NOT_FOUND");
+    }
     const filter = query.filter!, scope = query.scope ?? "all", category = query.category ?? null;
-    const all = tasks.filter(({ task }) => (filter === "all" || task.urgent === (filter === "urgent")) && (scope !== "unrelated" || task.relation === "unrelated") && (!category || task.category === category));
-    const page = all.filter(r => r.position > selection.after).slice(0, query.limit + 1), visible = page.slice(0, query.limit), hasMore = page.length > query.limit;
+    const taskFilter = (row: Task) => (filter === "all" || row.urgent === (filter === "urgent"))
+      && (scope !== "unrelated" || row.relation === "unrelated") && (!category || row.category === category)
+      && (!productId || row.relation === "product" && row.product_ids.includes(productId)
+        && row.target_kind !== "supplier" && homeTaskGroup(row) !== "pending_dispatch");
+    const { model, tasks } = await this.model(context, facts, selection, { affectedScope: "non_mapping", taskFilter });
+    const page = tasks.filter(r => r.position > selection.after).slice(0, query.limit + 1), visible = page.slice(0, query.limit), hasMore = page.length > query.limit;
     const coverage = { ...await this.coverage(context, selection, "tasks"), state: model.input.taskCoverage, stale: model.input.taskStale };
     const details = await homeTaskDetails(context, facts, visible.map(r => r.row));
     const mappingCounts = await this.mappingAffected(context, selection, visible.map(({ row }) => row));
@@ -263,7 +274,8 @@ export class HomeReader {
       if (row.claim_task === "collection_delayed" && task.state === "열림" && extra.detail) { extra.detail.claimTask = null; delete extra.detail.priorReturn; }
       return { ...task, affectedCount: mappingCounts.get(row.id) || task.affectedCount, ...extra };
     });
-    return { snapshot: selection.token, asOf: model.input.asOf, coverage: coverage.state, filter, scope, category, total: observed(all.length, coverage), items, hasMore,
+    return { snapshot: selection.token, asOf: model.input.asOf, coverage: coverage.state, filter, scope, category,
+      ...(productId ? { productId } : {}), total: observed(tasks.length, coverage), items, hasMore,
       nextCursor: hasMore ? await this.snapshots.cursor(context, selection, query, visible.at(-1)!.position) : null };
   }
   async taskRows(context: TenantContext, facts: SourceFacts, query: ReadQuery, home?: HomeFacts): Promise<S["HomeTaskRowPage"]> {

@@ -44,6 +44,7 @@ describe("승인 조회 요청·지문 경계", () => {
     const tasks = readQuery(request(), "listHomeTasks");
     const rows = { ...tasks, view: "rows" as const, scope: undefined };
     const fingerprint = (query: typeof tasks) => readFingerprint(query, salt, token, null, null).toString("hex");
+    expect(fingerprint(tasks)).toBe("6d8c4406a747a4e6e378000a2a638c1efcde08892b317a4ae72246f46a46dd0d");
     expect(fingerprint(rows)).toBe("dacfa8e2a89f527c3011533a331343a4d9a46e43b19aa5b1ef04bbed4b66cdcb");
     expect(fingerprint({ ...rows, filter: "urgent", q: "상품", expandDispatch: true, selectedBatchId: "22222222-2222-4222-8222-222222222222" }))
       .toBe("be1cfb319e8b8da06d547943e94c3aa38fb5b0f18630d7e8e74308610f8c2ca0");
