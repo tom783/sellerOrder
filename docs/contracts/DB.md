@@ -10557,28 +10557,28 @@ ORDER BY 1, 2, 3
 
 ### 37.4 적용과 되돌리기, 시험
 
-- 색인은 한 transaction에서 `CREATE INDEX`로 만든다. 첫 색인 앞에서 `order_items` → `purchase_orders` → `po_lines` → `claims` → `state_events` 순서로 다섯 표를 `SHARE`로 잠근다. **읽기는 막히지 않고, 다섯 표의 저장은 여섯을 다 만들고 commit할 때까지 기다린다.**
-- 먼저 모두 잠그는 까닭: 색인마다 따로 잠그면 주문을 고친 뒤 사건을 쓰는 저장과 서로 기다려 `40P01`이 난다. 이 순서면 둘 다 성공한다.
+- 색인은 한 transaction에서 `CREATE INDEX`로 만든다. 첫 색인 앞에서 `claims` → `order_items` → `purchase_orders` → `po_lines` → `state_events` 순서로 다섯 표를 `SHARE`로 잠근다. **읽기는 막히지 않고, 다섯 표의 저장은 여섯을 다 만들고 commit할 때까지 기다린다.**
+- 먼저 모두 잠그는 까닭: 색인마다 따로 잠그면 주문을 고친 뒤 사건을 쓰는 저장과 서로 기다려 `40P01`이 난다. 클레임이 맨 앞인 까닭은 클레임을 고치면 trigger가 주문과 발주서를 이어서 고치기 때문이다. 이 순서면 이행 저장과 서버의 `markDelivered`가 모두 적용과 함께 성공한다.
 - 잠금은 표마다 5초까지만 기다린다. 넘으면 `55P03`으로 끝나고 색인은 하나도 남지 않는다. 한 문장은 60초에서 끊긴다.
-- down은 언제나 되고 색인 여섯만 지운다. 답은 같고 읽는 양만 돌아간다. 같은 순서로 `ACCESS EXCLUSIVE`를 먼저 잡으므로 commit할 때까지 다섯 표의 **읽기도** 기다린다.
-- **위의 순서와 거꾸로 잠그는 저장과는 여전히 `40P01`이 날 수 있다.** 저장이 끊길 수도, 적용이 끊길 수도 있다. 끊긴 쪽이 바꾼 것은 하나도 남지 않으므로 그쪽을 다시 하면 된다.
+- down은 언제나 되고 색인 여섯만 지운다. 답은 같고 읽는 양만 돌아간다. `order_items` → `purchase_orders` → `po_lines` → `claims` → `state_events` 순서로 `ACCESS EXCLUSIVE`를 먼저 잡으므로 commit할 때까지 다섯 표의 **읽기도** 기다린다.
+- up과 down의 순서가 다른 까닭: `SHARE`는 저장과만, `ACCESS EXCLUSIVE`는 읽기와도 부딪힌다. 홈 읽기는 주문을 클레임보다 먼저 읽으므로 down에서 클레임을 앞에 두면 `40P01`이 난다.
+- **순서가 거꾸로인 transaction과는 여전히 `40P01`이 날 수 있다.** 저장이나 읽기가 끊길 수도, 적용이 끊길 수도 있다. 끊긴 쪽이 바꾼 것은 하나도 남지 않으므로 그쪽을 다시 하면 된다. 저장이 적은 때에 적용한다.
 
-거꾸로 잠그는 저장이 있다. 표를 처음 잠그는 순서를 PG17에서 확인했다.
+up과 거꾸로 잠그는 저장이다. **모두 지금 서버가 부르지 않는다.** 서버에 연결할 때 이 migration이 아직 적용되지 않았으면 다시 본다.
 
 | 저장 | 표를 잠그는 순서 |
 | --- | --- |
-| 클레임 고치기. 서버의 `markDelivered`(TRN-CAN-24·47, TRN-RET-18) | `claims` → `order_items` → `purchase_orders`, 이어서 `state_events` |
 | 발주서 상태 / 발주 확정(`so_freeze_multiplier`) | `purchase_orders` → `order_items` / `purchase_orders` → `po_lines` → `order_items` |
 | 발주 줄 고치기. `so_exclude_unknown_order_quantities`도 같음 | `po_lines` → `order_items` → `purchase_orders` |
-| 기록 삭제 `so_purge_record_primitive` | `state_events` → `po_lines` → … → `order_items` |
+| 이행을 옮긴 뒤 같은 transaction에서 클레임을 옮기기(취소·반품 수집과 공급처의 답) | `order_items` → `purchase_orders` → `claims` |
+| 기록 삭제 `so_purge_record_primitive` | `state_events` → `po_lines` → `claims` → … → `order_items` |
 
-- 본 곳은 `packages/server/src`의 저장, `apps/worker`와 `apps/local`, `schema.sql`의 함수와 trigger(미룬 것과 연쇄로 쓰는 것 포함)다. 지금 서버가 부르는 것은 `markDelivered` 하나다. `completeFollowup`은 다섯 표 가운데 `state_events`만 쓴다. 거꾸로가 되는 까닭은 `z_mutation_propagate`와 `zz_claim_retention`이 주문의 판과 보존 기한을 함께 고치기 때문이다.
-- up: 거꾸로 잠그는 일이 거의 한 문장 안에서 끝나, 적용이 주문을 잡고 다른 저장 때문에 뒤 표를 기다리는 사이에 시작한 저장만 걸린다. 행만 잠그는 문장(`FOR UPDATE`, 외래 키 확인)은 `SHARE`와 부딪히지 않는다.
-- down: 읽기와 행만 잠그는 문장도 부딪힌다. 클레임을 읽고 이어서 주문을 읽는 transaction만 있어도 `40P01`이 났다.
-- 모두를 피하는 순서는 없다. 이행 저장은 주문 → 발주서, 발주서 저장은 발주서 → 주문이다. 저장이 적은 때에 적용한다.
+- 본 곳은 `packages/server/src`의 저장, `apps/worker`와 `apps/local`, `schema.sql`의 함수와 trigger(미룬 것과 연쇄로 쓰는 것 포함)다. 지금 서버가 다섯 표를 고치는 것은 `markDelivered`(TRN-CAN-24·47, TRN-RET-18: `claims` → `order_items` → `purchase_orders` → `state_events`)와 `state_events`만 쓰는 `completeFollowup`뿐이다. `claims`를 고치는 trigger와 연쇄 외래 키는 없다. 함수는 기록 삭제 하나다.
+- 행만 잠그는 문장(`FOR UPDATE`, 외래 키 확인)과 읽기는 up의 `SHARE`와 부딪히지 않는다. 모두를 피하는 순서는 없다. 이행 저장은 주문 → 발주서, 발주서 저장은 발주서 → 주문이다.
+- down에서는 홈 읽기와 이행 저장이 함께 성공한다. **클레임을 먼저 읽는 transaction과는 `40P01`이 날 수 있다.** 서버의 `markDelivered`가 그렇고, 겹쳐 보니 down이 끊기고 전달 표시는 저장됐다.
 - 서버보다 먼저 적용해도 된다. **운영 DB에는 적용하지 않았다.**
 
 | 격리 PG17 시험(`packages/db/scripts`) | 보는 것 |
 | --- | --- |
 | `verify-home-history-indexes.ts`(HI01~HI03) | 서버의 조회를 실제로 불러 받은 문장으로 경계 값의 답, 이력 4,000건과 48,000건에서 읽은 행의 한도, 색인의 변이 10종과 서버 문장의 변이 3종 |
-| `verify-home-history-indexes-upgrade.ts`(HU01~HU06) | 빈 DB와 upgrade의 구조 비교, 행 보존, down/up, 저장 중인 transaction과 겹친 적용, 만드는 동안의 읽기와 저장, 주문을 고친 저장이 사건을 쓰는 사이의 up과 down(잠금 줄을 뺀 사본은 `40P01`) |
+| `verify-home-history-indexes-upgrade.ts`(HU01~HU07) | 빈 DB와 upgrade의 구조 비교, 행 보존, down/up, 저장 중인 transaction과 겹친 적용, 만드는 동안의 읽기와 저장, 주문을 고친 저장이 사건을 쓰는 사이의 up과 down(잠금 줄을 뺀 사본은 `40P01`), 적용이 다른 저장을 기다리는 사이의 `markDelivered`(주문을 먼저 잠그는 사본은 `40P01`) |
