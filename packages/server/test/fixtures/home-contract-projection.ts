@@ -20,6 +20,9 @@ export function projectHome116(current: ReturnType<typeof parse>) {
   const selection = currentOperation.parameters.find(({ name }: { name?: string }) => name === "taskSelection");
   deepStrictEqual(selection?.required, false);
   deepStrictEqual(selection?.content, { "application/json": { schema: { $ref: "#/components/schemas/HomeTaskSelection" } } });
+  deepStrictEqual(selection.description.includes("다른 판매자 또는 현재 열람할 수 없는 대상은 같은 형식의 미일치 대상과 구별하지 않는다."), true);
+  deepStrictEqual(selection.description.includes("taskSelection 값을 화면 주소로 옮기지 않는다."), true);
+  deepStrictEqual(selection.description.includes("쿼리의 taskSelection 값은 Referer·일반 요청 로그·추적·오류에 복제하지 않는다."), true);
   currentOperation.parameters = currentOperation.parameters.filter(({ name }: { name?: string }) => name !== "taskSelection");
   const filterContract = source["x-home-filter-contract"];
   deepStrictEqual(filterContract.cursorScope.includes("task filter/scope/category/productId/taskSelection"), true);
@@ -37,8 +40,12 @@ export function projectHome116(current: ReturnType<typeof parse>) {
     " taskSelection 조건을 적용한 모든 페이지에 HomeTaskPage.taskSelection이 있어야 한다.", "",
   );
   const restartSelection = " 홈 화면의 taskSelection 조회와 기존 전체 조회도 getHomeSummary로 새 homeSnapshot을 받은 뒤 첫 페이지부터 한 번만 자동 재조회한다.";
+  const rejectDifferentSelection = " taskSelection이 다르거나 한쪽에만 있는 cursor는 INVALID_CURSOR다.";
+  deepStrictEqual(currentOperation.responses["400"].description.includes(rejectDifferentSelection), true);
+  deepStrictEqual(currentOperation.responses["400"].description.includes(restartSelection), true);
+  deepStrictEqual(currentOperation.responses["410"].description.includes(restartSelection), true);
   currentOperation.responses["400"].description = currentOperation.responses["400"].description.replace(
-    " 빈 값·중복 쿼리·정규화 후 중복 ID·잘못된 taskSelection·taskSelection 요청의 homeSnapshot 누락 또는 view=rows·scope=unrelated·productId와의 조합은 BAD_REQUEST다. taskSelection이 다르거나 한쪽에만 있는 cursor는 INVALID_CURSOR다." + restartSelection, "",
+    " 빈 값·중복 쿼리·정규화 후 중복 ID·잘못된 taskSelection·taskSelection 요청의 homeSnapshot 누락 또는 view=rows·scope=unrelated·productId와의 조합은 BAD_REQUEST다." + rejectDifferentSelection + restartSelection, "",
   );
   currentOperation.responses["410"].description = currentOperation.responses["410"].description.replace(restartSelection, "");
 

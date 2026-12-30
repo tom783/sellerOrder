@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { oldHome116, projectHome116 } from "./fixtures/home-contract-projection.ts";
 
 const current = parse(readFileSync(new URL("../../../docs/contracts/openapi.yaml", import.meta.url), "utf8"));
+const apiDoc = readFileSync(new URL("../../../docs/contracts/API.md", import.meta.url), "utf8");
 const prior = oldHome116();
 function assertProtected(source: ReturnType<typeof parse>) {
   const projected = projectHome116(source);
@@ -63,6 +64,28 @@ describe("현재 홈 계약의 승인분 투영 및 변이 방어", () => {
         response.description = response.description.replace(" 상품 조회는 getHomeSummary로 새 homeSnapshot을 받은 뒤 같은 상품의 첫 페이지부터 한 번만 자동 재조회한다.", "");
       },
     ] satisfies [string, (api: ReturnType<typeof parse>) => void]),
+    ...(["400", "410"] as const).map(status => [
+      `${status}에서 조건 조회와 기존 전체 조회를 홈 요약부터 한 번만 다시 시작하는 규칙 삭제`,
+      (api: ReturnType<typeof parse>) => {
+        const response = api.paths["/home/tasks"].get.responses[status];
+        response.description = response.description.replace(" 홈 화면의 taskSelection 조회와 기존 전체 조회도 getHomeSummary로 새 homeSnapshot을 받은 뒤 첫 페이지부터 한 번만 자동 재조회한다.", "");
+      },
+    ] satisfies [string, (api: ReturnType<typeof parse>) => void]),
+    ["다른 taskSelection의 cursor를 거부하는 규칙 삭제", api => {
+      const response = api.paths["/home/tasks"].get.responses["400"];
+      response.description = response.description.replace(" taskSelection이 다르거나 한쪽에만 있는 cursor는 INVALID_CURSOR다.", "");
+    }],
+    ...[
+      "다른 판매자 또는 현재 열람할 수 없는 대상은 같은 형식의 미일치 대상과 구별하지 않는다.",
+      "taskSelection 값을 화면 주소로 옮기지 않는다.",
+      "쿼리의 taskSelection 값은 Referer·일반 요청 로그·추적·오류에 복제하지 않는다.",
+    ].map(rule => [
+      `조건 조회 설명에서 '${rule}' 삭제`,
+      (api: ReturnType<typeof parse>) => {
+        const selection = api.paths["/home/tasks"].get.parameters.find((param: { name?: string }) => param.name === "taskSelection");
+        selection.description = selection.description.replace(rule, "");
+      },
+    ] satisfies [string, (api: ReturnType<typeof parse>) => void]),
     ["상품 조회의 보낼 발주서 제외 규칙 삭제", api => {
       const product = api.paths["/home/tasks"].get.parameters.find((param: { name?: string }) => param.name === "productId");
       product.description = product.description.replace("별도 발주서 줄(pending_dispatch)·", "");
@@ -72,5 +95,20 @@ describe("현재 홈 계약의 승인분 투영 및 변이 방어", () => {
     const broken = structuredClone(current);
     mutate(broken);
     expect(() => assertProtected(broken)).toThrow();
+  });
+});
+
+describe("T277-392 API.md의 조회 경계", () => {
+  const rules = [
+    "홈 화면에서 기존 전체 처리 줄이나 공급처 표시줄을 읽는 경로도 두 오류에서는 새 홈 요약부터 한 번만 자동으로 다시 시작한다.",
+    "홈 화면의 `taskSelection` 조회와 기존 전체 조회는 동시에 거부돼도 홈 요약부터 회차에 한 번만 자동으로 다시 시작한다.",
+    "`taskSelection`이 다르거나 한쪽에만 있는 cursor는 `400 INVALID_CURSOR`다.",
+    "다른 판매자·권한 밖·없는 ID나 처리 대상은 모두 현재 판매자 범위에서 일치하지 않는 것으로 다룬다.",
+    "쿼리의 `taskSelection` 값은 Referer·일반 요청 로그·추적·오류에 복제하지 않는다.",
+  ];
+  const assertRules = (doc: string) => { for (const rule of rules) expect(doc).toContain(rule); };
+  it("홈 요약 재시작·cursor·인가·기록 규칙을 명시한다", () => assertRules(apiDoc));
+  it.each(rules)("'%s' 삭제를 감지한다", rule => {
+    expect(() => assertRules(apiDoc.replace(rule, ""))).toThrow();
   });
 });

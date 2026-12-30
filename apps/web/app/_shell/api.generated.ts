@@ -1399,19 +1399,14 @@ export interface components {
          * @enum {string}
          */
         HomeTaskCategory: "발주·상품" | "송장" | "연결·실행기" | "클레임";
-        /** @description T277-392. 한 요청의 처리 줄 선택 조건 하나. 원문 키는 정확 비교한다. task_ids의 UUID는 소문자로 정규화해 오름차순으로 정렬한다. supplierId UUID도 소문자로 정규화한다. 객체의 키 순서와 JSON 공백은 선택 범위를 바꾸지 않는다. */
+        /** @description T277-392. 한 요청의 처리 줄 선택 조건 하나. 원문 키는 정확 비교한다. task_ids의 UUID는 소문자로 정규화해 오름차순으로 정렬한다. 발주 시각 없음의 공급처 대상 UUID도 소문자로 정규화한다. 객체의 키 순서와 JSON 공백은 선택 범위를 바꾸지 않는다. */
         HomeTaskSelection: {
             /** @constant */
             kind: "listing";
-            /** @enum {string} */
-            relation: "unlinked_claim" | "unlinked_sale";
+            /** @constant */
+            relation: "unlinked_claim";
             salesSourceId: components["schemas"]["ListingConnectionRow"]["salesSourceId"];
             listingIdentity: components["schemas"]["ListingConnectionIdentity"];
-        } | {
-            /** @constant */
-            kind: "supplier";
-            /** Format: uuid */
-            supplierId: string;
         } | {
             /** @constant */
             kind: "task_ids";
@@ -1982,7 +1977,7 @@ export interface components {
             productId?: string;
             /** @description 이 조건을 적용한 모든 쪽에 정규화한 요청 조건을 반환한다. 빈 쪽에도 포함한다. */
             taskSelection?: components["schemas"]["HomeTaskSelection"];
-            /** @description supplier 조건의 모든 쪽에만 준다. 해당 할 일과 같은 homeSnapshot의 발주 시각 없음 표시줄과 같은 값이다. 해당 줄을 읽지 못했거나 빈 결과면 null이다. */
+            /** @description processing_target의 처리 종류가 dispatch_time_missing이고 대상이 supplier인 쪽에만 준다. 해당 할 일과 같은 homeSnapshot의 발주 시각 없음 표시줄과 같은 값이다. 해당 줄을 읽지 못했거나 빈 결과면 null이다. */
             supplierTask?: components["schemas"]["HomeTaskRow"]["supplierTask"] | null;
             /** @enum {string} */
             filter: "all" | "urgent" | "remaining_todos";
@@ -2889,7 +2884,7 @@ export interface operations {
                 q?: string;
                 /** @description T277-380. tasks에서 scope=all(생략 포함)과 함께 쓴다. 현재 권한 내 상품 UUID를 소문자로 정규화한다. products에 그 상품이 속한 처리 줄을 한 번씩, filter·category와 함께 페이지 절단 전에 고른다. 공유 일은 해당하면 포함하고, 다른 상품의 일·상품과 무관한 일·미연결 판매와 클레임· 별도 발주서 줄(pending_dispatch)·발주 시각이 없어 기다리는 공급처 줄(dispatch_time_missing)은 제외한다. 보관된 내 상품도 허용한다. 첫 페이지와 모든 다음 페이지에 현재 홈의 homeSnapshot이 필수다. 다음 페이지에 같은 productId와 homeSnapshot을 쓴다. 첫 페이지의 400 BAD_REQUEST 또는 productId 없는 200이면 같은 homeSnapshot에서 기존 전체 처리 줄을 limit=100으로 끝까지 읽어 같은 조건으로 거른다. 서버 지원 여부를 기억하지 않는다. 이어 읽기의 BAD_REQUEST는 회차 실패다. */
                 productId?: string;
-                /** @description T277-392. JSON 객체 하나를 쿼리 값 하나로 URL 인코딩한다. tasks와 scope=all(각각 생략 포함)에서만 허용한다. productId와 함께 보낼 수 없다. 첫 쪽과 모든 다음 쪽에 현재 홈의 homeSnapshot이 필수다. 현재 판매자에게 보이는 정규화된 처리 줄에 기존 filter·category와 함께 적용한 뒤 전체 수를 세고 페이지를 자른다. 모든 쪽은 정규화한 taskSelection을 돌려준다. 유효한 첫 쪽의 400 BAD_REQUEST나 200의 taskSelection 생략은 그 응답을 버리고 같은 homeSnapshot의 기존 전체 처리 줄을 limit=100으로 끝까지 읽어 대체한다. 공급처 상세 대체에는 같은 기준의 기존 표시줄에서 찾은 supplierTask도 필요하다. 지원 여부를 기억하지 않는다. 첫 쪽의 다른 taskSelection, 이어 읽기의 taskSelection 누락·불일치나 BAD_REQUEST는 회차 실패다. 다른 판매자 또는 현재 열람할 수 없는 대상은 같은 형식의 미일치 대상과 구별하지 않는다. 입력 형식과 cursor 검사는 대상의 존재와 독립이고 정규화와 선택은 판매자 범위 안에서만 한다. taskSelection 값은 브라우저 이력·Referer·일반 요청 로그·추적·오류에 복제하지 않는다. */
+                /** @description T277-392. JSON 객체 하나를 쿼리 값 하나로 URL 인코딩한다. tasks와 scope=all(각각 생략 포함)에서만 허용한다. productId와 함께 보낼 수 없다. 첫 쪽과 모든 다음 쪽에 현재 홈의 homeSnapshot이 필수다. 현재 판매자에게 보이는 정규화된 처리 줄에 기존 filter·category와 함께 적용한 뒤 전체 수를 세고 페이지를 자른다. 모든 쪽은 정규화한 taskSelection을 돌려준다. 유효한 첫 쪽의 400 BAD_REQUEST나 200의 taskSelection 생략은 그 응답을 버리고 같은 homeSnapshot의 기존 전체 처리 줄을 limit=100으로 끝까지 읽어 대체한다. 공급처 상세 대체에는 같은 기준의 기존 표시줄에서 찾은 supplierTask도 필요하다. 지원 여부를 기억하지 않는다. 첫 쪽의 다른 taskSelection, 이어 읽기의 taskSelection 누락·불일치나 BAD_REQUEST는 회차 실패다. 다른 판매자 또는 현재 열람할 수 없는 대상은 같은 형식의 미일치 대상과 구별하지 않는다. 입력 형식과 cursor 검사는 대상의 존재와 독립이고 정규화와 선택은 판매자 범위 안에서만 한다. taskSelection 값을 화면 주소로 옮기지 않는다. 쿼리의 taskSelection 값은 Referer·일반 요청 로그·추적·오류에 복제하지 않는다. 웹은 보내기 전에 UUID 형식과 입력 길이를 스키마와 대조한다. 자동 재시작은 같은 홈 확인 회차를 이어가고 판매자가 누른 다시 확인은 새 회차를 연다. */
                 taskSelection?: string;
                 /** @description rows에서만 허용한다. false는 접힌 발주서를 items에서 제외하고 true는 전체를 제공한다. cursor 범위에 결합한다. */
                 expandDispatch?: boolean;

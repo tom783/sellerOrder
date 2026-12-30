@@ -20,6 +20,7 @@ const connection: S["HomeTask"] = {
   processingAction: "mapping", badgeKind: "connection_check", group: "connection_inventory",
   target: { kind: "listing_connection", id: null, salesSourceId, listingIdentity },
 };
+const mappingRequired = { ...connection, id: id(202), badgeKind: "connection_required" } as const;
 const supplierId = id(400);
 const supplier: S["HomeTask"] = {
   ...urgentTasks[1]!, id: id(201), processingAction: "dispatch_time_missing", taskKind: "dispatch_time_missing",
@@ -30,12 +31,12 @@ const supplierTask = {
 } satisfies S["HomeTaskPage"]["supplierTask"];
 const basis = { snapshot: "task-selection-first", asOf: snapshotTimes.initial, coverage: "complete" } as const;
 const chooseListing = { kind: "listing", relation: "unlinked_claim", salesSourceId, listingIdentity } as const;
-const chooseSupplier = { kind: "supplier", supplierId } as const;
+const chooseSupplier = { kind: "processing_target", processingAction: supplier.processingAction, target: supplier.target } as const;
 const byTarget = { kind: "processing_target", processingAction: connection.processingAction, target: connection.target } as const;
 const read = taskSelectionMock(basis, [...Array.from({ length: 101 }, (_, i) => fact(claim(i + 1))),
   fact(claim(102, { ...listing, listingIdentity: { ...listingIdentity, optionText: " " } })),
   fact(claim(103, { ...listing, salesSourceId: id(301) })),
-  fact(connection), fact({ ...connection, id: id(202), badgeKind: "connection_required" }), fact(supplier),
+  fact(connection), fact(supplier),
   fact(claim(104), { seller: "other" }), fact(claim(105), { permitted: false }),
 ], supplierTask);
 const first = (selection: S["HomeTaskSelection"], limit = 100) => selectionQuery(basis.snapshot, selection, limit);
@@ -56,13 +57,32 @@ describe("T277-392 고른 홈 처리 줄 계약", () => {
     expect(next.items.map(item => item.id)).toEqual([id(101)]);
   });
 
-  it("연결 확인은 같은 키의 연결 필요를 빼고 공급처 상세는 표시줄 정보를 함께 준다", () => {
-    const page = checked(read(first({ ...chooseListing, relation: "unlinked_sale" })));
-    expect(page.items.map(item => item.id)).toEqual([connection.id]);
-    const supplied = checked(read(first(chooseSupplier)));
+  it("같은 연결 대상 조건으로 연결 확인과 빠진 주문에서 연 연결 필요를 각각 읽는다", () => {
+    const page = checked(read(first(byTarget)));
+    expect(page.items).toMatchObject([{ id: connection.id, badgeKind: "connection_check", relation: "unlinked_sale" }]);
+
+    const withExcludedOrder = taskSelectionMock(basis, [fact(mappingRequired)]);
+    const linked = checked(withExcludedOrder(first({ kind: "task_ids", ids: [mappingRequired.id] })));
+    const linkedTask = linked.items[0]!;
+    // 빠진 주문 링크가 보존한 기존 unlinked-task: 주소의 키 순서다.
+    const address = String.raw`unlinked-task:["mapping","listing_connection",null,"[\"123e4567-e89b-12d3-a456-000000000300\",\"external_product_id\",\"Sale01\",null,\"\"]"]`;
+    const [processingAction, kind, targetId, key] = JSON.parse(address.slice("unlinked-task:".length)) as [string, "listing_connection", null, string];
+    const [source, identityKind, externalProductId, productNameRaw, optionText] = JSON.parse(key) as [string, "external_product_id", string, null, string];
+    const target = { kind, id: targetId, salesSourceId: source, listingIdentity: { kind: identityKind, externalProductId, productNameRaw, optionText } };
+    expect(linkedTask).toMatchObject({ processingAction, target });
+
+    const detail = checked(withExcludedOrder(first({ kind: "processing_target", processingAction, target })));
+    expect(detail.total.value).toBe(1);
+    expect(detail.items).toMatchObject([{ id: linkedTask.id, badgeKind: "connection_required", relation: "unlinked_sale" }]);
+    expect(detail).not.toHaveProperty("supplierTask");
+  });
+
+  it("발주 시각 없음의 처리 대상에서 표시줄 정보를 함께 읽는다", () => {
+    const supplied = checked(read(first({ ...chooseSupplier, target: { ...chooseSupplier.target, id: supplierId.toUpperCase() } })));
     expect(supplied).toMatchObject({ items: [supplier], supplierTask, total: { value: 1 }, hasMore: false });
+    expect(supplied.taskSelection).toEqual(chooseSupplier);
     expect(schemaErrors("HomeTaskPage", { ...supplied, supplierTask: null })).not.toEqual([]);
-    const empty = checked(read(first({ ...chooseSupplier, supplierId: id(401) })));
+    const empty = checked(read(first({ ...chooseSupplier, target: { ...chooseSupplier.target, id: id(401) } })));
     expect(empty).toMatchObject({ items: [], supplierTask: null, total: { state: "known", value: 0 } });
     const incomplete = taskSelectionMock(basis, [fact(supplier)]);
     expect(checked(incomplete(first(chooseSupplier)))).toMatchObject({ items: [supplier], supplierTask: null, coverage: "partial", total: { value: null } });
@@ -114,7 +134,8 @@ describe("T277-392 고른 홈 처리 줄 계약", () => {
     for (const value of [chooseListing, chooseSupplier, byTarget, { kind: "task_ids", ids: [id(1)] }]) {
       expect(schemaErrors("HomeTaskSelection", value)).toEqual([]);
     }
-    for (const value of [null, { ...chooseSupplier, ids: [id(1)] }, { kind: "task_ids", ids: [] },
+    for (const value of [null, { kind: "supplier", supplierId }, { ...chooseListing, relation: "unlinked_sale" }, { ...chooseListing, relation: "unlinked_order" },
+      { ...chooseSupplier, target: { ...supplier.target, id: "invalid" } }, { ...chooseSupplier, ids: [id(1)] }, { kind: "task_ids", ids: [] },
       { kind: "task_ids", ids: Array.from({ length: 101 }, (_, index) => id(index)) }, { kind: "task_ids", ids: [id(1), id(1)] }]) {
       expect(schemaErrors("HomeTaskSelection", value)).not.toEqual([]);
     }

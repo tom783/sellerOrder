@@ -16,22 +16,21 @@ export const selectionQuery = (homeSnapshot: string, selection: Selection, limit
 });
 
 function normalized(selection: Selection): Selection {
-  switch (selection.kind) {
-    case "task_ids": return { ...selection, ids: selection.ids.map(id => id.toLowerCase()).sort() };
-    case "supplier": return { ...selection, supplierId: selection.supplierId.toLowerCase() };
-    default: return selection;
+  if (selection.kind === "task_ids") return { ...selection, ids: selection.ids.map(id => id.toLowerCase()).sort() };
+  if (selection.kind === "processing_target" && isMissingDispatchTime(selection) && selection.target.id !== null) {
+    return { ...selection, target: { ...selection.target, id: selection.target.id.toLowerCase() } };
   }
+  return selection;
+}
+
+function isMissingDispatchTime(selection?: Selection) {
+  return selection?.kind === "processing_target" && selection.processingAction === "dispatch_time_missing" && selection.target.kind === "supplier";
 }
 
 function matches(task: S["HomeTask"], selection: Selection) {
   switch (selection.kind) {
-    case "listing": {
-      if (task.relation !== selection.relation) return false;
-      const listing = selection.relation === "unlinked_claim" ? task.listing
-        : task.badgeKind === "connection_check" && task.target.kind === "listing_connection" ? task.target : undefined;
-      return listing?.salesSourceId === selection.salesSourceId && isDeepStrictEqual(listing.listingIdentity, selection.listingIdentity);
-    }
-    case "supplier": return task.taskKind === "dispatch_time_missing" && task.target.kind === "supplier" && task.target.id === selection.supplierId;
+    case "listing": return task.relation === selection.relation
+      && task.listing?.salesSourceId === selection.salesSourceId && isDeepStrictEqual(task.listing.listingIdentity, selection.listingIdentity);
     case "task_ids": return selection.ids.includes(task.id);
     case "processing_target": return task.processingAction === selection.processingAction && isDeepStrictEqual(task.target, selection.target);
   }
@@ -62,12 +61,13 @@ export function taskSelectionMock(basis: Basis, facts: TaskFact[], supplierTask:
     const hasMore = after + limit < selected.length;
     const nextCursor = hasMore ? `opaque-task-cursor-${cursors.size + 1}` : null;
     if (nextCursor) cursors.set(nextCursor, { after: after + limit, binding });
-    const coverage = selection?.kind === "supplier" && items.length && !supplierTask ? "partial" : basis.coverage;
+    const supply = isMissingDispatchTime(selection);
+    const coverage = supply && items.length && !supplierTask ? "partial" : basis.coverage;
     return { status: 200, page: {
       ...basis, coverage, items, hasMore, nextCursor, filter: query.filter ?? "all", scope: "all", category: query.category ?? null,
       total: coverage === "complete" ? { ...known(selected.length), asOf: basis.asOf } : uncollected,
       ...(selection ? { taskSelection: selection } : {}),
-      ...(selection?.kind === "supplier" ? { supplierTask: items.length ? supplierTask : null } : {}),
+      ...(supply ? { supplierTask: items.length ? supplierTask : null } : {}),
     } satisfies Page } as const;
   };
 }

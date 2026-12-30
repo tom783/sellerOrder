@@ -2302,7 +2302,8 @@ paths:
           모든 쪽은 정규화한 taskSelection을 돌려준다. 유효한 첫 쪽의 400 BAD_REQUEST나 200의 taskSelection 생략은 그 응답을 버리고 같은 homeSnapshot의 기존 전체 처리 줄을 limit=100으로 끝까지 읽어 대체한다.
           공급처 상세 대체에는 같은 기준의 기존 표시줄에서 찾은 supplierTask도 필요하다. 지원 여부를 기억하지 않는다. 첫 쪽의 다른 taskSelection, 이어 읽기의 taskSelection 누락·불일치나 BAD_REQUEST는 회차 실패다.
           다른 판매자 또는 현재 열람할 수 없는 대상은 같은 형식의 미일치 대상과 구별하지 않는다. 입력 형식과 cursor 검사는 대상의 존재와 독립이고 정규화와 선택은 판매자 범위 안에서만 한다.
-          taskSelection 값은 브라우저 이력·Referer·일반 요청 로그·추적·오류에 복제하지 않는다.
+          taskSelection 값을 화면 주소로 옮기지 않는다. 쿼리의 taskSelection 값은 Referer·일반 요청 로그·추적·오류에 복제하지 않는다.
+          웹은 보내기 전에 UUID 형식과 입력 길이를 스키마와 대조한다. 자동 재시작은 같은 홈 확인 회차를 이어가고 판매자가 누른 다시 확인은 새 회차를 연다.
       - name: expandDispatch
         in: query
         required: false
@@ -40511,24 +40512,17 @@ components:
             groupCounts: {type: 'null'}
       description: total은 접힘 이전 표시줄 수, groupCounts는 접힌 발주서를 포함한 묶음별 할 일 건수다. 검색 없는 complete에서 모든 표시된 페이지의 taskCount 합에 접힌 발주서 장 수와 해당 상품과 무관한 일 수를 더하면 해당 칸 숫자와 같다. 펼치면 발주서가 items에 포함되므로 접힌 장 수를 다시 더하지 않는다. 선택한 일로만 줄과 건수·긴급 여부를 만들고 0건인 줄과 묶음은 반환하지 않는다. 묶음 순서→선택된 일의 긴급 먼저→대표 최근 30일 판매 금액 내림차순(미상 마지막)→NFC 이름의 Unicode scalar 순→안정 ID 순으로 최초 snapshot에서 고정한다. 줄을 나눠 페이지하지 않는다. cursor는 seller·권한·snapshot·view·정규화 검색과 숫자 조건에 묶고 hasMore는 nextCursor 존재와 같다. taskCoverage가 미확인이면 total과 groupCounts는 미확인이며 기존 확인된 줄은 읽을 수 있다.
     HomeTaskSelection:
-      description: T277-392. 한 요청의 처리 줄 선택 조건 하나. 원문 키는 정확 비교한다. task_ids의 UUID는 소문자로 정규화해 오름차순으로 정렬한다. supplierId UUID도 소문자로 정규화한다. 객체의 키 순서와 JSON 공백은 선택 범위를 바꾸지 않는다.
+      description: T277-392. 한 요청의 처리 줄 선택 조건 하나. 원문 키는 정확 비교한다. task_ids의 UUID는 소문자로 정규화해 오름차순으로 정렬한다. 발주 시각 없음의 공급처 대상 UUID도 소문자로 정규화한다. 객체의 키 순서와 JSON 공백은 선택 범위를 바꾸지 않는다.
       oneOf:
       - type: object
         additionalProperties: false
         required: [kind, relation, salesSourceId, listingIdentity]
         properties:
           kind: {type: string, const: listing}
-          relation: {type: string, enum: [unlinked_claim, unlinked_sale]}
+          relation: {type: string, const: unlinked_claim}
           salesSourceId: {$ref: '#/components/schemas/ListingConnectionRow/properties/salesSourceId'}
           listingIdentity: {$ref: '#/components/schemas/ListingConnectionIdentity'}
-        description: unlinked_claim은 HomeTask.listing의 판매처와 연결 원문 키가 같은 미연결 클레임 줄을 고른다. unlinked_sale은 HomeTask.target의 같은 원문 키를 가진 미연결 판매 중 badgeKind=connection_check인 줄을 고른다.
-      - type: object
-        additionalProperties: false
-        required: [kind, supplierId]
-        properties:
-          kind: {type: string, const: supplier}
-          supplierId: {type: string, format: uuid}
-        description: 지정 공급처를 target으로 삼는 dispatch_time_missing 처리 줄만 고른다. 그 공급처의 dispatch_after_due 발주서는 포함하지 않는다.
+        description: HomeTask.listing의 판매처와 연결 원문 키가 같은 미연결 클레임 줄을 고른다. 미연결 주문의 발송 확인을 T277-310·311에서 열 때 listing.relation에 unlinked_order를 더한다.
       - type: object
         additionalProperties: false
         required: [kind, ids]
@@ -40548,7 +40542,9 @@ components:
           kind: {type: string, const: processing_target}
           processingAction: {$ref: '#/components/schemas/HomeTask/properties/processingAction'}
           target: {$ref: '#/components/schemas/HomeTaskTarget'}
-        description: 홈의 정규화된 처리 종류와 정본 대상 전체가 같은 일. 연결 대상은 원문 키와 해당하는 read/job scope도 비교한다. snapshot 사이 확인에 사용한다.
+        if: {properties: {processingAction: {const: dispatch_time_missing}, target: {properties: {kind: {const: supplier}}}}}
+        then: {properties: {target: {properties: {id: {type: string, format: uuid}}}}}
+        description: 홈의 정규화된 처리 종류와 정본 대상 전체가 같은 일. 연결 대상은 원문 키와 해당하는 read/job scope도 비교한다. 연결 확인과 빠진 주문에서 연 연결 필요는 각각 mapping과 정본 대상으로 읽고, 발주 시각 없음은 dispatch_time_missing과 공급처 대상으로 읽는다. snapshot 사이의 확인에도 사용한다.
     HomeTaskPage:
       type: object
       additionalProperties: false
@@ -40565,7 +40561,7 @@ components:
           description: 이 조건을 적용한 모든 쪽에 정규화한 요청 조건을 반환한다. 빈 쪽에도 포함한다.
         supplierTask:
           anyOf: [{$ref: '#/components/schemas/HomeTaskRow/properties/supplierTask'}, {type: 'null'}]
-          description: supplier 조건의 모든 쪽에만 준다. 해당 할 일과 같은 homeSnapshot의 발주 시각 없음 표시줄과 같은 값이다. 해당 줄을 읽지 못했거나 빈 결과면 null이다.
+          description: processing_target의 처리 종류가 dispatch_time_missing이고 대상이 supplier인 쪽에만 준다. 해당 할 일과 같은 homeSnapshot의 발주 시각 없음 표시줄과 같은 값이다. 해당 줄을 읽지 못했거나 빈 결과면 null이다.
         filter: {type: string, enum: [all, urgent, remaining_todos]}
         scope: {type: string, enum: [all, unrelated]}
         category:
@@ -40588,11 +40584,18 @@ components:
           properties: {total: {properties: {state: {const: known}}}}
         else:
           properties: {total: {properties: {state: {const: uncollected}}}}
-      - if: {required: [taskSelection], properties: {taskSelection: {properties: {kind: {const: supplier}}}}}
+      - if:
+          required: [taskSelection]
+          properties:
+            taskSelection:
+              properties:
+                kind: {const: processing_target}
+                processingAction: {const: dispatch_time_missing}
+                target: {properties: {kind: {const: supplier}}}
         then:
           required: [supplierTask]
           properties:
-            items: {maxItems: 1, items: {required: [taskKind], properties: {taskKind: {const: dispatch_time_missing}}}}
+            items: {maxItems: 1, items: {required: [taskKind], properties: {taskKind: {const: dispatch_time_missing}, processingAction: {const: dispatch_time_missing}, target: {properties: {kind: {const: supplier}}}}}}
             hasMore: {const: false}
             nextCursor: {type: 'null'}
             supplierTask: {properties: {taskKind: {const: dispatch_time_missing}}}
