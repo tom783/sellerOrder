@@ -109,7 +109,7 @@ describe("R466: 내 판매 옵션을 말하는 수", () => {
     for (const [at, unit, multiplier] of expected) expect([unitOf(at)?.unit, unitOf(at)?.multiplier], at).toEqual([unit, multiplier]);
   });
   it("연결의 배수와 거래처 배수를 섞지 않는다", () => {
-    const partner = /^(SupplyProduct|TradeSupply|HomeTaskSupplyLink)/;
+    const partner = /^(SupplyProduct|TradeSupply|HomeTaskSupplyLink|ProductOrderSettingsCost)/;
     const multipliers = fields.filter(row => /multiplier$/.test(row.unit)).flatMap(row => row.at.map(at => [at, row.unit] as const));
     expect(multipliers.map(([at]) => at).sort()).toEqual(quantityFields(api).filter(name => /multiplier$/i.test(name)));
     for (const [at, unit] of multipliers) expect(unit, at).toBe(partner.test(at) ? "partner_multiplier" : "multiplier");

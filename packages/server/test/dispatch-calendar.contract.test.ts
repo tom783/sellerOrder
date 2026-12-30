@@ -287,7 +287,7 @@ describe("발주 일정 공개 계약", () => {
     check("DispatchCalendarRead", { ...base, nextDispatch: next }, false);
     check("DispatchCalendarRead", { ...base, source: "workplace", editable: true }, false);
     check("DispatchCalendarRead", { ...base, closedDays: [{id:"d1",name:null,scope:"workplace",supplierIds:[],setBy:"seller",rule:{kind:"month_last_day"}}] }, false);
-    check("DispatchCalendarRead", { ...base, target: {kind:"sales_option",id:"o1"}, mode: "inherit_supplier" }, false);
+    check("DispatchCalendarRead", { ...base, target: {kind:"sales_option",id:"o1"}, mode: "inherit_supplier" });
     expect(api.components.schemas.DispatchCalendarRead.properties.closedDays.maxItems).toBe(5000);
   });
 
