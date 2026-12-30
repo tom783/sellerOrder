@@ -9126,7 +9126,9 @@ FK는 같은 스냅샷의 상품과 할 일만 가리키게 하는 규칙이라 
 | `order_items.recipient_not_collected`가 참(§36.2) | `false`. 받는 사람 정보를 가져온 적이 없는 주문은 30일이 지나도 거짓이다(R425) |
 | `order_recipients` 행이 있고, `masked_at`이 있거나 `mask_due_at`이 DB 시각과 같거나 앞섬 | `true` |
 | `order_recipients` 행이 있고 그 밖. 기한이 아직 오지 않았거나, 클레임이 열려 있는 것처럼 `mask_due_at`이 NULL | `false` |
-| `order_recipients` 행도 가져오지 않았다는 근거도 없음, 또는 상품주문을 찾지 못함 | `null`(모름) |
+| `order_items` 행은 있는데 `order_recipients` 행도 가져오지 않았다는 근거도 없음 | `null`(모름) |
+
+그 상품주문의 행 자체를 찾지 못하면 `null`이 아니라 요청 전체가 400 `INVALID_CURSOR`다. 토큰의 근거가 깨진 것으로 보고 처음부터 다시 읽게 한다.
 
 이름, 연락처, 주소, 우편번호, 메모 열은 읽지 않는다. 물리 파기(`so_purge_pii`)는 `order_recipients` 행을 지우지 않고 암호 열을 비우며 `masked_at`을 적으므로 파기한 뒤에도 `true`다. 행은 5년 기록 파기가 상품주문을 지울 때 함께 지워지며, 그 파기(`so_purge_record`)는 아직 열려 있지 않다(55000, §10.5).
 
