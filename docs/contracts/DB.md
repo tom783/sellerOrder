@@ -10580,7 +10580,10 @@ up과 거꾸로 잠그는 저장이다. **모두 지금 서버가 부르지 않�
 
 - 본 곳은 `packages/server/src`의 저장, `apps/worker`와 `apps/local`, `schema.sql`의 함수와 trigger(미룬 것과 연쇄로 쓰는 것 포함)다. 지금 서버가 다섯 표를 고치는 것은 `markDelivered`(TRN-CAN-24·47, TRN-RET-18: `claims` → `order_items` → `purchase_orders` → `state_events`)와 `state_events`만 쓰는 `completeFollowup`뿐이다. `claims`를 고치는 trigger와 연쇄 외래 키는 없다. 함수는 기록 삭제 하나다.
 - 행만 잠그는 문장(`FOR UPDATE`, 외래 키 확인)과 읽기는 up의 `SHARE`와 부딪히지 않는다. 모두를 피하는 순서는 없다. 이행 저장은 주문 → 발주서, 발주서 저장은 발주서 → 주문이다.
-- down에서는 홈 읽기와 이행 저장이 함께 성공한다. **클레임을 먼저 읽는 transaction과는 `40P01`이 날 수 있다.** 서버의 `markDelivered`가 그렇고, 겹쳐 보니 down이 끊기고 전달 표시는 저장됐다.
+- down은 이행 저장과 함께 성공한다. 홈 읽기는 `order_items`를 먼저 읽는 판매자면 함께 성공한다.
+- **`order_items`보다 `state_events`나 클레임을 먼저 읽는 transaction과는 down이 `40P01`로 끊길 수 있다.** 끊기면 색인은 그대로 남고, down을 다시 하면 된다.
+  - 홈: 직접 판매처와 옵션이 함께 있지 않고 열린 예외의 대상 주문도 없는 판매자는 `state_events`를 먼저 읽는다. 겹쳐 보니 홈 읽기는 성공하고 down이 끊겼다.
+  - 서버의 `markDelivered`는 클레임을 먼저 읽는다. 겹쳐 보니 전달 표시는 저장되고 down이 끊겼다.
 - 서버보다 먼저 적용해도 된다. **운영 DB에는 적용하지 않았다.**
 
 | 격리 PG17 시험(`packages/db/scripts`) | 보는 것 |
