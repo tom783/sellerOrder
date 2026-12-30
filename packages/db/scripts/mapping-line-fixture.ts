@@ -14,8 +14,8 @@ export type Line = { key: string; rows: string[]; goods: Goods; rule: string };
 /** 규칙을 어긴 저장을 만드는 자리. 정상 저장은 쓰지 않는다. */
 export type Twist = { actor?: Row; keepRule?: boolean; skipRows?: string[]; events?: Partial<Record<MapState, string>>; after?: (c: pg.Client) => Promise<unknown> };
 
-export async function lineGround(label: string, through?: string) {
-  const t = await ground(label, through), { db, a } = t, owner = { actor_type: "owner", actor_id: a.user };
+export async function lineGround(label: string, through?: string, o: { statistics?: boolean } = {}) {
+  const t = await ground(label, through, o), { db, a } = t, owner = { actor_type: "owner", actor_id: a.user };
   const goods = async (c: pg.Client = db, kind = "supplier"): Promise<Goods> => { const s = await t.partner(c, kind); return { s, ...await t.option(c, s) }; };
   let revision = 1;
   const rule = (c: pg.Client, key: string, listing: string, option: string, multiplier = 1) => insert(c, "mapping_rules", { seller_id: a.seller, listing_id: listing, sales_source_id: a.source, external_product_id: key, option_text_exact: "합성", sale_option_id: option, quantity_multiplier: multiplier, revision: revision++, approved_by: a.user, approved_at: new Date() });

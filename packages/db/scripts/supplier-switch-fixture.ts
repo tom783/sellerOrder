@@ -77,8 +77,8 @@ export async function change(c: pg.Client, who: { seller: string | null; user: s
 }
 
 /** 두 공급처와 상품 하나. 앞으로 사흘을 쉬게 해 다음 발주는 늘 나흘 뒤 16:00이다. */
-export async function ground(label: string, through?: string) {
-  const t = await stage(label, through), { db, a } = t, NEXT = `${t.day(4)} 16:00`;
+export async function ground(label: string, through?: string, o: { statistics?: boolean } = {}) {
+  const t = await stage(label, through, o), { db, a } = t, NEXT = `${t.day(4)} 16:00`;
   // 거래처 상품 예외의 원인 sale_option은 T277-155가 등록한다. 여기서는 그 한 줄만 더한 함수로 본다.
   const def = await one(db, "SELECT pg_get_functiondef('so_relational_guard()'::regprocedure)") as string, from = "WHEN 'supplier' THEN 'suppliers'"; assert.equal(def.split(from).length, 2); await db.query(def.replace(from, `${from} WHEN 'sale_option' THEN 'sale_options'`));
   let n = 0;

@@ -33,8 +33,8 @@ export async function everyRow(c: pg.Client) {
   assert.equal(rows.length, 4); for (const r of rows) { assert.equal(r.cols.length, 1, `${r.rel}의 고정한 열이 trigger마다 다름`); for (const n of r.names) await c.query(`DROP TRIGGER ${n} ON ${r.rel}`); await c.query(`CREATE TRIGGER z_mutation_propagate AFTER INSERT OR DELETE OR UPDATE ON ${r.rel} FOR EACH ROW EXECUTE FUNCTION so_mutation_propagate('${r.cols[0]}')`); }
 }
 
-export async function stage(label: string, through?: string) {
-  const e = await environment(label); await e.migrate(through);
+export async function stage(label: string, through?: string, o: { statistics?: boolean } = {}) {
+  const e = await environment(label, o); await e.migrate(through);
   const db = await e.client(), app = await e.client("sellerorder_app"), rival = await e.client("sellerorder_app");
   await db.query("BEGIN; SET LOCAL ROLE sellerorder_owner"); await db.query(await readFile(new URL("./dispatch-calendar-ref.sql", import.meta.url), "utf8")); await db.query("COMMIT");
   await db.query("BEGIN"); const a = await fixture(db), b = await fixture(db); await db.query("COMMIT");
