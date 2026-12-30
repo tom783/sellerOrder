@@ -1,7 +1,7 @@
 import { sql, type Selectable } from "kysely";
 import type { Database } from "@sellerorder/db";
 import type { TenantContext } from "./transaction.ts";
-import { kstPeriod, scalarCompare } from "./read-request.ts";
+import { digest, kstPeriod, scalarCompare } from "./read-request.ts";
 import { stoppedStatuses } from "./home-catalog-sql.ts";
 import { safeInteger, type Coverage, type ProductFact, type S } from "./read-model.ts";
 
@@ -96,22 +96,14 @@ export class ReadSourceRepository {
     }
     const coverage = { products: byOperation(["product.list"]), tasks: byOperation(["product.list", "order.collect", "claim.read"]),
       dispatches: byOperation(["order.collect", "claim.read"]), sales: byOperation(["order.collect", "claim.read"]) };
-    // Only current access/active/redaction and coverage boundaries invalidate a snapshot.
-    // Adding data or changing amounts/names does not re-sort its stored population.
-    // Preserve the existing JSON digest byte for byte, so outstanding cursors still work.
-    // PostgreSQL folds the ordered UUIDs into the digest without returning recipient rows.
-    const beforeMask = ["owner-read-v1", products.filter(p => p.retired_at !== null).map(p => p.id),
+    // The stored population uses current access, active entities and collection bindings.
+    // Recipient masking is projected only on the page that displays its current status.
+    const visibility = digest(["owner-read-v2", products.filter(p => p.retired_at !== null).map(p => p.id),
       options.filter(o => o.retired_at !== null).map(o => o.id), listings.filter(l => l.retired_at !== null).map(l => l.id),
       sources.filter(s => s.retired_at !== null).map(s => s.id), connections.filter(c => c.revoked_at !== null || c.state === "해제됨").map(c => c.id),
-      mappings.filter(m => m.retired_at !== null).map(m => m.id)];
-    const afterMask = [Object.values(coverage).map(c => [c.state, c.stale]), failedOrderSourceUnknown,
-      connections.map(c => [c.id, c.sales_source_id]), checkpoints.map(c => [c.id, c.connection_id])];
-    const visibility = (await sql<{ digest: Buffer }>`
-      select sha256(convert_to(${JSON.stringify(beforeMask).slice(0, -1)} || ',[' ||
-        coalesce(string_agg(to_json(order_item_id)::text, ',' order by order_item_id), '') ||
-        '],' || ${JSON.stringify(afterMask).slice(1)}, 'UTF8')) as digest
-      from order_recipients where seller_id=${context.sellerId}::uuid
-        and (masked_at is not null or mask_due_at<=clock_timestamp())`.execute(tx)).rows[0]!.digest;
+      mappings.filter(m => m.retired_at !== null).map(m => m.id),
+      Object.values(coverage).map(c => [c.state, c.stale]), failedOrderSourceUnknown,
+      connections.map(c => [c.id, c.sales_source_id]), checkpoints.map(c => [c.id, c.connection_id])]);
     const common = { asOf, visibility, listedNow, failedOrderCheckpointIds, failedOrderSourceUnknown, options, listings: activeListings,
       sources: activeSources, mappings: activeMappings, connections, coverage };
     if (scope === "connection_rows") return { ...common, products: [], exceptions: [], targets: [] };

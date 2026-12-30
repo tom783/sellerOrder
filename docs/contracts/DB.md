@@ -3,6 +3,8 @@
 > T277-385는 홈과 상품 목록이 오늘 보낸 발주, 오늘 취소된 주문, 직접 판매한 옵션, 보낼 발주서, 열린 클레임을 찾을 때 지난 이력을 훑지 않게 색인 여섯을 더했다. 표·열·권한·함수와 답은 그대로다. 색인마다의 조건, 늘어나는 저장 비용, 남은 읽기, 적용과 되돌리기는 **§37**이다. 받는 사람의 가림을 확인하는 읽기는 넣지 않았다(T277-387이 서버의 지문에서 가림을 빼기로 정해 새 표·색인이 필요 없다). 서버(T277-378)와 운영 실행은 포함하지 않는다.
 
 > T277-242는 판매처에서 이미 발송된 주문을 `발송처리완료`로 끝내는 전이(TRN-ORD-49~59)와 "공급처가 보낸 것이 아니에요"(60·62), 받은 발주 파일의 물음(61)을 더했다. 판매처가 준 발송 시각과 끝낸 근거, 마지막으로 발송 전이라고 확인한 시각, 발송되지 않은 것으로 읽은 시각(받은 파일의 물음이 사라졌는지의 근거), 받는 사람 정보를 가져오지 않았다는 표시를 저장하고, 판매처에서 읽은 송장은 넣은 사람 없이 지금 송장이 된다. 규칙, 재고가 읽을 사실, 서버의 의무, 적용과 되돌리기, 저장 시간은 **§36**이다. §16.3.1·§19.29·§30·§31·§34의 어긋난 문장은 그 자리에서 고쳤다. "발송 확인"(TRN-ORD-66~69)은 T277-376, 받은 파일의 그 물음(70)은 T277-310이다. 격리 PG17 시험까지이며 서버(T277-243)와 운영 실행은 포함하지 않는다.
+>
+> 같은 판에서 T277-387은 받는 사람 정보의 가림을 읽기 토큰의 visibility에서 뺀 서버(PR #434)에 문장을 맞췄다. visibility에 드는 값은 **§18.2**, 돌려보내기의 가림 표시를 읽는 법은 **§30.11**, 임박 기한에 쓰는 주문 수는 **§30.3**이다. 문서만 고쳤고 표·열·색인·함수는 그대로다.
 
 > T277-375는 홈 스냅샷의 교환 재발송 상태(`read_snapshot_tasks.replacement_state`)가 `self_ship_shipped`(직접 출고, 송장을 넣음)와 `self_ship_tracking_pending`(직접 출고, 송장 입력 전)을 받게 했다. 두 값은 교환의 `claim_check`에만 있고 공급처(`detail_supplier_id`)와 함께 둘 수 없다. 짝의 근거, 값을 적은 곳, 시험은 **§30.13**, 적용과 되돌리기는 **§30.8**이다. 되돌리면 두 값이 든 홈 스냅샷만 토큰까지 지운다. 새 표·열·색인은 없고 기존 행은 고치지 않는다. 값을 내는 서버(T277-370)와 운영 실행은 포함하지 않는다.
 
@@ -2437,7 +2439,15 @@ R152 검수 입력은 PR101 `2562656`이며 해당 head CI7잡은 성공했지�
 
 집계 JSON은 `sales_amount/supply_cost_amount/sales_less_supply_cost/unknown_amount_count/missing_cost_sale_count/cancel_count/return_count/stale`만 허용한다. 금액은 KRW 안전 정수·차액만 음수 허용, NULL은 미상이고0은 수치다. 공급가/차액의 nullable 쌍은 일치한다. 차액을 전체 매출−일부 공급가로 재계산하지 않으며 §14의 결제시점 resolver로 같은 판매 부분집합의 차액을 먼저 계산해 저장한다. 기간/asOf는 root를 재사용한다. 행과 전체 합계의 안전정수 초과 처리·null 합산·coverage는 기존 API 의미대로 공급자가 검증한다.
 
-root와 모든 고정 자식은 **같은 build_xid**에서만 삽입하고 commit 시 해당 root의 namespace/coverage가 없으면 전체 거부한다. SCR root/payload/coverage/token을 먼저 완성한 뒤 home이 동일 최초 경계의 token/전체 수만 복사한다. 복사 뒤 집합이 달라져 전체 수가 바뀌면 commit을 거부한다. home↔SCR에는 FK/CASCADE가 없고 각 root의 삭제는 자기 payload/token만 처리한다. 이는 원천 전체를 빠짐없이 읽었다는 증명과 다르다. 기존 domain root/mutation_revision·사건/outbox를 변경하지 않는 임시 read model이며 읽기 UUID는 쓰기 capability가 아니다. 모든 표 FORCE RLS·app은 현재 seller/actor의 SELECT/INSERT만, UPDATE/DELETE는 없다. 현재 인증/필수 동의/종료/fence·활성/가림 digest의 원천 계산은 BE 공통 경계다. T277-94의 payload 제거 뒤 최소 root/가시성/솔트 및 앱 token hash SELECT 회수는 §18.6이 현재 계약이다. GUC는 그 신뢰된 서버 문맥을 전달할 뿐 인증이 아니다.
+root와 모든 고정 자식은 **같은 build_xid**에서만 삽입하고 commit 시 해당 root의 namespace/coverage가 없으면 전체 거부한다. SCR root/payload/coverage/token을 먼저 완성한 뒤 home이 동일 최초 경계의 token/전체 수만 복사한다. 복사 뒤 집합이 달라져 전체 수가 바뀌면 commit을 거부한다. home↔SCR에는 FK/CASCADE가 없고 각 root의 삭제는 자기 payload/token만 처리한다. 이는 원천 전체를 빠짐없이 읽었다는 증명과 다르다. 기존 domain root/mutation_revision·사건/outbox를 변경하지 않는 임시 read model이며 읽기 UUID는 쓰기 capability가 아니다. 모든 표 FORCE RLS·app은 현재 seller/actor의 SELECT/INSERT만, UPDATE/DELETE는 없다. 현재 인증/필수 동의/종료/fence와 아래 visibility의 원천 계산은 BE 공통 경계다. T277-94의 payload 제거 뒤 최소 root/가시성/솔트 및 앱 token hash SELECT 회수는 §18.6이 현재 계약이다. GUC는 그 신뢰된 서버 문맥을 전달할 뿐 인증이 아니다.
+
+**visibility에 드는 값(T277-387).** 서버가 읽을 때마다 원천에서 다시 계산해 저장된 `visibility_digest`와 견준다(`read-source.ts`, `read-provider.ts`). 다르면 그 토큰은 400 `INVALID_CURSOR`다.
+
+- 보관한 상품·판매 옵션·판매 줄·판매처와 끝난 연결 규칙의 ID
+- 해제되거나 회수된 판매처 연결의 ID, 연결마다의 판매처, 수집 checkpoint마다의 연결
+- 상품·할 일·발주·매출 네 자료의 수집 상태(`state`, `stale`), 주문 수집의 연결이나 checkpoint가 없는 토스 판매처가 있는지
+
+인증과 인가는 visibility에 넣지 않고 요청마다 먼저 검사한다. 행위자와 요청 지문(§18.6)도 visibility가 아니라 `scope_digest`에 따로 묶인다. **받는 사람 정보의 가림은 visibility에 들지 않는다.** 가림 기한(`mask_due_at`)이 지나거나 `so_purge_pii`가 값을 지운 것만으로는 어느 토큰도 무효가 되지 않는다. 스냅샷에는 받는 사람 정보가 없고, 가렸는지를 보이는 값은 읽을 때 원천에서 구한다(§30.11).
 
 **R152 생성 경합/재시도 인수:** §12.1 정본의 writer rank/UUID 순서(상품→옵션→판매→상품주문→차수 등)는 유지한다. 생성 INSERT의 FK 검사 KEY SHARE는 상품·item 등 여러 원천을 그 반대 순서로 잡을 수 있어 writer FOR UPDATE와40P01이 나고, 고정 RR에서 참조 root가 갱신되면40001이 날 수 있다. 읽기 생성의 전체 구간에 한해 두 코드는 실패로 rollback 후 **최초 포함 최대3회(자동 재시도2회)** 새 transaction/새 MVCC에서 현재 인가부터 home/SCR 또는 sales 전체를 다시 구축한다. 같은 깨진 transaction/savepoint에 INSERT를 이어가거나 부분 집합을 재사용하지 않는다. 실패 attempt의 root·payload·token은 모두 rollback되고 commit 전 UUID/부분 응답을 발급하지 않는다. 기존 statement10초·idle5초 제한 및 HTTP 요청의 총 시간 예산을 넓히지 않으며 먼저 소진된 예산/횟수에서 기존503 TEMPORARILY_UNAVAILABLE(retryable=true)로 끝낸다. 이 상한은 snapshot 생성 전용 인수 계약이고 Job의1/2/4분·3회 제안과 다르다. 다른 제약/인가/만료 오류나 원 사용자 CAS40001→412를 이 자동 재시도로 삼지 않는다. BE 구현은 T277-88 소유이며 DB 검증은 두 코드의 실제 root 갱신 경합·전체 rollback·새 MVCC 재구축을 증명한다.
 
@@ -2446,7 +2456,7 @@ root와 모든 고정 자식은 **같은 build_xid**에서만 삽입하고 commi
 | 대상/시점 | 확정 기준 | DB/BE 경계 |
 | --- | --- | --- |
 | 최초 집합·날짜 | DB transaction as_of·그 KST 날짜, 같은 MVCC 자료 | KST 자정/매출/할 일 갱신으로 후속 membership·순번·work30일을 다시 만들지 않음 |
-| 유효 창 | home/sales는 R146, 독립 SCR-05는 **새 R153**의 `expires_at=각 최초 as_of+900초`, 연장 없음 | 현재 인가 먼저, 같은 seller/actor/namespace·visibility 및 cursor 요청지문 대조. 만료 전후 모두 범위 변경/위변조/잘못된 UUID는400 INVALID_CURSOR |
+| 유효 창 | home/sales는 R146, 독립 SCR-05는 **새 R153**의 `expires_at=각 최초 as_of+900초`, 연장 없음 | 현재 인가 먼저, 같은 seller/actor/namespace·visibility(§18.2) 및 cursor 요청지문 대조. 가림 기한 도래와 물리 파기는 범위 변경이 아님. 만료 전후 모두 범위 변경/위변조/잘못된 UUID는400 INVALID_CURSOR |
 | 만료 | fresh DB clock `>=expires_at`이고 `<expires_at+86400초` | 알고 있는 같은 seller/종류의 발급 UUID는410 CURSOR_EXPIRED. cursor/snapshot 모두 전체 재조회. 임의 미발급 UUID를410으로 만들지 않음 |
 | tombstone 끝 | fresh DB clock `>=expires_at+86400초` | row가 아직 남아 있어도400 INVALID_CURSOR. 유한 기록 제거 뒤 과거 발급과 미발급을 구별하지 못하는24시간 재동기화 한계이며 무기한410 보장이 아님 |
 | payload 정리 | 현재 seller·만료 parent만, `(seller_id,expires_at,id)` 색인·FOR UPDATE SKIP LOCKED·호출당 parent1..1000 | home/SCR/sales의 자기 고정 자식·root의 actor/표시/생성 자료와 token 순번을 원자 제거하고 솔트가 있는 최소 root·검증 기록은 forget_at까지 유지(§18.6). scope 검증/생략 복원의 비민감 binding만 남기고 domain 자료/backfill/예외는 삭제하지 않음 |
@@ -2474,7 +2484,7 @@ root와 모든 고정 자식은 **같은 build_xid**에서만 삽입하고 commi
 
 저장량은 전체 거래 이력 수에 비례하지 않고 상품·처리 줄·그 전체 근거 ID·차수 포함 item·SCR-05 구성원·요청한 sales 상품 수에 비례한다. 작은 배열은 별도 source/product link 표 세 개와 단독 cursor/tombstone 표를 줄인 비민감 불변 projection이며, mutable 도메인의 원본 관계를 대체하지 않는다. 요청별 재사용·cursor 발급 수에 따른 tombstone24시간 증가와 인덱스/WAL·VACUUM 비용은 여전히 있다. 실측은 [검증](../db/T277-89-snapshot-verification.md), 대안/가정은 [설계](../db/T277-89-snapshot-design.md)에서 분리한다. 전체 도메인 쿼리/운영 분포 성능은 T277-88 인수다.
 
-이전11판 데이터·함수 OID/ACL·schema history를 보존하는 expand다. 과거 cursor/예외/Job/fileKind를 추정 이관하지 않고 새 기능의 첫 발급부터 적용한다. 신구 앱 공존은 구 reader가 새 표를 사용하지 않는 범위에서 가능하다. 같은 SHA migration/schema/type·DB 검증 후 API author 개정판 대조→T277-88 공급자/기존 cleanup 소비→현재 권한/가림/경합/HTTP 검증→기능 개방 순서다. guard만 먼저 병합하고 실제 저장을 후속에 미루지 않는다. down은55000으로 거부하며 소비 중지/구 reader 복귀와 forward 교정으로 복구한다. 운영 credential·배포·DB 실행은 별도 승인 뒤 DevOps 소유이며 이번 작업에서 하지 않는다.
+이전11판 데이터·함수 OID/ACL·schema history를 보존하는 expand다. 과거 cursor/예외/Job/fileKind를 추정 이관하지 않고 새 기능의 첫 발급부터 적용한다. 신구 앱 공존은 구 reader가 새 표를 사용하지 않는 범위에서 가능하다. 같은 SHA migration/schema/type·DB 검증 후 API author 개정판 대조→T277-88 공급자/기존 cleanup 소비→현재 권한/visibility(§18.2)/경합/HTTP 검증→기능 개방 순서다. guard만 먼저 병합하고 실제 저장을 후속에 미루지 않는다. down은55000으로 거부하며 소비 중지/구 reader 복귀와 forward 교정으로 복구한다. 운영 credential·배포·DB 실행은 별도 승인 뒤 DevOps 소유이며 이번 작업에서 하지 않는다.
 
 ### 18.6 T277-94 솔트·요청 재해시 고정 계약 — R154
 
@@ -2507,7 +2517,7 @@ so_lock_read_snapshot(
 so_cleanup_read_snapshots(p_limit integer) RETURNS integer;
 ```
 
-binding 인자는 요청으로 받은 불투명 UUID·그 endpoint의 고정 token kind·**현재** 인가/활성/가림에서 만든32바이트 visibility다. 현재 seller/user는 신뢰된 transaction GUC다. `p_kind`는 token의 kind이며 HTTP operation과 구분한다(`product_sales` namespace의 HTTP operation은 `listHomeProductSales`). binding은 현재 actor/visibility·종류·seller·forget을 검사한다. root namespace도 호출 가능하며 `scope_token_id`는 cursor의 원 namespace UUID 또는 namespace 자신의 UUID다. 기간/정렬은 대상이 없으면 NULL, salt는 판2 Buffer32/판1 NULL, 판은 number1/2다. NULL 처리와 namespace의 요청 지문 부재를 혼동하지 않는다. `home`/`listing_connection_rows` namespace 자체는 기존대로 lock의 request=NULL이다.
+binding 인자는 요청으로 받은 불투명 UUID·그 endpoint의 고정 token kind·**현재** 원천에서 만든32바이트 visibility다. 드는 값은 §18.2이고 가림은 들지 않으며, 아래의 요청 지문과 다른 값이다. 현재 seller/user는 신뢰된 transaction GUC다. `p_kind`는 token의 kind이며 HTTP operation과 구분한다(`product_sales` namespace의 HTTP operation은 `listHomeProductSales`). binding은 현재 actor/visibility·종류·seller·forget을 검사한다. root namespace도 호출 가능하며 `scope_token_id`는 cursor의 원 namespace UUID 또는 namespace 자신의 UUID다. 기간/정렬은 대상이 없으면 NULL, salt는 판2 Buffer32/판1 NULL, 판은 number1/2다. NULL 처리와 namespace의 요청 지문 부재를 혼동하지 않는다. `home`/`listing_connection_rows` namespace 자체는 기존대로 lock의 request=NULL이다.
 
 #### 판2 요청 바이트·검사 순서
 
@@ -2558,9 +2568,9 @@ BE는 같은 transaction에서 **현재 인증/동의/종료·인가와 요청 �
 
 #### payload·가시성·forget 경계
 
-만료 정리에서는 각 독립 root의 모든 payload 자식(차수 item 포함)을 지우고 token.after_position을 NULL로 만든다. root의 actor_user_id/visibility_digest·work/display 기간·home↔SCR 복사 참조/수·build_xid/MVCC도 NULL로 지운다. 최소 root에는 **id/seller/kind/as_of/expires_at/forget_at·salt/판·payload_purged_at**만 남는다. token은 같은 root FK와 요청/scope 검증 hash·원 namespace UUID·비민감 기간/정렬을 같은 forget_at까지 유지한다. 새 salt 사본 표/열·원 q·원 actor/가림 복제는 없다.
+만료 정리에서는 각 독립 root의 모든 payload 자식(차수 item 포함)을 지우고 token.after_position을 NULL로 만든다. root의 actor_user_id/visibility_digest·work/display 기간·home↔SCR 복사 참조/수·build_xid/MVCC도 NULL로 지운다. 최소 root에는 **id/seller/kind/as_of/expires_at/forget_at·salt/판·payload_purged_at**만 남는다. token은 같은 root FK와 요청/scope 검증 hash·원 namespace UUID·비민감 기간/정렬을 같은 forget_at까지 유지한다. 새 salt 사본 표/열·원 q·원 actor/visibility 복제는 없다.
 
-가림 원천을 지운 root와 그 token은 기존 actor RLS에서 앱 직접 SELECT로 보이지 않는다. binding은 현재 actor/visibility의 scope_digest를 검증한 뒤 salt·비민감 binding만 내부 반환하므로 정리 후에도 **현재 요청으로 재해시→변경 범위400/정당 범위410**을 유지한다. payload/성공 페이지는 반환하지 않고 HTTP·로그·응답 DTO에 salt/hash/내부 판을 노출하지 않는다. fresh DB clock이 `>=forget_at`이면 정리 지연 여부와 무관하게 helper/lock 모두22023이다.
+정리로 `actor_user_id`와 `visibility_digest`를 비운 root와 그 token은 기존 actor RLS에서 앱 직접 SELECT로 보이지 않는다. binding은 현재 actor/visibility의 scope_digest를 검증한 뒤 salt·비민감 binding만 내부 반환하므로 정리 후에도 **현재 요청으로 재해시→변경 범위400/정당 범위410**을 유지한다. payload/성공 페이지는 반환하지 않고 HTTP·로그·응답 DTO에 salt/hash/내부 판을 노출하지 않는다. fresh DB clock이 `>=forget_at`이면 정리 지연 여부와 무관하게 helper/lock 모두22023이다.
 
 `so_cleanup_read_snapshots(1..1000)`은 seller별 expiry 색인에서 parent FOR UPDATE SKIP LOCKED로 최대 limit개의 미정리 payload를 처리한다. 별도 forget 단계는 정리된 root와 **기존 parent 없는 판1 token** 후보를 SKIP LOCKED로 고르고 합계 최대 limit개의 보존 단위를 지운다(두 후보별 잠금은 최대2×limit). root 삭제는 FK CASCADE로 같은 root의 모든 token·요청 hash·scope/binding 기록을 **같은 transaction**에서 삭제하므로 salt와 판별 이력이 함께 사라진다. 반환 정수는 각 단계 처리 단위 합이며 token 개수/공개 업무 집계가 아니다. home/SCR root 사이 FK는 없고 한쪽 정리가 다른 쪽 salt/payload를 지우지 않는다. 정리 실행 주체/권한과 기존 cleanup 운영 접점은 유지한다.
 
@@ -2607,7 +2617,7 @@ products root도 home과 같은 최초 SCR 검증 분기를 사용한다. 먼저
 
 namespace는 내부 `product_list`, cursor operation은 기존 `listProducts`다. namespace UUID를 먼저 만들고 canonical scope에 그 UUID를 넣은 최초 salted 요청 digest를 namespace와 cursor에 결합한다. DB는 일반 cursor의 원 namespace/root·최초 기간·sort·digest를 대조하고 다른 operation/범위 변경을 거부한다. home cursor의 기존 home namespace와 요청시점 표시 매출은 바꾸지 않는다. 생략 query는 기존 binding6열로 복원한 뒤 현재 명시 query를 유지해 재해시하고 lock4열 primitive를 호출한다. 전용 payload의 허용 sort별 position>after ORDER BY position LIMIT limit+1을 같은 transaction에서 선택하며 새 stored page 함수는 없다. 자세한 서명/순서는 [인계](../db/T277-99-product-list-snapshot.md)에 있다.
 
-일반 root/token/cursor의 수명은 최초 DB as_of+정확히900초·무연장이다. expires_at부터 forget_at=expires_at+86400초 미만의 올바른 범위는410(P0002), 범위 변경은400(22023), forget_at 이상은 row 잔존 여부와 무관하게400이다. 기존 salt32/판2·현재 actor/visibility·binding·범위 먼저/parent FOR SHARE/fresh clock·cleanup SKIP LOCKED/상한·scrub/forget CASCADE를 유지하고 전용 payload만 purge에 추가한다. home root 삭제/정리·새 매출 읽기·페이지/lock으로 일반 root 수명이나 payload를 바꾸지 않는다.
+일반 root/token/cursor의 수명은 최초 DB as_of+정확히900초·무연장이다. expires_at부터 forget_at=expires_at+86400초 미만의 올바른 범위는410(P0002), 범위 변경은400(22023), forget_at 이상은 row 잔존 여부와 무관하게400이다. 기존 salt32/판2·현재 actor/visibility·binding·범위 먼저/parent FOR SHARE/fresh clock·cleanup SKIP LOCKED/상한·scrub/forget CASCADE를 유지하고 전용 payload만 purge에 추가한다. home root 삭제/정리·새 매출 읽기·페이지/lock으로 일반 root 수명이나 payload를 바꾸지 않는다. visibility에 드는 값은 §18.2와 같아 주문의 가림이나 물리 파기로 상품 목록의 cursor가 끊기지 않는다.
 
 신규15판/업무108표의 빈 DB·직전040000판 이관·실제 PG 불변식/권한·수명/정리·home 독립·두 count/표시 매출/요약 안정성을 검증하고 schema/security/type을 PG17 catalog에서 생성한다. 구14판 source/guard의 SCR 원문 정확 비교·오류 정제와 type generator 특례는 보존한다. API/BE 실제 주문/예외 변경 사이 페이지·summary 회귀, 독립 DB/API 검수·동일 head 원격7잡은 별도 인수다. guard만 먼저 병합하지 않는다. 적용/실패 중단/되돌리기 및 실제 실행 결과는 같은 인계 문서의 최종 기록을 따른다. 운영 DB 실행·병합·배포는 하지 않는다.
 
@@ -8771,7 +8781,7 @@ down은 새 전이의 사건이 하나라도 있거나 2회차가 하나라도 �
 
 ### 30.3 할 일의 새 열
 
-`facts_version`은 이 열들을 아는 서버가 1을 넣는다. NULL이면 옛 서버의 행이고 아래 열과 §30.11의 열도 모두 NULL이어야 한다(`read_snapshot_task_facts_known`). **NULL은 어디서나 "없음"이 아니라 "모름, 또는 이 줄이 가질 수 없는 값"이다.** 다른 뜻이면 표에 적었다.
+`facts_version`은 이 열들을 아는 서버가 1을 넣는다. NULL이면 옛 서버의 행이고 아래 열과 §30.11의 열도 모두 NULL이어야 한다(`read_snapshot_task_facts_known`). **NULL은 어디서나 "없음"이 아니라 "모름, 또는 이 줄이 가질 수 없는 값"이다.** 다른 뜻이면 표에 적었다. §30.11의 `recipient_masked`만은 서버가 더 쓰지 않아 새 행에서 늘 NULL이다.
 
 | 열 | 값 | NULL과 DB가 막는 것 |
 | --- | --- | --- |
@@ -8783,7 +8793,7 @@ down은 새 전이의 사건이 하나라도 있거나 2회차가 하나라도 �
 | `supplier_answer_state` | `before_order`, `self_ship`, `needs_delivery`, `waiting`, `answered`, `not_asked` | `not_asked`는 물은 적이 없음을 확인한 것 |
 | `supplier_answer_result`, `supplier_answered_at` | 결과 셋, 시각 | `answered`일 때만 있다. 그때의 NULL은 모름 |
 | `detail_supplier_id` | 공급처 | 기존 `supplier_id`는 고유 키에 들어 있어 넓히지 않았다. 돌려보내기에서는 돌아온 물건이 있는 원래 공급처이고, NULL일 때 직접 출고인지는 `send_back_self_ship`이 가른다(§30.11). 교환의 `claim_check`에서는 재발송을 보낸 공급처이고 직접 출고의 두 값과 함께 있으면 거부한다(§30.13) |
-| `waiting_order_count`, `earliest_shipping_due_at` | 0 이상, 시각 | 수 0은 확인된 0건이고 기한을 가질 수 없다. 수가 1 이상인데 기한이 NULL이면 아는 기한이 없음. 시각의 형식은 §27.8 |
+| `waiting_order_count`, `earliest_shipping_due_at` | 0 이상, 시각 | 서버는 연결 할 일(`mapping_group`) 가운데 `재확인필요`인 판매 줄이 든 것과 `relation`이 `unlinked_sale`인 것에만 수를 넣는다. 나머지 연결 할 일과 다른 할 일은 NULL이다. 대상과의 짝은 DB가 막지 않는다. 수 0은 확인된 0건이고 기한을 가질 수 없다. 수가 1 이상인데 기한이 NULL이면 아는 기한이 없음. 시각의 형식은 §27.8. 세는 주문은 표 아래 |
 | `last_collected_at` | 시각 | **한 번도 성공하지 않음**(`facts_version=1`인 수집 할 일) |
 | `claim_task` | 8개와 §30.11의 2개 | 클레임일 때만 |
 | `claim_id` | 클레임 | 대상이 클레임이면 늘 NULL이고 `target_id`를 읽는다. 대상이 상품주문인 `canceled_shipment`에서 NULL은 모름이며 서버는 그 할 일을 확인하지 못한 것으로 다룬다. 다른 주문의 클레임은 거부 |
@@ -8795,6 +8805,12 @@ down은 새 전이의 사건이 하나라도 있거나 2회차가 하나라도 �
 
 - **재고 품절**(R401): 급하거나 `due_at`이 있으면 `stock_causes`에 `trading_partner`가 있어야 한다. 원인을 모르면 둘 다 거부한다. 읽기 판정한(`derived_on_read`) 급한 재고 줄을 막는 `read_snapshot_tasks_catalog_target`은 그대로다. 재고 품절은 예외 행이 근거라 이 제약에 걸리지 않고, 풀면 근거 없는 급한 줄이 들어온다. T277-155는 거래처 품절의 예외를 근거로 저장한다.
 - 원인이 근거 예외의 종류(`stock_out`은 `own`, `supply_out_of_stock`은 `trading_partner`)와 같은지는 **DB가 아직 보지 못한다.** 판매 옵션을 원인으로 갖는 예외를 `so_relational_guard`가 거부하기 때문이다. T277-126·155가 그 예외를 열 때 이 대조를 더해야 한다.
+- **`waiting_order_count`가 세는 주문**은 그 할 일의 판매 줄에 붙은 `매칭필요` 주문이다. 취소가 열린 주문, 반품·교환이 들어온 원 주문, 승인 뒤 다르게 끝난 교환의 재발송은 뺀다. 임박 기한에는 이 수를 쓰지 않는다.
+- **연결 할 일의 임박 기한**(`HomeSummary.nearestDeadline`)은 당시 끝나지 않은 주문을 원천에서 센다(T277-387). 할 일에는 가장 이른 기한 하나만 있어서다. 급한 연결 할 일의 `due_at`이 `as_of`까지 이미 지났을 때만 센다. 아직 오지 않았으면 세지 않고 그 기한을 쓴다.
+  - 세는 것: 그 할 일의 판매 줄(`listing_ids`)에 붙고 `as_of`까지 저장된 상품주문 가운데, `as_of`까지 만들어진 이행이 그때 끝나지 않은 것이다. `매칭필요`만이 아니라 `발주대기`도 든다. `waiting_order_count`와 다른 수다.
+  - 끝난 상태는 `발송처리완료`, `이행중단`, `수취인가림`이다.
+  - 지금은 끝났지만 상태가 `as_of` 뒤에 바뀐(`state_changed_at`) 이행은 그때의 상태로 판단한다. `발송처리완료`나 `이행중단`이고 `ended_at`이 비었거나 `as_of` 뒤면 그때 끝나지 않은 것으로 본다. 그 밖에는 스냅샷(`read_snapshots.mvcc_snapshot`)에 보이지 않은 이행 상태 사건(`state_events`) 가운데 첫 번째의 바뀌기 전 상태(`from_state`)를 본다. 그래서 과거 시각의 종결이 `as_of` 뒤에 늦게 적히거나 바로 가려져도 같은 토큰의 답이 바뀌지 않는다.
+  - 이 수와 근거 예외의 수 가운데 큰 쪽이 1을 넘으면 다음 기한을 알 수 없어 홈의 임박 기한 전체가 `uncollected`다. 그런 주문을 하나도 찾지 못해도 몇 건인지 모르는 것으로 보아 `uncollected`다.
 - **교환 재발송의 상태**를 정하는 법: `claims.replacement_run_id`가 NULL이거나 그 이행이 `신규`·`매칭필요`·`발주대기`면 `none`, 공급처에 보낸 것이 확인된 상태(`발주전송됨` 이후)면 `shipped`다. 그 이행이 직접 출고면 `shipped`를 저장하지 않고 다음 항목을 따른다. 보냈는지 확인하는 중이면 NULL이다. 우리가 멈춘 것(`stopped`)은 그 이행이 `발주보류`이고 그 클레임의 `exchange_outcome`이 있는 것이다(§32.3). `exchange_outcome`이 없는 `발주보류`는 다른 클레임이 까닭이거나 까닭을 모르는 것이므로 NULL이다.
 - **직접 출고 재발송의 홈 스냅샷**(R484). `claims.replacement_run_id`가 가리키는 이행을 위에서 `shipped`로 판정했고 그 이행이 직접 출고일 때다. **저장은 열렸고(T277-375, §30.13) 내는 서버는 T277-370이다.**
   - T277-370 서버가 켜지기 전(지금, [PR #367](https://github.com/tom783/sellerOrder/pull/367)): `read_snapshot_tasks.replacement_state`에 NULL(모름)을 저장한다. 상세는 `detail.replacement=null`을 내고 `detail.supplier`를 생략한다.
@@ -9099,16 +9115,29 @@ FK는 같은 스냅샷의 상품과 할 일만 가리키게 하는 규칙이라 
 | `claim_shipped` | 거짓이나 NULL | 참이나 NULL |
 | `supplier_answer_state` | 늘 NULL | 막지 않음 |
 
-**새 열 여섯.** NULL은 확인하지 못함이다.
+**새 열 여섯.** NULL은 확인하지 못함이다. `recipient_masked`는 다르다(표 아래).
 
 | 열 | 값 | NULL과 DB가 막는 것 |
 | --- | --- | --- |
-| `recipient_masked` | 참거짓 | `send_back_to_customer`에만. 가린 시각과 받는 사람 정보는 두지 않는다. 받는 사람 정보를 가져온 적이 없는 주문은 30일이 지나도 거짓이다(R425) |
+| `recipient_masked` | 참거짓 | `send_back_to_customer`에만. 가린 시각과 받는 사람 정보는 두지 않는다. **열은 남기지만 서버가 새 값을 저장하지도, 저장된 값을 응답에 쓰지도 않는다**(T277-387). NULL이어도 돌려보내기 줄은 저장된다 |
 | `sent_outside_connection` | 참거짓 | `cancel_before_shipping`, `collection_notice`, `shipment_resume_notice`에만. 참이면 `detail_supplier_id`가 있어야 하고 답의 상태가 `before_order`나 `self_ship`이면 거부한다 |
 | `prior_return_type` | `none`, `return`, `exchange` | `collection_notice`, `collection_delayed`에만. **`none`은 보일 줄이 없음이고 NULL은 확인하지 못함이다** |
 | `prior_return_supplier_id` | 공급처 | 앞 물건을 받은 공급처. 이름은 두지 않고 읽을 때 붙인다(`detail_supplier_id`와 같다). 다른 판매자의 공급처는 FK가 거부한다 |
 | `prior_return_self_ship` | 참 | 앞 물건을 판매자가 받음(직접 출고). 거짓은 거부한다 |
 | `send_back_self_ship` | 참 | 돌려보낼 물건을 판매자가 갖고 있음(직접 출고). `send_back_to_customer`에만. 거짓은 거부하고, 참이면 `detail_supplier_id`가 NULL이어야 한다. `supplier_answer_state`와는 묶지 않는다 |
+
+**돌려보내기의 가림 표시(`detail.recipientMasked`)는 읽을 때 구한다**(T277-387, `home-detail-reader.ts`). 스냅샷 뒤에도 가림 기한이 지날 수 있어서다. 현재 쪽에 든 돌려보내기 할 일의 상품주문만, 그 조회의 DB 시각(`clock_timestamp()`) 하나로 읽는다. 위에서부터 먼저 맞는 줄을 쓴다.
+
+| 원천 | 응답 |
+| --- | --- |
+| `order_items.recipient_not_collected`가 참(§36.2) | `false`. 받는 사람 정보를 가져온 적이 없는 주문은 30일이 지나도 거짓이다(R425) |
+| `order_recipients` 행이 있고, `masked_at`이 있거나 `mask_due_at`이 DB 시각과 같거나 앞섬 | `true` |
+| `order_recipients` 행이 있고 그 밖. 기한이 아직 오지 않았거나, 클레임이 열려 있는 것처럼 `mask_due_at`이 NULL | `false` |
+| `order_items` 행은 있는데 `order_recipients` 행도 가져오지 않았다는 근거도 없음 | `null`(모름) |
+
+그 상품주문의 행 자체를 찾지 못하면 `null`이 아니라 요청 전체가 400 `INVALID_CURSOR`다. 토큰의 근거가 깨진 것으로 보고 처음부터 다시 읽게 한다.
+
+이름, 연락처, 주소, 우편번호, 메모 열은 읽지 않는다. 물리 파기(`so_purge_pii`)는 `order_recipients` 행을 지우지 않고 암호 열을 비우며 `masked_at`을 적으므로 파기한 뒤에도 `true`다. 행은 5년 기록 파기가 상품주문을 지울 때 함께 지워지며, 그 파기(`so_purge_record`)는 아직 열려 있지 않다(55000, §10.5).
 
 `return`과 `exchange`에는 공급처와 직접 출고 가운데 **정확히 하나**가 있어야 한다. 계약에서 `supplier`가 없는 것은 직접 출고라는 뜻이고, 공급처를 모르면 `priorReturn` 자체를 뺀다. 그래서 받은 쪽을 모르는데 종류만 적는 것을 막는다. 직접 출고를 `suppliers.kind`로 읽지 않는 까닭은 종류가 바뀔 수 있어서다.
 
