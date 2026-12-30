@@ -11,6 +11,7 @@ const sales = (page: Page) => page.getByRole("region", { name: "상품별 판매
 const cell = (page: Page, name: string) => page.getByRole("button", { name: `${name}로 상품 거르기`, exact: true });
 const title = (page: Page, name: string) => list(page).getByRole("heading", { level: 2, name, exact: true });
 const again = (place: Locator) => place.getByRole("button", { name: /다시 확인하기$/ });
+const sentRecord = (page: Page) => list(page).getByRole("heading", { level: 3, name: "오늘 보낸 발주 · 주문 80건", exact: true });
 const band = (page: Page) => page.locator(".metric-quantity");
 const unchecked = "할 일을 다 확인하지 못했어요", unknown = "확인 못 함", phone = { width: 390, height: 844 };
 const taskCells = ["전체 할 일", "먼저 확인할 일", "남은 할 일"];
@@ -93,6 +94,7 @@ test.describe("할 일이 0건인데 최근 값이 아님", () => {
     Object.assign(scene, { stale: false, snapshot: "fresh" }); await page.keyboard.press("Enter"); await expect(area).toHaveAttribute("aria-busy", "true"); await expect(title(page, unchecked)).toBeVisible(); await silent(page);
     release(); await expect(title(page, "지금 할 일이 없어요")).toBeVisible(); await expect(band(page)).toHaveText(["0건", "0건", "0장", "0건"]); await expect(list(page).locator(".task-normal")).toBeVisible(); await expect(title(page, unchecked)).toHaveCount(0); await expect(area).toBeFocused();
     Object.assign(scene, { stale: true, snapshot: "stale-again" }); await page.reload(); await expect(title(page, unchecked)).toBeVisible();
+    await expect(sentRecord(page)).toBeVisible();
     Object.assign(scene, { stale: false, items: [soldOutRow], snapshot: "found" }); await press(button);
     await expect(list(page).locator(".task-row")).toHaveCount(1); await expect(title(page, unchecked)).toHaveCount(0); await expect(band(page)).toHaveText(["1건", "1건", "0장", "0건"]); await expect(area).toBeFocused();
   });
@@ -102,6 +104,8 @@ test.describe("할 일이 0건인데 최근 값이 아님", () => {
     const { scene } = await quietApi(page, { stale: true }); await page.goto("/"); await expect(title(page, unchecked)).toBeVisible();
     // 옮긴 칸의 목록까지 다 온 뒤에 누른다.
     await cell(page, name).click(); await expect(cell(page, name)).toHaveAttribute("aria-pressed", "true"); await expect(list(page).locator(".task-results")).toHaveAttribute("aria-busy", "false");
+    // 초기 발주 기록 요청이 다음 합성 장면의 값으로 답하지 않게 한다.
+    await expect(sentRecord(page)).toBeVisible();
     let release!: () => void; Object.assign(scene, { stale: false, items: [item], snapshot: "found", hold: new Promise<void>(resolve => { release = resolve; }) });
     await press(again(list(page))); await expect(band(page)).toHaveText([...numbers]);
     await expect(list(page)).not.toContainText(/할 일이 없어요/); await expect(title(page, "할 일을 확인하고 있어요")).toBeVisible(); await expect(list(page).locator(".task-results")).toBeFocused();
@@ -122,6 +126,7 @@ test.describe("할 일이 0건인데 최근 값이 아님", () => {
   for (const [filter, name] of [[null, "전체 할 일"], ["urgent", "먼저 확인할 일"], ["remaining_todos", "남은 할 일"]] as const) for (const [check, cells, after] of [["checking", "확인 중", "할 일을 확인하고 있어요"], ["failed", unknown, "할 일을 확인하지 못했어요"]] as const)
     test(`${name}에서 다시 확인한 새 요약이 "${cells}"이고 목록이 늦으면 가운데를 비우지 않고 확인하고 있다고 한다`, async ({ page }) => {
       const { scene } = await quietApi(page, { stale: true }); await page.goto(filter ? `/?homeFilter=${filter}` : "/"); await expect(title(page, unchecked)).toBeVisible(); await expect(list(page).locator(".task-results")).toHaveAttribute("aria-busy", "false");
+      await expect(sentRecord(page)).toBeVisible();
       let release!: () => void; Object.assign(scene, { stale: false, partial: true, check, snapshot: "next", hold: new Promise<void>(resolve => { release = resolve; }) });
       await press(again(list(page))); await expect(band(page)).toHaveText([cells, cells, "0장", cells]);
       await expect(title(page, "할 일을 확인하고 있어요")).toBeVisible(); await expect(list(page).locator(".task-skeleton > div")).toHaveCount(8); await expect(list(page)).not.toContainText(/없어요/); await expect(list(page).locator(".task-results")).toBeFocused();
@@ -130,6 +135,7 @@ test.describe("할 일이 0건인데 최근 값이 아님", () => {
 
   test("새 요약이 발주까지 확인 중이면 목록이 늦어도 다 확인하지 못했다고 하지 않는다", async ({ page }) => {
     const { scene } = await quietApi(page, { stale: true }); await page.goto("/"); await expect(title(page, unchecked)).toBeVisible();
+    await expect(sentRecord(page)).toBeVisible();
     Object.assign(scene, { stale: false, partial: true, check: "checking", counts: unknownCounts, snapshot: "next", hold: new Promise<void>(() => {}) });
     await press(again(list(page))); await expect(band(page)).toHaveText(Array<string>(4).fill("확인 중")); await expect(title(page, "할 일을 확인하고 있어요")).toBeVisible(); await expect(title(page, unchecked)).toHaveCount(0);
   });
