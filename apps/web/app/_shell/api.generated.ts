@@ -189,7 +189,7 @@ export interface paths {
         };
         /**
          * 메뉴의 먼저 확인할 일 수와 확인 상태 조회
-         * @description T277-384. 같은 확인 기준과 시각에서 getHomeSummary.urgent와 같은 seller 전체 처리 줄 수다. 상품·검색·기간 조건을 받지 않는다. 홈·연결 스냅숏과 cursor를 만들거나 갱신하지 않는다. 옛 서버의 404 NOT_FOUND는 미지원으로 보고 기존 getHomeSummary로 읽는다.
+         * @description T277-384. 같은 확인 기준과 시각에서 getHomeSummary.urgent와 같은 seller 전체 처리 줄 수다. 두 읽기는 처리 줄 분류와 확인·집계 규칙을 한 곳에서 재사용한다. 상품·검색·기간 조건을 받지 않는다. 홈·연결 스냅숏과 cursor를 만들거나 갱신하지 않는다. 옛 서버의 404 NOT_FOUND는 미지원으로 보고 기존 getHomeSummary로 읽는다.
          */
         get: operations["getHomeMenuSummary"];
         put?: never;
@@ -2860,7 +2860,7 @@ export interface operations {
                 view?: "tasks" | "rows";
                 /** @description rows에서만 허용하는 상품명 검색. 대상 상품 하나라도 맞으면 공유 줄을 한 번 반환한다. */
                 q?: string;
-                /** @description T277-380. tasks에서 scope=all(생략 포함)과 함께 쓴다. 현재 권한 내 상품 UUID를 소문자로 정규화한다. products에 그 상품이 속한 처리 줄을 한 번씩, filter·category와 함께 페이지 절단 전에 고른다. 공유 일은 해당하면 포함하고, 다른 상품의 일·상품과 무관한 일·미연결 판매와 클레임· 별도 발주서 줄(pending_dispatch)·발주 시각이 없어 기다리는 공급처 줄(dispatch_time_missing)은 제외한다. 첫 페이지에서 homeSnapshot을 주면 같은 기준을 쓰고 생략하면 새 기준에서 이 상품을 확인한다. 다음 페이지에 같은 productId와 snapshot을 쓴다. 이전 서버가 첫 요청을 400 BAD_REQUEST로 거절하거나 200에 productId를 빠뜨리면 기존 전체 처리 줄을 끝까지 읽어 같은 조건으로 거른다. */
+                /** @description T277-380. tasks에서 scope=all(생략 포함)과 함께 쓴다. 현재 권한 내 상품 UUID를 소문자로 정규화한다. products에 그 상품이 속한 처리 줄을 한 번씩, filter·category와 함께 페이지 절단 전에 고른다. 공유 일은 해당하면 포함하고, 다른 상품의 일·상품과 무관한 일·미연결 판매와 클레임· 별도 발주서 줄(pending_dispatch)·발주 시각이 없어 기다리는 공급처 줄(dispatch_time_missing)은 제외한다. 보관된 내 상품도 허용한다. 첫 페이지와 모든 다음 페이지에 현재 홈의 homeSnapshot이 필수다. 다음 페이지에 같은 productId와 homeSnapshot을 쓴다. 첫 페이지의 400 BAD_REQUEST 또는 productId 없는 200이면 같은 homeSnapshot에서 기존 전체 처리 줄을 limit=100으로 끝까지 읽어 같은 조건으로 거른다. 서버 지원 여부를 기억하지 않는다. 이어 읽기의 BAD_REQUEST는 회차 실패다. */
                 productId?: string;
                 /** @description rows에서만 허용한다. false는 접힌 발주서를 items에서 제외하고 true는 전체를 제공한다. cursor 범위에 결합한다. */
                 expandDispatch?: boolean;
@@ -2889,13 +2889,13 @@ export interface operations {
                     "application/json": components["schemas"]["HomeTaskPage"] | components["schemas"]["HomeTaskRowPage"];
                 };
             };
-            /** @description tasks에 q를 보내거나 rows에 scope·category·productId를 보내거나 scope=unrelated와 productId를 함께 보내면 400 BAD_REQUEST다. 빈 값·잘못된 UUID·중복 productId도 BAD_REQUEST다. 다른 상품(또는 상품 조건의 유무가 다름)을 포함한 홈·판매 snapshot/cursor 범위 불일치나 expires_at+24시간 뒤 발급 여부 확인 불가는 INVALID_CURSOR다. 만료된 cursor라도 확인 가능한 범위가 다르면 INVALID_CURSOR가 우선이다. INVALID_CURSOR이면 기존 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 일반 cursor의 보존 시간은 바꾸지 않는다. T277-119 이후 실제 서버는 filter 생략을 전체로 처리하며 view·q 요청은 T277-132 구현 전까지 400으로 거절한다. */
+            /** @description tasks에 q를 보내거나 rows에 scope·category·productId를 보내거나 scope=unrelated와 productId를 함께 보내면 400 BAD_REQUEST다. 빈 값·잘못된 UUID·중복 productId 또는 상품 요청의 homeSnapshot 누락도 BAD_REQUEST다. 다른 상품(또는 상품 조건의 유무가 다름)을 포함한 홈·판매 snapshot/cursor 범위 불일치나 expires_at+24시간 뒤 발급 여부 확인 불가는 INVALID_CURSOR다. 만료된 cursor라도 확인 가능한 범위가 다르면 INVALID_CURSOR가 우선이다. INVALID_CURSOR이면 기존 token/cursor를 버린다. 상품 조회는 getHomeSummary로 새 homeSnapshot을 받은 뒤 같은 상품의 첫 페이지부터 한 번만 자동 재조회한다. 기존 전체 조회는 같은 필터로 첫 페이지부터 재조회한다. 일반 cursor의 보존 시간은 바꾸지 않는다. T277-119 이후 실제 서버는 filter 생략을 전체로 처리하며 view·q 요청은 T277-132 구현 전까지 400으로 거절한다. */
             400: components["responses"]["Error400"];
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
-            /** @description productId가 현재 권한으로 읽을 수 없는 상품이거나 없는 상품이면 같은 NOT_FOUND다. */
+            /** @description productId가 현재 권한으로 읽을 수 없는 상품이거나 없는 상품이면 같은 NOT_FOUND다. 보관된 내 상품을 허용하며 할 일이 없다고 확인된 내 상품은 빈 200과 total.value=0이다. */
             404: components["responses"]["Error404"];
-            /** @description 홈·판매 snapshot/cursor는 최초 DB asOf+900초에 만료되고 요청·페이지 이동으로 연장되지 않는다. expires_at+24시간까지 기록으로 확인되는 만료는 CURSOR_EXPIRED다. 기존 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 그 뒤 확인 불가는400 INVALID_CURSOR다. */
+            /** @description 홈·판매 snapshot/cursor는 최초 DB asOf+900초에 만료되고 요청·페이지 이동으로 연장되지 않는다. expires_at+24시간까지 기록으로 확인되는 만료는 CURSOR_EXPIRED다. 기존 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 그 뒤 확인 불가는400 INVALID_CURSOR다. 상품 조회는 getHomeSummary로 새 homeSnapshot을 받은 뒤 같은 상품의 첫 페이지부터 한 번만 자동 재조회한다. */
             410: components["responses"]["Error410"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];

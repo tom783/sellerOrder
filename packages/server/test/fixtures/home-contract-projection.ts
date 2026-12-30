@@ -20,6 +20,17 @@ export function projectHome116(current: ReturnType<typeof parse>) {
   const productQuery = currentOperation.parameters.find(({ name }: { name?: string }) => name === "productId");
   deepStrictEqual(productQuery?.required, false);
   deepStrictEqual(productQuery?.schema, { type: "string", format: "uuid" });
+  deepStrictEqual(productQuery.description.includes("별도 발주서 줄(pending_dispatch)"), true);
+  deepStrictEqual(productQuery.description.includes("현재 홈의 homeSnapshot이 필수다"), true);
+  deepStrictEqual(currentOperation.responses["404"]?.$ref, "#/components/responses/Error404");
+  deepStrictEqual(currentOperation["x-error-codes"]["404"], ["NOT_FOUND"]);
+  deepStrictEqual(currentOperation.responses["400"].description.includes("다른 상품(또는 상품 조건의 유무가 다름)을 포함한 홈·판매 snapshot/cursor 범위 불일치"), true);
+  const menu = source.paths["/home/menu-summary"].get;
+  deepStrictEqual(menu.responses["503"]?.$ref, "#/components/responses/Error503");
+  deepStrictEqual(menu.description.includes("홈·연결 스냅숏과 cursor를 만들거나 갱신하지 않는다."), true);
+  const filterContract = source["x-home-filter-contract"];
+  deepStrictEqual(filterContract.cursorScope.includes("task filter/scope/category/productId"), true);
+  filterContract.cursorScope = filterContract.cursorScope.replace("task filter/scope/category/productId", "task filter/scope/category");
   const page = source.components.schemas.HomeTaskPage;
   deepStrictEqual(page.required.includes("productId"), false);
   deepStrictEqual(page.properties.productId?.format, "uuid");
@@ -40,6 +51,9 @@ export function projectHome116(current: ReturnType<typeof parse>) {
   delete currentOperation["x-error-codes"]["404"];
   currentOperation.responses["200"].description = currentOperation.responses["200"].description.replace(
     " 상품 조건을 적용한 모든 페이지에 HomeTaskPage.productId가 있어야 한다.", "",
+  );
+  currentOperation.responses["410"].description = currentOperation.responses["410"].description.replace(
+    " 상품 조회는 getHomeSummary로 새 homeSnapshot을 받은 뒤 같은 상품의 첫 페이지부터 한 번만 자동 재조회한다.", "",
   );
   delete source.paths["/home/menu-summary"];
   delete source.components.schemas.HomeMenuSummary;

@@ -294,10 +294,10 @@ export interface components {
             /** @description 실제 주문 줄에 연결된 판매 옵션만 반환하며 미연결은 null이다. */
             optionId: string | null;
             amountKrw: number | null;
-            /** @description 발주한 뒤 공급처의 송장 없이 판매처에서 발송되어 끝난 줄(TRN-ORD-53·54·56)이면 값이 있고 화면은 "판매처에서 읽은 송장"이라고 표시한다. null은 그런 줄이 아닌 것이다. 공급처가 송장을 넣은 줄(TRN-ORD-58·59)도 null이다. 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이다(T277-241). */
+            /** @description 발주한 뒤 공급처의 송장 없이 판매처에서 발송되어 끝난 줄(TRN-ORD-53·54·56)이면 값이 있다. 송장을 읽은 줄은 "판매처에서 읽은 송장"으로, 송장을 읽지 못한 줄(trackingKnown=false)은 "판매처에서 발송 확인됨"으로 표시한다. null은 그런 줄이 아닌 것이다. 공급처가 송장을 넣은 줄(TRN-ORD-58·59)도 null이다. 필드가 없으면 옛 서버이거나 저장이 준비되지 않은 것이다(T277-241). */
             marketplaceTracking?: components["schemas"]["PayoutMarketplaceTracking"] | null;
         };
-        /** @description 송금 줄의 "판매처에서 읽은 송장" 표시와 "공급처가 보낸 것이 아니에요" 버튼의 재료(T277-241). 완료 전에 누르면 목록에서 빠지고, 완료한 뒤에 누른 줄은 원 완료에 그대로 남아 markedAt이 있을 수 있다. 완료를 취소해 후보로 돌아온 줄도 markedAt이 있을 수 있으므로 후보 줄의 markedAt을 늘 null로 보지 않는다. 완료 때 고정한 금액이 아니라 지금 상태다. 받는 사람 정보와 송장번호는 담지 않는다. */
+        /** @description 송금 줄의 "판매처에서 읽은 송장"·"판매처에서 발송 확인됨" 표시와 "공급처가 보낸 것이 아니에요" 버튼의 재료(T277-241). 완료 전에 누르면 목록에서 빠지고, 완료한 뒤에 누른 줄은 원 완료에 그대로 남아 markedAt이 있을 수 있다. 완료를 취소해 후보로 돌아온 줄도 markedAt이 있을 수 있으므로 후보 줄의 markedAt을 늘 null로 보지 않는다. 완료 때 고정한 금액이 아니라 지금 상태다. 받는 사람 정보와 송장번호는 담지 않는다. */
         PayoutMarketplaceTracking: {
             /** @description markSupplierDidNotShip의 경로에 넣는다. OrderItem.id와 같은 값이다. */
             orderItemId: string;

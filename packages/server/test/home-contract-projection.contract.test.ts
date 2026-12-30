@@ -14,7 +14,7 @@ function assertProtected(source: ReturnType<typeof parse>) {
   for (const name of added) expect(source["x-screen-operations"]["SCR-01"]).toContain(name);
   expect(source["x-screen-operations"]["SCR-01"].filter((name: string) => !added.includes(name))).toEqual(prior.screen);
   expect(projected["x-home-filter-contract"]).toEqual(prior.homeContract);
-  expect(source["x-home-filter-contract"].rowView).toEqual({ operation: "listHomeTasks", query: ["view", "q", "filter", "homeSnapshot", "cursor", "limit"], response: "HomeTaskRowPage", invalid: ["tasks_q", "rows_scope", "rows_category"], invalidStatus: 400,
+  expect(source["x-home-filter-contract"].rowView).toEqual({ operation: "listHomeTasks", query: ["view", "q", "filter", "homeSnapshot", "cursor", "limit"], response: "HomeTaskRowPage", invalid: ["tasks_q", "rows_scope", "rows_category", "rows_productId"], invalidStatus: 400,
     oldProvider: "T277-119 이후 filter 생략은 전체로 처리하며 view·q 요청은 T277-132 구현 전까지 400으로 거절한다.", cursorScope: "seller·권한·snapshot·view·filter·정규화 q에 결합한다.", counts: "선택한 일과 검색 조건을 적용한 표시줄의 묶음별 처리 건수이며 미확인은 null이다." });
 }
 
@@ -42,6 +42,24 @@ describe("현재 홈 계약의 승인분 투영 및 변이 방어", () => {
     ["SCR-01 목록 변경", api => { api["x-screen-operations"]["SCR-01"].pop(); }],
     ["기존 홈 계약 메타 변경", api => { api["x-home-filter-contract"].categories.pop(); }],
     ["승인된 rows 계약 메타 변경", api => { api["x-home-filter-contract"].rowView.response = "HomeTaskPage"; }],
+    ["상품 조회 404 응답과 오류 코드 삭제", api => {
+      const tasks = api.paths["/home/tasks"].get;
+      delete tasks.responses["404"];
+      delete tasks["x-error-codes"]["404"];
+    }],
+    ["메뉴 조회 503 응답 삭제", api => { delete api.paths["/home/menu-summary"].get.responses["503"]; }],
+    ["메뉴 조회의 스냅숏 미생성 규칙 삭제", api => {
+      const menu = api.paths["/home/menu-summary"].get;
+      menu.description = menu.description.replace(" 홈·연결 스냅숏과 cursor를 만들거나 갱신하지 않는다.", "");
+    }],
+    ["다른 상품의 cursor를 거부하는 규칙 삭제", api => {
+      const response = api.paths["/home/tasks"].get.responses["400"];
+      response.description = response.description.replace("다른 상품(또는 상품 조건의 유무가 다름)을 포함한 ", "");
+    }],
+    ["상품 조회의 보낼 발주서 제외 규칙 삭제", api => {
+      const product = api.paths["/home/tasks"].get.parameters.find((param: { name?: string }) => param.name === "productId");
+      product.description = product.description.replace("별도 발주서 줄(pending_dispatch)·", "");
+    }],
   ];
   for (const [name, mutate] of mutations) it(`${name}을 감지한다`, () => {
     const broken = structuredClone(current);
