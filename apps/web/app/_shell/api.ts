@@ -80,15 +80,17 @@ export class ReadFailure extends Error {
   readonly at = performance.now();
   readonly restartList: boolean;
   readonly code?: string;
+  readonly httpStatus?: number;
   get retryAt() { return this.at + this.retryAfterSeconds * 1000; }
-  constructor(message: string, retryable: boolean, retryAfterSeconds = 0, restartList = false, code?: string) {
+  constructor(message: string, retryable: boolean, retryAfterSeconds = 0, restartList = false, code?: string, httpStatus?: number) {
     super(message); this.retryable = retryable; this.retryAfterSeconds = retryAfterSeconds; this.restartList = restartList; this.code = code;
+    this.httpStatus = httpStatus;
   }
 }
 // OwnerApi.read의 10초 한도 뒤에 응답을 받고 본문을 읽는 데 2초를 남긴다.
 const readTimeoutMs = 12_000;
 
-export async function readApi<T>(path: string, schema: z.ZodType<T>, signal: AbortSignal): Promise<T> {
+export async function readApi<T>(path: string, schema: z.ZodType<T>, signal: AbortSignal, expectedStatus?: number): Promise<T> {
   signal.throwIfAborted();
   const request = new AbortController();
   const cancel = () => request.abort(signal.reason);
@@ -119,9 +121,9 @@ export async function readApi<T>(path: string, schema: z.ZodType<T>, signal: Abo
       : response.status === 429 ? "잠시 후 다시 시도해 주세요."
       : "정보를 불러오지 못했습니다.";
     throw new ReadFailure(message, parsed.success ? parsed.data.retryable : response.status >= 500,
-      parsed.success ? (parsed.data.retryAfterSeconds ?? 0) : 0, code === "INVALID_CURSOR" || code === "CURSOR_EXPIRED", code);
+      parsed.success ? (parsed.data.retryAfterSeconds ?? 0) : 0, code === "INVALID_CURSOR" || code === "CURSOR_EXPIRED", code, response.status);
   }
   const result = schema.safeParse(json);
-  if (!result.success) throw new ReadFailure("응답을 확인하지 못했습니다. 다시 시도해 주세요.", true);
+  if (!result.success || expectedStatus !== undefined && response.status !== expectedStatus) throw new ReadFailure("응답을 확인하지 못했습니다. 다시 시도해 주세요.", true);
   return result.data;
 }

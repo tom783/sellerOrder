@@ -29,8 +29,8 @@ export function TaskPanel({ taskKey }: { taskKey: string }) {
   const tasks = success ? loaded.filter(task => taskIdentity(task) !== success.taskKey) : loaded;
   const addressed = useAddressedTask(taskKey, initialTask, loaded, shown, null), unresolved = addressed !== null;
   const complete = check !== null && check.complete && (tasks.length > 0 || !found.length && !check.items.some(task => task.newer));
-  const { panel, notice } = useRecheck(shown, now, complete && (addressed !== "unresolved" || shown.busy)),
-    onOpen = useViewed(taskKey, unresolved ? [] : loaded, shown, complete && !unresolved);
+  const { panel, notice } = useRecheck(shown, now, complete && (addressed !== "unresolved" || shown.busy));
+  const { onOpen } = useViewed(taskKey, unresolved ? [] : loaded, shown, complete && !unresolved);
   // 고른 일이 끝나 없어졌으면 고르지 않은 것으로 되돌린다. 보던 자리에 있던 초점은 목록에 둔다.
   const retain = unresolved || result?.phase.kind === "checking" || Boolean(success);
   const gone = !retain && fresh && complete && !tasks.length && home.state.status === "ready" ? home.state.data.snapshot : null, seen = useRef(false);

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { businessName, fixtureApi, homeSummary, problem } from "./fixtures.ts";
+import { fixtureProductId, businessName, fixtureApi, homeSummary, problem } from "./fixtures.ts";
 
 test.beforeEach(async ({ page }) => {
   await fixtureApi(page);
@@ -134,7 +134,7 @@ test("하위 메뉴는 고른 메뉴 바로 아래에만 펼쳐지고 지금 위
   expect((await pages.first().boundingBox())!.y).toBeGreaterThan((await parent.boundingBox())!.y);
   expect((await pages.last().boundingBox())!.y).toBeLessThan((await menu(page).getByRole("link", { name: "설정", exact: true }).boundingBox())!.y);
   // 하위 메뉴에 없는 상품 상세에서는 위 메뉴에 면이 간다.
-  await page.goto("/products/product-1");
+  await page.goto(`/products/${fixtureProductId(1)}`);
   const products = menu(page).getByRole("link", { name: "상품", exact: true });
   await expect(products).toHaveAttribute("aria-current", "page");
   expect(await style(products, "background-color")).toBe(face);
@@ -187,7 +187,7 @@ test("키보드 초점은 2px 선으로 보이고 가장자리가 잘리는 줄�
 });
 
 test("가리킴·누름 색은 고르지 않은 줄과 칸에만 바뀐다", async ({ page }) => {
-  await page.goto("/?product=product-1");
+  await page.goto(`/?product=${fixtureProductId(1)}`);
   await expect(page.locator(".task-row[aria-current]")).toHaveCount(1);
   const menuLink = menu(page).getByRole("link", { name: "상품", exact: true });
   for (const [target, hover, pressed] of [
@@ -232,7 +232,7 @@ test("터치 기기에는 가리킴 색이 없고 줄을 누르면 바로 이동
     await row.hover();
     expect(await style(row, "background-color")).toBe(before);
     await row.tap();
-    await expect(touch).toHaveURL(/\/products\/product-2$/);
+    await expect(touch).toHaveURL(new RegExp(String.raw`\/products\/${fixtureProductId(2)}$`));
     await expect(touch.getByRole("heading", { level: 1 })).toHaveText("청송 부사 사과");
   } finally { await context.close(); }
 });

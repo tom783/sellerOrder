@@ -5,6 +5,7 @@ import { saveClaimDelivery, type ClaimDeliveryAction, type DeliveryReply } from 
 import { claimDeliveryCopy as copy } from "./claim-delivery-copy.ts";
 import { useHomeFilter } from "./filter-state.ts";
 import type { DetailTask, ShownTasks } from "./product-tasks.ts";
+import type { TaskEvidence } from "./task-evidence.tsx";
 import { taskIdentity } from "./task-rows.ts";
 
 type Focus = { button: HTMLElement; row: string | null; nextRows: string[]; fallback: boolean };
@@ -110,7 +111,7 @@ const previouslyMarked = (action: ClaimDeliveryAction) => action === "back" ? co
 const checkedLate = (task: DetailTask | undefined) => task?.detail?.claimState === "판매자확인필요" && task.detail?.supplierAnswer?.state === "waiting";
 
 /** 목록을 다시 읽기 전의 줄로 성공이나 사라짐을 판단하지 않는다. */
-export function useClaimDeliveryResult(picked: string, { check, failed, fresh, round }: ShownTasks) {
+export function useClaimDeliveryResult(picked: string, { check, failed, fresh, round }: ShownTasks, evidence?: TaskEvidence) {
   const { entry, settle } = useClaimDelivery();
   const own = entry?.picked === picked ? entry : null;
   useLayoutEffect(() => {
@@ -122,8 +123,11 @@ export function useClaimDeliveryResult(picked: string, { check, failed, fresh, r
     if (!own || own.phase.kind !== "checking") return;
     const { reply } = own.phase;
     if ((!fresh || round === own.round) && !failed) return;
-    const match = fresh ? check?.items.find(task => taskIdentity(task) === own.taskKey) : undefined;
-    const gone = fresh && check?.complete && !check.items.some(task => task.newer) && !match;
+    const whole = evidence ? evidence.check : check;
+    const matches = (task: DetailTask) => taskIdentity(task) === own.taskKey;
+    const match = fresh ? check?.items.find(matches) ?? whole?.items.find(matches) : undefined;
+    if (fresh && !match && evidence && !whole && evidence.state !== "failed") { evidence.request(); return; }
+    const gone = fresh && whole?.complete && !whole.items.some(task => task.newer) && !match;
     const late = own.action === "manual" && checkedLate(match);
     const text = reply.kind === "already" || (late && reply.kind === "conflict") ? previouslyMarked(own.action)
       : reply.kind === "closed" ? copy.autoClosed
@@ -131,7 +135,7 @@ export function useClaimDeliveryResult(picked: string, { check, failed, fresh, r
       : gone ? reply.kind === "missing" ? copy.missing : copy.gone
       : reply.kind === "changed" ? copy.changed : copy.failed;
     settle(own, { kind: gone ? "list" : late ? "late" : "inline", text });
-  }, [own, settle, check, failed, fresh, round]);
+  }, [own, settle, check, evidence, failed, fresh, round]);
   return own;
 }
 

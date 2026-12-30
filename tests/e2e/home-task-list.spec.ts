@@ -1,3 +1,4 @@
+import { fixtureProductId } from "./fixtures.ts";
 import { expect, test, type Page } from "@playwright/test";
 import { future } from "./dispatch-fixture.ts";
 import { afterDueRow, allRows, batchRow, batches, cancelRow, deadlineRow, due, id, listApi, longRow, lowStockRow, manyBatches, otherRow, productRow, sharedRow, soldOutRow, supplierNameRow, tasks, unlinkedClaimRow, unlinkedSaleRow } from "./task-list-data.ts";
@@ -95,7 +96,7 @@ test.describe("읽는 중과 읽지 못함", () => {
   test("상품을 고른 주소로 열어 목록과 상세를 함께 읽는 동안에도 확인하고 있다는 말은 한 번만 알린다", async ({ page }) => {
     let release!: () => void; const hold = new Promise<void>(resolve => { release = resolve; }); await listApi(page, { hold, tasks: [tasks.deadline, tasks.soldOut()] });
     await page.route("**/v1/home/tasks?scope=all*", async route => { await hold; return route.fallback(); });
-    await page.goto("/?product=product-1&row=shipping_deadline");
+    await page.goto(`/?product=${fixtureProductId(1)}&row=shipping_deadline`);
     await expect(page.locator(".work-content").getByText("할 일을 확인하고 있어요")).toBeVisible();
     await expect(page.getByRole("status").filter({ hasText: "할 일을 확인하고 있어요" })).toHaveCount(1);
     release(); await expect(detail(page).locator(".task-fold")).toHaveCount(2);
@@ -268,21 +269,21 @@ test.describe("고른 칸과 상세", () => {
     const scene = { items: [low, apply], tasks: [tasks.lowStock(3), tasks.applyCheck(3)] };
     const same = async (page: Page, badge: RegExp) => { await expect(opened(page)).toHaveCount(1); await expect(opened(page)).toHaveText(badge); await expect(folds(page)).toHaveCount(2); await expect(folds(page).first()).toHaveText(badge); await expect(folds(page).first()).toHaveAttribute("aria-expanded", "true"); };
 
-    for (const [when, path] of [["줄을 적지 않은", "/?product=product-3"], ["없어진 줄을 적은", "/?product=product-3&row=stock_claim"]] as const) test(`${when} 주소`, async ({ page }) => {
+    for (const [when, path] of [["줄을 적지 않은", `/?product=${fixtureProductId(3)}`], ["없어진 줄을 적은", `/?product=${fixtureProductId(3)}&row=stock_claim`]] as const) test(`${when} 주소`, async ({ page }) => {
       await listApi(page, scene); await page.goto(path); await same(page, /안전재고/);
       await rows(page).nth(1).click(); await same(page, /송장 반영 확인/);
       await page.goBack(); await same(page, /안전재고/);
     });
 
     test("상품 화면에서 메뉴의 홈으로 올 때", async ({ page }) => {
-      await listApi(page, scene); await page.goto("/products/product-3");
+      await listApi(page, scene); await page.goto(`/products/${fixtureProductId(3)}`);
       await page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: /^홈/ }).click();
-      await expect(page).toHaveURL(url => url.pathname === "/" && url.searchParams.get("product") === "product-3"); await same(page, /안전재고/);
+      await expect(page).toHaveURL(url => url.pathname === "/" && url.searchParams.get("product") === fixtureProductId(3)); await same(page, /안전재고/);
     });
 
     test("상세를 먼저 읽어도 목록이 줄을 정할 때까지 다른 일을 펼치지 않고, 목록을 읽지 못하면 배지 순서로 편다", async ({ page }) => {
       let release!: () => void; const live = await listApi(page, { ...scene, hold: new Promise<void>(resolve => { release = resolve; }) });
-      await page.goto("/?product=product-3"); await expect.poll(() => live.asked.tasks).toBeGreaterThan(0); await page.waitForTimeout(500);
+      await page.goto(`/?product=${fixtureProductId(3)}`); await expect.poll(() => live.asked.tasks).toBeGreaterThan(0); await page.waitForTimeout(500);
       await expect(folds(page)).toHaveCount(0); await expect(detail(page)).toContainText("할 일을 확인하고 있어요");
       release(); await same(page, /안전재고/);
       live.hold = undefined; live.status = 503; await page.reload();
@@ -290,7 +291,7 @@ test.describe("고른 칸과 상세", () => {
     });
 
     test("고른 줄이 다시 확인한 뒤 없어지면 목록과 상세가 함께 옮긴다", async ({ page }) => {
-      const live = await listApi(page, { ...scene, unknownRow: true }); await page.goto("/?product=product-3&row=other"); await same(page, /송장 반영 확인/);
+      const live = await listApi(page, { ...scene, unknownRow: true }); await page.goto(`/?product=${fixtureProductId(3)}&row=other`); await same(page, /송장 반영 확인/);
       live.items = [low]; live.tasks = [tasks.lowStock(3), tasks.blank(8)]; live.unknownRow = false;
       await list(page).getByRole("button", { name: /다시 확인하기$/ }).click();
       await expect(rows(page)).toHaveCount(1); await expect(opened(page)).toHaveText(/안전재고/); await expect(detail(page)).toContainText("안전재고");

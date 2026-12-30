@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page, type Request, type Route } from "@playwright/test";
 import { automatic, dispatchApi, unknownCounts } from "./dispatch-fixture.ts";
 import { quietApi, quietCounts, sentBatches, type QuietScene } from "./empty-states-data.ts";
-import { problem } from "./fixtures.ts";
+import { fixtureProductId, problem } from "./fixtures.ts";
 import { listen } from "./spoken.ts";
 import { claimCheckExchange, claimRead, minusInventory, orderRead, pausedInventory, stockCheck, stockDiscrepancy } from "./task-check-data.ts";
 import { lowStock } from "./task-detail-data.ts";
@@ -19,7 +19,7 @@ const names = (page: Page) => page.getByRole("button").filter({ hasText: /다시
 const press = async (button: Locator) => { await button.focus(); await button.page().keyboard.press("Enter"); };
 const down = (route: Route) => route.fulfill({ status: 503, json: problem("TEMPORARILY_UNAVAILABLE", 503, true) });
 const limited = (seconds: number) => (route: Route) => route.fulfill({ status: 429, json: { ...problem("RATE_LIMITED", 429, true), retryAfterSeconds: seconds } });
-const still = "아직 확인하지 못했어요", home = "/?product=product-1", rowsUrl = /\/v1\/home\/tasks\?.*view=rows/, tasksUrl = /\/v1\/home\/tasks\?(?!.*view=rows)/;
+const still = "아직 확인하지 못했어요", home = `/?product=${fixtureProductId(1)}`, rowsUrl = /\/v1\/home\/tasks\?.*view=rows/, tasksUrl = /\/v1\/home\/tasks\?(?!.*view=rows)/;
 const stockUrl = "**/v1/sales-options/*/inventory", claimUrl = "**/v1/claims/*", orderUrl = "**/v1/orders/*", messageUrl = "**/v1/claims/*/manual-message";
 /** 문을 열 때까지 답을 붙잡는다. */
 async function hold(page: Page, url: string | RegExp) { let open!: () => void; const wait = new Promise<void>(resolve => { open = resolve; }); await page.route(url, async route => { await wait; await route.fallback(); }); return open; }
@@ -219,12 +219,12 @@ test.describe("눌렀는데 또 실패하면 그 자리에서 한 번만 알린�
   test("읽는 동안 다른 상품을 고르면 새 상세의 글만 읽는다", async ({ page }) => {
     const spoken = await listen(page), live = await kindApi(page, { tasks: [lowStock], coverage: "partial" }), button = again(detail(page), "열어 둔 할 일"); await page.goto(home); await expect(button).toBeVisible(); await page.waitForLoadState("networkidle");
     const open = await hold(page, tasksUrl); live.snapshot = "next"; const asked = page.waitForRequest(tasksUrl); await press(button); await asked;
-    await list(page).getByRole("link", { name: /성주 참외/ }).click(); await expect(page).toHaveURL(/product-9/); await expect(button).toHaveCount(0); await spoken.forget();
+    await list(page).getByRole("link", { name: /성주 참외/ }).click(); await expect(page).toHaveURL(new RegExp(String.raw`${fixtureProductId(9)}`)); await expect(button).toHaveCount(0); await spoken.forget();
     open(); await expect(button).toBeVisible(); await page.waitForLoadState("networkidle"); expect(await spoken.failures()).toEqual(["할 일을 다 확인하지 못했어요"]); await expect(page.getByText(still)).toHaveCount(0);
   });
   test("또 실패했다고 알린 뒤 다른 상품을 고르면 앞의 말을 숨은 글로도 남기지 않는다", async ({ page }) => {
     const spoken = await listen(page); await kindApi(page, { tasks: [lowStock], coverage: "partial" }); await page.goto(home); expect(await after(page, spoken, again(detail(page), "열어 둔 할 일"))).toEqual([still]); await expect(page.getByText(still)).toHaveCount(1);
-    await list(page).getByRole("link", { name: /성주 참외/ }).click(); await expect(page).toHaveURL(/product-9/); await expect(again(detail(page), "열어 둔 할 일")).toBeVisible(); await expect(page.getByText(still)).toHaveCount(0);
+    await list(page).getByRole("link", { name: /성주 참외/ }).click(); await expect(page).toHaveURL(new RegExp(String.raw`${fixtureProductId(9)}`)); await expect(again(detail(page), "열어 둔 할 일")).toBeVisible(); await expect(page.getByText(still)).toHaveCount(0);
   });
 
   // 빈 알림 자리가 먼저 있고 거기에 글이 들어가야 읽는다. 글을 담은 채 새로 생긴 자리는 읽지 않는 화면 읽기 프로그램이 있다.
@@ -260,10 +260,16 @@ test("제목 위에 상품과 무관한 할 일 줄이 있으면 제목은 지�
 });
 
 for (const where of ["홈 요약", "열어 둔 할 일"] as const) test(`${where}의 429가 상세에도 적용되고 기다림이 끝나야 다시 요청한다`, async ({ page }) => {
-  const live = await kindApi(page, { tasks: [lowStock], coverage: "partial" });
+  const live = await kindApi(page, { tasks: [lowStock], coverage: "partial", scoped: where !== "열어 둔 할 일" });
   const url = where === "홈 요약" ? "**/v1/home/summary" : tasksUrl;
-  let calls = 0;
-  await page.route(url, route => ++calls === 1 ? limited(8)(route) : route.fallback());
+  let calls = 0, legacyCalls = 0;
+  await page.route(url, route => {
+    if (where === "열어 둔 할 일" && !new URL(route.request().url()).searchParams.has("productId")) {
+      legacyCalls++;
+      return route.fallback();
+    }
+    return ++calls === 1 ? limited(8)(route) : route.fallback();
+  });
   await page.clock.install();
   await page.goto(home);
   const button = again(detail(page), "열어 둔 할 일");
@@ -285,6 +291,7 @@ for (const where of ["홈 요약", "열어 둔 할 일"] as const) test(`${where
   await page.keyboard.press("Enter");
   await expect(button).toHaveCount(0);
   expect(calls).toBe(2);
+  expect(legacyCalls).toBe(where === "열어 둔 할 일" ? 1 : 0);
 });
 
 test("홈 요약에 답이 없으면 확인하지 못했다고 표시하고 누른 뒤에만 다시 읽는다", async ({ page }) => {

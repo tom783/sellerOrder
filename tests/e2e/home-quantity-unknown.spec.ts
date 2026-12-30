@@ -1,9 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { components } from "../../apps/web/app/_shell/api.generated.ts";
 import { asOf, counts, dispatchApi, dispatchProducts, overdue, productDispatches, today, unknownCounts } from "./dispatch-fixture.ts";
-import { homeSummary, problem } from "./fixtures.ts";
+import { fixtureProductId, homeSummary, problem } from "./fixtures.ts";
 import { connectionRequired, kindApi, product, soldOutTask, trackingInput } from "./task-kind-data.ts";
-import { detailProduct } from "./task-detail-data.ts";
+import { detailProduct, fixtureTasksOf } from "./task-detail-data.ts";
 import { taskIdentity } from "../../apps/web/app/_shell/home/task-rows.ts";
 
 type S = components["schemas"];
@@ -37,11 +37,12 @@ const addressedPath = `${productPath}&taskDetail=${encodeURIComponent(taskIdenti
 const soldOut = { ...soldOutTask, products: quantityTask.products };
 const absentMessage = "보던 할 일은 처리됐거나 없어졌어요";
 
-async function taskReply(page: Page, items: S["HomeTask"][], snapshot = homeSummary.snapshot) {
+async function taskReply(page: Page, tasks: S["HomeTask"][], snapshot = homeSummary.snapshot) {
   await page.route("**/v1/home/tasks?*", route => {
     const params = new URL(route.request().url()).searchParams;
     if (params.has("view") || params.get("scope") !== "all" || params.has("filter")) return route.fallback();
-    return route.fulfill({ json: { items, snapshot, asOf, nextCursor: null, hasMore: false, scope: "all", filter: "all", coverage: "complete",
+    const productId = params.get("productId"), items = productId === null ? tasks : fixtureTasksOf(tasks, productId);
+    return route.fulfill({ json: { items, snapshot, asOf, ...(productId !== null && { productId }), nextCursor: null, hasMore: false, scope: "all", filter: "all", coverage: "complete",
       total: { value: items.length, asOf, stale: false, state: "known" } } });
   });
 }
@@ -352,7 +353,7 @@ test("수량이 알려지지 않은 주문은 상품 내역과 발주서의 합�
     const data = productDispatches(index);
     return { ...data, coverage: "partial", items: data.items.map(row => ({ ...row, quantity: row.group === "sent_today" ? null : row.quantity })) };
   };
-  await page.goto(`${dispatchPath}&product=product-6`);
+  await page.goto(`${dispatchPath}&product=${fixtureProductId(6)}`);
   await expect(productDispatch(page)).toContainText("보냄 3건(수량 확인 못 함)");
   await expect(productDispatch(page)).not.toContainText(quantityHelp);
 });
