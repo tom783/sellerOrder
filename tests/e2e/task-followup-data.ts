@@ -1,3 +1,4 @@
+import { fixtureProductId } from "./fixtures.ts";
 import type { components } from "../../apps/web/app/_shell/api.generated.ts";
 import type { components as trade } from "../../apps/web/app/_shell/trade-api.generated.ts";
 import { inventory, kst, task } from "./task-detail-data.ts";
@@ -7,7 +8,7 @@ import { claimCheckExchange } from "./task-check-data.ts";
 /** 확정 그림이 없는 종류의 상세(T277-257)의 합성 할 일. 값은 모양이 같은 종류의 그림을 따른 것이고 실제 주문이나 공급처, 송장번호가 아니다. */
 type S = components["schemas"];
 type Inventory = trade["schemas"]["OptionInventory"];
-const option = { target: { kind: "sale_option", id: "option-product-1", salesSourceId: null, listingIdentity: null } } as const;
+const option = { target: { kind: "sale_option", id: `option-${fixtureProductId(1)}`, salesSourceId: null, listingIdentity: null } } as const;
 const gangwon = { supplierId: "supplier-6", name: "강원예시식품" }, tongyeong = { supplierId: "supplier-3", name: "통영예시수산" }, sangju = { supplierId: "supplier-4", name: "상주예시농원" };
 
 const soldOut = { ...option, group: "stock_claim", taskKind: "inventory_out_of_stock", badgeKind: "out_of_stock", processingAction: "inventory_out_of_stock", deadline: null, reason: "재고가 없는 상품을 확인해 주세요." } as const;

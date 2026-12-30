@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { mount } from "./controls-mount.ts";
 import { dispatchApi } from "./dispatch-fixture.ts";
 import { quietApi } from "./empty-states-data.ts";
-import { fixtureApi } from "./fixtures.ts";
+import { fixtureProductId, fixtureApi } from "./fixtures.ts";
 import { lowStock, shipping, soldOut } from "./task-detail-data.ts";
 import { kindApi, noResponse } from "./task-kind-data.ts";
 import { listApi } from "./task-list-data.ts";
@@ -164,25 +164,25 @@ const screens: Screen[] = [
     { name: "펼치기", kind: "text", find: page => page.getByRole("button", { name: /펼치기$/ }) },
     { name: "발주 상품 줄", kind: "row", find: page => page.locator(".dispatch-row").nth(1) },
   ] },
-  { name: "고른 상품의 발주", open: async page => { await dispatchApi(page); await page.goto("/?homeFilter=today_dispatch&product=product-1"); }, spots: [
+  { name: "고른 상품의 발주", open: async page => { await dispatchApi(page); await page.goto(`/?homeFilter=today_dispatch&product=${fixtureProductId(1)}`); }, spots: [
     { name: "발주 요약 보기", kind: "text", find: page => page.getByRole("link", { name: "발주 요약 보기" }) },
   ] },
-  { name: "할 일 상세", open: async page => { await kindApi(page, { tasks: [soldOut, shipping, lowStock] }); await page.goto("/?product=product-1"); }, spots: [
+  { name: "할 일 상세", open: async page => { await kindApi(page, { tasks: [soldOut, shipping, lowStock] }); await page.goto(`/?product=${fixtureProductId(1)}`); }, spots: [
     { name: "접힌 할 일", kind: "line", find: page => page.locator(".work-area h2 > button[aria-expanded=false]").first() },
   ] },
-  { name: "한 칸으로 쌓은 할 일 상세", open: async page => { await page.setViewportSize({ width: 900, height: 900 }); await kindApi(page, { tasks: [soldOut, shipping] }); await page.goto("/?product=product-1"); }, spots: [
+  { name: "한 칸으로 쌓은 할 일 상세", open: async page => { await page.setViewportSize({ width: 900, height: 900 }); await kindApi(page, { tasks: [soldOut, shipping] }); await page.goto(`/?product=${fixtureProductId(1)}`); }, spots: [
     { name: "선택 풀기", kind: "text", find: page => page.getByRole("link", { name: "선택 풀기" }) },
   ] },
-  { name: "발주 확인이 없는 할 일", open: async page => { await kindApi(page, { tasks: [{ ...noResponse, products: Array.from({ length: 7 }, (_, index) => ({ ...noResponse.products[0]!, productId: `product-${index + 1}`, salesOptionId: `option-${index}` })) }] }); await page.goto("/?product=product-1"); }, spots: [
+  { name: "발주 확인이 없는 할 일", open: async page => { await kindApi(page, { tasks: [{ ...noResponse, products: Array.from({ length: 7 }, (_, index) => ({ ...noResponse.products[0]!, productId: fixtureProductId(index + 1), salesOptionId: `option-${index}` })) }] }); await page.goto(`/?product=${fixtureProductId(1)}`); }, spots: [
     { name: "나머지 상품 보기", kind: "line", find: page => page.getByRole("button", { name: /^나머지 상품/ }) },
   ] },
-  { name: "읽지 못한 할 일", open: async page => { await kindApi(page, { tasks: [lowStock], inventory: null }); await page.goto("/?product=product-1"); }, spots: [
+  { name: "읽지 못한 할 일", open: async page => { await kindApi(page, { tasks: [lowStock], inventory: null }); await page.goto(`/?product=${fixtureProductId(1)}`); }, spots: [
     { name: "값만 다시 확인하기", kind: "text", find: page => page.locator(".work-area").getByRole("button", { name: /다시 확인하기/ }) },
   ] },
-  { name: "다 확인하지 못한 할 일", open: async page => { await kindApi(page, { tasks: [lowStock], coverage: "partial" }); await page.goto("/?product=product-1"); }, spots: [
+  { name: "다 확인하지 못한 할 일", open: async page => { await kindApi(page, { tasks: [lowStock], coverage: "partial" }); await page.goto(`/?product=${fixtureProductId(1)}`); }, spots: [
     { name: "다시 확인하기", kind: "primary", find: page => page.locator(".work-area .task-recheck button") },
   ] },
-  { name: "좁은 상품 상세", open: async page => { await page.setViewportSize({ width: 390, height: 844 }); await fixtureApi(page); await page.goto("/products/product-1"); }, spots: [
+  { name: "좁은 상품 상세", open: async page => { await page.setViewportSize({ width: 390, height: 844 }); await fixtureApi(page); await page.goto(`/products/${fixtureProductId(1)}`); }, spots: [
     { name: "‹ 상품", kind: "text", find: page => page.getByRole("link", { name: "상품", exact: true }).and(page.locator(".product-back")) },
   ] },
   { name: "상품 화면", open: async page => { await fixtureApi(page); await page.goto("/products"); }, spots: [

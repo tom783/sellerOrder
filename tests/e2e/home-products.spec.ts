@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { dashboard, homeSummary, fixtureApi, oldRows, problem, productPage, products, r138ProductExceptions } from "./fixtures.ts";
+import { fixtureProductId, dashboard, homeSummary, fixtureApi, oldRows, problem, productPage, products, r138ProductExceptions } from "./fixtures.ts";
 
 test.beforeEach(async ({ page }) => { await fixtureApi(page); });
 
@@ -21,7 +21,7 @@ test("표시줄이 없는 옛 서버의 홈은 같은 제품 목록을 쓰고 �
   const quantities = await metrics.innerText();
   const position = await home.boundingBox();
   await rows.first().focus(); await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(url => url.pathname === "/" && url.searchParams.get("product") === "product-1");
+  await expect(page).toHaveURL(url => url.pathname === "/" && url.searchParams.get("product") === fixtureProductId(1));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(products[0]!.name);
   await expect(rows.first()).toHaveAttribute("aria-current", "true");
   await expect(home).toHaveAttribute("aria-current", "page");
@@ -53,7 +53,7 @@ test("표시줄이 없는 옛 서버의 홈은 같은 제품 목록을 쓰고 �
 
 test("홈 검색은 선택 상품과 독립이며 풀기·제품 화면 전환에도 검색과 순서를 유지한다", async ({ page }) => {
   await page.setViewportSize({ width: 959, height: 900 }); // "선택 풀기"는 한 칸으로 쌓는 폭에 있다.
-  await page.goto("/?product=product-1&salesChannel=토스쇼핑");
+  await page.goto(`/?product=${fixtureProductId(1)}&salesChannel=토스쇼핑`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(products[0]!.name);
   const search = page.getByRole("searchbox", { name: "상품명 검색", exact: true });
   await search.fill("사과"); await search.press("Enter");
@@ -70,7 +70,7 @@ test("홈 검색은 선택 상품과 독립이며 풀기·제품 화면 전환�
   await expect(search).toHaveValue("사과");
   await expect(page.locator(".product-index-row")).toHaveCount(2);
   await page.locator(".product-index-row").first().click();
-  await expect(page).toHaveURL(url => url.pathname === "/products/product-2");
+  await expect(page).toHaveURL(url => url.pathname === `/products/${fixtureProductId(2)}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(products[1]!.name);
   expect(new URL(page.url()).searchParams.has("q")).toBe(false);
 });
@@ -82,7 +82,7 @@ test("홈 상세의 늦은 응답과 선택 풀기는 최신 선택이나 기본
   const pending = new Promise<void>(resolve => { release = resolve; });
   const requested = new Promise<void>(resolve => { started = resolve; });
   const finished = new Promise<void>(resolve => { settled = resolve; });
-  await page.route("**/v1/products/product-1*", async route => { started(); await pending; await route.fulfill({ json: products[0] }).catch(() => {}); settled(); });
+  await page.route(`**/v1/products/${fixtureProductId(1)}*`, async route => { started(); await pending; await route.fulfill({ json: products[0] }).catch(() => {}); settled(); });
   await page.setViewportSize({ width: 959, height: 900 });
   await page.goto("/");
   await page.locator(".task-row").nth(0).click(); await requested;
@@ -101,7 +101,7 @@ test("홈 선택 상세는 홈 요약 실패와 독립이고 세 숫자 자리�
   let release!: () => void;
   const pending = new Promise<void>(resolve => { release = resolve; });
   await page.route("**/v1/home/summary", async route => { await pending; await route.fulfill({ status: 503, json: problem("UNAVAILABLE", 503, true) }); });
-  await page.goto("/?product=product-1");
+  await page.goto(`/?product=${fixtureProductId(1)}`);
   await expect(page.locator(".metric-header")).toHaveCount(4);
   await expect(page.locator(".metric-unknown")).toHaveText(["확인 중", "확인 중", "확인 중", "확인 중"]);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(products[0]!.name);
@@ -119,7 +119,7 @@ test("옛 서버에서 홈 목록의 빈 검색·조회 실패·인가 거부는
   let release!: () => void;
   const pending = new Promise<void>(resolve => { release = resolve; });
   await page.route("**/v1/products?*", async route => { await pending; await route.fulfill({ json: productPage }); });
-  await page.goto("/?product=product-1");
+  await page.goto(`/?product=${fixtureProductId(1)}`);
   const list = page.getByRole("region", { name: "상품 목록", exact: true });
   await expect(list.getByRole("status")).toContainText("상품 목록 불러오는 중");
   release();
@@ -154,7 +154,7 @@ for (const invalid of [400, 410, "snapshot"] as const) test(`옛 서버의 홈 �
     }
     return route.fulfill({ json: { ...productPage, items: [products[1]], hasMore: !expired, nextCursor: expired ? null : "page-2" } });
   });
-  await page.goto("/?product=product-1");
+  await page.goto(`/?product=${fixtureProductId(1)}`);
   const search = page.getByRole("searchbox", { name: "상품명 검색", exact: true });
   await search.fill("사과"); await search.press("Enter");
   await page.getByRole("button", { name: "상품 더 보기", exact: true }).click();
@@ -169,13 +169,13 @@ for (const invalid of [400, 410, "snapshot"] as const) test(`옛 서버의 홈 �
 });
 
 test("홈 연결 필요와 명시적 상세 이동은 각 화면의 메뉴·조회 경로를 쓴다", async ({ page }) => {
-  for (const [name, path, menu] of [["이 상품의 주문", "/sales/orders", "주문·발주"], ["발주 내역과 다음 발주", "/sales/batches", "주문·발주"], ["이 상품의 예외", "/sales/exceptions", "주문·발주"], ["상품 상세", "/products/product-1", "상품"], ["상품별 발주 설정", "/products/product-1/fulfillment", "상품"], ["판매 금액", "/products/product-1/sales", "상품"]] as const) {
-    await page.goto("/?product=product-1&salesChannel=토스쇼핑");
+  for (const [name, path, menu] of [["이 상품의 주문", "/sales/orders", "주문·발주"], ["발주 내역과 다음 발주", "/sales/batches", "주문·발주"], ["이 상품의 예외", "/sales/exceptions", "주문·발주"], ["상품 상세", `/products/${fixtureProductId(1)}`, "상품"], ["상품별 발주 설정", `/products/${fixtureProductId(1)}/fulfillment`, "상품"], ["판매 금액", `/products/${fixtureProductId(1)}/sales`, "상품"]] as const) {
+    await page.goto(`/?product=${fixtureProductId(1)}&salesChannel=토스쇼핑`);
     const detail = page.getByRole("region", { name: "선택한 상품", exact: true });
     await detail.getByRole("link", { name, exact: name !== "판매 금액" }).click();
     await expect(page).toHaveURL(url => url.pathname === path);
     await expect(page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: menu, exact: true })).toHaveAttribute("aria-current", menu === "상품" ? "page" : "true");
-    if (menu === "주문·발주") expect(new URL(page.url()).searchParams.get("productId")).toBe("product-1");
+    if (menu === "주문·발주") expect(new URL(page.url()).searchParams.get("productId")).toBe(fixtureProductId(1));
   }
   await oldRows(page);
   await page.goto("/");
@@ -200,7 +200,7 @@ test("홈 좁은 폭에서도 세 자리 수량은 토큰 크기의 한 줄이�
 test("R138 상품 연결 일은 발주·상품으로 읽고 검색·선택에서도 전체 연결 필요와 수량을 유지한다(옛 서버)", async ({ page }) => {
   await oldRows(page);
   await page.route("**/v1/exceptions?*", route => {
-    const productId = new URL(route.request().url()).searchParams.get("productId") ?? "product-1";
+    const productId = new URL(route.request().url()).searchParams.get("productId") ?? fixtureProductId(1);
     const product = products.find(row => row.id === productId)!;
     return route.fulfill({ json: { items: r138ProductExceptions.map(row => ({ ...row, productId, productName: product.name })), asOf: dashboard.asOf, hasMore: false, nextCursor: null } });
   });

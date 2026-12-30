@@ -1,3 +1,4 @@
+import { fixtureProductId } from "./fixtures.ts";
 import { expect, test, type Page } from "@playwright/test";
 import { cancelRow, deadlineRow, listApi, rowsPage, tasks, unlinkedSaleRow } from "./task-list-data.ts";
 import { timeMissing, timeMissingRow, timeMissingSupplier, unlinkedCancel, unlinkedClaimRow, unlinkedReturn } from "./task-kind-data.ts";
@@ -56,7 +57,7 @@ test.describe("눌러 열기", () => {
   });
 
   test("발주 시각이 없어 기다리는 주문은 그 상품의 상세에 섞이지 않는다", async ({ page }) => {
-    const own = { ...tasks.deadline, products: [{ ...tasks.deadline.products[0]!, productId: "product-1" }] }, mixed = { ...timeMissing, products: [timeMissing.products[0]!] };
+    const own = { ...tasks.deadline, products: [{ ...tasks.deadline.products[0]!, productId: fixtureProductId(1) }] }, mixed = { ...timeMissing, products: [timeMissing.products[0]!] };
     await listApi(page, { ...all, tasks: [own, mixed] }); await page.goto("/");
     await expect(detail(page).locator(".task-single")).toBeVisible(); await expect(detail(page)).not.toContainText("발주 시각을 확인해 주세요");
   });

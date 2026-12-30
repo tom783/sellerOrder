@@ -1,8 +1,8 @@
 import type { Page } from "@playwright/test";
 import type { components } from "../../apps/web/app/_shell/api.generated.ts";
 import { automatic, counts, dispatchApi, future, row as batch, sent, type Scene as DispatchScene } from "./dispatch-fixture.ts";
-import { homeSummary, problem } from "./fixtures.ts";
-import { detailProduct, kst, longName, mandarin, now } from "./task-detail-data.ts";
+import { fixtureProductId, homeSummary, problem } from "./fixtures.ts";
+import { detailProduct, fixtureTasksOf, kst, longName, mandarin, now } from "./task-detail-data.ts";
 
 type S = components["schemas"];
 type Row = S["HomeTaskRow"];
@@ -20,7 +20,7 @@ export const id = (value: number) => `00000000-0000-4000-8000-${String(value).pa
 export const due = (kind: NonNullable<Badge["deadline"]>["kind"], day: number, time: string | null) => ({ kind, when: { precision: time ? "datetime" as const : "date" as const, date: `2026-12-${day}`, at: time ? kst(day, time) : null } });
 
 /** 상품 줄. 같은 상품이 묶음마다 한 줄씩 있을 수 있어 id에 묶음도 넣는다. */
-export const productRow = (index: number, displayName: string, group: Row["group"], amount: number | null, patch: Partial<Row> = {}): Row => ({ id: `row-${group}-${index}`, kind: "product", group, displayName, representativeProductId: `product-${index}`,
+export const productRow = (index: number, displayName: string, group: Row["group"], amount: number | null, patch: Partial<Row> = {}): Row => ({ id: `row-${group}-${index}`, kind: "product", group, displayName, representativeProductId: fixtureProductId(index),
   productCount: 1, matchedProductName: null, taskCount: 1, urgent: false, sortRevenue: money(amount), badge: null, ...patch });
 export const batchRow = (dispatch: NonNullable<Row["dispatch"]>, urgent = dispatch.group === "overdue"): Row => ({ id: `row-${dispatch.id}`, kind: "dispatch", group: "pending_dispatch", displayName: dispatch.supplierName, representativeProductId: null, productCount: 0,
   matchedProductName: null, taskCount: 1, urgent, sortRevenue: null, dispatch });
@@ -28,9 +28,9 @@ const connectionTarget = (index: number, optionText: string) => ({ kind: "listin
 
 export const deadlineRow = productRow(1, mandarin, "shipping_deadline", 1248000, { urgent: true, badge: badge("tracking_check", { deadline: due("shipping", 24, "15:00") }) });
 export const batches = [
-  batch(id(1), "여수예시수산", "overdue", 4, { scheduledAt: kst(23, "16:00"), productPreview: { products: [{ productId: "product-1", name: "여수 돌산 갓김치 2kg", orderCount: 4 }], remainingProductCount: 0, remainingOrderCount: 0 } }),
-  batch(id(2), "나주예시농원", "today", 6, { productPreview: { products: [{ productId: "product-3", name: "나주 신고배 선물세트 7.5kg", orderCount: 6 }], remainingProductCount: 0, remainingOrderCount: 0 } }),
-  batch(id(3), "통영예시수산", "today", 3, { route: "manual", productPreview: { products: [{ productId: "product-4", name: "통영 건멸치 1kg", orderCount: 3 }], remainingProductCount: 0, remainingOrderCount: 0 } }),
+  batch(id(1), "여수예시수산", "overdue", 4, { scheduledAt: kst(23, "16:00"), productPreview: { products: [{ productId: fixtureProductId(1), name: "여수 돌산 갓김치 2kg", orderCount: 4 }], remainingProductCount: 0, remainingOrderCount: 0 } }),
+  batch(id(2), "나주예시농원", "today", 6, { productPreview: { products: [{ productId: fixtureProductId(3), name: "나주 신고배 선물세트 7.5kg", orderCount: 6 }], remainingProductCount: 0, remainingOrderCount: 0 } }),
+  batch(id(3), "통영예시수산", "today", 3, { route: "manual", productPreview: { products: [{ productId: fixtureProductId(4), name: "통영 건멸치 1kg", orderCount: 3 }], remainingProductCount: 0, remainingOrderCount: 0 } }),
 ];
 /** 12장. 앞의 세 장 뒤로 아홉 장이 접힌다. */
 export const manyBatches = [
@@ -50,7 +50,7 @@ export const afterDueRow: Row = { id: "row-after-due", kind: "supplier", group: 
   supplierTask: { taskKind: "dispatch_after_due", supplierId: "supplier-gangwon", supplierName: "강원예시식품", orderCount: 2, scheduledAt: kst(25, "09:00"), earliestDeadline: { precision: "date", date: "2026-12-24", at: null } } };
 export const unlinkedClaimRow: Row = { id: "row-unlinked-claim", kind: "unlinked_claim", group: "stock_claim", displayName: "영동 포도 2kg", representativeProductId: null, productCount: 0, matchedProductName: null, taskCount: 1, urgent: true, sortRevenue: null, optionName: "2kg",
   listing: { salesSourceId: "source-1", listingIdentity: connectionTarget(2, "2kg").listingIdentity, productName: "영동 포도 2kg", optionName: "2kg" }, badge: badge("cancel_check") };
-export const sharedRow: Row = { id: "row-shared", kind: "shared", group: "other", displayName: "제주 감귤", representativeProductId: "product-5", productCount: 3, matchedProductName: null, taskCount: 1, urgent: false, sortRevenue: money(300000),
+export const sharedRow: Row = { id: "row-shared", kind: "shared", group: "other", displayName: "제주 감귤", representativeProductId: fixtureProductId(5), productCount: 3, matchedProductName: null, taskCount: 1, urgent: false, sortRevenue: money(300000),
   taskId: "task-shared", processingAction: "template_input", target: { kind: "batch", id: id(70), salesSourceId: null, listingIdentity: null }, badge: badge("order_sheet_blank") };
 export const otherRow = productRow(6, "공주 햇밤 1kg", "other", 0, { taskCount: 3, badge: badge("tracking_input", { multipleKinds: true }) });
 export const longRow = productRow(7, longName, "other", 987654321, { taskCount: 12, badge: badge("supply_connection_removed", { multipleKinds: true }) });
@@ -58,7 +58,7 @@ export const allRows = [deadlineRow, ...batches.map(item => batchRow(item)), sol
 
 /** 상세가 읽는 할 일. 첫 상품의 마감 하나뿐이다. */
 const task = (key: string, index: number, patch: Partial<Task>): Task => ({ id: key, processingAction: "template_input", category: "발주·상품", urgent: false, relation: "product", state: "열림", target: { kind: "order_item", id: `order-${key}`, salesSourceId: null, listingIdentity: null },
-  products: [{ productId: `product-${index}`, productName: mandarin, salesOptionId: `option-${index}`, optionName: "로얄과 / 3kg" }], dueAt: null, reason: "필수 입력 칸을 확인해 주세요.", affectedCount: 1, actions: [], ...patch });
+  products: [{ productId: fixtureProductId(index), productName: mandarin, salesOptionId: `option-${index}`, optionName: "로얄과 / 3kg" }], dueAt: null, reason: "필수 입력 칸을 확인해 주세요.", affectedCount: 1, actions: [], ...patch });
 export const tasks = {
   deadline: task("deadline", 1, { group: "shipping_deadline", category: "송장", processingAction: "tracking_input", urgent: true, state: "긴급", dueAt: kst(24, "15:00"), badgeKind: "tracking_check", deadline: due("shipping", 24, "15:00"), reason: "오늘 15:00까지 발송을 확인해 주세요" }),
   soldOut: (index = 1) => task("sold-out", index, { group: "stock_claim", processingAction: "supplier_resolution", urgent: true, state: "긴급", badgeKind: "out_of_stock", deadline: null, reason: "품절 상품의 발주를 확인해 주세요" }),
@@ -120,7 +120,9 @@ export async function listApi(page: Page, patch: Partial<ListScene> = {}) {
       return route.fulfill({ json: { items, nextCursor: null, hasMore: false, asOf: now, snapshot: params.get("homeSnapshot"), filter, scope, category: null, coverage: "complete", total: counted(scene.stale)(items.length) } });
     }
     asked.tasks++;
-    return route.fulfill({ json: { items: scene.tasks, nextCursor: null, hasMore: false, asOf: now, snapshot: params.get("homeSnapshot"), filter: "all", scope: "all", category: null, ...(scene.partialTasks ? { coverage: "partial", total: unknown } : { coverage: "complete", total: known(scene.tasks.length) }) } });
+    const productId = params.get("productId"), items = productId === null ? scene.tasks : fixtureTasksOf(scene.tasks, productId);
+    return route.fulfill({ json: { items, ...(productId !== null && { productId }), nextCursor: null, hasMore: false, asOf: now, snapshot: params.get("homeSnapshot"), filter: "all", scope: "all", category: null,
+      ...(scene.partialTasks ? { coverage: "partial", total: unknown } : { coverage: "complete", total: known(items.length) }) } });
   });
   await page.route("**/v1/home/dispatches?*", route => { asked.dispatches++;
     const params = new URL(route.request().url()).searchParams;

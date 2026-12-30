@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { fixtureProductId } from "./fixtures.ts";
+import { expect, test, type Page, type Request } from "@playwright/test";
 import { claimCheckCancel, claimCheckExchange, claimRead, orderRead, connectionLong, connectionRenamed, minusInventory, pausedInventory, productRemoved, productRemovedRow, stockCheck, stockDiscrepancy, supplyChanged, supplyRemoved, supplyRequested, trackingDuplicate, trackingFormat } from "./task-check-data.ts";
 import { detailProduct, inventory, lowStock } from "./task-detail-data.ts";
 import { bothSoldOut, collecting, collectionNoticeAgain, emptyInventory, emptyOrdered, emptyUnset, sendBackOwn, stockSoldOut } from "./task-followup-data.ts";
@@ -6,7 +7,7 @@ import { batch, kindApi, noResponseSeven } from "./task-kind-data.ts";
 import { cancelRow, deadlineRow, listApi, productRow, tasks, unlinkedSaleRow } from "./task-list-data.ts";
 
 /** 확인할 일의 상세(T277-257) 가운데 브라우저가 있어야 보이는 것. 글과 줄은 apps/web/app/_shell/home/task-checks.test.ts가 본다. */
-const home = "/?product=product-1", phone = { width: 390, height: 844 };
+const home = `/?product=${fixtureProductId(1)}`, phone = { width: 390, height: 844 };
 const detail = (page: Page) => page.locator(".home-product-detail");
 const title = (page: Page) => detail(page).getByRole("heading", { level: 1 });
 const reason = (page: Page) => detail(page).locator(".task-reason");
@@ -250,14 +251,30 @@ test.describe("보던 할 일이 없어짐(R422)", () => {
   test("같은 상품에 남은 일이 있으면 그 일을, 없으면 목록의 첫 줄을 열고 다른 줄을 고를 때까지 알린다", async ({ page }) => {
     const live = await listApi(page, { items: [two, deadlineRow], tasks: [tasks.soldOut(3), tasks.returned(3), tasks.deadline], unknownRow: true });
     await page.goto("/");
+    await expect(reason(page)).toHaveText(tasks.deadline.reason);
     await line(page, name).click();
     await folds(page).filter({ hasText: "반품 확인" }).click();
     // 같은 할 일이 그대로면 다시 확인해도 보던 것을 펼쳐 두고 알리지 않는다. 할 일의 id는 확인할 때마다 바뀐다.
     Object.assign(live, { snapshot: "snapshot-2", tasks: [tasks.soldOut(3), tasks.returned(3), tasks.deadline].map(task => ({ ...task, id: `${task.id}-2` })) });
-    await recheck(page).click();
-    await expect.poll(() => live.asked.tasks).toBe(2);
-    await expect(folds(page).filter({ hasText: "반품 확인" })).toHaveAttribute("aria-expanded", "true");
-    await expect(gone(page)).toHaveCount(0);
+    const requests: Record<string, string>[] = [];
+    const collect = (request: Request) => {
+      const { pathname, searchParams } = new URL(request.url());
+      if (pathname === "/v1/home/tasks" && searchParams.get("view") !== "rows") requests.push(Object.fromEntries(searchParams));
+    };
+    page.on("request", collect);
+    try {
+      const refreshed = page.waitForResponse(response => {
+        const { pathname, searchParams } = new URL(response.url());
+        return pathname === "/v1/home/tasks" && searchParams.get("productId") === cancelRow.representativeProductId
+          && searchParams.get("homeSnapshot") === "snapshot-2";
+      });
+      await recheck(page).click();
+      expect((await refreshed).ok()).toBe(true);
+      await expect(detail(page).locator("[data-behind]")).toHaveCount(0);
+      await expect(folds(page).filter({ hasText: "반품 확인" })).toHaveAttribute("aria-expanded", "true");
+      await expect(gone(page)).toHaveCount(0);
+      expect(requests).toEqual([{ scope: "all", homeSnapshot: "snapshot-2", limit: "100", productId: cancelRow.representativeProductId }]);
+    } finally { page.off("request", collect); }
     Object.assign(live, { snapshot: "snapshot-3", items: [cancelRow, deadlineRow], tasks: [tasks.soldOut(3), tasks.deadline] });
     await recheck(page).click();
     await expect(gone(page)).toBeVisible();

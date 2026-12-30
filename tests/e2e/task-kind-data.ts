@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import type { components } from "../../apps/web/app/_shell/api.generated.ts";
-import { problem } from "./fixtures.ts";
+import { fixtureProductId, problem } from "./fixtures.ts";
 import { detailApi, kst, now, summary, task, type Scene } from "./task-detail-data.ts";
 
 /** 종류별 상세(T277-252)의 합성 할 일. 새 필드를 주는 서버(T277-228)의 응답 모양이고 값은 확정 그림과 같다. 실제 주문이나 공급처가 아니다. */
@@ -8,7 +8,7 @@ type S = components["schemas"];
 type Task = S["HomeTask"];
 export const due = (kind: S["HomeTaskDeadline"]["kind"], day: number, time: string | null): Pick<Task, "deadline" | "dueAt"> => ({
   deadline: { kind, when: { precision: time ? "datetime" : "date", date: `2026-12-${day}`, at: time && kst(day, time) } }, dueAt: kst(day, time ?? "15:00") });
-export const product = (productName: string, optionName: string | null, orderCount: number | null = 1, productId = "product-1") => ({ productId, productName, salesOptionId: optionName && `option-${productId}`, optionName, orderCount });
+export const product = (productName: string, optionName: string | null, orderCount: number | null = 1, productId = fixtureProductId(1)) => ({ productId, productName, salesOptionId: optionName && `option-${productId}`, optionName, orderCount });
 export const toss = { salesChannels: [{ salesSourceId: "source-1", name: "토스쇼핑" }] };
 export const urgent = { urgent: true, state: "긴급" } as const;
 export const order = { target: { kind: "order_item", id: "order-1", salesSourceId: null, listingIdentity: null } } as const;
@@ -37,7 +37,7 @@ export const returnChecked = task("return-checked", { ...claimTarget, ...toss, .
   detail: { orderNumber: "TS-100219", supplier: { supplierId: "supplier-4", name: "상주예시농원" }, claimState: "판매처처리대기", inspection: { state: "checked", result: "이상", photoCount: 2, checkedAt: kst(24, "11:40") } } });
 export const exchangeChecked = task("exchange-checked", { ...returnChecked, id: "exchange-checked", ...due("exchange_claim", 26, "18:00"), badgeKind: "exchange_check", claim: { type: "exchange", shipped: true },
   detail: { ...returnChecked.detail, inspection: { state: "checked", result: "정상", photoCount: 0, checkedAt: kst(24, "11:40") } } });
-const option = { target: { kind: "product", id: "product-1", salesSourceId: null, listingIdentity: null } } as const;
+const option = { target: { kind: "product", id: fixtureProductId(1), salesSourceId: null, listingIdentity: null } } as const;
 export const missingSupplier = task("missing-supplier", { ...option, ...toss, group: "connection_inventory", taskKind: "order_preparation", badgeKind: "missing_supplier", processingAction: "order_preparation", deadline: null,
   products: [product("의성 깐마늘 1kg", "깐마늘 / 1kg", null)], reason: "상품의 발주 준비를 확인해 주세요.", detail: { missingFields: ["supplier", "order_time"] } });
 export const connectionRequired = task("connection-required", { ...toss, group: "connection_inventory", relation: "unlinked_sale", badgeKind: "connection_required", processingAction: "mapping", deadline: null, products: [], affectedCount: 2, reason: "판매와 상품의 연결을 확인해 주세요.",
@@ -48,8 +48,8 @@ export const trackingInput = task("tracking-input", { ...order, ...toss, ...due(
 export const sheetBlank = task("sheet-blank", { ...order, ...toss, group: "other", badgeKind: "order_sheet_blank", processingAction: "template_input", deadline: null, orderedAt: kst(23, "10:12"),
   products: [product("나주 신고배 선물세트 7.5kg", "신고배 / 7.5kg")], reason: "필수 입력 칸을 확인해 주세요.",
   detail: { orderNumber: "TS-100256", supplier: { supplierId: "supplier-5", name: "나주예시농원" }, nextDispatch: { state: "scheduled", at: kst(24, "16:00"), asOf: now }, templateMissingColumns: null } });
-const beef = [product("횡성 한우 국거리 300g", "한우 국거리 / 300g", 5), product("강릉 초당두부 500g 4팩", "초당두부 / 500g 4팩", 4, "product-2"), product("봉평 메밀국수 800g", "메밀국수 / 800g", 2, "product-3"), product("평창 감자", "1팩", 2, "product-4"),
-  product("강릉 찰옥수수", "1팩", 2, "product-5"), product("정선 곤드레 200g", "곤드레 / 200g", 1, "product-6"), product("양양 송이버섯 500g", "송이 / 500g", null, "product-7")];
+const beef = [product("횡성 한우 국거리 300g", "한우 국거리 / 300g", 5), product("강릉 초당두부 500g 4팩", "초당두부 / 500g 4팩", 4, fixtureProductId(2)), product("봉평 메밀국수 800g", "메밀국수 / 800g", 2, fixtureProductId(3)), product("평창 감자", "1팩", 2, fixtureProductId(4)),
+  product("강릉 찰옥수수", "1팩", 2, fixtureProductId(5)), product("정선 곤드레 200g", "곤드레 / 200g", 1, fixtureProductId(6)), product("양양 송이버섯 500g", "송이 / 500g", null, fixtureProductId(7))];
 export const noResponseSeven = task("no-response-7", { ...toss, group: "other", badgeKind: "supplier_no_response", processingAction: "batch_confirmation", deadline: null, target: { kind: "batch", id: "batch-1", salesSourceId: null, listingIdentity: null },
   products: beef, affectedCount: 17, reason: "발주 확인 응답을 확인해 주세요.", detail: { supplier: { supplierId: "supplier-6", name: "강원예시식품" } } });
 export const noResponse = task("no-response", { ...noResponseSeven, id: "no-response", products: [{ ...beef[0]!, orderCount: 8 }, { ...beef[1]!, orderCount: 6 }, { ...beef[2]!, orderCount: 3 }] });

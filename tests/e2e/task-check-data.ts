@@ -1,3 +1,4 @@
+import { fixtureProductId } from "./fixtures.ts";
 import type { components } from "../../apps/web/app/_shell/api.generated.ts";
 import type { components as trade } from "../../apps/web/app/_shell/trade-api.generated.ts";
 import { inventory, kst, task } from "./task-detail-data.ts";
@@ -5,7 +6,7 @@ import { answer, claimTarget, due, order, product, toss, urgent } from "./task-k
 
 /** 확인할 일의 상세(T277-257)의 합성 할 일. 값은 확정 그림과 같고 실제 주문이나 공급처, 송장번호가 아니다. */
 type S = components["schemas"];
-const option = { target: { kind: "sale_option", id: "option-product-1", salesSourceId: null, listingIdentity: null } } as const;
+const option = { target: { kind: "sale_option", id: `option-${fixtureProductId(1)}`, salesSourceId: null, listingIdentity: null } } as const;
 const by26 = { waitingOrderCount: 2, earliestShippingDeadline: { precision: "date", date: "2026-12-26", at: null } } as const;
 const gangwon = { supplierId: "supplier-6", name: "강원예시식품" }, tongyeong = { supplierId: "supplier-3", name: "통영예시수산" };
 const parcel = (trackingNumber: string, time: string, patch: Partial<S["HomeTaskShipment"]> = {}): S["HomeTaskShipment"] =>

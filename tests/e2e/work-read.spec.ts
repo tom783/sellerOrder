@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { components } from "../../apps/web/app/_shell/api.generated.ts";
-import { batches, connectionRows, connectionSummary, dashboard, homeSummary, fixtureApi, legacyDashboard, legacyProductPage, legacyProducts, orders, problem, productPage, products } from "./fixtures.ts";
+import { fixtureProductId, batches, connectionRows, connectionSummary, dashboard, homeSummary, fixtureApi, legacyDashboard, legacyProductPage, legacyProducts, orders, problem, productPage, products } from "./fixtures.ts";
 
 test.beforeEach(async ({ page }) => { await fixtureApi(page); });
 
@@ -33,7 +33,7 @@ test("상품 커서 410은 검색·선택·기간을 유지하고 처음부터 �
     if (params.has("cursor")) { expired = true; return route.fulfill({ status: 410, json: problem("CURSOR_EXPIRED", 410) }); }
     return route.fulfill({ json: { ...productPage, items: [expired ? products[11] : products[1]], hasMore: !expired, nextCursor: expired ? null : "synthetic-expired", connectionSummary: { ...connectionSummary, snapshot: expired ? "new-snapshot" : connectionSummary.snapshot } } });
   });
-  await page.goto("/products/product-2?from=2026-11-15T15%3A00%3A00Z&to=2026-12-15T15%3A00%3A00Z");
+  await page.goto(`/products/${fixtureProductId(2)}?from=2026-11-15T15%3A00%3A00Z&to=2026-12-15T15%3A00%3A00Z`);
   await page.getByRole("searchbox", { name: "상품명 검색", exact: true }).fill("사과");
   await page.getByRole("searchbox", { name: "상품명 검색", exact: true }).press("Enter");
   await page.getByRole("button", { name: "상품 더 보기", exact: true }).click();
@@ -83,8 +83,8 @@ test("연결 snapshot 만료는 낡은 전체 수와 섞지 않고 token 없이 
 
 test("다음 발주의 scheduled·none·unknown·생략은 서로 다른 상태다", async ({ page }) => {
   for (const [state, text] of [["scheduled", "오후 1:00"], ["none", "예정 없음"], ["unknown", "확인되지 않음"], ["omitted", "다음 발주 정보 미지원"]] as const) {
-    await page.route("**/v1/products/product-1*", route => route.fulfill({ json: { ...products[0], nextDispatch: state === "omitted" ? undefined : { state, at: state === "scheduled" ? "2026-12-15T04:00:00Z" : null, asOf: productPage.asOf } } }));
-    await page.goto("/products/product-1");
+    await page.route(`**/v1/products/${fixtureProductId(1)}*`, route => route.fulfill({ json: { ...products[0], nextDispatch: state === "omitted" ? undefined : { state, at: state === "scheduled" ? "2026-12-15T04:00:00Z" : null, asOf: productPage.asOf } } }));
+    await page.goto(`/products/${fixtureProductId(1)}`);
     await expect(page.getByRole("region", { name: "다음 발주", exact: true })).toContainText(text);
   }
 });
@@ -93,22 +93,22 @@ test("상품 바로가기는 주문·발주·예외 목적 조회까지 productI
   const requests: URL[] = [];
   page.on("request", request => { if (/\/v1\/(orders|batches|exceptions)\?/.test(request.url())) requests.push(new URL(request.url())); });
   for (const [name, path, region] of [["이 상품의 주문", "orders", "주문 결과"], ["발주 내역과 다음 발주", "batches", "발주 결과"], ["이 상품의 예외", "exceptions", "예외 결과"]]) {
-    await page.goto("/products/product-1?from=2026-11-15T15%3A00%3A00Z&to=2026-12-15T15%3A00%3A00Z&salesChannel=토스쇼핑&groupBy=supplier");
+    await page.goto(`/products/${fixtureProductId(1)}?from=2026-11-15T15%3A00%3A00Z&to=2026-12-15T15%3A00%3A00Z&salesChannel=토스쇼핑&groupBy=supplier`);
     await page.getByRole("link", { name, exact: true }).click();
     await expect(page.getByRole("region", { name: region, exact: true })).toContainText("해남 꿀고구마");
     await expect(page.getByRole("region", { name: region, exact: true })).not.toContainText("청송 부사 사과");
     if (path === "batches") await expect(page.getByRole("region", { name: "다음 발주", exact: true })).toContainText("오후 1:00");
     const request = requests.findLast(url => url.pathname === `/v1/${path}`)!;
-    expect(request.searchParams.get("productId")).toBe("product-1");
+    expect(request.searchParams.get("productId")).toBe(fixtureProductId(1));
     expect(request.searchParams.has("from")).toBe(false);
     expect(new URL(page.url()).searchParams.has("from")).toBe(true);
-    expect(new URL(page.url()).searchParams.get("product")).toBe("product-1");
+    expect(new URL(page.url()).searchParams.get("product")).toBe(fixtureProductId(1));
   }
 });
 
 test("상품 범위를 무시한 주문 응답은 다른 상품의 성공 화면으로 표시하지 않는다", async ({ page }) => {
   await page.route("**/v1/orders?*", route => route.fulfill({ json: { items: [orders[1]], asOf: productPage.asOf, hasMore: false, nextCursor: null } }));
-  await page.goto("/sales/orders?productId=product-1&product=product-1");
+  await page.goto(`/sales/orders?productId=${fixtureProductId(1)}&product=${fixtureProductId(1)}`);
   await expect(page.locator(".work-content [role=alert]")).toContainText("상품 범위의 응답을 확인하지 못했습니다");
   await expect(page.locator(".work-content")).not.toContainText("청송 부사 사과");
 });
@@ -233,9 +233,9 @@ test("주문함은 볼 수 있는 수취인만 보이고 가린 이름은 가려
 test("상품 공백 검색은 보내지 않고 민감한 구 URL은 지우며 비민감 필터는 유지한다", async ({ page }) => {
   const queries: string[] = [];
   page.on("request", request => { if (request.url().includes("/v1/products?")) queries.push(new URL(request.url()).searchParams.get("q") ?? ""); });
-  await page.goto("/products?product=product-2&q=legacy-secret&cursor=legacy-cursor&snapshot=legacy-snapshot&salesChannel=토스쇼핑");
+  await page.goto(`/products?product=${fixtureProductId(2)}&q=legacy-secret&cursor=legacy-cursor&snapshot=legacy-snapshot&salesChannel=토스쇼핑`);
   await expect(page).toHaveURL(url => !url.searchParams.has("q") && !url.searchParams.has("cursor") && !url.searchParams.has("snapshot"));
-  expect(new URL(page.url()).searchParams.get("product")).toBe("product-2");
+  expect(new URL(page.url()).searchParams.get("product")).toBe(fixtureProductId(2));
   const input = page.getByRole("searchbox", { name: "상품명 검색", exact: true });
   await input.fill("   "); await input.press("Enter");
   await expect(page.locator(".product-search [role=alert]")).toContainText("공백만");
@@ -247,8 +247,8 @@ test("상품 공백 검색은 보내지 않고 민감한 구 URL은 지우며 �
 
 test("구 상품 응답과 공급자 오류는 미지원·권한·실패로 표시한다", async ({ page }) => {
   await page.route("**/v1/products?*", route => route.fulfill({ json: legacyProductPage }));
-  await page.route("**/v1/products/product-1*", route => route.fulfill({ json: legacyProducts[0] }));
-  await page.goto("/products/product-1");
+  await page.route(`**/v1/products/${fixtureProductId(1)}*`, route => route.fulfill({ json: legacyProducts[0] }));
+  await page.goto(`/products/${fixtureProductId(1)}`);
   await expect(page.locator(".index-summary")).toContainText("연결 필요 수 미지원");
   await expect(page.locator(".index-summary")).toContainText("작업 우선 정렬 정보 미지원");
   await expect(page.getByRole("region", { name: "다음 발주", exact: true })).toContainText("다음 발주 정보 미지원");
@@ -261,8 +261,8 @@ test("구 상품 응답과 공급자 오류는 미지원·권한·실패로 표�
 });
 
 test("상세는 확인된 0원·음수 차액·미확인 제외를 보존한다", async ({ page }) => {
-  await page.route("**/v1/products/product-1*", route => route.fulfill({ json: { ...products[0], revenue: { ...products[0]!.revenue, salesAmount: { currency: "KRW", amount: 0 }, salesLessSupplyCost: { currency: "KRW", amount: -1000 }, unknownAmountCount: 2 } } }));
-  await page.goto("/products/product-1");
+  await page.route(`**/v1/products/${fixtureProductId(1)}*`, route => route.fulfill({ json: { ...products[0], revenue: { ...products[0]!.revenue, salesAmount: { currency: "KRW", amount: 0 }, salesLessSupplyCost: { currency: "KRW", amount: -1000 }, unknownAmountCount: 2 } } }));
+  await page.goto(`/products/${fixtureProductId(1)}`);
   const revenue = page.locator(".revenue-detail");
   await expect(revenue.locator("dd")).toHaveText(["0원", "-1,000원"]);
   await expect(revenue).toContainText("미확인 2건 제외");

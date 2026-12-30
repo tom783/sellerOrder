@@ -4,7 +4,7 @@ import { quietApi, quietCounts, salesRows, sentBatches } from "./empty-states-da
 import { allRows, deadlineRow, lowStockRow, soldOutRow } from "./task-list-data.ts";
 import { kst } from "./task-detail-data.ts";
 import { timeMissing, timeMissingRow } from "./task-kind-data.ts";
-import { problem } from "./fixtures.ts";
+import { fixtureProductId, problem } from "./fixtures.ts";
 
 const list = (page: Page) => page.getByRole("region", { name: "할 일 표시줄", exact: true });
 /** 메뉴와 요약 띠를 뺀 화면 전체. 없다는 말이 다른 자리에 남지 않았는지는 여기서 본다. */
@@ -301,10 +301,10 @@ test.describe("상품별 판매 현황", () => {
     await page.keyboard.press("Home"); await page.keyboard.press("Tab");
     const first = sales(page).getByRole("link").first(); await expect(first).toBeFocused();
     expect(await first.evaluate(element => getComputedStyle(element, "::after").outlineStyle)).toBe("solid");
-    await page.keyboard.press("Enter"); await expect(page).toHaveURL(url => url.searchParams.get("product") === "product-1"); await expect(sales(page)).toHaveCount(0);
+    await page.keyboard.press("Enter"); await expect(page).toHaveURL(url => url.searchParams.get("product") === fixtureProductId(1)); await expect(sales(page)).toHaveCount(0);
     await page.goBack(); await expect(sales(page)).toBeVisible();
     // 이름 밖을 눌러도 같다.
-    const last = (await sales(page).locator("tbody tr").nth(1).locator("td").last().boundingBox())!; await page.mouse.click(last.x + last.width / 2, last.y + last.height / 2); await expect(page).toHaveURL(url => url.searchParams.get("product") === "product-2");
+    const last = (await sales(page).locator("tbody tr").nth(1).locator("td").last().boundingBox())!; await page.mouse.click(last.x + last.width / 2, last.y + last.height / 2); await expect(page).toHaveURL(url => url.searchParams.get("product") === fixtureProductId(2));
   });
 
   test("옵션 수의 합계는 모든 쪽을 읽고 모든 상품의 값을 알 때만 더하고, 모르는 값은 0으로 적지 않는다", async ({ page }) => {

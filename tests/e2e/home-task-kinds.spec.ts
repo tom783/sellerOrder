@@ -1,8 +1,9 @@
+import { fixtureProductId } from "./fixtures.ts";
 import { expect, test, type Page } from "@playwright/test";
 import { detailProduct, kst, others, shipping } from "./task-detail-data.ts";
 import { batch, cancelBeforeOrder, cancelSelfShip, cancelSelfShipKept, cancelStopped, cancelUnanswered, cancelUndelivered, cancelUndeliveredLate, claimDelay, claimMessage, claimNeverRead, exchangeChecked, formatChanged, kindApi, missingSupplier, neverRead, noResponse, noResponseSeven, orderDelay, productDelay, returnChecked, sheetBlank, soldOutTask, trackingInput } from "./task-kind-data.ts";
 
-const home = "/?product=product-1";
+const home = `/?product=${fixtureProductId(1)}`;
 const detail = (page: Page) => page.getByRole("region", { name: "선택한 상품", exact: true });
 const rows = (page: Page) => detail(page).locator(".task-rows > div").evaluateAll(items => items.map(item => [item.querySelector("dt")!.textContent, item.querySelector("dd")!.textContent]));
 const reason = (page: Page) => detail(page).locator(".task-reason");

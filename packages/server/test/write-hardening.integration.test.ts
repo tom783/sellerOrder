@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { afterAll, beforeAll, describe, expect, it, vi, type MockInstance } from "vitest";
-import { sql, Kysely, PostgresDialect, PostgresDriver } from "kysely";
+import { sql, Kysely, PostgresDialect, PostgresDriver, type Transaction } from "kysely";
 import pg from "pg";
 import { z } from "zod";
 import { createDb, type Database } from "@sellerorder/db";
@@ -50,6 +50,43 @@ async function expectTimeoutLog(response: Response, log: MockInstance<typeof con
 }
 
 describe("PG17 쓰기 경계·G11 실제 역할", () => {
+  it.each(["읽기", "저장", "로그인 세션 확인"] as const)("%s에서 57014가 나면 다음 정상 요청은 새 연결에서 완료된다", async path => {
+    const pool = new pg.Pool({ connectionString: test.appUrl, max: 1 });
+    const db = createDb(pool);
+    const sessions = new OwnerSessions(test.manifestDigest, "https://seller.invalid");
+    const ownerApi = new OwnerApi(db, sessions);
+    const authApi = new SellerAuthApi(db, localTestConsentManifest(), sessions);
+    const home = () => new Request("https://seller.invalid/v1/home/summary", { headers: request().headers });
+    const pid = async (connection: Kysely<Database>) =>
+      (await sql<{ pid: number }>`select pg_backend_pid() pid`.execute(connection)).rows[0]!.pid;
+    const expire = async (tx: Transaction<Database>): Promise<never> => {
+      // Expire just this statement, well inside both request and transaction budgets.
+      await sql`set local statement_timeout = '1ms'`.execute(tx);
+      await sql`select pg_sleep(1)`.execute(tx);
+      throw new Error("문장 한도가 작동하지 않았습니다.");
+    };
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const before = await pid(db);
+      const read = () => ownerApi.read(home(), "getHomeSummary", ({ tx }) => expire(tx));
+      const write = () => ownerApi.command(request(), { ...operation, effect: ({ tx }) => expire(tx) });
+      const checkSession = async () => {
+        const authenticate = vi.spyOn(sessions, "authenticate").mockImplementationOnce(tx => expire(tx));
+        try {
+          return await authApi.getSession(new Request("https://seller.invalid/v1/session", { headers: request().headers }));
+        } finally { authenticate.mockRestore(); }
+      };
+      const run = { 읽기: read, 저장: write, "로그인 세션 확인": checkSession }[path];
+      await expectTimeoutLog(await run(), log);
+
+      const next = await ownerApi.read(home(), "getHomeSummary", async ({ tx }) => ({ pid: await pid(tx) }));
+      expect(next.status).toBe(200);
+      const nextPid = (await next.json()).pid;
+      expect(nextPid).not.toBe(before);
+      expect(await pid(db)).toBe(nextPid);
+    } finally { log.mockRestore(); await db.destroy(); }
+  });
+
   it("COMMIT의 지연 검사가 한도를 넘으면 효과·receipt가 함께 롤백되고 같은 키로 한 번만 저장된다", async () => {
     const who = await test.owner("COMMIT 기한 합성");
     const db = createDb(test.appUrl);
@@ -278,7 +315,7 @@ describe("PG17 쓰기 경계·G11 실제 역할", () => {
     const errors: string[] = [];
     const pool = new pg.Pool({ connectionString: test.appUrl, max: 1 });
     pool.on("connect", client => client.on("error", error => errors.push((error as { code?: string }).code ?? "closed")));
-    const db = new Kysely<Database>({ dialect: new PostgresDialect({ pool }) });
+    const db = createDb(pool);
     const tenant = new TenantTransactions(db), identity = { sellerId: who.sellerId, actor: { type: "runner_device" as const, id: randomUUID() } };
     const probe = async () => (await sql<{ pid: number; role: string; seller: string | null; statement: string; idle: string }>`select pg_backend_pid() pid,current_user role,
       nullif(current_setting('app.seller_id',true),'') seller,current_setting('statement_timeout') statement,
@@ -298,8 +335,7 @@ describe("PG17 쓰기 경계·G11 실제 역할", () => {
       expect((await test.setup.query("SELECT count(*)::int n FROM runner_devices WHERE seller_id=$1", [who.sellerId])).rows[0].n).toBe(0);
       const after = await probe();
       expect(after).toMatchObject({ ...before, pid: expect.any(Number) });
-      if (mode === "statement") expect(after).toEqual(before);
-      else expect(after!.pid).not.toBe(before!.pid);
+      expect(after.pid).not.toBe(before.pid);
       await tenant.run(identity, async context => {
         expect((await sql`select current_user role,so_seller_id() seller,so_user_id() uid`.execute(context.tx)).rows[0])
           .toEqual({ role: "sellerorder_app", seller: who.sellerId, uid: null });
@@ -342,9 +378,9 @@ describe("PG17 쓰기 경계·G11 실제 역할", () => {
       expect(response.headers.get("x-request-id")).toBe(problem.traceId);
     } finally { log.mockRestore(); }
   });
-  it("statement timeout 후 rollback·commit·다른 owner에 같은 연결을 안전하게 재사용한다", async () => {
+  it("일반 SQL 오류 후 rollback·commit·다른 owner에 같은 연결을 안전하게 재사용한다", async () => {
     const pool = new pg.Pool({ connectionString: test.appUrl, max: 1 });
-    const db = new Kysely<Database>({ dialect: new PostgresDialect({ pool }) });
+    const db = createDb(pool);
     const probe = async () => (await sql`select pg_backend_pid() pid,current_user role,
       nullif(current_setting('app.user_id',true),'') uid,nullif(current_setting('app.seller_id',true),'') seller,
       nullif(current_setting('app.consent_manifest_digest',true),'') manifest,current_setting('statement_timeout') statement,
@@ -352,9 +388,8 @@ describe("PG17 쓰기 경계·G11 실제 역할", () => {
     try {
       const before = await probe();
       await expect(db.transaction().execute(async tx => {
-        await limitTransaction(tx, { statementMs: 30, idleMs: 1000 });
-        await sql`select pg_sleep(0.2)`.execute(tx);
-      })).rejects.toMatchObject({ code: "57014" });
+        await sql`select 1 / 0`.execute(tx);
+      })).rejects.toMatchObject({ code: "22012" });
       expect(await probe()).toEqual(before);
       for (const who of [owner, await test.owner("연결 재사용 판매자")]) {
         expect((await api(test.manifestDigest, db).command(request(who), operation)).status).toBe(202);
