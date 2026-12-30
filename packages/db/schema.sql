@@ -4574,7 +4574,9 @@ BEGIN
       JOIN pg_attribute ca ON ca.attrelid=child.oid AND ca.attnum=keys.child_key
       WHERE k.contype='f' AND ns.nspname='public' AND pa.attname='id' AND ca.attname<>'seller_id'
         AND EXISTS(SELECT 1 FROM pg_temp.so_retention_delete_scope p WHERE p.table_name=parent.relname)
-      ORDER BY child.relname,ca.attname
+      -- 외래 키 없이 업무 행을 가리키는 스냅숏 행도 함께 지운다(DB.md §39).
+      UNION SELECT f.child_table,f.child_column,f.parent_table FROM so_snapshot_source_refs() f WHERE EXISTS(SELECT 1 FROM pg_temp.so_retention_delete_scope p WHERE p.table_name=f.parent_table)
+      ORDER BY 1,2
     LOOP
       EXECUTE format('INSERT INTO pg_temp.so_retention_delete_scope SELECT %L,c.id FROM public.%I c JOIN pg_temp.so_retention_delete_scope p ON p.table_name=%L AND p.id=c.%I WHERE c.seller_id=$1 ON CONFLICT DO NOTHING',r.child_table,r.child_table,r.parent_table,r.child_column) USING s;
       GET DIAGNOSTICS n=ROW_COUNT; added:=added+n;
@@ -4662,6 +4664,7 @@ BEGIN
     JOIN pg_attribute pa ON pa.attrelid=k.confrelid AND pa.attnum=keys.parent_key
     JOIN pg_attribute ca ON ca.attrelid=child.oid AND ca.attnum=keys.child_key
     WHERE k.contype='f' AND k.confrelid='public.order_items'::regclass AND pa.attname='id'
+    UNION SELECT f.child_table,f.child_column FROM so_snapshot_source_refs() f WHERE f.parent_table='order_items'
   LOOP
     EXECUTE format('SELECT EXISTS(SELECT 1 FROM public.%I c JOIN pg_temp.so_retention_delete_scope x ON x.table_name=%L AND x.id=c.id WHERE c.seller_id=$1 AND c.%I IS NOT NULL AND NOT EXISTS(SELECT 1 FROM pg_temp.so_retention_delete_scope p WHERE p.table_name=%L AND p.id=c.%I))',r.child_table,r.child_table,r.child_column,'order_items',r.child_column) INTO outside USING s;
     IF outside THEN RAISE EXCEPTION '공유 자식의 미도래 주문 참조: 관계 분리 필요' USING ERRCODE='55000'; END IF;
@@ -5248,6 +5251,23 @@ DECLARE kept boolean:=false; line uuid; BEGIN
  IF NEW.remaining<>kept THEN RAISE EXCEPTION '남은 주문 표시와 발주 줄 불일치' USING ERRCODE='23514'; END IF;
  RETURN NEW;
 END $$;
+
+
+--
+-- Name: so_read_snapshot_sources(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_read_snapshot_sources() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $_$
+DECLARE f record; lost boolean; BEGIN
+ FOR f IN SELECT * FROM so_snapshot_source_refs() x WHERE x.child_table=TG_TABLE_NAME LOOP
+  EXECUTE format('SELECT EXISTS(SELECT 1 FROM added a WHERE a.%1$I IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.%2$I p WHERE p.seller_id=a.seller_id AND p.id=a.%1$I))',f.child_column,f.parent_table) INTO lost;
+  IF lost THEN RAISE EXCEPTION '스냅숏이 가리키는 같은 판매자의 원천 없음: %',f.rule USING ERRCODE='23503',CONSTRAINT=f.rule,TABLE=TG_TABLE_NAME,SCHEMA='public'; END IF;
+ END LOOP;
+ RETURN NULL;
+END $_$;
 
 
 --
@@ -6636,6 +6656,34 @@ BEGIN
   END IF;
   RETURN NEW;
 END $$;
+
+
+--
+-- Name: so_snapshot_source_refs(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_snapshot_source_refs() RETURNS TABLE(child_table name, child_column name, parent_table name, rule name)
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ VALUES
+ ('read_snapshot_products','product_id','products','read_snapshot_products_seller_id_product_id_fkey'),
+ ('read_snapshot_product_list_items','product_id','products','read_snapshot_product_list_items_seller_id_product_id_fkey'),
+ ('read_snapshot_tasks','claim_id','claims','read_snapshot_task_claim_fk'),
+ ('read_snapshot_tasks','detail_supplier_id','suppliers','read_snapshot_task_detail_supplier'),
+ ('read_snapshot_tasks','prior_return_supplier_id','suppliers','read_snapshot_task_prior_supplier'),
+ ('read_snapshot_tasks','shipment_id','shipments','read_snapshot_task_shipment_fk'),
+ ('read_snapshot_dispatches','batch_id','purchase_orders','read_snapshot_dispatches_seller_id_batch_id_fkey'),
+ ('read_snapshot_dispatches','delivery_attempt_id','delivery_attempts','read_snapshot_dispatches_seller_id_delivery_attempt_id_fkey'),
+ ('read_snapshot_dispatches','delivery_event_id','state_events','read_snapshot_dispatches_seller_id_delivery_event_id_fkey'),
+ ('read_snapshot_dispatch_items','order_item_id','order_items','read_snapshot_dispatch_items_seller_id_order_item_id_fkey'),
+ ('read_snapshot_dispatch_items','product_id','products','read_snapshot_dispatch_items_seller_id_product_id_fkey'),
+ ('read_snapshot_dispatch_items','sale_option_id','sale_options','read_snapshot_dispatch_items_seller_id_sale_option_id_fkey'),
+ ('read_snapshot_excluded_orders','batch_id','purchase_orders','read_snapshot_excluded_batch_fk'),
+ ('read_snapshot_excluded_orders','order_item_id','order_items','read_snapshot_excluded_order_fk'),
+ ('read_snapshot_connection_rows','representative_listing_id','sales_listings','read_snapshot_connection_rows_seller_id_representative_lis_fkey'),
+ ('read_snapshot_connection_rows','sales_source_id','sales_sources','read_snapshot_connection_rows_seller_id_sales_source_id_fkey'),
+ ('read_snapshot_coverage','checkpoint_id','collection_checkpoints','read_snapshot_coverage_seller_id_checkpoint_id_fkey'),
+ ('read_snapshot_coverage','scope_id','execution_scopes','read_snapshot_coverage_seller_id_scope_id_fkey') $$;
 
 
 --
@@ -17972,6 +18020,62 @@ CREATE TRIGGER read_snapshot_remaining BEFORE INSERT ON public.read_snapshot_dis
 
 
 --
+-- Name: read_snapshot_connection_rows read_snapshot_sources; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER read_snapshot_sources AFTER INSERT ON public.read_snapshot_connection_rows REFERENCING NEW TABLE AS added FOR EACH STATEMENT EXECUTE FUNCTION public.so_read_snapshot_sources();
+
+
+--
+-- Name: read_snapshot_coverage read_snapshot_sources; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER read_snapshot_sources AFTER INSERT ON public.read_snapshot_coverage REFERENCING NEW TABLE AS added FOR EACH STATEMENT EXECUTE FUNCTION public.so_read_snapshot_sources();
+
+
+--
+-- Name: read_snapshot_dispatch_items read_snapshot_sources; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER read_snapshot_sources AFTER INSERT ON public.read_snapshot_dispatch_items REFERENCING NEW TABLE AS added FOR EACH STATEMENT EXECUTE FUNCTION public.so_read_snapshot_sources();
+
+
+--
+-- Name: read_snapshot_dispatches read_snapshot_sources; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER read_snapshot_sources AFTER INSERT ON public.read_snapshot_dispatches REFERENCING NEW TABLE AS added FOR EACH STATEMENT EXECUTE FUNCTION public.so_read_snapshot_sources();
+
+
+--
+-- Name: read_snapshot_excluded_orders read_snapshot_sources; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER read_snapshot_sources AFTER INSERT ON public.read_snapshot_excluded_orders REFERENCING NEW TABLE AS added FOR EACH STATEMENT EXECUTE FUNCTION public.so_read_snapshot_sources();
+
+
+--
+-- Name: read_snapshot_product_list_items read_snapshot_sources; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER read_snapshot_sources AFTER INSERT ON public.read_snapshot_product_list_items REFERENCING NEW TABLE AS added FOR EACH STATEMENT EXECUTE FUNCTION public.so_read_snapshot_sources();
+
+
+--
+-- Name: read_snapshot_products read_snapshot_sources; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER read_snapshot_sources AFTER INSERT ON public.read_snapshot_products REFERENCING NEW TABLE AS added FOR EACH STATEMENT EXECUTE FUNCTION public.so_read_snapshot_sources();
+
+
+--
+-- Name: read_snapshot_tasks read_snapshot_sources; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER read_snapshot_sources AFTER INSERT ON public.read_snapshot_tasks REFERENCING NEW TABLE AS added FOR EACH STATEMENT EXECUTE FUNCTION public.so_read_snapshot_sources();
+
+
+--
 -- Name: read_snapshot_tasks read_snapshot_task_facts; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -21970,43 +22074,11 @@ ALTER TABLE ONLY public.product_schedules
 
 
 --
--- Name: read_snapshot_connection_rows read_snapshot_connection_rows_seller_id_representative_lis_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.read_snapshot_connection_rows
-    ADD CONSTRAINT read_snapshot_connection_rows_seller_id_representative_lis_fkey FOREIGN KEY (seller_id, representative_listing_id) REFERENCES public.sales_listings(seller_id, id);
-
-
---
--- Name: read_snapshot_connection_rows read_snapshot_connection_rows_seller_id_sales_source_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.read_snapshot_connection_rows
-    ADD CONSTRAINT read_snapshot_connection_rows_seller_id_sales_source_id_fkey FOREIGN KEY (seller_id, sales_source_id) REFERENCES public.sales_sources(seller_id, id);
-
-
---
 -- Name: read_snapshot_connection_rows read_snapshot_connection_rows_seller_id_snapshot_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.read_snapshot_connection_rows
     ADD CONSTRAINT read_snapshot_connection_rows_seller_id_snapshot_id_fkey FOREIGN KEY (seller_id, snapshot_id) REFERENCES public.read_snapshots(seller_id, id) ON DELETE CASCADE;
-
-
---
--- Name: read_snapshot_coverage read_snapshot_coverage_seller_id_checkpoint_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.read_snapshot_coverage
-    ADD CONSTRAINT read_snapshot_coverage_seller_id_checkpoint_id_fkey FOREIGN KEY (seller_id, checkpoint_id) REFERENCES public.collection_checkpoints(seller_id, id);
-
-
---
--- Name: read_snapshot_coverage read_snapshot_coverage_seller_id_scope_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.read_snapshot_coverage
-    ADD CONSTRAINT read_snapshot_coverage_seller_id_scope_id_fkey FOREIGN KEY (seller_id, scope_id) REFERENCES public.execution_scopes(seller_id, id);
 
 
 --
@@ -22018,30 +22090,6 @@ ALTER TABLE ONLY public.read_snapshot_coverage
 
 
 --
--- Name: read_snapshot_dispatch_items read_snapshot_dispatch_items_seller_id_order_item_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.read_snapshot_dispatch_items
-    ADD CONSTRAINT read_snapshot_dispatch_items_seller_id_order_item_id_fkey FOREIGN KEY (seller_id, order_item_id) REFERENCES public.order_items(seller_id, id);
-
-
---
--- Name: read_snapshot_dispatch_items read_snapshot_dispatch_items_seller_id_product_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.read_snapshot_dispatch_items
-    ADD CONSTRAINT read_snapshot_dispatch_items_seller_id_product_id_fkey FOREIGN KEY (seller_id, product_id) REFERENCES public.products(seller_id, id);
-
-
---
--- Name: read_snapshot_dispatch_items read_snapshot_dispatch_items_seller_id_sale_option_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.read_snapshot_dispatch_items
-    ADD CONSTRAINT read_snapshot_dispatch_items_seller_id_sale_option_id_fkey FOREIGN KEY (seller_id, sale_option_id) REFERENCES public.sale_options(seller_id, id);
-
-
---
 -- Name: read_snapshot_dispatch_items read_snapshot_dispatch_items_seller_id_snapshot_id_batch_i_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -22050,51 +22098,11 @@ ALTER TABLE ONLY public.read_snapshot_dispatch_items
 
 
 --
--- Name: read_snapshot_dispatches read_snapshot_dispatches_seller_id_batch_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.read_snapshot_dispatches
-    ADD CONSTRAINT read_snapshot_dispatches_seller_id_batch_id_fkey FOREIGN KEY (seller_id, batch_id) REFERENCES public.purchase_orders(seller_id, id);
-
-
---
--- Name: read_snapshot_dispatches read_snapshot_dispatches_seller_id_delivery_attempt_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.read_snapshot_dispatches
-    ADD CONSTRAINT read_snapshot_dispatches_seller_id_delivery_attempt_id_fkey FOREIGN KEY (seller_id, delivery_attempt_id) REFERENCES public.delivery_attempts(seller_id, id);
-
-
---
--- Name: read_snapshot_dispatches read_snapshot_dispatches_seller_id_delivery_event_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.read_snapshot_dispatches
-    ADD CONSTRAINT read_snapshot_dispatches_seller_id_delivery_event_id_fkey FOREIGN KEY (seller_id, delivery_event_id) REFERENCES public.state_events(seller_id, id);
-
-
---
 -- Name: read_snapshot_dispatches read_snapshot_dispatches_seller_id_snapshot_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.read_snapshot_dispatches
     ADD CONSTRAINT read_snapshot_dispatches_seller_id_snapshot_id_fkey FOREIGN KEY (seller_id, snapshot_id) REFERENCES public.read_snapshots(seller_id, id) ON DELETE CASCADE;
-
-
---
--- Name: read_snapshot_excluded_orders read_snapshot_excluded_batch_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.read_snapshot_excluded_orders
-    ADD CONSTRAINT read_snapshot_excluded_batch_fk FOREIGN KEY (seller_id, batch_id) REFERENCES public.purchase_orders(seller_id, id) DEFERRABLE;
-
-
---
--- Name: read_snapshot_excluded_orders read_snapshot_excluded_order_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.read_snapshot_excluded_orders
-    ADD CONSTRAINT read_snapshot_excluded_order_fk FOREIGN KEY (seller_id, order_item_id) REFERENCES public.order_items(seller_id, id) DEFERRABLE;
 
 
 --
@@ -22122,14 +22130,6 @@ ALTER TABLE ONLY public.read_snapshot_excluded_orders
 
 
 --
--- Name: read_snapshot_product_list_items read_snapshot_product_list_items_seller_id_product_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.read_snapshot_product_list_items
-    ADD CONSTRAINT read_snapshot_product_list_items_seller_id_product_id_fkey FOREIGN KEY (seller_id, product_id) REFERENCES public.products(seller_id, id);
-
-
---
 -- Name: read_snapshot_product_list_items read_snapshot_product_list_items_seller_id_snapshot_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -22138,51 +22138,11 @@ ALTER TABLE ONLY public.read_snapshot_product_list_items
 
 
 --
--- Name: read_snapshot_products read_snapshot_products_seller_id_product_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.read_snapshot_products
-    ADD CONSTRAINT read_snapshot_products_seller_id_product_id_fkey FOREIGN KEY (seller_id, product_id) REFERENCES public.products(seller_id, id);
-
-
---
 -- Name: read_snapshot_products read_snapshot_products_seller_id_snapshot_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.read_snapshot_products
     ADD CONSTRAINT read_snapshot_products_seller_id_snapshot_id_fkey FOREIGN KEY (seller_id, snapshot_id) REFERENCES public.read_snapshots(seller_id, id) ON DELETE CASCADE;
-
-
---
--- Name: read_snapshot_tasks read_snapshot_task_claim_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.read_snapshot_tasks
-    ADD CONSTRAINT read_snapshot_task_claim_fk FOREIGN KEY (seller_id, claim_id) REFERENCES public.claims(seller_id, id) DEFERRABLE;
-
-
---
--- Name: read_snapshot_tasks read_snapshot_task_detail_supplier; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.read_snapshot_tasks
-    ADD CONSTRAINT read_snapshot_task_detail_supplier FOREIGN KEY (seller_id, detail_supplier_id) REFERENCES public.suppliers(seller_id, id) DEFERRABLE;
-
-
---
--- Name: read_snapshot_tasks read_snapshot_task_prior_supplier; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.read_snapshot_tasks
-    ADD CONSTRAINT read_snapshot_task_prior_supplier FOREIGN KEY (seller_id, prior_return_supplier_id) REFERENCES public.suppliers(seller_id, id) DEFERRABLE;
-
-
---
--- Name: read_snapshot_tasks read_snapshot_task_shipment_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.read_snapshot_tasks
-    ADD CONSTRAINT read_snapshot_task_shipment_fk FOREIGN KEY (seller_id, shipment_id) REFERENCES public.shipments(seller_id, id) DEFERRABLE;
 
 
 --
@@ -24950,4 +24910,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261229030000'),
     ('20261230010000'),
     ('20261230020000'),
-    ('20261230030000');
+    ('20261230030000'),
+    ('20261230040000');

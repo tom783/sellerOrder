@@ -3,8 +3,9 @@ import { createHash, randomBytes } from "node:crypto";
 import { environment, outcome, blocked } from "./g11-test-env.ts";
 import { fixture, templateContext } from "./supplier-template-test.ts";
 import { id, insert as baseInsert } from "./g11-fixture.ts";
+import * as access from "./auth-read-access-fixture.ts";
 
-const e = await environment("readsnapshot");
+const { f } = access, e = await environment("readsnapshot");
 const insert: typeof baseInsert = (db, table, values) => baseInsert(db, table, table === "read_snapshots" ? { request_fingerprint_salt: randomBytes(32), ...values } : values);
 const saltedHash = (salt: Buffer, value: string) => createHash("sha256").update("sellerOrder.read-request.v2\0").update(salt).update(value, "utf8").digest();
 const hash = (v: string) => createHash("sha256").update(v).digest();
@@ -219,41 +220,41 @@ try {
   }
   process.stdout.write("통과 RS06 실제 정리 우선 잠금 경합·READ COMMITTED410/RR40001·전체 재시도 뒤410\n");
 
-  // R152: 실제 writer의 rank/UUID 순서와 FK KEY SHARE가 충돌한 생성은 전체 rollback한다.
-  const writer = await e.client(); const writerPid = (await writer.query("SELECT pg_backend_pid() pid")).rows[0].pid as number;
-  const roots = bulk.slice().sort().slice(0, 2); assert.equal(roots.length, 2);
-  for (const failure of ["40001", "40P01"]) {
-    await writer.query("BEGIN; SET LOCAL deadlock_timeout='10s'"); await templateContext(writer, a, "sellerorder_owner");
-    await writer.query("SELECT id FROM products WHERE id=$1 FOR UPDATE", [roots[0]]);
-    const currentName = `동시 root 갱신 ${failure}`;
-    await writer.query("UPDATE products SET name=$2 WHERE id=$1", [roots[0], currentName]);
-    await begin(); const failed = await header();
-    const failedRoots = (await app.query("SELECT id FROM read_snapshots WHERE build_xid=pg_current_xact_id() AND seller_id=$1", [a.seller])).rows.map(x => x.id as string);
-    const failedTokens = (await app.query("SELECT id FROM read_snapshot_tokens WHERE snapshot_id=ANY($1::uuid[])", [failedRoots])).rows.map(x => x.id as string);
-    let failedInsert;
-    if (failure === "40P01") {
-      await insert(app, "read_snapshot_products", productRow(failed, { product_id: roots[1], registered_position: 2, urgent_position: 2, work_position: 2 }));
-      const writerWait = outcome(writer.query("SELECT id FROM products WHERE id=$1 FOR UPDATE", [roots[1]]));
-      await blocked(e.control, writerPid, appPid);
-      failedInsert = await outcome(insert(app, "read_snapshot_products", productRow(failed, { product_id: roots[0] })));
-      assert.equal(failedInsert.error?.code, failure, failedInsert.error?.message);
-      await app.query("ROLLBACK"); const resumed = await writerWait; assert.equal(resumed.error, undefined); await writer.query("COMMIT");
-    } else {
-      const generating = outcome(insert(app, "read_snapshot_products", productRow(failed, { product_id: roots[0] })));
-      await blocked(e.control, appPid, writerPid); await writer.query("COMMIT");
-      failedInsert = await generating; assert.equal(failedInsert.error?.code, failure, failedInsert.error?.message); await app.query("ROLLBACK");
-    }
-    assert.equal((await db.query("SELECT count(*)::int n FROM read_snapshots WHERE id=ANY($1::uuid[])", [failedRoots])).rows[0].n, 0);
-    assert.equal((await db.query("SELECT count(*)::int n FROM read_snapshot_tokens WHERE id=ANY($1::uuid[])", [failedTokens])).rows[0].n, 0);
-    await begin(); const rebuilt = await header(); const rebuiltTokens = await complete(rebuilt);
-    assert.notEqual(rebuilt, failed);
-    assert.equal((await app.query("SELECT name FROM products WHERE id=$1", [roots[0]])).rows[0].name, currentName);
-    await insert(app, "read_snapshot_products", productRow(rebuilt, { product_id: roots[0], product_name: currentName, normalized_name: currentName }));
-    await app.query("COMMIT");
-    await begin(); assert.equal((await lock(rebuiltTokens.home!)).rows[0].snapshot_id, rebuilt);
-    await negative("22023", () => lock(failedTokens[0]!, "listing_connection_rows")); await app.query("ROLLBACK");
-    process.stdout.write(`통과 RS07-${failure} 동시 root 갱신/생성 충돌·home/SCR 전체 rollback·실패 UUID 미발급·새 MVCC 재구축\n`);
+  // RS07 읽는 사이에 상품이 바뀐 생성(R152, DB.md §39). 업무 행을 잠그지 않으므로 충돌하지 않고, 읽기 시작한 때의 값이 통째로 남는다.
+  const writer = await e.client(); const roots = bulk.slice().sort().slice(0, 2); assert.equal(roots.length, 2);
+  const change = async (word: string) => { await writer.query("BEGIN"); await templateContext(writer, a, "sellerorder_owner"); for (const root of roots) await writer.query("SELECT id FROM products WHERE id=$1 FOR UPDATE", [root]); await writer.query("UPDATE products SET name=$2,retired_at=CASE WHEN id=$3 THEN clock_timestamp() END WHERE id=ANY($1::uuid[])", [roots, word, roots[1]]); };
+  const seen = async () => (await app.query("SELECT id,name FROM products WHERE id=ANY($1::uuid[]) ORDER BY id", [roots])).rows as { id: string; name: string }[];
+  const frozen = async (snapshot: string) => (await db.query("SELECT product_name n,archived a FROM read_snapshot_products WHERE snapshot_id=$1 ORDER BY product_id", [snapshot])).rows;
+  const fill = async (snapshot: string, rows: { id: string; name: string }[], from = 0) => { for (const [n, row] of rows.entries()) await insert(app, "read_snapshot_products", productRow(snapshot, { product_id: row.id, product_name: row.name, normalized_name: row.name, registered_position: from + n + 1, urgent_position: from + n + 1, work_position: from + n + 1 })); };
+  await app.query("SET lock_timeout='2s'"); await writer.query("SET lock_timeout='2s'"); let round = 0;
+  for (const order of ["저장이 먼저 끝남", "저장이 아직 안 끝남", "만드는 가운데 저장이 끝남"] as const) {
+    await db.query("UPDATE products SET retired_at=NULL,name='앞 '||$2 WHERE id=ANY($1::uuid[])", [roots, String(++round)]); const before = `앞 ${round}`, after = `뒤 ${round}`;
+    await begin(); const rows = await seen(), made = await header(), madeTokens = await complete(made); assert(rows.every(r => r.name === before));
+    if (order === "만드는 가운데 저장이 끝남") { await fill(made, rows.slice(0, 1)); await change(after); await writer.query("COMMIT"); await fill(made, rows.slice(1), 1); }
+    else { await change(after); if (order === "저장이 먼저 끝남") await writer.query("COMMIT"); await fill(made, rows); }
+    await app.query("COMMIT"); if (order === "저장이 아직 안 끝남") await writer.query("COMMIT");
+    assert.deepEqual(await frozen(made), [{ n: before, a: false }, { n: before, a: false }], order);
+    // 이어 읽는 새 transaction도 같은 스냅숏의 값이고, 새로 만들면 모두 뒤의 값이다.
+    await begin(); assert.equal((await lock(madeTokens.home!)).rows[0].snapshot_id, made); assert.deepEqual((await app.query("SELECT DISTINCT product_name n FROM read_snapshot_products WHERE snapshot_id=$1", [made])).rows, [{ n: before }]); await app.query("ROLLBACK");
+    await begin(); const again = await header(); await complete(again); await fill(again, await seen()); await app.query("COMMIT"); assert.deepEqual(await frozen(again), [{ n: after, a: false }, { n: after, a: true }], order);
   }
+  process.stdout.write("통과 RS07 읽는 사이에 상품이 바뀌거나 보관돼도 세 순서 모두 40001·40P01 없이 읽기 시작한 때의 값이 통째로 남고 이어 읽기도 같음. 새로 만들면 뒤의 값\n");
+
+  // RS07 실패한 생성. 남은 원인은 권한을 빼앗는 일이다(DB.md §38). 스냅숏을 뜬 뒤 빼앗기면 확인이 40001이고, 처음부터 다시 하면 거부된다.
+  await db.query("BEGIN"); const policy = await f.activate(db, "합성-판-1"); await db.query("COMMIT"); const reader = await e.client("sellerorder_auth"), logout = await e.client("sellerorder_auth");
+  const count = async (seller: string) => (await db.query("SELECT (SELECT count(*) FROM read_snapshots WHERE seller_id=$1)::int s,(SELECT count(*) FROM read_snapshot_tokens WHERE seller_id=$1)::int t,(SELECT count(*) FROM read_snapshot_coverage WHERE seller_id=$1)::int c", [seller])).rows[0];
+  for (const when of ["확인하기 전", "만드는 가운데"] as const) {
+    const p = await f.person(db, policy), seller = p.u.seller!; await access.begin(reader, "RR"); let half: string | undefined;
+    await reader.query("SELECT count(*) FROM pg_class"); if (when === "만드는 가운데") { await f.context(reader, p.u, policy); await access.issue(reader, p); half = (await reader.query("SELECT id FROM read_snapshot_tokens")).rows[0].id; await reader.query("RESET ROLE"); }
+    await logout.query("BEGIN"); await access.revokes(policy)["로그아웃"]!.run(logout, p); await logout.query("COMMIT");
+    const refused = await outcome(access.check(reader, p, access.SNAPSHOT)); assert.equal(refused.error?.code, "40001", refused.error?.message); await reader.query("ROLLBACK");
+    assert.deepEqual(await count(seller), { s: 0, t: 0, c: 0 }, when); if (half) assert.equal((await db.query("SELECT 1 FROM read_snapshot_tokens WHERE id=$1", [half])).rowCount, 0);
+    await access.begin(reader, "RR"); assert.equal((await outcome(access.check(reader, p, access.SNAPSHOT))).error?.code, "42501"); await reader.query("ROLLBACK"); assert.deepEqual(await count(seller), { s: 0, t: 0, c: 0 });
+  }
+  // 서버의 순서는 확인이 먼저다. 확인을 마치면 빼앗는 일이 기다리므로 만드는 가운데 이 원인으로 실패하지 않는다.
+  { const p = await f.person(db, policy), seller = p.u.seller!; await access.begin(reader, "RR"); await access.check(reader, p, access.SNAPSHOT); await logout.query("BEGIN"); const gone = outcome(access.revokes(policy)["로그아웃"]!.run(logout, p));
+    await blocked(e.control, await f.pid(logout), await f.pid(reader)); await access.issue(reader, p); await reader.query("COMMIT"); assert.equal((await gone).error, undefined); await logout.query("COMMIT"); assert.deepEqual(await count(seller), { s: 1, t: 1, c: 1 }); }
+  process.stdout.write("통과 RS07 권한을 빼앗긴 생성은 40001로 스냅숏·토큰·범위가 하나도 남지 않고 다시 하면 거부됨. 확인을 마친 생성은 빼앗는 일이 기다려 끝까지 저장됨\n");
   await clockBoundary(sales, -1);
   await begin();
   const expiredSales = (await app.query("SELECT * FROM so_read_cursor_binding($1,'product_sales',$2)", [salesTokens.product_sales, hash("인가판")])).rows[0];
