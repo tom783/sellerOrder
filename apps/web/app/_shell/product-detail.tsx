@@ -7,12 +7,14 @@ import { ProductPhoto } from "./product-index.tsx";
 import { ReadStatus } from "./read-status.tsx";
 import { useApiRead } from "./use-api-read.ts";
 import { NextDispatch } from "./next-dispatch.tsx";
+import { useReportWorkBody } from "./work-data.tsx";
 
 export function ProductDetail({ productId, view = "overview" }: { productId: string; view?: "overview" | "sales" | "fulfillment" }) {
   const search = useSearchParams();
   const period = new URLSearchParams();
   for (const name of ["from", "to"]) if (search.get(name)) period.set(name, search.get(name)!);
   const { state, retry } = useApiRead(`/v1/products/${encodeURIComponent(productId)}${period.size ? `?${period}` : ""}`, productSchema);
+  useReportWorkBody(state.status);
   if (state.status !== "ready") return <ReadStatus label="상품 상세" error={state.status === "error" ? state.error : undefined} onRetry={retry} />;
   return <ProductOverview product={state.data} view={view} />;
 }

@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { z } from "zod";
 import { connectionSummarySchema, ReadFailure, type ReadQuery } from "./api.ts";
 import { usePagedRead } from "./use-paged-read.ts";
-import { useWorkData } from "./work-data.tsx";
+import { useReportWorkBody, useWorkData } from "./work-data.tsx";
 import { ReadStatus } from "./read-status.tsx";
 import { observationLabel } from "./read-format.tsx";
 import { NextDispatchRead } from "./next-dispatch.tsx";
@@ -38,6 +38,7 @@ export function OrdersRead() {
   const search = useSearchParams();
   const params = queryFor(new URLSearchParams(search), orderKeys);
   const read = usePagedRead(`/v1/orders?${params}`, orderPage);
+  useReportWorkBody(read.state.status);
   if (read.state.status !== "ready") return <ReadStatus label="주문 목록" error={read.state.status === "error" ? read.state.error : undefined} onRetry={read.retry} />;
   const data = read.state.data;
   if (params.has("productId") && data.items.some(row => row.productId !== params.get("productId"))) return <ReadStatus label="상품 주문" error={new ReadFailure("상품 범위의 응답을 확인하지 못했습니다.", true)} onRetry={read.retry} />;
@@ -48,6 +49,7 @@ export function OrdersRead() {
 export function BatchesRead() {
   const search = useSearchParams(); const params = queryFor(new URLSearchParams(search), batchKeys); const productId = params.get("productId");
   const read = usePagedRead(`/v1/batches?${params}`, batchPage);
+  useReportWorkBody(read.state.status);
   if (read.state.status !== "ready") return <>{productId && <NextDispatchRead productId={productId} />}<ReadStatus label="발주 내역" error={read.state.status === "error" ? read.state.error : undefined} onRetry={read.retry} /></>;
   const data = read.state.data;
   if (productId && data.items.some(row => !row.lines.some(line => line.productId === productId))) return <ReadStatus label="상품 발주" error={new ReadFailure("상품 범위의 응답을 확인하지 못했습니다.", true)} onRetry={read.retry} />;
@@ -57,6 +59,7 @@ export function BatchesRead() {
 export function ExceptionsRead() {
   const search = useSearchParams(); const params = queryFor(new URLSearchParams(search), exceptionKeys);
   const read = usePagedRead(`/v1/exceptions?${params}`, exceptionPage);
+  useReportWorkBody(read.state.status);
   if (read.state.status !== "ready") return <ReadStatus label="예외 목록" error={read.state.status === "error" ? read.state.error : undefined} onRetry={read.retry} />;
   const data = read.state.data;
   if (params.has("productId") && data.items.some(row => row.productId !== params.get("productId"))) return <ReadStatus label="상품 예외" error={new ReadFailure("상품 범위의 응답을 확인하지 못했습니다.", true)} onRetry={read.retry} />;
@@ -68,6 +71,7 @@ export function ListingConnectionsRead() {
   const params: ReadQuery<"listListingConnectionRows"> = { snapshot: connectionSnapshot };
   const query = new URLSearchParams(); if (params.snapshot) query.set("snapshot", params.snapshot);
   const read = usePagedRead(`/v1/listing-connection-rows?${query}`, connectionPage, sameConnections, clearSnapshot);
+  useReportWorkBody(read.state.status);
   if (read.state.status !== "ready") return <ReadStatus label="연결 필요 목록" error={read.state.status === "error" ? read.state.error : undefined} onRetry={() => { clearSnapshot(); read.retry(); }} />;
   const data = read.state.data;
   if (connectionSnapshot && data.connectionSummary.snapshot !== connectionSnapshot) return <ReadStatus label="연결 필요 목록" error={new ReadFailure("목록 기준이 일치하지 않습니다.", true)} onRetry={clearSnapshot} />;

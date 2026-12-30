@@ -231,6 +231,10 @@
     {
       "file": "20261229030000_home_self_ship_resend.sql",
       "sha256": "2eb9fae27967139e6fa051ae51054273e25d8981cbad0b632bce689313a196f7"
+    },
+    {
+      "file": "20261230010000_marketplace_shipped.sql",
+      "sha256": "df39c5dfaa4f5d426d99f58443f7cfb9d5844bf192ecb2f217f2f7419a0511a4"
     }
   ],
   "schema": [
@@ -2724,6 +2728,15 @@
       ]
     },
     {
+      "proname": "so_handoff_dispatch_asked",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_app=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_handoff_download_guard",
       "prosecdef": true,
       "owner": "sellerorder_owner",
@@ -2814,6 +2827,14 @@
     },
     {
       "proname": "so_handoff_removed_by_cancel",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_handoff_removed_by_dispatch",
       "prosecdef": false,
       "owner": "sellerorder_owner",
       "acl": [
@@ -3145,6 +3166,30 @@
       "owner": "sellerorder_owner",
       "acl": [
         "sellerorder_auth=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_marketplace_dispatch_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_marketplace_fact_guard",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_marketplace_shipment_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
         "sellerorder_owner=X/sellerorder_owner"
       ]
     },
@@ -3531,6 +3576,14 @@
       ]
     },
     {
+      "proname": "so_recipient_not_collected_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
       "proname": "so_recipient_retention_guard",
       "prosecdef": true,
       "owner": "sellerorder_owner",
@@ -3577,6 +3630,14 @@
       "owner": "sellerorder_owner",
       "acl": [
         "sellerorder_app=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_release_replaced_tracking",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
         "sellerorder_owner=X/sellerorder_owner"
       ]
     },
