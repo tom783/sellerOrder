@@ -6,7 +6,16 @@ import { oldHome116, projectHome116 } from "./fixtures/home-contract-projection.
 const current = parse(readFileSync(new URL("../../../docs/contracts/openapi.yaml", import.meta.url), "utf8"));
 const apiDoc = readFileSync(new URL("../../../docs/contracts/API.md", import.meta.url), "utf8");
 const prior = oldHome116();
+const restartConditions = [
+  "같은 홈 기준에서 이미 재시작했으면 그 기준의 다른 오류로 다시 시작하지 않는다.",
+  "직전 수동·자동 재조회 요청 시각부터 900초가 지났거나 판매자가 다른 칸을 고르면 자동 재시작을 한 번 더 허용한다.",
+  "그 전에는 막 다시 읽은 기준이 거부돼도 거듭 재시작하지 않는다.",
+  "900초가 지난 뒤에는 만료가 원인이 아닌 INVALID_CURSOR도 한 번 자동으로 다시 시작할 수 있다.",
+].join(" ");
+
 function assertProtected(source: ReturnType<typeof parse>) {
+  const selection = source.paths["/home/tasks"].get.parameters.find((param: { name?: string }) => param.name === "taskSelection");
+  expect(selection?.description).toContain(restartConditions);
   const projected = projectHome116(source);
   for (const name of Object.keys(prior.schemas)) expect(projected.components.schemas[name], name).toEqual(prior.schemas[name]);
   expect(projected.paths["/home/tasks"]).toEqual(prior.tasks);
@@ -75,6 +84,10 @@ describe("현재 홈 계약의 승인분 투영 및 변이 방어", () => {
       const response = api.paths["/home/tasks"].get.responses["400"];
       response.description = response.description.replace(" taskSelection이 다르거나 한쪽에만 있는 cursor는 INVALID_CURSOR다.", "");
     }],
+    ["자동 재시작을 다시 허용하는 조건 삭제", api => {
+      const selection = api.paths["/home/tasks"].get.parameters.find((param: { name?: string }) => param.name === "taskSelection");
+      selection.description = selection.description.replace(restartConditions, "");
+    }],
     ...[
       "다른 판매자 또는 현재 열람할 수 없는 대상은 같은 형식의 미일치 대상과 구별하지 않는다.",
       "taskSelection 값을 화면 주소로 옮기지 않는다.",
@@ -102,6 +115,7 @@ describe("T277-392 API.md의 조회 경계", () => {
   const rules = [
     "홈 화면에서 기존 전체 처리 줄이나 공급처 표시줄을 읽는 경로도 두 오류에서는 새 홈 요약부터 한 번만 자동으로 다시 시작한다.",
     "홈 화면의 `taskSelection` 조회와 기존 전체 조회는 동시에 거부돼도 홈 요약부터 회차에 한 번만 자동으로 다시 시작한다.",
+    restartConditions,
     "`taskSelection`이 다르거나 한쪽에만 있는 cursor는 `400 INVALID_CURSOR`다.",
     "다른 판매자·권한 밖·없는 ID나 처리 대상은 모두 현재 판매자 범위에서 일치하지 않는 것으로 다룬다.",
     "쿼리의 `taskSelection` 값은 Referer·일반 요청 로그·추적·오류에 복제하지 않는다.",

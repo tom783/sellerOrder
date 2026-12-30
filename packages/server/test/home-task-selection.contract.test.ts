@@ -140,6 +140,7 @@ describe("T277-392 고른 홈 처리 줄 계약", () => {
       expect(schemaErrors("HomeTaskSelection", value)).not.toEqual([]);
     }
     const selected = checked(read(first(chooseListing)));
+    expect(schemaErrors("HomeTaskPage", { ...selected, supplierTask })).not.toEqual([]);
     expect(schemaErrors("HomeTaskPage", { ...selected, scope: "unrelated" })).not.toEqual([]);
     expect(schemaErrors("HomeTaskPage", { ...selected, productId: id(2000) })).not.toEqual([]);
     expect(read({ ...first(chooseListing), view: "rows" })).toEqual({ status: 400, code: "BAD_REQUEST" });
