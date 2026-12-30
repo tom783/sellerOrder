@@ -20,6 +20,7 @@ function trackTimeouts(client: PostgresPoolClient): PostgresPoolClient {
   function query<Row>(statement: string | PostgresCursor<Row>, parameters: readonly unknown[] = []) {
     if (typeof statement !== "string") return client.query(statement);
     return client.query<Row>(statement, parameters).catch((error: unknown) => {
+      // PostgreSQL terminates 25P04 sessions itself. This defensive check is outside regression coverage.
       if (error instanceof pg.DatabaseError && (error.code === "57014" || error.code === "25P04")) timedOut = true;
       throw error;
     });
