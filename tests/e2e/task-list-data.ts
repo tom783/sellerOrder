@@ -119,6 +119,7 @@ export async function listApi(page: Page, patch: Partial<ListScene> = {}) {
       const items = [...Array.from({ length: scene.unrelated[0] }, (_, index) => link(`u${index}`, true)), ...Array.from({ length: scene.unrelated[1] }, (_, index) => link(`r${index}`, false))].filter(item => filter === "all" || item.urgent === (filter === "urgent"));
       return route.fulfill({ json: { items, nextCursor: null, hasMore: false, asOf: now, snapshot: params.get("homeSnapshot"), filter, scope, category: null, coverage: "complete", total: counted(scene.stale)(items.length) } });
     }
+    if (params.has("productId")) return route.fulfill({ status: 400, json: problem("BAD_REQUEST", 400) });
     asked.tasks++;
     return route.fulfill({ json: { items: scene.tasks, nextCursor: null, hasMore: false, asOf: now, snapshot: params.get("homeSnapshot"), filter: "all", scope: "all", category: null, ...(scene.partialTasks ? { coverage: "partial", total: unknown } : { coverage: "complete", total: known(scene.tasks.length) }) } });
   });

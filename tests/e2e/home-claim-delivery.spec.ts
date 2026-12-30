@@ -279,6 +279,9 @@ for (const outcome of [
   { label: "열린 적 없음", reason: "STATE_NOT_ELIGIBLE", text: "지금은 없는 할 일이에요. 지금 할 일을 확인해 주세요" },
 ]) test(`409 ${outcome.label}: 닫힌 이유를 읽은 목록에 남기고 다음 행에 초점을 둔다`, async ({ page }, info) => {
   const live = await scene(page, resumeNotice, claim({ cancelState: "고객철회됨" }));
+  const productId = "cdefabcd-efab-4abc-8def-abcdefabcdef";
+  live.scoped = true;
+  live.tasks = [{ ...resumeNotice, products: [{ ...resumeNotice.products[0]!, productId }] }];
   await page.route("**/v1/claims/claim-1/resume-delivered", route => {
     live.tasks = [];
     live.snapshot += "-closed";
@@ -286,13 +289,15 @@ for (const outcome of [
     expect(schemaErrors("ClaimFollowupConflict", body)).toEqual([]);
     return route.fulfill({ status: 409, json: body });
   });
-  await page.goto(home);
+  await page.goto(`/?product=${productId}`);
   await save(page).focus();
   await page.keyboard.press("Enter");
   const list = page.getByRole("region", { name: "할 일 표시줄", exact: true });
   await expect(list.getByText(outcome.text, { exact: true })).toBeVisible();
   await expect(list.getByText("보던 할 일은 처리됐거나 없어졌어요", { exact: true })).toHaveCount(0);
   await expect(list.getByRole("link", { name: /성주 참외/ })).toBeFocused();
+  expect(live.productQueries.filter(query => query.get("productId") === productId).map(query => query.get("homeSnapshot"))).toEqual([summary.snapshot, live.snapshot]);
+  expect(live.requests.filter(path => path === "tasks")).toHaveLength(1);
   if (process.env.T277320_CAPTURE && outcome.label === "자동 종료") {
     await expect(list.getByRole("link", { name: /성주 참외/ })).toHaveAttribute("aria-current", "true");
     await expect(details(page).getByRole("heading", { level: 1, name: nextProduct })).toBeVisible();

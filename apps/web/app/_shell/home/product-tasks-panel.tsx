@@ -12,6 +12,7 @@ import { inFilter, taskIdentity, taskInRow } from "./task-rows.ts";
 import { productHead, SelectionHead } from "./selection-head.tsx";
 import { useHomeSelection } from "./selection-state.tsx";
 import { TaskActions, TaskFolds, TaskHead, TaskNotices } from "./task-detail.tsx";
+import { useTaskEvidence } from "./task-evidence.tsx";
 import { taskDue, taskName } from "./task-format.ts";
 import { taskKindView, type TaskBodyProps } from "./task-kinds.tsx";
 import { latest, useCheckedRead } from "./use-checked-read.ts";
@@ -20,11 +21,13 @@ import { focusList, useRecheck } from "./use-recheck.tsx";
 import { useAddressedTask, useViewed } from "./use-viewed.ts";
 
 /** 고른 상품의 할 일 상세. 할 일이 없는 상품은 상품 화면과 같은 상세를 보인다. 할 일이 하나면 머리도 그 종류의 글을 쓴다. */
-export function ProductTasksPanel({ productId }: { productId: string }) {
+export function ProductTasksPanel({ productId: picked }: { productId: string }) {
+  const productId = picked.toLowerCase();
   const { homeFilter } = useHomeFilter(), { row, rowSettled, addressedTask: initialTask, dropProduct, returnedFromDetail, awaitingTaskChoice, chooseAfterDetailReturn } = useHomeSelection();
   const search = useSearchParams(), now = useNow();
-  const shown = useShownTasks(productId), { check, failed, round, fresh } = shown;
-  const { clear } = useClaimDelivery(), result = useClaimDeliveryResult(productId, shown);
+  const evidence = useTaskEvidence();
+  const shown = useShownTasks(productId, "product", evidence.remember), { check, failed, round, fresh } = shown;
+  const { clear } = useClaimDelivery(), result = useClaimDeliveryResult(productId, shown, evidence);
   const path = `/v1/products/${encodeURIComponent(productId)}`;
   const period = new URLSearchParams();
   for (const name of ["from", "to"]) if (search.get(name)) period.set(name, search.get(name)!);
@@ -34,7 +37,7 @@ export function ProductTasksPanel({ productId }: { productId: string }) {
   const found = check ? tasksOf(check, productId, homeFilter, row) : [];
   const success = result?.phase.kind === "detail" ? result : null;
   const tasks = success ? found.filter(task => taskIdentity(task) !== success.taskKey) : found;
-  const addressed = useAddressedTask(productId, initialTask, found, shown, productId), unresolved = addressed !== null;
+  const addressed = useAddressedTask(productId, initialTask, found, shown, productId, evidence), unresolved = addressed !== null;
   // 어느 줄의 일을 펼지는 목록이 정한다. 주소만으로 정해지지 않으면 목록이 정할 때까지 기다린다. 먼저 펴 두면 보던 일이 바뀐다.
   const waiting = !success && !returnedFromDetail && tasks.length > 1 && !rowSettled && !tasks.some(task => taskIdentity(task) === initialTask || row !== null && inFilter(task, homeFilter) && taskInRow(task, row));
   const product = latest(read.value) ?? null;
@@ -46,7 +49,7 @@ export function ProductTasksPanel({ productId }: { productId: string }) {
   const onOpen = useViewed(productId, unresolved || awaitingTaskChoice ? [] : found, shown, !unresolved && !awaitingTaskChoice && !waiting && knownTasks, useCallback(() => {
     if (document.activeElement === document.body || panel.current?.contains(document.activeElement)) focusList();
     dropProduct();
-  }, [dropProduct, panel]));
+  }, [dropProduct, panel]), evidence);
   const onFoldOpen = useCallback((key: string | null, chosen: boolean) => {
     if (awaitingTaskChoice && chosen && key !== null) chooseAfterDetailReturn();
     onOpen(key, chosen);

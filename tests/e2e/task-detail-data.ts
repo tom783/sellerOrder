@@ -56,13 +56,13 @@ function rowsPage(tasks: { group?: string; urgent?: boolean }[], name: string, a
     total: partial ? { value: null, state: "uncollected", asOf: null, stale: true } : known(items.length), groupCounts: partial ? null : counts };
 }
 
-export type Scene = { /** 가운데 목록에 "다시 확인하기"가 보이는 때. */ partialList?: boolean; tasks?: unknown[]; product?: object | null; inventory?: object | null; /** 지금 서버처럼 재고를 읽는 길이 없다. */ noInventory?: boolean; coverage?: S["HomeTaskPage"]["coverage"]; failed?: boolean; pageSize?: number };
+export type Scene = { /** 가운데 목록에 "다시 확인하기"가 보이는 때. */ partialList?: boolean; tasks?: unknown[]; product?: object | null; inventory?: object | null; /** 지금 서버처럼 재고를 읽는 길이 없다. */ noInventory?: boolean; coverage?: S["HomeTaskPage"]["coverage"]; failed?: boolean; pageSize?: number; scoped?: boolean };
 /** 장면을 붙인다. 돌려준 객체를 고치면 다음 요청부터 바뀐다. */
 export async function detailApi(page: Page, scene: Scene) {
   await page.clock.setFixedTime(now);
   await fixtureApi(page);
   const live = { asOf: now, snapshot: summary.snapshot, ...scene };
-  const requests: string[] = [];
+  const requests: string[] = [], productQueries: URLSearchParams[] = [];
   await page.route("**/v1/home/summary", route => route.fulfill({ json: { ...JSON.parse(JSON.stringify(summary).replaceAll(now, live.asOf)), snapshot: live.snapshot } }));
   await page.route("**/v1/products/product-1*", route => route.fulfill(live.product === null ? { status: 503, json: problem("UNAVAILABLE", 503, true) } : { json: live.product ?? detailProduct() }));
   await page.route("**/v1/sales-options/*/inventory", route => { requests.push(new URL(route.request().url()).pathname); return route.fulfill(live.inventory === null ? live.noInventory ? { status: 404, json: problem("NOT_FOUND", 404, false) } : { status: 503, json: problem("UNAVAILABLE", 503, true) } : { json: live.inventory ?? inventory }); });
@@ -73,11 +73,16 @@ export async function detailApi(page: Page, scene: Scene) {
       return route.fulfill({ json: { ...rowsPage(rows, (live.product as { name?: string } | null | undefined)?.name ?? mandarin, live.asOf, live.partialList ?? false), snapshot: live.snapshot } });
     }
     if (params.has("filter") || params.get("scope") === "unrelated") return route.fallback();
-    requests.push(`tasks${params.has("cursor") ? ` ${params.get("cursor")}` : ""}`);
+    const productId = params.get("productId");
+    if (productId !== null) {
+      productQueries.push(params);
+      if (!live.scoped) return route.fulfill({ status: 400, json: problem("BAD_REQUEST", 400, false) });
+    } else requests.push(`tasks${params.has("cursor") ? ` ${params.get("cursor")}` : ""}`);
     if (live.failed) return route.fulfill({ status: 503, json: problem("UNAVAILABLE", 503, true) });
-    const rows = live.tasks ?? [], coverage = live.coverage ?? "complete", size = live.pageSize ?? 100, start = Number(params.get("cursor") ?? 0), more = start + size < rows.length;
-    return route.fulfill({ json: { items: rows.slice(start, start + size), nextCursor: more ? String(start + size) : null, hasMore: more, asOf: live.asOf, snapshot: live.snapshot, filter: "all", scope: "all", category: null, coverage,
+    const rows = productId === null ? live.tasks ?? [] : (live.tasks as Task[] | undefined)?.filter(task => task.products.some(product => product.productId === productId)) ?? [];
+    const coverage = live.coverage ?? "complete", size = live.pageSize ?? 100, start = Number(params.get("cursor") ?? 0), more = start + size < rows.length;
+    return route.fulfill({ json: { items: rows.slice(start, start + size), nextCursor: more ? String(start + size) : null, hasMore: more, asOf: live.asOf, snapshot: live.snapshot, filter: "all", scope: "all", category: null, coverage, ...(productId !== null && { productId }),
       total: coverage === "complete" ? { value: rows.length, state: "known", asOf: live.asOf, stale: false } : { value: null, state: "uncollected", asOf: null, stale: true } } });
   });
-  return Object.assign(live, { requests });
+  return Object.assign(live, { requests, productQueries });
 }
