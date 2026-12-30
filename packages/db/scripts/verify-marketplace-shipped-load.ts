@@ -9,12 +9,11 @@ import { additionalLine, templateContext } from "./supplier-template-test.ts";
 // T277-242 판매처의 발송으로 끝내는 검사가 한 번에 저장하는 주문 수의 곱으로 느려지지 않는지, 판매처 송장 번호를 색인으로 찾는지(DB.md §36.10). 표에 통계가 없을 때와 있을 때를 모두 본다. 격리 PG17 전용.
 // 재기: node scripts/verify-marketplace-shipped-load.ts 대기:과거 [횟수]. 비교할 판은 MARKETPLACE_LOAD_MIGRATIONS에 그 판의 migrations 폴더를 준다. 새 전이가 없는 판이면 이어지던 저장만 잰다.
 const [wait = 0, past = 0] = (process.argv[2] ?? "250:50").split(":").map(Number), times = Number(process.argv[3] ?? 1), LIMIT = 3;
-const e = await environment("shippedload");
+// 재는 사이에 autovacuum이 통계를 만들면 통계 없는 경우가 우연히 통과한다. 표를 만들 때부터 끈다.
+const e = await environment("shippedload", { statistics: false });
 type Do = (c: pg.Client) => Promise<unknown>;
 try {
   await e.migrate(process.env.MARKETPLACE_LOAD_MIGRATIONS); const db = await e.client();
-  // 재는 사이에 autovacuum이 통계를 만들면 통계 없는 경우가 우연히 통과한다.
-  await db.query("DO $$ DECLARE r record; BEGIN FOR r IN SELECT c.oid::regclass c FROM pg_class c WHERE c.relnamespace='public'::regnamespace AND c.relkind='r' LOOP EXECUTE format('ALTER TABLE %s SET (autovacuum_enabled=false)',r.c); END LOOP; END $$");
   const fresh = !!(await db.query("SELECT 1 FROM so_transition_rules() WHERE transition_id='TRN-ORD-51'")).rowCount;
   // 지난 주문: 보내고 송장을 올려 발송처리완료로 끝났다. 대기 주문: 같은 공급처의 다음 차수에 들었다.
   const old = await h.batch(db, past, { upto: "전달됨" });

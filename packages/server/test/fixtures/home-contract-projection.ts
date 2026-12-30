@@ -16,6 +16,48 @@ const dispatchBefore = JSON.parse(readFileSync(new URL("./home-t277-122-before.j
 export function projectHome116(current: ReturnType<typeof parse>) {
   const source = withoutHomeV2(current);
   const currentOperation = source.paths["/home/tasks"].get;
+  // T277-380에서 추가한 상품 조건과 메뉴 읽기만 빼고 기존 계약을 대조한다.
+  const productQuery = currentOperation.parameters.find(({ name }: { name?: string }) => name === "productId");
+  deepStrictEqual(productQuery?.required, false);
+  deepStrictEqual(productQuery?.schema, { type: "string", format: "uuid" });
+  deepStrictEqual(productQuery.description.includes("별도 발주서 줄(pending_dispatch)"), true);
+  deepStrictEqual(productQuery.description.includes("현재 홈의 homeSnapshot이 필수다"), true);
+  deepStrictEqual(currentOperation.responses["404"]?.$ref, "#/components/responses/Error404");
+  deepStrictEqual(currentOperation["x-error-codes"]["404"], ["NOT_FOUND"]);
+  deepStrictEqual(currentOperation.responses["400"].description.includes("다른 상품(또는 상품 조건의 유무가 다름)을 포함한 홈·판매 snapshot/cursor 범위 불일치"), true);
+  const menu = source.paths["/home/menu-summary"].get;
+  deepStrictEqual(menu.responses["503"]?.$ref, "#/components/responses/Error503");
+  deepStrictEqual(menu.description.includes("홈·연결 스냅숏과 cursor를 만들거나 갱신하지 않는다."), true);
+  const filterContract = source["x-home-filter-contract"];
+  deepStrictEqual(filterContract.cursorScope.includes("task filter/scope/category/productId"), true);
+  filterContract.cursorScope = filterContract.cursorScope.replace("task filter/scope/category/productId", "task filter/scope/category");
+  const page = source.components.schemas.HomeTaskPage;
+  deepStrictEqual(page.required.includes("productId"), false);
+  deepStrictEqual(page.properties.productId?.format, "uuid");
+  deepStrictEqual(page.dependentSchemas?.productId, { properties: { scope: { const: "all" } } });
+  delete page.properties.productId;
+  delete page.dependentSchemas.productId;
+  if (Object.keys(page.dependentSchemas).length === 0) delete page.dependentSchemas;
+  page.description = page.description.replace(
+    " productId를 주면 상품 조건까지 적용한 뒤 total을 세고 페이지를 자른다. coverage와 total은 그 상품 상세의 요청 범위 전체에 대한 값이고 후속 페이지에도 같다. 미확인 근거가 그 범위에 영향을 줄 수 있으면 complete로 답하지 않는다.",
+    "",
+  );
+  currentOperation.parameters = currentOperation.parameters.filter(({ name }: { name?: string }) => name !== "productId");
+  currentOperation.description = currentOperation.description.replace(
+    "q는 view=rows에서만, productId는 view=tasks(생략 포함)에서만 허용한다. 표시 기간은 받지 않는다.",
+    "q는 view=rows에서만 허용하며 productId/표시 기간은 받지 않는다.",
+  );
+  delete currentOperation.responses["404"];
+  delete currentOperation["x-error-codes"]["404"];
+  currentOperation.responses["200"].description = currentOperation.responses["200"].description.replace(
+    " 상품 조건을 적용한 모든 페이지에 HomeTaskPage.productId가 있어야 한다.", "",
+  );
+  currentOperation.responses["410"].description = currentOperation.responses["410"].description.replace(
+    " 상품 조회는 getHomeSummary로 새 homeSnapshot을 받은 뒤 같은 상품의 첫 페이지부터 한 번만 자동 재조회한다.", "",
+  );
+  delete source.paths["/home/menu-summary"];
+  delete source.components.schemas.HomeMenuSummary;
+  source["x-screen-operations"]["SCR-01"] = source["x-screen-operations"]["SCR-01"].filter((name: string) => name !== "getHomeMenuSummary");
   // T277-179의 추가분만 독립적으로 확인하고 제거한 뒤 PR #213 원형을 계속 보호한다.
   const previous = structuredClone(source.components.schemas);
   const legacyNext = JSON.parse(readFileSync(new URL("./dispatch-next-legacy.json", import.meta.url), "utf8"));

@@ -23,7 +23,7 @@ function include(value: unknown) {
 }
 const readPaths = [
   "/products", "/products/{productId}", "/dashboard", "/orders", "/batches", "/exceptions", "/listings", "/listing-connection-rows",
-  "/home/summary", "/home/tasks", "/home/dispatches", "/home/products/{productId}/dispatches",
+  "/home/summary", "/home/menu-summary", "/home/tasks", "/home/dispatches", "/home/products/{productId}/dispatches",
   "/home/product-sales", "/orders/{orderItemId}",
 ];
 const trackingOperations = [

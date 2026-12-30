@@ -43,7 +43,7 @@
   "HomeTaskGroupCounts": ["connection_inventory", "connection_inventory/state", "connection_inventory/value", "other", "other/state", "other/value", "pending_dispatch", "pending_dispatch/state", "pending_dispatch/value", "shipping_deadline", "shipping_deadline/state", "shipping_deadline/value", "stock_claim", "stock_claim/state", "stock_claim/value"],
   "HomeTaskInspection": ["checkedAt", "photoCount", "result", "state"],
   "HomeTaskListing": ["listingIdentity", "optionName", "productName", "salesSourceId"],
-  "HomeTaskPage": ["asOf", "category", "coverage", "filter", "hasMore", "items", "nextCursor", "scope", "selfShipCarrierCode", "snapshot", "total", "total/state"],
+  "HomeTaskPage": ["asOf", "category", "coverage", "filter", "hasMore", "items", "nextCursor", "productId", "scope", "selfShipCarrierCode", "snapshot", "total", "total/state"],
   "HomeTaskProduct": ["optionName", "orderCount", "productId", "productName", "salesOptionId"],
   "HomeTaskRow": ["badge", "badge/deadline", "badge/deadline/kind", "badge/kind", "badge/multipleKinds", "dispatch", "displayName", "group", "id", "kind", "listing", "matchedProductName", "optionName", "processingAction", "productCount", "representativeProductId", "sortRevenue", "supplierTask", "supplierTask/earliestDeadline", "supplierTask/orderCount", "supplierTask/scheduledAt", "supplierTask/supplierId", "supplierTask/supplierName", "supplierTask/taskKind", "target", "target/kind", "taskCount", "taskId", "urgent"],
   "HomeTaskRowPage": ["asOf", "coverage", "dispatchFold", "filter", "groupCounts", "hasMore", "items", "nextCursor", "snapshot", "total", "total/state", "view"],

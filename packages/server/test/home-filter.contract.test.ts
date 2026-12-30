@@ -102,10 +102,35 @@ describe("DEC-039 새 읽기와 생성 타입·공통 오류", () => {
     for (const value of ["", "all", "urgent,remaining_todos", ["urgent", "remaining_todos"]]) expect(validate(value)).toBe(false);
     for (const path of ["/home/summary", "/home/tasks", "/home/dispatches"]) {
       const names = api.paths[path].get.parameters.map((p: { name?: string }) => p.name);
-      for (const name of ["productId", "from", "to", "salesChannel"]) expect(names).not.toContain(name);
-      if (path !== "/home/tasks") expect(names).not.toContain("q");
+      for (const name of ["from", "to", "salesChannel"]) expect(names).not.toContain(name);
+      if (path === "/home/tasks") expect(names).toContain("productId");
+      else for (const name of ["q", "productId"]) expect(names).not.toContain(name);
     }
     check("ProductPage", legacyPage);
+  });
+  it("상품의 빈 쪽에서 상품 ID와 확인된 0을 유지하고 미확인과 구분한다", () => {
+    const productId = "123e4567-e89b-12d3-a456-426614174000";
+    const request: NonNullable<operations["listHomeTasks"]["parameters"]["query"]> = { productId, limit: 100 };
+    const empty = { ...taskPage("all"), items: [], nextCursor: null, hasMore: false, total: known(0), productId: request.productId };
+    check("HomeTaskPage", empty);
+    check("HomeTaskPage", { ...empty, scope: "unrelated" }, false);
+    check("HomeTaskPage", { ...empty, productId: "없는 형식" }, false);
+    check("HomeTaskPage", { ...empty, coverage: "partial", total: uncollected });
+    check("HomeTaskPage", { ...empty, coverage: "partial" }, false);
+    expect(api.paths["/home/tasks"].get["x-error-codes"]["400"]).toContain("INVALID_CURSOR");
+  });
+  it("메뉴 읽기는 요약의 긴급 수를 재사용하고 실패를 확인된 0과 구분한다", () => {
+    const menu = api.paths["/home/menu-summary"].get;
+    expect(menu.operationId).toBe("getHomeMenuSummary");
+    expect(menu.security).toEqual([{ SellerSession: [] }]);
+    expect(menu.parameters).toBeUndefined();
+    expect(menu.responses["200"].headers["Cache-Control"].schema.const).toBe("no-store");
+    check("HomeMenuSummary", { urgent: summary.urgent, taskCheckState: "complete" });
+    check("HomeMenuSummary", { urgent: known(0), taskCheckState: "complete" });
+    check("HomeMenuSummary", { urgent: uncollected, taskCheckState: "failed" });
+    check("HomeMenuSummary", { urgent: known(0), taskCheckState: "failed" }, false);
+    check("HomeMenuSummary", { urgent: uncollected, taskCheckState: "complete" }, false);
+    check("HomeMenuSummary", { urgent: known(0), taskCheckState: "complete", snapshot }, false);
   });
   it("필터 생략은 전체 할 일이며 응답은 all과 긴급·남은 일의 합으로 나타낸다", () => {
     const filter = api.paths["/home/tasks"].get.parameters.find((p: { name?: string }) => p.name === "filter");
