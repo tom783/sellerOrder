@@ -189,7 +189,11 @@ const dispatchPathNames = ["/dispatch-calendar", "/dispatch-calendar/preview", "
   "/dispatch-supplier-change/preview", "/batches/{batchId}/dispatch-wait", "/batches/{batchId}/advance",
   "/batches/{batchId}", "/batches/{batchId}/dispatch", "/batches/dispatch", "/batches/{batchId}/cancel", "/commands/{commandId}/dispatch-results",
   "/products/{productId}/fulfillment", "/sales-options/{salesOptionId}/fulfillment", "/listings/{listingId}/mapping", "/mappings/bulk",
-  "/mapping-line", "/mapping-line/confirm", "/mapping-line/change-preview", "/mapping-line/connect", "/mapping-line/unlink"];
+  "/mapping-line", "/mapping-line/confirm", "/mapping-line/change-preview", "/mapping-line/connect", "/mapping-line/unlink",
+  "/products/{productId}/order-settings", "/products/{productId}/order-settings/supplier-candidates",
+  "/products/{productId}/order-settings/supplier-change/preview", "/products/{productId}/order-settings/supplier-change",
+  "/products/{productId}/order-settings/schedule/preview", "/products/{productId}/order-settings/schedule",
+  "/products/{productId}/order-settings/option-details", "/sales-options/{salesOptionId}/supply-cost/{supplierId}"];
 const dispatchPaths = Object.fromEntries(dispatchPathNames.map(path => {
   const entry = source.paths[path];
   if (!entry) throw new Error(`발주 일정 계약 경로 없음: ${path}`);
