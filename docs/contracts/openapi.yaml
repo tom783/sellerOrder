@@ -2290,6 +2290,20 @@ paths:
           별도 발주서 줄(pending_dispatch)·발주 시각이 없어 기다리는 공급처 줄(dispatch_time_missing)은 제외한다.
           보관된 내 상품도 허용한다. 첫 페이지와 모든 다음 페이지에 현재 홈의 homeSnapshot이 필수다. 다음 페이지에 같은 productId와 homeSnapshot을 쓴다.
           첫 페이지의 400 BAD_REQUEST 또는 productId 없는 200이면 같은 homeSnapshot에서 기존 전체 처리 줄을 limit=100으로 끝까지 읽어 같은 조건으로 거른다. 서버 지원 여부를 기억하지 않는다. 이어 읽기의 BAD_REQUEST는 회차 실패다.
+      - name: taskSelection
+        in: query
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/HomeTaskSelection'}
+        description: >
+          T277-392. JSON 객체 하나를 쿼리 값 하나로 URL 인코딩한다. tasks와 scope=all(각각 생략 포함)에서만 허용한다. productId와 함께 보낼 수 없다.
+          첫 쪽과 모든 다음 쪽에 현재 홈의 homeSnapshot이 필수다. 현재 판매자에게 보이는 정규화된 처리 줄에 기존 filter·category와 함께 적용한 뒤 전체 수를 세고 페이지를 자른다.
+          모든 쪽은 정규화한 taskSelection을 돌려준다. 유효한 첫 쪽의 400 BAD_REQUEST나 200의 taskSelection 생략은 그 응답을 버리고 같은 homeSnapshot의 기존 전체 처리 줄을 limit=100으로 끝까지 읽어 대체한다.
+          공급처 상세 대체에는 같은 기준의 기존 표시줄에서 찾은 supplierTask도 필요하다. 지원 여부를 기억하지 않는다. 첫 쪽의 다른 taskSelection, 이어 읽기의 taskSelection 누락·불일치나 BAD_REQUEST는 회차 실패다.
+          다른 판매자 또는 현재 열람할 수 없는 대상은 같은 형식의 미일치 대상과 구별하지 않는다. 입력 형식과 cursor 검사는 대상의 존재와 독립이고 정규화와 선택은 판매자 범위 안에서만 한다.
+          taskSelection 값을 화면 주소로 옮기지 않는다. 쿼리의 taskSelection 값은 Referer·일반 요청 로그·추적·오류에 복제하지 않는다.
+          웹은 보내기 전에 UUID 형식과 입력 길이를 스키마와 대조한다. 자동 재시작은 같은 홈 확인 회차를 이어가고 판매자가 누른 다시 확인은 새 회차를 연다. 같은 홈 기준에서 이미 재시작했으면 그 기준의 다른 오류로 다시 시작하지 않는다. 직전 수동·자동 재조회 요청 시각부터 900초가 지났거나 판매자가 다른 칸을 고르면 자동 재시작을 한 번 더 허용한다. 그 전에는 막 다시 읽은 기준이 거부돼도 거듭 재시작하지 않는다. 900초가 지난 뒤에는 만료가 원인이 아닌 INVALID_CURSOR도 한 번 자동으로 다시 시작할 수 있다.
       - name: expandDispatch
         in: query
         required: false
@@ -2305,7 +2319,7 @@ paths:
       - $ref: '#/components/parameters/Limit'
       responses:
         '200':
-          description: 처리 줄 페이지와 같은 조건의 페이지 절단 전 전체 수. 상품 조건을 적용한 모든 페이지에 HomeTaskPage.productId가 있어야 한다.
+          description: 처리 줄 페이지와 같은 조건의 페이지 절단 전 전체 수. 상품 조건을 적용한 모든 페이지에 HomeTaskPage.productId가 있어야 한다. taskSelection 조건을 적용한 모든 페이지에 HomeTaskPage.taskSelection이 있어야 한다.
           headers:
             Cache-Control: {schema: {const: no-store}}
             X-Request-ID: {schema: {type: string, minLength: 1, maxLength: 100}}
@@ -2317,13 +2331,13 @@ paths:
                 - {$ref: '#/components/schemas/HomeTaskRowPage'}
         '400':
           $ref: '#/components/responses/Error400'
-          description: tasks에 q를 보내거나 rows에 scope·category·productId를 보내거나 scope=unrelated와 productId를 함께 보내면 400 BAD_REQUEST다. 빈 값·잘못된 UUID·중복 productId 또는 상품 요청의 homeSnapshot 누락도 BAD_REQUEST다. 다른 상품(또는 상품 조건의 유무가 다름)을 포함한 홈·판매 snapshot/cursor 범위 불일치나 expires_at+24시간 뒤 발급 여부 확인 불가는 INVALID_CURSOR다. 만료된 cursor라도 확인 가능한 범위가 다르면 INVALID_CURSOR가 우선이다. INVALID_CURSOR이면 기존 token/cursor를 버린다. 상품 조회는 getHomeSummary로 새 homeSnapshot을 받은 뒤 같은 상품의 첫 페이지부터 한 번만 자동 재조회한다. 기존 전체 조회는 같은 필터로 첫 페이지부터 재조회한다. 일반 cursor의 보존 시간은 바꾸지 않는다. T277-119 이후 실제 서버는 filter 생략을 전체로 처리하며 view·q 요청은 T277-132 구현 전까지 400으로 거절한다.
+          description: tasks에 q를 보내거나 rows에 scope·category·productId를 보내거나 scope=unrelated와 productId를 함께 보내면 400 BAD_REQUEST다. 빈 값·잘못된 UUID·중복 productId 또는 상품 요청의 homeSnapshot 누락도 BAD_REQUEST다. 다른 상품(또는 상품 조건의 유무가 다름)을 포함한 홈·판매 snapshot/cursor 범위 불일치나 expires_at+24시간 뒤 발급 여부 확인 불가는 INVALID_CURSOR다. 만료된 cursor라도 확인 가능한 범위가 다르면 INVALID_CURSOR가 우선이다. INVALID_CURSOR이면 기존 token/cursor를 버린다. 상품 조회는 getHomeSummary로 새 homeSnapshot을 받은 뒤 같은 상품의 첫 페이지부터 한 번만 자동 재조회한다. 기존 전체 조회는 같은 필터로 첫 페이지부터 재조회한다. 일반 cursor의 보존 시간은 바꾸지 않는다. T277-119 이후 실제 서버는 filter 생략을 전체로 처리하며 view·q 요청은 T277-132 구현 전까지 400으로 거절한다. 빈 값·중복 쿼리·정규화 후 중복 ID·잘못된 taskSelection·taskSelection 요청의 homeSnapshot 누락 또는 view=rows·scope=unrelated·productId와의 조합은 BAD_REQUEST다. taskSelection이 다르거나 한쪽에만 있는 cursor는 INVALID_CURSOR다. 홈 화면의 taskSelection 조회와 기존 전체 조회도 getHomeSummary로 새 homeSnapshot을 받은 뒤 첫 페이지부터 한 번만 자동 재조회한다.
         '401': {$ref: '#/components/responses/Error401'}
         '403': {$ref: '#/components/responses/Error403'}
         '404': {$ref: '#/components/responses/Error404', description: productId가 현재 권한으로 읽을 수 없는 상품이거나 없는 상품이면 같은 NOT_FOUND다. 보관된 내 상품을 허용하며 할 일이 없다고 확인된 내 상품은 빈 200과 total.value=0이다.}
         '410':
           $ref: '#/components/responses/Error410'
-          description: 홈·판매 snapshot/cursor는 최초 DB asOf+900초에 만료되고 요청·페이지 이동으로 연장되지 않는다. expires_at+24시간까지 기록으로 확인되는 만료는 CURSOR_EXPIRED다. 기존 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 그 뒤 확인 불가는400 INVALID_CURSOR다. 상품 조회는 getHomeSummary로 새 homeSnapshot을 받은 뒤 같은 상품의 첫 페이지부터 한 번만 자동 재조회한다.
+          description: 홈·판매 snapshot/cursor는 최초 DB asOf+900초에 만료되고 요청·페이지 이동으로 연장되지 않는다. expires_at+24시간까지 기록으로 확인되는 만료는 CURSOR_EXPIRED다. 기존 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 그 뒤 확인 불가는400 INVALID_CURSOR다. 상품 조회는 getHomeSummary로 새 homeSnapshot을 받은 뒤 같은 상품의 첫 페이지부터 한 번만 자동 재조회한다. 홈 화면의 taskSelection 조회와 기존 전체 조회도 getHomeSummary로 새 homeSnapshot을 받은 뒤 첫 페이지부터 한 번만 자동 재조회한다.
         '429': {$ref: '#/components/responses/Error429'}
         '503': {$ref: '#/components/responses/Error503'}
       x-error-codes:
@@ -8066,8 +8080,8 @@ paths:
       x-screen-ids: [SCR-01, SCR-02]
       x-actor: owner
       x-state-changing: true
-      x-contract-availability: 저장(T277-242, T277-310)과 서버(T277-311) 구현, 권한·경합 검증 전 비개방인 API 초안
-      x-db-status: 수렴 필요. 답, 답한 시각, 답할 때의 송장과 반품·교환을 저장할 자리가 없다(T277-242). 결과, 읽는 제한 시각, 저장하지 못한 "이미 보냈어요"는 T277-310이다.
+      x-contract-availability: 저장(T277-376, T277-310)과 서버(T277-311) 구현, 권한·경합 검증 전 비개방인 API 초안
+      x-db-status: 수렴 필요. 답, 답한 시각, 답할 때의 송장과 반품·교환을 저장할 자리가 없다(T277-376). 결과, 읽는 제한 시각, 저장하지 못한 "이미 보냈어요"는 T277-310이다.
       x-privacy: 받는 사람 정보를 응답, 결과, 오류, 로그에 싣지 않는다. 응답은 no-store다.
       x-confirmation-boundary: 202는 접수다. 저장했는지는 끝난 Command의 shipCheck로 안다.
       x-state-transitions:
@@ -8134,7 +8148,7 @@ paths:
       x-screen-ids: [SCR-01, SCR-02]
       x-actor: owner
       x-state-changing: true
-      x-contract-availability: 저장(T277-242, T277-310)과 서버(T277-311) 구현, 권한·경합 검증 전 비개방인 API 초안
+      x-contract-availability: 저장(T277-376, T277-310)과 서버(T277-311) 구현, 권한·경합 검증 전 비개방인 API 초안
       x-db-status: 수렴 필요. 받는 사람 정보를 가져오는 중과 가져오지 못함, 읽는 제한 시각, 결과를 저장할 자리가 없다(T277-310).
       x-privacy: 받는 사람 정보를 응답, 결과, 오류, 로그에 싣지 않는다. 응답은 no-store다.
       x-confirmation-boundary: 202는 접수다. 저장했는지는 끝난 Command의 shipCheck로 안다.
@@ -40497,6 +40511,40 @@ components:
             total: {properties: {state: {const: uncollected}}}
             groupCounts: {type: 'null'}
       description: total은 접힘 이전 표시줄 수, groupCounts는 접힌 발주서를 포함한 묶음별 할 일 건수다. 검색 없는 complete에서 모든 표시된 페이지의 taskCount 합에 접힌 발주서 장 수와 해당 상품과 무관한 일 수를 더하면 해당 칸 숫자와 같다. 펼치면 발주서가 items에 포함되므로 접힌 장 수를 다시 더하지 않는다. 선택한 일로만 줄과 건수·긴급 여부를 만들고 0건인 줄과 묶음은 반환하지 않는다. 묶음 순서→선택된 일의 긴급 먼저→대표 최근 30일 판매 금액 내림차순(미상 마지막)→NFC 이름의 Unicode scalar 순→안정 ID 순으로 최초 snapshot에서 고정한다. 줄을 나눠 페이지하지 않는다. cursor는 seller·권한·snapshot·view·정규화 검색과 숫자 조건에 묶고 hasMore는 nextCursor 존재와 같다. taskCoverage가 미확인이면 total과 groupCounts는 미확인이며 기존 확인된 줄은 읽을 수 있다.
+    HomeTaskSelection:
+      description: T277-392. 한 요청의 처리 줄 선택 조건 하나. 원문 키는 정확 비교한다. task_ids의 UUID는 소문자로 정규화해 오름차순으로 정렬한다. 발주 시각 없음의 공급처 대상 UUID도 소문자로 정규화한다. 객체의 키 순서와 JSON 공백은 선택 범위를 바꾸지 않는다.
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [kind, relation, salesSourceId, listingIdentity]
+        properties:
+          kind: {type: string, const: listing}
+          relation: {type: string, const: unlinked_claim}
+          salesSourceId: {$ref: '#/components/schemas/ListingConnectionRow/properties/salesSourceId'}
+          listingIdentity: {$ref: '#/components/schemas/ListingConnectionIdentity'}
+        description: HomeTask.listing의 판매처와 연결 원문 키가 같은 미연결 클레임 줄을 고른다. 미연결 주문의 발송 확인을 T277-310·311에서 열 때 listing.relation에 unlinked_order를 더한다.
+      - type: object
+        additionalProperties: false
+        required: [kind, ids]
+        properties:
+          kind: {type: string, const: task_ids}
+          ids:
+            type: array
+            minItems: 1
+            maxItems: 100
+            uniqueItems: true
+            items: {type: string, format: uuid}
+        description: 같은 homeSnapshot의 HomeExcludedOrderRow.taskId에서 모은 고유 ID 집합. 그 snapshot의 HomeTask.id와 비교한다. 이전 기준의 ID를 다음 기준에서 재사용하지 않는다.
+      - type: object
+        additionalProperties: false
+        required: [kind, processingAction, target]
+        properties:
+          kind: {type: string, const: processing_target}
+          processingAction: {$ref: '#/components/schemas/HomeTask/properties/processingAction'}
+          target: {$ref: '#/components/schemas/HomeTaskTarget'}
+        if: {properties: {processingAction: {const: dispatch_time_missing}, target: {properties: {kind: {const: supplier}}}}}
+        then: {properties: {target: {properties: {id: {type: string, format: uuid}}}}}
+        description: 홈의 정규화된 처리 종류와 정본 대상 전체가 같은 일. 연결 대상은 원문 키와 해당하는 read/job scope도 비교한다. 연결 확인과 빠진 주문에서 연 연결 필요는 각각 mapping과 정본 대상으로 읽고, 발주 시각 없음은 dispatch_time_missing과 공급처 대상으로 읽는다. snapshot 사이의 확인에도 사용한다.
     HomeTaskPage:
       type: object
       additionalProperties: false
@@ -40508,6 +40556,12 @@ components:
         asOf: {type: string, format: date-time, pattern: 'Z$'}
         snapshot: {type: string, minLength: 1, maxLength: 2048}
         productId: {type: string, format: uuid, description: 상품 조건을 적용했을 때만 모든 페이지에 정규화한 요청 상품 UUID를 반환한다. 빈 페이지에도 포함한다.}
+        taskSelection:
+          $ref: '#/components/schemas/HomeTaskSelection'
+          description: 이 조건을 적용한 모든 쪽에 정규화한 요청 조건을 반환한다. 빈 쪽에도 포함한다.
+        supplierTask:
+          anyOf: [{$ref: '#/components/schemas/HomeTaskRow/properties/supplierTask'}, {type: 'null'}]
+          description: processing_target의 처리 종류가 dispatch_time_missing이고 대상이 supplier인 쪽에만 준다. 해당 할 일과 같은 homeSnapshot의 발주 시각 없음 표시줄과 같은 값이다. 해당 줄을 읽지 못했거나 빈 결과면 null이다.
         filter: {type: string, enum: [all, urgent, remaining_todos]}
         scope: {type: string, enum: [all, unrelated]}
         category:
@@ -40520,6 +40574,8 @@ components:
       dependentSchemas:
         productId:
           properties: {scope: {const: all}}
+        taskSelection:
+          properties: {scope: {const: all}, productId: false}
       allOf:
       - if:
           properties: {coverage: {const: complete}}
@@ -40528,7 +40584,28 @@ components:
           properties: {total: {properties: {state: {const: known}}}}
         else:
           properties: {total: {properties: {state: {const: uncollected}}}}
-      description: 전체 대상을 정규화·긴급 제외·종류별 유일 귀속한 뒤 filter/scope/category를 AND 적용해 total을 세고 페이지를 자른다. 요청 filter 생략은 응답 filter=all이며 종류 미지정일 때 total은 summary의 urgent와 remainingTodos 합이다. unrelated는 해당 무관 수의 합이다. urgent/remaining 및 종류 지정은 해당 집계와 같다. 이 처리 줄 조회는 화면 표시줄 조회와 구별한다. 순서는 긴급→열린 줄(담당중 포함)→미룸, 같은 단계는 dueAt 오름차순 NULL 마지막→처리 ID Unicode scalar 오름차순이다. 처리 줄을 페이지 사이에서 나누지 않는다. hasMore는 nextCursor!=null과 같다. partial의 빈 페이지는 확인된 0이 아니다. productId를 주면 상품 조건까지 적용한 뒤 total을 세고 페이지를 자른다. coverage와 total은 그 상품 상세의 요청 범위 전체에 대한 값이고 후속 페이지에도 같다. 미확인 근거가 그 범위에 영향을 줄 수 있으면 complete로 답하지 않는다.
+      - if:
+          required: [taskSelection]
+          properties:
+            taskSelection:
+              properties:
+                kind: {const: processing_target}
+                processingAction: {const: dispatch_time_missing}
+                target: {properties: {kind: {const: supplier}}}
+        then:
+          required: [supplierTask]
+          properties:
+            items: {maxItems: 1, items: {required: [taskKind], properties: {taskKind: {const: dispatch_time_missing}, processingAction: {const: dispatch_time_missing}, target: {properties: {kind: {const: supplier}}}}}}
+            hasMore: {const: false}
+            nextCursor: {type: 'null'}
+            supplierTask: {properties: {taskKind: {const: dispatch_time_missing}}}
+          allOf:
+          - if: {properties: {items: {maxItems: 0}}}
+            then: {properties: {supplierTask: {type: 'null'}}}
+          - if: {properties: {items: {minItems: 1}, coverage: {const: complete}}}
+            then: {properties: {supplierTask: {type: object}}}
+        else: {properties: {supplierTask: false}}
+      description: 전체 대상을 정규화·긴급 제외·종류별 유일 귀속한 뒤 filter/scope/category를 AND 적용해 total을 세고 페이지를 자른다. 요청 filter 생략은 응답 filter=all이며 종류 미지정일 때 total은 summary의 urgent와 remainingTodos 합이다. unrelated는 해당 무관 수의 합이다. urgent/remaining 및 종류 지정은 해당 집계와 같다. 이 처리 줄 조회는 화면 표시줄 조회와 구별한다. 순서는 긴급→열린 줄(담당중 포함)→미룸, 같은 단계는 dueAt 오름차순 NULL 마지막→처리 ID Unicode scalar 오름차순이다. 처리 줄을 페이지 사이에서 나누지 않는다. hasMore는 nextCursor!=null과 같다. partial의 빈 페이지는 확인된 0이 아니다. productId를 주면 상품 조건까지 적용한 뒤 total을 세고 페이지를 자른다. coverage와 total은 그 상품 상세의 요청 범위 전체에 대한 값이고 후속 페이지에도 같다. 미확인 근거가 그 범위에 영향을 줄 수 있으면 complete로 답하지 않는다. taskSelection도 적용한 전체 범위의 coverage와 total을 모든 쪽에 동일하게 반환한다.
     HomeProductSelection:
       type: object
       additionalProperties: false
@@ -43586,7 +43663,7 @@ x-home-filter-contract:
     operation: listHomeTasks
     query: [view, q, filter, homeSnapshot, cursor, limit]
     response: HomeTaskRowPage
-    invalid: [tasks_q, rows_scope, rows_category, rows_productId]
+    invalid: [tasks_q, rows_scope, rows_category, rows_productId, rows_taskSelection]
     invalidStatus: 400
     oldProvider: T277-119 이후 filter 생략은 전체로 처리하며 view·q 요청은 T277-132 구현 전까지 400으로 거절한다.
     cursorScope: seller·권한·snapshot·view·filter·정규화 q에 결합한다.
@@ -43598,7 +43675,7 @@ x-home-filter-contract:
   processingIdentity: seller + processingAction + canonical processing target; 연결은 DB §3.2/Q03의 source/두 원문 정확키. exception.id/affectedCount를 처리 ID나 건수로 대체하지 않음.
   groupingOrder: 현재 인가/활성→처리 줄 동치 정규화/전체 상품 연관→긴급 우선 배타 귀속→단일 종류→조건→전체 수→정렬/페이지
   summaryScope: 현재 권한 내 seller 전체. 상품 q/선택/from/to/salesChannel과 독립.
-  cursorScope: 현재 seller/권한/활성/연결/수집 범위 + home snapshot + operation + 정규화 q/기존 상품 조건/homeFilter/sort 또는 task filter/scope/category/productId. KST 자정 뒤에도 기존 snapshot 날짜/정렬 키/집합 고정.
+  cursorScope: 현재 seller/권한/활성/연결/수집 범위 + home snapshot + operation + 정규화 q/기존 상품 조건/homeFilter/sort 또는 task filter/scope/category/productId/taskSelection. KST 자정 뒤에도 기존 snapshot 날짜/정렬 키/집합 고정.
   unrelated: 실제 상품 없이 처리하는 일만. 미연결 판매나 NULL productId와 다름. 오늘 발주에서는 표시하지 않음.
   categories: [발주·상품, 송장, 연결·실행기, 클레임]
   unknown: partial/uncollected의 정확한 전체 수는 null이며 빈 페이지/관측 부분 합을 확인된0으로 사용하지 않음. 완전한 과거 snapshot은 known/stale=true/실제asOf.
@@ -43725,7 +43802,7 @@ x-marketplace-dispatched-contract:
   - {ids: [TRN-ORD-57, TRN-ORD-58, TRN-ORD-59], phase: after_order, supplierDidNotShip: false, payoutLabel: false, supplierNotice: false}
   stock:
   - {ids: [TRN-ORD-49], deduct: 직접 출고하는 상품만 수량을 마지막으로 센 시각 뒤에 발송된 것을 한 번, dispatchedAtUnknown: none}
-  - {ids: [TRN-ORD-50, TRN-ORD-51, TRN-ORD-52], deduct: 직접 출고하는 상품만 수량을 마지막으로 센 시각 뒤에 발송된 것을 한 번, dispatchedAtUnknown: once_if_seen_unshipped_after_count, note: 마지막으로 발송 전(발송 시각도 송장도 없음)이라고 확인한 시각이 수량을 센 시각보다 뒤일 때만 한 번 뺀다(기획 PR 304). 그 밖에는 빼지 않는다.}
+  - {ids: [TRN-ORD-50, TRN-ORD-51, TRN-ORD-52], deduct: 직접 출고하는 상품만 수량을 마지막으로 센 시각 뒤에 발송된 것을 한 번, dispatchedAtUnknown: once_if_seen_unshipped_after_count, note: 마지막으로 발송 전(발송 상태도 발송 시각도 송장도 없음)이라고 확인한 시각이 수량을 센 시각보다 뒤일 때만 한 번 뺀다(기획 PR 304). 그 밖에는 빼지 않는다.}
   - {ids: [TRN-ORD-53, TRN-ORD-54, TRN-ORD-56, TRN-ORD-58, TRN-ORD-59], deduct: 보통의 발송처리완료처럼 내보낸 쪽에서 한 번, dispatchedAtUnknown: once}
   - {ids: [TRN-ORD-55], deduct: 공급처의 재고를 빼지 않음, dispatchedAtUnknown: none}
   - {ids: [TRN-ORD-57], deduct: 공급처의 재고를 빼지 않음. 자체 출고만 한 번, dispatchedAtUnknown: self_ship_once}
@@ -44323,7 +44400,7 @@ x-ship-check-contract:
   compatibility: 새 taskKind, relation, 줄 kind를 모르는 웹은 그 줄만 숨기고 확인하지 못한 것이 있다고 본다. 모르는 배지는 배지만 빠진다. 주문의 새 필드와 할 일 상세의 새 필드는 버린다.
   enableOrder: [contract, storage, web, server_read, server_actions, collect]
   enabledWith: {SupplierDidNotShip.deduction: server_actions, note: 읽는 서버가 먼저 주면 버튼이 보이고 누르면 404다. markSupplierDidNotShip을 켜는 서버와 함께 내린다}
-  owners: {storage: [T277-242, T277-304, T277-310, T277-115], server: [T277-243, T277-311]}
+  owners: {storage: [T277-242, T277-304, T277-310, T277-376, T277-115], server: [T277-243, T277-311]}
   storage: 저장이 없는 값과 맡는 작업은 API.md §24의 표다. 준비되기 전 서버는 새 선택 필드를 빼고 두 operation을 켜지 않으며 이 할 일을 만들지 않는다.
 
 x-claim-followup-contract:

@@ -940,7 +940,7 @@ describe("⑦ 겹침과 켜는 순서", () => {
     expect(steps.findIndex(line => line.includes("`deduction`은 이때 `markSupplierDidNotShip`과 함께 준다"))).toBe(steps.findIndex(line => line.includes("본문을 받는 `markSupplierDidNotShip`")));
     expect(steps.find(line => line.includes("읽는 서버를 배포한다"))).toContain("`supplierDidNotShip.deduction`은 아직 주지 않는다");
     expect(shippedSection).toContain("`supplierDidNotShip.deduction`은 `markSupplierDidNotShip`과 함께 준다");
-    expect(contract.owners).toEqual({ storage: ["T277-242", "T277-304", "T277-310", "T277-115"], server: ["T277-243", "T277-311"] });
+    expect(contract.owners).toEqual({ storage: ["T277-242", "T277-304", "T277-310", "T277-376", "T277-115"], server: ["T277-243", "T277-311"] });
     const owned = section.slice(section.indexOf("### 저장에 필요한 변경"));
     expect(owned).toMatch(/\| 받는 사람 정보를 가져오는 중과 가져오지 못함 \| T277-310 \|/);
     expect(owned).not.toContain("맡을 작업 없음");

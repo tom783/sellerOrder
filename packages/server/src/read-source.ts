@@ -186,21 +186,33 @@ export class ReadSourceRepository {
 
   async revenue(context: TenantContext, facts: SourceFacts, period: S["Period"], productIds?: string[], channel?: string): Promise<Map<string, S["Revenue"]>> {
     const rows = (await sql<{ product_id: string | null; amount: string | null; cost: string | null; difference: string | null; unknown: string; missing: string; canceled: string; returned: string }>`
-      with facts as (
-        select opt.product_id, i.cancel_confirmed_at, i.return_confirmed_at,
-          -- R157: the nullable text column has no approved producer/value registry yet.
-          -- A non-NULL arbitrary basis is not evidence of a confirmed line-total formula.
-          null::numeric as amount,
-          c.amount_krw * i.quantity::numeric as cost
-        from order_items i join orders o on o.seller_id=i.seller_id and o.id=i.order_id
+      with period_orders as materialized (
+        select o.seller_id, o.id, sale.sold_at
+        from orders o
         join sales_sources src on src.seller_id=o.seller_id and src.id=o.sales_source_id
-        left join sale_options opt on opt.seller_id=i.seller_id and opt.id=i.sale_option_id
-        left join lateral so_option_cost_at(i.sale_option_id, case when src.kind='toss' then o.ordered_at else o.paid_at end) c on true
-        where o.seller_id=${context.sellerId}::uuid and o.paid_at is not null and i.external_order_type<>'EXCHANGE_REPLACEMENT'
-          and (case when src.kind='toss' then o.ordered_at else o.paid_at end)>=${period.from}::timestamptz
-          and (case when src.kind='toss' then o.ordered_at else o.paid_at end)<${period.to}::timestamptz
-          ${productIds ? sql`and opt.product_id=any(${productIds}::uuid[])` : sql``}
+        cross join lateral (values (case when src.kind='toss' then o.ordered_at else o.paid_at end)) sale(sold_at)
+        where o.seller_id=${context.sellerId}::uuid and o.paid_at is not null
+          and sale.sold_at>=${period.from}::timestamptz and sale.sold_at<${period.to}::timestamptz
           ${channel ? sql`and src.label=${channel}` : sql``}
+          ${productIds?.length === 1 ? sql`and o.id=any(array(
+            select item.order_id
+            from sale_options option join order_items item on item.seller_id=option.seller_id and item.sale_option_id=option.id
+            where option.seller_id=${context.sellerId}::uuid and option.product_id=${productIds[0]}::uuid
+          ))` : sql``}
+      ), facts as materialized (
+        -- Keep the product filter after the date-bounded order-item join. The
+        -- cost of a confirmed sale is resolved once, using the same sale time.
+        select opt.product_id, i.cancel_confirmed_at, i.return_confirmed_at, price.amount,
+          case when price.amount is not null and i.cancel_confirmed_at is null and i.return_confirmed_at is null then
+            (select c.amount_krw from so_option_cost_at(i.sale_option_id, o.sold_at) c) * i.quantity::numeric
+          end as cost
+        from period_orders o
+        join order_items i on i.seller_id=o.seller_id and i.order_id=o.id
+        left join sale_options opt on opt.seller_id=i.seller_id and opt.id=i.sale_option_id
+        -- R157: the nullable text column has no approved producer/value registry yet.
+        -- A non-NULL arbitrary basis is not evidence of a confirmed line-total formula.
+        cross join (values (null::numeric)) price(amount)
+        where i.external_order_type<>'EXCHANGE_REPLACEMENT'
       ) select product_id,
         sum(amount) filter(where cancel_confirmed_at is null and return_confirmed_at is null)::text as amount,
         sum(cost) filter(where amount is not null and cost is not null and cancel_confirmed_at is null and return_confirmed_at is null)::text as cost,
@@ -208,7 +220,9 @@ export class ReadSourceRepository {
         count(*) filter(where amount is null and cancel_confirmed_at is null and return_confirmed_at is null)::text as unknown,
         count(*) filter(where amount is not null and cost is null and cancel_confirmed_at is null and return_confirmed_at is null)::text as missing,
         count(*) filter(where cancel_confirmed_at is not null)::text as canceled,
-        count(*) filter(where return_confirmed_at is not null)::text as returned from facts group by product_id`.execute(context.tx)).rows;
+        count(*) filter(where return_confirmed_at is not null)::text as returned
+      from facts ${productIds ? sql`where product_id=any(${productIds}::uuid[])` : sql``}
+      group by product_id`.execute(context.tx)).rows;
     const money = (amount: string | null) => amount === null ? null : { amount: safeInteger(amount), currency: "KRW" as const };
     const result = new Map<string, S["Revenue"]>();
     const aggregate = (parts: typeof rows): S["Revenue"] => {
@@ -222,15 +236,20 @@ export class ReadSourceRepository {
       return { period, asOf: facts.asOf, salesAmount: sum("amount"), supplyCostAmount: sum("cost"), salesLessSupplyCost: sum("difference"),
         unknownAmountCount: count("unknown"), missingCostSaleCount: count("missing"), cancelCount: count("canceled"), returnCount: count("returned"), stale: facts.coverage.sales.stale };
     };
-    for (const id of productIds ?? facts.products.map(p => p.id)) result.set(id, aggregate(rows.filter(r => r.product_id === id)));
+    const byProduct = new Map(rows.map(row => [row.product_id, row]));
+    for (const id of productIds ?? facts.products.map(p => p.id)) {
+      const row = byProduct.get(id);
+      result.set(id, aggregate(row ? [row] : []));
+    }
     result.set("seller", aggregate(rows));
     return result;
   }
 
-  async workRevenue(context: TenantContext, facts: SourceFacts, channel?: string, includeArchived = false): Promise<void> {
+  async workRevenue(context: TenantContext, facts: SourceFacts, channel?: string, includeArchived = false): Promise<Map<string, S["Revenue"]>> {
     const products = includeArchived ? [...facts.products, ...(facts.archivedProducts ?? [])] : facts.products;
     const result = await this.revenue(context, facts, kstPeriod(facts.asOf), products.map(product => product.id), channel);
     for (const product of products) product.workRevenue = result.get(product.id)!;
+    return result;
   }
 
   connectionRows(facts: SourceFacts): { identity: S["ListingConnectionIdentity"]; members: Row<"sales_listings">[]; source: Row<"sales_sources"> }[] {
