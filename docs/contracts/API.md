@@ -2266,7 +2266,7 @@ R289에 따라 재고·거래처 품절·공급 상품 재확인은 계약만 �
 
 **호환성:** `HomeSummary.todayDispatch`와 `HomeDispatchPage`의 이전 wire는 바뀌므로 파괴적 변경이다. `Dashboard.counts.todayDispatch`는 별도 기존 계약으로 유지하되 새 홈의 근거로 쓰지 않는다. 서버 공급자와 해당 타입 소비자·시험 자료를 함께 전환한다. 기존 대시보드의 차수 예정일 집계는 별도로 유지한다.
 
-첫 `getHomeSummary` 또는 homeFilter 상품 조회에서 seller 전체 처리 줄·차수·상품 집합과 정렬 순서를 같은 읽기 경계에 고정하고 불투명 `homeSnapshot`을 반환한다. 공급처 이름과 예외 상태는 조회 시점의 현재 값이다. 어떤 줄이 있는지, 순서, 개수는 스냅숏에 고정한다. 이후 세 읽기와 상품 조건 조회는 이 token을 공유할 수 있다. summary의 connectionSummary.snapshot은 별도 이름 공간의 SCR-05 token이다. R153에 따라 양쪽은 최초 DB asOf 시각만 공유하며 만료·수명·판별 근거·정리는 독립이다(§16). 후속 cursor는 operation·seller/현재 권한·활성·연결·수집 범위·homeSnapshot·정규화 q·기존 상품 필터/sort·homeFilter 또는 task filter/scope/category/productId에 묶인다. 함께 보낸 token은 cursor의 token과 같아야 한다. limit 변경은 모집단/순서를 바꾸지 않으며 기본50/최대100을 따른다.
+첫 `getHomeSummary` 또는 homeFilter 상품 조회에서 seller 전체 처리 줄·차수·상품 집합과 정렬 순서를 같은 읽기 경계에 고정하고 불투명 `homeSnapshot`을 반환한다. 공급처 이름과 예외 상태는 조회 시점의 현재 값이다. 어떤 줄이 있는지, 순서, 개수는 스냅숏에 고정한다. 이후 세 읽기와 상품·처리 줄 조건 조회는 이 token을 공유할 수 있다. summary의 connectionSummary.snapshot은 별도 이름 공간의 SCR-05 token이다. R153에 따라 양쪽은 최초 DB asOf 시각만 공유하며 만료·수명·판별 근거·정리는 독립이다(§16). 후속 cursor는 operation·seller/현재 권한·활성·연결·수집 범위·homeSnapshot·정규화 q·기존 상품 필터/sort·homeFilter 또는 task filter/scope/category/productId/taskSelection에 묶인다. 함께 보낸 token은 cursor의 token과 같아야 한다. limit 변경은 모집단/순서를 바꾸지 않으며 기본50/최대100을 따른다.
 
 R146에 따라 같은 `homeSnapshot`으로 cursor 없이 임의 `from/to`를 지정해 `listProducts`를 읽을 수 있다. **homeSnapshot은 표시 매출을 고정하지 않으며 매출과 응답 `ProductPage.asOf`는 그 요청 시점의 현재 읽기다. 최초 home MVCC/asOf로 소급하지 않는다.** 상품별 표시 `Revenue.asOf`도 현재 집계 경계이며 `homeSelection.asOf`는 집합·정렬을 고정한 최초 시각이다. 고정30일 `work_priority` 정렬의 키·순서는 현재 표시 매출이 바뀌어도 유지한다. 기존 cursor와 다른 기간을 조합하면 여전히400 INVALID_CURSOR이고, 같은 homeSnapshot의 새 기간 읽기는 cursor 없이 첫 페이지에서 시작한다. 홈 작업·차수의 집합·날짜·순서는 KST 자정·판매 금액/할 일 변경으로 바뀌지 않는다.
 
@@ -2284,8 +2284,6 @@ R323: 서버는 이번 확인을 끝낸 뒤 `complete` 또는 `failed`만 응답
 
 예: `GET /home/tasks?productId=123e4567-e89b-12d3-a456-426614174000&homeSnapshot=…&limit=100`. `productId`는 상품 UUID 하나이고 소문자로 정규화한다. `view=tasks`와 `scope=all`은 생략할 수 있다. 서버는 열람 가능한 처리 줄을 기존과 같이 정규화한 뒤 `products`에 그 상품이 있는 줄을 고른다. 상품 여러 개에 걸친 일도 해당 상품의 일이면 원래 대상과 처리 ID를 보존해 한 번 반환한다. 미연결 판매·클레임, 상품과 무관한 일, 보낼 발주서 줄(`pending_dispatch`), 발주 시각이 없어 기다리는 공급처 줄(`dispatch_time_missing`)은 상품 조회에 포함하지 않는다. 상세는 긴급과 비긴급을 함께 읽으므로 `filter`와 `category`를 생략한다. 두 조건을 보내면 상품 조건과 함께 적용한다. 가운데에서 고른 칸과 줄은 상세에서 먼저 펼칠 일을 고르는 데 쓴다.
 
-미연결 취소·반품, 상품 상세 밖의 연결 확인과 공급처의 일, 빠진 주문에서 할 일로 가는 링크, 없어졌던 할 일이 돌아왔는지 확인하는 곳은 같은 홈 기준에서 전체 처리 줄을 끝까지 읽어 고른다. 웹 슬라이스는 세 소비처(`task-panel.tsx`, `dispatch-summary.tsx`의 `LinkedExcludedRows`, `task-list.tsx`의 `ReturnCheck`)의 전체 읽기에 `limit=100`을 쓴다. 이 전체 읽기를 필요한 줄만 읽는 계약으로 바꾸는 작업은 T277-392다.
-
 첫 쪽과 이후 모든 쪽에 현재 홈의 `homeSnapshot`이 필수다. 서버는 상품 조건을 페이지 절단과 상세 값 조회 전에 적용한다. `200 HomeTaskPage`의 모든 쪽은 같은 `productId`, `snapshot`, `asOf`, `coverage`, `total`을 준다. `total`은 해당 상품의 요청 조건에 맞는 처리 줄 수다. 기존 정렬과 기본 50·최대 100을 쓰며 `nextCursor`가 있는 동안 그 상품의 다음 쪽을 읽는다. 51건 이상도 모두 읽고 단일 상품의 101번째 이후 건도 같은 방식으로 이어 읽는다. 다음 쪽에는 같은 `productId`, 응답의 `snapshot`을 `homeSnapshot`으로, `nextCursor`를 `cursor`로 보낸다. 첫 쪽부터 홈 목록·요약 띠·상품 상세는 같은 snapshot을 쓴다.
 
 **다 읽음**은 모든 쪽의 상품과 읽기 기준이 일치하고 `coverage=complete`, `total.state=known`이며, 마지막에 `hasMore=false`·`nextCursor=null`이고 받은 고유 처리 ID 수가 `total.value`와 같을 때다. 반복 cursor, 중복 처리 ID 또는 다음 쪽이 있는데 새 처리 ID가 없는 응답은 확인 실패로 다룬다. 확인 범위는 고른 상품의 요청 조건이며, 미확인 근거가 그 범위에 영향을 줄 수 있으면 완료로 보지 않는다. `partial`·`uncollected`는 확인한 줄만 제공하며 `total.value=null`이다. 확인된 0은 다 읽은 빈 결과에서만 성립한다. 상품 한 곳을 다 읽은 결과로 전체 홈의 확인 완료나 메뉴 수를 갱신하지 않는다. 웹이 모르는 할 일 종류를 본 사실은 같은 홈 snapshot의 확인 상태에 알리고, 요약 띠와 메뉴에는 숫자 대신 “확인 못 함”을 표시한다.
@@ -2294,12 +2292,50 @@ R323: 서버는 이번 확인을 끝낸 뒤 `complete` 또는 `failed`만 응답
 
 오류는 기존 문제 응답의 `code`를 쓴다. 중복·빈 값·잘못된 UUID, `homeSnapshot` 없이 상품을 지정한 요청, `view=rows` 또는 `scope=unrelated`와의 조합은 `400 BAD_REQUEST`다. cursor를 상품 A에서 상품 B나 상품 조건 없는 요청으로 옮기거나 그 반대로 쓰거나, 권한·snapshot·그 밖의 결합 조건이 다르면 `400 INVALID_CURSOR`다. 확인되는 같은 범위의 만료는 `410 CURSOR_EXPIRED`다. 두 경우 모두 받은 쪽들을 버리고 홈 요약부터 새로 읽은 뒤 그 기준으로 같은 상품의 첫 쪽을 읽는다. 한 확인 회차에서 저절로 다시 시작하는 것은 한 번이다. 다시 거부되면 해당 회차를 실패로 표시하고 사용자가 다시 확인할 수 있게 한다. 현재 인증·인가 `401/403`을 우선 적용한다. 입력과 cursor 범위를 확인한 뒤 상품이 없거나 현재 열람할 수 없으면 동일한 `404 NOT_FOUND`를 준다. 보관된 내 상품도 열람할 수 있다. 할 일이 없다고 확인된 내 상품은 빈 `200`과 `total.value=0`을 준다.
 
+홈 화면에서 기존 전체 처리 줄이나 공급처 표시줄을 읽는 경로도 두 오류에서는 새 홈 요약부터 한 번만 자동으로 다시 시작한다.
+
 | 서버와 웹 | 동작 |
 | --- | --- |
 | 옛 서버 + 새 웹 | 유효한 상품 첫 쪽 요청이 `400 BAD_REQUEST`이거나 `200`에 상품 ID가 없으면 그 응답을 버리고, 그 홈 snapshot의 기존 전체 처리 줄을 `limit=100`으로 끝까지 읽어 상품을 고른다. 옛 서버 여부는 기억하지 않고 새 상품 첫 쪽 요청마다 응답으로 정한다. 잘못 돌아온 상품 ID와 그 밖의 오류를 미지원으로 처리하지 않는다. |
 | 새 서버 + 옛 웹 | `productId` 없는 기존 요청과 응답을 유지한다. 기존 전체 cursor와 조회 방식도 유지한다. |
 | 새 서버 + 새 웹 | 첫 쪽의 상품 ID로 지원과 범위를 확인하고 해당 상품의 쪽만 이어 읽는다. 이어 읽는 중 상품 ID가 다르거나 없거나 `400 BAD_REQUEST`를 받으면 그 회차를 실패로 처리한다. 이때 옛 서버용 전체 읽기로 대체하지 않는다. `INVALID_CURSOR`에는 위의 한 번 다시 시작 규칙을 적용한다. |
 | 옛 서버 + 옛 웹 | 기존 전체 처리 줄을 읽고 웹에서 골라 보인다. |
+
+### 홈에서 고른 처리 줄의 할 일 — T277-392
+
+`GET /home/tasks`에 `taskSelection`을 추가한다. `HomeTaskSelection` JSON 객체 하나를 쿼리 값 하나로 인코딩한다. 예를 들어 `URLSearchParams`로 `{ "kind": "processing_target", "processingAction": "dispatch_time_missing", "target": { "kind": "supplier", "id": "123e4567-e89b-12d3-a456-426614174000", "salesSourceId": null, "listingIdentity": null } }`의 JSON 문자열, `homeSnapshot`, `limit=100`을 보낸다. 선택 조건은 `listing`, `task_ids`, `processing_target` 세 갈래다. 상품 조건 하나로는 아직 상품이 없는 줄과 여러 상품을 가리키는 링크를 고를 수 없고, snapshot ID 하나로는 같은 연결 줄의 여러 클레임과 새 snapshot에서 돌아온 일을 찾을 수 없다. `taskSelection`은 필요한 정본 키만 담고 페이지와 상세 형식은 기존 경로에서 재사용한다. 공급처 줄의 주문 수·기한도 같은 응답에 들어가므로 표시줄 페이지를 따로 읽을 필요가 없다.
+
+| 읽는 곳 | 선택 조건과 일치 규칙 |
+| --- | --- |
+| `TaskPanel`의 미연결 취소·반품 | `kind=listing`, `relation=unlinked_claim`. 목록이나 주소가 가리킨 판매처 ID(`salesSourceId`)와 `listingIdentity`가 `HomeTask.listing`의 원문 키와 같은 미연결 클레임을 모두 고른다. 주문·클레임마다 처리 줄을 유지한다. T277-310·311에서 상품에 연결되지 않은 주문의 발송 확인을 열 때 `listing.relation`에 `unlinked_order`를 더한다. |
+| `TaskPanel`의 상품 상세 밖 연결 확인(`sale:`) | `kind=processing_target`, `processingAction=mapping`, `target.kind=listing_connection`과 그 `salesSourceId`·`listingIdentity`. 웹은 응답의 `relation=unlinked_sale`과 `badgeKind=connection_check`를 함께 확인해 그 상세를 보인다. 이미 상품에 연결된 줄은 상품 상세에서 확인한다. 가운데 목록의 연결 필요 줄은 기존 상품 연결 화면에서 연다. |
+| 빠진 주문에서 여는 연결 필요(`unlinked-task:`) | `kind=processing_target`. 링크 주소의 기존 처리 대상 키에서 `processingAction=mapping`과 `target.kind=listing_connection`의 판매처·원문 키를 복원한다. `TaskPanel`은 응답에서 이 정본 키와 주소에 맞는 미연결 판매 줄을 열며 `connection_required`도 보인다. `sale:`의 연결 확인 조건은 이 주소에 적용하지 않는다. |
+| `TaskPanel`의 발주 시각이 없는 공급처 | `kind=processing_target`, `processingAction=dispatch_time_missing`, `target.kind=supplier`와 공급처 UUID인 `target.id`. 같은 처리 줄을 최대 하나 준다. 그 공급처의 발송 기한을 넘기는 발주서(`dispatch_after_due`)는 대상에서 제외한다. `HomeTaskPage.supplierTask`는 같은 기준의 발주 시각 없음 표시줄과 같은 형태다. 주문 수·기한은 snapshot의 대기 근거에서 읽고 공급처 이름의 열람 권한은 현재 기준으로 확인한다. 빈 쪽에는 null을 준다. 줄은 있지만 이 정보를 확인하지 못했으면 null과 미완료 coverage를 주며, 화면은 수·기한을 꾸미거나 일을 없어진 것으로 판단하지 않는다. |
+| `LinkedExcludedRows`의 빠진 주문 링크 | `kind=task_ids`, `ids`. 현재 발주 요약에서 `taskState=available`인 표시 행의 고유 `taskId`를 모아 같은 snapshot에서 `HomeTask.id`로 한 번에 찾는다(1~100개, 빈 집합은 요청하지 않음). 받은 처리 줄만 기존 이동 규칙으로 링크를 만들고, 나머지는 일반 글로 둔다. 링크를 새로 만들 때 ID는 그 snapshot에서만 쓰며 주소에는 기존 처리 대상 키를 쓴다. 홈 기준이 바뀌면 새 발주 요약의 ID 집합으로 요청한다. |
+| 돌아온 할 일과 R422·R493의 특정 처리 줄 확인, 클레임 전달함 뒤 확인 | `kind=processing_target`, `processingAction`과 `target`. 홈의 정규화된 처리 종류와 정본 대상 전체가 같은 일을 찾는다. 연결의 read/job scope가 있으면 포함한다. 다른 종류·대상·scope는 같은 일로 보지 않는다. 스냅숏 전용 ID 대신 열어 본 할 일의 정본 키를 보관해 이후 기준에서 요청한다. 대상 키가 없는 비교로는 개별 할 일의 재등장을 확정하지 않는다. |
+
+`listingIdentity`는 §21과 같이 판매처 안에서 외부 상품 ID 또는 상품명 원문과 옵션 원문을 정확히 비교한다. 원문의 빈 옵션·앞뒤 공백·대소문자·정규화 형식을 보존한다. `task_ids`의 ID는 UUID 소문자·오름차순 집합으로, 공급처 UUID는 소문자로 정규화한다. JSON의 키 순서와 공백은 같은 조건으로 본다. 비어 있거나 잘못된 조건, 중복 쿼리, 정규화 후 중복 ID, `homeSnapshot` 누락, `productId`·`view=rows`·`scope=unrelated`와 조합은 `400 BAD_REQUEST`다. `view=tasks`·`scope=all`은 생략할 수 있다. 표의 홈 조회는 긴급 여부나 종류에 관계없이 찾아야 하므로 `filter`·`category`를 생략한다. 다른 소비자가 두 조건을 보내면 AND로 적용한다. 웹은 요청을 보내기 전에 UUID 형식과 입력 길이를 스키마와 대조한다. 잘못된 주소에서 만든 조건을 보내고 옛 서버 응답으로 해석하지 않는다.
+
+T277-392의 웹이 배포될 때까지 기존 전체 읽기 세 곳(`TaskPanel`, `LinkedExcludedRows`, `ReturnCheck`)은 `limit=100`을 쓴다.
+
+서버는 현재 인가 범위의 고정된 처리 줄에 조건을 적용한 뒤 전체 수를 세고, 기존 순서 및 기본 50·최대 100으로 페이지를 자른 뒤 보낼 줄의 상세를 읽는다. 매 쪽이 같은 정규화 `taskSelection`, `snapshot`, `asOf`, `coverage`, `total`을 준다. 확인을 끝냈다는 판단은 상품 조회와 같다. 모든 쪽의 조건과 기준이 같고 `coverage=complete`, `total.state=known`, 마지막 `hasMore=false`와 `nextCursor=null`, 고유 ID 수와 `total.value`가 모두 일치해야 한다. 반복 cursor·중복 ID·새 ID가 없는 이어 읽기는 실패다. 미확인 근거가 고른 범위에 영향을 줄 수 있으면 `partial` 또는 `uncollected`와 `total.value=null`을 준다. 고른 범위의 완료로 홈 전체 수나 확인 상태를 갱신하지 않는다. 웹이 모르는 줄을 실제로 발견하면 해당 홈 기준의 요약 띠와 메뉴에 “확인 못 함”을 알린다.
+
+**경합과 다시 확인.** 같은 `homeSnapshot`에서는 페이지 사이에 일이 끝나거나 다시 생겨도 처리 줄 집합과 순서가 유지된다. 웹은 현재 선택, 현재 회차와 현재 `homeSnapshot`이 모두 맞는 응답만 받아들인다. 다시 확인하기와 `400 INVALID_CURSOR`·`410 CURSOR_EXPIRED`는 위와 같이 받은 쪽을 버리고 새 홈 요약부터 시작한다. 홈 화면의 `taskSelection` 조회와 기존 전체 조회는 동시에 거부돼도 홈 요약부터 회차에 한 번만 자동으로 다시 시작한다. 자동 재시작은 같은 회차를 이어가고 판매자가 누른 다시 확인은 새 회차를 연다. 같은 홈 기준에서 이미 재시작했으면 그 기준의 다른 오류로 다시 시작하지 않는다. 직전 수동·자동 재조회 요청 시각부터 900초가 지났거나 판매자가 다른 칸을 고르면 자동 재시작을 한 번 더 허용한다. 그 전에는 막 다시 읽은 기준이 거부돼도 거듭 재시작하지 않는다. 900초가 지난 뒤에는 만료가 원인이 아닌 INVALID_CURSOR도 한 번 자동으로 다시 시작할 수 있다. `taskSelection`이 다르거나 한쪽에만 있는 cursor는 `400 INVALID_CURSOR`다. 정규화한 조건으로 범위를 비교하며 불일치가 만료보다 우선한다. `taskSelection` 없는 기존 요청의 지문은 그대로다.
+
+R422·R493의 “처리됐거나 없어졌어요”는 현재 기준의 완전한 확인에서 대상이 없을 때만 보인다. 보던 특정 처리 줄의 마지막 확인보다 새 홈 기준에서 `processing_target`으로 확인한다. 주소로 처음 들어온 경우 그 기준에서 같은 정본 키를 확인한다. 상품·연결 줄의 선택 조건이나 긴급 필터에서만 사라졌어도 정본 키가 전체 처리 줄에 남아 있으면 해당 일을 없어진 것으로 보지 않는다. 대상보다 좁은 조회·부분 응답·미확인 종류·외부 응답 실패는 부재 증거가 아니다. 기존 R422·R493의 복귀와 알림 규칙은 그대로 적용한다. 클레임에서 전달함을 누른 뒤 확인하는 `useClaimDeliveryResult`도 새 홈에서 같은 `processing_target`을 읽고, 이 응답으로 그 처리 줄의 상태와 부재를 확인한다.
+
+웹은 없어졌다고 알린 할 일의 정본 키와 알림을 낸 홈의 `asOf`를 함께 보관한다. 알림이 남아 있는 동안 상세가 닫혀 있으면 `ReturnCheck`가, 다른 상세를 열어 둔 경우에도 `use-viewed.ts`의 `useReturned`가 현재 상세의 선택과 독립적으로 새 홈 기준마다 그 키를 `processing_target`으로 확인한다. 응답의 현재 홈 `asOf`가 보관한 `asOf`보다 뒤이고 같은 정본 키를 확인한 경우에만 알림을 지운다. 부분 응답에서도 정확히 일치하는 확인된 줄은 재등장 근거가 된다. 제품 목록이나 다른 상세의 부재, 옛 snapshot에서만 발견한 일은 재등장 근거로 쓰지 않는다. `task_ids`의 미일치는 링크가 없다는 뜻으로만 쓰고 R422·R493 판단에 사용하지 않는다.
+
+**인가와 호환성.** `SellerSession`, 현재 권한, snapshot 범위, `no-store`와 기존 오류 계약을 재사용한다. 형식 검증과 cursor 검사는 선택 대상의 존재와 독립이다. 다른 판매자·권한 밖·없는 ID나 처리 대상은 모두 현재 판매자 범위에서 일치하지 않는 것으로 다룬다. 같은 범위와 확인 상태에서 빈 `200`을 포함한 상태·합계·응답 형태가 같고, 섞여 있으면 보이는 줄만 준다. 별도 `404`·ID별 상태·차등 오류를 주지 않는다. 응답의 조건은 요청을 정규화한 값만 담는다. `taskSelection` 값을 화면 주소로 옮기지 않는다. 쿼리의 `taskSelection` 값은 Referer·일반 요청 로그·추적·오류에 복제하지 않는다. 기존 상품의 404 규칙은 위와 같다.
+
+| 서버와 웹 | 동작 |
+| --- | --- |
+| 옛 서버 + 새 웹 | 유효한 조건 첫 요청의 `400 BAD_REQUEST` 또는 조건이 빠진 `200`을 버린다. 같은 `homeSnapshot`에서 `limit=100`으로 기존 전체 처리 줄을 끝까지 읽어 같은 조건으로 고른다. 공급처 상세가 표시줄 재료를 확보하지 못했으면 같은 기준의 기존 `view=rows`로 찾는다. 새 첫 쪽마다 지원 여부를 다시 판정한다. |
+| 새 서버 + 옛 웹 | 기존 요청·응답과 전체 cursor를 유지한다. `taskSelection`이 없는 응답에는 `taskSelection`과 `supplierTask`를 생략한다. |
+| 새 서버 + 새 웹 | 응답의 정규화 조건과 기준을 대조한다. 첫 쪽에서 값이 다르거나 이어 읽기에서 값이 없거나 다르거나 `BAD_REQUEST`이면 확인 회차 실패다. 대체 읽기나 이미 받아 둔 쪽으로 완료를 추정하지 않는다. `INVALID_CURSOR`·`CURSOR_EXPIRED`는 홈 요약부터 다시 시작한다. |
+| 옛 서버 + 옛 웹 | 기존 전체 처리 줄과 표시줄 조회를 사용한다. |
+
+**구현 인수.** 서버는 기존 스냅숏의 처리 ID·처리 대상·판매처와 원문 키·공급처·대기 주문 수와 기한·순번을 사용한다. 기존 seller/snapshot/position 조회 범위와 cursor 지문을 재사용할 수 있어 DB 구조 변경이 필요 없다. 101건 이어 읽기, 같은 ID 집합의 순서 변경, 다른 선택의 cursor 재사용, 타 판매자 ID 혼합, 끝남·재등장 사이의 페이지 읽기, 새 기준으로 다시 시작과 옛 서버 대체를 확인한다. 웹은 표의 소비처에 연결하고 선택·홈 회차가 바뀔 때 늦은 응답을 버린다. S·H 자료에서 이 읽기들이 필요한 첫 줄의 첫 할 일 1초·화면 사용 가능 2초를 전후로 잰다.
 
 ### 메뉴의 먼저 확인할 일 — T277-384
 
@@ -3034,7 +3070,7 @@ SCR-05의 `ListingConnectionRow.waitingOrderCount`는 이 규칙으로 세기로
 | 전이 | 빼는 재고 | 발송 시각을 모르면 |
 | --- | --- | --- |
 | TRN-ORD-49(처음 읽은 주문) | 직접 출고하는 상품만, 수량을 마지막으로 센 시각 뒤에 발송된 것을 한 번 | 빼지 않는다 |
-| TRN-ORD-50~52 | 위와 같음 | 마지막으로 발송 전(발송 시각도 송장도 없음)이라고 확인한 시각이 수량을 센 시각보다 뒤일 때만 한 번 뺀다. 그 밖에는 빼지 않는다 |
+| TRN-ORD-50~52 | 위와 같음 | 마지막으로 발송 전(발송 상태도 발송 시각도 송장도 없음)이라고 확인한 시각이 수량을 센 시각보다 뒤일 때만 한 번 뺀다. 그 밖에는 빼지 않는다 |
 | TRN-ORD-53·54·56·58·59 | 보통의 발송처리완료처럼 내보낸 쪽에서 한 번(SCN-ORD-31) | 몰라도 한 번 뺀다 |
 | TRN-ORD-55 | 공급처의 재고를 빼지 않음 | 같음 |
 | TRN-ORD-57 | 공급처의 재고를 빼지 않음. 자체 출고만 한 번 | 몰라도 자체 출고는 한 번 뺀다 |
@@ -3110,7 +3146,7 @@ SCR-05의 `ListingConnectionRow.waitingOrderCount`는 이 규칙으로 세기로
 | --- | --- | --- | --- | --- | --- |
 | `before_order` | TRN-ORD-49~52 | 판매처에서 이미 발송했어요. 발주하지 않아요. 송장을 읽지 못했으면 "송장번호는 판매처에서 확인해 주세요"도 보인다 | 없음 | 없음 | 없음 |
 | `sold_out` | TRN-ORD-55 | 판매처에서 이미 발송했어요. 품절 할 일을 닫았어요. 송장을 읽지 못했으면 위와 같은 말도 보인다 | 없음 | 없음 | 없음 |
-| `after_order` | TRN-ORD-53·54·56 | 발송처리 완료(판매처 확인 시각) · 판매처에서 읽은 송장. 송장을 읽지 못했으면 위와 같은 말도 보인다 | **있음** | **있음** | 살아 있는 연결로 올린 발주만 |
+| `after_order` | TRN-ORD-53·54·56 | 발송처리 완료(판매처 확인 시각). 송장을 읽었으면 “판매처에서 읽은 송장”, 읽지 못했으면 “판매처에서 발송 확인됨”과 “송장번호는 판매처에서 확인해 주세요”를 보인다 | **있음** | **있음** | 살아 있는 연결로 올린 발주만 |
 | `after_order` | TRN-ORD-54의 직접 출고, TRN-ORD-57~59 | 위와 같음 | 없음 | 없음 | 없음 |
 
 ### 공급처가 보낸 것이 아니에요
