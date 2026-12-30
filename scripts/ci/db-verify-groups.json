@@ -166,6 +166,10 @@
     [
       "node",
       "scripts/verify-auth-user-lock-closure.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-marketplace-shipped-load.ts"
     ]
   ],
   "c": [
@@ -326,6 +330,18 @@
     [
       "node",
       "scripts/verify-exchange-reshipment.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-marketplace-shipped.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-marketplace-shipped-file.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-marketplace-shipped-concurrency.ts"
     ]
   ]
 }

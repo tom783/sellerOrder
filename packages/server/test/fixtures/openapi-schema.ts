@@ -12,8 +12,16 @@ ajv.addSchema({ ...parse(readFileSync(new URL("../../../../docs/contracts/openap
 const validators = new Map<string, ReturnType<typeof ajv.compile>>();
 /** 계약(openapi.yaml)의 스키마에 맞지 않는 까닭. 빈 목록이면 맞다. */
 export function schemaErrors(name: string, value: unknown): string[] {
-  const validate = validators.get(name) ?? ajv.compile({ $ref: `${root}#/components/schemas/${name}` });
-  validators.set(name, validate);
+  return errorsAt(`#/components/schemas/${name}`, value);
+}
+
+export function problemResponseErrors(name: string, value: unknown): string[] {
+  return errorsAt(`#/components/responses/${name}/content/application~1problem+json/schema`, value);
+}
+
+function errorsAt(pointer: string, value: unknown): string[] {
+  const validate = validators.get(pointer) ?? ajv.compile({ $ref: `${root}${pointer}` });
+  validators.set(pointer, validate);
   return validate(value) ? [] : validate.errors!.map(error => `${error.instancePath} ${error.message}`);
 }
 
