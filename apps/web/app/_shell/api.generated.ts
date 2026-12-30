@@ -1399,29 +1399,24 @@ export interface components {
          * @enum {string}
          */
         HomeTaskCategory: "발주·상품" | "송장" | "연결·실행기" | "클레임";
-        /** @description 전체 대상을 정규화·긴급 제외·종류별 유일 귀속한 뒤 filter/scope/category를 AND 적용해 total을 세고 페이지를 자른다. 요청 filter 생략은 응답 filter=all이며 종류 미지정일 때 total은 summary의 urgent와 remainingTodos 합이다. unrelated는 해당 무관 수의 합이다. urgent/remaining 및 종류 지정은 해당 집계와 같다. 이 처리 줄 조회는 화면 표시줄 조회와 구별한다. 순서는 긴급→열린 줄(담당중 포함)→미룸, 같은 단계는 dueAt 오름차순 NULL 마지막→처리 ID Unicode scalar 오름차순이다. 처리 줄을 페이지 사이에서 나누지 않는다. hasMore는 nextCursor!=null과 같다. partial의 빈 페이지는 확인된 0이 아니다. productId를 주면 상품 조건까지 적용한 뒤 total을 세고 페이지를 자른다. coverage와 total은 그 상품 상세의 요청 범위 전체에 대한 값이고 후속 페이지에도 같다. 미확인 근거가 그 범위에 영향을 줄 수 있으면 complete로 답하지 않는다. */
-        HomeTaskPage: {
-            items: components["schemas"]["HomeTask"][];
-            nextCursor: string | null;
-            hasMore: boolean;
-            /** Format: date-time */
-            asOf: string;
-            snapshot: string;
-            /**
-             * Format: uuid
-             * @description 상품 조건을 적용했을 때만 모든 페이지에 정규화한 요청 상품 UUID를 반환한다. 빈 페이지에도 포함한다.
-             */
-            productId?: string;
-            /** @enum {string} */
-            filter: "all" | "urgent" | "remaining_todos";
-            /** @enum {string} */
-            scope: "all" | "unrelated";
-            category: components["schemas"]["HomeTaskCategory"] | null;
-            coverage: components["schemas"]["HomeCoverage"];
-            total: components["schemas"]["CountObservation"];
-            /** @description 송장 입력 상세에서 미리 골라 둘 택배사(T277-227). 이 사업장이 직접 출고한 주문에 마지막으로 넣은 송장의 Tracking.carrierCode다. 공급처가 보낸 송장은 기준으로 쓰지 않는다. null은 그런 기록이 없거나 확인하지 못한 것이고 화면은 둘 다 비워 둔다. 필드가 없으면 옛 서버다. 모든 페이지에서 같다. */
-            selfShipCarrierCode?: string | null;
-        } & unknown;
+        /** @description T277-392. 한 요청의 처리 줄 선택 조건 하나. 원문 키는 정확 비교한다. task_ids의 UUID는 소문자로 정규화해 오름차순으로 정렬한다. 발주 시각 없음의 공급처 대상 UUID도 소문자로 정규화한다. 객체의 키 순서와 JSON 공백은 선택 범위를 바꾸지 않는다. */
+        HomeTaskSelection: {
+            /** @constant */
+            kind: "listing";
+            /** @constant */
+            relation: "unlinked_claim";
+            salesSourceId: components["schemas"]["ListingConnectionRow"]["salesSourceId"];
+            listingIdentity: components["schemas"]["ListingConnectionIdentity"];
+        } | {
+            /** @constant */
+            kind: "task_ids";
+            ids: string[];
+        } | {
+            /** @constant */
+            kind: "processing_target";
+            processingAction: components["schemas"]["HomeTask"]["processingAction"];
+            target: components["schemas"]["HomeTaskTarget"];
+        };
         /** @description 한 건은 현재 처리 화면의 한 줄. seller + processingAction + 정본 대상을 같은 snapshot에서 불투명 ID 하나로 투영한다. 연결은 같은 SCR-05 원문 키의 전체 구성행·영향 주문·예외를 먼저 결합해 한 줄, 주문별 송장/클레임/양식 입력은 각각의 처리 줄이다. 예외 ID·영향 수·누락 칸 수를 건수로 쓰지 않는다. 같은 처리 줄의 근거가 하나라도 긴급이면 줄 전체를 긴급에만 귀속한다. action 분류는 기존 처리 화면/원인 registry와 일치시키고 미정의 근거를 임의 기본값으로 묶지 않는다. relation은 NULL productId로 추정하지 않고 실제 처리 대상으로 판정한다. ID와 target은 읽기용이며 기존 쓰기의 revision/인가 확인을 생략하지 않는다. */
         HomeTask: {
             id: string;
@@ -1967,25 +1962,33 @@ export interface components {
              */
             requestedAt?: string | null;
         };
-        /** @description total은 접힘 이전 표시줄 수, groupCounts는 접힌 발주서를 포함한 묶음별 할 일 건수다. 검색 없는 complete에서 모든 표시된 페이지의 taskCount 합에 접힌 발주서 장 수와 해당 상품과 무관한 일 수를 더하면 해당 칸 숫자와 같다. 펼치면 발주서가 items에 포함되므로 접힌 장 수를 다시 더하지 않는다. 선택한 일로만 줄과 건수·긴급 여부를 만들고 0건인 줄과 묶음은 반환하지 않는다. 묶음 순서→선택된 일의 긴급 먼저→대표 최근 30일 판매 금액 내림차순(미상 마지막)→NFC 이름의 Unicode scalar 순→안정 ID 순으로 최초 snapshot에서 고정한다. 줄을 나눠 페이지하지 않는다. cursor는 seller·권한·snapshot·view·정규화 검색과 숫자 조건에 묶고 hasMore는 nextCursor 존재와 같다. taskCoverage가 미확인이면 total과 groupCounts는 미확인이며 기존 확인된 줄은 읽을 수 있다. */
-        HomeTaskRowPage: {
-            /** @constant */
-            view: "rows";
-            items: components["schemas"]["HomeTaskRow"][];
+        /** @description 전체 대상을 정규화·긴급 제외·종류별 유일 귀속한 뒤 filter/scope/category를 AND 적용해 total을 세고 페이지를 자른다. 요청 filter 생략은 응답 filter=all이며 종류 미지정일 때 total은 summary의 urgent와 remainingTodos 합이다. unrelated는 해당 무관 수의 합이다. urgent/remaining 및 종류 지정은 해당 집계와 같다. 이 처리 줄 조회는 화면 표시줄 조회와 구별한다. 순서는 긴급→열린 줄(담당중 포함)→미룸, 같은 단계는 dueAt 오름차순 NULL 마지막→처리 ID Unicode scalar 오름차순이다. 처리 줄을 페이지 사이에서 나누지 않는다. hasMore는 nextCursor!=null과 같다. partial의 빈 페이지는 확인된 0이 아니다. productId를 주면 상품 조건까지 적용한 뒤 total을 세고 페이지를 자른다. coverage와 total은 그 상품 상세의 요청 범위 전체에 대한 값이고 후속 페이지에도 같다. 미확인 근거가 그 범위에 영향을 줄 수 있으면 complete로 답하지 않는다. taskSelection도 적용한 전체 범위의 coverage와 total을 모든 쪽에 동일하게 반환한다. */
+        HomeTaskPage: {
+            items: components["schemas"]["HomeTask"][];
             nextCursor: string | null;
             hasMore: boolean;
             /** Format: date-time */
             asOf: string;
             snapshot: string;
+            /**
+             * Format: uuid
+             * @description 상품 조건을 적용했을 때만 모든 페이지에 정규화한 요청 상품 UUID를 반환한다. 빈 페이지에도 포함한다.
+             */
+            productId?: string;
+            /** @description 이 조건을 적용한 모든 쪽에 정규화한 요청 조건을 반환한다. 빈 쪽에도 포함한다. */
+            taskSelection?: components["schemas"]["HomeTaskSelection"];
+            /** @description processing_target의 처리 종류가 dispatch_time_missing이고 대상이 supplier인 쪽에만 준다. 해당 할 일과 같은 homeSnapshot의 발주 시각 없음 표시줄과 같은 값이다. 해당 줄을 읽지 못했거나 빈 결과면 null이다. */
+            supplierTask?: components["schemas"]["HomeTaskRow"]["supplierTask"] | null;
             /** @enum {string} */
             filter: "all" | "urgent" | "remaining_todos";
+            /** @enum {string} */
+            scope: "all" | "unrelated";
+            category: components["schemas"]["HomeTaskCategory"] | null;
             coverage: components["schemas"]["HomeCoverage"];
             total: components["schemas"]["CountObservation"];
-            /** @description 선택·검색·선택 발주서를 반영한 접힘 요약. 미확인은 null이며 0으로 표시하지 않는다. */
-            dispatchFold: components["schemas"]["HomeDispatchFold"] | null;
-            /** @description 확인 완료면 0건 묶음을 제외한 건수 객체, 확인 전에는 null이다. */
-            groupCounts: components["schemas"]["HomeTaskGroupCounts"] | null;
-        } & unknown;
+            /** @description 송장 입력 상세에서 미리 골라 둘 택배사(T277-227). 이 사업장이 직접 출고한 주문에 마지막으로 넣은 송장의 Tracking.carrierCode다. 공급처가 보낸 송장은 기준으로 쓰지 않는다. null은 그런 기록이 없거나 확인하지 못한 것이고 화면은 둘 다 비워 둔다. 필드가 없으면 옛 서버다. 모든 페이지에서 같다. */
+            selfShipCarrierCode?: string | null;
+        } & (unknown & unknown);
         /** @description 상품별 전용 일은 묶음마다 한 줄. 여러 상품에 걸친 일은 그 자체가 별도 한 줄·한 건이며 상품 전용 줄에 중복하지 않는다. id와 taskId는 snapshot 안에서만 유효하고 새 snapshot의 동일 처리 일은 target과 processingAction으로 찾는다. 상품 줄은 대표 상품 ID와 group으로 찾는다. 선택한 filter의 일만 건수와 urgent에 포함하고 0건인 줄은 반환하지 않는다. 할 일의 group 자체는 선택에 따라 바뀌지 않는다. 대표는 금액 내림차순·미상 마지막·이름순으로 정한다. 검색이 대표 아닌 상품에 맞으면 대표 선택 순서에서 첫 일치 상품을 matchedProductName에 준다. 정렬과 대표는 검색 전 snapshot 기준이다. */
         HomeTaskRow: {
             /** @description 같은 snapshot 안의 불투명 표시줄 ID */
@@ -2092,6 +2095,25 @@ export interface components {
             /** @description 고른 할 일이 안전재고 부족일 때만 주는 추천 발주 수량. 모르면 null이다. 줄에 할 일이 한 건일 때만 화면이 쓴다. */
             recommendedOrderQuantity?: number | null;
         } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown);
+        /** @description total은 접힘 이전 표시줄 수, groupCounts는 접힌 발주서를 포함한 묶음별 할 일 건수다. 검색 없는 complete에서 모든 표시된 페이지의 taskCount 합에 접힌 발주서 장 수와 해당 상품과 무관한 일 수를 더하면 해당 칸 숫자와 같다. 펼치면 발주서가 items에 포함되므로 접힌 장 수를 다시 더하지 않는다. 선택한 일로만 줄과 건수·긴급 여부를 만들고 0건인 줄과 묶음은 반환하지 않는다. 묶음 순서→선택된 일의 긴급 먼저→대표 최근 30일 판매 금액 내림차순(미상 마지막)→NFC 이름의 Unicode scalar 순→안정 ID 순으로 최초 snapshot에서 고정한다. 줄을 나눠 페이지하지 않는다. cursor는 seller·권한·snapshot·view·정규화 검색과 숫자 조건에 묶고 hasMore는 nextCursor 존재와 같다. taskCoverage가 미확인이면 total과 groupCounts는 미확인이며 기존 확인된 줄은 읽을 수 있다. */
+        HomeTaskRowPage: {
+            /** @constant */
+            view: "rows";
+            items: components["schemas"]["HomeTaskRow"][];
+            nextCursor: string | null;
+            hasMore: boolean;
+            /** Format: date-time */
+            asOf: string;
+            snapshot: string;
+            /** @enum {string} */
+            filter: "all" | "urgent" | "remaining_todos";
+            coverage: components["schemas"]["HomeCoverage"];
+            total: components["schemas"]["CountObservation"];
+            /** @description 선택·검색·선택 발주서를 반영한 접힘 요약. 미확인은 null이며 0으로 표시하지 않는다. */
+            dispatchFold: components["schemas"]["HomeDispatchFold"] | null;
+            /** @description 확인 완료면 0건 묶음을 제외한 건수 객체, 확인 전에는 null이다. */
+            groupCounts: components["schemas"]["HomeTaskGroupCounts"] | null;
+        } & unknown;
         /** @description 예정 시각순 세 줄 뒤를 접되 나머지가 한 장이면 접지 않는다. 선택 줄과 검색에 맞은 줄은 접지 않는다. 필터와 검색을 적용한 전체 집합에서 페이지 절단 전에 산출한다. 이 숫자는 상품주문이 아닌 발주서 장 수다. */
         HomeDispatchFold: {
             foldedBatchCount: number;
@@ -2862,6 +2884,8 @@ export interface operations {
                 q?: string;
                 /** @description T277-380. tasks에서 scope=all(생략 포함)과 함께 쓴다. 현재 권한 내 상품 UUID를 소문자로 정규화한다. products에 그 상품이 속한 처리 줄을 한 번씩, filter·category와 함께 페이지 절단 전에 고른다. 공유 일은 해당하면 포함하고, 다른 상품의 일·상품과 무관한 일·미연결 판매와 클레임· 별도 발주서 줄(pending_dispatch)·발주 시각이 없어 기다리는 공급처 줄(dispatch_time_missing)은 제외한다. 보관된 내 상품도 허용한다. 첫 페이지와 모든 다음 페이지에 현재 홈의 homeSnapshot이 필수다. 다음 페이지에 같은 productId와 homeSnapshot을 쓴다. 첫 페이지의 400 BAD_REQUEST 또는 productId 없는 200이면 같은 homeSnapshot에서 기존 전체 처리 줄을 limit=100으로 끝까지 읽어 같은 조건으로 거른다. 서버 지원 여부를 기억하지 않는다. 이어 읽기의 BAD_REQUEST는 회차 실패다. */
                 productId?: string;
+                /** @description T277-392. JSON 객체 하나를 쿼리 값 하나로 URL 인코딩한다. tasks와 scope=all(각각 생략 포함)에서만 허용한다. productId와 함께 보낼 수 없다. 첫 쪽과 모든 다음 쪽에 현재 홈의 homeSnapshot이 필수다. 현재 판매자에게 보이는 정규화된 처리 줄에 기존 filter·category와 함께 적용한 뒤 전체 수를 세고 페이지를 자른다. 모든 쪽은 정규화한 taskSelection을 돌려준다. 유효한 첫 쪽의 400 BAD_REQUEST나 200의 taskSelection 생략은 그 응답을 버리고 같은 homeSnapshot의 기존 전체 처리 줄을 limit=100으로 끝까지 읽어 대체한다. 공급처 상세 대체에는 같은 기준의 기존 표시줄에서 찾은 supplierTask도 필요하다. 지원 여부를 기억하지 않는다. 첫 쪽의 다른 taskSelection, 이어 읽기의 taskSelection 누락·불일치나 BAD_REQUEST는 회차 실패다. 다른 판매자 또는 현재 열람할 수 없는 대상은 같은 형식의 미일치 대상과 구별하지 않는다. 입력 형식과 cursor 검사는 대상의 존재와 독립이고 정규화와 선택은 판매자 범위 안에서만 한다. taskSelection 값을 화면 주소로 옮기지 않는다. 쿼리의 taskSelection 값은 Referer·일반 요청 로그·추적·오류에 복제하지 않는다. 웹은 보내기 전에 UUID 형식과 입력 길이를 스키마와 대조한다. 자동 재시작은 같은 홈 확인 회차를 이어가고 판매자가 누른 다시 확인은 새 회차를 연다. 같은 홈 기준에서 이미 재시작했으면 그 기준의 다른 오류로 다시 시작하지 않는다. 직전 수동·자동 재조회 요청 시각부터 900초가 지났거나 판매자가 다른 칸을 고르면 자동 재시작을 한 번 더 허용한다. 그 전에는 막 다시 읽은 기준이 거부돼도 거듭 재시작하지 않는다. 900초가 지난 뒤에는 만료가 원인이 아닌 INVALID_CURSOR도 한 번 자동으로 다시 시작할 수 있다. */
+                taskSelection?: string;
                 /** @description rows에서만 허용한다. false는 접힌 발주서를 items에서 제외하고 true는 전체를 제공한다. cursor 범위에 결합한다. */
                 expandDispatch?: boolean;
                 /** @description rows의 선택 발주서는 접지 않는다. 조건 밖의 발주서를 포함한다는 뜻은 아니다. cursor 범위에 결합한다. */
@@ -2878,7 +2902,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description 처리 줄 페이지와 같은 조건의 페이지 절단 전 전체 수. 상품 조건을 적용한 모든 페이지에 HomeTaskPage.productId가 있어야 한다. */
+            /** @description 처리 줄 페이지와 같은 조건의 페이지 절단 전 전체 수. 상품 조건을 적용한 모든 페이지에 HomeTaskPage.productId가 있어야 한다. taskSelection 조건을 적용한 모든 페이지에 HomeTaskPage.taskSelection이 있어야 한다. */
             200: {
                 headers: {
                     "Cache-Control"?: "no-store";
@@ -2889,13 +2913,13 @@ export interface operations {
                     "application/json": components["schemas"]["HomeTaskPage"] | components["schemas"]["HomeTaskRowPage"];
                 };
             };
-            /** @description tasks에 q를 보내거나 rows에 scope·category·productId를 보내거나 scope=unrelated와 productId를 함께 보내면 400 BAD_REQUEST다. 빈 값·잘못된 UUID·중복 productId 또는 상품 요청의 homeSnapshot 누락도 BAD_REQUEST다. 다른 상품(또는 상품 조건의 유무가 다름)을 포함한 홈·판매 snapshot/cursor 범위 불일치나 expires_at+24시간 뒤 발급 여부 확인 불가는 INVALID_CURSOR다. 만료된 cursor라도 확인 가능한 범위가 다르면 INVALID_CURSOR가 우선이다. INVALID_CURSOR이면 기존 token/cursor를 버린다. 상품 조회는 getHomeSummary로 새 homeSnapshot을 받은 뒤 같은 상품의 첫 페이지부터 한 번만 자동 재조회한다. 기존 전체 조회는 같은 필터로 첫 페이지부터 재조회한다. 일반 cursor의 보존 시간은 바꾸지 않는다. T277-119 이후 실제 서버는 filter 생략을 전체로 처리하며 view·q 요청은 T277-132 구현 전까지 400으로 거절한다. */
+            /** @description tasks에 q를 보내거나 rows에 scope·category·productId를 보내거나 scope=unrelated와 productId를 함께 보내면 400 BAD_REQUEST다. 빈 값·잘못된 UUID·중복 productId 또는 상품 요청의 homeSnapshot 누락도 BAD_REQUEST다. 다른 상품(또는 상품 조건의 유무가 다름)을 포함한 홈·판매 snapshot/cursor 범위 불일치나 expires_at+24시간 뒤 발급 여부 확인 불가는 INVALID_CURSOR다. 만료된 cursor라도 확인 가능한 범위가 다르면 INVALID_CURSOR가 우선이다. INVALID_CURSOR이면 기존 token/cursor를 버린다. 상품 조회는 getHomeSummary로 새 homeSnapshot을 받은 뒤 같은 상품의 첫 페이지부터 한 번만 자동 재조회한다. 기존 전체 조회는 같은 필터로 첫 페이지부터 재조회한다. 일반 cursor의 보존 시간은 바꾸지 않는다. T277-119 이후 실제 서버는 filter 생략을 전체로 처리하며 view·q 요청은 T277-132 구현 전까지 400으로 거절한다. 빈 값·중복 쿼리·정규화 후 중복 ID·잘못된 taskSelection·taskSelection 요청의 homeSnapshot 누락 또는 view=rows·scope=unrelated·productId와의 조합은 BAD_REQUEST다. taskSelection이 다르거나 한쪽에만 있는 cursor는 INVALID_CURSOR다. 홈 화면의 taskSelection 조회와 기존 전체 조회도 getHomeSummary로 새 homeSnapshot을 받은 뒤 첫 페이지부터 한 번만 자동 재조회한다. */
             400: components["responses"]["Error400"];
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
             /** @description productId가 현재 권한으로 읽을 수 없는 상품이거나 없는 상품이면 같은 NOT_FOUND다. 보관된 내 상품을 허용하며 할 일이 없다고 확인된 내 상품은 빈 200과 total.value=0이다. */
             404: components["responses"]["Error404"];
-            /** @description 홈·판매 snapshot/cursor는 최초 DB asOf+900초에 만료되고 요청·페이지 이동으로 연장되지 않는다. expires_at+24시간까지 기록으로 확인되는 만료는 CURSOR_EXPIRED다. 기존 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 그 뒤 확인 불가는400 INVALID_CURSOR다. 상품 조회는 getHomeSummary로 새 homeSnapshot을 받은 뒤 같은 상품의 첫 페이지부터 한 번만 자동 재조회한다. */
+            /** @description 홈·판매 snapshot/cursor는 최초 DB asOf+900초에 만료되고 요청·페이지 이동으로 연장되지 않는다. expires_at+24시간까지 기록으로 확인되는 만료는 CURSOR_EXPIRED다. 기존 token/cursor를 버리고 같은 필터로 첫 페이지부터 재조회한다. 그 뒤 확인 불가는400 INVALID_CURSOR다. 상품 조회는 getHomeSummary로 새 homeSnapshot을 받은 뒤 같은 상품의 첫 페이지부터 한 번만 자동 재조회한다. 홈 화면의 taskSelection 조회와 기존 전체 조회도 getHomeSummary로 새 homeSnapshot을 받은 뒤 첫 페이지부터 한 번만 자동 재조회한다. */
             410: components["responses"]["Error410"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
