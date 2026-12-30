@@ -1,4 +1,6 @@
-# sellerOrder DB 계약 — 0.1.0-draft.60 홈이 지난 이력을 훑지 않게 하는 색인 여섯
+# sellerOrder DB 계약 — 0.1.0-draft.61 읽기의 확인을 저장의 확인과 나눔
+
+> T277-381은 로그인한 사람의 읽기가 쓸 확인 함수 `so_assert_auth_read`를 더했다. 같은 사람의 읽기끼리, 읽기와 저장이 확인에서 서로 기다리지 않는다. 다만 스냅숏을 만드는 읽기 7개는 저장과 `40P01`이 나므로(§38.1) T277-391이 그것을 푼 판이 main에 든 뒤에 옮긴다. 읽기는 사람마다의 새 행(`auth_access_gates`)을 함께 잡고, 로그아웃·동의 철회·종료처럼 권한을 빼앗는 일만 DB trigger가 그 행을 혼자 고친다. 저장이 쓰는 `so_assert_auth_access`와 저장끼리의 순서는 그대로다. 이 판만으로는 빨라지지 않고 서버가 읽기를 옮기는 T277-390에서 효과가 난다. 필수 동의 철회, 카카오 연결 해제 통지, 공급처 송장·회신, 카카오 로그인을 **켜는 조건**, 새 확인 조건을 만들 때 지킬 것, 적용과 되돌리기는 **§38**이다. §35.3·§35.4·§35.6의 어긋난 문장도 고쳤다. 격리 PG17 시험까지이며 서버와 운영 실행은 포함하지 않는다.
 
 > T277-385는 홈과 상품 목록이 오늘 보낸 발주, 오늘 취소된 주문, 직접 판매한 옵션, 보낼 발주서, 열린 클레임을 찾을 때 지난 이력을 훑지 않게 색인 여섯을 더했다. 표·열·권한·함수와 답은 그대로다. 색인마다의 조건, 늘어나는 저장 비용, 남은 읽기, 적용과 되돌리기는 **§37**이다. 받는 사람의 가림을 확인하던 읽기는 T277-387이 서버에서 없애 새 표·색인을 만들지 않았다. 서버(T277-378)와 운영 실행은 포함하지 않는다.
 
@@ -12,7 +14,7 @@
 >
 > 같은 판에서 T277-371은 §27.6.1의 "API가 아직 옛 기준"이라는 안내를 병합된 API.md §25와 openapi(PR #417)에 맞췄다.
 
-> T277-317은 로그인한 요청의 인증이 `users`를 `FOR UPDATE` 대신 `FOR NO KEY UPDATE`로 잠그게 했다. 대표 인증 없이 송장을 넣는 저장이 commit 때 외래 키로 `users`를 확인하며 인증과 서로 기다리던 교착(`40P01`)이 없어진다. 계정 종료가 commit에서 잠금을 올리며 새 교착을 만들지 않게 가입 검사(`so_signup_guard`)도 같은 세기로 낮췄다. 두 함수의 잠금 한 줄씩만 바뀌고 표·열·색인·권한은 그대로다. 호출하는 곳, `users`를 가리키는 외래 키 25개, 계정 종료와 가입에서 달라진 것과 서버가 지킬 순서는 **§35**다. §13.5·§21.7·§23.7·§23.13의 잠금 글도 맞췄다. 격리 PG17 시험까지이며 운영 실행은 포함하지 않는다.
+> T277-317은 로그인한 요청의 인증이 `users`를 `FOR UPDATE` 대신 `FOR NO KEY UPDATE`로 잠그게 했다. 대표 인증 없이 송장을 넣는 저장이 commit 때 외래 키로 `users`를 확인하며 인증과 서로 기다리던 교착(`40P01`)이 없어진다. 계정 종료가 commit에서 잠금을 올리며 새 교착을 만들지 않게 가입 검사(`so_signup_guard`)도 같은 세기로 낮췄다. 두 함수의 잠금 한 줄씩만 바뀌고 표·열·색인·권한은 그대로다. 호출하는 곳, `users`를 가리키는 외래 키, 계정 종료와 가입에서 달라진 것과 서버가 지킬 순서는 **§35**다. §13.5·§21.7·§23.7·§23.13의 잠금 글도 맞췄다. 격리 PG17 시험까지이며 운영 실행은 포함하지 않는다.
 
 > T277-174는 상품 연결을 바꾸거나 해제할 때 남아 있던 네 전이(TRN-MAP-08·09, TRN-ORD-48, TRN-RET-27)를 더하고, 연결되지 않은 주문과 반품·교환이 들어온 원 주문이 발주대기로 가는 것, 줄에 옛 연결을 따르는 보내지 않은 주문을 두고 가는 것을 DB가 거부하게 했다. 그 주문만 다른 공급처로 정한 주문의 처리도 상품의 공급처만 바꿀 때와 연결을 바꿀 때로 나눴다(§27.6.1). 규칙, 두 세션의 결과와 잠금 순서, 적용과 되돌리기는 **§34**다. 새 표·열·색인은 없다. 격리 PG17 시험까지이며 서버(T277-203)와 운영 실행은 포함하지 않는다.
 
@@ -10117,11 +10119,13 @@ down은 네 전이의 사건이 하나라도 있으면 55000으로 멈추고 아
 | `so_auth_inbox_guard`, `so_claim_closure_attempt`, `so_finish_closure_attempt`, `so_complete_account_closure` | 카카오 해제와 종료 시도의 차례 | 같음. 남은 로그인 거래가 있으면 종료 처리를 시작하지 못하는 것도 전과 같다(§35.5) |
 | `so_local_identity_namespace_guard`, `so_local_identity_verification_guard` | 시험용 신원 | 같음 |
 
-인증은 `users` 말고도 `kakao_connections`와 `seller_sessions`를 `FOR UPDATE`로, `auth_consent_head`와 시험용 `auth_local_test_gate`를 `FOR SHARE`로 잠근다. 앞의 두 표를 가리키는 외래 키 13개는 모두 인증 쪽 표의 것이고 업무 표는 없다. 로그인 거래의 `fk_262`를 뺀 나머지는 `so_auth_lock_user`를 먼저 지난다. 지금은 같은 교착이 나는 길이 없다(읽고 판단). **업무 표에 세션이나 연결을 가리키는 외래 키를 더하면 같은 교착이 생긴다.**
+읽기의 확인(`so_assert_auth_read`, §38)은 이 표에 없다. `users`·연결·세션을 잠그지 않고 읽기만 한다. 권한을 빼앗는 일의 trigger(`so_auth_revoke_guard`)는 `users`를 같은 세기로 잠근다.
 
-### 35.4 users를 가리키는 외래 키 25개
+저장의 인증은 `users` 말고도 `kakao_connections`와 `seller_sessions`를 `FOR UPDATE`로, `auth_consent_head`와 시험용 `auth_local_test_gate`를 `FOR SHARE`로 잠근다. 앞의 두 표를 가리키는 외래 키 13개는 모두 인증 쪽 표의 것이고 업무 표는 없다. 로그인 거래의 `fk_262`를 뺀 나머지는 `so_auth_lock_user`를 먼저 지난다. 지금은 같은 교착이 나는 길이 없다(읽고 판단). **업무 표에 세션이나 연결을 가리키는 외래 키를 더하면 같은 교착이 생긴다.**
 
-끝의 두 개를 뺀 23개는 commit에서 검사한다. "교착"은 상품주문을 잠근 채 넣는 저장과 대표의 요청이 엇갈릴 때다.
+### 35.4 users를 가리키는 외래 키 26개
+
+미루지 않는다고 적은 셋을 뺀 23개는 commit에서 검사한다. "교착"은 상품주문을 잠근 채 넣는 저장과 대표의 요청이 엇갈릴 때다.
 
 | 외래 키와 열 | 전의 교착 | 뒤의 교착 | 근거 |
 | --- | --- | --- | --- |
@@ -10146,8 +10150,9 @@ down은 네 전이의 사건이 하나라도 있으면 55000으로 멈추고 아
 | `fk_005` `account_closure_requests.user_id` | 없음. 같은 transaction이 `so_auth_lock_user`를 먼저 지난다 | 없음 | 세션·연결은 AL04, 나머지는 읽고 판단 |
 | `fk_006` `account_closure_attempts.user_id` | 없음. 같은 transaction이 `so_auth_lock_user`를 먼저 지난다 | 없음 | 세션·연결은 AL04, 나머지는 읽고 판단 |
 | `fk_007` `kakao_unlink_inbox.user_id` | 없음. 같은 transaction이 `so_auth_lock_user`를 먼저 지난다 | 없음 | 세션·연결은 AL04, 나머지는 읽고 판단 |
-| `local_identity_verifications_user_id_fkey` `local_identity_verifications.user_id` | 없음. 위와 같다. 이 둘만 미루지 않고 문장 끝에서 검사한다 | 없음 | 읽고 판단 |
-| `reconsent_command_receipts_user_id_fkey` `reconsent_command_receipts.user_id` | 없음. 위와 같다. 이 둘만 미루지 않고 문장 끝에서 검사한다 | 없음 | 읽고 판단 |
+| `local_identity_verifications_user_id_fkey` `local_identity_verifications.user_id` | 없음. 위와 같다. 미루지 않고 문장 끝에서 검사한다 | 없음 | 읽고 판단 |
+| `reconsent_command_receipts_user_id_fkey` `reconsent_command_receipts.user_id` | 없음. 위와 같다. 미루지 않고 문장 끝에서 검사한다 | 없음 | 읽고 판단 |
+| `auth_access_gates_user_id_fkey` `auth_access_gates.user_id` | T277-381에서 생김. 가입하는 INSERT의 trigger만 넣는다. 미루지 않고 문장 끝에서 검사한다 | 없음. 자기가 방금 넣은 사용자를 확인한다 | 읽고 판단 |
 | `fk_261` `oidc_login_transactions.verified_user_id` | 상품주문을 잠그지 않아 고리가 없음 | 교착은 없음. **계정 종료와 만나는 결과가 달라진다**(§35.5) | AL04·AL05에서 돌림 |
 | `fk_000` `sellers.owner_user_id` | 대표를 바꾸는 함수와 서버가 없음 | 없음 | 역할만 흉내 내 AL07에서 돌림 |
 
@@ -10214,7 +10219,7 @@ down은 네 전이의 사건이 하나라도 있으면 55000으로 멈추고 아
 
 | 곳 | 영향 |
 | --- | --- |
-| 서버의 로그인과 동의(`identity-sessions.ts`에 둘, `consent-repository.ts`에 하나)가 `users`를 `FOR UPDATE`로 잡음 | 처음부터 `FOR UPDATE`라 commit에서 올리는 것이 아니다. 상품주문을 잠그지 않아 교착도 없다. 끝날 때까지 외래 키만 거치는 저장이 기다린다 |
+| 서버의 로그인과 동의(`identity-sessions.ts`에 둘, `consent-repository.ts`에 하나)가 `users`를 `FOR UPDATE`로 잡음 | 처음부터 `FOR UPDATE`라 commit에서 올리는 것이 아니다. 끝날 때까지 외래 키만 거치는 저장이 기다린다. **네 요청이 겹치면 `40P01`이 난다**: 같은 사람의 로그인 둘, 상품주문을 기다리는 대표의 저장, 그 상품주문을 쥔 인증 없는 송장 저장(AY06). 지금은 그런 저장의 서버가 없어 나지 않는다. T277-390이 세 곳을 낮추고, 그 전에는 공급처 송장·회신 서버와 카카오 로그인을 켜지 않는다(§38.6) |
 | 넘겨받은 판매자를 도로 넘기는 저장과 가입이 겹침 | **판매자 없는 가입이 남는다. main에서도 같은, 전부터 있던 빈틈이다**(AC05) |
 
 빈틈의 재현 순서: ① 아직 가입하지 않은 U가 남의 판매자를 넘겨받아 commit한다. ② 한 세션이 그 판매자를 도로 넘기고 commit하지 않는다. ③ 다른 세션이 U의 가입을 끝낸다. 검사는 아직 U의 것인 판매자를 보고 지나간다. ④ 둘 다 commit된다. ②와 ③의 순서를 바꿔도 같다. ②가 두 대표를 먼저 잠그면 ③이 기다렸다가 `23514`다. 가입이 먼저면 잠가도 막지 못한다. 넘긴 뒤에 옛 대표의 가입을 다시 보는 검사가 없기 때문이다(읽고 판단). 대표를 바꾸는 서버와 함수가 없어 지금은 나지 않는다.
@@ -10575,10 +10580,178 @@ up과 거꾸로 잠그는 저장이다. **모두 지금 서버가 부르지 않�
 
 - 본 곳은 `packages/server/src`의 저장, `apps/worker`와 `apps/local`, `schema.sql`의 함수와 trigger(미룬 것과 연쇄로 쓰는 것 포함)다. 지금 서버가 다섯 표를 고치는 것은 `markDelivered`(TRN-CAN-24·47, TRN-RET-18: `claims` → `order_items` → `purchase_orders` → `state_events`)와 `state_events`만 쓰는 `completeFollowup`뿐이다. `claims`를 고치는 trigger와 연쇄 외래 키는 없다. 함수는 기록 삭제 하나다.
 - 행만 잠그는 문장(`FOR UPDATE`, 외래 키 확인)과 읽기는 up의 `SHARE`와 부딪히지 않는다. 모두를 피하는 순서는 없다. 이행 저장은 주문 → 발주서, 발주서 저장은 발주서 → 주문이다.
-- down에서는 홈 읽기와 이행 저장이 함께 성공한다. **클레임을 먼저 읽는 transaction과는 `40P01`이 날 수 있다.** 서버의 `markDelivered`가 그렇고, 겹쳐 보니 down이 끊기고 전달 표시는 저장됐다.
+- down은 이행 저장과 함께 성공한다. 홈 읽기는 `order_items`를 먼저 읽는 판매자면 함께 성공한다.
+- **`order_items`보다 `state_events`나 클레임을 먼저 읽는 transaction과는 down이 `40P01`로 끊길 수 있다.** 끊기면 색인은 그대로 남고, down을 다시 하면 된다.
+  - 홈: 직접 판매처와 옵션이 함께 있지 않고 열린 예외의 대상 주문도 없는 판매자는 `state_events`를 먼저 읽는다. 겹쳐 보니 홈 읽기는 성공하고 down이 끊겼다.
+  - 서버의 `markDelivered`는 클레임을 먼저 읽는다. 겹쳐 보니 전달 표시는 저장되고 down이 끊겼다.
 - 서버보다 먼저 적용해도 된다. **운영 DB에는 적용하지 않았다.**
 
 | 격리 PG17 시험(`packages/db/scripts`) | 보는 것 |
 | --- | --- |
 | `verify-home-history-indexes.ts`(HI01~HI03) | 서버의 조회를 실제로 불러 받은 문장으로 경계 값의 답, 이력 4,000건과 48,000건에서 읽은 행의 한도, 색인의 변이 10종과 서버 문장의 변이 3종 |
 | `verify-home-history-indexes-upgrade.ts`(HU01~HU07) | 빈 DB와 upgrade의 구조 비교, 행 보존, down/up, 저장 중인 transaction과 겹친 적용, 만드는 동안의 읽기와 저장, 주문을 고친 저장이 사건을 쓰는 사이의 up과 down(잠금 줄을 뺀 사본은 `40P01`), 적용이 다른 저장을 기다리는 사이의 `markDelivered`(주문을 먼저 잠그는 사본은 `40P01`) |
+
+## 38. 읽기의 확인을 저장의 확인과 나누기 (T277-381)
+
+### 38.1 무엇이 막혔나
+
+`20261230030000_auth_read_access.sql`. 로그인한 요청의 확인(`so_assert_auth_access`)은 `users` 행을 transaction이 끝날 때까지 혼자 쥔다. 읽기도 이 함수를 써서, 한 사람의 화면을 여러 개 열면 한 줄로 서고 읽는 동안에는 저장도 못 했다. 막아야 하는 것은 읽기와 **권한을 빼앗는 일**(로그아웃, 필수 동의 철회, 종료 등)이 겹치는 것뿐이다.
+
+| 같은 사람의 두 일 | 전 | 읽기가 `so_assert_auth_read`를 쓰면 |
+| --- | --- | --- |
+| 읽기 × 읽기 | 한 줄 | **함께** |
+| 읽기 × 저장. 스냅숏을 만들지 않는 읽기 | 한 줄 | **함께** |
+| 읽기 × 저장. **스냅숏을 만드는 읽기 7개**(38.7) | 한 줄 | 확인은 함께. 그러나 스냅숏을 넣을 때 **`40P01`이나 `40001`이 난다**(아래) |
+| 저장 × 저장 | 한 줄 | 한 줄(그대로) |
+| 읽기 × 빼앗는 일 | 한 줄 | 한 줄(그대로) |
+| 저장 × 빼앗는 일 | 한 줄 | 한 줄(그대로) |
+
+**스냅숏을 만드는 읽기.** 스냅숏 표의 외래 키가 상품·공급처·상품주문 같은 업무 행을 `FOR KEY SHARE`로 잡는다. 홈은 상품 → 공급처 순서로 잡고, 저장의 `so_lock_mutation_roots`는 공급처 → 상품 순서로 `FOR UPDATE`를 잡아 서로 물린다. 전에는 같은 사람의 읽기와 저장이 확인에서 한 줄로 서서 드러나지 않았다. 서버 초안에서 0.3초마다 품목명을 저장하며 홈을 읽으면 저장 33번 중 9번이 `40P01`로 503이었고(전에는 0), 쉬지 않고 저장하면 홈이 `40001`로 세 번 다시 하고도 실패했다. **이것은 T277-391이 푼다. 그 판이 main에 들기 전에는 스냅숏을 만드는 읽기 7개를 새 확인으로 옮기지 않는다.** 서버가 옛 확인을 쓰는 동안은 전과 같다.
+
+**이 판만으로는 빨라지지 않는다.** 서버가 읽기를 새 함수로 바꾸는 T277-390에서 효과가 난다. 저장용 `so_assert_auth_access`와 있던 함수는 한 글자도 바꾸지 않았다.
+
+### 38.2 표와 함수
+
+| 이름 | 하는 일 |
+| --- | --- |
+| `auth_access_gates`(`user_id`, `revision`) | 사람마다 확인용 행 하나. 읽기는 `FOR SHARE`로 함께 잡고, 빼앗는 일만 `revision`을 올린다. 저장은 건드리지 않는다. RLS를 강제하고 `sellerorder_auth`·`sellerorder_app`에 권한이 없다 |
+| `so_auth_gate_create`(trigger `auth_gate_create`) | 가입하면 그 사람의 행을 만든다. 사용자를 지우면 외래 키로 함께 지워진다 |
+| `so_assert_auth_read(세션, 스냅숏을 만드나)` | 읽기의 확인. 조건과 오류는 `so_assert_auth_access(…,'owner')`와 같다. `sellerorder_auth`만 부른다 |
+| `so_auth_revoke_guard`(trigger 7개) | 빼앗는 일을 DB가 잡는다. 서버가 부르지 않으므로 빠뜨릴 수 없다 |
+| `so_auth_access_key(사용자)` | 줄의 자리(38.3) |
+
+- **잠그는 순서.** 읽기: 동의 판(`auth_consent_head` `FOR SHARE`) → 줄(공유) → 전용 행(`FOR SHARE`). 빼앗는 일: `users`(`FOR NO KEY UPDATE`) → 동의 판 → 줄(혼자) → 전용 행(UPDATE). 저장은 줄과 전용 행을 잡지 않는다.
+- **읽기로 확인한 transaction은 저장하지 못한다.** 확인이 끝나며 읽기 전용으로 바꾼다. 저장은 `25006`, 읽기 전용을 푸는 것은 `25001`이다. 스냅숏을 만드는 읽기만 둘째 인자를 `true`로 밝혀 저장할 수 있다. 이때도 빼앗는 일과의 순서는 지켜진다.
+- **REPEATABLE READ 읽기는 스냅숏 뒤에 빼앗기면 `40001`이다.** 서버가 처음부터 다시 하면 거부된다. 다른 기기만 로그아웃해도 `40001`이 날 수 있고, 다시 읽은 답은 같다.
+- 전용 행이 없는 사용자는 읽기가 `42501`, 빼앗는 일이 `23514`로 거부된다. 없는 것을 통과로 보지 않는다.
+
+### 38.3 줄의 자리와 저장소의 advisory 키
+
+전용 행만 두면 읽기가 이어지는 동안 로그아웃이 끝나지 못한다(`FOR SHARE`끼리는 기다리는 UPDATE를 앞지른다). 그래서 앞에 advisory 줄을 둔다. 로그아웃이 기다리면 새 읽기는 그 뒤에 선다.
+
+| 쓰는 곳 | 키의 공간 | 값 |
+| --- | --- | --- |
+| 읽기의 확인, 빼앗는 일 | **정수 두 개** | `(381, hashtext(사용자 id))` |
+| 발주 달력(`so_lock_dispatch_calendar`) | bigint 하나 | `hashtextextended('dispatch_calendar:'‖판매자, 0)` |
+| 명령 접수(서버 `commands.ts`) | bigint 하나 | `hashtextextended(이름공간 JSON, 0)` |
+| dbmate `--migration-lock` | bigint 하나, 세션 | dbmate가 정함 |
+| 로컬 개발 도구(`scripts/local.mjs`) | 정수 두 개, 세션 | `(277, 48)` |
+
+PG는 두 공간을 따로 본다. 비트가 같은 bigint 키를 남이 쥐어도 기다리지 않는다(AR07). 두 사람의 해시가 같으면 서로 기다리기만 하고, 권한은 사람마다의 행으로 보므로 섞이지 않는다(AR08). 정수 두 개 공간의 381번을 다른 곳에 쓰지 않는다. advisory를 쓰는 DB 함수가 늘면 AR07이 실패한다.
+
+### 38.4 확인이 읽는 값과 trigger
+
+| 표 | 답을 바꿀 수 있는 것 | 지키는 것 |
+| --- | --- | --- |
+| `users` | 정지, 탈퇴, 끊김, 첫 종료, 현재 연결 | `auth_revoke_user` |
+| `seller_sessions` | `revoked_at`, `replaced_at`, `id`, DELETE | `auth_revoke_session`, `auth_revoke_session_delete` |
+| `user_consent_events` | 필수 동의 둘(이용약관, 개인정보)의 INSERT, 파기 범위의 DELETE | `auth_revoke_consent`, `auth_revoke_consent_delete` |
+| `kakao_connections` | `state` | `auth_revoke_connection` |
+| `kakao_unlink_inbox` | 불명 통지의 INSERT, 이미 적힌 통지를 불명으로 바꾸는 UPDATE | `auth_revoke_inbox` |
+| `account_closure_requests` | INSERT | 같은 transaction에서 `users`를 고쳐 `auth_revoke_user`가 잡는다 |
+| `auth_consent_head`, 시험용 `auth_local_test_gate` | 새 필수판, 지우기 | 읽기가 `FOR SHARE`로 직접 잠근다 |
+
+세 표의 UPDATE trigger는 열 목록(`UPDATE OF`)을 쓰지 않는다. `auth_revoke_inbox`만 INSERT와 한 trigger라 `UPDATE OF assignment_state`를 쓴다. `assignment_state`를 바꾸는 BEFORE trigger를 만들면 이 trigger를 둘로 나눈다.
+
+나머지 열과 DELETE는 있던 guard나 외래 키가 거부한다. `verify-auth-read-covers.ts`가 열 목록을 DB에서 읽어 하나씩 바꿔 본다. 확인의 답이 거부로 바뀌는데 판이 그대로면 실패하고, 새 열이나 모르는 표·함수를 읽어도 실패한다. owner가 trigger를 끄거나 `TRUNCATE`하는 것은 막지 않는다.
+
+### 38.5 새 확인 조건이나 새 빼앗는 길을 만들 때
+
+1. **확인 조건은 두 함수에 있다.** `so_assert_auth_access`를 고치면 `so_assert_auth_read`도 고치고, 새 값에 trigger를 더한다. 한쪽만 고치면 AR01~AR03, trigger를 빠뜨리면 RC01이 실패한다.
+2. **빼앗는 일은 `users`를 가장 먼저 잠근다.** 그 뒤의 순서는 trigger가 지킨다.
+3. **여러 사람을 한 transaction에서 빼앗으면 `users`를 id 순서로 먼저 모두 잠근다.** 한 사람씩 잠그고 빼앗으면 `40P01`이다(AR08).
+4. **읽기로 확인한 뒤 같은 transaction에서 저장용 확인을 부르지 않는다.** 스냅숏을 만드는 읽기 둘이 그렇게 하면 `40P01`이다(AR10). 보통의 읽기는 `25006`이다.
+5. trigger의 WHEN은 열을 하나씩 견준다. `(a,b) IS DISTINCT FROM (c,d)`로 적으면 덤프해 복원한 DB의 정의가 글자로 달라져 파기 suite의 복원 비교가 실패한다.
+6. **저장한 transaction에서 읽기 확인을 부르지 않는다.** 확인이 읽기 전용으로 바꾸므로, commit 때 도는 미룬 trigger가 쓰려 하면 `25006`으로 전체가 실패한다. 새는 것은 아니지만 저장이 사라진다.
+7. 읽기의 `40001`은 저장의 `40P01`처럼 transaction을 처음부터 다시 한다.
+
+읽기가 동의 판을 줄 뒤에 잡는 변이에서는 교착을 만들지 못했다. 이 순서는 시험이 지키지 않으므로 바꾸지 않는다.
+
+### 38.6 옛 서버와 새 서버가 함께 돌 때, 켜는 조건
+
+DB를 먼저 올리고 서버를 나중에 바꾼다. 그 사이 옛 확인(`users`를 혼자 쥠)과 새 확인(줄과 전용 행)이 섞인다. 빼앗는 일은 **둘을 모두 잡으므로** 어느 확인도 빠지지 않는다. 섞은 104조합에서 새 읽기가 빼앗긴 뒤 지나간 것은 0이다(AY03).
+
+옛 읽기가 REPEATABLE READ이면 셋이 지나간다: 필수 동의(이용약관이나 개인정보) 철회, 카카오 연결 해제 통지(불명), 파기 범위의 동의 기록 삭제. `users`를 잠그기만 하고 고치지 않아 먼저 뜬 스냅숏이 알아채지 못한다. **이 판이 만든 것이 아니라 전부터 있던 구멍이고**, 읽기를 새 확인으로 바꾸면 닫힌다.
+
+**첫째는 지금 서버에서도 난다.** 재동의(`POST /v1/auth/reconsents`)에서 필수 동의를 거절하면 철회가 적힌다. 재동의 창을 둘 열어 하나에서 동의하고 다른 하나에서 거절하면, 거절하기 전에 스냅숏을 뜬 홈 읽기가 거절 뒤에 통과한다. 그 뒤의 새 읽기는 거부된다. 새 확인을 쓰면 `40001`로 다시 하고 거부된다. 새는 것은 이미 시작한 읽기 한 번이고, 읽기를 새 확인으로 옮기는 T277-390에서 닫는다. 나머지 둘은 하는 서버가 아직 없다.
+
+**켜는 조건**
+
+- 필수 동의를 따로 철회하는 화면과 카카오 연결 해제 통지 서버는 T277-381, T277-391, T277-390이 **모두** main에 든 뒤에만 켠다.
+- 재동의에서 필수 동의를 거절하는 길은 이미 main에 있고 같은 구멍이 있다(위의 첫째). 켜는 조건으로 막을 수 없으므로 T277-390에서 닫는다.
+- 공급처 송장·회신 서버(T277-202)와 카카오 로그인(T277-65)은 서버의 `users` 잠금 세 곳(38.7)을 낮춘 뒤에 켠다.
+
+### 38.7 서버가 할 것 (T277-390)
+
+1. 읽기의 확인을 `so_assert_auth_read`로 바꾼다. 스냅숏을 만드는 읽기 일곱(`getHomeSummary`, `listHomeTasks`, `listHomeDispatches`, `listHomeProductDispatches`, `listHomeProductSales`, `listProducts`, `listListingConnectionRows`)만 둘째 인자를 `true`로 둔다. **이 일곱은 스냅숏과 저장의 교착(38.1)을 푸는 T277-391이 main에 든 뒤에 옮긴다.** 나머지 읽기는 먼저 옮겨도 된다. 저장, 로그아웃, 동의 제출은 그대로 둔다.
+2. **로그인과 동의가 `users`를 `FOR UPDATE`로 잡는 세 곳(`identity-sessions.ts` 둘, `consent-repository.ts` 하나)을 `FOR NO KEY UPDATE`로 낮춘다.** 그대로 두면 네 요청이 겹칠 때 `40P01`이 난다(AY06): 같은 사람의 로그인 둘, 상품주문을 기다리는 대표의 저장, 그 상품주문을 쥐고 commit에서 외래 키로 `users`를 확인하는 인증 없는 저장. 마지막 저장의 서버가 아직 없어 지금은 나지 않는다.
+3. 되돌릴 때는 서버를 먼저 되돌린다. DB만 되돌리면 새 확인을 부르는 읽기가 모두 `42883`이다.
+
+### 38.8 적용과 되돌리기
+
+한 transaction이다. 순서는 표 → **다섯 표를 `SHARE UPDATE EXCLUSIVE`로 잡아 autovacuum을 비키게 함** → 대부분의 사람 채우기(`users`는 읽기만) → **`users`를 `EXCLUSIVE`로 잠금** → 나머지 네 표를 한 문장으로 잠금 → 그 사이에 가입한 사람 채우기 → 외래 키 → 함수 → trigger다.
+
+| 표 | 올릴 때 막히는 것 | 되돌릴 때 막히는 것 |
+| --- | --- | --- |
+| `users` | 쓰기와 행 잠금. **로그인한 요청의 확인이 모두 기다린다** | 읽기까지 모두 |
+| `seller_sessions`, `user_consent_events`, `kakao_connections`, `kakao_unlink_inbox` | 쓰기. 그 표를 쓰는 요청은 이미 `users`에서 기다린다 | 읽기까지 모두 |
+
+- **`users`를 먼저 통째로 잡는 까닭.** 가입 완료는 동의 → `users`, 종료는 `users` → 세션 → 연결 순서로 쓴다. trigger를 어떤 순서로 걸어도 한쪽과 어긋나 `40P01`이 난다. 쓰는 요청은 모두 `users` 행을 먼저 잠그므로, `users`를 먼저 잡으면 나머지 표에 쓰던 요청이 남지 않는다. 이 줄을 뺀 변이는 `40P01`이다(AW01).
+- **autovacuum을 먼저 비키게 하는 까닭.** 큰 표의 autovacuum은 몇 분씩 돈다. PostgreSQL은 누가 그 잠금을 1초(`deadlock_timeout`) 기다려야 autovacuum을 끊는다. 되돌리기는 기다리지 않아(아래) 끊기지 않았고, 올리기는 `users`를 쥔 채 기다려 요청도 멈췄다. `SHARE UPDATE EXCLUSIVE`는 요청의 읽기·쓰기와 부딪치지 않고 autovacuum과 다른 DDL하고만 부딪친다. 그래서 요청을 세우지 않고 기다릴 수 있고, 잡은 뒤에는 새 autovacuum이 그 표에 들어오지 못한다. 기다림은 표 하나에 5초(`55P03`), 합쳐 30초(`57014`)까지다. 느린 autovacuum을 실제로 돌리며 쟀다(로컬 PG17, 한 번씩):
+
+  | 다섯 표에서 도는 autovacuum | 앞 잠금이 없는 판 | 지금 판 |
+  | --- | --- | --- |
+  | 올리기, 하나 | 됨. 쓰는 요청이 1.02초 멈춤 | 됨(1.12초). 쓰는 요청이 가장 길게 0.02초 |
+  | 올리기, 셋 | **`57014`로 실패.** 쓰는 요청이 3.01초 멈춤 | 됨(3.15초). 0.05초 |
+  | 되돌리기, 하나 / 셋 | **`55P03`으로 실패** / `55P03` | 됨(1.10초) / 됨(3.10초). 0.02초 |
+
+  **비키지 않는 것이 셋 있다.** 사람이 돌린 `VACUUM`·`ANALYZE`, transaction 번호가 도는 것을 막는 autovacuum(`to prevent wraparound`), `deadlock_timeout`을 5초 이상으로 둔 서버의 autovacuum이다. 그때는 5초 뒤 `55P03`으로 끝나고 아무것도 남지 않으며 요청도 멈추지 않는다. **올리거나 되돌리기 전에 아래로 먼저 보고, 있으면 끝난 뒤에 한다.**
+
+  ```sql
+  SELECT p.relid::regclass, a.query, now()-a.xact_start AS running
+   FROM (SELECT pid,datname,relid FROM pg_stat_progress_vacuum UNION ALL SELECT pid,datname,relid FROM pg_stat_progress_analyze) p JOIN pg_stat_activity a USING(pid)
+   WHERE p.datname=current_database();
+  ```
+- **요청을 멈추며 기다리는 것은 합쳐 최대 7초다.** `users`에서 5초(`lock_timeout`, `55P03`), 나머지 네 표를 합쳐 2초(`statement_timeout`, `57014`)다. 넘으면 실패하고 아무것도 남지 않는다. 그동안 새 요청의 확인도 함께 기다린다. 네 표에서 기다리는 것은 `users`를 거치지 않고 그 표에 쓰는 일이 있을 때뿐이다. 요청이 적은 때에 올리고, 실패하면 다시 한다.
+- **되돌릴 때는 기다리지 않는다.** 읽기까지 막는 잠금이 드는데, 서버의 첫 문장은 잠그지 않은 채 세션과 `users`를 함께 읽고 로그인은 `users`부터 잠근다. 어느 표에서 기다려도 한쪽과 물려 요청이 `40P01`이 된다(AW03의 변이). 그래서 다섯 표를 한 번에 얻을 수 있을 때까지 0.02초마다 놓고 다시 해 본다. 5초 안에 틈이 없으면 `55P03`으로 끝난다. 요청은 세우지 않지만, 요청이 끊이지 않으면 되돌리기가 실패할 수 있다. 그때는 서버를 잠깐 멈추고 한다.
+- **잠금을 얻은 뒤 걸리는 시간**(로컬 PG17, 요청 넷을 계속 보내며 세 번씩 잼, 부하 0.6~1.4):
+
+  | 자료 | 올리기 전체 | 올리는 동안 요청 하나가 멈춘 가장 긴 시간 | 되돌리기에서 멈춘 가장 긴 시간 |
+  | --- | --- | --- | --- |
+  | 사용자 10만, 세션 30만 | 0.36~0.41초 | 0.08초 | 0.01초 |
+  | 사용자 50만, 세션 150만 | 1.60~1.84초 | 0.46초 | 0.06초 |
+  | 사용자 10만, 채우기를 나누지 않고 잠근 채 함(변이) | 1.40~1.56초 | **1.45초** | 0.01초 |
+
+  첫 줄은 지금 판을 부하 1.4에서 다시 잰 값이고, 나머지 둘은 네 표를 한 문장으로 잠그기 전에 잰 값이다. 운영의 디스크와 부하는 다르다. 크기에 따라 느는 모양만 본다.
+- down은 위의 잠금만 얻으면 된다. 자료 때문에 막히지 않고 잃는 자료가 없다. 직전 판의 구조와 글자까지 같아진다. **운영 DB에는 적용하지 않았다.**
+
+### 38.9 고르지 않은 안과 다시 볼 신호
+
+| 고르지 않은 안 | 까닭 |
+| --- | --- |
+| 새 표 없이 `sellers`의 자기 행을 함께 잡음 | 가장 단순하고 교착도 없었다. 그러나 상호 저장과 읽기가 서로 기다리고, 상호만 고쳐도 읽기가 `40001`로 다시 한다. `sellers`를 고치는 저장이 늘수록 커진다 |
+| 읽기의 `users` 잠금만 `FOR SHARE`로 낮춤(읽기끼리만 함께) | 읽는 중의 저장이 그대로 기다린다. 목표의 반만 풀린다 |
+| 새 표 없이 `kakao_connections`의 현재 행 | 로그인이나 통지가 그 행을 먼저 쥐어 읽기와 `40P01` |
+| 전용 행만, 또는 줄만 | 전용 행만 두면 로그아웃이 읽기에 밀려 끝나지 못한다. 줄만 두면 REPEATABLE READ가 빼앗긴 것을 모른다 |
+| 저장의 확인까지 `FOR SHARE` | 양식 저장 둘이 `40P01`. 저장끼리 한 줄이라는 데 기대는 곳이 있다(§35.6의 3) |
+
+**다시 볼 신호**(수는 제안이고 잰 값이 아니다): 로그아웃 p95가 1초를 넘음, 읽기가 `40001`로 세 번 다 실패한 것이 하루 1건이라도 있음, `mxid_age(datminmxid)`가 1억을 넘음. 로그아웃은 전처럼 이미 열린 읽기 가운데 가장 긴 것을 기다린다.
+
+**multixact.** 겹친 읽기가 한 행을 함께 잡으면 multixact가 생긴다. 겹치지 않으면 생기지 않고, 전에는 0이었다. 한 사람의 읽기만 겹치면 확인마다 0.96개다. **여섯 사람이 연결 24개로 겹치면 확인마다 1.71개, 구성원 14.7개다.** 전용 행뿐 아니라 모두가 함께 잡는 동의 판 행에서도 생기기 때문이다. 판매자 1,000명이 하루 2,000번씩 읽고 **모두 이렇게 겹친다고** 쳐도 하루 약 340만 개, 구성원 약 2,900만 개다. 오래된 표를 훑는 정리가 강제로 도는 기본값(4억)까지 약 117일, 구성원의 정리 신호(약 21억)까지 약 73일이라 걱정할 크기가 아니다. 닿아도 요청이 막히는 것이 아니라 표를 한 번씩 더 훑는다. 판매자가 열 배면 한 주마다라 그 전에 위 신호를 본다. 하루 요청 수는 가정이다.
+
+```sql
+SELECT datname, mxid_age(datminmxid) FROM pg_database WHERE datname=current_database();
+SELECT c.relname, mxid_age(c.relminmxid), s.n_dead_tup FROM pg_class c JOIN pg_stat_user_tables s ON s.relid=c.oid
+ WHERE c.relname IN ('auth_access_gates','auth_consent_head') OR mxid_age(c.relminmxid)>100000000;
+```
+
+### 38.10 시험
+
+| 격리 PG17 시험(`packages/db/scripts`) | 보는 것 |
+| --- | --- |
+| `verify-auth-read-covers.ts`(RC01~RC05) | 확인이 읽는 표 7개의 모든 열과 DELETE, trigger를 하나씩 끈 변이, 새 열·모르는 표·모르는 함수, 뒤에 불명으로 바뀐 통지, 개인정보 동의만 거두거나 지운 때 |
+| `verify-auth-read-access.ts`(AR01~AR10) | 두 확인의 답이 같은지(상태 34가지와 두 상태를 함께 심은 479쌍, 조건마다의 변이), 전용 행이 없을 때, 기다리는 사이의 만료·로그아웃, 읽기 뒤의 저장, 권한, advisory 키 |
+| `verify-auth-read-concurrency.ts`(AY01~AY06) | 다섯 쌍의 두 순서, 옛·새 확인을 섞은 104조합(스냅숏 읽기는 연결 스냅숏을 실제로 넣음), 앞지르기, 변이 다섯, 정해진 엇갈림 여덟 |
+| `verify-auth-read-upgrade.ts`(AW01~AW04) | 빈 DB와 upgrade의 구조, 있던 함수와 행의 보존, 서버의 첫 문장부터 부른 요청이 있을 때의 올리기와 되돌리기, 2초를 넘긴 올리기가 남기는 것, 다른 연결이 autovacuum과 같은 잠금을 쥐고 있을 때 |
+
+앞의 셋은 `db:verify`, 마지막은 `db:verify:migrations`에 있다. 무작위로 섞는 시험(연결 12개, 20~25초)과 큰 자료의 잠금 시간은 때에 따라 결과가 달라 넣지 않았다. AY의 스냅숏 읽기는 `sellers`만 가리키는 스냅숏을 넣는다. 상품·공급처를 가리키는 홈 스냅숏과 그 둘을 잠그는 저장은 이 판에서 `40P01`이므로(38.1) 넣지 않았다.

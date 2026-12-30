@@ -182,8 +182,8 @@ try {
 
   // AL11 users를 가리키는 외래 키의 목록과 미룬 검사 여부. 늘거나 바뀌면 DB.md §35.4를 다시 본다.
   const keys = (await db.query("SELECT conname n,conrelid::regclass::text||'.'||(SELECT string_agg(attname,',' ORDER BY attnum) FROM pg_attribute WHERE attrelid=conrelid AND attnum=ANY(conkey)) c,condeferred d FROM pg_constraint WHERE contype='f' AND confrelid='users'::regclass ORDER BY 1")).rows;
-  assert.equal(keys.length, 25); assert.deepEqual(keys.filter(k => !k.d).map(k => k.n), ["local_identity_verifications_user_id_fkey", "reconsent_command_receipts_user_id_fkey"]);
+  assert.equal(keys.length, 26); assert.deepEqual(keys.filter(k => !k.d).map(k => k.n), ["auth_access_gates_user_id_fkey", "local_identity_verifications_user_id_fkey", "reconsent_command_receipts_user_id_fkey"]);
   const { readFile } = await import("node:fs/promises"), doc = await readFile(new URL("../../../docs/contracts/DB.md", import.meta.url), "utf8"), section = doc.slice(doc.indexOf("### 35.4"), doc.indexOf("### 35.5"));
   for (const k of keys) assert(section.includes(`\`${k.n}\` \`${k.c}\``), `DB.md §35.4에 없음: ${k.n} ${k.c}`);
-  out("AL11 users를 가리키는 외래 키 25개(미룬 검사 23, 문장 끝 2)가 DB.md §35.4의 목록과 같음");
+  out("AL11 users를 가리키는 외래 키 26개(미룬 검사 23, 문장 끝 3)가 DB.md §35.4의 목록과 같음");
 } finally { await e.close(); }

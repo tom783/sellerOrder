@@ -170,6 +170,18 @@
     [
       "node",
       "scripts/verify-marketplace-shipped-load.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-auth-read-covers.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-auth-read-access.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-auth-read-concurrency.ts"
     ]
   ],
   "c": [
