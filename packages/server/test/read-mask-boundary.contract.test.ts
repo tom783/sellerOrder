@@ -6,41 +6,57 @@ const protectedResponses = [
   "HomeSummary", "HomeTaskPage", "HomeTaskRowPage", "HomeDispatchPage", "HomeProductDispatches",
   "ProductPage", "HomeProductSalesPage", "ListingConnectionRowPage",
 ];
-const allowed = new Set([
-  "HomePendingDispatchSummary.sourceName",
-  "ListingConnectionIdentity.productNameRaw",
-  "HomeTaskProduct.productName", "HomeTaskProduct.optionName",
-  "HomeSalesChannel.name", "HomeTaskListing.productName", "HomeTaskListing.optionName",
-  "HomeTaskDetail.recipientMasked", "HomeTaskSupplier.name",
-  "HomeTaskConnectionCheck.productName", "HomeTaskConnectionCheck.optionName",
-  "HomeTaskRow.displayName", "HomeTaskRow.matchedProductName", "HomeTaskRow.optionName", "HomeTaskRow.supplierName",
-  "HomeDispatchRow.supplierName", "HomeDispatchRow.fileReceived", "HomeDispatchProductPreview.name",
-  "HomeExcludedOrderRow.displayName", "HomeExcludedOrderRow.missingColumnNames",
-  "HomeProductDispatches.productName", "HomeProductDispatchRow.salesOptionName", "HomeProductDispatchRow.supplierName",
-  "Product.name", "HomeProductSalesRow.productName", "ListingConnectionRow.displayProductName",
-  "TaskSupplierUpload.templateFileId",
-]);
-const identity = /name|recipient|buyer|customer|address|phone|email|postal|postcode|zipcode|file|attachment|memo|contact|receiver|shipto|consignee|deliverynote|street|mobile|purchaser/i;
+const allowed = JSON.parse(readFileSync(new URL("./fixtures/read-mask-response-fields.json", import.meta.url), "utf8")) as Record<string, string[]>;
 const { components: { schemas } } = parse(readFileSync(new URL("../../../docs/contracts/openapi.yaml", import.meta.url), "utf8")) as {
   components: { schemas: Record<string, unknown> };
 };
 
-it("토큰으로 지키는 응답의 계약에 받는 사람 정보나 파일 이름을 넣지 않는다", () => {
-  const fields = new Set<string>(), visited = new Set<string>();
-  function visit(name: string, node: unknown) {
-    if (Array.isArray(node)) { for (const part of node) visit(name, part); return; }
+type Schema = {
+  $ref?: string;
+  properties?: Record<string, unknown>;
+  patternProperties?: Record<string, unknown>;
+  required?: string[];
+  [key: string]: unknown;
+};
+
+it("토큰 응답에 명시적으로 검토한 칸만 포함한다", () => {
+  const fields = new Map<string, Set<string>>(), visited = new Set<string>();
+  function visit(name: string, node: unknown, path = "") {
+    if (Array.isArray(node)) { for (const part of node) visit(name, part, path); return; }
     if (typeof node !== "object" || node === null) return;
-    const schema = node as { $ref?: string; properties?: Record<string, unknown> };
-    if (schema.$ref?.startsWith("#/components/schemas/")) visitSchema(schema.$ref.split("/")[3]!);
-    for (const key of Object.keys(schema.properties ?? {})) if (identity.test(key)) fields.add(`${name}.${key}`);
-    for (const [key, child] of Object.entries(schema)) if (!key.startsWith("x-") && key !== "examples") visit(name, child);
+    const schema = node as Schema, found = fields.get(name)!;
+    if (schema.$ref?.startsWith("#/components/schemas/")) visitSchema(schema.$ref);
+    for (const key of schema.required ?? []) found.add(path + encodeURIComponent(key));
+    for (const [key, child] of Object.entries(schema.properties ?? {})) {
+      const field = path + encodeURIComponent(key);
+      found.add(field);
+      visit(name, child, field + "/");
+    }
+    for (const [pattern, child] of Object.entries(schema.patternProperties ?? {})) {
+      const key = path + `[${encodeURIComponent(pattern)}]`;
+      found.add(key);
+      visit(name, child, key + "/");
+    }
+    for (const [key, child] of Object.entries(schema)) {
+      if (["properties", "patternProperties", "required", "examples", "example"].includes(key) || key.startsWith("x-")) continue;
+      visit(name, child, key === "items" || key === "prefixItems" ? path + "[]/" : path);
+    }
   }
-  function visitSchema(name: string) {
-    if (visited.has(name)) return;
-    expect(schemas[name], name).toBeDefined();
-    visited.add(name);
-    visit(name, schemas[name]);
+  function visitSchema(ref: string) {
+    if (visited.has(ref)) return;
+    visited.add(ref);
+    const [name = "", ...pointer] = ref.split("/").slice(3).map(part => part.replaceAll("~1", "/").replaceAll("~0", "~"));
+    let node = schemas[name], path = "";
+    for (const [index, part] of pointer.entries()) {
+      node = (node as Record<string, unknown> | undefined)?.[part];
+      if (pointer[index - 1] === "properties") path += encodeURIComponent(part) + "/";
+      else if (part === "items" || part === "prefixItems") path += "[]/";
+    }
+    expect(node, ref).toBeDefined();
+    if (!fields.has(name)) fields.set(name, new Set());
+    visit(name, node, path);
   }
-  for (const name of protectedResponses) visitSchema(name);
-  expect([...fields].filter(field => !allowed.has(field))).toEqual([]);
+  for (const name of protectedResponses) visitSchema(`#/components/schemas/${name}`);
+  const actual = Object.fromEntries([...fields.keys()].sort().map(name => [name, [...fields.get(name)!].sort()]));
+  expect(actual).toEqual(allowed);
 });

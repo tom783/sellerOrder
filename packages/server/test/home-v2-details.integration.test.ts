@@ -202,6 +202,32 @@ describe("새로 아는 기한과 가장 가까운 마감", () => {
     expect(await nearest("둘 다 앞", v => two(v, hours(4), hours(9)))).toEqual(scheduled("cancel_claim", hours(4)));
     expect(await nearest("하나는 지남", v => two(v, hours(-4), hours(9)))).toEqual({ state: "uncollected", deadline: null });
   });
+  it("늦게 기록한 클레임 종결과 가림 뒤에도 같은 홈의 임박 기한을 유지한다", async () => {
+    let item = "", run = "";
+    const claims: string[] = [];
+    const { o, v, summary } = await seeded("클레임 종결을 뒤늦게 수집", async v => {
+      ({ item, run } = await v.order((await v.product("클레임이 둘인 상품")).option, "송장오류", { due: hours(-1), orderedAt: hours(-40 * 24) }));
+      claims.push(await v.claim(item, "return", "접수감지", hours(-1), false), await v.claim(item, "exchange", "접수감지", hours(9), false));
+      await v.exception("order_item", item, "클레임", hours(-1), true);
+      await v.put("order_recipients", { order_item_id: item, privacy_state: "보관", encrypted_name: Buffer.from("합성 이름") });
+    });
+    expect(summary.nearestDeadline).toEqual({ state: "uncollected", deadline: null });
+    const readOld = async () => (await get<S["HomeSummary"]>("HomeSummary", `/home/summary?homeSnapshot=${summary.snapshot}`, o.token)).nearestDeadline;
+    const terminalAt = hours(-31 * 24);
+    const close = (id: string) => v.build(async () => {
+      await pg.setup.query("UPDATE claims SET return_state='고객철회됨',closed_at=$2 WHERE id=$1", [id, terminalAt]);
+      await event(v, "claim_id", id, "TRN-RET-15", "고객철회됨", terminalAt, { domain: "return", from_state: "접수감지" });
+    });
+    await close(claims[1]!);
+    expect(await readOld()).toEqual(summary.nearestDeadline);
+    expect((await get<S["HomeSummary"]>("HomeSummary", "/home/summary", o.token)).nearestDeadline).toEqual({ state: "none", deadline: null });
+    await close(claims[0]!);
+    await v.build(async () => {
+      await pg.setup.query("UPDATE fulfillment_runs SET state='수취인가림',dispatched_confirmed_at=$2 WHERE id=$1", [run, terminalAt]);
+      await pg.setup.query("UPDATE order_recipients SET privacy_state='가림',encrypted_name=NULL,mask_due_at=$2,masked_at=clock_timestamp() WHERE order_item_id=$1", [item, hours(-24)]);
+    });
+    expect(await readOld()).toEqual(summary.nearestDeadline);
+  });
   it("연결 확인은 기다리는 주문의 발송 기한이고, 기한이 없는 취소된 주문 출고는 마감을 정하지 않는다", async () => {
     expect(await nearest("연결 확인 마감", async v => {
       const listing = await v.listing("연결 확인", "재확인필요", (await v.product("연결 확인")).option); await v.order(null, "매칭필요", { due: dayEnd(1), item: { listing_id: listing } }); await v.exception("listing", listing, "상품", null, true);
@@ -212,7 +238,8 @@ describe("새로 아는 기한과 가장 가까운 마감", () => {
     const result = await nearest("연결된 판매 줄의 발주대기 주문", async v => {
       const { option } = await v.product("연결된 상품");
       const listing = await v.listing("연결된 판매 줄", "연결됨", option);
-      for (const due of [hours(-1), hours(9)]) await v.order(option, "발주대기", { due, item: { listing_id: listing } });
+      await v.order(option, "발주대기", { due: hours(-1), item: { listing_id: listing } });
+      await v.order(null, "매칭필요", { due: hours(9), item: { listing_id: listing } });
       await v.exception("listing", listing, "상품", hours(-1), true);
     });
     expect(result).toEqual({ state: "uncollected", deadline: null });

@@ -70,11 +70,17 @@ export class HomeReader {
             ))
           ))
       group by i.listing_id`.execute(context.tx)).rows.map(row => [row.listing_id, row.orders]) : []);
-    // 상품주문이 대상인 클레임 할 일에는 그때 열려 있던 클레임의 기한이 여럿일 수 있다.
+    // 늦게 들어온 과거 종결도 원 사건이 당시 스냅샷에 보이지 않았다면 열린 클레임으로 센다.
     const claimed = [...new Set(rows.flatMap(row => row.target_kind === "order_item" && row.category === "클레임" && row.urgent && row.due_at !== null && row.due_at <= selection.root.as_of ? [row.target_id!] : []))];
     const openClaims = new Map(claimed.length ? (await sql<{ item_id: string; claims: number }>`select c.order_item_id as item_id,count(*)::integer as claims
-      from read_snapshots r join claims c on c.seller_id=r.seller_id and c.order_item_id=any(${claimed}::uuid[]) and c.created_at<=r.as_of and (c.closed_at is null or c.closed_at>r.as_of)
-      where r.seller_id=${context.sellerId}::uuid and r.id=${selection.root.id}::uuid group by c.order_item_id`.execute(context.tx)).rows.map(row => [row.item_id, row.claims]) : []);
+      from read_snapshots r join claims c on c.seller_id=r.seller_id and c.order_item_id=any(${claimed}::uuid[]) and c.created_at<=r.as_of
+      where r.seller_id=${context.sellerId}::uuid and r.id=${selection.root.id}::uuid
+        and (c.closed_at is null or c.closed_at>r.as_of or (
+          select not bool_or(pg_visible_in_snapshot(e.transaction_id,r.mvcc_snapshot::pg_snapshot))
+          from state_events e where e.seller_id=c.seller_id and e.claim_id=c.id and e.occurred_at=c.closed_at
+            and e.to_state in ('취소완료','취소거부됨','고객철회됨','출고후취소확인','처리완료','거부완료')
+        ))
+      group by c.order_item_id`.execute(context.tx)).rows.map(row => [row.item_id, row.claims]) : []);
     const orders = (row: Task): number | null => {
       if (row.target_kind === "batch") return (row.action_key === "send_batch" ? included.get(row.target_id!)?.filter(line => line.remaining !== false).length : new Set(batches.get(row.target_id!)?.lines.map(line => line.orderItemId)).size) || null;
       if (row.target_kind === "mapping_group") return row.listing_ids.reduce((sum, id) => sum + (waiting.get(id) ?? 0), 0) || null;

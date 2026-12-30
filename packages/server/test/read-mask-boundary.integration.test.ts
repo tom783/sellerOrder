@@ -88,7 +88,8 @@ async function seed(owner: Owner, due: string) {
           verified_media_type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", verified_byte_size: 1, checked_at: hours(0) });
         await v.put("asset_order_items", { asset_id: asset, order_item_id: item });
       }
-      if (kind === "물리 파기 완료") {
+      // 미수집 근거와 가림 행을 함께 넣어 어느 값을 먼저 쓰는지 시험한다.
+      if (kind === "물리 파기 완료" || kind === "미수집") {
         await v.put("order_recipients", { order_item_id: item, privacy_state: "가림", mask_due_at: hours(-2), masked_at: hours(-1) });
       }
       await v.listing(kind, "발견됨");
@@ -222,4 +223,66 @@ it("기한 직전·정확히·직후에 같은 HTTP 토큰을 쓰고 그 쪽의 
   expect(await Promise.all(unchanged.map(async ([schema, path]) => frozen(await get<Page>(owner, schema, path))))).toEqual(previous);
   expect(queries.filter(query => /\border_recipients\b/i.test(query.sql))).toHaveLength(0);
   reads.checkedAt = undefined;
+});
+
+it("옵션·판매 줄·판매처 보관 시 기존 토큰을 사용하는 10개 경로 모두에서 요청을 거절한다", async () => {
+  const owner = await pg.owner("보관 경계 판매자"), v = homeValues(pg, owner);
+  const { product, retired } = await v.build(async () => {
+    await v.source();
+    const products: string[] = [];
+    for (let index = 0; index < 3; index++) {
+      const { product, option } = await v.product(`상품 ${index}`);
+      products.push(product);
+      const listing = await v.listing(`연결된 판매 ${index}`, "연결됨", option);
+      await v.listing(`연결할 판매 ${index}`, "발견됨");
+      const order = await v.order(option, "발주대기", { due: hours(5), item: { listing_id: listing } });
+      await v.batch(await v.supplier(`공급처 ${index}`), [order], hours(0));
+      const tracking = await v.order(option, "송장오류", { due: hours(6), item: { listing_id: listing } });
+      await v.exception("order_item", tracking.item, "송장", hours(6), true);
+    }
+    // 현재 읽는 상품과 무관한 행을 바꿔 토큰 지문 자체가 거절하는지 확인한다.
+    const { option } = await v.product("여분 상품");
+    const listing = await v.listing("여분 판매 줄", "연결됨", option);
+    const source = await v.put("sales_sources", { kind: "manual", label: "여분 판매처" });
+    return { product: products[0]!, retired: [["sale_options", option], ["sales_listings", listing], ["sales_sources", source]] as const };
+  });
+  const { snapshot } = await get<S["HomeSummary"]>(owner, "HomeSummary", "/home/summary");
+  const home = `homeSnapshot=${snapshot}`;
+  const sales = await get<S["HomeProductSalesPage"]>(owner, "HomeProductSalesPage", "/home/product-sales?limit=1");
+  expect(sales.nextCursor).not.toBeNull();
+  const salesPath = `/home/product-sales?salesSnapshot=${sales.snapshot}&limit=1`;
+  const next = async (schema: string, path: string) => {
+    const { nextCursor } = await get<Page>(owner, schema, path);
+    expect(nextCursor, path).not.toBeNull();
+    return `${path}&cursor=${nextCursor}`;
+  };
+  const paths = [
+    `/home/summary?${home}`,
+    await next("HomeTaskPage", `/home/tasks?${home}&limit=1`),
+    await next("HomeTaskRowPage", `/home/tasks?view=rows&${home}&limit=1`),
+    await next("HomeDispatchPage", `/home/dispatches?${home}&limit=1`),
+    `/home/products/${product}/dispatches?${home}`,
+    await next("ProductPage", `/products?homeFilter=urgent&${home}&limit=1`),
+    await next("ProductPage", "/products?limit=1"),
+    salesPath,
+    `${salesPath}&cursor=${sales.nextCursor}`,
+    await next("ListingConnectionRowPage", "/listing-connection-rows?limit=1"),
+  ];
+  for (const path of paths) {
+    const response = await http.get(path, owner.token);
+    expect(response.status, path).toBe(200);
+    await response.json();
+  }
+  for (const [table, id] of retired) {
+    await v.build(() => pg.setup.query(`UPDATE ${table} SET retired_at=clock_timestamp() WHERE id=$1`, [id]));
+    try {
+      for (const path of paths) {
+        const response = await http.get(path, owner.token);
+        expect.soft(response.status, `${table} ${path}`).toBe(400);
+        expect.soft(await response.json(), `${table} ${path}`).toMatchObject({ code: "INVALID_CURSOR" });
+      }
+    } finally {
+      await v.build(() => pg.setup.query(`UPDATE ${table} SET retired_at=NULL WHERE id=$1`, [id]));
+    }
+  }
 });
