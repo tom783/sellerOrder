@@ -10246,7 +10246,7 @@ down은 언제나 되고 두 본문을 함께 직전 판으로 되돌린다. 되
 | --- | --- | --- |
 | `fulfillment_runs.marketplace_dispatched_at` | 판매처가 준 발송 시각. 모르면 비운다 | 끝나지 않은 이행, 무한 시각. 끝나는 저장에서 한 번만 적는다 |
 | `fulfillment_runs.marketplace_close_basis` | 끝낸 근거 | 위와 같음. 세 값 밖의 값 |
-| `order_items.last_unshipped_at` | 마지막으로 발송 전(발송 시각도 송장도 없음)이라고 확인한 시각 | 뒤로 가기, 비우기, 지금보다 뒤 |
+| `order_items.last_unshipped_at` | 마지막으로 발송 전(발송 상태도 발송 시각도 송장도 없음)이라고 확인한 시각 | 뒤로 가기, 비우기, 지금보다 뒤 |
 | `order_items.undispatched_read_at` | 판매처에 물어 **발송되지 않은 것으로 읽은** 시각. 받은 파일의 물음이 사라졌는지만 정한다(§36.5) | 같은 UPDATE의 `external_observed_at`과 다른 값, 앞서 저장된 `external_observed_at`과 같거나 이른 값, 비우기, 지금보다 뒤. 그래서 뒤로 가지 않는다. 한 번 적은 뒤에는 `external_observed_at`을 앞서 저장된 값보다 이르게 고치는 것도 막는다 |
 | `order_items.recipient_not_collected` | 받는 사람 정보를 처음부터 가져오지 않음 | TRN-ORD-49와 다른 transaction, 받는 사람 정보와 함께 있기, 되돌리기 |
 
