@@ -1,13 +1,13 @@
 import { expect, test } from "@playwright/test";
 import type { components } from "../../apps/web/app/_shell/api.generated.ts";
-import { batches, connectionRows, connectionSummary, dashboard, fixtureApi, orders, problem, productPage, products } from "./fixtures.ts";
+import { fixtureProductId, batches, connectionRows, connectionSummary, dashboard, fixtureApi, orders, problem, productPage, products } from "./fixtures.ts";
 
 test.beforeEach(async ({ page }) => { await fixtureApi(page); });
 
 const laterAsOf = "2026-12-15T01:01:00Z";
 const pagedLists = [
   { name: "주문", endpoint: "orders", region: "주문 결과", selector: "tbody tr", filter: ["fulfillmentState", "신규"],
-    items: [orders[0]!, { ...orders[1]!, productId: "product-1", productName: products[0]!.name }], secondText: "synthetic-order-2" },
+    items: [orders[0]!, { ...orders[1]!, productId: fixtureProductId(1), productName: products[0]!.name }], secondText: "synthetic-order-2" },
   { name: "발주", endpoint: "batches", region: "발주 결과", selector: ":scope > ul > li", filter: ["state", "차수열림"],
     items: [batches[0]!, { ...batches[0]!, id: "batch-2", supplierName: "합성 두 번째 공급처" }], secondText: "합성 두 번째 공급처" },
   { name: "예외", endpoint: "exceptions", region: "예외 결과", selector: ":scope > ul > li", filter: ["category", "클레임"],
@@ -15,7 +15,7 @@ const pagedLists = [
 ] as const;
 
 for (const list of pagedLists) {
-  const filters = new URLSearchParams({ productId: "product-1", supplierId: "synthetic-supplier", [list.filter[0]]: list.filter[1] });
+  const filters = new URLSearchParams({ productId: fixtureProductId(1), supplierId: "synthetic-supplier", [list.filter[0]]: list.filter[1] });
   test(`${list.name} 더 보기는 정상 커서의 서로 다른 asOf 페이지를 같은 필터로 추가한다`, async ({ page }, info) => {
     const seen: URL[] = [];
     await page.route(`**/v1/${list.endpoint}?*`, route => {
@@ -80,7 +80,7 @@ for (const list of ["products", "listing-connection-rows"] as const) {
 }
 
 test("옛 주소의 실제 리디렉션 위치는 민감 키의 모든 중복을 제거하고 무해한 중복 값을 보존한다", async ({ page }, info) => {
-  const query = new URLSearchParams("q=synthetic-one&q=synthetic-two&cursor=synthetic-one&cursor=synthetic-two&snapshot=synthetic-one&snapshot=synthetic-two&product=product-1&product=product-2&salesChannel=토스쇼핑&groupBy=supplier&tag=alpha&tag=beta&empty=&literal=%252F");
+  const query = new URLSearchParams(`q=synthetic-one&q=synthetic-two&cursor=synthetic-one&cursor=synthetic-two&snapshot=synthetic-one&snapshot=synthetic-two&product=${fixtureProductId(1)}&product=${fixtureProductId(2)}&salesChannel=토스쇼핑&groupBy=supplier&tag=alpha&tag=beta&empty=&literal=%252F`);
   const evidence = [];
   for (const [oldPath, newPath] of [["/orders", "/sales/orders"], ["/purchases", "/sales/batches"], ["/connections", "/settings/connections"], ["/shop", "/products"]]) {
     const response = await page.request.get(`${oldPath}?${query}`, { maxRedirects: 0 });

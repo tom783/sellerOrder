@@ -1,3 +1,4 @@
+import { fixtureProductId } from "./fixtures.ts";
 import { expect, test, type Page } from "@playwright/test";
 import { claimCheckCancel, claimCheckExchange, claimRead, orderRead, connectionLong, connectionRenamed, minusInventory, pausedInventory, productRemoved, productRemovedRow, stockCheck, stockDiscrepancy, supplyChanged, supplyRemoved, supplyRequested, trackingDuplicate, trackingFormat } from "./task-check-data.ts";
 import { detailProduct, inventory, lowStock } from "./task-detail-data.ts";
@@ -6,7 +7,7 @@ import { batch, kindApi, noResponseSeven } from "./task-kind-data.ts";
 import { cancelRow, deadlineRow, listApi, productRow, tasks, unlinkedSaleRow } from "./task-list-data.ts";
 
 /** 확인할 일의 상세(T277-257) 가운데 브라우저가 있어야 보이는 것. 글과 줄은 apps/web/app/_shell/home/task-checks.test.ts가 본다. */
-const home = "/?product=product-1", phone = { width: 390, height: 844 };
+const home = `/?product=${fixtureProductId(1)}`, phone = { width: 390, height: 844 };
 const detail = (page: Page) => page.locator(".home-product-detail");
 const title = (page: Page) => detail(page).getByRole("heading", { level: 1 });
 const reason = (page: Page) => detail(page).locator(".task-reason");

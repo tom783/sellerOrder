@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { fixtureApi, products, productPage } from "./fixtures.ts";
+import { fixtureProductId, fixtureApi, products, productPage } from "./fixtures.ts";
 
 test.beforeEach(async ({ page }) => { await fixtureApi(page); await page.setViewportSize({ width: 390, height: 844 }); });
 const button = (page: Page) => page.getByRole("button", { name: /^메뉴/ });
@@ -80,14 +80,14 @@ test("메뉴 창을 연 채 1200 이상으로 넓히면 창이 닫히고 화면�
   await expect(panel(page)).toHaveCount(0); // 다시 좁혀도 저절로 열리지 않는다.
 });
 
-const longList = Array.from({ length: 30 }, (_, index) => ({ ...products[index % products.length]!, id: `product-${index + 1}`, name: `${products[index % products.length]!.name} ${index + 1}` }));
+const longList = Array.from({ length: 30 }, (_, index) => ({ ...products[index % products.length]!, id: fixtureProductId(index + 1), name: `${products[index % products.length]!.name} ${index + 1}` }));
 const back = (page: Page) => page.locator(".product-back");
 async function longProducts(page: Page) {
   await page.route("**/v1/products?*", route => route.fulfill({ json: { ...productPage, items: longList } }));
 }
 
 test("좁은 폭의 상품 상세를 주소로 바로 열어도 돌아가기 줄은 상품 목록으로 간다", async ({ page }) => {
-  await page.goto("/products/product-1");
+  await page.goto(`/products/${fixtureProductId(1)}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("해남 꿀고구마");
   await expect(page.locator(".product-index")).toBeHidden();
   await expect(back(page)).toHaveText("상품");
@@ -96,7 +96,7 @@ test("좁은 폭의 상품 상세를 주소로 바로 열어도 돌아가기 줄
   expect(row.y).toBe(head.y + head.height);
   expect(surface.y).toBeGreaterThanOrEqual(row.y + row.height);
   await back(page).click();
-  await expect(page).toHaveURL(/\/products(?:\?product=product-1)?$/);
+  await expect(page).toHaveURL(new RegExp(String.raw`\/products(?:\?product=${fixtureProductId(1)})?$`));
   await expect(page.locator(".product-index-row")).toHaveCount(12);
   await expect(page.locator(".work-area")).toBeHidden();
   await expect(back(page)).toHaveCount(0);
@@ -107,7 +107,7 @@ test("좁은 폭에서 목록에서 들어온 상세는 맨 위를 보이고 돌
   await page.goto("/products");
   await expect(page.locator(".product-index-row")).toHaveCount(30);
   for (const leave of [() => back(page).click(), () => page.goBack()]) {
-    const row = page.locator('.product-index-row[href*="/products/product-2"]').first();
+    const row = page.locator(`.product-index-row[href*="/products/${fixtureProductId(2)}"]`).first();
     await page.locator(".product-index-row").nth(14).evaluate(element => window.scrollTo(0, element.getBoundingClientRect().top + window.scrollY - 200));
     const before = await page.evaluate(() => window.scrollY);
     expect(before).toBeGreaterThan(500);
@@ -123,7 +123,7 @@ test("좁은 폭에서 목록에서 들어온 상세는 맨 위를 보이고 돌
 
 test("상품 화면은 959에서 목록과 상세를 하나씩 보이고 960에서는 함께 보이며 돌아가기 줄이 없다", async ({ page }) => {
   await page.setViewportSize({ width: 959, height: 800 });
-  await page.goto("/products/product-1");
+  await page.goto(`/products/${fixtureProductId(1)}`);
   await expect(back(page)).toBeVisible();
   await expect(page.locator(".product-index")).toBeHidden();
   await expect(page.locator(".work-area")).toBeVisible();
@@ -133,5 +133,5 @@ test("상품 화면은 959에서 목록과 상세를 하나씩 보이고 960에�
   await expect(page.locator(".work-area")).toBeVisible();
   // 홈의 상품 상세와 상품 메뉴의 하위 화면에는 돌아가기 줄이 없다.
   await page.setViewportSize({ width: 959, height: 800 });
-  for (const path of ["/?product=product-1", "/products", "/products/mapping"]) { await page.goto(path); await expect(page.locator(".work-surface")).toBeVisible(); await expect(back(page)).toHaveCount(0); }
+  for (const path of [`/?product=${fixtureProductId(1)}`, "/products", "/products/mapping"]) { await page.goto(path); await expect(page.locator(".work-surface")).toBeVisible(); await expect(back(page)).toHaveCount(0); }
 });

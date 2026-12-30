@@ -3,14 +3,14 @@ import type { components as HomeComponents } from "../../apps/web/app/_shell/api
 import { taskIdentity } from "../../apps/web/app/_shell/home/task-rows.ts";
 import type { components } from "../../apps/web/app/_shell/trade-api.generated.ts";
 import { schemaErrors } from "../../packages/server/test/fixtures/openapi-schema.ts";
-import { problem } from "./fixtures.ts";
+import { fixtureProductId, problem } from "./fixtures.ts";
 import { listen } from "./spoken.ts";
 import { detailProduct, now, summary } from "./task-detail-data.ts";
 import { collectionNotice, resumeNotice, sendBackOwn } from "./task-followup-data.ts";
 import { cancelUndelivered, cancelUndeliveredLate, cancelUnanswered, connectionRequired, kindApi } from "./task-kind-data.ts";
 
 type S = components["schemas"];
-const home = "/?product=product-1";
+const home = `/?product=${fixtureProductId(1)}`;
 const csrf = "synthetic-owner-csrf-for-home";
 const delivered = "전달했다고 표시했어요";
 const sentBack = "돌려보냈다고 표시했어요";
@@ -43,7 +43,7 @@ async function scene(page: Page, task = cancelUndelivered, incoming = claim()) {
   expect(schemaErrors("ClaimManualMessage", manual)).toEqual([]);
   const live = await kindApi(page, { tasks: [task], product: detailProduct({ name: task.products[0]!.productName }), claim: incoming, message: manualFor(task), order: null });
   await page.route("**/v1/session", route => route.fulfill({ json: session }));
-  await page.route("**/v1/products/product-9*", route => route.fulfill({ json: detailProduct({ id: "product-9", name: nextProduct, thumbnailUrl: null }) }));
+  await page.route(`**/v1/products/${fixtureProductId(9)}*`, route => route.fulfill({ json: detailProduct({ id: fixtureProductId(9), name: nextProduct, thumbnailUrl: null }) }));
   return live;
 }
 
@@ -83,13 +83,13 @@ for (const example of [
   if (example.text !== sentBack) await expect(save(page, "문구 복사")).toBeEnabled();
   await page.keyboard.press("Enter");
   await expect.poll(() => seen.length).toBe(1);
-  const before = live.requests.filter(path => path === "tasks").length;
+  const before = live.productQueries.length;
   if (process.env.T277320_CAPTURE && example.title === "출고 중지") await page.screenshot({ path: info.outputPath("출고-중지-저장-중.png") });
   response.release();
   const result = details(page).getByText(example.text, { exact: true });
   await expect(result).toBeVisible();
   await expect(details(page).locator(".claim-delivery-result")).toBeFocused();
-  await expect.poll(() => live.requests.filter(path => path === "tasks").length).toBeGreaterThan(before);
+  await expect.poll(() => live.productQueries.length).toBeGreaterThan(before);
   await expect(page.locator(".task-row").filter({ hasText: example.task.products[0]!.productName })).toHaveCount(0);
   expect(seen).toEqual([{ key: expect.stringMatching(/^[a-f0-9-]{36}$/), revision: "19", csrf, body: null }]);
   if (process.env.T277320_CAPTURE && example.text === sentBack) await page.screenshot({ path: info.outputPath("돌려보내기-성공.png") });
@@ -280,7 +280,6 @@ for (const outcome of [
 ]) test(`409 ${outcome.label}: 닫힌 이유를 읽은 목록에 남기고 다음 행에 초점을 둔다`, async ({ page }, info) => {
   const live = await scene(page, resumeNotice, claim({ cancelState: "고객철회됨" }));
   const productId = "cdefabcd-efab-4abc-8def-abcdefabcdef";
-  live.scoped = true;
   live.tasks = [{ ...resumeNotice, products: [{ ...resumeNotice.products[0]!, productId }] }];
   await page.route("**/v1/claims/claim-1/resume-delivered", route => {
     live.tasks = [];
@@ -353,7 +352,7 @@ test("다른 줄로 옮긴 뒤에 도착한 앞 요청은 그 줄에 결과를 �
   await save(page).click();
   await sent;
   await page.getByRole("link", { name: /성주 참외/ }).click();
-  await expect(page).toHaveURL(/product=product-9/);
+  await expect(page).toHaveURL(new RegExp(String.raw`product=${fixtureProductId(9)}`));
   const done = page.waitForResponse(response => response.url().endsWith("/manual-delivered"));
   live.tasks = [];
   live.snapshot += "-saved";
@@ -532,7 +531,7 @@ for (const width of [1440, 390]) test(`사라진 주소에서 판매자가 고�
     return route.fulfill({ status: 409, json: { ...problem("INVALID_TRANSITION", 409), errors: [{ path: "/claimId", code: "FOLLOWUP_AUTO_CLOSED", message: "합성 오류" }] } });
   });
   await page.goto(`${home}&taskDetail=missing-quantity-task`);
-  await expect(page).toHaveURL(url => url.search === "?product=product-1");
+  await expect(page).toHaveURL(url => url.search === `?product=${fixtureProductId(1)}`);
   await expect(list.getByText(missing, { exact: true })).toHaveCount(1);
   await expect(list.locator("[aria-current=true]")).toHaveCount(0);
   const fold = details(page).locator(".task-fold h2").getByRole("button");
@@ -575,9 +574,9 @@ for (const width of [1440, 390]) for (const mode of closeModes) test(`자동 닫
   await page.route("**/v1/home/tasks?*", route => {
     if (new URL(route.request().url()).searchParams.get("view") !== "rows") return route.fallback();
     const items = [
-      ...mode === "빈 목록" ? [] : [row("product-8", previousName, "shipping_deadline")],
-      ...settled ? [] : [row("product-1", currentName, "stock_claim")],
-      ...mode === "앞 행만 남음" || mode === "빈 목록" ? [] : [row("product-9", nextProduct, "other")],
+      ...mode === "빈 목록" ? [] : [row(fixtureProductId(8), previousName, "shipping_deadline")],
+      ...settled ? [] : [row(fixtureProductId(1), currentName, "stock_claim")],
+      ...mode === "앞 행만 남음" || mode === "빈 목록" ? [] : [row(fixtureProductId(9), nextProduct, "other")],
     ];
     const groupCounts = Object.fromEntries(Object.entries(Object.groupBy(items, item => item.group)).map(([group, rows]) => [group, known(rows!.length)]));
     return route.fulfill({ json: { view: "rows", filter: "all", snapshot: live.snapshot, asOf: live.asOf, coverage: "complete", items, hasMore: false, nextCursor: null, dispatchFold: null,

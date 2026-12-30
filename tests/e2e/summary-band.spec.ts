@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
-import { fixtureApi, problem, products } from "./fixtures.ts";
+import { fixtureProductId, fixtureApi, problem, products } from "./fixtures.ts";
 import { dispatchPage, partialSummary, productPage, snapshot, summary, taskPage, zeroSummary } from "../../packages/server/test/fixtures/home-filter.ts";
 import { known } from "../../packages/server/test/fixtures/work-read.ts";
 
@@ -8,7 +8,7 @@ const names = { all: "전체 고구마", urgent: "급한 사과", remaining_todo
 /** 할 일 줄. 첫 쪽 두 줄, 다음 쪽 한 줄이고 검색어가 있으면 이름에 든 것만 남긴다. */
 function rowsPage(filter: Filter, { offset = 0, q = "", patch = {} }: { offset?: number; q?: string; patch?: object } = {}) {
   const urgent = filter === "urgent";
-  const all = [1, 2, 3].map(index => ({ id: `${filter}-${index}`, kind: "product", group: "connection_inventory", displayName: `${names[filter]} ${index}`, representativeProductId: `product-${index}`,
+  const all = [1, 2, 3].map(index => ({ id: `${filter}-${index}`, kind: "product", group: "connection_inventory", displayName: `${names[filter]} ${index}`, representativeProductId: fixtureProductId(index),
     productCount: 1, matchedProductName: null, taskCount: 1, urgent, sortRevenue: null })).filter(row => row.displayName.includes(q));
   const items = all.slice(offset, offset + 2), hasMore = all.length > offset + 2;
   return { view: "rows", snapshot, asOf: summary.asOf, filter, coverage: "complete", total: known(all.length), groupCounts: all.length ? { connection_inventory: known(all.length) } : {}, dispatchFold: null,
@@ -48,7 +48,7 @@ const dispatchUnread = { ...summary, dispatchCoverage: "uncollected", pendingDis
   ...Object.fromEntries(Object.keys(summary.pendingDispatch).filter(key => /Count$/.test(key)).map(key => [key, null])) } };
 
 test("칸을 고르면 가운데 목록과 오른쪽이 함께 바뀌고 앞 칸에서 고른 상품은 풀린다", async ({ page }) => {
-  await page.goto("/?product=product-1");
+  await page.goto(`/?product=${fixtureProductId(1)}`);
   await expect(list(page)).toContainText("전체 고구마 1");
   await expect(page.getByRole("region", { name: "선택한 상품", exact: true })).toBeVisible();
   await cell(page, "먼저 확인할 일").click();
@@ -71,7 +71,7 @@ test("칸을 고르면 가운데 목록과 오른쪽이 함께 바뀌고 앞 칸
 });
 
 test("같은 칸을 다시 눌러도 고른 칸·고른 상품·목록이 그대로다", async ({ page }) => {
-  await page.goto("/?homeFilter=urgent&product=product-1");
+  await page.goto(`/?homeFilter=urgent&product=${fixtureProductId(1)}`);
   await expect(list(page)).toContainText("급한 사과 1");
   // 상세는 처음 열릴 때 할 일을 여러 쪽 읽는다. 그 읽기가 끝난 뒤부터 센다.
   await expect(page.getByRole("heading", { level: 1, name: "해남 꿀고구마" })).toBeVisible();
@@ -82,7 +82,7 @@ test("같은 칸을 다시 눌러도 고른 칸·고른 상품·목록이 그대
   await cell(page, "먼저 확인할 일").press("Enter");
   await expect(cell(page, "먼저 확인할 일")).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".metric-choice[aria-pressed=true]")).toHaveCount(1);
-  await expect(page).toHaveURL(url => url.searchParams.get("homeFilter") === "urgent" && url.searchParams.get("product") === "product-1");
+  await expect(page).toHaveURL(url => url.searchParams.get("homeFilter") === "urgent" && url.searchParams.get("product") === fixtureProductId(1));
   await expect(list(page)).toContainText("급한 사과 1");
   expect(requests).toEqual([]);
 });

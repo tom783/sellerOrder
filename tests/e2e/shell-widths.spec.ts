@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { fixtureApi } from "./fixtures.ts";
+import { fixtureProductId, fixtureApi } from "./fixtures.ts";
 
 test.beforeEach(async ({ page }) => { await fixtureApi(page); });
 const box = async (page: Page, selector: string) => (await page.locator(selector).boundingBox())!;
@@ -58,8 +58,8 @@ test("홈 검색 칸은 어느 폭에서든 하나만 보인다", async ({ page 
 });
 
 const paths = [
-  "/", "/?product=product-1", "/search",
-  "/products", "/products/mapping", "/products/fulfillment", "/products/suppliers", "/products/templates", "/products/product-1", "/products/product-1/sales", "/products/product-1/fulfillment",
+  "/", `/?product=${fixtureProductId(1)}`, "/search",
+  "/products", "/products/mapping", "/products/fulfillment", "/products/suppliers", "/products/templates", `/products/${fixtureProductId(1)}`, `/products/${fixtureProductId(1)}/sales`, `/products/${fixtureProductId(1)}/fulfillment`,
   "/sales/orders", "/sales/batches", "/sales/claims", "/sales/exceptions", "/sales/intake",
   "/settings/connections", "/settings/collection", "/settings/devices", "/settings/ai",
 ];
@@ -81,7 +81,7 @@ test("200% 확대에서도 메뉴와 본문을 쓸 수 있다", async ({ browser
   const page = await context.newPage();
   try {
     await fixtureApi(page);
-    for (const path of ["/", "/products/product-1", "/sales/orders", "/settings/connections"]) {
+    for (const path of ["/", `/products/${fixtureProductId(1)}`, "/sales/orders", "/settings/connections"]) {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBe(720);

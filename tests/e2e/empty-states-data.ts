@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import type { components } from "../../apps/web/app/_shell/api.generated.ts";
 import { automatic, counts, row as batch } from "./dispatch-fixture.ts";
-import { dashboard, homeSummary, products, problem } from "./fixtures.ts";
+import { fixtureProductId, dashboard, homeSummary, products, problem } from "./fixtures.ts";
 import { counted, id, listApi, now, type ListScene } from "./task-list-data.ts";
 
 type S = components["schemas"];
@@ -17,7 +17,7 @@ export type SalesRow = S["HomeProductSalesRow"];
 export function salesRows(size = 50): SalesRow[] {
   return Array.from({ length: size }, (_, index) => {
     const revenue = { ...products[0]!.revenue, asOf: now, unknownAmountCount: 0, missingCostSaleCount: 0, salesAmount: { currency: "KRW" as const, amount: 3_222_000 - index * 60_000 }, cancelCount: index ? 0 : 1, returnCount: index ? 0 : 2 };
-    return { productId: products[index]?.id ?? `product-${index + 1}`, productName: names[index] ?? `합성 상품 ${index + 1}`, coverage: "complete", revenue, workSortRevenue: revenue, lastCheckedAt: now, salesOptionCount: 2, salesChannels: [{ salesSourceId: "source-1", name: "토스쇼핑" }] };
+    return { productId: products[index]?.id ?? fixtureProductId(index + 1), productName: names[index] ?? `합성 상품 ${index + 1}`, coverage: "complete", revenue, workSortRevenue: revenue, lastCheckedAt: now, salesOptionCount: 2, salesChannels: [{ salesSourceId: "source-1", name: "토스쇼핑" }] };
   });
 }
 export type QuietScene = ListScene & { sales: SalesRow[] | "fail"; /** 한 쪽에 담는 상품 수 */ salesSize: number; /** 판매 현황의 둘째 쪽부터 읽지 못한다(fail). 만료되거나(expired) 자기 자신을 다음 쪽이라고 한다(loop). */ salesPart?: "fail" | "expired" | "loop"; count: S["HomePendingDispatchSummary"]; sent: Batch[]; auto: Batch[]; summary: "ok" | "fail" | "offline"; /** part는 보낸 발주 세 장만 주고 다음 쪽에서 실패한다. loop는 다음 쪽이 자기 자신을 다음 쪽이라고 한다. */ /** part의 첫 쪽에 담는 발주. 정하지 않으면 보낸 발주 세 장이다. */ first?: Batch[]; dispatch: "ok" | "fail" | "part" | "loop"; shops: S["Connection"][] | "fail" };

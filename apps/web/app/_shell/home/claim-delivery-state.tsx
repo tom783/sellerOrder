@@ -126,7 +126,7 @@ export function useClaimDeliveryResult(picked: string, { check, failed, fresh, r
     const whole = evidence ? evidence.check : check;
     const matches = (task: DetailTask) => taskIdentity(task) === own.taskKey;
     const match = fresh ? check?.items.find(matches) ?? whole?.items.find(matches) : undefined;
-    if (fresh && !match && evidence && !whole && !evidence.failed) { evidence.request(); return; }
+    if (fresh && !match && evidence && !whole && evidence.state !== "failed") { evidence.request(); return; }
     const gone = fresh && whole?.complete && !whole.items.some(task => task.newer) && !match;
     const late = own.action === "manual" && checkedLate(match);
     const text = reply.kind === "already" || (late && reply.kind === "conflict") ? previouslyMarked(own.action)

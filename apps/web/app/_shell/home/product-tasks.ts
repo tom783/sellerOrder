@@ -21,8 +21,9 @@ export type DetailTask = TaskFields & {
 };
 type TaskPage = components["schemas"]["HomeTaskPage"];
 type HomeBasis = Pick<HomeSummary, "snapshot" | "asOf">;
+const productGuid = z.guid();
 const pageFields = z.object({ snapshot: z.string().min(1), asOf: z.iso.datetime(), nextCursor: z.string().min(1).nullable(), hasMore: z.boolean(), coverage: homeCoverage,
-  filter: z.literal("all"), scope: z.literal("all"), category: z.null().optional(), total: observation, productId: z.guid().optional() }) satisfies z.ZodType<Omit<TaskPage, "items" | "category">>;
+  filter: z.literal("all"), scope: z.literal("all"), category: z.null().optional(), total: observation, productId: productGuid.optional() }) satisfies z.ZodType<Omit<TaskPage, "items" | "category">>;
 const taskPageSchema = pageFields.extend({ items: z.array(z.union([homeTaskSchema, newerTask])).max(100) })
   .refine(value => value.hasMore === (value.nextCursor !== null))
   .refine(value => (value.coverage === "complete") === (value.total.state === "known"));
@@ -69,6 +70,7 @@ async function readTasks(home: HomeBasis, signal: AbortSignal, onUnknown: () => 
 
 export async function readProductTasks(home: HomeBasis, id: string, signal: AbortSignal, onUnknown: () => void, onWhole?: (check: TaskCheck) => void): Promise<TaskCheck> {
   const productId = id.toLowerCase();
+  if (!productGuid.safeParse(productId).success) throw new ReadFailure("요청한 정보를 불러올 수 없습니다.", false);
   const first = await readApi(taskPath(home.snapshot, productId), productFirstPageSchema, signal, 200).catch(error => {
     if (error instanceof ReadFailure && error.httpStatus === 400 && error.code === "BAD_REQUEST") return null;
     throw error;

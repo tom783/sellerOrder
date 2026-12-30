@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { listen } from "./spoken.ts";
-import { dashboard, homeSummary, fixtureApi, problem, productPage, products, taskRows } from "./fixtures.ts";
+import { fixtureProductId, dashboard, homeSummary, fixtureApi, problem, productPage, products, taskRows } from "./fixtures.ts";
 
 async function capture(page: Page, name: string) {
   if (!process.env.E2E_CAPTURE_DIR) return;
@@ -96,11 +96,11 @@ test("상품 선택·메뉴 이동·새로고침·뒤로 가기에서 상품과 
   await page.getByRole("searchbox", { name: "상품명 검색", exact: true }).press("Enter");
 
   await page.locator(".product-index-row").filter({ hasText: "청송 부사 사과" }).click();
-  await expect(page).toHaveURL(/\/products\/product-2\?/);
+  await expect(page).toHaveURL(new RegExp(String.raw`\/products\/${fixtureProductId(2)}\?`));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("청송 부사 사과");
   await page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: "주문·발주", exact: true }).click();
   await expect(page).toHaveURL(/\/orders\?/);
-  expect(new URL(page.url()).searchParams.get("product")).toBe("product-2");
+  expect(new URL(page.url()).searchParams.get("product")).toBe(fixtureProductId(2));
   expect(new URL(page.url()).searchParams.has("q")).toBe(false);
   expect(new URL(page.url()).searchParams.get("groupBy")).toBe("supplier");
   await page.reload();
@@ -153,7 +153,7 @@ test("사업자 칸과 메뉴의 확정 아이콘이 standalone 정적 자산으
 });
 
 test("주 행동·지금 메뉴·고른 줄·상세 제목은 확정 역할 토큰으로 표시된다", async ({ page }) => {
-  await page.goto("/products/product-1");
+  await page.goto(`/products/${fixtureProductId(1)}`);
   await expect(page.locator(".primary-action")).toBeVisible();
   const properties = await page.locator(".product-heading h1").evaluate(element => {
     const style = getComputedStyle(element);
@@ -179,7 +179,7 @@ test("주 행동·지금 메뉴·고른 줄·상세 제목은 확정 역할 토�
 });
 
 test("상품 검색은 탭 메모리에서만 유지하고 직접 접속한 상품을 표시한다", async ({ page }) => {
-  await page.goto("/products/product-1");
+  await page.goto(`/products/${fixtureProductId(1)}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("해남 꿀고구마");
   await page.getByRole("searchbox", { name: "상품명 검색", exact: true }).fill("사과");
   await page.getByRole("searchbox", { name: "상품명 검색", exact: true }).press("Enter");
@@ -315,7 +315,7 @@ test("검색 전의 늦은 응답이 새 검색 결과를 덮어쓰지 않는다
 });
 
 test("상품 상세는 어느 폭에서든 본문 글자 크기를 지키고 가로로 넘기지 않는다", async ({ page }) => {
-  await page.goto("/products/product-1");
+  await page.goto(`/products/${fixtureProductId(1)}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("해남 꿀고구마");
   await page.evaluate(() => document.fonts.ready);
   await capture(page, "desktop-top.png");
@@ -333,9 +333,9 @@ test("상품 상세는 어느 폭에서든 본문 글자 크기를 지키고 가
 
 test("기존 주소를 새 메뉴로 옮기면서 URL 상태를 보존한다", async ({ page }) => {
   for (const [oldPath, newPath] of [["/orders", "/sales/orders"], ["/purchases", "/sales/batches"], ["/connections", "/settings/connections"], ["/shop", "/products"]]) {
-    await page.goto(`${oldPath}?product=product-2&q=사과&salesChannel=토스쇼핑`);
+    await page.goto(`${oldPath}?product=${fixtureProductId(2)}&q=사과&salesChannel=토스쇼핑`);
     await expect(page).toHaveURL(url => url.pathname === newPath && !url.searchParams.has("q"));
-    expect(new URL(page.url()).searchParams.get("product")).toBe("product-2");
+    expect(new URL(page.url()).searchParams.get("product")).toBe(fixtureProductId(2));
     expect(new URL(page.url()).searchParams.has("q")).toBe(false);
     expect(new URL(page.url()).searchParams.get("salesChannel")).toBe("토스쇼핑");
   }
@@ -343,7 +343,7 @@ test("기존 주소를 새 메뉴로 옮기면서 URL 상태를 보존한다", a
 
 test("1024에서 가로 스크롤 없이 홈 넷째 수량과 상품 상세 오른쪽을 모두 읽는다", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
-  for (const path of ["/", "/products/product-1"]) {
+  for (const path of ["/", `/products/${fixtureProductId(1)}`]) {
     await page.goto(path);
     await expect(page.locator(path === "/" ? ".metric-value" : ".revenue-detail")).toHaveCount(path === "/" ? 4 : 1);
     if (path === "/") {
@@ -381,7 +381,7 @@ test("1024에서 가로 스크롤 없이 홈 넷째 수량과 상품 상세 오�
 });
 
 test("검색 결과 밖 상품의 직접 경로에서도 실제 상품 상세를 별도 조회한다", async ({ page }) => {
-  await page.goto("/products/product-1");
+  await page.goto(`/products/${fixtureProductId(1)}`);
   await page.getByRole("searchbox", { name: "상품명 검색", exact: true }).fill("사과");
   await page.getByRole("searchbox", { name: "상품명 검색", exact: true }).press("Enter");
   await expect(page.locator(".product-index-row")).toHaveCount(2);
@@ -390,11 +390,11 @@ test("검색 결과 밖 상품의 직접 경로에서도 실제 상품 상세를
   for (const name of ["이 상품의 주문", "발주 내역과 다음 발주", "이 상품의 예외"]) {
     const href = await shortcuts.getByRole("link", { name, exact: false }).getAttribute("href");
     const query = new URL(href!, "http://test").searchParams;
-    expect(query.get("productId")).toBe("product-1");
+    expect(query.get("productId")).toBe(fixtureProductId(1));
     expect(query.has("q")).toBe(false);
   }
   await shortcuts.getByRole("link", { name: "판매 금액", exact: false }).click();
-  await expect(page).toHaveURL(/product-1\/sales/);
+  await expect(page).toHaveURL(new RegExp(String.raw`${fixtureProductId(1)}\/sales`));
   await expect(page.getByText("수수료·배송비 빼기 전", { exact: true })).toBeVisible();
 });
 

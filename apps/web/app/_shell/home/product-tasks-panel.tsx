@@ -1,6 +1,6 @@
 "use client";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { productSchema } from "../api.ts";
 import { ProductOverview } from "../product-detail.tsx";
 import { ReadStatus } from "../read-status.tsx";
@@ -44,12 +44,18 @@ export function ProductTasksPanel({ productId: picked }: { productId: string }) 
   const name = product?.name ?? tasks[0]?.products.find(value => value.productId === productId)?.productName;
 
   const knownTasks = check !== null && check.complete && !check.items.some(task => task.newer);
-  const { panel, notice } = useRecheck(shown, now, addressed === "unresolved" && !shown.busy ? false : check?.complete);
+  const panel = useRef<HTMLDivElement>(null);
   // 보던 할 일이 모두 끝났으면 상품만 남겨 두지 않는다. 보던 자리에 있던 초점은 목록에 둔다.
-  const onOpen = useViewed(productId, unresolved || awaitingTaskChoice ? [] : found, shown, !unresolved && !awaitingTaskChoice && !waiting && knownTasks, useCallback(() => {
+  const { onOpen, needsEvidence } = useViewed(productId, unresolved || awaitingTaskChoice ? [] : found, shown, !unresolved && !awaitingTaskChoice && !waiting && knownTasks, useCallback(() => {
     if (document.activeElement === document.body || panel.current?.contains(document.activeElement)) focusList();
     dropProduct();
   }, [dropProduct, panel]), evidence);
+  const verifying = !failed && (addressed === "evidence" || needsEvidence);
+  const checkingEvidence = verifying && (evidence.state === "idle" || evidence.state === "checking");
+  const feedback = verifying
+    ? { ...shown, check: null, failed: evidence.state === "failed", error: evidence.error, fresh: false, busy: checkingEvidence }
+    : shown;
+  const { notice } = useRecheck(feedback, now, addressed === "unresolved" && !shown.busy ? false : check?.complete, panel);
   const onFoldOpen = useCallback((key: string | null, chosen: boolean) => {
     if (awaitingTaskChoice && chosen && key !== null) chooseAfterDetailReturn();
     onOpen(key, chosen);
@@ -60,12 +66,15 @@ export function ProductTasksPanel({ productId: picked }: { productId: string }) 
 
   // 목록도 같은 말을 알리고 있으면 여기서는 보이기만 한다.
   const checking = <p className="task-checking" role={rowSettled ? "status" : undefined}>할 일을 확인하고 있어요</p>;
-  if (unresolved) return <div ref={panel} data-behind={behind}><SelectionHead label={productHead} />
-    {name && <TaskHead name={name} />}{notice}{shown.busy && checking}</div>;
+  const inlineResult = result?.phase.kind === "inline" && <div role="status"><TaskNotices texts={[result.phase.text]} /></div>;
+  const notFound = shown.error?.httpStatus === 404 ? shown.error : undefined;
+  if (notFound) return <div ref={panel}><SelectionHead label={productHead} /><ReadStatus label="상품 상세" error={notFound} /></div>;
+  if (unresolved || verifying && !tasks.length && !success) return <div ref={panel} data-behind={behind}><SelectionHead label={productHead} />
+    {name && <TaskHead name={name} />}{inlineResult}{notice}{(shown.busy || checkingEvidence) && checking}</div>;
   if (waiting) return <div ref={panel} data-behind={behind}><SelectionHead label={productHead} /><TaskHead name={name!} />{checking}</div>;
   if (!tasks.length && !success) return <div ref={panel} data-behind={behind}>
     <SelectionHead label={productHead} />
-    {result?.phase.kind === "inline" && <div role="status"><TaskNotices texts={[result.phase.text]} /></div>}
+    {inlineResult}
     {notice}
     {!check && !failed ? <>{name && <TaskHead name={name} />}{read.error || !name ? <ReadStatus label="상품 상세" error={read.error} onRetry={read.retry} /> : checking}</>
       : product ? <ProductOverview product={product} /> : <ReadStatus label="상품 상세" error={read.error} onRetry={read.retry} />}
@@ -81,6 +90,7 @@ export function ProductTasksPanel({ productId: picked }: { productId: string }) 
     <TaskHead name={success?.name ?? view?.title?.(tasks[0]!) ?? name!} photo={view?.photo ? product?.thumbnailUrl : null} />
     {success && <ClaimDetailResult entry={success} />}
     {notice}
+    {checkingEvidence && checking}
     {single ? <div key={productId} className="task-single" tabIndex={-1}>{body(tasks[0]!)}</div>
       : tasks.length > 0 && <TaskFolds key={JSON.stringify([productId, homeFilter, row, initialTask])} initialTask={initialTask} startCollapsed={returnedFromDetail} onOpen={onFoldOpen} onChoose={clear} items={tasks.map(task => ({ id: taskIdentity(task), name: `${taskName(task)} · 1건`, due: taskDue(task, now), urgent: task.urgent, body: body(task) }))} />}
   </div>;

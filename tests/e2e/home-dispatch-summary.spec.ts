@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { allRows, allSent, asOf, automatic, counts, dispatchApi, dispatchProducts, file, future, nothingRead, overdue, productDispatches, row, sent, today, unknownCounts } from "./dispatch-fixture.ts";
-import { problem } from "./fixtures.ts";
+import { fixtureProductId, problem } from "./fixtures.ts";
 
 const path = "/?homeFilter=today_dispatch";
 const phone = { width: 390, height: 844 };
@@ -90,7 +90,7 @@ test("수량 응답을 읽지 못하거나 주문 수가 다르면 요약의 수
   const scene = await dispatchApi(page);
   scene.product = index => { const data = productDispatches(index); return { ...data, items: data.items.map(item => ({ ...item, orderCount: 9 })) }; };
   await page.goto(path);
-  const answered = page.waitForResponse(/home\/products\/product-2\/dispatches/);
+  const answered = page.waitForResponse(new RegExp(String.raw`home\/products\/${fixtureProductId(2)}\/dispatches`));
   await summary(page).getByRole("button", { name: /^여수예시수산/ }).click(); await answered;
   await expect(summary(page).locator(".dispatch-overdue ul li")).toHaveText(["여수 돌산 갓김치 2kg주문 3건", "여수 돌게장 1kg주문 1건"]);
   await page.route("**/v1/home/products/*/dispatches?*", route => route.fulfill({ status: 503, json: problem("TEMPORARILY_UNAVAILABLE", 503, true) }));
@@ -120,7 +120,7 @@ test("상품을 고르면 그 상품의 발주 내역이고 발주 요약 보기
 test("보낸 시각을 모르면 예정 시각을 보낸 시각처럼 적지 않는다", async ({ page }) => {
   const base = productDispatches(5).items[1]!;
   await dispatchApi(page, { product: index => ({ ...productDispatches(index), items: [{ ...base, scheduledAt: overdue.scheduledAt, deliveredAt: null }] }), rows: [{ ...sent[0]!, deliveredAt: null }] });
-  await page.goto(`${path}&product=product-6`);
+  await page.goto(`${path}&product=${fixtureProductId(6)}`);
   await expect(detail(page).locator("dl > div")).toHaveText(["판매 옵션로얄과 / 3kg", "공급처제주예시농원", "보냄 3건(3개)"]);
   await expect(detail(page).locator("time")).toHaveCount(0);
   await detail(page).getByRole("link", { name: "발주 요약 보기", exact: true }).click();
@@ -132,7 +132,7 @@ test("상품 내역은 옵션과 공급처마다 나누고 모르는 수량을 �
   const scene = await dispatchApi(page);
   const base = productDispatches(5).items[0]!;
   scene.product = index => ({ ...productDispatches(index), items: [base, { ...base, salesOptionId: "b", salesOptionName: "", quantity: null }, { ...base, batchId: "x", supplierId: "z", supplierName: "해남예시농산", group: "unknown_route", route: "unknown", mode: null, quantity: 2 }] });
-  await page.goto(`${path}&product=product-6`);
+  await page.goto(`${path}&product=${fixtureProductId(6)}`);
   await expect(detail(page).locator("dl > div")).toHaveText(["판매 옵션로얄과 / 3kg", "공급처제주예시농원", "오늘 16:00저절로 3건(4개)", "판매 옵션옵션 이름 없음", "공급처제주예시농원", "오늘 16:00저절로 3건(수량 확인 못 함)",
     "판매 옵션로얄과 / 3kg", "공급처해남예시농산", "오늘 16:00보내는 방법 확인 중 · 주문 3건(2개)"]);
   scene.products = dispatchProducts.map(product => ({ ...product, revenue: { ...product.revenue, salesAmount: { currency: "KRW" as const, amount: 1248000 }, unknownAmountCount: 0 } })) as unknown as typeof scene.products;
@@ -395,7 +395,7 @@ for (const width of [1440, 1024, 768, 390, 360, 320]) test(`${width}에서 긴 �
   scene.counts = counts; await page.reload();
   await summary(page).getByRole("button", { name: /^오늘 보낸 발주.*펼치기/ }).click();
   await summary(page).locator(".dispatch-today button").first().click();
-  for (const product of ["", "&product=product-6"]) {
+  for (const product of ["", `&product=${fixtureProductId(6)}`]) {
     if (product) await page.goto(path + product);
     await expect(product ? detail(page) : summary(page)).toBeVisible();
     expect(await overflow(page)).toEqual([]);

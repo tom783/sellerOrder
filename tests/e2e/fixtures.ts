@@ -2,6 +2,7 @@ import { summary as contractHomeSummary, taskPage as contractTaskPage, dispatchP
 import type { Page } from "@playwright/test";
 import type { components } from "../../apps/web/app/_shell/api.generated.ts";
 
+export const fixtureProductId = (index: number) => `00000000-0000-4000-8001-${String(index).padStart(12, "0")}`;
 const asOf = "2026-12-15T01:00:00Z";
 const names = ["해남 꿀고구마", "청송 부사 사과", "고창 수박", "제주 산지직송 가정용 햇당근 실속 꾸러미", "제주 감귤", "공주 햇밤", "해남 미니 단호박", "성주 참외", "부여 방울토마토", "영동 포도", "나주 배", "장수 사과"];
 const revenue = {
@@ -10,7 +11,7 @@ const revenue = {
   cancelCount: 0, returnCount: 0, asOf, stale: false,
 } satisfies components["schemas"]["Revenue"];
 const baseProducts = names.map((name, index) => ({
-  id: `product-${index + 1}`, revision: 1, name, thumbnailUrl: null, optionCount: 2, salesChannels: ["토스쇼핑"],
+  id: fixtureProductId(index + 1), revision: 1, name, thumbnailUrl: null, optionCount: 2, salesChannels: ["토스쇼핑"],
   todoCount: index < 2 ? 1 : 0, urgentCount: index < 2 ? 1 : 0, revenue,
   fulfillment: { supplierId: null, scheduleTimes: [], timezone: "Asia/Seoul", inheritProductDefaults: false }, lastCheckedAt: asOf, stale: false,
 } satisfies components["schemas"]["Product"]));
@@ -23,7 +24,7 @@ export const productPage = { items: products, nextCursor: null, hasMore: false, 
 export const legacyProducts = baseProducts;
 export const legacyProductPage = { ...productPage, items: legacyProducts, workSort: undefined, connectionSummary: undefined };
 const urgentItem = {
-  id: "exception-1", revision: 1, category: "클레임", kind: "canceled_order_shipped", state: "긴급", productId: "product-1", salesOptionId: "option-1", productName: names[0]!, optionName: "3kg",
+  id: "exception-1", revision: 1, category: "클레임", kind: "canceled_order_shipped", state: "긴급", productId: fixtureProductId(1), salesOptionId: "option-1", productName: names[0]!, optionName: "3kg",
   causeType: "order", causeId: "order-1", affectedCount: 1, dueAt: null, urgentAt: asOf, immediate: true, deferredUntil: null,
   reason: "취소된 주문 출고", actions: [], collectionScope: null, resolvedAt: null, resolutionReason: null,
 } satisfies components["schemas"]["Exception"];
@@ -91,8 +92,11 @@ export async function fixtureApi(page: Page) {
   await page.route("**/v1/home/tasks?*", route => {
     const params = new URL(route.request().url()).searchParams;
     if (params.get("view") === "rows") return route.fulfill({ json: taskRows(params) });
-    // 거르지 않은 전체는 홈의 상품 상세가 읽는다. 할 일이 있는 상품의 상세는 task-detail-data.ts에서 본다.
-    if (!params.has("filter") && params.get("scope") === "all") return route.fulfill({ json: { ...contractTaskPage("all"), items: [], nextCursor: null, hasMore: false, total: { ...observation(0), asOf: homeSummary.asOf } } });
+    // 화면 뼈대의 상품 상세에는 할 일이 없다. 할 일이 있는 장면은 task-detail-data.ts에서 정의한다.
+    if (!params.has("filter") && params.get("scope") === "all") {
+      const productId = params.get("productId");
+      return route.fulfill({ json: { ...contractTaskPage("all"), ...(productId !== null && { productId }), items: [], nextCursor: null, hasMore: false, total: { ...observation(0), asOf: homeSummary.asOf } } });
+    }
     const data = contractTaskPage(params.get("filter") === "urgent" ? "urgent" : "remaining_todos", params.has("cursor") ? 100 : 0, params.get("scope") === "unrelated" ? "unrelated" : "all");
     return route.fulfill({ json: { ...data, items: data.items.map(task => ({ ...task, products: task.products.map((product, index) => ({ ...product, productId: products[index % products.length]!.id, productName: products[index % products.length]!.name })) })) } });
   });

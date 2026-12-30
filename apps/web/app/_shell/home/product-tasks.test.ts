@@ -8,6 +8,7 @@ const item = (key: string, productId = id) => ({ id: key, products: [{ productId
   target: { kind: "order_item", id: key, salesSourceId: null, listingIdentity: null }, reason: "합성 할 일", affectedCount: 1, actions: [] });
 const page = (items: unknown[], count = items.length, nextCursor: string | null = null) => ({ ...home, productId: id, items, coverage: "complete",
   total: { state: "known", value: count, asOf: home.asOf, stale: false }, filter: "all", scope: "all", category: null, hasMore: nextCursor !== null, nextCursor });
+const uncollected = { state: "uncollected", value: null, asOf: null, stale: true };
 const problem = (status: number, code: string) => Response.json({ status, code, type: "about:blank", title: code, retryable: false, traceId: "synthetic" }, { status });
 
 function respond(...responses: Response[]) {
@@ -35,23 +36,36 @@ test.each(["BAD_REQUEST", "상품 조건 생략"])("첫 쪽의 %s에서 전체�
   expect(requests().map(query => [query.get("productId"), query.get("homeSnapshot"), query.get("limit")])).toEqual([[id, home.snapshot, "100"], [null, home.snapshot, "100"], [id, home.snapshot, "100"]]);
 });
 
-test.each([
+type PageReply = () => Response;
+const malformedPages: [string, PageReply, PageReply?][] = [
   ["상품 누락", () => Response.json({ ...page([item("둘째")], 2), productId: undefined })],
   ["다른 상품", () => Response.json({ ...page([item("둘째")], 2), productId: other })],
   ["다른 시각", () => Response.json({ ...page([item("둘째")], 2), asOf: "2026-12-30T01:00:00Z" })],
   ["다른 전체 수", () => Response.json(page([item("둘째")], 3))],
+  ["다른 상품에 속한 줄", () => Response.json(page([item("둘째", other)], 2))],
+  ["확인 범위 변경", () => Response.json({ ...page([item("둘째")]), coverage: "uncollected", total: uncollected }),
+    () => Response.json({ ...page([item("첫째")], 2, "next"), coverage: "partial", total: uncollected })],
   ["중복 ID", () => Response.json(page([item("첫째")], 2))],
   ["빠진 ID", () => Response.json(page([], 2))],
+  ["반복된 커서", () => Response.json(page([item("둘째")], 3, "next")), () => Response.json(page([item("첫째")], 3, "next"))],
+  ["전체 수에 도달한 뒤의 커서", () => Response.json(page([item("둘째")], 2, "extra"))],
   ["400 BAD_REQUEST", () => problem(400, "BAD_REQUEST")],
-] as const)("이어 읽기의 %s은 전체 읽기로 바꾸지 않고 회차 실패로 처리한다", async (_name, response) => {
-  const requests = respond(Response.json(page([item("첫째")], 2, "next")), response());
+];
+test.each(malformedPages)("이어 읽기의 %s은 전체 읽기로 바꾸지 않고 회차 실패로 처리한다", async (_name, response, first) => {
+  const requests = respond(first?.() ?? Response.json(page([item("첫째")], 2, "next")), response());
   await expect(readProductTasks(home, id, new AbortController().signal, vi.fn())).rejects.toThrow();
-  expect(requests().map(query => query.get("productId"))).toEqual([id, id]);
+  expect(requests().map(query => [query.get("productId"), query.get("cursor")])).toEqual([[id, null], [id, "next"]]);
+});
+
+test("잘못된 상품 ID는 상품 조회나 전체 조회를 보내지 않는다", async () => {
+  const requests = respond();
+  await expect(readProductTasks(home, "not-a-uuid", new AbortController().signal, vi.fn())).rejects.toThrow();
+  expect(requests()).toEqual([]);
 });
 
 test("모르는 종류가 있는 부분 확인은 받은 줄을 돌려주고 0이나 완료로 판단하지 않는다", async () => {
   const unknown = { ...item("모르는 일"), taskKind: "new_kind" };
-  respond(Response.json({ ...page([unknown]), coverage: "partial", total: { state: "uncollected", value: null, asOf: null, stale: true } }));
+  respond(Response.json({ ...page([unknown]), coverage: "partial", total: uncollected }));
   const notify = vi.fn();
   await expect(readProductTasks(home, id, new AbortController().signal, notify)).resolves.toMatchObject({ complete: false, items: [{ id: unknown.id, newer: true }] });
   expect(notify).toHaveBeenCalledOnce();

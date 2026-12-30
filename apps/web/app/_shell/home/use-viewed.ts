@@ -27,7 +27,9 @@ export function useAddressedTask(scope: string, initialTask: string | null, task
   const gone = missing && complete(whole) && !has(whole, initialTask);
   const remainingProduct = tasks.length > 0 ? productId : null;
   useEffect(() => { if (gone) returnFromMissingDetail(remainingProduct); }, [gone, remainingProduct, returnFromMissingDetail]);
-  return unresolved ? gone ? "missing" : "unresolved" : null;
+  if (!unresolved) return null;
+  if (gone) return "missing";
+  return missing && evidence && !whole ? "evidence" : "unresolved";
 }
 
 /** 없어졌다고 알린 할 일이 새로 확인한 할 일에 다시 있으면 알림을 지운다. 다 읽지 못한 답이어도 있는 것은 있는 것이다. */
@@ -38,7 +40,7 @@ export function useReturned({ check, fresh }: Checked) {
 /**
  * 보던 할 일이 다시 읽은 할 일에 없으면 목록 위에 알린다(R422). 고른 칸에서만 빠진 것은 없어진 것이 아니라서 전체 할 일에서 찾는다.
  * picked는 고른 상품이나 줄이고, tasks는 거기에 보이는 할 일이다. 다시 확인하는 중이거나 sure가 아니면 못 읽은 할 일일 수 있어 판단은 미루고, 그 사이 보는 할 일이 바뀐 것만 적어 둔다.
- * 보던 것이 하나도 남지 않으면 onEmpty를 부른다. 돌려주는 것은 펼친 할 일이 바뀔 때 부르는 함수다.
+ * 보던 것이 하나도 남지 않으면 onEmpty를 부른다. 펼친 할 일을 바꾸는 함수와 전체 근거가 필요한지를 돌려준다.
  */
 export function useViewed(picked: string, tasks: DetailTask[], { check, fresh }: Checked, sure: boolean, onEmpty?: () => void, evidence?: TaskEvidence) {
   const { miss } = useHomeSelection();
@@ -48,6 +50,8 @@ export function useViewed(picked: string, tasks: DetailTask[], { check, fresh }:
   const shown = count === 1 ? taskIdentity(tasks[0]!) : openKey === folded || tasks.some(task => taskIdentity(task) === openKey) ? openKey : null;
   const chosen = open?.chosen === true && openKey === shown;
   const whole = evidence ? evidence.check : check, request = evidence?.request;
+  const before = viewed.current?.picked === picked ? viewed.current.key : undefined;
+  const needsEvidence = Boolean(evidence && whole === null && sure && check && before !== undefined && (before === folded ? !count : !has(check, before)));
   useReturned({ check, fresh });
   useEffect(() => {
     if (viewed.current?.picked !== picked) viewed.current = null;
@@ -66,5 +70,6 @@ export function useViewed(picked: string, tasks: DetailTask[], { check, fresh }:
     // 확정 전 답에서 보던 것이 안 보여 저절로 펼쳐진 것은 보던 것이 아니다. 판매자가 직접 펼쳤으면 그것이 보던 것이다.
     if (count && shown !== null && (!gone || certain || chosen)) viewed.current = { picked, key: shown };
   }, [picked, check, whole, request, fresh, sure, count, shown, chosen, miss, onEmpty, entry]);
-  return useCallback((key: string | null, chosen: boolean) => setOpen({ key, chosen }), []);
+  const onOpen = useCallback((key: string | null, chosen: boolean) => setOpen({ key, chosen }), []);
+  return { onOpen, needsEvidence };
 }
