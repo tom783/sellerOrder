@@ -614,7 +614,7 @@ describe("만드는 서버가 아직 없는 할 일의 읽는 길", () => {
       for (const [name, values] of [["직접 보낸 물건", { ...back, sendBackSelfShip: true, supplierAnswer: stopped }], ["공급처에 있는 물건", { ...back, supplierId: farm, supplierAnswer: selfShip }], ["보낸 길을 모름", { ...back, supplierAnswer: selfShip }]] as [string, Partial<TaskValues>][]) {
         const order = await v.order((await v.product(name)).option, "발송처리완료"), claim = await v.claim(order.item, "return", "거부완료", null, null, { closed_at: hours(-1) }); made.push({ name, item: order.item, claim, evidence: await v.exception("order_item", order.item, "클레임", null, false), values });
         if (name === "직접 보낸 물건") await v.put("order_recipients", { order_item_id: order.item, privacy_state: "가림", mask_due_at: hours(-2), masked_at: hours(-1) });
-        if (name === "공급처에 있는 물건") await v.put("order_recipients", { order_item_id: order.item, privacy_state: "보관", encrypted_address: Buffer.from("합성 주소"), mask_due_at: hours(1) });
+        if (name === "공급처에 있는 물건") await v.put("order_recipients", { order_item_id: order.item, privacy_state: "보관", encrypted_address: Buffer.from("합성 주소") });
       }
       const resume = await v.order((await v.product("다시 보내기")).option, "출고중지됨"), claim = await v.claim(resume.item, "cancel", "고객철회됨", null, null, { closed_at: hours(-1) });
       made.push({ name: "다시 보내기", item: resume.item, claim, evidence: await v.exception("order_item", resume.item, "클레임", null, false), values: { badgeKind: "cancel_check", claimType: "cancel", claimState: "고객철회됨", claimShipped: false, supplierId: farm, sentOutsideConnection: true } });
