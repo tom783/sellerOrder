@@ -76,13 +76,12 @@ async function asSeller<T>(app: pg.Client, who: Ground, run: () => Promise<T>) {
  */
 export async function statements(app: pg.Client, who: Ground, claimIds: string[] = []): Promise<Statements> {
   // packages/db는 서버에 기대지 않는다. 이 시험만 실행할 때 읽는다.
-  const server = new URL("../../server/src/", import.meta.url).href, seen: Statement[] = [];
-  const { ReadSourceRepository } = await import(`${server}read-source.ts`), { readHomeHistory } = await import(`${server}read-home-history.ts`);
+  const seen: Statement[] = [], { ReadSourceRepository } = await import("../../server/src/read-source.ts"), { readHomeHistory } = await import("../../server/src/read-home-history.ts");
   const client = { query: (sql: string, args: unknown[]) => app.query(sql, args), release() {} } as unknown as PostgresPoolClient;
   const tx = new Kysely<unknown>({ dialect: new PostgresDialect({ pool: { options: {}, connect: async () => client, end: async () => {} } }), log: e => { if (e.level === "query") seen.push({ sql: e.query.sql, args: [...e.query.parameters] }); } });
   await asSeller(app, who, async () => {
-    const context = { tx, sellerId: who.seller, actor: { type: "owner", id: who.user } }, facts = await new ReadSourceRepository().load(context);
-    await readHomeHistory(context, { ...facts, exceptions: [...facts.exceptions, ...claimIds.map(c => ({ cause_domain: "claim", cause_id: c }))] }, new Date(DAY[0]), new Date(DAY[1]));
+    const context = { tx, sellerId: who.seller, actor: { type: "owner", id: who.user } } as unknown as Parameters<typeof readHomeHistory>[0], facts = await new ReadSourceRepository().load(context);
+    await readHomeHistory(context, { ...facts, exceptions: [...facts.exceptions, ...claimIds.map(c => ({ cause_domain: "claim", cause_id: c } as (typeof facts.exceptions)[number]))] }, new Date(DAY[0]), new Date(DAY[1]));
   });
   const find = (key: keyof typeof marks) => { const found = seen.filter(s => s.sql.includes(marks[key]) && !s.sql.includes("eligible")); assert.equal(found.length, 1, `서버에서 ${key} 문장을 하나로 찾지 못함(${found.length}). 문장이 바뀌었으면 색인과 이 시험을 함께 본다`); return found[0]!; };
   return { delivered: find("delivered"), chosen: find("chosen"), direct: find("direct") };
