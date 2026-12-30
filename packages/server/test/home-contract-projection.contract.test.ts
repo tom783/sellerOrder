@@ -14,7 +14,7 @@ function assertProtected(source: ReturnType<typeof parse>) {
   for (const name of added) expect(source["x-screen-operations"]["SCR-01"]).toContain(name);
   expect(source["x-screen-operations"]["SCR-01"].filter((name: string) => !added.includes(name))).toEqual(prior.screen);
   expect(projected["x-home-filter-contract"]).toEqual(prior.homeContract);
-  expect(source["x-home-filter-contract"].rowView).toEqual({ operation: "listHomeTasks", query: ["view", "q", "filter", "homeSnapshot", "cursor", "limit"], response: "HomeTaskRowPage", invalid: ["tasks_q", "rows_scope", "rows_category", "rows_productId"], invalidStatus: 400,
+  expect(source["x-home-filter-contract"].rowView).toEqual({ operation: "listHomeTasks", query: ["view", "q", "filter", "homeSnapshot", "cursor", "limit"], response: "HomeTaskRowPage", invalid: ["tasks_q", "rows_scope", "rows_category", "rows_productId", "rows_taskSelection"], invalidStatus: 400,
     oldProvider: "T277-119 이후 filter 생략은 전체로 처리하며 view·q 요청은 T277-132 구현 전까지 400으로 거절한다.", cursorScope: "seller·권한·snapshot·view·filter·정규화 q에 결합한다.", counts: "선택한 일과 검색 조건을 적용한 표시줄의 묶음별 처리 건수이며 미확인은 null이다." });
 }
 
@@ -56,6 +56,13 @@ describe("현재 홈 계약의 승인분 투영 및 변이 방어", () => {
       const response = api.paths["/home/tasks"].get.responses["400"];
       response.description = response.description.replace("다른 상품(또는 상품 조건의 유무가 다름)을 포함한 ", "");
     }],
+    ...(["400", "410"] as const).map(status => [
+      `${status}에서 상품 조회를 홈 요약부터 한 번만 다시 시작하는 규칙 삭제`,
+      (api: ReturnType<typeof parse>) => {
+        const response = api.paths["/home/tasks"].get.responses[status];
+        response.description = response.description.replace(" 상품 조회는 getHomeSummary로 새 homeSnapshot을 받은 뒤 같은 상품의 첫 페이지부터 한 번만 자동 재조회한다.", "");
+      },
+    ] satisfies [string, (api: ReturnType<typeof parse>) => void]),
     ["상품 조회의 보낼 발주서 제외 규칙 삭제", api => {
       const product = api.paths["/home/tasks"].get.parameters.find((param: { name?: string }) => param.name === "productId");
       product.description = product.description.replace("별도 발주서 줄(pending_dispatch)·", "");

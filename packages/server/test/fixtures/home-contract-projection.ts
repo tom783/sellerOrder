@@ -30,6 +30,7 @@ export function projectHome116(current: ReturnType<typeof parse>) {
   delete page.properties.taskSelection;
   delete page.properties.supplierTask;
   delete page.dependentSchemas.taskSelection;
+  delete source.components.schemas.HomeTaskSelection;
   page.allOf = page.allOf.filter((rule: { if?: { required?: string[] } }) => !rule.if?.required?.includes("taskSelection"));
   page.description = page.description.replace(" taskSelection도 적용한 전체 범위의 coverage와 total을 모든 쪽에 동일하게 반환한다.", "");
   currentOperation.responses["200"].description = currentOperation.responses["200"].description.replace(
