@@ -359,6 +359,9 @@ describe("④ 공급처가 보낸 것이 아니에요", () => {
     }
   });
   it("송금 줄에 표시와 버튼의 재료가 있고 옛 줄도 그대로 받는다", () => {
+    expect(api.components.schemas.PayoutLine.properties.marketplaceTracking.description)
+      .toContain('송장을 읽지 못한 줄(trackingKnown=false)은 "판매처에서 발송 확인됨"으로 표시한다.');
+    expect(guide).toContain('송장을 읽지 못한 줄(`trackingKnown=false`)은 "판매처에서 발송 확인됨"으로 표시한다.');
     const line = { lineId: "l", productId: null, optionId: null, amountKrw: 1000 };
     const mark: policy["schemas"]["PayoutMarketplaceTracking"] = { orderItemId: "o", orderRevision: 3, trackingKnown: true, supplierDidNotShip: { markedAt: null } };
     accept("PayoutLine", [["옛 서버", line], ["보통 줄", { ...line, marketplaceTracking: null }], ["판매처 송장", { ...line, marketplaceTracking: mark }], ["송장을 읽지 못함", { ...line, marketplaceTracking: { ...mark, trackingKnown: false } }], ["완료 뒤 누름", { ...line, marketplaceTracking: { ...mark, supplierDidNotShip: { markedAt: later } } }]]);

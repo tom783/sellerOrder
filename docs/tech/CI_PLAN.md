@@ -8,12 +8,12 @@
 > draft-9 DB 근거(T277-66): main `890caca`판의 [T277-34 G11 런북](https://github.com/tom783/sellerOrder/blob/890caca457db5640765b2b1b4ef7fa9245b0ba41/docs/db/T277-34-auth-runbook.md)(3·4항, "PR37 후속 인수")·[첫 migration 인계](https://github.com/tom783/sellerOrder/blob/890caca457db5640765b2b1b4ef7fa9245b0ba41/docs/db/first-migration-runbook.md)(역할 준비)·[T277-46 런북](https://github.com/tom783/sellerOrder/blob/890caca457db5640765b2b1b4ef7fa9245b0ba41/docs/db/T277-46-runbook.md). 4절 3a단계 활성화 신원과 4-3절 11행에 합쳤다. 운영 실행·자원·IAM·비밀 변경 승인이 아니다.
 > draft-10 DB 근거(T277-69): main `12f55e7`판의 [G09 런북 "실행 신원과 사전점검"](https://github.com/tom783/sellerOrder/blob/12f55e7f599f25cc7477c3cf4139ad75773fea6e/docs/db/T277-17-core-runbook.md#실행-신원과-사전점검)과 `packages/db/scripts/preflight-g09.sql`(`BEGIN READ ONLY`·`SET LOCAL row_security=off`·4검사·`ROLLBACK`), DB 설계 회신. `row_security=off`는 RLS 우회 권한을 주지 않으므로 migration LOGIN의 READ ONLY 실행만으로 preflight 신원을 확정하지 않는다. 4절 migrate 2항·4-3절 4행·5절에 합쳤다. 신원 선정·생성·부여 승인이 아니다.
 > 이전 판: draft-9(`12f55e7`, 3a 활성화 신원·4-3절 11행, T277-66) · draft-8(`86886b2`, 연락처 KEK, T277-62) · draft-7(`7088796` 기준, T277-50·보완 T277-55·T277-59) · draft-6(`e9f747f`·`ce1caf2`, 안전한 DB 전환·복구 절차) · draft-5(`743ec5b`, amd64 CI·WIF 설계·e2e-smoke 보류 표시) · draft-4(`4e551a0`, PG17.12·DB 3검사 연결, T277-12의 **Free A안** 유지) · draft-3(`b5d8d10`·`bb39390`) · draft-2(`c67dd08`) · draft-1(T277-06). 바뀐 것은 6절.
-> 상태: 서버 빌드는 **네이티브 Linux amd64**다. CI는 GitHub 필수 체크 7개를 포함한 17잡이고, 프로젝트 병합 관문은 4-1절에 둔다. 배포·게시·서명 워크플로와 WIF/IAM은 **설계만**이며 실제 자원 생성·비밀 주입·이미지 push·배포는 하지 않는다. 미구현 앱 시험·서버 이미지 검증과 CI 골격 성공은 구분한다. draft-7은 배포 절차 문서만 바꾼다: web 신뢰 설정값 공급(4-2절)·기동 전 fence 대조(서버 배포 순서 3a단계)·migration 적용 순서표(4-3절). 값 설정·자원 생성·운영 실행은 없다. draft-7 보완(T277-55): migrate 1단계에 DB 이름·연결 대상 대조 위치를 [INFRA 2-3절](https://github.com/tom783/sellerOrder/blob/b802af844619440e5a8484a80f5494b92200abbe/docs/contracts/INFRA.md#2-3-db-이름-공간-분리실제-연결-대상-대조) 참조로 연결했다(대조 실행·차단 시험은 미실시). draft-8(T277-62)은 연락처 전용 KEK 결정(INFRA 4-1절)을 비밀 주입·4-3·5절에 반영한다. 키 생성·IAM·KMS 호출·회전은 하지 않았고 연락처 writer/resolve는 계속 닫혀 있다. draft-9(T277-66)는 3a단계 활성화 신원(별도 승인 배포 신원, owner membership `INHERIT FALSE`·`SET TRUE` 점검)과 실행 순서를 명확히 하고 4-3절에 11행 `20261214160000_supplier_templates.sql`(history 11)을 채운다. 문서만 바꾸며 운영 실행·자원·IAM·비밀 변경은 없다. draft-10(T277-69)은 preflight 실행 신원을 "migration LOGIN READ ONLY 제안"에서 세 상태(DB 전역 조회 요구 확인됨 / 인프라 신원 설계·제공 미완료 / DevOps 생성·부여·격리 실증 미완료)로 나눈다. 실제 배포 차단은 그대로이고 문서만 바꾼다.
+> 상태: 서버 빌드는 **네이티브 Linux amd64**다. CI는 GitHub 필수 체크 7개를 포함한 18잡이고, 프로젝트 병합 관문은 4-1절에 둔다. 배포·게시·서명 워크플로와 WIF/IAM은 **설계만**이며 실제 자원 생성·비밀 주입·이미지 push·배포는 하지 않는다. 미구현 앱 시험·서버 이미지 검증과 CI 골격 성공은 구분한다. draft-7은 배포 절차 문서만 바꾼다: web 신뢰 설정값 공급(4-2절)·기동 전 fence 대조(서버 배포 순서 3a단계)·migration 적용 순서표(4-3절). 값 설정·자원 생성·운영 실행은 없다. draft-7 보완(T277-55): migrate 1단계에 DB 이름·연결 대상 대조 위치를 [INFRA 2-3절](https://github.com/tom783/sellerOrder/blob/b802af844619440e5a8484a80f5494b92200abbe/docs/contracts/INFRA.md#2-3-db-이름-공간-분리실제-연결-대상-대조) 참조로 연결했다(대조 실행·차단 시험은 미실시). draft-8(T277-62)은 연락처 전용 KEK 결정(INFRA 4-1절)을 비밀 주입·4-3·5절에 반영한다. 키 생성·IAM·KMS 호출·회전은 하지 않았고 연락처 writer/resolve는 계속 닫혀 있다. draft-9(T277-66)는 3a단계 활성화 신원(별도 승인 배포 신원, owner membership `INHERIT FALSE`·`SET TRUE` 점검)과 실행 순서를 명확히 하고 4-3절에 11행 `20261214160000_supplier_templates.sql`(history 11)을 채운다. 문서만 바꾸며 운영 실행·자원·IAM·비밀 변경은 없다. draft-10(T277-69)은 preflight 실행 신원을 "migration LOGIN READ ONLY 제안"에서 세 상태(DB 전역 조회 요구 확인됨 / 인프라 신원 설계·제공 미완료 / DevOps 생성·부여·격리 실증 미완료)로 나눈다. 실제 배포 차단은 그대로이고 문서만 바꾼다.
 
 ## 1. 원격 저장소 — GitHub 공개 저장소와 기본 브랜치 보호
 
 - [tom783/sellerOrder](https://github.com/tom783/sellerOrder)는 개인 계정 소유의 공개 저장소이며 기본 브랜치는 `main`이다. 2026-12-26 KST에 저장소 API의 `visibility=public`·`private=false`와 브랜치 API의 `protected=true`를 확인했다.
-- `main`은 활성 [규칙 세트 30016068](https://github.com/tom783/sellerOrder/rules/30016068)의 적용을 받는다. GitHub는 PR과 필수 체크 7개를 요구한다. 프로젝트는 동일 PR head에서 CI 17개 모두의 성공을 요구한다(4-1절). 별도의 클래식 브랜치 보호 조회는 404이고, 적용 중인 규칙은 `GET /repos/tom783/sellerOrder/rules/branches/main`에서 확인한다.
+- `main`은 활성 [규칙 세트 30016068](https://github.com/tom783/sellerOrder/rules/30016068)의 적용을 받는다. GitHub는 PR과 필수 체크 7개를 요구한다. 프로젝트는 동일 PR head에서 CI 18개 모두의 성공을 요구한다(4-1절). 별도의 클래식 브랜치 보호 조회는 404이고, 적용 중인 규칙은 `GET /repos/tom783/sellerOrder/rules/branches/main`에서 확인한다.
 - Actions는 켜져 있으며 저장소 자체 러너와 GitHub Environment는 각각 0개다. GitHub가 호스팅하는 공개 저장소 표준 `ubuntu-24.04` x64 러너는 4 vCPU이며 무료다. 유료 러너·플랜 변경에는 오너 승인이 필요하다. [GitHub 호스팅 러너 사양](https://docs.github.com/en/actions/reference/runners/github-hosted-runners#standard-github-hosted-runners-for-public-repositories)
 - 2026-12-13의 비공개 플랜 A안, 브랜치 보호 API의 당시 403, ARM64 시험과 비용 추정은 초기 기록이다(1-1절과 4절 승인 관문). 현재 표준 공개 러너의 비용을 1-1절의 비공개 추정에서 가져오지 않는다. GitHub Environment를 통한 승인 관문은 아직 구성하지 않았으며 배포 승인 절차는 4-1절 G4를 따른다.
 
@@ -76,9 +76,9 @@ TECH_SPEC 5-3 결정 3·TECH_REVIEW X-5(개발 총괄 결정): **`apps/worker`�
 | `setup` | pnpm 저장소 캐시 복원, `pnpm install --frozen-lockfile`, 변경 범위 계산(turbo `--filter=...[origin/main]` 또는 동등) | 4분 | 캐시 키: lockfile 해시. Node 버전은 `.nvmrc`/`packageManager` 고정(착수 시점 활성 LTS, TECH_SPEC 5-3) |
 | `static` | lint·typecheck(영향 패키지만, 캐시) · 비밀 검사 · 의존성 취약점 high 이상 · Dockerfile lint | 6분 | |
 | `unit` | 단위 테스트(vitest 등), 필요 시 2샤드 | 8분 | 시각 경계(KST 07:59:59/08:00/21:59:59/22:00, 자정 넘는 창, 600회 경계)·T−60 창 밖/T 창 안 점검 한 번·`confirmation_until` 경계는 고정 시계로(INFRA 6·11절). 시작=끝 업무 시간은 저장 거부(422) 시험(C-01) |
-| `integration` | `setup`과 아래 통합 시험 일곱 잡의 결과가 모두 정확히 success인지 항상 집계 | 2분 | 필수 체크 이름 유지. failure·cancelled·skipped·빈 결과는 실패 |
+| `integration` | `setup`과 아래 통합 시험 여덟 잡의 결과가 모두 정확히 success인지 항상 집계 | 2분 | 필수 체크 이름 유지. failure·cancelled·skipped·빈 결과는 실패 |
 | `integration-db` / `-extra` / `-c` / `-d` | 각각 독립된 PG 17.12에서 DB 제약 시험을 네 묶음(A / B / C / D)으로 실행. d는 보관 suite도 실행 | 각각 10분 | 단계별 원래 범위 유지, 각 검증은 새 DB 사용 |
-| `integration-db-migrations` | 독립된 PG 17.12에서 마이그레이션 검증(`db:verify:migrations`) 실행 | 10분 | 격리된 빈 DB에서 checksum·clean install·업그레이드 검증 |
+| `integration-db-migrations` / `integration-db-migrations-b` | 마이그레이션 검증을 두 묶음으로 나눠 각각 독립된 PG 17.12에서 실행 | 각각 10분 | A는 checksum·clean install과 초기 업그레이드, B는 반품·교환 업그레이드부터 실행 |
 | `integration-server` / `integration-server-b` | 각각 독립된 PG 17.12 서비스 DB에 migration을 적용하고 모의 서버 통합 시험을 두 묶음(A / B)으로 실행. schema·types 검사는 앞 잡에서만 | 각각 10분 | 합성 데이터·모의 서버만 사용, 외부 서비스 실호출 없음(INFRA 8·11절) |
 | `contract` | Job 계약 스키마 호환(구버전 실행기 페이로드 수용), OpenAPI(`docs/contracts/openapi.yaml`) 검사, 웹 API 생성 타입 재현(`pnpm api:web-types:check`), `docs/planning` 원장 일관성 검사 | 4분 | `sync_spec.py`에 검사 전용 모드(쓰지 않고 차이만 실패)가 없으면 개발 총괄에 추가 요청 |
 | `build` | **linux/amd64** 서버 이미지 한 개 빌드(push 없음) → 같은 이미지로 `web`·`worker` 두 명령을 각각 기동해 health 확인 → Caddy 설정 `caddy validate`와 라우팅 시험(`/v1/runner/*`·`/v1/webhooks/*`는 worker, 나머지는 web, WSS 업그레이드 전달) · `apps/local` TypeScript 빌드(패키징 없음) | 10분 | x64 네이티브, 아래 아키텍처 결정 |
@@ -87,7 +87,7 @@ TECH_SPEC 5-3 결정 3·TECH_REVIEW X-5(개발 총괄 결정): **`apps/worker`�
 
 새 DB 제약 시험은 `packages/db/package.json`의 `db:verify`에 추가하고 `scripts/ci/db-verify-groups.json`의 A~D 가운데 한 곳에도 등록한다. 새 서버 통합 시험 파일(`packages/server/test/**/*.integration.test.ts`)은 `scripts/ci/server-test-groups.json`의 A나 B에 등록한다. setup이 문서 전용 변경에서도 두 목록의 미등록·중복·없는 파일·잘못된 묶음 이름·빈 묶음을 막는다. 어느 잡이 어느 묶음을 어떤 조건에서 돌리는지는 `scripts/ci/test_integration_workflow.py`가 `ci.yml`과 대조한다.
 
-DB PR의 새 제약 시험은 A~D 가운데 최근 실측 시간이 짧은 잡에 배치하고, 새 업그레이드 시험은 `db:verify:migrations`에 추가해 `integration-db-migrations`에서 실행한다.
+DB PR의 새 제약 시험은 A~D 가운데 최근 실측 시간이 짧은 잡에 배치하고, 새 업그레이드 시험은 `db:verify:migrations`에 추가한다. CI는 `scripts/ci/db_groups.py`에서 그 목록을 읽고 `verify-return-exchange-upgrade.ts`부터 B로 나눈다. 잡별 실측 시간을 보고 분할 지점을 조정한다.
 
 - 경로별 실행: `apps/worker/**`·`packages/**` 변경은 `integration`·`contract`·`build`를 반드시 돌린다. `apps/local/**`만 바뀌면 서버 이미지 빌드를 건너뛰고 local 빌드·`contract`를 돌린다. 일반 문서만 바뀌면 `contract`에서 문서 검사를 돌린다. Chromium 스모크는 경로와 상관없이 실행한다(3-1절). 예외인 계약 입력은 `scripts/ci/scope.py`의 `CONTRACT_INPUTS`에 있는 `docs/contracts/openapi.yaml`·`docs/contracts/API.md`·`docs/contracts/DB.md`다. 이 문서만 바뀌면 `code`·`server`·`local`은 false로 유지하면서 `contract`를 true로 하여 웹 타입 재현과 Job 계약 호환 시험을 실행한다(DB.md의 별도 DB 검증은 아래 참조). 시험의 `docs/` 문자열 참조와 목록은 `scripts/ci/test_scope.py`가 대조한다. 경로를 여러 문자열로 나누거나 동적으로 계산하거나 검사 범위 밖의 도우미·외부 패키지에서 읽는 경우는 자동으로 찾지 못하므로 계약 시험 변경 시 직접 확인한다. 디자인 폴더의 코드 입력은 현재 없고 `CODE_INPUTS`와 코드 참조 대조를 유지한다. 발단은 [PR #191](https://github.com/tom783/sellerOrder/pull/191)에서 API·DB 문서를 시험이 읽는데 문서 전용 변경 시 시험이 생략된 것이다.
 - 이름을 바꾸거나 옮긴 파일은 옛 경로와 새 경로를 모두 판정에 넣는다(`git diff --no-renames`). 코드 파일을 문서 경로로 옮긴 PR도 문서 전용이 아니다(T277-249).
@@ -97,7 +97,7 @@ DB PR의 새 제약 시험은 A~D 가운데 최근 실측 시간이 짧은 잡�
 - 같은 브랜치의 이전 실행은 `concurrency: cancel-in-progress`로 끊는다.
 - 액션은 커밋 SHA로 고정, `permissions:` 최소(기본 `contents: read`). **PR CI는 어떤 비밀도 쓰지 않는다**(포크·외부 기여 대비 포함).
 - **GCE 경계 시험:** 실제 VM에서 web/Caddy는 metadata·Secret Manager·KEK 접근을 거절하고 worker·PG/백업만 동일 VM 신원을 쓰는지 확인한다(INFRA 2-2·4·11절). PR의 코드 검사로 VM 경계 성공을 주장하지 않는다. web의 Google 비밀/복호화 SDK import 금지는 lint 후속 제안이며 실제 음성 시험은 별도 승인된 임시 staging에서 한다.
-- **서버 아키텍처 결정: `linux/amd64`.** INFRA 2-1절 후보 **`e2-standard-2`는 x86_64**이므로 ARM64 단독 이미지를 실행할 수 없다. PR `build`와 main `image-amd64.yml`은 `ubuntu-24.04`에서 `uname -m = x86_64`를 확인하고, 공통 `scripts/ci/server-image.sh`는 `docker build --platform linux/amd64` 및 산출 이미지 `.Architecture = amd64`를 검사한다. QEMU·다중 플랫폼 빌드는 추가하지 않는다. CI 17잡에 공유 870초 마감과 각 잡 timeout을 적용해 PR 15분 상한을 지킨다. 서버 Dockerfile/`ci:image-smoke` 미구현은 명시적으로 보류하며, Mac 설치 파일의 OS/아키텍처 시험은 별도 릴리스 계약으로 남긴다.
+- **서버 아키텍처 결정: `linux/amd64`.** INFRA 2-1절 후보 **`e2-standard-2`는 x86_64**이므로 ARM64 단독 이미지를 실행할 수 없다. PR `build`와 main `image-amd64.yml`은 `ubuntu-24.04`에서 `uname -m = x86_64`를 확인하고, 공통 `scripts/ci/server-image.sh`는 `docker build --platform linux/amd64` 및 산출 이미지 `.Architecture = amd64`를 검사한다. QEMU·다중 플랫폼 빌드는 추가하지 않는다. CI 18잡에 공유 870초 마감과 각 잡 timeout을 적용해 PR 15분 상한을 지킨다. 서버 Dockerfile/`ci:image-smoke` 미구현은 명시적으로 보류하며, Mac 설치 파일의 OS/아키텍처 시험은 별도 릴리스 계약으로 남긴다.
 - **CI가 실패하면 실패한 잡만 다시 돌려도 된다(Re-run failed jobs, T277-280).** `setup`은 마감을 `시각@시도 번호`로 내보낸다. `scripts/ci/within-budget.sh`는 시도 번호가 같으면 공유 마감을 그대로 쓴다. 첫 시도와 전체 재실행이 여기에 든다. 번호가 다르면 `setup` 없이 다시 도는 잡이므로 그 잡의 첫 `within-budget.sh` 호출부터 870초를 새로 주고, 같은 잡의 다음 명령도 그 마감을 쓴다. 다시 도는 잡은 서로 다른 마감을 갖지만 잡 한도가 최대 10분이고 뒤 집계 잡 `integration`·`e2e-smoke`는 각각 2분이라, 러너 대기를 빼면 재시도도 15분 안에 끝난다. 발단은 옛 마감이 남아 시험 도중 끊긴 [실행 51736945642의 두 번째 시도](https://github.com/tom783/sellerOrder/actions/runs/51736945642/attempts/2)다.
 - **저장소 받기가 멈추면 1분에 끊고 한 번 더 받는다(T277-282).** 저장소를 받는 모든 잡의 첫 `actions/checkout`은 1분, 실패했을 때만 도는 `저장소 다시 받기`는 2분으로 묶는다. 둘 다 멈춰도 약 3분이라 가장 짧은 잡 한도 4분 안에 이유가 보이게 끝난다. 최근 40개 실행의 받기는 중앙값 5초이고 멈춘 두 건을 빼면 최대 14초다. git의 저속 한도(`GIT_HTTP_LOW_SPEED_*`)는 TLS 연결이 끝나기 전의 멈춤을 끊지 못해 쓰지 않는다. 새 잡을 더할 때도 두 단계를 같이 넣는다. `scripts/ci/test_checkout.py`가 대조한다. 발단: [238초 멈춘 contract](https://github.com/tom783/sellerOrder/actions/runs/51740418316/attempts/1), [414초 걸린 unit](https://github.com/tom783/sellerOrder/actions/runs/51739145043).
 - 15분 초과가 3회 연속이면 가장 느린 잡을 샤딩/캐시/야간 이동 중 하나로 고친다. 상한을 늘리지 않는다.
@@ -147,7 +147,7 @@ DB PR의 새 제약 시험은 A~D 가운데 최근 실측 시간이 짧은 잡�
 |---|---|---|
 | 서비스 PG 준비·migration | `integration-server`·`integration-server-b` | server; migration SQL 없으면 기존 경고 |
 | DB 제약·격리 PG 준비 | `integration-db`(A)·`integration-db-extra`(B)·`integration-db-c`(C)·`integration-db-d`(D) | server 또는 db_verify; migration SQL 존재 |
-| migration checksum·업그레이드 | `integration-db-migrations` | server 또는 db_migrations; migration SQL 존재 |
+| migration checksum·업그레이드 | `integration-db-migrations`·`integration-db-migrations-b` | server 또는 db_migrations; migration SQL 존재 |
 | 보관·파기 suite | `integration-db-d` | server 또는 db_retention; migration SQL 존재 |
 | schema·types | `integration-server` | server, migration SQL 존재 |
 | 모의 서버 통합 | `integration-server`(A)·`integration-server-b`(B) | server |
@@ -316,17 +316,17 @@ DB 세 잡(T277-240)과 서버 한 잡을 DB 네 잡과 서버 두 잡으로 나
 
 현재 배포 승인 절차는 G4에 둔다. `main` 브랜치 보호의 PR·체크 요구는 배포 승인을 대신하지 않는다.
 
-### 4-1. main 병합·배포 승인과 GCP WIF 신뢰 조건 (T277-12·30·290·347·368)
+### 4-1. main 병합·배포 승인과 GCP WIF 신뢰 조건 (T277-12·30·290·347·368·324)
 
 2026-12-26 KST 조회 기준으로 [규칙 세트 30016068](https://github.com/tom783/sellerOrder/rules/30016068)은 활성이고 기본 브랜치 `main`을 대상으로 한다. GitHub가 PR, 강제 push·삭제 차단과 다음 **필수 체크 7개**를 적용한다. 최소 승인 리뷰 수는 0건이다. 최신 base 동기화 강제는 꺼져 있으며 규칙 우회 대상은 없다. 프로젝트의 병합 판정은 아래 G2에 따른다.
 
 - GitHub 규칙 세트는 다음 **체크 7개**를 요구한다. `setup`, `static`, `unit`, `integration`, `contract`, `build`, `e2e-smoke`.
-- 프로젝트는 위 7개, 통합 검사 7개(`integration-db`, `integration-db-extra`, `integration-db-migrations`, `integration-db-c`, `integration-db-d`, `integration-server`, `integration-server-b`), Chromium 묶음 3개(`e2e-chromium-1`, `e2e-chromium-2`, `e2e-chromium-3`)를 합쳐 **CI 17개**의 성공을 요구한다. 병합 담당은 `integration`·`e2e-smoke`의 집계와 각 실행 잡의 결과를 모두 확인한다.
+- 프로젝트는 위 7개, 통합 검사 8개(`integration-db`, `integration-db-extra`, `integration-db-migrations`, `integration-db-migrations-b`, `integration-db-c`, `integration-db-d`, `integration-server`, `integration-server-b`), Chromium 묶음 3개(`e2e-chromium-1`, `e2e-chromium-2`, `e2e-chromium-3`)를 합쳐 **CI 18개**의 성공을 요구한다. 병합 담당은 `integration`·`e2e-smoke`의 집계와 각 실행 잡의 결과를 모두 확인한다.
 
 | # | 규칙 | 지키는 쪽 | 잡는 장치 |
 |---|---|---|---|
 | G1 | `main`에는 PR로만 들어간다. 직접 push·강제 push 금지 | 모든 봇 | GitHub 규칙 세트, 개발 총괄 통합 기록 |
-| G2 | 합치기 전 PR의 최신 head와 CI run의 `headSha`가 일치하고 위 17개 잡이 모두 **success**인지 확인한다. 진행 중·실패·취소·건너뛴 잡은 성공으로 세지 않는다 | 개발 총괄(통합), DevOps(자기 CI·인프라 PR, work-protocol 2-3) | GitHub 필수 체크 7개 및 프로젝트의 17개 결과 대조, 병합 기록에 run 링크 |
+| G2 | 합치기 전 PR의 최신 head와 CI run의 `headSha`가 일치하고 위 18개 잡이 모두 **success**인지 확인한다. 진행 중·실패·취소·건너뛴 잡은 성공으로 세지 않는다 | 개발 총괄(통합), DevOps(자기 CI·인프라 PR, work-protocol 2-3) | GitHub 필수 체크 7개 및 프로젝트의 18개 결과 대조, 병합 기록에 run 링크 |
 | G3 | main CI가 빨강이면 다음 병합을 멈추고 DevOps가 원인을 받는다 | 개발 총괄·DevOps | R7 `github.ci_failed` 자동화 |
 | G4 | production 배포·되돌리기는 **배포마다** 오너가 Orca 질문 카드에서 이미지 SHA/digest를 보고 승인한 뒤에만 DevOps가 `gh workflow run deploy-production.yml --ref main -f image_sha=<SHA> -f approval=<승인 항목 링크>`로 실행한다. 다른 봇은 실행하지 않는다. 이 파일은 현재 미작성이며 명령은 향후 절차다 | DevOps | run 이름·비민감 배포 기록에 승인 링크, 아래 WIF 조건, Cloud Audit Logs |
 | G5 | 배포 워크플로(`deploy-*.yml`)와 WIF pool/provider·attribute mapping/condition·서비스 계정 위임을 바꾸는 PR은 DevOps가 쓰고 개발 총괄이 사전 검토(등급2)한 뒤 합친다. 와일드카드·다른 저장소/ref/워크플로/provider 허용 등 신뢰 범위 확대는 오너 승인(등급3) | DevOps·개발 총괄 | PR 기록 |
@@ -476,7 +476,7 @@ T277-17·T277-34 런북과 T277-35·T277-36 인계를 **main `7088796`의 migrat
 | 항목 | 누가 | 막는 것 | draft-1 대비 |
 |---|---|---|---|
 | ~~GitHub 원격 생성·소유 계정~~ | — | — | **조회 확인**: tom783/sellerOrder 공개, 기본 브랜치 `main`(1절) |
-| ~~브랜치 보호·배포 승인 관문의 플랜~~ | — | — | **조회 확인**: `main` 규칙 세트 활성, GitHub 필수 체크 7개와 프로젝트 관문 17개. 배포 승인은 G4(4-1절) |
+| ~~브랜치 보호·배포 승인 관문의 플랜~~ | — | — | **조회 확인**: `main` 규칙 세트 활성, GitHub 필수 체크 7개와 프로젝트 관문 18개. 배포 승인은 G4(4-1절) |
 | ~~apps/worker 별도 앱 여부~~ | — | — | **해소**: 별도 앱·이미지 하나 명령 둘(TECH_SPEC 5-3, X-5) |
 | 실제 도메인 | 오너 | 배포 직전 DNS/TLS·WSS 검증 | INFRA 1-1·11절: 로컬 기간에 도메인 생성 없음 |
 | ~~진행 중 쓰기 drain 상한~~ | — | — | **문서 결정 해소**(INFRA 6-3): `confirmation_until = not_after + 5분`. 실측 적합성만 P3/P4 |
