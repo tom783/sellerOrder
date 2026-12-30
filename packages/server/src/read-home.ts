@@ -293,8 +293,8 @@ export class HomeReadRepository {
     };
     for (const [task, source] of mappingSources) {
       const rechecking = source.states.includes("재확인필요");
-      const { count, earliest } = source.counted = waitingOf(source.waiting);
       if (!rechecking && task.relation !== "unlinked_sale") continue;
+      const { count, earliest } = source.counted = waitingOf(source.waiting);
       // 기다리는 주문이 없으면 급하지 않고 기한도 없다(API.md §21). 할 일은 남는다.
       if (count === 0) { task.urgent = false; task.dueAt = null; }
       else if (rechecking && task.dueAt === null) task.dueAt = earliest;

@@ -208,6 +208,15 @@ describe("새로 아는 기한과 가장 가까운 마감", () => {
       const canceled = await cancel(v, "취소가 끝난 출고", "송장수령", "출고됨", "TRN-CAN-05", { item: { cancel_confirmed_at: hours(-1) } }); expect(canceled.claim).toBeTruthy();
     })).toEqual(scheduled("shipping", dayEnd(1), true));
   });
+  it("연결된 판매 줄에 발주대기 주문이 여럿이고 첫 기한이 지났으면 다음 마감은 모름이다", async () => {
+    const result = await nearest("연결된 판매 줄의 발주대기 주문", async v => {
+      const { option } = await v.product("연결된 상품");
+      const listing = await v.listing("연결된 판매 줄", "연결됨", option);
+      for (const due of [hours(-1), hours(9)]) await v.order(option, "발주대기", { due, item: { listing_id: listing } });
+      await v.exception("listing", listing, "상품", hours(-1), true);
+    });
+    expect(result).toEqual({ state: "uncollected", deadline: null });
+  });
   it("늦게 기록한 과거 종결이 바로 가려져도 같은 홈의 임박 기한을 바꾸지 않는다", async () => {
     let item = "", run = "";
     const { o, v, summary } = await seeded("늦게 들어온 종결과 가림", async v => {
@@ -218,14 +227,21 @@ describe("새로 아는 기한과 가장 가까운 마감", () => {
       await v.exception("listing", listing, "상품", null, true);
     });
     expect(summary.nearestDeadline).toEqual({ state: "uncollected", deadline: null });
-    // 수집 서버가 나중에 받은 종결 및 파기의 최종 저장 행을 재현한다.
+    const readOld = async () => (await get<S["HomeSummary"]>("HomeSummary", `/home/summary?homeSnapshot=${summary.snapshot}`, o.token)).nearestDeadline;
+    // 과거 종결을 뒤늦게 기록한 뒤 가림을 별도 transaction으로 진행한다.
+    const terminalAt = hours(-31 * 24);
     await v.build(async () => {
-      const terminalAt = hours(-31 * 24), maskedAt = hours(-1);
-      await pg.setup.query("UPDATE fulfillment_runs SET state='수취인가림',stopped_at=$2,state_changed_at=$3 WHERE id=$1", [run, terminalAt, maskedAt]);
-      await pg.setup.query("UPDATE order_recipients SET privacy_state='가림',encrypted_name=NULL,mask_due_at=$2,masked_at=$3 WHERE order_item_id=$1", [item, terminalAt, maskedAt]);
+      await pg.setup.query("UPDATE fulfillment_runs SET state='이행중단',stopped_at=$2,ended_at=$2,state_changed_at=clock_timestamp() WHERE id=$1", [run, terminalAt]);
+      await event(v, "fulfillment_id", run, "TRN-ORD-34", "이행중단", terminalAt, { from_state: "매칭필요", terminal_time_source: "channel" });
+      await pg.setup.query("UPDATE order_recipients SET mask_due_at=$2 WHERE order_item_id=$1", [item, hours(-24)]);
     });
-    const old = await get<S["HomeSummary"]>("HomeSummary", `/home/summary?homeSnapshot=${summary.snapshot}`, o.token);
-    expect(old.nearestDeadline).toEqual(summary.nearestDeadline);
+    expect(await readOld()).toEqual(summary.nearestDeadline);
+    await v.build(async () => {
+      await pg.setup.query("UPDATE fulfillment_runs SET state='수취인가림',state_changed_at=clock_timestamp() WHERE id=$1", [run]);
+      await event(v, "fulfillment_id", run, "TRN-ORD-33", "수취인가림", hours(-24), { from_state: "이행중단" });
+      await pg.setup.query("UPDATE order_recipients SET privacy_state='가림',encrypted_name=NULL,masked_at=clock_timestamp() WHERE order_item_id=$1", [item]);
+    });
+    expect(await readOld()).toEqual(summary.nearestDeadline);
     expect((await get<S["HomeSummary"]>("HomeSummary", "/home/summary", o.token)).nearestDeadline).toEqual(scheduled("shipping", hours(9)));
   });
 });
@@ -624,6 +640,30 @@ describe("만드는 서버가 아직 없는 할 일의 읽는 길", () => {
     expect([detail("직접 보낸 물건"), detail("공급처에 있는 물건"), detail("보낸 길을 모름")].map(value => value.recipientMasked)).toEqual([true, false, null]);
     expect(detail("다시 보내기")).toMatchObject({ claimTask: "shipment_resume_notice", claimState: "고객철회됨", supplier: { name: "물건이 있는 농장" }, sentOutsideConnection: true });
     for (const { name, claim } of made) { expect(detail(name).claimId).toBe(claim); expect(detail(name)).not.toHaveProperty("supplierAnswer"); expect(task(name)).toMatchObject({ urgent: false, deadline: null, group: "stock_claim" }); }
+  });
+  it("돌려보내기와 다시 보내기의 대상 상품주문을 찾지 못하면 요청 전체를 같은 오류로 거절한다", async () => {
+    const made: { item: string; product: string; claim: string; evidence: string; kind: "send_back_to_customer" | "shipment_resume_notice"; values: Partial<TaskValues> }[] = [];
+    const { o, v, summary, tasks } = await read("대상 상품주문이 사라진 할 일", async v => {
+      for (const back of [true, false]) {
+        const { product, option } = await v.product(back ? "돌려보내기 상품" : "다시 보내기 상품");
+        const { item } = await v.order(option, back ? "발송처리완료" : "출고중지됨");
+        const claim = await v.claim(item, back ? "return" : "cancel", back ? "거부완료" : "고객철회됨", null, null, { closed_at: hours(-1) });
+        made.push({ item, product, claim, evidence: await v.exception("order_item", item, "클레임", null, false),
+          kind: back ? "send_back_to_customer" : "shipment_resume_notice", values: back
+            ? { badgeKind: "return_check", claimType: "return", claimState: "거부완료", claimShipped: true }
+            : { badgeKind: "cancel_check", claimType: "cancel", claimState: "고객철회됨", claimShipped: false } });
+      }
+    }, () => made.map(({ item, claim, evidence, product, kind, values }) => followup(item, claim, evidence, [product], kind, values)));
+    expect(tasks.map(task => task.processingAction)).toEqual(expect.arrayContaining(made.map(row => row.kind)));
+    for (const row of made) {
+      const task = tasks.find(task => task.processingAction === row.kind)!;
+      // 저장한 할 일의 대상 한 건만 없는 상태를 재현한다. 같은 쪽의 다른 할 일은 유효하다.
+      await v.build(() => pg.setup.query("UPDATE read_snapshot_tasks SET target_id=$2 WHERE id=$1", [task.id, randomUUID()]));
+      const response = await http.get(`/home/tasks?homeSnapshot=${summary.snapshot}`, o.token);
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ status: 400, code: "INVALID_CURSOR" });
+      await v.build(() => pg.setup.query("UPDATE read_snapshot_tasks SET target_id=$2 WHERE id=$1", [task.id, row.item]));
+    }
   });
   it("안전재고 부족의 추천 수량은 모름이다", async () => {
     let evidence = "";
