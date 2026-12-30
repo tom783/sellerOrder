@@ -198,7 +198,7 @@ describe("①-1 발송 판정", () => {
         : /보통의 발송처리완료와 같|나머지는 TRN-ORD-58과 같음/.test(effects) ? "once" : effects.includes("자체 출고는 재고를 한 번 뺌") ? "self_ship_once" : "none";
       expect(unknownCase, id).toBe(expected);
     }
-    const rule = "마지막으로 발송 전(발송 시각도 송장도 없음)이라고 확인한 시각이 수량을 센 시각보다 뒤일 때만 한 번 뺀다";
+    const rule = "마지막으로 발송 전(발송 상태도 발송 시각도 송장도 없음)이라고 확인한 시각이 수량을 센 시각보다 뒤일 때만 한 번 뺀다";
     const text = schemas.MarketplaceClosure.properties.dispatchedAt.description as string, stockGuide = guide.slice(guide.indexOf("### 재고\n"), guide.indexOf("### 받는 사람 정보가 없는 주문"));
     expect(rows.find(row => row.ids.includes("TRN-ORD-50"))!.note).toContain(rule);
     expect(stockGuide).toContain(rule);
@@ -463,7 +463,8 @@ describe("겹침과 켜는 순서", () => {
       expect(`${schemas[name].properties[field].description}${schemas[name].description}`, `${name}.${field}`).toContain("필드가 없으면");
       expect(section, `${name}.${field}`).toContain(field);
     }
-    for (const phase of ["sold_out", "after_order"]) expect(section).toMatch(new RegExp(`\\| \`${phase}\`.+송장을 읽지 못했으면 위와 같은 말도 보인다`));
+    expect(section).toMatch(/\| `sold_out`.+송장을 읽지 못했으면 위와 같은 말도 보인다/);
+    expect(section).toMatch(/\| `after_order`.+읽지 못했으면 “판매처에서 발송 확인됨”과 “송장번호는 판매처에서 확인해 주세요”를 보인다/);
     expect(section).toMatch(/`before_order`.+송장을 읽지 못했으면 "송장번호는 판매처에서 확인해 주세요"/);
     expect(contract.enableOrder).toEqual(["contract", "web", "server_read_and_actions", "server_collect_receiver", "collect_adapters"]);
     for (const text of ["markSupplierDidNotShip", "marketplaceShippedOrderCount", "SUPPLIER_DID_NOT_SHIP_ALREADY_MARKED", "TradeMarketplaceShippedPush", "켜는 순서", "T277-242", "T277-273", "T277-115", "T277-276", "T277-243", "#304"]) expect(section).toContain(text);
