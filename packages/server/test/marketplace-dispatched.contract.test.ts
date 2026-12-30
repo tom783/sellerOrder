@@ -198,7 +198,7 @@ describe("①-1 발송 판정", () => {
         : /보통의 발송처리완료와 같|나머지는 TRN-ORD-58과 같음/.test(effects) ? "once" : effects.includes("자체 출고는 재고를 한 번 뺌") ? "self_ship_once" : "none";
       expect(unknownCase, id).toBe(expected);
     }
-    const rule = "마지막으로 발송 전(발송 시각도 송장도 없음)이라고 확인한 시각이 수량을 센 시각보다 뒤일 때만 한 번 뺀다";
+    const rule = "마지막으로 발송 전(발송 상태도 발송 시각도 송장도 없음)이라고 확인한 시각이 수량을 센 시각보다 뒤일 때만 한 번 뺀다";
     const text = schemas.MarketplaceClosure.properties.dispatchedAt.description as string, stockGuide = guide.slice(guide.indexOf("### 재고\n"), guide.indexOf("### 받는 사람 정보가 없는 주문"));
     expect(rows.find(row => row.ids.includes("TRN-ORD-50"))!.note).toContain(rule);
     expect(stockGuide).toContain(rule);

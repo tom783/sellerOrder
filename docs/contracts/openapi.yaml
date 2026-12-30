@@ -43802,7 +43802,7 @@ x-marketplace-dispatched-contract:
   - {ids: [TRN-ORD-57, TRN-ORD-58, TRN-ORD-59], phase: after_order, supplierDidNotShip: false, payoutLabel: false, supplierNotice: false}
   stock:
   - {ids: [TRN-ORD-49], deduct: 직접 출고하는 상품만 수량을 마지막으로 센 시각 뒤에 발송된 것을 한 번, dispatchedAtUnknown: none}
-  - {ids: [TRN-ORD-50, TRN-ORD-51, TRN-ORD-52], deduct: 직접 출고하는 상품만 수량을 마지막으로 센 시각 뒤에 발송된 것을 한 번, dispatchedAtUnknown: once_if_seen_unshipped_after_count, note: 마지막으로 발송 전(발송 시각도 송장도 없음)이라고 확인한 시각이 수량을 센 시각보다 뒤일 때만 한 번 뺀다(기획 PR 304). 그 밖에는 빼지 않는다.}
+  - {ids: [TRN-ORD-50, TRN-ORD-51, TRN-ORD-52], deduct: 직접 출고하는 상품만 수량을 마지막으로 센 시각 뒤에 발송된 것을 한 번, dispatchedAtUnknown: once_if_seen_unshipped_after_count, note: 마지막으로 발송 전(발송 상태도 발송 시각도 송장도 없음)이라고 확인한 시각이 수량을 센 시각보다 뒤일 때만 한 번 뺀다(기획 PR 304). 그 밖에는 빼지 않는다.}
   - {ids: [TRN-ORD-53, TRN-ORD-54, TRN-ORD-56, TRN-ORD-58, TRN-ORD-59], deduct: 보통의 발송처리완료처럼 내보낸 쪽에서 한 번, dispatchedAtUnknown: once}
   - {ids: [TRN-ORD-55], deduct: 공급처의 재고를 빼지 않음, dispatchedAtUnknown: none}
   - {ids: [TRN-ORD-57], deduct: 공급처의 재고를 빼지 않음. 자체 출고만 한 번, dispatchedAtUnknown: self_ship_once}
