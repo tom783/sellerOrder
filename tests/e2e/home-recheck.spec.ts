@@ -262,8 +262,14 @@ test("제목 위에 상품과 무관한 할 일 줄이 있으면 제목은 지�
 for (const where of ["홈 요약", "열어 둔 할 일"] as const) test(`${where}의 429가 상세에도 적용되고 기다림이 끝나야 다시 요청한다`, async ({ page }) => {
   const live = await kindApi(page, { tasks: [lowStock], coverage: "partial" });
   const url = where === "홈 요약" ? "**/v1/home/summary" : tasksUrl;
-  let calls = 0;
-  await page.route(url, route => ++calls === 1 ? limited(8)(route) : route.fallback());
+  let calls = 0, legacyCalls = 0;
+  await page.route(url, route => {
+    if (where === "열어 둔 할 일" && !new URL(route.request().url()).searchParams.has("productId")) {
+      legacyCalls++;
+      return route.fallback();
+    }
+    return ++calls === 1 ? limited(8)(route) : route.fallback();
+  });
   await page.clock.install();
   await page.goto(home);
   const button = again(detail(page), "열어 둔 할 일");
@@ -285,6 +291,7 @@ for (const where of ["홈 요약", "열어 둔 할 일"] as const) test(`${where
   await page.keyboard.press("Enter");
   await expect(button).toHaveCount(0);
   expect(calls).toBe(2);
+  expect(legacyCalls).toBe(where === "열어 둔 할 일" ? 1 : 0);
 });
 
 test("홈 요약에 답이 없으면 확인하지 못했다고 표시하고 누른 뒤에만 다시 읽는다", async ({ page }) => {
