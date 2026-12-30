@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { environment, outcome } from "./g11-test-env.ts";
-import { check, f, loosen, mutate, NAMES, READ, revision, revokes, source, STRONG, type One } from "./auth-read-access-fixture.ts";
+import { begin, check, f, loosen, mutate, NAMES, READ, revision, revokes, source, STRONG, type One } from "./auth-read-access-fixture.ts";
 
 // T277-381 확인이 읽는 값과 trigger의 짝(DB.md §38.4). 표의 열은 DB에서 읽는다. 새 열과 새 표도 저절로 본다. 격리 PG17 전용.
 // 열마다 다른 값을 넣고 행을 지운다. 막히거나, 판(auth_access_gates.revision)이 오르거나, 확인의 답이 그대로여야 한다. 답이 거부로 바뀌었는데 판이 그대로면 빈틈이다. 바꾼 뒤 저장용 확인과 읽기용 확인의 답이 다르면 한쪽의 조건만 고친 것이다.
@@ -107,4 +107,24 @@ try {
   await mutate(db, NAMES.read, " IF u.id IS NULL THEN", " PERFORM so_seller_id(); IF u.id IS NULL THEN"); assert.deepEqual(bad(await covers()), ["빈틈 so_seller_id"]); await db.query(was);
   assert.equal(await source(db, NAMES.read), was); assert.deepEqual(bad(await covers()), []);
   out("RC05 새 열을 한쪽 확인에만 더하거나, 둘 다 더하고 trigger를 빠뜨리거나, 확인이 모르는 표나 함수를 읽으면 실패하고, 넣을 값을 모르는 새 열은 값을 적을 때까지 실패함");
+
+  // RC06 문맥(app.user_id)은 A이고 빼앗기는 사람은 B. 관리 도구나 작업이 남을 다룰 때다. 행의 주인인 B의 판만 오르고, 먼저 스냅숏을 뜬 B의 읽기는 40001, A의 읽기는 그대로여야 한다. 외래 키를 뺀 DB라 세션 DELETE도 본다.
+  const B = await e.client("sellerorder_auth"), INBOX = (state: string) => `INSERT INTO kakao_unlink_inbox(user_id,provider_app_ref,observed_connection_id,observed_generation,referrer_type,first_received_at,last_received_at,assignment_state) SELECT $1,'G11-합성',id,1,'UNLINK_FROM_APPS',clock_timestamp(),clock_timestamp(),'${state}' FROM kakao_connections WHERE user_id=$1`;
+  const CONSENT = (kind: string, column: string) => `INSERT INTO user_consent_events(user_id,sequence,consent_kind,policy_version,action,occurred_at) SELECT $1,50,'${kind}',${column},'withdraw',clock_timestamp() FROM auth_consent_snapshots WHERE id=(SELECT current_snapshot_id FROM auth_consent_head)`;
+  const OTHERS: [string, string, string?][] = [
+    ["auth_revoke_user", "UPDATE users SET disabled_at=clock_timestamp() WHERE id=$1"], ["auth_revoke_session", "UPDATE seller_sessions SET revoked_at=clock_timestamp() WHERE user_id=$1"], ["auth_revoke_session_delete", "DELETE FROM seller_sessions WHERE user_id=$1"],
+    ["auth_revoke_consent", CONSENT("terms", "terms_version")], ["auth_revoke_consent_delete", "DELETE FROM user_consent_events WHERE user_id=$1 AND consent_kind='terms'", "CREATE TEMP TABLE so_retention_delete_scope ON COMMIT DROP AS SELECT 'user_consent_events'::text table_name,id FROM user_consent_events"],
+    ["auth_revoke_connection", "UPDATE kakao_connections SET state='unlinked',unlink_confirmed_at=clock_timestamp() WHERE user_id=$1"], ["auth_revoke_inbox", INBOX("ambiguous")], ["auth_revoke_inbox", "UPDATE kakao_unlink_inbox SET assignment_state='ambiguous' WHERE user_id=$1", INBOX("ignored")],
+  ];
+  assert.deepEqual([...new Set(OTHERS.map(([t]) => t))].sort(), TRIGGERS.map(([, t]) => t).sort());
+  /** B의 판, A의 판, 먼저 스냅숏을 뜬 B와 A의 읽기. */
+  const across = async ([, sql, before]: (typeof OTHERS)[number]) => { const a = await fresh(), b = await fresh();
+    await db.query("BEGIN"); await f.context(db, a.u, policy, "sellerorder_owner"); if (before?.startsWith("INSERT")) { await db.query(before, [b.u.user]); await db.query("COMMIT; BEGIN"); await f.context(db, a.u, policy, "sellerorder_owner"); } const was = [await revision(db, b), await revision(db, a)];
+    for (const c of [A, B]) { await begin(c, "RR"); await c.query("SELECT 1"); }
+    await db.query("SELECT 1 FROM users WHERE id=$1 FOR NO KEY UPDATE", [b.u.user]); if (before?.startsWith("CREATE")) await db.query(before); assert.equal((await db.query(sql, [b.u.user])).rowCount, 1, sql); await db.query("COMMIT");
+    const read = [f.told(await outcome(check(B, b, READ))).slice(0, 5), f.told(await outcome(check(A, a, READ)))]; for (const c of [A, B]) await c.query("ROLLBACK"); return [await revision(db, b) !== was[0], await revision(db, a) !== was[1], ...read]; };
+  for (const o of OTHERS) assert.deepEqual(await across(o), [true, false, "40001", "저장됨"], o[1]);
+  const guard = await mutate(db, NAMES.revoke, "PERFORM 1 FROM users WHERE id=uid", "uid:=coalesce(so_user_id(),uid); PERFORM 1 FROM users WHERE id=uid"); assert.deepEqual(bad(await covers()), [], "문맥이 없으면 보이지 않는 변이");
+  for (const o of OTHERS) assert.deepEqual(await across(o), [false, true, "저장됨", "40001 could not serialize access due to concurrent update"], `변이: ${o[1]}`); await db.query(guard); assert.equal(await source(db, NAMES.revoke), guard);
+  out(`RC06 다른 사람의 문맥에서 빼앗아도 trigger ${TRIGGERS.length}개가 모두 행의 주인의 판만 올리고 그 사람의 REPEATABLE READ 읽기는 40001, 문맥의 사람은 그대로. 문맥의 사용자를 쓰는 변이는 모두 잡음`);
 } finally { await e.close(); }
