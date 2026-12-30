@@ -1,4 +1,6 @@
-# sellerOrder DB 계약 — 0.1.0-draft.59 판매처에서 이미 발송된 주문을 끝냄
+# sellerOrder DB 계약 — 0.1.0-draft.60 홈이 지난 이력을 훑지 않게 하는 색인 여섯
+
+> T277-385는 홈과 상품 목록이 오늘 보낸 발주, 오늘 취소된 주문, 직접 판매한 옵션, 보낼 발주서, 열린 클레임을 찾을 때 지난 이력을 훑지 않게 색인 여섯을 더했다. 표·열·권한·함수와 답은 그대로다. 색인마다의 조건, 늘어나는 저장 비용, 남은 읽기, 적용과 되돌리기는 **§37**이다. 받는 사람의 가림을 확인하던 읽기는 T277-387이 서버에서 없애 새 표·색인을 만들지 않았다. 서버(T277-378)와 운영 실행은 포함하지 않는다.
 
 > T277-242는 판매처에서 이미 발송된 주문을 `발송처리완료`로 끝내는 전이(TRN-ORD-49~59)와 "공급처가 보낸 것이 아니에요"(60·62), 받은 발주 파일의 물음(61)을 더했다. 판매처가 준 발송 시각과 끝낸 근거, 마지막으로 발송 전이라고 확인한 시각, 발송되지 않은 것으로 읽은 시각(받은 파일의 물음이 사라졌는지의 근거), 받는 사람 정보를 가져오지 않았다는 표시를 저장하고, 판매처에서 읽은 송장은 넣은 사람 없이 지금 송장이 된다. 규칙, 재고가 읽을 사실, 서버의 의무, 적용과 되돌리기, 저장 시간은 **§36**이다. §16.3.1·§19.29·§30·§31·§34의 어긋난 문장은 그 자리에서 고쳤다. "발송 확인"(TRN-ORD-66~69)은 T277-376, 받은 파일의 그 물음(70)은 T277-310이다. 격리 PG17 시험까지이며 서버(T277-243)와 운영 실행은 포함하지 않는다.
 >
@@ -10273,7 +10275,7 @@ down은 언제나 되고 두 본문을 함께 직전 판으로 되돌린다. 되
 | --- | --- | --- |
 | `fulfillment_runs.marketplace_dispatched_at` | 판매처가 준 발송 시각. 모르면 비운다 | 끝나지 않은 이행, 무한 시각. 끝나는 저장에서 한 번만 적는다 |
 | `fulfillment_runs.marketplace_close_basis` | 끝낸 근거 | 위와 같음. 세 값 밖의 값 |
-| `order_items.last_unshipped_at` | 마지막으로 발송 전(발송 시각도 송장도 없음)이라고 확인한 시각 | 뒤로 가기, 비우기, 지금보다 뒤 |
+| `order_items.last_unshipped_at` | 마지막으로 발송 전(발송 상태도 발송 시각도 송장도 없음)이라고 확인한 시각 | 뒤로 가기, 비우기, 지금보다 뒤 |
 | `order_items.undispatched_read_at` | 판매처에 물어 **발송되지 않은 것으로 읽은** 시각. 받은 파일의 물음이 사라졌는지만 정한다(§36.5) | 같은 UPDATE의 `external_observed_at`과 다른 값, 앞서 저장된 `external_observed_at`과 같거나 이른 값, 비우기, 지금보다 뒤. 그래서 뒤로 가지 않는다. 한 번 적은 뒤에는 `external_observed_at`을 앞서 저장된 값보다 이르게 고치는 것도 막는다 |
 | `order_items.recipient_not_collected` | 받는 사람 정보를 처음부터 가져오지 않음 | TRN-ORD-49와 다른 transaction, 받는 사람 정보와 함께 있기, 되돌리기 |
 
@@ -10501,3 +10503,82 @@ ORDER BY 1, 2, 3
 | `verify-marketplace-shipped-load.ts`(ML01) | 저장 시간의 상한과 송장 번호의 실행 계획 |
 | `verify-marketplace-shipped-upgrade.ts`(MU01~MU04) | 직전 판에서 올리기, 위 조회, 있던 행 보존, 잠금 대기, 되돌리기와 `55000` |
 | `verify-mapping-transitions.ts`(MT08·MT11) | 60·62 뒤의 TRN-RET-27, 50으로 끝난 뒤의 재발송, 발주보류에 남은 반품·교환 원 주문의 52 |
+
+## 37. 홈이 지난 이력을 훑지 않게 하는 색인 (T277-385)
+
+홈과 상품 목록은 오늘 할 일만 고르는데(T277-378), 고르는 문장이 지난 이력을 모두 지났다. 색인 여섯을 더해 읽는 행이 오늘 할 일의 수만 따르게 한다. 답은 바뀌지 않는다. migration은 `20261230020000_home_history_indexes.sql`이다.
+
+### 37.1 색인과 쓰는 곳
+
+| 색인 | 열과 조건 | 쓰는 문장 |
+| --- | --- | --- |
+| `state_events_batch_delivered` | `(seller_id, occurred_at, batch_id)`, `domain='batch' AND to_state='전달됨'` | 홈이 오늘 처음 전달된 차수를 찾음 |
+| `order_items_cancel_confirmed` | `(seller_id, cancel_confirmed_at) INCLUDE (id)`, `cancel_confirmed_at IS NOT NULL` | 홈이 오늘 취소가 확정된 주문을 찾음. 미래와 무한대의 시각도 담는다 |
+| `order_items_option_source` | `(seller_id, sale_option_id, sales_source_id)` | 상품 목록이 옵션을 직접 판매한 적이 있는지 봄 |
+| `purchase_orders_undelivered` | `(seller_id, id)`, `channel_snapshot IS DISTINCT FROM 'self' AND state<>'취소됨' AND (delivered_at IS NULL OR state='전달실패')` | 홈이 보낼 발주서를 찾음 |
+| `po_lines_open` | `(seller_id, batch_id, order_item_id)`, `ended_at IS NULL` | 그 발주서에서 끝나지 않은 줄로 감 |
+| `claims_open` | `(seller_id, order_item_id)`, `closed_at IS NULL` | 홈이 열린 클레임을 찾음 |
+
+- **조건은 서버의 문장과 함께 바꾼다.** 부분 색인은 문장의 조건이 색인의 조건을 품을 때만 쓰인다. 서버가 `to_state='전달됨'`을 `IN (…)`으로 넓히거나 `cancel_confirmed_at`을 식으로 감싸면 오류 없이 이력을 다시 훑는다. §37.4의 시험이 서버의 조회를 실제로 불러 이를 잡는다.
+- `purchase_orders_undelivered`에 상태와 길까지 넣은 까닭: 취소된 발주서도 `delivered_at`이 없다. 전달 시각만 보면 취소 이력이 색인에 쌓인다.
+- `po_lines_open`이 따로 있는 까닭: PostgreSQL은 상태와 전달 시각이 함께 움직이는 것을 몰라 보낼 발주서를 실제보다 많게 어림한다. 표에 한 판매자만 있으면 발주서의 2~5%만 취소돼도 실제 10건을 수십~수백 건으로 어림해 판매자의 발주 줄을 모두 훑었다(1년 자료 110,100행). 다른 판매자의 줄이 61%인 표에서는 10%까지 나오지 않고 25%에서 나왔다. 확장 통계로는 풀리지 않았다. 이 색인이 있으면 많아도 그 판매자의 끝나지 않은 줄의 수까지만 읽는다.
+
+### 37.2 저장이 늘리는 양
+
+실제 저장(업무 trigger와 지연 검사를 켜고 앱 역할로 한 저장 전체)에서 색인 여섯이 늘리는 WAL이다. 범위는 페이지에 자리가 있을 때와 꽉 찼을 때다. 취소 확정은 §36의 판 위에서, 나머지는 그 앞의 판에서 쟀다.
+
+| 저장 하나 | 전체 WAL | 늘어난 양 |
+| --- | ---: | ---: |
+| 주문 INSERT(발주서에 싣기까지) | +2~3% | 0.2~0.3KB |
+| 발주 줄 끝내기(보내기 전 취소 요청) | +8~9% | 0.8KB |
+| 취소 확정 | +15% | 1.7KB |
+| 발주서 상태: 확인 시작·검토대기 / 발주 확정 / 전달됨(줄 15개) | +15% / +9~11% / +3% | 0.7KB / 0.7~1.3KB / 2.1~2.8KB |
+| 공급처 변경 1,500건(§27) | +5~12% | 1.3~2.1MB |
+
+- 시간은 취소 확정이 약 1%, 공급처 변경이 약 0.5% 늘었다. 나머지는 재는 동안의 흔들림과 크기가 비슷해 가르지 못했다.
+- **공급처 변경 1,500건은 이미 DB 최대 9초에 닿아 있다.** 옛 사건 10만 건에서 세 판을 번갈아 6회씩 잰 가운데값이 §36 앞의 판 8.91초, §36의 판 9.09초, 여기에 색인 여섯을 더해 9.14초다. §36의 몫은 0.11~0.18초, 색인의 몫은 0.05~0.06초다. §27.11의 8.54초와는 잰 때가 달라 바로 견주지 않는다. 이 저장의 시간 한도나 한 번에 옮기는 수를 정할 때(T277-203) 이 값을 쓴다.
+- 색인의 열이나 조건에 든 값을 고치면 같은 페이지 안에서 끝나던 갱신(HOT)을 쓰지 못한다. 자리가 있는 페이지에서 그 UPDATE 하나만 떼면 행마다 발주 줄 끝내기 0.58KB, 취소 확정 1.46KB, 발주서 상태 변경 0.79KB가 늘어난다. 꽉 찬 페이지에서는 원래 HOT이 아니어서 0.05KB를 넘지 않는다. 앞의 둘은 행마다 한 번, 상태 변경은 발주서마다 몇 번이다.
+- 보내기 전에 보내는 길(`channel_snapshot`)을 바꾸는 UPDATE도 `purchase_orders_undelivered`의 조건에 든 값이라 HOT을 잃는다. 드물어 따로 재지 않았다.
+- 그 밖의 주문·발주서 변경과 클레임 닫기는 늘지 않는다(클레임은 `q05_claims`가 이미 `closed_at`을 담는다).
+
+### 37.3 남은 읽기
+
+색인을 넣은 뒤에도 이력을 따라 커지는 문장이다. PR #440의 검수자가 1년 자료(판매자의 주문 110,100건)에서 쟀다.
+
+| 문장 | 읽은 행 | DB 시간 |
+| --- | ---: | ---: |
+| 매출 집계(`workRevenue`). PR #435의 판(`c420f042`, 이 글을 쓸 때 main에 없음)에서 잰 값 | 220,441 | 65ms |
+| 고른 주문의 발주 줄 찾기(`read-home-history.ts`의 `lines`) | 9,140(발주서 7,340 포함) | 5ms |
+| 클레임 | 5,439 | 2ms 안 |
+
+- 그 판에서 홈의 문장 22개를 더한 DB 시간은 약 78ms다. HTTP와 화면의 시간은 재지 않았다.
+- 클레임이 적은 동안에는 PostgreSQL이 판매자의 클레임을 모두 읽는 쪽을 고른다. 클레임이 있는 페이지 수가 적어 비용이 비슷하기 때문이다. 1년 자료(클레임 5,439건)에서는 그대로 5,439행과 버퍼 150이다. 늘면 `claims_open`으로 바뀌어 열린 것만 읽는다.
+- `order_items_option_source`는 `VACUUM`이 돈 표에서 확실하다. 직접 판매가 한 건도 없는 판매자가 표의 대부분이고 한꺼번에 많이 넣은 직후라면 통계만 새로 만든 때에 표를 훑는 계획을 골랐다. 자동 VACUUM이 돌면 색인으로 돌아온다.
+
+### 37.4 적용과 되돌리기, 시험
+
+- 색인은 한 transaction에서 `CREATE INDEX`로 만든다. 첫 색인 앞에서 `claims` → `order_items` → `purchase_orders` → `po_lines` → `state_events` 순서로 다섯 표를 `SHARE`로 잠근다. **읽기는 막히지 않고, 다섯 표의 저장은 여섯을 다 만들고 commit할 때까지 기다린다.**
+- 먼저 모두 잠그는 까닭: 색인마다 따로 잠그면 주문을 고친 뒤 사건을 쓰는 저장과 서로 기다려 `40P01`이 난다. 클레임이 맨 앞인 까닭은 클레임을 고치면 trigger가 주문과 발주서를 이어서 고치기 때문이다. 이 순서면 이행 저장과 서버의 `markDelivered`가 모두 적용과 함께 성공한다.
+- 잠금은 표마다 5초까지만 기다린다. 넘으면 `55P03`으로 끝나고 색인은 하나도 남지 않는다. 한 문장은 60초에서 끊긴다.
+- down은 언제나 되고 색인 여섯만 지운다. 답은 같고 읽는 양만 돌아간다. `order_items` → `purchase_orders` → `po_lines` → `claims` → `state_events` 순서로 `ACCESS EXCLUSIVE`를 먼저 잡으므로 commit할 때까지 다섯 표의 **읽기도** 기다린다.
+- up과 down의 순서가 다른 까닭: `SHARE`는 저장과만, `ACCESS EXCLUSIVE`는 읽기와도 부딪힌다. 홈 읽기는 주문을 클레임보다 먼저 읽으므로 down에서 클레임을 앞에 두면 `40P01`이 난다.
+- **순서가 거꾸로인 transaction과는 여전히 `40P01`이 날 수 있다.** 저장이나 읽기가 끊길 수도, 적용이 끊길 수도 있다. 끊긴 쪽이 바꾼 것은 하나도 남지 않으므로 그쪽을 다시 하면 된다. 저장이 적은 때에 적용한다.
+
+up과 거꾸로 잠그는 저장이다. **모두 지금 서버가 부르지 않는다.** 서버에 연결할 때 이 migration이 아직 적용되지 않았으면 다시 본다.
+
+| 저장 | 표를 잠그는 순서 |
+| --- | --- |
+| 발주서 상태 / 발주 확정(`so_freeze_multiplier`) | `purchase_orders` → `order_items` / `purchase_orders` → `po_lines` → `order_items` |
+| 발주 줄 고치기. `so_exclude_unknown_order_quantities`도 같음 | `po_lines` → `order_items` → `purchase_orders` |
+| 이행을 옮긴 뒤 같은 transaction에서 클레임을 옮기기(취소·반품 수집과 공급처의 답) | `order_items` → `purchase_orders` → `claims` |
+| 기록 삭제 `so_purge_record_primitive` | `state_events` → `po_lines` → `claims` → … → `order_items` |
+
+- 본 곳은 `packages/server/src`의 저장, `apps/worker`와 `apps/local`, `schema.sql`의 함수와 trigger(미룬 것과 연쇄로 쓰는 것 포함)다. 지금 서버가 다섯 표를 고치는 것은 `markDelivered`(TRN-CAN-24·47, TRN-RET-18: `claims` → `order_items` → `purchase_orders` → `state_events`)와 `state_events`만 쓰는 `completeFollowup`뿐이다. `claims`를 고치는 trigger와 연쇄 외래 키는 없다. 함수는 기록 삭제 하나다.
+- 행만 잠그는 문장(`FOR UPDATE`, 외래 키 확인)과 읽기는 up의 `SHARE`와 부딪히지 않는다. 모두를 피하는 순서는 없다. 이행 저장은 주문 → 발주서, 발주서 저장은 발주서 → 주문이다.
+- down에서는 홈 읽기와 이행 저장이 함께 성공한다. **클레임을 먼저 읽는 transaction과는 `40P01`이 날 수 있다.** 서버의 `markDelivered`가 그렇고, 겹쳐 보니 down이 끊기고 전달 표시는 저장됐다.
+- 서버보다 먼저 적용해도 된다. **운영 DB에는 적용하지 않았다.**
+
+| 격리 PG17 시험(`packages/db/scripts`) | 보는 것 |
+| --- | --- |
+| `verify-home-history-indexes.ts`(HI01~HI03) | 서버의 조회를 실제로 불러 받은 문장으로 경계 값의 답, 이력 4,000건과 48,000건에서 읽은 행의 한도, 색인의 변이 10종과 서버 문장의 변이 3종 |
+| `verify-home-history-indexes-upgrade.ts`(HU01~HU07) | 빈 DB와 upgrade의 구조 비교, 행 보존, down/up, 저장 중인 transaction과 겹친 적용, 만드는 동안의 읽기와 저장, 주문을 고친 저장이 사건을 쓰는 사이의 up과 down(잠금 줄을 뺀 사본은 `40P01`), 적용이 다른 저장을 기다리는 사이의 `markDelivered`(주문을 먼저 잠그는 사본은 `40P01`) |
