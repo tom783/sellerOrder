@@ -8,6 +8,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.error import HTTPError
 from urllib.error import URLError
+from urllib.request import Request
 from urllib.request import urlopen
 
 GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
@@ -59,7 +60,10 @@ class Fixture(BaseHTTPRequestHandler):
             self.wfile.flush()
             self.close_connection = True
             return
-        body = json.dumps({'service': sys.argv[2], 'path': self.path}).encode()
+        data = {'service': sys.argv[2], 'path': self.path}
+        if self.headers.get('Referer') is not None:
+            data['referer'] = self.headers['Referer']
+        body = json.dumps(data).encode()
         self.send_response(200)
         self.send_header('Content-Type', 'application/json')
         self.send_header('Content-Length', str(len(body)))
@@ -75,6 +79,12 @@ def test(port):
         with urlopen(f'http://127.0.0.1:{port}{path}', timeout=5) as response:
             assert json.load(response) == {'service': role, 'path': path}, path
         print(f'{path} → {role}')
+    path = '/v1/home/tasks?limit=1'
+    referer = f'http://127.0.0.1:{port}/home?task=sale%3Asynthetic-listing-name-caddy'
+    request = Request(f'http://127.0.0.1:{port}{path}', headers={'Referer': referer})
+    with urlopen(request, timeout=5) as response:
+        assert response.status == 200 and response.headers.get_content_type() == 'application/json'
+        assert json.load(response) == {'service': 'web', 'path': path, 'referer': referer}
     for path in ['/internal', '/internal/credentials', '/v1/internal', '/v1/internal/test']:
         try:
             urlopen(f'http://127.0.0.1:{port}{path}', timeout=5)

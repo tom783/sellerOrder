@@ -3,7 +3,7 @@ import type { Database } from "@sellerorder/db";
 import type { S } from "./read-model.ts";
 
 type SnapshotTask = Pick<Selectable<Database["read_snapshot_tasks"]>, "relation" | "category" | "action_key" | "derived_on_read" | "urgent" | "due_at">;
-const connection = new Set(["mapping", "mapping_missing_fields", "order_preparation", "supplier_item_name_missing", "supply_connection_removed",
+const connection = new Set(["mapping", "mapping_missing_fields", "order_preparation", "dispatch_time_missing", "supplier_item_name_missing", "supply_connection_removed",
   "supply_product_reconfirmation", "inventory_low_stock", "inventory_discrepancy", "inventory_reconfirmation"]);
 const other = new Set(["batch_confirmation", "kakao_delivery_confirmation", "supplier_upload_manual", "template_input", "tracking_input", "tracking_confirmation"]);
 

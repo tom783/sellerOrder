@@ -14,9 +14,9 @@ type Extra = { detail?: Detail; salesChannels?: S["HomeSalesChannel"][] | null }
 
 /** 상품과 연결되지 않은 할 일의 연결 줄. 스냅샷에 고정한 이름이다. 계약이 담지 못하는 옵션이면 undefined다. */
 export function taskListing(row: Task): S["HomeTaskListing"] | undefined {
-  if (row.relation !== "unlinked_sale" && row.relation !== "unlinked_claim" || row.listing_source_id === null || row.option_name === null || row.option_name.length > 500) return undefined;
+  if (row.relation !== "unlinked_sale" && row.relation !== "unlinked_claim" || row.listing_source_id === null || row.option_name === null || Array.from(row.option_name).length > 500) return undefined;
   const external = row.listing_external_product_id, name = row.listing_product_name!;
-  if (external === null && name.length > 200) return undefined;
+  if (external === null && Array.from(name).length > 200) return undefined;
   return { salesSourceId: row.listing_source_id, productName: cut(name, 200), optionName: row.option_name, listingIdentity: external === null
     ? { kind: "product_name", externalProductId: null, productNameRaw: name, optionText: row.option_name }
     : { kind: "external_product_id", externalProductId: external, productNameRaw: null, optionText: row.option_name } };
