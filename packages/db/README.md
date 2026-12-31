@@ -63,3 +63,5 @@ T277-381은 `20261230030000_auth_read_access.sql`로 읽기의 확인(`so_assert
 T277-391은 `20261230040000_snapshot_source_refs.sql`로 스냅숏 표에서 업무 행을 가리키는 외래 키 18개를 없앤다. 읽기가 스냅숏을 넣으며 저장과 교착하지 않게 하려는 것이다. **업무 행을 가리키는 스냅숏 열을 더하면 외래 키를 걸지 않고 `so_snapshot_source_refs()`에 적는다**(DB.md §39). `verify-snapshot-source-refs.ts`가 지키고, 되돌리기는 `verify-snapshot-source-refs-upgrade.ts`가 본다.
 
 T277-359는 `20261231010000_revived_exclusion.sql`로 판매자가 되살린 제외를 `양식 필수 칸 비어 있음`으로 다시 뺄 수 있게 하고, 비운 되살리기를 `po_exclusions.last_override_by`·`last_override_at`에 남긴다. 이 두 열은 DB만 적는다(DB.md §16.3.1). `verify-revived-exclusion.ts`와 두 세션 시험, 올리고 되돌리는 시험이 하나씩 있다.
+
+같은 카드의 `20261231020000_unlink_exclusion_reason.sql`은 연결을 풀며 고쳐 쓴 제외의 사유를 `매칭 필요`로만 받는다(DB.md §34.3). `verify-unlink-exclusion.ts`와 `verify-unlink-exclusion-upgrade.ts`가 지킨다.

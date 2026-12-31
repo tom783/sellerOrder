@@ -194,6 +194,10 @@
     [
       "node",
       "scripts/verify-revived-exclusion-concurrency.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-unlink-exclusion.ts"
     ]
   ],
   "c": [
