@@ -1,4 +1,6 @@
-# sellerOrder DB 계약 — 0.1.0-draft.62 스냅숏이 업무 행을 잠그지 않게 함
+# sellerOrder DB 계약 — 0.1.0-draft.63 되살린 주문도 필수 칸이 비면 다시 뺌
+
+> T277-359는 판매자가 되살린 주문의 필수 칸이 비었을 때 같은 제외 행을 `양식 필수 칸 비어 있음`으로 고쳐 다시 뺄 수 있게 했다. 되살린 사람과 시각은 새 두 열 `last_override_by`·`last_override_at`에 DB가 남긴다. 서버가 쓸 차례, 거부, 두 세션, 적용과 되돌리기는 **§16.3.1**이다. 격리 PG17 시험까지이며 서버(T277-215)와 운영 실행은 포함하지 않는다.
 
 > T277-391은 조회 스냅숏이 업무 행을 가리키던 외래 키 18개를 없앴다. 읽기가 스냅숏을 넣을 때 상품·공급처·상품주문을 잠가 저장과 교착하거나(`40P01`) 읽기가 실패하던(`40001`) 것이 없어진다. 없는 행과 다른 판매자의 행은 trigger가 같은 번호와 이름으로 거부하고, 5년 기록 파기는 목록을 보고 같은 행을 지운다. 저장의 공통 잠금과 `so_assert_auth_access`는 그대로다. 달라지는 답, 스냅숏 열을 더할 때 지킬 것, 지운 원천을 가리킨 채 남는 스냅숏, 적용과 되돌리기는 **§39**다. 격리 PG17 시험까지이며 서버와 운영 실행은 포함하지 않는다.
 
@@ -288,7 +290,7 @@ ERD의 사용자–판매자 1:1은 가입 완료 뒤의 1단계 경계다. 필�
 | `order_recipients` | order_item_id, encrypted_name?, encrypted_phone?, phone_kind?, encrypted_address?, encrypted_postcode?, encrypted_memo?, privacy_state, masked_at?, mask_due_at?, restore_reapplied_at? | 상품주문 1:1. 배송 메모 등도 PII 검사. 가림 후 해당 값/복호화 가능한 별도 원본 남기지 않음. 주소 변경은 최신 값·시각만, 장기 PII 이력 금지 | DR-002·BR-009·TRN-ORD-32·33 |
 | `fulfillment_runs` | id, order_item_id, kind(primary/replacement), state, supplier_id?, option_snapshot, components_snapshot, mapping_revision?, replacement_claim_id?, prior_run_id?, dispatched_confirmed_at?, stopped_at?, ended_at?, terminal_outcome?, current_shipment_id?, portal_locked_at?, confirmation_wait_until? | 원 판매와 재발송 분리. `confirmation_wait_until`은 기다리기 시작한 때의 다음 발주 시각이고 `발주전송됨`인 동안만 있다(§27.7). `created_at`은 다음 발주를 셀 때 "주문이 온 때"다(§27.3). 같은 상품주문 활성 이행 하나. 교환 claim당 유효 replacement 하나 부분 UNIQUE. source EXCHANGE_REPLACEMENT는 신규 매출 아님. 수취인가림 뒤에도 terminal_outcome에 발송/중단 결과 유지 | BEH-ORDER·BR-008·018·TRN-RET-06·TRN-ORD-32·33 |
 | `purchase_orders` | id, supplier_id, scheduled_at, state, channel_snapshot, mode_snapshot, template_revision, frozen_at?, completed_at?, confirmation_due_at?, locked_at?, expires_at?, send_idempotency_key, slot_released, advanced_from_at? | `(seller_id,supplier_id,scheduled_at)` UNIQUE(TRN-PO-41로 비운 차수만 뺀다. 미리 보낸 차수는 확정 전에 예정 시각을 지금으로 바꾼다, §27.5). 예정 차수의 동일 발생은 재생성하지 않음. 수동 지금 발주는 별도 실제 발생 instant·명령키. `mode_snapshot`(§19.27.2)과 `channel_snapshot`이 `self`인지 아닌지는 차수를 만들 때부터 고정하고, supplier_id·scheduled_at·template_revision과 `channel_snapshot`의 나머지 값은 발송 확정(frozen_at) 뒤 고정한다. `channel_snapshot`의 값과 뜻은 §24.2 | DR-006·BR-008·TRN-PO-* |
-| `po_lines`, `po_assignments`, `po_exclusions` | line(id,batch_id,fulfillment_id,order_item_id,product/option/sku_snapshot,quantity,mapping_multiplier?,supplier_id,ended_at?); assignment(order_item_id,fulfillment_id,batch_id,line_id); exclusion(batch_id,order_item_id,line_id?,reason,checked_at,override_by?,override_at?). `line_id`는 옛 행에만 비어 있을 수 있다(§16.2) | assignment PK `(seller_id,order_item_id)`로 활성 차수 1개. line의 차수·상품주문·공급처 소속 복합 FK. 이전 발주 종료 뒤에만 새 assignment로 이동. 전송 후 포함 행 불변. `quantity`는 배수를 곱하기 전의 주문 수량이고 `mapping_multiplier`는 확정할 때 DB가 적은 연결 배수다(§16.5) | BR-004·005·008·DR-006 |
+| `po_lines`, `po_assignments`, `po_exclusions` | line(id,batch_id,fulfillment_id,order_item_id,product/option/sku_snapshot,quantity,mapping_multiplier?,supplier_id,ended_at?); assignment(order_item_id,fulfillment_id,batch_id,line_id); exclusion(batch_id,order_item_id,line_id?,reason,checked_at,override_by?,override_at?,last_override_by?,last_override_at?). `last_override_*`는 비운 되살리기를 DB가 옮겨 적는 자리다(§16.3.1). `line_id`는 옛 행에만 비어 있을 수 있다(§16.2) | assignment PK `(seller_id,order_item_id)`로 활성 차수 1개. line의 차수·상품주문·공급처 소속 복합 FK. 이전 발주 종료 뒤에만 새 assignment로 이동. 전송 후 포함 행 불변. `quantity`는 배수를 곱하기 전의 주문 수량이고 `mapping_multiplier`는 확정할 때 DB가 적은 연결 배수다(§16.5) | BR-004·005·008·DR-006 |
 | `shipments`, `tracking_reservations` | shipment(id,fulfillment_id,revision,carrier_code,tracking_number_raw,tracking_number_key,validation_result,submitted_by,source,observed_at,superseded_at?); reservation(order_item_id,shipment_id,tracking_number_key) | 잘못된/중복 입력도 검증 기록으로 보관. `submitted_by`는 필수다. 거래 연결 송장(`source='trade_link'`)에서만 비고 제출자는 사건에 남는다(§19.29.2, migration 예정). 유효 reservation은 판매자별 송장번호 UNIQUE; 택배사쌍 검색 색인은 별도. carrier가 달라도 같은 번호면 먼저 멈춤 | BR-010·DEC-016·DR-007 |
 | `claims` | id, order_item_id, sales_source_id, connection_id?, external_claim_group_id?, external_claim_key, claim_round, origin, kind, external_status_raw, return_observed_state?, cancel_replacement_run_id?, replacement_cancel_confirmed_at?, external_created_at?, observed_at, cancel_state? / return_state?, deadline_at?, deadline_date_only?, supplier_reply_due_at?, closed_at?, replacement_run_id?, original_item_ref? | `(seller_id,sales_source_id,external_claim_key,order_item_id,kind,claim_round)` UNIQUE. 철회나 거부로 끝난 취소의 번호로 다시 오면 다음 회차의 새 줄이고 이 열들은 만든 뒤 바꿀 수 없다(§29.7). `created_at`은 DB가 정하고 고칠 수 없으며, 기한이 날짜만인지는 `deadline_at`과 함께 쓴다(§30.6). 판매처 클레임 없는 취소는 `order-state-cancel:<원 상품주문ID>` 합성 key와 origin 기록. kind별 상태 열 XOR. 환불은 판매처 원 금액/상태 snapshot만 | DR-008·BR-004·012·TRN-CAN-*·TRN-RET-* |
 | `supplier_replies` | id, batch_id?, line_id?, claim_id?, order_item_id, grant_id?, receipt_id, reply_kind, reply_source, actor_user_id?, client_request_uuid, request_digest, occurred_at, recorded_at, result, reason?, shipment_id?, photo_asset_id? | 포털 client_request_uuid는 **HTTP Idempotency-Key와 같은 UUID**. 여러 행 요청은 receipt+대상별 fact를 남기며 `(seller_id,grant_id,client_request_uuid,reply_kind,line_id 또는 claim+item)` 업무 UNIQUE. 요청 전체 중복은 receipts의 actor+operation+UUID로 보장(6.1). 대표 수동 입력은 owner actor·receipt로 구분. 이미 출고면 송장 필수, 검수 이상이면 사진 필수 | EVT-005·C-05·TRN-CAN-05·08·26·TRN-RET-03·19 |
@@ -2107,7 +2109,7 @@ RETURNING k.id
 
 `job_input_snapshots.template_snapshot_id`는 동결 차수와 같아야 하고 `template_file_id`는 그 snapshot에 연결된 실제 file_assets ID다. 기존 파일ID를 양식판 UUID로 바꾸지 않는다. 기존 batch/freeze/template_revision 검사를 유지하며 시각은 INSERT SELECT 등으로 DB 마이크로초까지 보존한다. JS Date 왕복으로 frozen_at을 절삭해 재조립하지 않는다. Job 재시도/재인수는 원 snapshot을 유지한다.
 
-새 제외 reason은 `양식 필수 칸 비어 있음`, 예외 kind는 `template_required_missing`·cause_domain=order_item·같은 item target이다. 다른 reason은 §16.3.1의 표를 따르고, 기존 다른 kind는 닫힌 enum으로 바꾸지 않는다. `po_exclusions.template_transaction_id`를 DB가 발급하고 같은 transaction의 칸 근거·예외/target을 지연 검사한다. 누락 값 자체는 저장하지 않는다. 필수 누락 강제 포함·최초 사실 변경·늦은 근거 추가는 거부한다. 예외의 공급처(`exceptions.supplier_id`)와 칸 근거의 공급처가 다르면 23514다(§22.4). 일부 제외 뒤 정상 행은 새 snapshot에 포함하고 전부 제외면 파일/전송을 만들지 않는다. 수취인 공백·배송 메모 부재 구분/기한·알림·전이 실행은 BE가 검증한다. 묶음 필수 칸의 표시 문구는 PR68 COPY.md의 `묶음 상품 제외 사유`를 소비하며 DB reason/kind는 기존 필수 누락과 동일하다. 구성0개는 묶음 필수 누락 reason/exception으로 바꾸지 않고 저장 사유 `매칭 필요`(공개 `MAPPING_INCOMPLETE`)로 제외한다.
+새 제외 reason은 `양식 필수 칸 비어 있음`, 예외 kind는 `template_required_missing`·cause_domain=order_item·같은 item target이다. 다른 reason은 §16.3.1의 표를 따르고, 기존 다른 kind는 닫힌 enum으로 바꾸지 않는다. `po_exclusions.template_transaction_id`를 DB가 발급하고 같은 transaction의 칸 근거·예외/target을 지연 검사한다. 누락 값 자체는 저장하지 않는다. 필수 누락 강제 포함·최초 사실 변경·늦은 근거 추가는 거부한다. 판매자가 되살린 줄만 같은 행을 이 사유로 고칠 수 있고, 그때도 칸 근거와 예외가 같은 transaction에 있어야 한다(§16.3.1). 예외의 공급처(`exceptions.supplier_id`)와 칸 근거의 공급처가 다르면 23514다(§22.4). 일부 제외 뒤 정상 행은 새 snapshot에 포함하고 전부 제외면 파일/전송을 만들지 않는다. 수취인 공백·배송 메모 부재 구분/기한·알림·전이 실행은 BE가 검증한다. 묶음 필수 칸의 표시 문구는 PR68 COPY.md의 `묶음 상품 제외 사유`를 소비하며 DB reason/kind는 기존 필수 누락과 동일하다. 구성0개는 묶음 필수 누락 reason/exception으로 바꾸지 않고 저장 사유 `매칭 필요`(공개 `MAPPING_INCOMPLETE`)로 제외한다.
 
 freeze writer도 기존 순서대로 supplier 등 전제 root를 먼저 잠그고 다시 읽은 뒤 batch를 갱신한다. 단순 BEFORE trigger의 SELECT만으로 서비스 전체 잠금 순서를 보장했다고 하지 않는다. 실제 제한 연결 경합은 DB 시험으로 재현하고 HTTP/파일 I/O transaction 인수는 T277-47이 소유한다.
 
@@ -2124,7 +2126,7 @@ freeze writer도 기존 순서대로 supplier 등 전제 root를 먼저 잠그�
 | `ORDER_CANCELED` | `ORDER_CANCELED` | — | 판매처의 취소 완료를 확인해 **처음** 뺌(TRN-CAN-01). 다른 까닭으로 먼저 빠진 줄에는 적지 않는다(아래 "취소로 끝난 줄"). T277-218, T277-215 | 안 됨 | SERVICE_SPEC BR-004·SCR-06의 "판매처 취소", TRN-CAN-01, API.md §15 |
 | `매칭 필요` | `MAPPING_INCOMPLETE` | — | 판매자가 상품 연결을 해제함(TRN-ORD-35, T277-203). 구성 SKU가 0개임(§16.2, 발주 양식을 만드는 서버) | 안 됨. 다시 연결하면 다음 차수의 새 줄 | SERVICE_SPEC BR-007·TRN-MAP-07·SCN-ORD-18, §17.4, §27.6.1, API.md §15 |
 | `quantity_unknown` | `QUANTITY_UNKNOWN` | — | 연결 배수를 읽지 못함. DB 함수 `so_exclude_unknown_order_quantities`가 적고 서버는 직접 적지 않는다 | 안 됨. 다시 연결하면 다음 차수의 새 줄 | SCN-MAP-11, §16.5.1, API.md §26 |
-| `양식 필수 칸 비어 있음` | `TEMPLATE_REQUIRED_EMPTY`. 칸 근거가 0개면 `null` | — | 양식의 필수 칸에 넣을 값이 없음. 발주 양식을 만드는 서버. 대체 공급처의 품목명이 빈 것도 같다(T277-211) | 안 됨. DB가 23514로 거부한다 | SERVICE_SPEC BR-019, §16.3, §23.1, API.md §14·§15 |
+| `양식 필수 칸 비어 있음` | `TEMPLATE_REQUIRED_EMPTY`. 칸 근거가 0개면 `null` | — | 양식의 필수 칸에 넣을 값이 없음. 발주 양식을 만드는 서버. 대체 공급처의 품목명이 빈 것도 같다(T277-211) | 안 됨. DB가 23514로 거부한다. 되살린 줄을 이 까닭으로 다시 빼는 것은 된다(아래) | SERVICE_SPEC BR-019, §16.3, §23.1, API.md §14·§15 |
 | `발송 확인` | `SHIP_CHECK_REQUIRED` | — | 이미 보냈는지 판매자에게 물어야 함. 저장은 T277-376, 적는 것은 그 뒤의 수집·보내기 서버(T277-243·215) | 안 됨. "아직 안 보냈어요"면 다음 차수의 새 줄(TRN-ORD-68) | SERVICE_SPEC BEH-ORDER "발송 확인", TRN-ORD-66~70, API.md §15·§24 |
 | `받는 사람 없음` | `RECIPIENT_UNAVAILABLE` | — | 받는 사람 정보를 가져오지 못했거나 가져오는 중. 판매처가 답했는데 이름이나 주소가 빈 것은 `양식 필수 칸 비어 있음`이다. 저장은 T277-376 | 안 됨. 가져오면 다음 차수의 새 줄 | SERVICE_SPEC BEH-ORDER의 "받는 사람 정보가 없으면", API.md §15·§24 |
 | `판매처에서 이미 발송됨` | `null` | `MARKETPLACE_SHIPPED` | 판매처에서 이미 발송된 것을 확인해 끝냄(TRN-ORD-51). 저장은 §36, 적는 것은 T277-243·215 | 안 됨. 이행이 끝난다 | SERVICE_SPEC BR-005, TRN-ORD-51, TRN-PO-15 |
@@ -2149,9 +2151,44 @@ freeze writer도 기존 순서대로 supplier 등 전제 root를 먼저 잠그�
 
 배수 미상을 적는 `so_exclude_unknown_order_quantities`는 이 규칙과 맞는다. `so_self_line_kept`가 참인 줄, 곧 유효한 제외가 없는 줄에만 적으므로 `ON CONFLICT`에는 되살린 줄만 걸리고, 그때 까닭을 바꾸고 두 열을 비운다. 순서가 앞선 까닭도 있는 줄이면 서버가 그 까닭을 이 함수보다 먼저 적어야 한다. 되살린 줄의 옛 까닭은 `양식 필수 칸 비어 있음`일 수 없다. 그 까닭에 `override_by`를 채우는 INSERT와 UPDATE를 모두 23514로 거부한다.
 
-**예외: 되살린 줄은 아직 `양식 필수 칸 비어 있음`으로 다시 뺄 수 없다.** "확인 없이 보내기"로 되살린 주문의 필수 칸이 빈 것을 양식을 만들 때 알면 생긴다. DB가 두 길을 모두 거부한다. 같은 행의 UPDATE는 `so_template_exclusion_identity`가 23514로, 새 행의 INSERT는 `po_exclusions_line_once`가 23505로 거부한다. T277-359가 되살린 줄에 한해 연 뒤에 쓰며, 되살리기를 여는 서버(T277-215)보다 먼저여야 한다.
+**되살린 줄도 `양식 필수 칸 비어 있음`으로 다시 뺀다(T277-359).** "확인 없이 보내기"로 되살린 주문의 필수 칸이 빈 것을 양식을 만들 때 알면 쓴다. migration은 `20261231010000_revived_exclusion.sql`이고, 되살리기를 여는 서버(T277-215)보다 먼저 올린다. 새 행을 넣는 길은 `po_exclusions_line_once`가 23505로 거부하므로 같은 행을 고친다. 서버는 한 transaction에서 이 차례로 적는다.
 
-되살린 행의 `override_by`·`override_at`을 비우면 누가 언제 되살렸는지가 이 표에서 사라진다. 다른 곳에 그 기록이 남는지는 확인하지 않았고 T277-359가 확인한다.
+1. 공급처 → 상품주문 → 차수를 `so_lock_mutation_roots`로 잠그고 다시 읽는다. 잠그지 않고 행부터 고치면 차수 확정과 `40P01`로 부딪힐 수 있다.
+2. `po_exclusions`의 그 행을 `reason='양식 필수 칸 비어 있음', override_by=NULL, override_at=NULL, checked_at=<지금>`으로 한 문장에서 고친다. `template_transaction_id`와 `last_override_*`는 DB가 적는다.
+3. 예외(`template_required_missing`)와 그 대상, `po_exclusion_template_columns`를 새로 뺄 때와 똑같이 적는다(§16.3).
+4. 양식 고정본을 만든다. 앞서 만든 고정본은 쓸 수 없다.
+
+| 저장 | 결과 |
+| --- | --- |
+| 되살린 줄. 차수열림·전송전확인·검토대기이고 위 2와 3이 함께 있음 | 저장된다 |
+| 칸 근거, 예외, 예외의 대상 가운데 하나가 없음. 다른 주문의 예외 | 23514 `so_template_exclusion_complete` "양식 필수 누락의 칸 근거가 없는 제외 저장 금지" |
+| 되살림을 비우지 않음, 다시 뺀 줄을 또 되살림 | 23514 "필수 칸 누락을 강제 포함할 수 없음" |
+| 되살리지 않은 줄의 사유를 필수 칸으로 바꿈 | 23514 "양식 제외 최초 transaction/종류 변경 금지" |
+| 칸 근거가 이미 있는 제외를 고침 | 23514 "양식 제외 근거의 원 제외 사실 불변" |
+| 확정한 차수(고정본이 있거나 없거나, 전달된 뒤) | 23514 `so_template_exclusion_guard` "양식 누락 사유의 같은 차수/판/필수 칸 근거 필요" |
+| 확정한 자체 출고 차수 | 23514 `so_self_list_guard` "확정한 자체 출고 차수의 제외 기록 변경 금지" |
+| 다시 빼기 전에 만든 고정본으로 확정 | 40001 `so_template_binding_guard` |
+
+되살린 줄인지는 그 문장 직전에 저장된 값으로 본다(R535). 한 transaction에서 되살린 뒤 곧바로 필수 칸으로 바꾸면 저장된다. 되살리기는 필수 칸이 아닌 모든 사유에 열려 있어 transaction 둘로 나눈 것과 같기 때문이다. 줄은 계속 빠져 있어 잘못 나가지 않지만 처음 까닭은 사라지고 하지 않은 되살리기가 기록에 남는다. 서버는 되살리기와 다시 빼기를 한 transaction에 함께 적지 않는다.
+
+두 세션이 겹치면 먼저 끝난 쪽이 정한다. 다시 빼기가 먼저면 되살리기는 거부되고, 차수는 그 줄 없이 확정되며, 연결 해제는 먼저 적은 까닭을 그대로 둔다. 확정이나 연결 해제가 먼저면 다시 빼기가 23514다. 되살리기가 먼저면 그 줄을 다시 뺀다. 값을 채운 주문은 다음 차수의 새 줄로 넣는다.
+
+**되살린 기록은 `last_override_by`·`last_override_at`에 남는다.** 전에는 두 열을 비우면 누가 언제 되살렸는지가 DB 어디에도 남지 않았다. BR-005는 판매자의 선택과 시각을 감사 기록에 남기라고 정한다. 이제 `override_by`나 `override_at`이 비거나 바뀌면 DB가 직전 값을 옮겨 적는다. 필수 칸뿐 아니라 어떤 사유로 다시 빼도, `so_exclude_unknown_order_quantities`가 비워도 같다. 앱이 이 두 열에 적은 값은 받지 않는다.
+
+- **마지막 한 번만 남고 그때의 사유는 남지 않는다(R535).** BR-005가 남기라고 하는 것은 판매자의 선택과 시각이고, 되살릴 수 있는 사유가 `재조회 실패` 하나라 어떤 사유를 되살렸는지도 안다. **되살릴 수 있는 사유가 늘면 이 자리를 다시 정한다.**
+- 되살린 채인 줄은 `override_by`에, 다시 뺀 줄은 `last_override_by`에 있다. 누가 되살린 적이 있는지는 두 열을 모두 본다.
+- 두 열에 외래 키를 두지 않았다. 5년 기록 파기는 행을 상품주문과 차수의 외래 키로 찾아 통째로 지우므로 함께 사라진다. `users`를 지우는 길은 없고 탈퇴 파기(`so_purge_account`)는 55000으로 닫혀 있다. 여는 때에는 판매자의 `po_exclusions`를 `users`보다 먼저 지워야 하고, 이것은 `override_by`의 외래 키가 이미 요구한다.
+- **남은 것: 칸 근거가 있는 제외는 아직 파기되지 않는다.** `양식 필수 칸 비어 있음`으로 뺀 주문은 5년 기록 파기(`so_purge_record_primitive`)가 23503으로 실패한다. 예외를 칸 근거보다 먼저 지우기 때문이고, 이 판 전부터 그렇다. 되살렸다가 이 까닭으로 다시 뺀 줄도 같다. 고치는 곳은 T277-158이다.
+
+시험은 `packages/db/scripts`의 `verify-revived-exclusion.ts`(RE01~RE07, 저장·거부·기록·변이 8), `verify-revived-exclusion-concurrency.ts`(RC01~RC04), `verify-revived-exclusion-upgrade.ts`(RU01~RU03)다.
+
+**적용과 되돌리기.** 있던 행을 고치지 않는다. `po_exclusions`를 읽기까지 잠깐 막고 CHECK를 위해 한 번 훑는다. 잠금은 5초까지 기다리고 넘으면 `55P03`으로 아무것도 남기지 않는다. 되돌리면 함수 본문이 직전 판과 글자까지 같아지고, 새 길로 다시 뺀 줄은 빠진 채 남는다. **두 열이 지워지므로 이미 비운 되살리기의 기록은 사라지고 다시 올려도 돌아오지 않는다.** 되돌리기 전에 소유자 역할로 아래를 돌려 사라질 수를 보고, 0이 아니면 결과를 따로 보관할지 정한다. **운영 DB에는 적용하지 않았다.**
+
+<!-- sql:revived-exclusion-before-down -->
+```sql
+SELECT seller_id, count(*) AS only_here, count(*) FILTER (WHERE reason = '양식 필수 칸 비어 있음') AS excluded_again
+FROM po_exclusions WHERE last_override_by IS NOT NULL GROUP BY seller_id ORDER BY seller_id
+```
 
 **취소로 끝난 줄(R506).** 저장 사유는 그 줄이 처음 빠진 까닭이고, 나중에 취소가 끝나도 바꾸지 않는다. `ORDER_CANCELED`는 취소 완료 때문에 처음 빠질 때만 적는다. 뒤에 바꿔 적는 방법은 쓸 수 없다. 칸 근거가 있는 `양식 필수 칸 비어 있음`은 `so_template_exclusion_identity`가, 확정한 자체 출고 차수의 제외는 `so_self_list_guard`가 변경을 23514로 거부한다.
 
@@ -8346,7 +8383,7 @@ WHERE v.seller_id = :seller
 | "지금 확인"을 눌렀지만 보류가 유지됐고, 그 뒤 정기 조회로 풀린 송장 | 앞의 누름은 이행의 사건을 남기지 않는다. 풀린 때의 `TRN-ORD-20`만 본다 |
 | 결과를 몰라 시스템이 스스로 다시 조회했거나 한 번 더 올린 송장 | `TRN-JOB-16`·`TRN-JOB-17`은 작업의 전이다. 이행은 `송장반영중`에 머물다가 시스템이 적는 `TRN-ORD-24`로 끝난다. `반영확인필요`까지 갔으면 시스템의 재조회가 `TRN-ORD-27`을 적는다 |
 | 판매자가 "지금 발주"를 눌렀지만 보내지 못했고, 다음 자동 차수로 처음 나간 주문 | 앞 차수에서는 그 주문의 `TRN-ORD-08`이 생기지 않았다. 처음 보낸 차수에는 `owner`의 전이가 없다 |
-| "확인 없이 보내기"로 넣은 주문이 자동 차수로 나감 | 누른 기록은 `po_exclusions.override_by`이고 차수의 전이가 아니다. 같은 차수의 다른 주문도 그대로 센다. 자동 차수가 이미 나가 새 차수로 "지금 발주"가 됐으면 `TRN-PO-01`을 `owner`가 적으므로 세지 않는다 |
+| "확인 없이 보내기"로 넣은 주문이 자동 차수로 나감 | 누른 기록은 `po_exclusions.override_by`(그 줄을 다시 뺐으면 `last_override_by`)이고 차수의 전이가 아니다. 같은 차수의 다른 주문도 그대로 센다. 자동 차수가 이미 나가 새 차수로 "지금 발주"가 됐으면 `TRN-PO-01`을 `owner`가 적으므로 세지 않는다 |
 | 판매자가 발주 시각이나 쉬는 날을 바꿔 다른 차수로 옮겨진 주문이 자동으로 나감(§27.6) | `TRN-PO-41`의 `owner`는 주문이 모두 빠져 취소된 차수의 사건이다. 문장은 실제로 나간 차수의 사건만 본다 |
 | 발주 시각이 없어 기다리던 주문이, 판매자가 시각을 정한 뒤 자동으로 나감(§27.14) | 시각을 정한 것은 차수의 전이가 아니다. "지금 발주"로 보냈으면 `TRN-PO-01`이 `owner`라 세지 않는다 |
 | 공급처가 당긴 시각이 이미 지나 그날 바로 나감(R314) | 시스템이 시작한 차수라 `owner`의 전이가 없다 |
@@ -8490,7 +8527,7 @@ WHERE v.seller_id = p.seller_id AND v.period_end_at = p.until AND v.sent_day_cou
 | 판매자가 "지금 발주"를 누름. "확인 없이 보내기"가 지금 발주로 바뀐 때도 같음 | 발주를 시작하는 서버 | 그 차수의 `TRN-PO-01`에 `owner` |
 | 판매자가 만들어 둔 차수를 먼저 보냄. 뒤 날짜의 차수를 미리 보내면 같은 차수의 예정 시각이 지금으로 바뀐다(§27.5) | 같은 서버 | 새 차수가 아니어도 그 차수의 `TRN-PO-01`에 `owner` |
 | 발주 시각이 되어 저절로 시작함. 공급처가 당긴 시각이 늦게 반영되어 그날 바로 시작한 때도 같음(§27.13) | 스케줄러 | `TRN-PO-01`에 `system`. 앞서 차수를 비운 `TRN-PO-41`의 행위자를 옮겨 적지 않는다 |
-| "확인 없이 보내기"로 이번 자동 차수에 넣음 | 재확인을 끝내는 서버 | `po_exclusions.override_by`·`override_at`만. 스케줄러가 시작한 차수이므로 `TRN-PO-01`·`03`·`06`·`07`은 모두 `system`. 재확인을 끝내는 요청이 판매자의 것이어도 `TRN-PO-03`을 `owner`로 적으면 그 차수의 주문이 모두 빠진다(3건이 0건이 됨) |
+| "확인 없이 보내기"로 이번 자동 차수에 넣음 | 재확인을 끝내는 서버 | `po_exclusions.override_by`·`override_at`만. 그 줄을 다시 빼며 비우면 DB가 `last_override_*`로 옮긴다(§16.3.1). 스케줄러가 시작한 차수이므로 `TRN-PO-01`·`03`·`06`·`07`은 모두 `system`. 재확인을 끝내는 요청이 판매자의 것이어도 `TRN-PO-03`을 `owner`로 적으면 그 차수의 주문이 모두 빠진다(3건이 0건이 됨) |
 | 판매자가 송장의 "반영"을 눌러 올리기가 시작됨 | 송장 반영을 접수하는 서버 | `TRN-ORD-20`에 `owner`. 정기 조회로 보류가 풀려 시작됐으면 `system` |
 | 판매자가 "지금 확인"이나 "다시 반영"을 누름 | 같은 서버 | `TRN-ORD-21`, `TRN-ORD-26`에 `owner` |
 | 시스템이 올린 직후의 확인이나 스스로 한 재조회로 반영을 확인함 | 확인 결과를 저장하는 서버 | `TRN-ORD-24`, `반영확인필요`였으면 `TRN-ORD-27`에 `system` |
