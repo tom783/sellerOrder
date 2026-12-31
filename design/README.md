@@ -3,7 +3,7 @@
 화면을 만들거나 검수하거나 구현하기 전에 이 한 장을 먼저 읽는다. 지난 대화는 읽지 않는다. 120줄 안으로 둔다.
 
 - 주인: 디자인 총괄 · 마지막 정리: 2026-12-28
-- 지금 판: 판매자 홈 v2 · 확정
+- 현재 홈 기준은 판매자 홈 v2 확정판이다. Figma 페이지 끝의 `v2`는 12월 20일 재설계 이후의 이관 버전이다.
 
 ## 읽는 순서
 
@@ -14,15 +14,16 @@
 
 - 결정표: 확정 13 · 미정 0 · [DESIGN.md](../DESIGN.md)
 - 화면 개발을 시작한다. 결정표 열세 줄과 홈이 모두 확정되어 오너가 둔 조건(F-028)이 채워졌다(F-042). 자리를 비운 동안 카드(F-039)는 홈보다 나중에 붙어도 된다
-- 확정: 판매자 홈 v2 [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=652-1190) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=892-50048)(오너 2026-12-24, F-042)
+- [22 디자인 · 확정 · 과거 v1 포함 · v2](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1-11)에서 판매자 홈 v2 [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=652-1190) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=892-50048) 확정판(F-042, 오너 2026-12-24)과 [개발 메모](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1034-12434)를 연다. 같은 페이지의 [구 홈 v1](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=581-11791)은 개발 금지다.
 - 확정: 홈에서 할 일을 눌렀을 때의 상세 [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1051-50156) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1057-50164)(오너 2026-12-25, F-043). 나머지 할 일의 상세 [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1097-50221) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1098-50251)(오너 2026-12-25, F-047)
 - 확정: 발주 시각과 쉬는 날 [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1205-50324) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1143-50282)(오너 2026-12-25, F-048·F-051·F-052). 누르는 것의 [상태 판](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1229-50384)
-- 확정: 상품의 발주 설정과 공급처 바꾸기 [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1519-50353) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1520-50358)(오너 2026-12-26, F-053·F-054·F-055)
+- [22 디자인 · 확정 · v2 (2)](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1580-13384)에는 상품의 발주 설정과 공급처 바꾸기 [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1519-50353) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1520-50358) 확정판(오너 2026-12-26, F-053·F-054·F-055)과 아래 주문 상세·목록 확정판이 있다.
 - 주문 상세의 배치 확정: [주문 상세](blocks/order-detail.md). 기본은 받는 사람과 송장 먼저(F-056)다. 이미 발주한 주문의 출고 중지를 직접 전하기 전에는 공급처 연락처와 전할 문구가 먼저다(F-058). [확정 섹션](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1630-2) · [Figma 개발 메모](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1632-13385)
 - 이전 판, 쓰지 않음: 판매자 홈 v1 열두 장([네 장](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=571-110) · [여덟 장](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=585-189)). 확정하지 않았던 할 일 0건·확인 중·확인 못 함 [여덟 장](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=613-11848)은 v2가 대신한다. 발주 시각과 쉬는 날의 [앞선 휴대폰 흐름](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=978-1032)과 [공휴일 비교 판](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1082-50157). PC에서 고치는 자리의 [고르기 판](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1174-50397)은 견준 그림이다(F-049). 견준 그림 셋도 쓰지 않는다: [발주 설정을 묶는 법](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1267-50346)(F-053), [공급처 바꾸기의 순서](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1267-50347)(F-054), [주문을 열었을 때의 순서](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1348-50348)(F-056)
 - 주문 목록과 검색 결과의 줄 순서 확정(F-059). 일반 목록에서는 상태를 먼저 훑고, 홈과 목록의 검색 결과에서는 일치값과 주문을 구별할 정보를 먼저 본다. [주문 목록과 검색 결과](blocks/order-list.md) · [확정 섹션](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1689-2) · [Figma 개발 메모](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1702-2175)
-- 확정: 기존 상품 연결에서 새 상품·옵션·수량을 고르는 중 바뀔 주문을 먼저 보고, 저장 직전에 최신 연결과 주문을 다시 확인한다(오너 2026-12-27, F-060). [상품 연결과 변경 확인](blocks/product-mapping.md) · [확정 시안과 시작점](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1803-11433) · [Figma 개발 메모](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1803-11452)
-- 확정: 홈 발송 확인에서 판매처 상태·송장과 발송 기한을 나누고, 판매처 확인을 PC는 두 답 옆에, 휴대폰은 고정된 두 답 위에 둔다(오너 2026-12-28, F-061). 발주 요약의 빠진 주문과 받은 파일, 주문 상세의 공급처 발송 정정도 확정판에서 이어 본다. [할 일 상세](blocks/task-detail.md#발송-확인) · [발주 요약](blocks/order-summary.md) · [주문 상세](blocks/order-detail.md#공급처-발송-정정) · [확정 페이지](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1946-2) · [개발 인계](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1947-20)
+- [22 디자인 · 확정 · v2 (3)](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1800-2)에서 기존 상품 연결의 새 상품·옵션·수량을 고르는 중 바뀔 주문을 먼저 보고, 저장 직전에 최신 연결과 주문을 다시 확인하는 흐름을 확정했다(오너 2026-12-27, F-060). [상품 연결과 변경 확인](blocks/product-mapping.md) · [확정 시안과 시작점](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1803-11433) · [Figma 개발 메모](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1803-11452)
+- [22 디자인 · 확정 · v2 (4)](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1946-2)에서 홈 발송 확인의 판매처 상태·송장과 발송 기한을 나누고, 판매처 확인을 PC는 두 답 옆에, 휴대폰은 고정된 두 답 위에 두기로 확정했다(오너 2026-12-28, F-061). 발주 요약의 빠진 주문과 받은 파일, 주문 상세의 공급처 발송 정정도 확정판에서 이어 본다. [할 일 상세](blocks/task-detail.md#발송-확인) · [발주 요약](blocks/order-summary.md) · [주문 상세](blocks/order-detail.md#공급처-발송-정정) · [개발 인계](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1947-20)
+- 2026-12-31 기준 `main`에서 확인한 분할판의 웹 구현 범위는 (2) 다음 발주 조회와 기본 주문 목록, (3) 홈에서 연결 필요 목록으로 이동해 조회, (4) 발주 요약의 빠진 주문·까닭 표시와 확인 가능한 할 일로 이동이다. 발주 설정 편집·주문 상세·주문 검색, 연결 변경의 미리보기·확인·저장, 발송 확인의 두 답과 공급처 발송 정정 화면은 각각 개발에 참고할 확정 시안이다.
 
 ## 아직 정하지 않은 것
 
