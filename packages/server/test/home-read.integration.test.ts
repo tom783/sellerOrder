@@ -9,7 +9,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { fixture } from "./pg-fixture.ts";
 import { seedReadProvider, seedTodayDispatch } from "./fixtures/read-provider.ts";
 import { seedCollectionDelay, advanceHomeConnection } from "./fixtures/home-read.ts";
+import { homeValues } from "./fixtures/home-values.ts";
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
+import { expectMenuSummary } from "./fixtures/home-menu-summary.ts";
 import type { S } from "../src/read-model.ts";
 import { ReadProvider } from "../src/read-provider.ts";
 import { readQuery, type ReadQuery } from "../src/read-request.ts";
@@ -84,6 +86,47 @@ async function changeSnapshotException(sellerId: string, userId: string, taskId:
 }
 
 describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
+  it("메뉴 읽기는 같은 DB 시점의 홈 수를 주고 저장된 스냅숏이나 토큰을 늘리지 않는다", async () => {
+    const request = new Request("http://localhost/v1/home/summary", { headers: { cookie: `so_session=${owner.token}` } });
+    const reads = new ReadProvider();
+    const home = await pg.db.transaction().setIsolationLevel("repeatable read").execute(async tx => {
+      const principal = await new OwnerSessions(pg.manifestDigest).authenticate(tx, ownerCredential(request));
+      return inTenant(tx, principal.sellerId, principal.actor, async context => {
+        const menu = await reads.getHomeMenuSummary(context);
+        const summary = await reads.getHomeSummary(context, readQuery(request, "getHomeSummary"));
+        expect(summary.urgent.value).toBeGreaterThan(0);
+        expect(menu).toEqual({ urgent: summary.urgent, taskCheckState: summary.taskCheckState });
+        return summary;
+      });
+    });
+    const stored = async () => (await pg.setup.query(`select
+      (select count(*) from read_snapshots where seller_id=$1) as snapshots,
+      (select count(*) from read_snapshot_tokens where seller_id=$1) as tokens`, [owner.sellerId])).rows[0];
+    const before = await stored();
+    await expectMenuSummary(http, owner.token, home);
+    expect(await stored()).toEqual(before);
+    const another = await pg.owner("메뉴 권한 확인 다른 판매자");
+    const empty = await body<S["HomeMenuSummary"]>("/home/menu-summary", another.token);
+    expect(empty.urgent.state).toBe("uncollected");
+    expect(empty.urgent.value).toBeNull();
+    const values = homeValues(pg, another);
+    await values.build(() => values.source());
+    const checked = await body<S["HomeMenuSummary"]>("/home/menu-summary", another.token);
+    expect(checked).toMatchObject({ taskCheckState: "complete", urgent: { state: "known", value: 0, stale: false } });
+  });
+
+  it("메뉴 읽기는 세션을 요구하고 본문과 쿼리를 거절한다", async () => {
+    const unauthenticated = await fetch(`${http.base}/v1/home/menu-summary`);
+    expect(unauthenticated.status).toBe(401);
+    const query = await get("/home/menu-summary?limit=1");
+    expect(query.status).toBe(400);
+    expect(await query.json()).toMatchObject({ code: "BAD_REQUEST" });
+    const request = new Request(`${http.base}/v1/home/menu-summary`, { headers: { cookie: `so_session=${owner.token}`, "content-length": "2" } });
+    const withBody = await http.api.getHomeMenuSummary(request);
+    expect(withBody.status).toBe(400);
+    expect(await withBody.json()).toMatchObject({ code: "BAD_REQUEST" });
+  });
+
   it("매칭 요청과 같은 주문에 생긴 클레임은 연결 근거에 합치지 않는다", async () => {
     const isolated = await pg.owner("매칭 클레임 판매자"), seeded = await seedReadProvider(pg, isolated);
     const batch = await seedTodayDispatch(pg, isolated, seeded);

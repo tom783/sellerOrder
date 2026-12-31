@@ -1,3 +1,4 @@
+import { staleHomeTaskZero } from "@sellerorder/contracts";
 import type { TenantContext } from "./transaction.ts";
 import { ApiError } from "./problem.ts";
 import { digest, kstPeriod, scalarCompare, type ReadQuery } from "./read-request.ts";
@@ -9,6 +10,8 @@ import { HomeReader } from "./home-reader.ts";
 import { DashboardReader } from "./read-dashboard.ts";
 import type { Selectable } from "kysely";
 import type { Database } from "@sellerorder/db";
+import { liveHomeTaskCheckRows } from "./home-menu-source.ts";
+import { classifiedHomeTasks, homeTaskClassifiedCoverage, homeTaskSourceCoverage, homeTaskTotals, storableHomeTasks } from "./home-task-summary.ts";
 
 type FrozenProduct = Selectable<Database["read_snapshot_products"]> | Selectable<Database["read_snapshot_product_list_items"]>;
 const loggedEvidenceKinds = new Set(["template_required_missing", "collection_delayed", "human_check_timeout", "canceled_shipment_claim"]);
@@ -70,6 +73,17 @@ export class ReadProvider {
   }
 
   async getHomeSummary(context: TenantContext, query: ReadQuery) { const { facts, home } = await this.homeRequest(context, query); return this.homePages.summary(context, facts, query, home); }
+
+  async getHomeMenuSummary(context: TenantContext): Promise<S["HomeMenuSummary"]> {
+    const { facts, home } = await this.current(context);
+    const { tasks, unconfirmed } = storableHomeTasks(home);
+    const liveRows = await liveHomeTaskCheckRows(context, facts, tasks);
+    const { rows, unclassified } = classifiedHomeTasks(liveRows, "home_unclassified_menu_tasks");
+    const sourceCoverage = homeTaskSourceCoverage(facts.coverage.tasks, facts.asOf, home, unconfirmed);
+    const totals = homeTaskTotals(rows, homeTaskClassifiedCoverage(sourceCoverage, unclassified));
+    if (staleHomeTaskZero(totals)) return { urgent: { state: "uncollected", value: null, asOf: null, stale: true }, taskCheckState: "failed" };
+    return { urgent: totals.urgent, taskCheckState: totals.taskCheckState };
+  }
   async listHomeTasks(context: TenantContext, query: ReadQuery) {
     const { facts, home } = await this.homeRequest(context, query);
     return query.view === "rows" ? this.homePages.taskRows(context, facts, query, home) : this.homePages.tasks(context, facts, query, home);
