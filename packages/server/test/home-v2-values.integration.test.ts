@@ -5,6 +5,7 @@ import { homeBusinessDay, homeValues, when, type HomeDates } from "./fixtures/ho
 import { schemaErrors, webErrors } from "./fixtures/openapi-schema.ts";
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
 import { expectMenuSummary } from "./fixtures/home-menu-summary.ts";
+import { seedOpenHistory } from "./fixtures/order-history.ts";
 import { HomeReadRepository } from "../src/read-home.ts";
 import { ReadProvider } from "../src/read-provider.ts";
 import type { S } from "../src/read-model.ts";
@@ -122,9 +123,12 @@ it("할 일마다 배지, 기한, 클레임, 주문한 날을 원천에서 확�
 });
 
 it("원천에서 읽은 각 처리 종류를 홀로 두어도 홈과 메뉴가 같은 수를 센다", async () => {
-  const o = await seedTasks("종류별 메뉴 수"), full = await summaryOf(o.token), tasks = await tasksOf(o.token, full.snapshot);
+  const o = await pg.owner("종류별 메뉴 수");
+  await seedOpenHistory(pg, o);
+  const full = await summaryOf(o.token), tasks = await tasksOf(o.token, full.snapshot);
   const actions = [...new Set(tasks.map(task => task.processingAction))].sort();
-  expect(actions).toEqual(["batch_confirmation", "canceled_shipment", "claim_confirmation", "supplier_resolution", "template_input", "tracking_confirmation", "tracking_input"]);
+  expect(actions).toEqual(["batch_confirmation", "canceled_shipment", "claim_confirmation", "kakao_delivery_confirmation", "mapping", "send_batch",
+    "supplier_resolution", "supplier_upload_manual", "template_input", "tracking_confirmation", "tracking_input"]);
   for (const action of actions) {
     class OneAction extends HomeReadRepository {
       override async load(...args: Parameters<HomeReadRepository["load"]>) {
