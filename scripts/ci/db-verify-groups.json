@@ -186,6 +186,18 @@
     [
       "node",
       "scripts/verify-snapshot-source-refs.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-revived-exclusion.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-revived-exclusion-concurrency.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-unlink-exclusion.ts"
     ]
   ],
   "c": [
