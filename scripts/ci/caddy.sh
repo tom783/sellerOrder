@@ -46,7 +46,12 @@ for uri in "/v1/home/tasks?taskSelection=$marker&limit=1" "/?task=sale%3A$marker
   status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' "http://127.0.0.1:$port$uri")
   [[ $status == 502 ]]
 done
+referer_path="http://127.0.0.1:$port/home"
+status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+  --referer "$referer_path?task=sale%3A$marker" "http://127.0.0.1:$port/v1/home/tasks?limit=1")
+[[ $status == 502 ]]
 proxy_log=$(docker logs "$proxy" 2>&1)
 [[ $proxy_log == *'"uri":"/v1/home/tasks"'* && $proxy_log == *'"uri":"/"'* ]]
+[[ $proxy_log == *"\"Referer\":[\"$referer_path\"]"* ]]
 [[ $proxy_log != *'"uri":"/v1/home/tasks?'* && $proxy_log != *'"uri":"/?'* && $proxy_log != *"$marker"* ]]
-echo 'Caddy validate·업스트림 경로/쿼리 보존·내부 경로 404·WebSocket 왕복·502 오류 로그의 전체 쿼리 가림 통과(합성 서버).' >> "$GITHUB_STEP_SUMMARY"
+echo 'Caddy validate·업스트림 URI와 Referer 보존·내부 경로 404·WebSocket 왕복·502 오류 로그의 URI와 Referer 쿼리 가림 통과(합성 서버).' >> "$GITHUB_STEP_SUMMARY"
