@@ -352,6 +352,11 @@ for (const width of [1440, 1024, 768, 390, 360, 320]) test(`${width} 폭에서 �
 test("메뉴의 먼저 확인할 일 수는 다시 읽는 동안 옛 값을 보이지 않는다", async ({ page }) => {
   let urgent = 5; const waiting: (() => void)[] = [];
   let hold = false;
+  await page.route("**/v1/home/menu-summary", async route => {
+    const value = urgent;
+    if (hold) await new Promise<void>(resolve => { waiting.push(resolve); });
+    await route.fulfill({ json: { urgent: known(value), taskCheckState: "complete" } });
+  });
   await page.route("**/v1/home/summary", async route => {
     const value = urgent;
     if (hold) await new Promise<void>(resolve => { waiting.push(resolve); });
