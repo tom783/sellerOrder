@@ -1,0 +1,21 @@
+{
+  "workspace": "/Users/hellground/orca/workspaces/sellerOrder/T277-392-task-reads-web",
+  "branch": "tom783/T277-392-task-reads-web",
+  "commit": "2ba90eac1e2b1fa4f71c4e33a9d619c1f9b545dc",
+  "dirty": false,
+  "build": "2026-12-31T02:55:29.117Z",
+  "contract": "PR #441",
+  "observed": "2026-12-31T02:55:35.731Z",
+  "chromium": "160.0.8195.19",
+  "captures": [
+    "home-1440-top.png",
+    "home-1440-bottom.png",
+    "home-390-top.png",
+    "home-390-detail.png",
+    "home-320-top.png",
+    "home-320-detail.png",
+    "home-1024-top.png"
+  ],
+  "screen-lint": 0,
+  "contrast": 0
+}
