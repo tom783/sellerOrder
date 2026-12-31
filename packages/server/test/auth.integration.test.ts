@@ -627,4 +627,137 @@ describe("PG17·HTTP 읽기 인증과 세션 회수", () => {
       });
     } finally { await pg.setup.query("ROLLBACK"); }
   });
+
+  it("홈 초기 조회 네 건이 모두 인증을 마치고 멈춰 있어도 같은 판매자의 HTTP 저장이 끝난다", async () => {
+    const who = await makeOwner(), auth = sessions(), authorize = auth.authenticate.bind(auth);
+    const allChecked = Promise.withResolvers<void>(), release = Promise.withResolvers<void>();
+    const reads = new Set<string>(), maxConnections = pg.pool.options.max;
+    pg.pool.options.max = 6;
+    vi.spyOn(auth, "authenticate").mockImplementation(async (...args) => {
+      const principal = await authorize(...args);
+      const access = args[2];
+      if (access && access !== "write") {
+        reads.add(access);
+        if (reads.size === 4) allChecked.resolve();
+        await release.promise;
+      }
+      return principal;
+    });
+    try {
+      await withHttp(async send => {
+        const active = ["/seller/business-name", "/dashboard", "/products", "/home/summary"]
+          .map(path => send(path, { headers: { cookie: who.cookie } }));
+        try {
+          await entered(allChecked.promise, Promise.race(active));
+          expect(reads).toEqual(new Set(["read", "getDashboard", "listProducts", "getHomeSummary"]));
+          const saved = await send("/seller/business-name", storeName(who.cookie, who.csrf));
+          expect(saved.status).toBe(200);
+          release.resolve();
+          expect((await Promise.all(active)).map(response => response.status)).toEqual([200, 200, 200, 200]);
+        } finally {
+          release.resolve();
+          await Promise.allSettled(active);
+        }
+      }, auth);
+    } finally { pg.pool.options.max = maxConnections; }
+  });
+
+  it("재동의에서 필수 동의를 거절하면 실제 40001을 받은 홈 요청을 새 transaction에서 다시 확인해 거부한다", async () => {
+    const who = await makeOwner(), auth = sessions();
+    const next = syntheticManifest("local-test-refusal");
+    await pg.activate(next);
+    const proof = await pg.reconsentSource(who.userId, next);
+    expect(proof.kind).toBe("reconsent");
+    await pg.activate(pg.manifest);
+
+    const observed = Promise.withResolvers<void>(), release = Promise.withResolvers<void>();
+    const authorize = auth.authenticate.bind(auth), attempts: string[] = [], errors: unknown[] = [];
+    vi.spyOn(auth, "authenticate").mockImplementation(async (...args) => {
+      attempts.push((await sql<{ xid: string }>`select pg_current_xact_id()::text as xid`.execute(args[0])).rows[0]!.xid);
+      if (attempts.length === 1) {
+        observed.resolve();
+        await release.promise;
+      }
+      try { return await authorize(...args); }
+      catch (error) { errors.push(error); throw error; }
+    });
+    await withHttp(async send => {
+      const pending = send("/home/summary", { headers: { cookie: who.cookie } });
+      try {
+        await entered(observed.promise, pending);
+        const refusal = await send("/auth/reconsents", {
+          method: "POST",
+          headers: { cookie: `so_reconsent=${proof.token}`, origin: base, "x-reconsent-csrf-token": proof.csrf,
+            "idempotency-key": randomUUID(), "content-type": "application/json" },
+          body: JSON.stringify({ termsVersion: pg.manifest.documents.terms.version, termsAccepted: false,
+            privacyPolicyVersion: pg.manifest.documents.privacyPolicy.version, privacyPolicyAccepted: true }),
+        });
+        expect(refusal.status, await refusal.clone().text()).toBe(422);
+        expect(await refusal.json()).toMatchObject({ code: "RECONSENT_CONSENT_REQUIRED" });
+        release.resolve();
+        const denied = await pending;
+        expect(denied.status).toBe(403);
+        expect(await denied.json()).toMatchObject({ code: "RECONSENT_REQUIRED" });
+        expect(errors).toMatchObject([{ code: "40001" }, { code: "RECONSENT_REQUIRED" }]);
+        expect(attempts).toHaveLength(2);
+        expect(new Set(attempts).size).toBe(2);
+        expect((await pg.setup.query("SELECT 1 FROM read_snapshots WHERE seller_id=$1", [who.sellerId])).rowCount).toBe(0);
+      } finally {
+        release.resolve();
+        await Promise.allSettled([pending]);
+      }
+    }, auth);
+  });
+
+  it("실제 교착으로 40P01을 받은 홈 읽기는 재시도 때 그 사이 끝난 회수를 다시 확인한다", async () => {
+    const who = await makeOwner(), auth = sessions(), authorize = auth.authenticate.bind(auth);
+    const held = Promise.withResolvers<number>(), release = Promise.withResolvers<void>(), revoked = Promise.withResolvers<void>();
+    const errors: unknown[] = [];
+    let attempts = 0;
+    vi.spyOn(auth, "authenticate").mockImplementation(async (...args) => {
+      const tx = args[0];
+      if (++attempts === 1) {
+        // Add an isolated test lock to form a real cycle with the production auth gate.
+        await sql`select pg_advisory_xact_lock(390, 1)`.execute(tx);
+        held.resolve(await backend(tx));
+        await release.promise;
+      }
+      try { return await authorize(...args); }
+      catch (error) {
+        errors.push(error);
+        if (attempts === 1) await revoked.promise;
+        throw error;
+      }
+    });
+    const revoker = new pgDriver.Client({ connectionString: pg.adminUrl });
+    await revoker.connect();
+    try {
+      await withHttp(async send => {
+        const pending = send("/home/summary", { headers: { cookie: who.cookie } });
+        let wait: Promise<unknown> | undefined;
+        try {
+          const pid = await entered(held.promise, pending);
+          await revoker.query("BEGIN; SET LOCAL deadlock_timeout='5s'; SET LOCAL ROLE sellerorder_owner");
+          await revoker.query("SELECT id FROM users WHERE id=$1 FOR NO KEY UPDATE", [who.userId]);
+          await revoker.query("UPDATE seller_sessions SET revoked_at=clock_timestamp() WHERE id=$1", [who.sessionId]);
+          wait = revoker.query("SELECT pg_advisory_xact_lock(390, 1)");
+          await waitForBlock(pid, "%pg_advisory_xact_lock(390, 1)%");
+          release.resolve();
+          await wait;
+          await revoker.query("COMMIT");
+          revoked.resolve();
+          const denied = await pending;
+          expect(denied.status).toBe(401);
+          expect(await denied.json()).toMatchObject({ code: "UNAUTHENTICATED" });
+          expect(errors).toMatchObject([{ code: "40P01" }, { code: "UNAUTHENTICATED" }]);
+          expect(attempts).toBe(2);
+        } finally {
+          release.resolve();
+          revoked.resolve();
+          await Promise.allSettled([pending, wait]);
+          await revoker.query("ROLLBACK");
+        }
+      }, auth);
+    } finally { await revoker.end(); }
+  });
 });
