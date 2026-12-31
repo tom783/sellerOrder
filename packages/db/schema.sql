@@ -7086,6 +7086,7 @@ CREATE FUNCTION public.so_template_exclusion_identity() RETURNS trigger
     AS $$ BEGIN
  IF TG_OP='INSERT' THEN
   IF NEW.reason='양식 필수 칸 비어 있음' AND NEW.override_by IS NOT NULL THEN RAISE EXCEPTION '필수 칸 누락을 강제 포함할 수 없음' USING ERRCODE='23514'; END IF;
+  NEW.last_override_by:=NULL; NEW.last_override_at:=NULL;
   NEW.template_transaction_id:=CASE WHEN NEW.reason='양식 필수 칸 비어 있음' THEN pg_current_xact_id() ELSE NULL END;
   -- 제외는 주문이 아니라 그 차수의 줄 하나를 뺀다. 끝난 뒤 돌아온 줄은 새 줄이다(DB.md §16.2).
   -- 줄을 고르는 동안 다른 transaction이 줄을 끝내지 못하게 상품주문을 먼저 잠근다. 뒤의 z_mutation_propagate가 처음 잡는 잠금과 같다.
@@ -7098,7 +7099,16 @@ CREATE FUNCTION public.so_template_exclusion_identity() RETURNS trigger
   RETURN NEW;
  END IF;
  IF TG_OP='UPDATE' AND NEW.reason='양식 필수 칸 비어 있음' AND NEW.override_by IS NOT NULL THEN RAISE EXCEPTION '필수 칸 누락을 강제 포함할 수 없음' USING ERRCODE='23514'; END IF;
- IF TG_OP='UPDATE' AND (NEW.template_transaction_id IS DISTINCT FROM OLD.template_transaction_id OR (NEW.reason='양식 필수 칸 비어 있음' AND OLD.reason<>NEW.reason)) THEN
+ IF TG_OP='UPDATE' THEN
+  -- 되살린 사람과 시각이 비거나 바뀌면 직전 값을 DB가 옮겨 적는다. 앱이 적은 값은 받지 않는다(DB.md §16.3.1).
+  NEW.last_override_by:=OLD.last_override_by; NEW.last_override_at:=OLD.last_override_at;
+  IF OLD.override_by IS NOT NULL AND (NEW.override_by,NEW.override_at) IS DISTINCT FROM (OLD.override_by,OLD.override_at) THEN
+   NEW.last_override_by:=OLD.override_by; NEW.last_override_at:=OLD.override_at; END IF;
+ END IF;
+ -- 판매자가 되살려 둔 줄만 필수 칸 누락으로 다시 뺀다. 칸 근거와 예외는 새 제외처럼 이 transaction에 있어야 한다.
+ IF TG_OP='UPDATE' AND NEW.reason='양식 필수 칸 비어 있음' AND OLD.override_by IS NOT NULL THEN
+  NEW.template_transaction_id:=pg_current_xact_id();
+ ELSIF TG_OP='UPDATE' AND (NEW.template_transaction_id IS DISTINCT FROM OLD.template_transaction_id OR (NEW.reason='양식 필수 칸 비어 있음' AND OLD.reason<>NEW.reason)) THEN
   RAISE EXCEPTION '양식 제외 최초 transaction/종류 변경 금지' USING ERRCODE='23514'; END IF;
  IF TG_OP='UPDATE' AND NEW.line_id IS DISTINCT FROM OLD.line_id THEN RAISE EXCEPTION '제외한 줄 변경 금지' USING ERRCODE='23514'; END IF;
  IF EXISTS(SELECT 1 FROM public.po_exclusion_template_columns WHERE seller_id=OLD.seller_id AND exclusion_id=OLD.id) AND
@@ -7630,6 +7640,29 @@ CREATE FUNCTION public.so_transition_rules() RETURNS TABLE(transition_id text, d
 ('TRN-DEV-10','device','업데이트필요','회수됨','runner_devices','state','device_id'),
 ('TRN-DEV-11','device','꺼짐','업데이트필요','runner_devices','state','device_id')
 $$;
+
+
+--
+-- Name: so_unlink_exclusion_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_unlink_exclusion_guard() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE s uuid:=NEW.seller_id; x xid8:=pg_current_xact_id(); run uuid; BEGIN
+ IF TG_TABLE_NAME='state_events' THEN run:=NEW.fulfillment_id;
+ ELSE SELECT l.fulfillment_id INTO run FROM public.po_lines l WHERE l.seller_id=s AND l.id=NEW.line_id;
+  IF NOT EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=s AND e.fulfillment_id=run AND e.transaction_id=x AND e.actor_type='owner' AND e.transition_id IN ('TRN-ORD-35','TRN-ORD-36')) THEN RETURN NULL; END IF;
+ END IF;
+ -- 이번에 쓴 제외인지는 앱이 적는 시각이 아니라 행의 xmin으로 가른다. savepoint 안에서 쓴 행은 xmin이 하위 transaction이라 끝났는지로 본다.
+ IF EXISTS(SELECT 1 FROM public.po_lines l JOIN public.purchase_orders p ON p.seller_id=l.seller_id AND p.id=l.batch_id
+   JOIN public.po_exclusions e ON e.seller_id=l.seller_id AND e.batch_id=l.batch_id AND e.order_item_id=l.order_item_id AND e.line_id=l.id
+   WHERE l.seller_id=s AND l.fulfillment_id=run AND p.frozen_at IS NULL AND (e.reason<>'매칭 필요' OR e.override_by IS NOT NULL)
+    AND age(e.xmin)<=0 AND pg_xact_status((x::text::bigint-age(e.xmin))::text::xid8)='in progress') THEN
+  RAISE EXCEPTION '연결을 풀며 다시 쓴 제외의 사유는 매칭 필요' USING ERRCODE='23514',CONSTRAINT='po_exclusions_unlink_reason'; END IF;
+ RETURN NULL;
+END $$;
 
 
 --
@@ -9808,7 +9841,10 @@ CREATE TABLE public.po_exclusions (
     updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     template_transaction_id xid8,
     line_id uuid,
-    CONSTRAINT po_exclusions_check CHECK (((override_by IS NULL) = (override_at IS NULL)))
+    last_override_by uuid,
+    last_override_at timestamp with time zone,
+    CONSTRAINT po_exclusions_check CHECK (((override_by IS NULL) = (override_at IS NULL))),
+    CONSTRAINT po_exclusions_last_override CHECK (((last_override_by IS NULL) = (last_override_at IS NULL)))
 );
 
 ALTER TABLE ONLY public.po_exclusions FORCE ROW LEVEL SECURITY;
@@ -18510,6 +18546,20 @@ CREATE CONSTRAINT TRIGGER tracking_reservations_relations AFTER INSERT OR UPDATE
 
 
 --
+-- Name: state_events unlink_exclusion_event; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER unlink_exclusion_event AFTER INSERT ON public.state_events DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((new.transition_id = ANY (ARRAY['TRN-ORD-35'::text, 'TRN-ORD-36'::text])) AND (new.actor_type = 'owner'::text))) EXECUTE FUNCTION public.so_unlink_exclusion_guard();
+
+
+--
+-- Name: po_exclusions unlink_exclusion_reason; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER unlink_exclusion_reason AFTER UPDATE ON public.po_exclusions DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((old.reason IS DISTINCT FROM new.reason) OR (old.override_by IS DISTINCT FROM new.override_by))) EXECUTE FUNCTION public.so_unlink_exclusion_guard();
+
+
+--
 -- Name: state_events unmatched_cancel_event; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -24911,4 +24961,6 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261230010000'),
     ('20261230020000'),
     ('20261230030000'),
-    ('20261230040000');
+    ('20261230040000'),
+    ('20261231010000'),
+    ('20261231020000');

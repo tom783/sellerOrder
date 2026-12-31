@@ -247,6 +247,14 @@
     {
       "file": "20261230040000_snapshot_source_refs.sql",
       "sha256": "58ed3d899812075dd6062a7dd90442c9ebba91d31c3c1a33a5ca22c9065b5e35"
+    },
+    {
+      "file": "20261231010000_revived_exclusion.sql",
+      "sha256": "0ef195b5ea696b8fa2f9a19ac9c0081589db72c38aec51fd39f35b6b03bb6630"
+    },
+    {
+      "file": "20261231020000_unlink_exclusion_reason.sql",
+      "sha256": "653104bdbeccf3dae944f03e1b51e3d5bfa157be90bafe22e196d6dd275e0f09"
     }
   ],
   "schema": [
@@ -4298,6 +4306,14 @@
         "sellerorder_cleanup=X/sellerorder_owner",
         "sellerorder_connector=X/sellerorder_owner",
         "sellerorder_delivery=X/sellerorder_owner",
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_unlink_exclusion_guard",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
         "sellerorder_owner=X/sellerorder_owner"
       ]
     },

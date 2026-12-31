@@ -68,12 +68,24 @@ try {
     // 변이: 목록에서 그 열만 빼면 저장된다. 표의 trigger를 끄면 그 표의 열이 모두 저장된다.
     for (const r of refs) { await db.query("SAVEPOINT mutant"); await db.query(without(r)); assert.equal(await put(r, [theirs[r.parent_table]!]), "저장됨", r.rule); await db.query("ROLLBACK TO SAVEPOINT mutant"); }
     for (const t of TABLES) { await db.query("SAVEPOINT mutant"); await db.query(`ALTER TABLE pg_temp.${t} DISABLE TRIGGER read_snapshot_sources`); for (const r of refs.filter(x => x.child_table === t)) assert.equal(await put(r, [theirs[r.parent_table]!]), "저장됨", r.rule); await db.query("ROLLBACK TO SAVEPOINT mutant"); }
-    await db.query("ROLLBACK"); }
+    // 서버는 한 문장에 500행씩 넣는다. 600행 가운데 마지막 하나만 틀려도 문장 전체를 거부한다. 앞의 500행만 보는 변이는 저장한다.
+    const SOURCES = (await db.query("SELECT pg_get_functiondef('so_read_snapshot_sources()'::regprocedure) d")).rows[0].d as string, swap = (from: string, to: string, text = SOURCES) => { assert.equal(text.split(from).length, 2, from); return text.replace(from, () => to); };
+    const many = (r: Ref, last: string) => put(r, [...Array<string>(599).fill(mine[r.parent_table]!), last]);
+    for (const r of refs) { assert.equal(await many(r, mine[r.parent_table]!), "저장됨", r.rule); for (const value of [id(), theirs[r.parent_table]!]) assert.equal(await many(r, value), refused(r), `${r.rule}: 600행의 마지막 하나`); }
+    await db.query("SAVEPOINT mutant"); await db.query(swap("FROM added a WHERE", "FROM (SELECT * FROM added LIMIT 500) a WHERE")); for (const r of refs) assert.equal(await many(r, id()), "저장됨", r.rule); await db.query("ROLLBACK TO SAVEPOINT mutant");
+    // 부모와 이름이 같은 임시 표에 남의 행을 자기 것으로 적어 둬도 진짜 표를 본다. 임시 표를 먼저 찾는 변이는 속는다.
+    const decoy = async (c: pg.Client, t: string) => { await c.query(`CREATE TEMP TABLE ${t}(seller_id uuid,id uuid) ON COMMIT DROP`); await c.query(`GRANT SELECT ON pg_temp.${t} TO sellerorder_owner`); await c.query(`INSERT INTO pg_temp.${t} VALUES($1,$2)`, [a.seller, theirs[t]]); };
+    for (const t of PARENTS) await decoy(db, t); for (const r of refs) assert.equal(await put(r, [theirs[r.parent_table]!]), refused(r), `${r.rule}: 임시 표`);
+    const fooled = swap("SET search_path TO 'pg_catalog', 'public', 'pg_temp'", "SET search_path TO 'pg_temp', 'public', 'pg_catalog'", swap("FROM public.%2$I p", "FROM %2$I p"));
+    await db.query(fooled); for (const r of refs) assert.equal(await put(r, [theirs[r.parent_table]!]), "저장됨", r.rule); await db.query("ROLLBACK");
+    // 실제 표와 앱 역할에서도 같다.
+    const app = async () => { await begin(R, a); await R.query("SET LOCAL ROLE sellerorder_app"); const h = await home(R, a, {}, [a.product]); await decoy(R, "suppliers"); const x = await attempt(R, () => orderTask(R, a, h.root, { detail_supplier_id: b.supplier })); await R.query("ROLLBACK"); return x ? `${x.code} ${x.constraint}` : "저장됨"; };
+    assert.equal(await app(), "23503 read_snapshot_task_detail_supplier"); await db.query(fooled); assert.equal(await app(), "저장됨"); await db.query(SOURCES); }
   // 앞의 guard가 보지 않는 열은 실제 표에서 본다. 이 trigger를 끄면 저장된다.
   { const four = async () => { await begin(db, a); const h = await home(db, a, {}, [a.product]), r = [await attempt(db, () => insert(db, "read_snapshot_products", { ...a.s, snapshot_id: h.root, product_id: b.product, product_name: "상품", normalized_name: "상품", registered_position: 9, urgent_position: 9, work_position: 9 })), await attempt(db, () => orderTask(db, a, h.root, { detail_supplier_id: b.supplier })), await attempt(db, () => orderTask(db, a, h.root, { action_key: "claim", category: "클레임", claim_type: "return", claim_task: "collection_notice", claim_state: "회수진행", prior_return_type: "return", prior_return_supplier_id: b.supplier }))].map(x => x ? `${x.code} ${x.constraint}` : "저장됨"); await db.query("ROLLBACK"); return r; };
     assert.deepEqual(await four(), ["23503 read_snapshot_products_seller_id_product_id_fkey", "23503 read_snapshot_task_detail_supplier", "23503 read_snapshot_task_prior_supplier"]);
     for (const t of ["read_snapshot_products", "read_snapshot_tasks"]) await db.query(`ALTER TABLE ${t} DISABLE TRIGGER read_snapshot_sources`); assert.deepEqual(await four(), ["저장됨", "저장됨", "저장됨"]); for (const t of ["read_snapshot_products", "read_snapshot_tasks"]) await db.query(`ALTER TABLE ${t} ENABLE TRIGGER read_snapshot_sources`); }
-  out("SR02 없는 행과 다른 판매자의 행은 열 18개 모두 전의 외래 키와 같은 번호·이름으로 거부하고, 두 경우의 오류 글과 상세가 같음. 여러 행 가운데 하나만 틀려도 문장 전체가 거부됨. 열이나 trigger를 하나씩 뺀 변이는 저장됨");
+  out("SR02 없는 행과 다른 판매자의 행은 열 18개 모두 전의 외래 키와 같은 번호·이름으로 거부하고, 두 경우의 오류 글과 상세가 같음. 여러 행 가운데 하나만 틀려도(600행의 마지막 하나 포함) 문장 전체가 거부됨. 앱이 부모와 이름이 같은 임시 표를 만들어도 속지 않음. 열이나 trigger를 하나씩 뺀 변이, 앞의 500행만 보는 변이, 임시 표를 먼저 찾는 변이는 저장됨");
 
   // SR05 UPDATE와 ON CONFLICT DO UPDATE. 스냅숏은 고치지 못한다. 있던 read_snapshot_guard가 owner까지 거부하고, 앱과 정리 역할은 권한이 없다.
   /** 여덟 표에 한 행씩. */
