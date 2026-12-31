@@ -12,16 +12,6 @@ type Task = Selectable<Database["read_snapshot_tasks"]>;
 type Detail = S["HomeTaskDetail"];
 type Extra = { detail?: Detail; salesChannels?: S["HomeSalesChannel"][] | null };
 
-/** 상품과 연결되지 않은 할 일의 연결 줄. 스냅샷에 고정한 이름이다. 계약이 담지 못하는 옵션이면 undefined다. */
-export function taskListing(row: Task): S["HomeTaskListing"] | undefined {
-  if (row.relation !== "unlinked_sale" && row.relation !== "unlinked_claim" || row.listing_source_id === null || row.option_name === null || Array.from(row.option_name).length > 500) return undefined;
-  const external = row.listing_external_product_id, name = row.listing_product_name!;
-  if (external === null && Array.from(name).length > 200) return undefined;
-  return { salesSourceId: row.listing_source_id, productName: cut(name, 200), optionName: row.option_name, listingIdentity: external === null
-    ? { kind: "product_name", externalProductId: null, productNameRaw: name, optionText: row.option_name }
-    : { kind: "external_product_id", externalProductId: external, productNameRaw: null, optionText: row.option_name } };
-}
-
 /** 저장된 답은 공급처가 없다는 표시로도 쓰인다. 답을 보이는 종류는 품절과, 출고를 막거나 이미 나간 취소뿐이다. */
 const answers = (row: Task) => row.action_key === "supplier_resolution" || row.claim_type === "cancel" && (row.claim_task === "cancel_before_shipping" || row.claim_task === "already_shipped");
 const asksSupplier = new Set(["cancel_before_shipping", "cancel_while_sending", "canceled_shipment", "collection_notice", "collection_delayed", "shipment_resume_notice", "send_back_to_customer"]);

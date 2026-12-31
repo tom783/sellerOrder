@@ -41,8 +41,8 @@ export class ReadProvider {
     return { facts: await this.snapshotFacts(context, needsCatalog ? "catalog" : "home_projection") };
   }
 
-  async current(context: TenantContext): Promise<{ facts: SourceFacts; home: HomeFacts }> {
-    const facts = await this.snapshotFacts(context), home = await this.home.load(context, facts);
+  async current(context: TenantContext, options?: { includeExcluded: boolean }): Promise<{ facts: SourceFacts; home: HomeFacts }> {
+    const facts = await this.snapshotFacts(context), home = await this.home.load(context, facts, options);
     const batchesWithItems = new Set(home.items.map(item => item.batch_id));
     const unknownRoutes = home.dispatches.filter(batch => batch.channel_snapshot !== "self" && batch.channel_snapshot !== "manual" && batch.channel_snapshot !== "trade_link"
       && batchesWithItems.has(batch.id) && batch.state !== "취소됨" && (batch.delivered_at === null || batch.state === "전달실패"));
@@ -75,7 +75,7 @@ export class ReadProvider {
   async getHomeSummary(context: TenantContext, query: ReadQuery) { const { facts, home } = await this.homeRequest(context, query); return this.homePages.summary(context, facts, query, home); }
 
   async getHomeMenuSummary(context: TenantContext): Promise<S["HomeMenuSummary"]> {
-    const { facts, home } = await this.current(context);
+    const { facts, home } = await this.current(context, { includeExcluded: false });
     const { tasks, unconfirmed } = storableHomeTasks(home);
     const liveRows = await liveHomeTaskCheckRows(context, facts, tasks);
     const { rows, unclassified } = classifiedHomeTasks(liveRows, "home_unclassified_menu_tasks");
