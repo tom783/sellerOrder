@@ -68,7 +68,7 @@ async function seedExceptionSnapshotCase() {
   return isolated;
 }
 
-async function changeSnapshotException(sellerId: string, userId: string, taskId: string, transition: "in_progress" | "resolve") {
+async function changeSnapshotException(sellerId: string, userId: string, taskId: string, transition: "in_progress" | "resolve", salesName?: string) {
   const ids: { exception_id: string }[] = (await pg.setup.query("SELECT unnest(exception_ids) AS exception_id FROM read_snapshot_tasks WHERE seller_id=$1 AND id=$2", [sellerId, taskId])).rows;
   expect(ids).toHaveLength(1);
   await pg.setup.query("BEGIN");
@@ -79,11 +79,52 @@ async function changeSnapshotException(sellerId: string, userId: string, taskId:
     const updated = await pg.setup.query("UPDATE exceptions SET state=$2,resolved_at=CASE WHEN $2='해결됨' THEN clock_timestamp() ELSE NULL END,due_at=clock_timestamp()-interval '1 day',version=version+1 WHERE id=$1 AND state=$3 RETURNING version", [ids[0]!.exception_id, rule.to, rule.from]);
     expect(updated.rowCount).toBe(1);
     await pg.setup.query("INSERT INTO state_events(seller_id,domain,exception_id,transition_id,from_state,to_state,aggregate_version,actor_type,occurred_at,policy_revision,correlation_id) VALUES($1,'exception',$2,$3,$4,$5,$6,'system',clock_timestamp(),'합성',gen_random_uuid())", [sellerId, ids[0]!.exception_id, rule.id, rule.from, rule.to, updated.rows[0].version]);
+    if (salesName) await pg.setup.query("UPDATE sales_sources SET label=$2 WHERE seller_id=$1 AND retired_at IS NULL", [sellerId, salesName]);
     await pg.setup.query("COMMIT");
   } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
 }
 
 describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
+  it("일곱 실제 HTTP 작업과 세 선택 읽기는 스냅숏 표만 쓰고 일반 읽기는 읽기 전용이다", async () => {
+    const read = http.api.read.bind(http.api);
+    const observed = new Map<string, string>();
+    const audit = vi.spyOn(http.api, "read").mockImplementation((request, operation, work) => read(request, operation, async (context, query) => {
+      const response = await work(context, query);
+      const { rows } = await sql<{ name: string }>`
+        select relname as name from pg_stat_xact_user_tables where schemaname='public'
+          and n_tup_ins+n_tup_upd+n_tup_del>0
+      `.execute(context.tx);
+      expect(rows.filter(row => !row.name.startsWith("read_snapshot")), operation).toEqual([]);
+      const state = await sql<{ transaction_read_only: string }>`show transaction_read_only`.execute(context.tx);
+      observed.set(query.taskSelection?.kind ?? operation, state.rows[0]!.transaction_read_only);
+      return response;
+    }));
+    try {
+      const first = await summary();
+      const tasks = await body<S["HomeTaskPage"]>(`/home/tasks?homeSnapshot=${first.snapshot}&limit=1`);
+      const task = tasks.items[0]!;
+      for (const selection of [
+        { kind: "task_ids", ids: [task.id] },
+        { kind: "listing", relation: "unlinked_claim", salesSourceId: data.sourceId,
+          listingIdentity: { kind: "external_product_id", externalProductId: "external-home", productNameRaw: null, optionText: "" } },
+        { kind: "processing_target", processingAction: "template_input",
+          target: { kind: "order_item", id: item, salesSourceId: null, listingIdentity: null } },
+      ]) {
+        const query = new URLSearchParams({ homeSnapshot: first.snapshot, taskSelection: JSON.stringify(selection) });
+        await body(`/home/tasks?${query}`);
+      }
+      const product = data.productIds[0]!;
+      for (const path of [`/home/dispatches?homeSnapshot=${first.snapshot}`,
+        `/home/products/${product}/dispatches?homeSnapshot=${first.snapshot}`, "/home/product-sales", "/listing-connection-rows",
+        "/products", `/products/${product}`, "/dashboard"]) await body(path);
+      expect(Object.fromEntries(observed)).toEqual({
+        getHomeSummary: "off", listHomeTasks: "off", task_ids: "off", listing: "off", processing_target: "off",
+        listHomeDispatches: "off", listHomeProductDispatches: "off", listHomeProductSales: "off",
+        listListingConnectionRows: "off", listProducts: "off", getProduct: "on", getDashboard: "on",
+      });
+    } finally { audit.mockRestore(); }
+  });
+
   it("매칭 요청과 같은 주문에 생긴 클레임은 연결 근거에 합치지 않는다", async () => {
     const isolated = await pg.owner("매칭 클레임 판매자"), seeded = await seedReadProvider(pg, isolated);
     const batch = await seedTodayDispatch(pg, isolated, seeded);
@@ -178,7 +219,31 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
     const path = `/home/tasks?homeSnapshot=${first.snapshot}&limit=1&cursor=${first.nextCursor}`;
     const before = await body<S["HomeTaskPage"]>(path, isolated.token);
     expect(before.items).toHaveLength(1);
-    await changeSnapshotException(isolated.sellerId, isolated.userId, before.items[0]!.id, "in_progress");
+    const read = http.api.read.bind(http.api), started = Promise.withResolvers<void>(), release = Promise.withResolvers<void>();
+    const pause = vi.spyOn(http.api, "read").mockImplementationOnce((request, operation, work) => read(request, operation, async (...args) => {
+      started.resolve();
+      await release.promise;
+      return work(...args);
+    }));
+    const pending = body<S["HomeTaskPage"]>(path, isolated.token);
+    try {
+      await Promise.race([started.promise, pending.then(() => { throw new Error("홈 조회가 경합 지점에 이르지 않았습니다."); })]);
+      await changeSnapshotException(isolated.sellerId, isolated.userId, before.items[0]!.id, "in_progress", "바뀐 판매처 이름");
+      release.resolve();
+      const whole = await pending;
+      expect({ ...whole, items: itemsWithoutDetailAsOf(whole.items) }).toEqual({ ...before, items: itemsWithoutDetailAsOf(before.items) });
+    } finally {
+      release.resolve();
+      await Promise.allSettled([pending]);
+      pause.mockRestore();
+    }
+    const current = await body<S["HomeTaskPage"]>(path, isolated.token);
+    expect(current.items[0]!.state).toBe("담당중");
+    expect(current.items[0]!.salesChannels).toMatchObject([{ name: "바뀐 판매처 이름" }]);
+    expect(itemsWithoutDetailAsOf(current.items)).toEqual(itemsWithoutDetailAsOf(before.items.map(task => ({
+      ...task, state: "담당중", salesChannels: current.items[0]!.salesChannels,
+    }))));
+    await pg.setup.query("UPDATE sales_sources SET label='합성 직접 판매' WHERE seller_id=$1 AND retired_at IS NULL", [isolated.sellerId]);
     await changeSnapshotException(isolated.sellerId, isolated.userId, before.items[0]!.id, "resolve");
     const after = await body<S["HomeTaskPage"]>(path, isolated.token);
     expect(itemsWithoutDetailAsOf(after.items)).toEqual(itemsWithoutDetailAsOf(before.items));
