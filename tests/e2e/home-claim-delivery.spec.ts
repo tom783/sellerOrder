@@ -633,6 +633,7 @@ test("409 뒤 클레임이 다른 상품에서 확인되면 닫혔다고 하지 
   await page.goto(home);
   await save(page).click();
   await expect.poll(() => live.selectionQueries.map(query => query.get("homeSnapshot"))).toEqual(["moved-claim"]);
+  await expect(details(page).getByText("그사이 주문이 바뀌었어요. 확인하고 다시 눌러 주세요", { exact: true })).toBeVisible();
   await expect(page.getByText("그사이 주문이 바뀌어 이 할 일은 닫혔어요. 지금 할 일을 확인해 주세요", { exact: true })).toHaveCount(0);
   await expect(page.getByText("보던 할 일은 처리됐거나 없어졌어요", { exact: true })).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(fixtureProductId(1)));
