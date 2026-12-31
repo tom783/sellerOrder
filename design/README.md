@@ -2,19 +2,20 @@
 
 화면을 만들거나 검수하거나 구현하기 전에 이 한 장을 먼저 읽는다. 지난 대화는 읽지 않는다. 120줄 안으로 둔다.
 
-- 주인: 디자인 총괄 · 마지막 정리: 2026-12-28
-- 현재 홈 기준은 판매자 홈 v2 확정판이다. Figma 페이지 끝의 `v2`는 12월 20일 재설계 이후의 이관 버전이다.
+- 주인: 디자인 총괄 · 마지막 정리: 2026-12-31
+- 현재 홈 기준은 판매자 홈 v2 확정판이다. Figma 페이지 끝의 `v1`과 `v2`는 12월 20일 재설계 전후의 이관 버전이다.
 
 ## 읽는 순서
 
 1. 이 문서 → 2. [정책](../DESIGN.md)(결정표: 왜 이 디자인인가) → 3. 맡은 화면에 쓰이는 블록 문서 → 4. 값이 필요하면 [토큰](base.tokens.json)
 - 오너가 싫다고 한 것과 좋다고 한 것은 [피드백](feedback.md)과 공용 `design-charter`의 오너 취향 원장에 있다.
+- 시안과 검수 자료는 [20 디자인 · 방향 시안 · v2](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1-9)와 [21 디자인 · 작업 · 과거 v1 포함 · v2](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1-10)에서 찾는다. 개발 기준은 아래 22 확정판에서 찾는다.
 
 ## 지금 상태
 
 - 결정표: 확정 13 · 미정 0 · [DESIGN.md](../DESIGN.md)
 - 화면 개발을 시작한다. 결정표 열세 줄과 홈이 모두 확정되어 오너가 둔 조건(F-028)이 채워졌다(F-042). 자리를 비운 동안 카드(F-039)는 홈보다 나중에 붙어도 된다
-- [22 디자인 · 확정 · 과거 v1 포함 · v2](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1-11)에서 판매자 홈 v2 [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=652-1190) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=892-50048) 확정판(F-042, 오너 2026-12-24)과 [개발 메모](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1034-12434)를 연다. 같은 페이지의 [구 홈 v1](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=581-11791)은 개발 금지다.
+- [22 디자인 · 확정 · 과거 v1 포함 · v2](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1-11)의 [개발 목차](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=351-10039)에서 시작한다. 판매자 홈 v2 [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=652-1190) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=892-50048) 확정판(F-042, 오너 2026-12-24)과 [개발 메모](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1034-12434)도 같은 페이지에 있다. [구 홈 v1](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=581-11791)은 개발 금지다.
 - 확정: 홈에서 할 일을 눌렀을 때의 상세 [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1051-50156) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1057-50164)(오너 2026-12-25, F-043). 나머지 할 일의 상세 [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1097-50221) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1098-50251)(오너 2026-12-25, F-047)
 - 확정: 발주 시각과 쉬는 날 [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1205-50324) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1143-50282)(오너 2026-12-25, F-048·F-051·F-052). 누르는 것의 [상태 판](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1229-50384)
 - [22 디자인 · 확정 · v2 (2)](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1580-13384)에는 상품의 발주 설정과 공급처 바꾸기 [PC](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1519-50353) · [휴대폰](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1520-50358) 확정판(오너 2026-12-26, F-053·F-054·F-055)과 아래 주문 상세·목록 확정판이 있다.
@@ -24,6 +25,11 @@
 - [22 디자인 · 확정 · v2 (3)](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1800-2)에서 기존 상품 연결의 새 상품·옵션·수량을 고르는 중 바뀔 주문을 먼저 보고, 저장 직전에 최신 연결과 주문을 다시 확인하는 흐름을 확정했다(오너 2026-12-27, F-060). [상품 연결과 변경 확인](blocks/product-mapping.md) · [확정 시안과 시작점](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1803-11433) · [Figma 개발 메모](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1803-11452)
 - [22 디자인 · 확정 · v2 (4)](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1946-2)에서 홈 발송 확인의 판매처 상태·송장과 발송 기한을 나누고, 판매처 확인을 PC는 두 답 옆에, 휴대폰은 고정된 두 답 위에 두기로 확정했다(오너 2026-12-28, F-061). 발주 요약의 빠진 주문과 받은 파일, 주문 상세의 공급처 발송 정정도 확정판에서 이어 본다. [할 일 상세](blocks/task-detail.md#발송-확인) · [발주 요약](blocks/order-summary.md) · [주문 상세](blocks/order-detail.md#공급처-발송-정정) · [개발 인계](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=1947-20)
 - 2026-12-31 기준 `main`에서 확인한 분할판의 웹 구현 범위는 (2) 다음 발주 조회와 기본 주문 목록, (3) 홈에서 연결 필요 목록으로 이동해 조회, (4) 발주 요약의 빠진 주문·까닭 표시와 확인 가능한 할 일로 이동이다. 발주 설정 편집·주문 상세·주문 검색, 연결 변경의 미리보기·확인·저장, 발송 확인의 두 답과 공급처 발송 정정 화면은 각각 개발에 참고할 확정 시안이다.
+
+## 과거 디자인 기록
+
+- 파일 맨 아래 [구분선](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=2063-38)과 [과거 버전](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=2063-39) 아래에 [[과거] 20 디자인 · 방향 시안 · v1](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=2077-83925), [[과거] 21 디자인 · 작업 · v1](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=2077-83926), [[과거] 22 디자인 · 확정 · v1](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=2077-83927), [[과거] 23 새 기준 · v1](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=442-2)이 차례로 있다. 22 과거 페이지에서 흐름 01·02·04·05 기록과 구조 점검을 찾을 수 있다.
+- 시작점·원본·링크가 있는 과거 작업 묶음은 21 본판에, 이전 흐름 01~06 화면과 구 홈은 22 본판에 남아 있다. [공통 참조](https://www.figma.com/design/QOAkekHUgPFNWlHx5S6K8O?node-id=571-512)는 21·22의 (2)에서 사용한다.
 
 ## 아직 정하지 않은 것
 
