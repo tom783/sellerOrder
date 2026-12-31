@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { sql, type Transaction } from "kysely";
 import type { Database } from "@sellerorder/db";
 import { ApiError } from "./problem.ts";
+import type { ReadOperation } from "./read-request.ts";
 
 export function tokenHash(value: string): string { return createHash("sha256").update(value).digest("hex"); }
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -26,6 +27,25 @@ export function authAccessError(error: unknown): unknown {
   return error;
 }
 
+export const snapshotReadOperations: readonly ReadOperation[] = Object.freeze([
+  "getHomeSummary",
+  "listHomeTasks",
+  "listHomeDispatches",
+  "listHomeProductDispatches",
+  "listHomeProductSales",
+  "listProducts",
+  "listListingConnectionRows",
+]);
+
+async function assertReadAccess(tx: Transaction<Database>, sessionId: string, operation: "read" | ReadOperation) {
+  // Continuations also need the snapshot lock. All other reads become read-only here.
+  if (operation !== "read" && snapshotReadOperations.includes(operation)) {
+    await sql`select so_assert_auth_read(${sessionId}::uuid, true)`.execute(tx);
+  } else {
+    await sql`select so_assert_auth_read(${sessionId}::uuid)`.execute(tx);
+  }
+}
+
 /** The user selector narrows auth RLS; only the complete token hash authenticates it. */
 export class OwnerSessions {
   readonly manifestDigest: string;
@@ -35,12 +55,12 @@ export class OwnerSessions {
     this.manifestDigest = manifestDigest; this.origin = origin;
   }
 
-  async authenticate(tx: Transaction<Database>, credential: ReturnType<typeof ownerCredential>) {
+  async authenticate(tx: Transaction<Database>, credential: ReturnType<typeof ownerCredential>, access: "write" | "read" | ReadOperation = "write") {
     const { userId, tokenDigest } = credential;
     if (!/^[a-f0-9]{64}$/.test(this.manifestDigest)) throw new Error("동의 배포 snapshot 설정이 필요합니다.");
     await sql`set local role sellerorder_auth`.execute(tx);
     await sql`select set_config('app.user_id', ${userId}, true), set_config('app.consent_manifest_digest', ${this.manifestDigest}, true)`.execute(tx);
-    // Lookup does not lock sellers/session first. The G11 guard locks user → connection → session → fence.
+    // Resolve the credential without row locks. The DB guards take locks in their own order.
     const session = await tx.selectFrom("seller_sessions as session")
       .innerJoin("users as user", "user.id", "session.user_id")
       .innerJoin("sellers as seller", "seller.id", "session.seller_id")
@@ -55,7 +75,8 @@ export class OwnerSessions {
       .executeTakeFirst();
     if (!session) throw new ApiError("UNAUTHENTICATED");
     try {
-      await sql`select so_assert_auth_access(${session.id}::uuid, 'owner')`.execute(tx);
+      if (access === "write") await sql`select so_assert_auth_access(${session.id}::uuid, 'owner')`.execute(tx);
+      else await assertReadAccess(tx, session.id, access);
     } catch (error) { throw authAccessError(error); }
     return { sellerId: session.seller_id, actor: { type: "owner" as const, id: session.user_id }, csrfHash: session.csrf_secret_hash };
   }

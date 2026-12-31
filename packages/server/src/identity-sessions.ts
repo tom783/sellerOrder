@@ -26,10 +26,10 @@ export class VerifiedIdentitySessions {
       const run = () => writeTransaction(this.db, deadline, async tx => {
         await sql`set local role sellerorder_auth`.execute(tx);
         await sql`select set_config('app.user_id',${identity.userId},true),set_config('app.consent_manifest_digest',${this.manifest.digest},true)`.execute(tx);
-        let user = await tx.selectFrom("users").selectAll().where("id", "=", identity.userId).forUpdate().executeTakeFirst();
+        let user = await tx.selectFrom("users").selectAll().where("id", "=", identity.userId).forNoKeyUpdate().executeTakeFirst();
         if (!user) {
           await tx.insertInto("users").values({ id: identity.userId, auth_subject: identity.subject, display_name: identity.displayName }).execute();
-          user = await tx.selectFrom("users").selectAll().where("id", "=", identity.userId).forUpdate().executeTakeFirstOrThrow();
+          user = await tx.selectFrom("users").selectAll().where("id", "=", identity.userId).forNoKeyUpdate().executeTakeFirstOrThrow();
         }
         if (user.auth_subject !== identity.subject) throw new Error("검증 신원 namespace 불일치");
         if (!user.current_kakao_connection_id) {
