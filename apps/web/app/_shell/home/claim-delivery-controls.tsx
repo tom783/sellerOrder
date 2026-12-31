@@ -57,7 +57,7 @@ export function ClaimDeliveryControls(props: ControlsProps) {
 }
 function DeliveryButtons({ action, props, claimId, claim, manual, notice }: ControlsProps) {
   const { home } = useWorkData(), { taskKey: selectedTask } = useHomeSelection(), { entry, start, resume, retryAt } = useClaimDelivery();
-  const { task, productId, fresh, round } = props;
+  const { task, productId, fresh } = props;
   const taskKey = taskIdentity(task), picked = productId ?? selectedTask;
   const own = entry?.action === action && entry.claimId === claimId && entry.taskKey === taskKey && entry.picked === picked ? entry : null;
   const phase = own?.phase, inline = phase?.kind === "inline" ? phase : null;
@@ -67,8 +67,8 @@ function DeliveryButtons({ action, props, claimId, claim, manual, notice }: Cont
   const { status, copyMessage } = useCopyMessage(message);
   const button = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
-    if (!own && claimId && picked) resume({ action, claimId, picked, taskKey }, round, button.current);
-  }, [own, action, claimId, picked, taskKey, round, resume]);
+    if (!own && claimId && picked) resume({ action, claimId, picked, taskKey }, home.round, button.current);
+  }, [own, action, claimId, picked, taskKey, home.round, resume]);
   useLayoutEffect(() => { if (own && inline) restoreClaimFocus(own, button.current); }, [own, inline]);
   const revision = claim.value.status === "ready" ? claim.value.data.revision : undefined;
   const label = action === "back" ? copy.sentBack : copy.delivered;
@@ -85,7 +85,7 @@ function DeliveryButtons({ action, props, claimId, claim, manual, notice }: Cont
         onClick={event => {
           if (claimId && picked && revision !== undefined) start({
             action, claimId, taskKey, picked, name: task.products.find(value => value.productId === productId)?.productName ?? listedName(task),
-            revision, round, focus: claimFocus(event.currentTarget, claimListRowIdentity(task, productId)), reload: home.retry,
+            revision, round: home.round, focus: claimFocus(event.currentTarget, claimListRowIdentity(task, productId)), reload: home.retry,
           });
         }}>{phase?.kind === "saving" ? copy.saving : label}</Button>
       {inline?.login && <a className={controlClass("text")} href={claimLoginPath}>{copy.login}</a>}

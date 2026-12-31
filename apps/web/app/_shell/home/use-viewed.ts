@@ -1,75 +1,76 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { DetailTask, ShownTasks } from "./product-tasks.ts";
+import { useCallback, useEffect, useState } from "react";
+import type { DetailTask, ShownTasks, TaskCheck } from "./product-tasks.ts";
 import { useClaimDelivery } from "./claim-delivery-state.tsx";
 import { useHomeSelection } from "./selection-state.tsx";
-import type { TaskEvidence } from "./task-evidence.tsx";
+import { useTaskEvidence } from "./task-evidence.tsx";
 import { taskIdentity } from "./task-rows.ts";
+import { useWorkData } from "../work-data.tsx";
 
-const folded = "folded";
 type Checked = Pick<ShownTasks, "check" | "fresh">;
-const has = (check: NonNullable<Checked["check"]>, key: string) => check.items.some(task => taskIdentity(task) === key);
-const complete = (check: Checked["check"]): check is NonNullable<Checked["check"]> => Boolean(check?.complete && !check.items.some(task => task.newer));
+const has = (check: TaskCheck, key: string) => check.items.some(task => !task.newer && taskIdentity(task) === key);
+const complete = (check: TaskCheck | null): check is TaskCheck => Boolean(check?.complete && !check.items.some(task => task.newer));
 
 /** 주소에서 처음 여는 할 일만 R493을 따른다. 이미 연 뒤에는 R422가 보던 일을 관리한다. */
-export function useAddressedTask(scope: string, initialTask: string | null, tasks: DetailTask[], { check, fresh }: Checked, productId: string | null, evidence?: TaskEvidence) {
+export function useAddressedTask(scope: string, initialTask: string | null, tasks: DetailTask[], { check, fresh }: Checked, productId: string | null) {
   const { returnFromMissingDetail } = useHomeSelection();
-  const address = JSON.stringify([scope, initialTask]), opened = useRef<string | null>(null);
+  const address = JSON.stringify([scope, initialTask]);
+  const [opened, setOpened] = useState<string | null>(null);
   const found = initialTask !== null && tasks.some(task => !task.newer && taskIdentity(task) === initialTask);
-  useEffect(() => {
-    if (opened.current !== address) opened.current = null;
-    if (found && fresh) opened.current = address;
-  }, [address, found, fresh]);
-  const unresolved = initialTask !== null && !found && opened.current !== address;
+  if (found && fresh && opened !== address) setOpened(address);
+  else if (opened !== null && opened !== address) setOpened(null);
+  const unresolved = initialTask !== null && !found && opened !== address;
   const missing = unresolved && fresh && complete(check) && !has(check, initialTask);
-  const whole = evidence ? evidence.check : check, request = evidence?.request;
-  useEffect(() => { if (missing) request?.(); }, [missing, request]);
-  const gone = missing && complete(whole) && !has(whole, initialTask);
+  const evidence = useTaskEvidence(initialTask, missing);
+  const gone = missing && complete(evidence.check) && !has(evidence.check, initialTask);
   const remainingProduct = tasks.length > 0 ? productId : null;
   useEffect(() => { if (gone) returnFromMissingDetail(remainingProduct); }, [gone, remainingProduct, returnFromMissingDetail]);
-  if (!unresolved) return null;
-  if (gone) return "missing";
-  return missing && evidence && !whole ? "evidence" : "unresolved";
+  return { unresolved, evidence };
 }
 
-/** 없어졌다고 알린 할 일이 새로 확인한 할 일에 다시 있으면 알림을 지운다. 다 읽지 못한 답이어도 있는 것은 있는 것이다. */
-export function useReturned({ check, fresh }: Checked) {
-  const { missed, miss } = useHomeSelection(), returned = missed !== null && fresh && check !== null && has(check, missed);
+/** 일부만 읽은 답에서도 같은 정본 대상이 더 새 기준에 있으면 알림을 지운다. */
+export function ReturnCheck() {
+  const { missed, miss } = useHomeSelection(), { home } = useWorkData();
+  const newBasis = missed !== null && home.state.status === "ready" && home.state.data.snapshot !== missed.snapshot;
+  const { check } = useTaskEvidence(missed?.key ?? null, newBasis);
+  const returned = newBasis && check !== null && Date.parse(check.asOf) > Date.parse(missed.asOf) && has(check, missed.key);
   useEffect(() => { if (returned) miss(null); }, [returned, miss]);
+  return null;
 }
-/**
- * 보던 할 일이 다시 읽은 할 일에 없으면 목록 위에 알린다(R422). 고른 칸에서만 빠진 것은 없어진 것이 아니라서 전체 할 일에서 찾는다.
- * picked는 고른 상품이나 줄이고, tasks는 거기에 보이는 할 일이다. 다시 확인하는 중이거나 sure가 아니면 못 읽은 할 일일 수 있어 판단은 미루고, 그 사이 보는 할 일이 바뀐 것만 적어 둔다.
- * 보던 것이 하나도 남지 않으면 onEmpty를 부른다. 펼친 할 일을 바꾸는 함수와 전체 근거가 필요한지를 돌려준다.
- */
-export function useViewed(picked: string, tasks: DetailTask[], { check, fresh }: Checked, sure: boolean, onEmpty?: () => void, evidence?: TaskEvidence) {
-  const { miss } = useHomeSelection();
-  const { entry } = useClaimDelivery();
-  const viewed = useRef<{ picked: string; key: string } | null>(null), [open, setOpen] = useState<{ key: string | null; chosen: boolean } | null>(null);
-  const count = tasks.length, openKey = open && (open.key ?? folded);
-  const shown = count === 1 ? taskIdentity(tasks[0]!) : openKey === folded || tasks.some(task => taskIdentity(task) === openKey) ? openKey : null;
-  const chosen = open?.chosen === true && openKey === shown;
-  const whole = evidence ? evidence.check : check, request = evidence?.request;
-  const before = viewed.current?.picked === picked ? viewed.current.key : undefined;
-  const needsEvidence = Boolean(evidence && whole === null && sure && check && before !== undefined && (before === folded ? !count : !has(check, before)));
-  useReturned({ check, fresh });
+
+/** 고른 칸에서 빠졌으면 보던 일 하나를 새 기준에서 확인한다(R422). 직접 다른 일을 펴는 순간 그 일의 확인은 끝난다. */
+export function useViewed(picked: string, tasks: DetailTask[], { check, fresh }: Checked, sure: boolean, onEmpty?: () => void) {
+  const { miss } = useHomeSelection(), { entry } = useClaimDelivery();
+  const snapshot = check?.snapshot;
+  const [viewed, setViewed] = useState<{ picked: string; key: string; check: TaskCheck } | null>(null);
+  const [open, setOpen] = useState<{ picked: string; key: string | null } | null>(null);
+  const before = viewed?.picked === picked ? viewed : null;
+  const opening = open?.picked === picked ? open : null;
+  const shown = tasks.length === 1 ? taskIdentity(tasks[0]!) : opening?.key ?? null;
+  const claimManaged = entry?.picked === picked && entry.taskKey === before?.key;
+  const absent = before !== null && check !== null && !has(check, before.key);
+  const missing = Boolean(!claimManaged && absent && fresh && sure && snapshot && snapshot !== before.check.snapshot
+    && Date.parse(check.asOf) >= Date.parse(before.check.asOf));
+  const evidence = useTaskEvidence(before?.key ?? null, missing);
+  const confirmed = missing && complete(evidence.check);
+  const gone = before !== null && confirmed && !has(evidence.check!, before.key);
   useEffect(() => {
-    if (viewed.current?.picked !== picked) viewed.current = null;
-    if (!check) return;
-    const before = viewed.current?.key, missing = before !== undefined && (before === folded ? !count : !has(check, before));
-    if (missing && fresh && sure && whole === null) request?.();
-    const gone = missing && (before === folded || whole === null || !has(whole, before));
-    const certain = fresh && sure && complete(whole);
-    if (gone && certain) {
-      viewed.current = null;
-      if (entry?.taskKey !== before || entry.picked !== picked) {
-        miss(before);
-        if (!count) onEmpty?.();
-      }
+    if (!gone || !before || !evidence.check || !snapshot) return;
+    setViewed(null);
+    if (entry?.taskKey !== before.key || entry.picked !== picked) {
+      miss({ key: before.key, asOf: evidence.check.asOf, snapshot });
+      if (!tasks.length) onEmpty?.();
     }
-    // 확정 전 답에서 보던 것이 안 보여 저절로 펼쳐진 것은 보던 것이 아니다. 판매자가 직접 펼쳤으면 그것이 보던 것이다.
-    if (count && shown !== null && (!gone || certain || chosen)) viewed.current = { picked, key: shown };
-  }, [picked, check, whole, request, fresh, sure, count, shown, chosen, miss, onEmpty, entry]);
-  const onOpen = useCallback((key: string | null, chosen: boolean) => setOpen({ key, chosen }), []);
-  return { onOpen, needsEvidence };
+  }, [gone, before, evidence.check, entry, picked, miss, tasks.length, onEmpty, snapshot]);
+
+  // 자동으로 다음 일을 펼쳐도 보던 일의 확인이 끝날 때까지 그 기록을 유지한다.
+  const present = check !== null && shown !== null && tasks.some(task => !task.newer && taskIdentity(task) === shown);
+  if (!gone && (!absent || confirmed) && fresh && present && snapshot && (viewed?.picked !== picked || viewed.key !== shown || viewed.check !== check)) {
+    setViewed({ picked, key: shown, check });
+  }
+  const onOpen = useCallback((key: string | null, chosen: boolean) => {
+    setOpen({ picked, key });
+    if (chosen) setViewed(key !== null && check ? { picked, key, check } : null);
+  }, [picked, check]);
+  return { onOpen, evidence };
 }

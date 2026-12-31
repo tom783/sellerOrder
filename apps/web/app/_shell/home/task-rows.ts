@@ -38,7 +38,7 @@ export const listedName = ({ listing, target }: Pick<DetailTask, "listing" | "ta
 };
 /** 다시 확인해도 같은 할 일을 가리키는 값. 할 일의 id는 확인할 때마다 바뀌고, 처리 종류와 대상이 같으면 한 건이다. */
 export const taskIdentity = ({ id, processingAction, target }: Pick<DetailTask, "id" | "processingAction" | "target">) => !processingAction || !target ? id
-  : JSON.stringify([processingAction, target.kind, target.id ?? null, target.salesSourceId && target.listingIdentity ? listingKey({ salesSourceId: target.salesSourceId, listingIdentity: target.listingIdentity }) : null]);
+  : JSON.stringify([processingAction, target.kind, target.id ?? null, target.salesSourceId && target.listingIdentity ? listingKey({ salesSourceId: target.salesSourceId, listingIdentity: target.listingIdentity }) : null, ...(target.scope ? [target.scope] : [])]);
 
 /** 발주 요약에서 연결되지 않은 판매의 할 일 하나를 상세로 연다. */
 export const unlinkedTaskDetailKey = (task: DetailTask) => `unlinked-task:${taskIdentity(task)}`;

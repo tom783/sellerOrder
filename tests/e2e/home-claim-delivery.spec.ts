@@ -296,7 +296,8 @@ for (const outcome of [
   await expect(list.getByText("보던 할 일은 처리됐거나 없어졌어요", { exact: true })).toHaveCount(0);
   await expect(list.getByRole("link", { name: /성주 참외/ })).toBeFocused();
   expect(live.productQueries.filter(query => query.get("productId") === productId).map(query => query.get("homeSnapshot"))).toEqual([summary.snapshot, live.snapshot]);
-  expect(live.requests.filter(path => path === "tasks")).toHaveLength(1);
+  expect(live.requests.filter(path => path === "tasks")).toHaveLength(0);
+  expect(live.selectionQueries).toHaveLength(1);
   if (process.env.T277320_CAPTURE && outcome.label === "자동 종료") {
     await expect(list.getByRole("link", { name: /성주 참외/ })).toHaveAttribute("aria-current", "true");
     await expect(details(page).getByRole("heading", { level: 1, name: nextProduct })).toBeVisible();
@@ -530,7 +531,7 @@ for (const width of [1440, 390]) test(`사라진 주소에서 판매자가 고�
     live.snapshot += "-closed";
     return route.fulfill({ status: 409, json: { ...problem("INVALID_TRANSITION", 409), errors: [{ path: "/claimId", code: "FOLLOWUP_AUTO_CLOSED", message: "합성 오류" }] } });
   });
-  await page.goto(`${home}&taskDetail=missing-quantity-task`);
+  await page.goto(`${home}&taskDetail=${encodeURIComponent(taskIdentity(connectionRequired))}`);
   await expect(page).toHaveURL(url => url.search === `?product=${fixtureProductId(1)}`);
   await expect(list.getByText(missing, { exact: true })).toHaveCount(1);
   await expect(list.locator("[aria-current=true]")).toHaveCount(0);
@@ -589,7 +590,7 @@ for (const width of [1440, 390]) for (const mode of closeModes) test(`자동 닫
     live.snapshot += "-closed";
     return route.fulfill({ status: 409, json: { ...problem("INVALID_TRANSITION", 409), errors: [{ path: "/claimId", code: "FOLLOWUP_AUTO_CLOSED", message: "합성 오류" }] } });
   });
-  const target = mode === "사라진 주소" ? "missing-task" : taskIdentity(resumeNotice);
+  const target = taskIdentity(mode === "사라진 주소" ? connectionRequired : resumeNotice);
   await page.goto(addressed ? `${home}&taskDetail=${encodeURIComponent(target)}` : "/");
   await expect(rowLink(currentName)).toBeVisible();
   if (mode === "사라진 주소") {
@@ -619,4 +620,20 @@ for (const width of [1440, 390]) for (const mode of closeModes) test(`자동 닫
   await expect(focus).toBeFocused();
   const messages = await spoken.all();
   expect(messages.filter(text => text === missing || text === closed)).toEqual(mode === "사라진 주소" ? [missing, closed] : [closed]);
+});
+
+test("409 뒤 클레임이 다른 상품에서 확인되면 닫혔다고 하지 않는다", async ({ page }) => {
+  const live = await scene(page, resumeNotice, claim({ cancelState: "고객철회됨" }));
+  await page.route("**/v1/claims/claim-1/resume-delivered", route => {
+    live.snapshot = "moved-claim";
+    live.tasks = [{ ...resumeNotice, products: [{ ...resumeNotice.products[0]!, productId: fixtureProductId(9) }] }];
+    const body = { ...problem("INVALID_TRANSITION", 409), errors: [{ path: "/claimId", code: "FOLLOWUP_AUTO_CLOSED", message: "합성 오류" }] };
+    return route.fulfill({ status: 409, json: body });
+  });
+  await page.goto(home);
+  await save(page).click();
+  await expect.poll(() => live.selectionQueries.map(query => query.get("homeSnapshot"))).toEqual(["moved-claim"]);
+  await expect(page.getByText("그사이 주문이 바뀌어 이 할 일은 닫혔어요. 지금 할 일을 확인해 주세요", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("보던 할 일은 처리됐거나 없어졌어요", { exact: true })).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(fixtureProductId(1)));
 });

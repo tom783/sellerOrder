@@ -34,7 +34,7 @@ export type HomeSummary = z.infer<typeof homeSummarySchema>;
 const taskProduct = z.object({ productId: z.string().min(1), productName: z.string().min(1), salesOptionId: z.string().nullable(), optionName: z.string().nullable(),
   /** 이 할 일에 든 그 상품의 주문 수. 옛 서버는 주지 않고 null은 모르는 것이다. */
   orderCount: count.nullable().optional().catch(null) });
-const listingIdentity = z.object({ kind: z.enum(["external_product_id", "product_name"]), externalProductId: z.string().nullable(), productNameRaw: z.string().nullable(), optionText: z.string() });
+export const listingIdentity = z.object({ kind: z.enum(["external_product_id", "product_name"]), externalProductId: z.string().nullable(), productNameRaw: z.string().nullable(), optionText: z.string() });
 const targetKind = z.enum(["listing_connection", "order_item", "claim", "batch", "connection", "device", "intake", "job", "ai_task", "fulfillment", "product", "sale_option", "supplier"]);
 const target = z.object({ kind: targetKind,
   id: z.string().min(1).nullable(), salesSourceId: z.string().min(1).nullable(),
@@ -42,6 +42,7 @@ const target = z.object({ kind: targetKind,
   listingIdentity: listingIdentity.nullable(),
 }).refine(value => !value.scope || value.kind === "connection").refine(value => value.kind === "listing_connection" ? value.id === null && value.salesSourceId !== null && value.listingIdentity !== null : value.id !== null && value.salesSourceId === null && value.listingIdentity === null);
 export type HomeTaskTarget = z.infer<typeof target>;
+export { target as taskTargetSchema };
 const taskGroup = z.enum(["shipping_deadline", "pending_dispatch", "stock_claim", "connection_inventory", "other"]);
 const taskKind = z.enum(["order_preparation", "inventory_out_of_stock", "inventory_low_stock", "inventory_discrepancy", "inventory_reconfirmation", "mapping_missing_fields", "supplier_item_name_missing", "supply_connection_removed", "supply_product_reconfirmation",
   "dispatch_after_due", "dispatch_time_missing", "self_ship_tracking_required"]);
@@ -165,7 +166,7 @@ const dispatchFold = z.object({ foldedBatchCount: count, overdueBatchCount: coun
     : value.foldedBatchCount >= 2 && value.earliestScheduledAt !== null && value.sameScheduledAt !== null && value.hasUrgent !== null);
 const rowKind = z.enum(["product", "shared", "unlinked_sale", "dispatch", "supplier", "unlinked_claim"]);
 const supplierTaskKind = z.enum(["dispatch_after_due", "dispatch_time_missing"]);
-const supplierTask = z.object({ taskKind: supplierTaskKind, supplierId: z.string().min(1), supplierName: z.string().min(1), orderCount: count.min(1), scheduledAt: z.iso.datetime().nullable(), earliestDeadline: dispatchDeadline.nullable() })
+export const supplierTaskSchema = z.object({ taskKind: supplierTaskKind, supplierId: z.string().min(1), supplierName: z.string().min(1), orderCount: count.min(1), scheduledAt: z.iso.datetime().nullable(), earliestDeadline: dispatchDeadline.nullable() })
   .refine(value => value.taskKind !== "dispatch_after_due" || value.scheduledAt !== null && value.earliestDeadline !== null);
 // 새 선택 필드가 더 와도 쪽 전체를 거부하지 않도록 모르는 필드는 버리고 읽는다.
 const taskRow = z.object({ id: z.string().min(1), kind: rowKind, group: taskGroup,
@@ -173,7 +174,7 @@ const taskRow = z.object({ id: z.string().min(1), kind: rowKind, group: taskGrou
   matchedProductName: z.string().min(1).max(200).nullable(), taskCount: count.min(1), urgent: z.boolean(),
   sortRevenue: z.object({ amount: z.number().int().safe(), currency: z.literal("KRW") }).nullable(),
   taskId: z.string().min(1).optional(), target: target.optional(), processingAction: z.string().min(1).optional(), optionName: z.string().optional(), dispatch: dispatchRow.optional(),
-  badge: taskBadge.nullable().optional().catch(null), listing: listing.optional(), supplierTask: supplierTask.optional(),
+  badge: taskBadge.nullable().optional().catch(null), listing: listing.optional(), supplierTask: supplierTaskSchema.optional(),
 }).refine(row => row.kind === "dispatch" ? row.group === "pending_dispatch" && row.taskCount === 1 && row.dispatch !== undefined
   : row.group !== "pending_dispatch" && row.dispatch === undefined)
   .refine(row => row.kind !== "product" || row.representativeProductId !== null && row.productCount === 1 && row.matchedProductName === null && !row.taskId && !row.target && !row.processingAction && row.optionName === undefined)

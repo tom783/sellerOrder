@@ -1,3 +1,4 @@
+import { taskIdentity } from "../../apps/web/app/_shell/home/task-rows.ts";
 import { expect, test, type Page } from "@playwright/test";
 import { claim, detailApi, detailProduct, inventory, kst, longName, lowStock, mandarin, nameMissing, others, returned, shipping, soldOut, summary, tracking, trackingSent } from "./task-detail-data.ts";
 import { fixtureProductId, problem } from "./fixtures.ts";
@@ -14,9 +15,9 @@ const productHome = (productId = firstProduct) => `/?product=${productId}&row=sh
 const color = (page: Page, name: string) => page.evaluate(token => { const probe = document.body.appendChild(document.createElement("i")); probe.style.color = `var(${token})`; const value = getComputedStyle(probe).color; probe.remove(); return value; }, name);
 const recheckList = (page: Page) => page.locator(".product-index").getByRole("button", { name: "다시 확인하기" }).click();
 const again = (page: Page) => detail(page).getByRole("button", { name: /다시 확인하기$/ });
-const wholeTasks = (url: string) => {
+const evidenceTasks = (url: string) => {
   const { pathname, searchParams: query } = new URL(url);
-  return pathname === "/v1/home/tasks" && query.get("scope") === "all" && !query.has("productId") && !query.has("view");
+  return pathname === "/v1/home/tasks" && query.get("scope") === "all" && query.has("taskSelection") && !query.has("view");
 };
 const evidenceLoading = (page: Page) => detail(page).getByText("할 일을 확인하고 있어요", { exact: true });
 const disappeared = (page: Page) => page.getByText("보던 할 일은 처리됐거나 없어졌어요", { exact: true });
@@ -301,7 +302,7 @@ test("상품을 빠르게 바꾸면 늦게 온 앞 상품의 할 일과 모르�
   expect(live.requests).toEqual([]);
 });
 
-test("상세를 연 채 다른 상품에 돌아온 할 일은 같은 기준의 전체 확인으로 알림을 지운다", async ({ page }) => {
+test("상세를 연 채 다른 상품에 돌아온 할 일은 같은 기준의 대상 확인으로 알림을 지운다", async ({ page }) => {
   const live = await detailApi(page, { tasks: [forProduct(shipping), forProduct(claim)], scoped: true, partialList: true });
   await page.goto(productHome());
   await expect(reason(page)).toHaveText(shipping.reason);
@@ -310,12 +311,20 @@ test("상세를 연 채 다른 상품에 돌아온 할 일은 같은 기준의 �
   await recheckList(page);
   await expect(disappeared(page)).toBeVisible();
   await expect(reason(page)).toHaveText(claim.reason);
-  expect(live.requests).toEqual(["tasks"]);
-  live.snapshot = "returned-home"; live.tasks = [forProduct(claim), forProduct({ ...shipping, id: "returned-elsewhere" }, secondProduct)];
+  expect(live.requests).toEqual([]);
+  expect(live.selectionQueries).toHaveLength(1);
+  live.tasks = [forProduct(claim), forProduct({ ...shipping, id: "returned-elsewhere" }, secondProduct)];
+  live.snapshot = "equal-as-of";
+  const equal = page.waitForResponse(response => evidenceTasks(response.url()) && new URL(response.url()).searchParams.get("homeSnapshot") === "equal-as-of");
+  await recheckList(page);
+  await equal;
+  await expect(disappeared(page)).toBeVisible();
+  live.snapshot = "returned-home"; live.asOf = "2026-12-24T05:21:00Z";
   await recheckList(page);
   await expect(disappeared(page)).toHaveCount(0);
   await expect(reason(page)).toHaveText(claim.reason);
-  expect(live.requests).toEqual(["tasks", "tasks"]);
+  expect(live.requests).toEqual([]);
+  expect(live.selectionQueries.map(query => query.get("homeSnapshot"))).toEqual(["removed-home", "equal-as-of", "returned-home"]);
 });
 
 test("이미 끝난 할 일 링크에서 전체 확인을 기다릴 때는 읽는 중이라고만 알린다", async ({ page }) => {
@@ -323,12 +332,12 @@ test("이미 끝난 할 일 링크에서 전체 확인을 기다릴 때는 읽�
   let release = () => {};
   const held = new Promise<void>(resolve => { release = resolve; });
   await page.route("**/v1/home/tasks?*", async route => {
-    if (wholeTasks(route.request().url())) await held;
+    if (evidenceTasks(route.request().url())) await held;
     return route.fallback();
   });
-  const requested = page.waitForRequest(request => wholeTasks(request.url()));
+  const requested = page.waitForRequest(request => evidenceTasks(request.url()));
   try {
-    await page.goto(`${home}&taskDetail=missing-task`);
+    await page.goto(`${home}&taskDetail=${encodeURIComponent(taskIdentity(claim))}`);
     expect(new URL((await requested).url()).searchParams.get("homeSnapshot")).toBe(live.snapshot);
     expect(live.productQueries).toHaveLength(1);
     await expect(evidenceLoading(page)).toBeVisible();
@@ -349,14 +358,14 @@ for (const failed of [false, true]) {
     let failWhole = failed;
     const held = new Promise<void>(resolve => { release = resolve; });
     await page.route("**/v1/home/tasks?*", async route => {
-      if (!wholeTasks(route.request().url())) return route.fallback();
+      if (!evidenceTasks(route.request().url())) return route.fallback();
       await held;
       if (failWhole) return route.fulfill({ status: 503, json: problem("TEMPORARILY_UNAVAILABLE", 503, true) });
       return route.fallback();
     });
     live.snapshot = "last-task-home";
     live.tasks = failed ? [] : [forProduct(shipping, fixtureProductId(2))];
-    const requested = page.waitForRequest(request => wholeTasks(request.url()));
+    const requested = page.waitForRequest(request => evidenceTasks(request.url()));
     const overview = detail(page).getByRole("heading", { name: "판매 금액" });
     try {
       await recheckList(page);
@@ -377,7 +386,7 @@ for (const failed of [false, true]) {
     if (failed) {
       failWhole = false;
       live.snapshot = "last-task-retried-home";
-      const retried = page.waitForRequest(request => wholeTasks(request.url()));
+      const retried = page.waitForRequest(request => evidenceTasks(request.url()));
       await again(page).click();
       expect(new URL((await retried).url()).searchParams.get("homeSnapshot")).toBe(live.snapshot);
       await expect(disappeared(page)).toBeVisible();
@@ -595,4 +604,27 @@ test("긴 내용은 상세 칸 안에서만 넘어가고 모든 폭과 200% 확�
     if (height === 500) expect(await page.evaluate(() => { const area = document.querySelector(".work-area")!; area.scrollTop = 9999; return [document.documentElement.scrollHeight - innerHeight, area.scrollTop > 0]; })).toEqual([0, true]);
     if (width < 960) expect(await detail(page).locator(".task-fold button").evaluateAll(items => Math.min(...items.map(item => item.getBoundingClientRect().height)))).toBeGreaterThanOrEqual(44);
   }
+});
+
+test("상품 주소 형식이 잘못되면 상품 상세 안내 하나만 보인다", async ({ page }) => {
+  const live = await detailApi(page, { tasks: [shipping] });
+  await page.goto("/?product=abc");
+  await expect(detail(page).getByRole("alert")).toHaveText(/상품 상세/);
+  await expect(detail(page)).not.toContainText("할 일을 확인하지 못했어요");
+  expect(live.productQueries).toHaveLength(0);
+  expect(live.requests).toHaveLength(0);
+});
+
+test("대상 확인만 실패하면 일부 확인 문구를 보이고 다른 일을 펼치면 바로 사라진다", async ({ page }) => {
+  const live = await detailApi(page, { tasks: [shipping, claim, returned], partialList: true });
+  await page.route("**/v1/home/tasks?*taskSelection=*", route => route.fulfill({ status: 503, json: problem("TEMPORARILY_UNAVAILABLE", 503, true) }));
+  await page.goto(home);
+  await expect(reason(page)).toHaveText(shipping.reason);
+  live.snapshot = "evidence-down"; live.tasks = [claim, returned];
+  await recheckList(page);
+  const notice = detail(page).getByText("할 일을 다 확인하지 못했어요", { exact: true });
+  await expect(notice).toBeVisible();
+  await detail(page).locator(".task-fold button[aria-expanded=false]").click();
+  await expect(notice).toHaveCount(0);
+  await expect(disappeared(page)).toHaveCount(0);
 });

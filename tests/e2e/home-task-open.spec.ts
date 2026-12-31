@@ -30,7 +30,7 @@ const claimOpen = async (page: Page) => {
 test.describe("눌러 열기", () => {
   test("발주 시각이 없어 기다리는 주문은 다른 화면으로 가지 않고 그 공급처의 상세를 연다", async ({ page }) => {
     await listApi(page, all); await page.goto("/"); await row(page, "강원예시식품").click();
-    await supplierOpen(page); expect(new URL(page.url()).pathname).toBe("/"); expect(task(page)).toBe("supplier:supplier-6");
+    await supplierOpen(page); expect(new URL(page.url()).pathname).toBe("/"); expect(task(page)).toBe(`supplier:${timeMissingSupplier.supplierId}`);
     await expect(detail(page).locator(".affected-products li")).toHaveCount(5); await expect(detail(page).getByRole("button", { name: /발주 시각 정하기|지금 발주/ })).toHaveCount(0);
   });
 
@@ -103,7 +103,7 @@ test.describe("주소로 다시 열기", () => {
 
   test("새 탭으로 열 수 있게 줄의 주소가 그 건을 가리키고, 다른 메뉴와 다른 칸으로는 따라가지 않는다", async ({ page }) => {
     await listApi(page, all); await page.goto("/");
-    await expect(row(page, "강원예시식품")).toHaveAttribute("href", "/?task=supplier%3Asupplier-6");
+    await expect(row(page, "강원예시식품")).toHaveAttribute("href", `/?task=supplier%3A${timeMissingSupplier.supplierId}`);
     await row(page, "완도 자른 미역").click(); await claimOpen(page);
     await expect(page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: /^상품/ })).not.toHaveAttribute("href", /task=/);
     await page.getByRole("button", { name: "남은 할 일로 상품 거르기", exact: true }).click(); await expect(page).not.toHaveURL(/task=/);
@@ -113,24 +113,24 @@ test.describe("주소로 다시 열기", () => {
     await listApi(page, all); await page.goto("/"); await row(page, "강원예시식품").click(); await supplierOpen(page);
     await search(page).fill("고구마"); await search(page).press("Enter"); await expect(rows(page)).toHaveCount(1);
     await expect(title(page)).toHaveText("강원예시식품"); await expect(detail(page).locator(".task-reason")).toContainText("17건"); await expect(opened(page)).toHaveCount(0);
-    await page.goto("/?homeFilter=urgent&task=supplier:supplier-6"); await expect(title(page)).toHaveText("강원예시식품");
+    await page.goto(`/?homeFilter=urgent&task=supplier:${timeMissingSupplier.supplierId}`); await expect(title(page)).toHaveText("강원예시식품");
   });
 });
 
 test.describe("고른 건이 없어짐", () => {
   test("주소로 연 건이 없으면 고르지 않은 것과 같게 첫 줄을 열고, 휴대폰에서는 아무것도 열지 않는다", async ({ page }) => {
     await listApi(page, { ...all, items: [deadlineRow, cancelRow], tasks: [tasks.deadline] });
-    for (const key of ["supplier:supplier-6", "claim:[]", "아무거나", ""]) {
+    for (const key of [`supplier:${timeMissingSupplier.supplierId}`, "claim:[]", "아무거나", ""]) {
       await page.goto(`/?task=${encodeURIComponent(key)}`); await expect(title(page)).toHaveText(/하우스 고당도 감귤/); await expect(page).not.toHaveURL(/task=/); await expect(opened(page)).toHaveCount(1);
     }
-    await page.setViewportSize(phone); await page.goto("/?task=supplier:supplier-6"); await expect(page).not.toHaveURL(/task=/); await expect(rows(page)).toHaveCount(2);
+    await page.setViewportSize(phone); await page.goto(`/?task=supplier:${timeMissingSupplier.supplierId}`); await expect(page).not.toHaveURL(/task=/); await expect(rows(page)).toHaveCount(2);
     await expect(opened(page)).toHaveCount(0); await expect(detail(page)).toHaveCount(0);
   });
 
   for (const how of ["누른", "저절로 연"] as const) test(`${how} 건이 다시 확인한 뒤 없어지면 목록과 상세가 함께 첫 줄로 옮긴다`, async ({ page }) => {
     const live = await listApi(page, { ...all, items: [timeMissingRow, cancelRow].map(item => ({ ...item, group: "stock_claim" as const })), unknownRow: true }); await page.goto("/");
     if (how === "누른") await row(page, "강원예시식품").click();
-    await supplierOpen(page); live.items = [cancelRow]; live.tasks = [tasks.soldOut(3)]; live.unknownRow = false;
+    await supplierOpen(page); live.snapshot = "new-home-after-supplier"; live.items = [cancelRow]; live.tasks = [tasks.soldOut(3)]; live.unknownRow = false;
     await recheck(page).click(); await expect(title(page)).toHaveText(/해남 꿀고구마/); await expect(opened(page)).toHaveCount(1); await expect(opened(page)).toHaveText(/해남 꿀고구마/); expect(task(page)).toBeNull();
   });
 
@@ -155,16 +155,16 @@ test.describe("고른 건이 없어짐", () => {
   });
 
   test("목록 줄의 값을 찾지 못한 공급처의 일은 없어졌다고 보지 않고 다시 확인하게 한다", async ({ page }) => {
-    const live = await listApi(page, { ...all, items: [cancelRow] }); await page.goto("/?task=supplier:supplier-6");
-    await expect(detail(page).getByRole("status").filter({ hasText: /./ })).toHaveText("할 일을 다 확인하지 못했어요"); await expect(title(page)).toHaveCount(0); await expect(detail(page).locator(".task-reason")).toHaveCount(0); expect(task(page)).toBe("supplier:supplier-6");
+    const live = await listApi(page, { ...all, items: [cancelRow] }); await page.goto(`/?task=supplier:${timeMissingSupplier.supplierId}`);
+    await expect(detail(page).getByRole("status").filter({ hasText: /./ })).toHaveText("할 일을 다 확인하지 못했어요"); await expect(title(page)).toHaveCount(0); await expect(detail(page).locator(".task-reason")).toHaveCount(0); expect(task(page)).toBe(`supplier:${timeMissingSupplier.supplierId}`);
     live.items = [cancelRow, timeMissingRow]; await recheck(page, detail(page)).click(); await supplierOpen(page);
   });
 
-  for (const [name, key, line, found, check] of [["공급처의 일", "supplier:supplier-6", timeMissingRow, timeMissing, supplierOpen], ["취소 건", null, unlinkedClaimRow, unlinkedCancel, claimOpen]] as const) test(`모르는 종류의 할 일이 있으면 고른 ${name}이 보이지 않아도 없어졌다고 보지 않는다`, async ({ page }) => {
+  for (const [name, key, line, found, check] of [["공급처의 일", `supplier:${timeMissingSupplier.supplierId}`, timeMissingRow, timeMissing, supplierOpen], ["취소 건", null, unlinkedClaimRow, unlinkedCancel, claimOpen]] as const) test(`모르는 종류의 할 일이 있으면 고른 ${name}이 보이지 않아도 없어졌다고 보지 않는다`, async ({ page }) => {
     const live = await listApi(page, { items: [line, cancelRow], tasks: [found, tasks.soldOut(3)] }); await page.goto("/"); await row(page, line.displayName).click(); await check(page);
     // 첫 줄은 누르기 전에도 열려 있어, 누른 것이 주소에 적힐 때까지 기다린다.
     await expect(page).toHaveURL(/[?&]task=/); const url = page.url(); if (key) expect(task(page)).toBe(key);
-    Object.assign(live, { items: [cancelRow], tasks: [tasks.soldOut(3), { ...found, taskKind: "brand_new_kind", relation: "brand_new_relation" }] }); await page.goto(url);
+    Object.assign(live, { items: [cancelRow], partialTasks: true, tasks: [tasks.soldOut(3), { ...found, taskKind: "brand_new_kind", relation: "brand_new_relation" }] }); await page.goto(url);
     await expect(detail(page).getByRole("status").filter({ hasText: /./ })).toHaveText("할 일을 다 확인하지 못했어요"); await expect(title(page)).toHaveCount(0); await page.waitForLoadState("networkidle"); expect(page.url()).toBe(url);
   });
 
@@ -176,7 +176,7 @@ test.describe("고른 건이 없어짐", () => {
       return route.fulfill({ json: { items: [], nextCursor: null, hasMore: false, asOf: "2026-12-24T05:20:00Z", snapshot: live.snapshot ?? new URL(route.request().url()).searchParams.get("homeSnapshot"), filter: "all", scope: "all", category: null, coverage: "partial", total: { value: null, state: "uncollected", asOf: null, stale: true } } });
     });
     for (const [next, text] of [["partial", "할 일을 다 확인하지 못했어요"], ["failed", "할 일을 확인하지 못했어요"]] as const) {
-      mode = next; await page.goto("/?task=supplier:supplier-6"); await expect(detail(page).getByRole("status").filter({ hasText: /./ })).toHaveText(text); expect(task(page)).toBe("supplier:supplier-6");
+      mode = next; await page.goto(`/?task=supplier:${timeMissingSupplier.supplierId}`); await expect(detail(page).getByRole("status").filter({ hasText: /./ })).toHaveText(text); expect(task(page)).toBe(`supplier:${timeMissingSupplier.supplierId}`);
       mode = "ok"; await recheck(page, detail(page)).press("Enter"); await supplierOpen(page); await expect(title(page)).toBeFocused();
     }
   });
@@ -184,15 +184,15 @@ test.describe("고른 건이 없어짐", () => {
 
 test.describe("공급처의 줄을 찾아 읽기", () => {
   test("목록의 둘째 쪽에만 있는 공급처의 줄도 찾아 연다", async ({ page }) => {
-    const live = await listApi(page, { ...all, items: [cancelRow, timeMissingRow] });
+    const live = await listApi(page, { ...all, legacySelection: true, items: [cancelRow, timeMissingRow] });
     await page.route("**/v1/home/tasks?*", route => { const params = new URL(route.request().url()).searchParams; if (params.get("view") !== "rows") return route.fallback();
       const next = params.get("cursor") === "rows-2", whole = rowsPage(live, params); return route.fulfill({ json: { ...whole, items: whole.items.slice(next ? 1 : 0, next ? 2 : 1), hasMore: !next, nextCursor: next ? null : "rows-2" } }); });
-    await page.goto("/?task=supplier:supplier-6"); await expect(title(page)).toHaveText("강원예시식품"); await expect(detail(page).locator(".task-reason")).toHaveText("발주 시각이 없어 주문 17건이 기다려요");
+    await page.goto(`/?task=supplier:${timeMissingSupplier.supplierId}`); await expect(title(page)).toHaveText("강원예시식품"); await expect(detail(page).locator(".task-reason")).toHaveText("발주 시각이 없어 주문 17건이 기다려요");
     await expect(rows(page)).toHaveCount(1); await expect(row(page, "강원예시식품")).toHaveCount(0); await expect(detail(page).getByRole("status")).toHaveCount(0);
   });
 
   test("다른 것을 고르면 그 공급처의 줄을 읽을 때까지 확인하고 있다고 하고, 앞에 고른 공급처의 값을 쓰지 않는다", async ({ page }) => {
-    const target = { ...timeMissing.target!, id: "supplier-7" }, second = { ...timeMissing, id: "time-missing-2", target };
+    const target = { ...timeMissing.target!, id: fixtureProductId(108) }, second = { ...timeMissing, id: "time-missing-2", target };
     const secondRow = { ...timeMissingRow, id: "row-time-missing-2", taskId: second.id, target, displayName: "제주예시수산", supplierTask: { ...timeMissingSupplier, supplierId: target.id, supplierName: "제주예시수산", orderCount: 4 } };
     const live = await listApi(page, { items: [cancelRow, timeMissingRow, secondRow], tasks: [tasks.soldOut(3), timeMissing, second] }); await page.goto("/"); await expect(title(page)).toHaveText(/해남 꿀고구마/);
     const held = async (name: string) => { let release = () => {}; live.hold = new Promise<void>(resolve => { release = resolve; }); await row(page, name).click(); await expect(page).toHaveURL(/task=supplier/);
@@ -222,7 +222,7 @@ test.describe("키보드와 초점", () => {
       const live = await listApi(page, { ...all, items: [timeMissingRow, cancelRow], unknownRow: true }); await page.goto("/"); await row(page, "강원예시식품").click(); await supplierOpen(page);
       const from = inside ? detail(page).getByRole("button", { name: "나머지 상품 2개 보기", exact: true }) : search(page); await from.focus();
       // 누르면 초점이 버튼으로 옮겨 가므로, 다른 곳에서 시작된 다시 확인처럼 초점을 그대로 두고 부른다.
-      Object.assign(live, { items: [cancelRow], tasks: [tasks.soldOut(3)], unknownRow: false }); await recheck(page).evaluate((button: HTMLElement) => button.click());
+      Object.assign(live, { snapshot: "supplier-closed", items: [cancelRow], tasks: [tasks.soldOut(3)], unknownRow: false }); await recheck(page).evaluate((button: HTMLElement) => button.click());
       await expect(title(page)).toHaveText(/해남 꿀고구마/); await expect(inside ? page.locator(".task-results") : search(page)).toBeFocused();
     }
   });
@@ -256,7 +256,7 @@ test.describe("발주 시각이 없어 기다리는 주문의 상세(R407)", () 
     // 화면은 자료마다 한 번만 열고 폭을 바꾸며 잰다.
     const measure = async (next: string) => { const gaps: number[] = []; for (const width of [1440, 1024, 768, 390, 360, 320]) { await page.setViewportSize({ width, height: 700 }); await expect(detail(page).locator(next)).toBeVisible();
       expect(await page.evaluate(() => [innerWidth, Math.max(0, document.documentElement.scrollWidth - innerWidth)]), `${width}`).toEqual([width, 0]); gaps.push(await gap(next)); } return gaps; };
-    const scene = await listApi(page, only()); await page.goto("/?task=supplier:supplier-6"); const withRow = await measure(".task-rows");
+    const scene = await listApi(page, only()); await page.goto(`/?task=supplier:${timeMissingSupplier.supplierId}`); const withRow = await measure(".task-rows");
     scene.items = only({ earliestDeadline: null }).items; await page.reload(); await expect(detail(page).locator(".affected-products")).toBeVisible(); await expect(detail(page).locator(".task-rows")).toHaveCount(0);
     expect(await measure(".affected-products")).toEqual(withRow);
   });
