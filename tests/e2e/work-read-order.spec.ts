@@ -31,7 +31,7 @@ for (const screen of screens) {
         await list.promise;
         return route.fallback();
       });
-      await page.route(url => url.pathname === "/v1/home/summary", async route => {
+      await page.route(url => url.pathname === "/v1/home/menu-summary", async route => {
         requested.push("메뉴");
         await menu.promise;
         return route.fallback();
