@@ -41,19 +41,18 @@ export class OwnerApi {
   }
 
   private async authenticated<T>(tx: Transaction<Database>, request: Request, credential: ReturnType<typeof ownerCredential>,
-    work: (context: TenantContext) => Promise<T>): Promise<T> {
-    const principal = await this.sessions.authenticate(tx, credential);
+    work: (context: TenantContext) => Promise<T>, access: "write" | "read" = "write"): Promise<T> {
+    const principal = await this.sessions.authenticate(tx, credential, access);
     this.sessions.verifyWrite(request, principal.csrfHash);
     return inTenant(tx, principal.sellerId, principal.actor, work);
   }
 
   private templateRead<T>(request: Request, credential: ReturnType<typeof ownerCredential>, deadline: RequestDeadline,
     work: (context: TenantContext) => Promise<T>): Promise<T> {
-    return readTransaction(this.db, deadline, undefined, tx => this.authenticated(tx, request, credential, work));
+    return readTransaction(this.db, deadline, undefined, tx => this.authenticated(tx, request, credential, work, "read"));
   }
 
-  // Authentication locks session rows. Do not hold those locks while an away
-  // statement scans or waits for a visit row: home reads use the same guard.
+  // Do not hold write authentication locks while an away statement scans or waits for a visit row.
   // Authenticate before accessing tenant data and again under lock immediately
   // before commit, so revocation or a changed owner rolls the effect back.
   // No path may hold user/session locks while waiting for a visit row. The
@@ -107,7 +106,7 @@ export class OwnerApi {
   }
 
   private async readResponse(request: Request, work: (tx: Transaction<Database>, principal: OwnerPrincipal) => Promise<unknown>,
-    isolation?: "repeatable read"): Promise<Response> {
+    operation?: ReadOperation): Promise<Response> {
     const traceId = requestId();
     try {
       return await withReadDeadline(request, async deadline => {
@@ -115,8 +114,8 @@ export class OwnerApi {
         for (let attempt = 0; ; attempt++) {
           deadline.remaining();
           try {
-            const response = await readTransaction(this.db, deadline, isolation, async tx => {
-              const principal = await this.sessions.authenticate(tx, credential);
+            const response = await readTransaction(this.db, deadline, operation ? "repeatable read" : undefined, async tx => {
+              const principal = await this.sessions.authenticate(tx, credential, operation ?? "read");
               deadline.remaining();
               return work(tx, principal);
             });
@@ -124,7 +123,7 @@ export class OwnerApi {
           } catch (error) {
             const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
             // The snapshot reads retry with fresh authentication and the same request deadline.
-            if (!isolation || attempt >= 2 || (code !== "40001" && code !== "40P01")) throw error;
+            if (!operation || attempt >= 2 || (code !== "40001" && code !== "40P01")) throw error;
           }
         }
       });
@@ -137,7 +136,7 @@ export class OwnerApi {
 
   async read(request: Request, operation: ReadOperation, work: (context: TenantContext, query: ReadQuery) => Promise<unknown>): Promise<Response> {
     return this.readResponse(request, (tx, principal) => inTenant(tx, principal.sellerId, principal.actor,
-      context => work(context, readQuery(request, operation))), "repeatable read");
+      context => work(context, readQuery(request, operation))), operation);
   }
 
   async getHomeSummary(request: Request): Promise<Response> {
@@ -162,7 +161,7 @@ export class OwnerApi {
           finally { awayCountsRunning.delete(sellerId); }
         }
         const value = await readTransaction(this.db, deadline, undefined, async tx => {
-          const principal = await this.sessions.authenticate(tx, credential);
+          const principal = await this.sessions.authenticate(tx, credential, "read");
           return inTenant(tx, principal.sellerId, principal.actor, readAway);
         });
         return jsonResponse(value, traceId);
