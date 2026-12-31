@@ -186,6 +186,32 @@ it("저장된 미분류 줄이 상품·category·taskSelection 범위 밖이어�
   }
 });
 
+it.each([["외부 상품 ID", { external_product_id: "9".repeat(101) }], ["옵션", { option_text_raw: "옵".repeat(501) }]] as const)(
+  "긴 연결 줄도 조건 없는 홈에서 함께 반환한다 (%s)", async (label, longField) => {
+    const owner = await pg.owner(`긴 연결 줄 ${label}`), v = homeValues(pg, owner);
+    await v.build(async () => {
+      await v.source();
+      await v.listing("긴 판매 줄", "재확인필요", undefined, longField);
+      await v.listing("보통 판매 줄", "재확인필요");
+    });
+    const home = await summary(owner);
+    expect(home.taskCoverage).toBe("complete");
+    // 기존 소비자는 이 원문을 표시한다. 이번 회귀 시험은 조건 없는 응답의 기존 동작을 확인한다.
+    const response = await http.get(`/home/tasks?${params(home.snapshot)}`, owner.token);
+    expect(response.status).toBe(200);
+    const all: Page = await response.json();
+    expect(all).toMatchObject({ coverage: "complete", total: { value: 2 } });
+    expect(all.items.every(task => task.relation === "unlinked_sale")).toBe(true);
+    const key = "external_product_id" in longField ? { externalProductId: longField.external_product_id } : { optionText: longField.option_text_raw };
+    expect(all.items).toContainEqual(expect.objectContaining({ target: expect.objectContaining({ listingIdentity: expect.objectContaining(key) }) }));
+    const rowsResponse = await http.get(`/home/tasks?${params(home.snapshot, undefined, { view: "rows" })}`, owner.token);
+    expect(rowsResponse.status).toBe(200);
+    const rows: S["HomeTaskRowPage"] = await rowsResponse.json();
+    expect(rows).toMatchObject({ coverage: "complete", total: { value: 2 } });
+    expect(rows.items.map(row => row.displayName).sort()).toEqual(["긴 판매 줄", "보통 판매 줄"]);
+  },
+);
+
 it("다른 트랜잭션에서 닫히고 새로 열린 일의 부재와 재등장을 홈 기준별로 읽는다", async () => {
   const owner = await pg.owner("정본 대상 재조회"), v = homeValues(pg, owner);
   const original = await v.build(async () => {
@@ -259,4 +285,7 @@ it("공급처의 이름은 현재 인가로 확인하고 대기 수·기한은 �
   });
   expect(await page(owner, params(snapshot, supplySelection(unknown)))).toMatchObject({ coverage: "partial", supplierTask: null,
     total: { value: null, state: "uncollected" }, items: [{ taskKind: "dispatch_time_missing" }] });
+  expect(await read<S["HomeTaskRowPage"]>(owner, `/home/tasks?homeSnapshot=${snapshot}&view=rows`, "HomeTaskRowPage")).toMatchObject({
+    coverage: "partial", total: { value: null, state: "uncollected" }, groupCounts: null,
+  });
 });

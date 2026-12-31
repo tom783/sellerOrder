@@ -1,11 +1,9 @@
 {
 	admin 127.0.0.1:2019
-	# 프록시 오류 로그에도 판매처 상품명 원문을 남기지 않는다.
+	# INFRA §9-2: 프록시 오류 로그의 URI에서 쿼리를 제거한다.
 	log {
 		format filter {
-			request>uri query {
-				delete taskSelection
-			}
+			request>uri regexp "\?.*$" ""
 		}
 	}
 }

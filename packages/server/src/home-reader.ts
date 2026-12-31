@@ -159,9 +159,8 @@ export class HomeReader {
       || row.action_key === "canceled_shipment" && row.facts_version !== null && row.claim_id === null
       || row.relation === "unlinked_claim" && !taskListing(row)
       || row.target_kind === "mapping_group" && (row.listing_source_id === null
-        || row.option_name === null || Array.from(row.option_name).length > 500
-        || row.listing_external_product_id === null && (row.listing_product_name === null || Array.from(row.listing_product_name).length > 200)
-        || row.listing_external_product_id !== null && Array.from(row.listing_external_product_id).length > 100));
+        || row.option_name === null
+        || row.listing_external_product_id === null && (row.listing_product_name === null || Array.from(row.listing_product_name).length > 200)));
     const omitted = new Set(unclassified.map(row => row.id));
     // 선택 범위를 알 수 없는 미분류 근거는 조건을 적용하기 전에 확인 상태에 남긴다.
     const rows = storedRows.filter(row => !omitted.has(row.id) && (taskFilter?.(row) ?? true));

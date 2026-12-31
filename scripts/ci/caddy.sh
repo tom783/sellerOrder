@@ -42,10 +42,11 @@ python3 scripts/ci/caddy-fixture.py wait "$port"
 python3 scripts/ci/caddy-fixture.py test "$port"
 docker stop "${containers[0]}" >/dev/null
 marker='synthetic-listing-name-caddy'
-status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --get \
-  --data-urlencode "taskSelection={\"kind\":\"listing\",\"listingIdentity\":{\"productNameRaw\":\"$marker\"}}" \
-  "http://127.0.0.1:$port/v1/home/tasks?limit=1")
-[[ $status == 502 ]]
+for uri in "/v1/home/tasks?taskSelection=$marker&limit=1" "/?task=sale%3A$marker"; do
+  status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' "http://127.0.0.1:$port$uri")
+  [[ $status == 502 ]]
+done
 proxy_log=$(docker logs "$proxy" 2>&1)
-[[ $proxy_log == *'"uri":"/v1/home/tasks?limit=1"'* && $proxy_log != *"$marker"* ]]
-echo 'Caddy validate·경로/쿼리 보존·내부 경로 404·WebSocket 왕복·502 오류 로그의 taskSelection 가림 통과(합성 서버).' >> "$GITHUB_STEP_SUMMARY"
+[[ $proxy_log == *'"uri":"/v1/home/tasks"'* && $proxy_log == *'"uri":"/"'* ]]
+[[ $proxy_log != *'"uri":"/v1/home/tasks?'* && $proxy_log != *'"uri":"/?'* && $proxy_log != *"$marker"* ]]
+echo 'Caddy validate·업스트림 경로/쿼리 보존·내부 경로 404·WebSocket 왕복·502 오류 로그의 전체 쿼리 가림 통과(합성 서버).' >> "$GITHUB_STEP_SUMMARY"
