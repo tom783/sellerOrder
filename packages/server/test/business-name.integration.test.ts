@@ -76,11 +76,11 @@ describe("조회 요청의 전체 10초 한도", () => {
     const held = await Promise.all(Array.from({ length: pg.pool.options.max! }, () => pg.pool.connect()));
     const cancelled: unknown[] = [];
     const authenticate = sessions.authenticate.bind(sessions);
-    const slow = vi.spyOn(sessions, "authenticate").mockImplementation(async (tx, credential) => {
+    const slow = vi.spyOn(sessions, "authenticate").mockImplementation(async (tx, ...args) => {
       await sql`select pg_sleep(4)`.execute(tx);
       try { await sql`select pg_sleep(4)`.execute(tx); }
       catch (error) { cancelled.push(error); throw error; }
-      return authenticate(tx, credential);
+      return authenticate(tx, ...args);
     });
     const reads = startReads();
     const checked = expectReadDeadline(reads);

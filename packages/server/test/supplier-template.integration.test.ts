@@ -176,9 +176,9 @@ describe("양식 조회·저장·미리보기 실제 HTTP와 PG17", () => {
     const who = await pg.owner("검사 완료 재인가"), target = await seed(who), original = OwnerSessions.prototype.authenticate;
     let calls = 0, mark!: () => void, release!: () => void;
     const entered = new Promise<void>(resolve => { mark = resolve; }), barrier = new Promise<void>(resolve => { release = resolve; });
-    const spy = vi.spyOn(OwnerSessions.prototype, "authenticate").mockImplementation(async function (this: OwnerSessions, tx, credential) {
+    const spy = vi.spyOn(OwnerSessions.prototype, "authenticate").mockImplementation(async function (this: OwnerSessions, ...args) {
       if (++calls === 3) { mark(); await barrier; }
-      return original.call(this, tx, credential);
+      return original.call(this, ...args);
     });
     try {
       const form = new FormData(); form.set("file", new Blob([Uint8Array.from(await workbook())]), "합성.xlsx"); form.set("sheetIndex", "1"); form.set("headerRowNumber", "1");

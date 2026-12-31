@@ -31,7 +31,7 @@ export class ConsentRepository {
     await sql`set local role sellerorder_auth`.execute(tx);
     await sql`select set_config('app.user_id', ${proof.userId}, true),set_config('app.consent_manifest_digest', ${manifest.digest}, true)`.execute(tx);
     // This serializes same-user submissions before reading receipts; connection/session/fence follow.
-    await tx.selectFrom("users").select("id").where("id", "=", proof.userId).forUpdate().executeTakeFirst();
+    await tx.selectFrom("users").select("id").where("id", "=", proof.userId).forNoKeyUpdate().executeTakeFirst();
     const session = await tx.selectFrom("seller_sessions").selectAll().where("user_id", "=", proof.userId)
       .where("token_hash", "=", tokenHash(proof.token)).where("session_kind", "=", kind).where("revoked_at", "is", null)
       .where("issued_at", "<=", sql<Date>`clock_timestamp()`).where("expires_at", ">", sql<Date>`clock_timestamp()`).executeTakeFirst();

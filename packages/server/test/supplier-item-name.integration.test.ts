@@ -105,11 +105,11 @@ describe("네 조회 요청의 전체 10초 한도", () => {
     const sessions = new OwnerSessions(pg.manifestDigest, base);
     const authenticate = sessions.authenticate.bind(sessions);
     const cancelled: unknown[] = [];
-    vi.spyOn(sessions, "authenticate").mockImplementation(async (tx, credential) => {
+    vi.spyOn(sessions, "authenticate").mockImplementation(async (tx, ...args) => {
       await sql`select pg_sleep(4)`.execute(tx);
       try { await sql`select pg_sleep(4)`.execute(tx); }
       catch (error) { cancelled.push(error); throw error; }
-      return authenticate(tx, credential);
+      return authenticate(tx, ...args);
     });
     const poolSize = pg.pool.options.max;
     pg.pool.options.max = 4;
