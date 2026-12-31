@@ -317,7 +317,8 @@ test("상세를 연 채 다른 상품에 돌아온 할 일은 같은 기준의 �
   live.snapshot = "equal-as-of";
   const equal = page.waitForResponse(response => evidenceTasks(response.url()) && new URL(response.url()).searchParams.get("homeSnapshot") === "equal-as-of");
   await recheckList(page);
-  await equal;
+  expect((await equal).ok()).toBe(true);
+  await page.waitForLoadState("networkidle");
   await expect(disappeared(page)).toBeVisible();
   live.snapshot = "returned-home"; live.asOf = "2026-12-24T05:21:00Z";
   await recheckList(page);
