@@ -1,5 +1,12 @@
 {
 	admin 127.0.0.1:2019
+	# INFRA §9-2: 프록시 오류 로그의 URI와 Referer에서 쿼리를 제거한다.
+	log {
+		format filter {
+			request>uri regexp "\?.*$" ""
+			request>headers>Referer regexp "\?.*$" ""
+		}
+	}
 }
 
 {$SITE_ADDRESS:localhost} {

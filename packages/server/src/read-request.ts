@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 import { ApiError } from "./problem.ts";
+import { parseHomeTaskSelection } from "./home-task-selection.ts";
+import type { S } from "./read-model.ts";
 
 export type ReadOperation = "listProducts" | "getDashboard" | "listListingConnectionRows" | "getHomeSummary" | "listHomeTasks" | "listHomeDispatches" | "listHomeProductSales" | "listHomeProductDispatches" | "getProduct";
 export type ProductSort = "urgent_first" | "registered" | "work_priority";
@@ -9,7 +11,7 @@ export interface ReadQuery {
   q?: string; salesChannel?: string; groupBy?: "product" | "supplier";
   sort?: ProductSort; from?: string; to?: string;
   filter?: "all" | "urgent" | "remaining_todos"; scope?: "all" | "unrelated"; category?: "발주·상품" | "송장" | "연결·실행기" | "클레임";
-  view?: "tasks" | "rows"; expandDispatch?: boolean; selectedBatchId?: string; productId?: string;
+  view?: "tasks" | "rows"; expandDispatch?: boolean; selectedBatchId?: string; productId?: string; taskSelection?: S["HomeTaskSelection"];
 }
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function readToken(value: string): string {
@@ -21,7 +23,7 @@ const fields: Record<ReadOperation, readonly string[]> = {
   getDashboard: ["from", "to"],
   getProduct: ["from", "to"],
   listListingConnectionRows: ["limit", "cursor", "snapshot"], getHomeSummary: ["homeSnapshot"],
-  listHomeTasks: ["filter", "scope", "category", "view", "q", "expandDispatch", "selectedBatchId", "productId", "homeSnapshot", "cursor", "limit"],
+  listHomeTasks: ["filter", "scope", "category", "view", "q", "expandDispatch", "selectedBatchId", "productId", "taskSelection", "homeSnapshot", "cursor", "limit"],
   listHomeDispatches: ["homeSnapshot", "cursor", "limit"],
   listHomeProductDispatches: ["homeSnapshot"],
   listHomeProductSales: ["from", "to", "sort", "salesSnapshot", "cursor", "limit"],
@@ -71,12 +73,17 @@ export function readQuery(request: Request, operation: ReadOperation): ReadQuery
   if (operation === "listHomeTasks") {
     const view = params.get("view");
     const productId = params.get("productId");
+    const taskSelection = params.get("taskSelection");
     if (view !== null && view !== "tasks" && view !== "rows") throw new ApiError("BAD_REQUEST");
     result.view = view ?? "tasks";
     result.filter ??= "all";
     if (productId !== null) {
       if (!uuid.test(productId) || !result.snapshot || result.view === "rows" || result.scope === "unrelated") throw new ApiError("BAD_REQUEST");
       result.productId = productId.toLowerCase();
+    }
+    if (taskSelection !== null) {
+      if (!result.snapshot || productId !== null || result.view === "rows" || result.scope === "unrelated") throw new ApiError("BAD_REQUEST");
+      result.taskSelection = parseHomeTaskSelection(taskSelection);
     }
     if (result.view === "rows") {
       if (params.has("scope") || params.has("category")) throw new ApiError("BAD_REQUEST");
@@ -103,7 +110,8 @@ export function readFingerprint(query: ReadQuery, salt: Buffer, scope: string | 
     period?.from ?? null, period?.to ?? null, query.salesChannel ?? null, query.groupBy ?? null, sort, query.homeFilter ?? null,
     query.filter ?? (rows ? "all" : null), rows ? null : query.scope ?? null, query.category ?? null,
     ...(rows ? ["rows", String(query.expandDispatch ?? false), query.selectedBatchId?.toLowerCase() ?? null] : []),
-    ...(query.productId ? [query.productId] : [])]);
+    ...(query.productId ? [query.productId] : []),
+    ...(query.taskSelection ? [query.taskSelection] : [])]);
   return createHash("sha256").update("sellerOrder.read-request.v2", "utf8").update(Buffer.from([0])).update(salt).update(canonical, "utf8").digest();
 }
 export function kstPeriod(asOf: string): { from: string; to: string; timezone: "Asia/Seoul"; basis: "payment_confirmed_at" } {

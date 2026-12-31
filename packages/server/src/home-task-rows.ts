@@ -7,7 +7,7 @@ import type { S } from "./read-model.ts";
 type Group = Exclude<S["HomeTaskGroup"], "pending_dispatch">;
 type Filter = S["HomeTaskPage"]["filter"];
 type Product = { id: string; name: string; revenue: S["Money"] | null };
-export type HomeRowFact = { task: S["HomeTask"]; group: Group; unlinkedName?: string; supplier?: { id: string; name: string } };
+export type HomeRowFact = { task: S["HomeTask"]; group: Group; unlinkedName?: string; supplier?: { id: string; name: string }; waitingSupplier?: S["HomeTaskRow"]["supplierTask"] };
 
 const groupRank: Record<Group, number> = { shipping_deadline: 0, stock_claim: 1, connection_inventory: 2, other: 3 };
 const normal = (value: string) => value.normalize("NFC").toLowerCase();
@@ -46,7 +46,7 @@ export function projectHomeTaskRows(snapshot: string, facts: readonly HomeRowFac
   const seenTasks = new Set<string>(), members = new Map<S["HomeTaskRow"], S["HomeTask"][]>();
   const start = (key: string, row: S["HomeTaskRow"], task: S["HomeTask"]) => { grouped.set(key, row); members.set(row, [task]); };
   const q = search ? normal(search.trim()) : "";
-  for (const { task, group, unlinkedName, supplier } of facts) {
+  for (const { task, group, unlinkedName, supplier, waitingSupplier } of facts) {
     if (seenTasks.has(task.id)) throw new ApiError("TEMPORARILY_UNAVAILABLE");
     seenTasks.add(task.id);
     if (task.relation === "unrelated" || filter !== "all" && task.urgent !== (filter === "urgent")) continue;
@@ -74,6 +74,12 @@ export function projectHomeTaskRows(snapshot: string, facts: readonly HomeRowFac
     const related = ids.map(id => { const product = productById.get(id); if (!product) throw new ApiError("TEMPORARILY_UNAVAILABLE"); return product; }).sort(productOrder);
     const representative = related[0]!, matched = q ? related.find(product => normal(product.name).includes(q)) : undefined;
     if (q && !matched) continue;
+    if (waitingSupplier) {
+      grouped.set(`task:${task.id}`, { id: task.id, kind: "supplier", group, displayName: waitingSupplier.supplierName, representativeProductId: null, productCount: related.length,
+        matchedProductName: matched?.name ?? null, taskCount: 1, urgent: task.urgent, sortRevenue: null, taskId: task.id, target: task.target, processingAction: task.processingAction,
+        supplierTask: waitingSupplier });
+      continue;
+    }
     // 발송 기한을 넘기는 발주는 상품 줄이 아니라 공급처 줄 하나다(API.md §21 "줄의 배지"). 배지 자리도 없다.
     const late = task.taskKind === "dispatch_after_due" ? task.dispatchAttention : undefined;
     if (late && supplier) {
