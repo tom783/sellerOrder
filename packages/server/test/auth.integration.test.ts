@@ -335,7 +335,7 @@ describe("PG17·HTTP 읽기 인증과 세션 회수", () => {
     });
   });
 
-  it("정해 둔 읽기 일곱 개만 스냅숏 쓰기 권한을 받고 서버 SQL 호출 지점은 한 함수에 모인다", async () => {
+  it("정해 둔 읽기 일곱 개만 스냅숏 쓰기 권한을 받는다", async () => {
     const owner = await makeOwner(), auth = sessions(), credential = ownerCredential(read("/v1/session", owner.cookie));
     const snapshots = [
       "getHomeSummary", "listHomeTasks", "listHomeDispatches", "listHomeProductDispatches",
@@ -349,13 +349,16 @@ describe("PG17·HTTP 읽기 인증과 세션 회수", () => {
         expect(state.transaction_read_only, operation).toBe(snapshots.some(name => name === operation) ? "off" : "on");
       });
     }
+  });
+
+  it("서버의 읽기 인증 SQL 호출은 인자를 여러 줄로 써도 auth.ts의 두 곳으로 제한된다", () => {
     const src = new URL("../src/", import.meta.url);
     const callSites = readdirSync(src, { recursive: true, encoding: "utf8" }).filter(file => file.endsWith(".ts"))
-      .flatMap(file => [...readFileSync(new URL(file, src), "utf8").matchAll(/\bso_assert_auth_read\s*\([^\n)]*\)/g)]
-        .map(match => ({ file, call: match[0] })));
+      .flatMap(file => [...readFileSync(new URL(file, src), "utf8").matchAll(/\bso_assert_auth_read\s*\(([^)]*)\)/g)]
+        .map(match => ({ file, args: match[1]!.split(",").map(arg => arg.trim()) })));
     expect(callSites).toEqual([
-      { file: "auth.ts", call: "so_assert_auth_read(${sessionId}::uuid, true)" },
-      { file: "auth.ts", call: "so_assert_auth_read(${sessionId}::uuid)" },
+      { file: "auth.ts", args: ["${sessionId}::uuid", "true"] },
+      { file: "auth.ts", args: ["${sessionId}::uuid"] },
     ]);
   });
 

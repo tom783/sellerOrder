@@ -85,9 +85,10 @@ async function changeSnapshotException(sellerId: string, userId: string, taskId:
 }
 
 describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
-  it("일곱 실제 HTTP 작업과 세 선택 읽기는 스냅숏 표만 쓰고 일반 읽기는 읽기 전용이다", async () => {
+  it("일곱 HTTP 작업만 스냅숏 예외를 쓰고 이어 읽기는 REPEATABLE READ를 유지한다", async () => {
     const read = http.api.read.bind(http.api);
-    const observed = new Map<string, string>();
+    const observed = new Map<string, [string, string]>();
+    const authenticate = vi.spyOn(http.api.sessions, "authenticate");
     const audit = vi.spyOn(http.api, "read").mockImplementation((request, operation, work) => read(request, operation, async (context, query) => {
       const response = await work(context, query);
       const { rows } = await sql<{ name: string }>`
@@ -95,13 +96,16 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
           and n_tup_ins+n_tup_upd+n_tup_del>0
       `.execute(context.tx);
       expect(rows.filter(row => !row.name.startsWith("read_snapshot")), operation).toEqual([]);
-      const state = await sql<{ transaction_read_only: string }>`show transaction_read_only`.execute(context.tx);
-      observed.set(query.taskSelection?.kind ?? operation, state.rows[0]!.transaction_read_only);
+      const { rows: [settings] } = await sql<{ mode: string; isolation: string }>`select
+        current_setting('transaction_read_only') as mode, current_setting('transaction_isolation') as isolation`.execute(context.tx);
+      observed.set(query.taskSelection?.kind ?? operation, [settings!.mode, settings!.isolation]);
       return response;
     }));
     try {
       const first = await summary();
       const tasks = await body<S["HomeTaskPage"]>(`/home/tasks?homeSnapshot=${first.snapshot}&limit=1`);
+      expect(tasks.nextCursor).toBeTruthy();
+      await body(`/home/tasks?homeSnapshot=${first.snapshot}&limit=1&cursor=${tasks.nextCursor}`);
       const task = tasks.items[0]!;
       for (const selection of [
         { kind: "task_ids", ids: [task.id] },
@@ -117,12 +121,19 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
       for (const path of [`/home/dispatches?homeSnapshot=${first.snapshot}`,
         `/home/products/${product}/dispatches?homeSnapshot=${first.snapshot}`, "/home/product-sales", "/listing-connection-rows",
         "/products", `/products/${product}`, "/dashboard"]) await body(path);
+      expect(authenticate.mock.calls.map(([, , operation]) => operation)).toEqual([
+        "getHomeSummary", "listHomeTasks", "listHomeTasks", "listHomeTasks", "listHomeTasks", "listHomeTasks",
+        "listHomeDispatches", "listHomeProductDispatches", "listHomeProductSales", "listListingConnectionRows",
+        "listProducts", "getProduct", "getDashboard",
+      ]);
       expect(Object.fromEntries(observed)).toEqual({
-        getHomeSummary: "off", listHomeTasks: "off", task_ids: "off", listing: "off", processing_target: "off",
-        listHomeDispatches: "off", listHomeProductDispatches: "off", listHomeProductSales: "off",
-        listListingConnectionRows: "off", listProducts: "off", getProduct: "on", getDashboard: "on",
+        getHomeSummary: ["off", "repeatable read"], listHomeTasks: ["off", "repeatable read"],
+        task_ids: ["off", "repeatable read"], listing: ["off", "repeatable read"], processing_target: ["off", "repeatable read"],
+        listHomeDispatches: ["off", "repeatable read"], listHomeProductDispatches: ["off", "repeatable read"],
+        listHomeProductSales: ["off", "repeatable read"], listListingConnectionRows: ["off", "repeatable read"],
+        listProducts: ["off", "repeatable read"], getProduct: ["on", "repeatable read"], getDashboard: ["on", "repeatable read"],
       });
-    } finally { audit.mockRestore(); }
+    } finally { audit.mockRestore(); authenticate.mockRestore(); }
   });
 
   it("매칭 요청과 같은 주문에 생긴 클레임은 연결 근거에 합치지 않는다", async () => {
