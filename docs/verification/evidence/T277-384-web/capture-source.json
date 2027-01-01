@@ -1,0 +1,94 @@
+{
+  "sha": "c9e05d412d4295becf030cb464eae083e0edac80",
+  "dirty": false,
+  "fixture": "tests/e2e/fixtures.ts",
+  "at": "2027-01-01T16:41:24.859Z",
+  "observed": [
+    {
+      "name": "desktop-1440-top",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "overflow": 0,
+      "url": "http://127.0.0.1:62930/products/00000000-0000-4000-8001-000000000001"
+    },
+    {
+      "name": "desktop-1440-bottom",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "overflow": 0,
+      "url": "http://127.0.0.1:62930/products/00000000-0000-4000-8001-000000000001"
+    },
+    {
+      "name": "tablet-1024",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "overflow": 0,
+      "url": "http://127.0.0.1:62930/products/00000000-0000-4000-8001-000000000001"
+    },
+    {
+      "name": "mobile-390",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "overflow": 0,
+      "url": "http://127.0.0.1:62930/products/00000000-0000-4000-8001-000000000001"
+    },
+    {
+      "name": "mobile-390-menu",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "overflow": 0,
+      "url": "http://127.0.0.1:62930/products/00000000-0000-4000-8001-000000000001"
+    },
+    {
+      "name": "mobile-320",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "overflow": 0,
+      "url": "http://127.0.0.1:62930/products/00000000-0000-4000-8001-000000000001"
+    },
+    {
+      "name": "mobile-320-menu",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "overflow": 0,
+      "url": "http://127.0.0.1:62930/products/00000000-0000-4000-8001-000000000001"
+    },
+    {
+      "name": "mobile-390-new-unknown",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "overflow": 0,
+      "url": "http://127.0.0.1:62930/products/00000000-0000-4000-8001-000000000001"
+    },
+    {
+      "name": "mobile-390-legacy-unknown",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "overflow": 0,
+      "url": "http://127.0.0.1:62930/products/00000000-0000-4000-8001-000000000001"
+    }
+  ],
+  "build": "Node v26.15.0 · Next.js 16.5.1 prod standalone",
+  "conditions": {
+    "mobile-390-new-unknown": "메뉴 API 200, 미확인",
+    "mobile-390-legacy-unknown": "메뉴 API 404 NOT_FOUND, 최근 값이 아닌 홈 전체 0건"
+  }
+}
