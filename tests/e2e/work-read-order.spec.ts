@@ -11,9 +11,6 @@ for (const screen of screens) {
   for (const outcome of ["성공", "오류", "2초 넘게 지연"] as const) {
     test(`${screen.name} 본문 ${outcome} 시 본문·상품 목록·메뉴 순으로 읽는다`, async ({ page }) => {
       await fixtureApi(page);
-      const clockStart = Date.UTC(2026, 11, 30);
-      await page.clock.install({ time: clockStart });
-      await page.clock.pauseAt(clockStart + 1_000);
 
       const body = Promise.withResolvers<void>();
       const list = Promise.withResolvers<void>();
@@ -45,11 +42,10 @@ for (const screen of screens) {
       try {
         await page.goto(screen.path);
         await expect.poll(() => requested).toEqual(["본문"]);
-        await expect(home).toHaveAccessibleName("홈");
-
-        if (outcome === "2초 넘게 지연") await page.clock.runFor(2_001);
-        else body.resolve();
+        if (outcome !== "2초 넘게 지연") body.resolve();
+        // 지연 응답은 계속 붙들어 두고 앱의 2초 타이머가 목록을 시작하기를 기다린다.
         await expect.poll(() => requested).toEqual(["본문", "상품 목록"]);
+        await expect(home).toHaveAccessibleName("홈");
 
         // 목록 응답을 붙들어 둔 채 본문의 성공, 오류, 지연 상태를 확인한다.
         if (outcome === "성공") await expect(heading).toBeVisible();
