@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 import { sql } from "kysely";
 import pgDriver from "pg";
 import ts from "typescript";
@@ -360,39 +361,111 @@ describe("PG17·HTTP 읽기 인증과 세션 회수", () => {
   });
 
   it("스냅숏 예외 이름의 전달은 지정된 인증 호출과 공통 읽기 경로로 제한된다", () => {
-    type Call = [caller: string, operation: string | null];
-    const calls = { authenticate: [] as Call[], readResponse: [] as Call[] };
-    for (const { file, text } of serverSources()) {
-      const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+    const src = new URL("../src/", import.meta.url);
+    const files = new Map(serverSources().map(({ file }) => [fileURLToPath(new URL(file, src)), file]));
+    const config = ts.getParsedCommandLineOfConfigFile(fileURLToPath(new URL("../tsconfig.json", import.meta.url)), {}, {
+      ...ts.sys, onUnRecoverableConfigFileDiagnostic: diagnostic => { throw new Error(ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n")); },
+    });
+    const program = ts.createProgram([...files.keys()], config!.options);
+    const checker = program.getTypeChecker();
+    const contract = program.getSourceFile(fileURLToPath(new URL("read-request.ts", src)))!;
+    const operation = contract.statements.find(node => ts.isTypeAliasDeclaration(node) && node.name.text === "ReadOperation");
+    if (!operation || !ts.isTypeAliasDeclaration(operation)) throw new Error("ReadOperation 타입 선언을 찾을 수 없습니다.");
+    const operationType = checker.getTypeFromTypeNode(operation.type);
+
+    // Find authentication-compatible operation parameters, including aliases and narrower literal unions.
+    const expectedParameters = {
+      "auth.ts:assertReadAccess": [2], "auth.ts:authenticate": [2],
+      "owner-api.ts:readResponse": [2], "owner-api.ts:read": [1], "read-request.ts:readQuery": [1],
+    };
+    const parameters: [string, number[]][] = [];
+    const isReadOperation = (type: ts.Type) => type.isStringLiteral() && checker.isTypeAssignableTo(type, operationType);
+    const isAuthMode = (type: ts.Type) => (type.flags & ts.TypeFlags.Undefined) !== 0 || isReadOperation(type)
+      || type.isStringLiteral() && (type.value === "read" || type.value === "write");
+    // For wrappers bound to ordinary read or write, pin their arity and the mode parameter if present.
+    const wrappers = new Map<string, [arity: number, mode?: number]>([
+      ["owner-api.ts:authenticated", [5, 4]], ["owner-api.ts:readTenantResponse", [2]],
+      ["owner-api.ts:templateRead", [4]], ["owner-api.ts:awayWrite", [4]],
+    ]);
+    type Call = [caller: string, arity: number, mode: string | null];
+    const targets = new Map<ts.SignatureDeclaration, { name: string; position: number | undefined }>();
+    const signatures: Record<string, string> = {};
+    const sites: { caller: string; node: ts.CallExpression }[] = [];
+    for (const [path, file] of files) {
       function visit(node: ts.Node, caller: string) {
-        if (ts.isMethodDeclaration(node)) caller = `${file}:${node.name.getText(source)}`;
-        if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
-          const name = node.expression.name.text;
-          if (name === "authenticate" || name === "readResponse") {
-            const operation = node.arguments[2]?.getText(source).replace(/\s+/g, " ") ?? null;
-            calls[name].push([caller, operation]);
+        if (ts.isFunctionLike(node)) {
+          const name = node.name ?? (ts.isVariableDeclaration(node.parent) ? node.parent.name : undefined);
+          if (name) caller = `${file}:${name.getText()}`;
+          const positions = node.parameters.flatMap((parameter, index) => {
+            const type = checker.getTypeAtLocation(parameter);
+            const members = type.isUnion() ? type.types : [type];
+            return members.some(isReadOperation) && members.every(isAuthMode) ? [index] : [];
+          });
+          const declarationName = name ? caller : `${caller}:<익명>`;
+          if (positions.length) parameters.push([declarationName, positions]);
+          const wrapper = wrappers.get(declarationName), position = positions[0] ?? wrapper?.[1];
+          if (positions.length || wrapper) {
+            if (wrapper) expect(node.parameters.length, declarationName).toBe(wrapper[0]);
+            targets.set(node, { name: declarationName, position });
+            if (position !== undefined) signatures[declarationName] = node.parameters[position]!.getText().replace(/\s+/g, " ");
           }
         }
+        if (ts.isCallExpression(node)) sites.push({ caller, node });
         ts.forEachChild(node, child => visit(child, caller));
       }
-      visit(source, file);
+      visit(program.getSourceFile(path)!, file);
     }
-    expect(calls.authenticate).toEqual([
-      ["owner-api.ts:authenticated", "access"],
-      ["owner-api.ts:awayWrite", null],
-      ["owner-api.ts:awayWrite", null],
-      ["owner-api.ts:readResponse", 'operation ?? "read"'],
-      ["owner-api.ts:openHome", '"read"'],
-      ["seller-auth-api.ts:getSession", '"read"'],
-      ["seller-auth-api.ts:logoutSeller", null],
-    ]);
-    expect(calls.readResponse).toEqual([
-      ["owner-api.ts:businessName", null],
-      ["owner-api.ts:readTenantResponse", null],
-      ["owner-api.ts:read", "operation"],
-      ["owner-api.ts:getClaim", null],
-      ["owner-api.ts:getClaimManualMessage", null],
-    ]);
+    expect(parameters).toEqual(Object.entries(expectedParameters));
+    expect(signatures).toEqual({
+      "auth.ts:assertReadAccess": 'operation: "read" | ReadOperation',
+      "auth.ts:authenticate": 'access: "write" | "read" | ReadOperation = "write"',
+      "owner-api.ts:authenticated": 'access: "write" | "read" = "write"',
+      "owner-api.ts:readResponse": "operation?: ReadOperation",
+      "owner-api.ts:read": "operation: ReadOperation",
+      "read-request.ts:readQuery": "operation: ReadOperation",
+    });
+    const calls: Record<string, Call[]> = {};
+    for (const { caller, node } of sites) {
+      const declaration = checker.getResolvedSignature(node)?.declaration;
+      const target = declaration && ts.isFunctionLike(declaration) ? targets.get(declaration) : undefined;
+      if (target) {
+        const argument = target.position === undefined ? undefined : node.arguments[target.position];
+        (calls[target.name] ??= []).push([caller, node.arguments.length, argument?.getText().replace(/\s+/g, " ") ?? null]);
+      }
+    }
+    expect(calls).toEqual({
+      "auth.ts:assertReadAccess": [["auth.ts:authenticate", 3, "access"]],
+      "auth.ts:authenticate": [
+        ["owner-api.ts:authenticated", 3, "access"], ["owner-api.ts:awayWrite", 2, null], ["owner-api.ts:awayWrite", 2, null],
+        ["owner-api.ts:readResponse", 3, 'operation ?? "read"'], ["owner-api.ts:openHome", 3, '"read"'],
+        ["seller-auth-api.ts:getSession", 3, '"read"'], ["seller-auth-api.ts:logoutSeller", 2, null],
+      ],
+      "owner-api.ts:readResponse": [
+        ["owner-api.ts:businessName", 2, null], ["owner-api.ts:readTenantResponse", 2, null], ["owner-api.ts:read", 3, "operation"],
+        ["owner-api.ts:getClaim", 2, null], ["owner-api.ts:getClaimManualMessage", 2, null],
+      ],
+      "owner-api.ts:read": [
+        ["owner-api.ts:getHomeSummary", 3, '"getHomeSummary"'], ["owner-api.ts:getHomeMenuSummary", 3, '"getHomeMenuSummary"'],
+        ["owner-api.ts:listHomeTasks", 3, '"listHomeTasks"'], ["owner-api.ts:listHomeDispatches", 3, '"listHomeDispatches"'],
+        ["owner-api.ts:listHomeProductDispatches", 3, '"listHomeProductDispatches"'], ["owner-api.ts:listHomeProductSales", 3, '"listHomeProductSales"'],
+        ["owner-api.ts:getDashboard", 3, '"getDashboard"'], ["owner-api.ts:listProducts", 3, '"listProducts"'],
+        ["owner-api.ts:getProduct", 3, '"getProduct"'], ["owner-api.ts:listConnectionRows", 3, '"listListingConnectionRows"'],
+      ],
+      "owner-api.ts:readTenantResponse": [
+        ["owner-api.ts:getCommand", 2, null], ["owner-api.ts:readAway", 2, null],
+        ["owner-api.ts:getSupplierItemName", 2, null], ["owner-api.ts:getSupplierTemplate", 2, null],
+      ],
+      "owner-api.ts:authenticated": [
+        ["owner-api.ts:templateRead", 5, '"read"'], ["owner-api.ts:businessName", 4, null],
+        ["owner-api.ts:confirmAway", 4, null], ["owner-api.ts:command", 4, null],
+      ],
+      "owner-api.ts:templateRead": [
+        ["owner-api.ts:previewSupplierTemplate", 4, null], ["owner-api.ts:inspectSupplierTemplate", 4, null],
+        ["owner-api.ts:inspectSupplierTemplate", 4, null], ["owner-api.ts:inspectSupplierTemplate", 4, null],
+      ],
+      "owner-api.ts:awayWrite": [["owner-api.ts:openHome", 4, null], ["owner-api.ts:openHome", 4, null], ["owner-api.ts:confirmAway", 4, null]],
+      "read-request.ts:readQuery": [["owner-api.ts:read", 2, "operation"]],
+    });
   });
 
   it("자리 비움 안내와 상호, 세션 조회는 일반 읽기 인증을 요청한다", async () => {
