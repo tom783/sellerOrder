@@ -255,6 +255,14 @@
     {
       "file": "20261231020000_unlink_exclusion_reason.sql",
       "sha256": "653104bdbeccf3dae944f03e1b51e3d5bfa157be90bafe22e196d6dd275e0f09"
+    },
+    {
+      "file": "20261231030000_exclusion_reason_check.sql",
+      "sha256": "f49fc507cc6d2f37cbca68150c5ed61db672e1687df5903ca6370dee53270c1b"
+    },
+    {
+      "file": "20261231030100_exclusion_reason_validate.sql",
+      "sha256": "d3bae93fc9127b6ede0d7b89c7b29aec97d1e375040a1ef564bb3dfc255ecb25"
     }
   ],
   "schema": [

@@ -65,3 +65,5 @@ T277-391은 `20261230040000_snapshot_source_refs.sql`로 스냅숏 표에서 업
 T277-359는 `20261231010000_revived_exclusion.sql`로 판매자가 되살린 제외를 `양식 필수 칸 비어 있음`으로 다시 뺄 수 있게 하고, 비운 되살리기를 `po_exclusions.last_override_by`·`last_override_at`에 남긴다. 이 두 열은 DB만 적는다(DB.md §16.3.1). `verify-revived-exclusion.ts`와 두 세션 시험, 올리고 되돌리는 시험이 하나씩 있다.
 
 같은 카드의 `20261231020000_unlink_exclusion_reason.sql`은 연결을 풀며 고쳐 쓴 제외의 사유를 `매칭 필요`로만 받는다(DB.md §34.3). `verify-unlink-exclusion.ts`와 `verify-unlink-exclusion-upgrade.ts`가 지킨다.
+
+T277-358은 `20261231030000_exclusion_reason_check.sql`로 `po_exclusions.reason`을 DB.md §16.3.1의 열세 값만 받게 하고, `20261231030100_exclusion_reason_validate.sql`로 있던 행을 확인한다. **올리기 전에 §16.3.1의 조회로 표에 없는 값을 센다. 시험도 표의 값만 쓴다.** `verify-exclusion-reason.ts`와 `verify-exclusion-reason-upgrade.ts`가 지킨다.

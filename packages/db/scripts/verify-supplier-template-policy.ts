@@ -16,7 +16,7 @@ try {
     if (count === 0 || (count === 2 && required)) {
       if (count === 0) await name(db, a, null);
       await reject(db, `POLICY 구성${count} 누락 제외 없이 파일 생성 금지`, "23514", () => snapshot(db, a), count === 0 ? "MAPPING_INCOMPLETE" : "필수 낱개 수량 미정");
-      if (count === 0) await insert(db, "po_exclusions", { seller_id: a.seller, batch_id: a.batch, order_item_id: a.item, reason: "MAPPING_INCOMPLETE", checked_at: new Date() });
+      if (count === 0) await insert(db, "po_exclusions", { seller_id: a.seller, batch_id: a.batch, order_item_id: a.item, reason: "매칭 필요", checked_at: new Date() });
       else await requiredExclusion(db, a, version, 3);
     }
     const snap = await snapshot(db, a), file = await preview(db, a, snap);

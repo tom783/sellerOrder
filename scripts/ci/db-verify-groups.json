@@ -198,6 +198,10 @@
     [
       "node",
       "scripts/verify-unlink-exclusion.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-exclusion-reason.ts"
     ]
   ],
   "c": [

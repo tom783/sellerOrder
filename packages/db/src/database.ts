@@ -1133,7 +1133,7 @@ export interface PoExclusionsTable {
   seller_id: string;
   batch_id: string;
   order_item_id: string;
-  reason: string;
+  reason: "재조회 실패" | "클레임 보류" | "ORDER_CANCELED" | "매칭 필요" | "quantity_unknown" | "양식 필수 칸 비어 있음" | "발송 확인" | "받는 사람 없음" | "판매처에서 이미 발송됨" | "거래처 상품 연결 끊김" | "거래처 상품 바뀜" | "거래처 품절" | "교환 중복 의심";
   checked_at: Date;
   override_by: string | null;
   override_at: Date | null;

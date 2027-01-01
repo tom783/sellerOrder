@@ -9844,7 +9844,8 @@ CREATE TABLE public.po_exclusions (
     last_override_by uuid,
     last_override_at timestamp with time zone,
     CONSTRAINT po_exclusions_check CHECK (((override_by IS NULL) = (override_at IS NULL))),
-    CONSTRAINT po_exclusions_last_override CHECK (((last_override_by IS NULL) = (last_override_at IS NULL)))
+    CONSTRAINT po_exclusions_last_override CHECK (((last_override_by IS NULL) = (last_override_at IS NULL))),
+    CONSTRAINT po_exclusions_reason CHECK ((reason = ANY (ARRAY['재조회 실패'::text, '클레임 보류'::text, 'ORDER_CANCELED'::text, '매칭 필요'::text, 'quantity_unknown'::text, '양식 필수 칸 비어 있음'::text, '발송 확인'::text, '받는 사람 없음'::text, '판매처에서 이미 발송됨'::text, '거래처 상품 연결 끊김'::text, '거래처 상품 바뀜'::text, '거래처 품절'::text, '교환 중복 의심'::text])))
 );
 
 ALTER TABLE ONLY public.po_exclusions FORCE ROW LEVEL SECURITY;
@@ -24963,4 +24964,6 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261230030000'),
     ('20261230040000'),
     ('20261231010000'),
-    ('20261231020000');
+    ('20261231020000'),
+    ('20261231030000'),
+    ('20261231030100');
