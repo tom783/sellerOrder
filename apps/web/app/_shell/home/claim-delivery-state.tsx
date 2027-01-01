@@ -16,7 +16,7 @@ const operationKey = (action: ClaimDeliveryAction, claimId: string) => `${action
 type Entry = {
   request: symbol; name: string; round: number; focus: Focus | null;
   phase: { kind: "saving" } | { kind: "checking"; reply: DeliveryReply }
-    | { kind: "detail" | "list" | "late" | "inline"; text: string; login?: boolean; speak?: boolean };
+    | { kind: "detail" | "list" | "late" | "inline"; text: string; login?: boolean; speak?: boolean; confirmClosed?: boolean };
 } & DeliveryTarget;
 type Start = Omit<Entry, "request" | "phase"> & { revision: number; reload: () => void };
 const DeliveryContext = createContext<{
@@ -116,7 +116,9 @@ export function useClaimDeliveryResult(picked: string, { failed }: ShownTasks) {
   const { entry, settle } = useClaimDelivery();
   const own = entry?.picked === picked ? entry : null;
   const { home } = useWorkData();
-  const afterWrite = own?.phase.kind === "checking" && home.round !== own.round;
+  const confirmClosed = own?.phase.kind === "inline" && own.phase.confirmClosed;
+  const reply = own?.phase.kind === "checking" ? own.phase.reply.kind : confirmClosed ? "closed" : null;
+  const afterWrite = own !== null && reply !== null && home.round !== own.round;
   const evidence = useTaskEvidence(own?.taskKey ?? null, afterWrite);
   useLayoutEffect(() => {
     if (own?.phase.kind === "late" && own.phase.speak && failed) {
@@ -124,20 +126,21 @@ export function useClaimDeliveryResult(picked: string, { failed }: ShownTasks) {
     }
   }, [own, failed]);
   useEffect(() => {
-    if (!own || own.phase.kind !== "checking" || !afterWrite || evidence.state === "checking") return;
-    const { reply } = own.phase;
+    if (!own || !afterWrite || evidence.state === "checking") return;
+    const closedCheckFailed = reply === "closed" && evidence.state === "failed";
+    if (confirmClosed && closedCheckFailed) return;
     const check = evidence.check;
     const match = check?.items.find(task => !task.newer && taskIdentity(task) === own.taskKey);
     const gone = check?.complete && !check.items.some(task => task.newer) && !match;
     const late = own.action === "manual" && checkedLate(match);
-    const text = reply.kind === "already" || (late && reply.kind === "conflict") ? previouslyMarked(own.action)
-      : reply.kind === "closed" ? match ? copy.changed : copy.autoClosed
-      : reply.kind === "notEligible" ? copy.missing
-      : gone ? reply.kind === "missing" ? copy.missing : copy.gone
-      : reply.kind === "changed" ? copy.changed : copy.failed;
-    settle(own, { kind: gone ? "list" : late ? "late" : "inline", text });
-  }, [own, settle, evidence.check, evidence.state, afterWrite]);
-  return own;
+    const text = reply === "already" || (late && reply === "conflict") ? previouslyMarked(own.action)
+      : reply === "closed" ? match ? copy.changed : copy.autoClosed
+      : reply === "notEligible" ? copy.missing
+      : gone ? reply === "missing" ? copy.missing : copy.gone
+      : reply === "changed" ? copy.changed : copy.failed;
+    settle(own, { kind: gone ? "list" : late ? "late" : "inline", text, confirmClosed: closedCheckFailed });
+  }, [own, settle, evidence.check, evidence.state, afterWrite, confirmClosed, reply]);
+  return { result: own, confirmation: confirmClosed ? evidence : null };
 }
 
 function neighborRows(row: string | null) {

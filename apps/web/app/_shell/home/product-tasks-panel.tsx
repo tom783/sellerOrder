@@ -25,7 +25,7 @@ export function ProductTasksPanel({ productId: picked }: { productId: string }) 
   const { homeFilter } = useHomeFilter(), { row, rowSettled, addressedTask: initialTask, dropProduct, returnedFromDetail, awaitingTaskChoice, chooseAfterDetailReturn } = useHomeSelection();
   const search = useSearchParams(), now = useNow();
   const shown = useShownTasks(productId, "product"), { check, failed, round, fresh } = shown;
-  const { clear } = useClaimDelivery(), result = useClaimDeliveryResult(productId, shown);
+  const { clear } = useClaimDelivery(), { result, confirmation } = useClaimDeliveryResult(productId, shown);
   const path = `/v1/products/${encodeURIComponent(productId)}`;
   const period = new URLSearchParams();
   for (const name of ["from", "to"]) if (search.get(name)) period.set(name, search.get(name)!);
@@ -48,7 +48,7 @@ export function ProductTasksPanel({ productId: picked }: { productId: string }) 
     if (document.activeElement === document.body || panel.current?.contains(document.activeElement)) focusList();
     dropProduct();
   }, [dropProduct, panel]));
-  const evidence = unresolved ? addressed : viewed;
+  const evidence = confirmation ?? (unresolved ? addressed : viewed);
   const checkingEvidence = !failed && evidence.state === "checking";
   const failedEvidence = !failed && evidence.state === "failed";
   const incompleteEvidence = !failed && evidence.state === "ready" && Boolean(!evidence.check?.complete || evidence.check.items.some(task => task.newer));

@@ -642,8 +642,13 @@ test("409 뒤 클레임이 다른 상품에서 확인되면 닫혔다고 하지 
 for (const mode of ["503", "partial"] as const) test(`409 자동 종료 뒤 대상 확인이 ${mode}여도 닫힌 이유를 보인다`, async ({ page }) => {
   const live = await scene(page, resumeNotice, claim({ cancelState: "고객철회됨" }));
   const reads: string[] = [];
+  let restored = false;
   await page.route("**/v1/home/tasks?*taskSelection=*", route => {
     const params = new URL(route.request().url()).searchParams;
+    if (restored) {
+      reads.push(params.get("homeSnapshot")!);
+      return route.fallback();
+    }
     if (params.get("homeSnapshot") !== "closed-home") return route.fallback();
     reads.push(params.get("homeSnapshot")!);
     if (mode === "503") return route.fulfill({ status: 503, json: problem("TEMPORARILY_UNAVAILABLE", 503, true) });
@@ -658,7 +663,17 @@ for (const mode of ["503", "partial"] as const) test(`409 자동 종료 뒤 대�
   });
   await page.goto(home);
   await save(page).click();
-  await expect(details(page).getByText("그사이 주문이 바뀌어 이 할 일은 닫혔어요. 지금 할 일을 확인해 주세요", { exact: true })).toBeVisible();
+  const closed = "그사이 주문이 바뀌어 이 할 일은 닫혔어요. 지금 할 일을 확인해 주세요";
+  await expect(details(page).getByText(closed, { exact: true })).toBeVisible();
   expect(reads).toEqual(["closed-home"]);
   await expect(details(page).getByText(failed, { exact: true })).toHaveCount(0);
+  if (mode === "503") {
+    await expect(details(page).getByText("할 일을 확인하지 못했어요", { exact: true })).toBeVisible();
+    restored = true;
+    live.snapshot = "closed-rechecked";
+    await details(page).getByRole("button", { name: /다시 확인하기$/ }).click();
+    await expect.poll(() => reads).toEqual(["closed-home", "closed-rechecked"]);
+    await expect(page).toHaveURL(url => !url.searchParams.has("product"));
+    await expect(page.getByText(closed, { exact: true })).toBeVisible();
+  }
 });

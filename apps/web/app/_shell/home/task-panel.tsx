@@ -22,7 +22,7 @@ const noProduct = { status: "failed" } as const;
 export function TaskPanel({ taskKey }: { taskKey: string }) {
   const { homeFilter } = useHomeFilter(), { rowSettled, addressedTask: initialTask, dropTask } = useHomeSelection(), { home } = useWorkData(), now = useNow();
   const supplier = isSupplierKey(taskKey), shown = useShownTasks(taskKey), { check, failed, fresh, round } = shown;
-  const { clear } = useClaimDelivery(), result = useClaimDeliveryResult(taskKey, shown);
+  const { clear } = useClaimDelivery(), { result, confirmation } = useClaimDeliveryResult(taskKey, shown);
   const found = check ? tasksOfKey(check, taskKey, homeFilter) : [], supplierTask = check?.supplierTask;
   // 줄의 값이 없는 공급처의 할 일은 주문 수를 말할 수 없고, 이 화면이 모르는 종류가 있으면 그것이 고른 일일 수 있다.
   const loaded = supplier && !supplierTask ? [] : found;
@@ -39,7 +39,7 @@ export function TaskPanel({ taskKey }: { taskKey: string }) {
   // 주소의 배지가 바뀐 줄은 아직 존재하므로 R422 안내를 내지 않고 상세만 닫는다.
   const outsideAddress = fresh && complete && !loaded.length && check.items.some(task => matchesSaleAddress(task, taskKey));
   const { onOpen, evidence: viewed } = useViewed(taskKey, unresolved ? [] : loaded, shown, complete && !unresolved && !outsideAddress, close);
-  const evidence = unresolved ? addressed : viewed;
+  const evidence = confirmation ?? (unresolved ? addressed : viewed);
   const verifying = evidence.state === "checking", failedEvidence = evidence.state === "failed", partialEvidence = evidence.state === "ready" && !evidence.check?.complete;
   const feedback = verifying || failedEvidence ? { ...shown, check: tasks.length ? check : null,
     failed: failedEvidence && !tasks.length, error: evidence.error, fresh: false, busy: verifying } : shown;
@@ -52,6 +52,7 @@ export function TaskPanel({ taskKey }: { taskKey: string }) {
 
   const single = tasks.length === 1, view = !unresolved && single && !supplier ? taskKindView(tasks[0]!) : null;
   const head = supplier ? dispatchTimeMissingHead : view?.head ?? productHead;
+  const name = success?.name ?? (tasks.length ? supplier ? supplierTask!.supplierName : listedName(tasks[0]!) : confirmation ? result?.name : undefined);
   const body = (task: typeof tasks[number]) => {
     const { Body, Actions } = taskKindView(task);
     const props: TaskBodyProps = { task, productId: null, product: noProduct, recent: noProduct, single, now, round, fresh };
@@ -59,7 +60,7 @@ export function TaskPanel({ taskKey }: { taskKey: string }) {
   };
   return <section className="home-product-detail" aria-label={head.split(" / ")[0]}><div ref={panel} data-behind={check && !fresh ? "" : undefined}>
     <SelectionHead label={head} />
-    {(success || tasks.length > 0) && <TaskHead name={success?.name ?? (supplier ? supplierTask!.supplierName : listedName(tasks[0]!))} />}
+    {name && <TaskHead name={name} />}
     {success && <ClaimDetailResult entry={success} />}
     {!tasks.length && result?.phase.kind === "inline" && <div role="status"><TaskNotices texts={[result.phase.text]} /></div>}
     {notice}
