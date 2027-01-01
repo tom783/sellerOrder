@@ -131,10 +131,10 @@ export function useClaimDeliveryResult(picked: string, { failed }: ShownTasks) {
     const gone = check?.complete && !check.items.some(task => task.newer) && !match;
     const late = own.action === "manual" && checkedLate(match);
     const text = reply.kind === "already" || (late && reply.kind === "conflict") ? previouslyMarked(own.action)
-      : reply.kind === "closed" && gone ? copy.autoClosed
+      : reply.kind === "closed" ? match ? copy.changed : copy.autoClosed
       : reply.kind === "notEligible" ? copy.missing
       : gone ? reply.kind === "missing" ? copy.missing : copy.gone
-      : reply.kind === "changed" || reply.kind === "closed" && match ? copy.changed : copy.failed;
+      : reply.kind === "changed" ? copy.changed : copy.failed;
     settle(own, { kind: gone ? "list" : late ? "late" : "inline", text });
   }, [own, settle, evidence.check, evidence.state, afterWrite]);
   return own;

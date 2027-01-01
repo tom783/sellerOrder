@@ -638,3 +638,27 @@ test("409 뒤 클레임이 다른 상품에서 확인되면 닫혔다고 하지 
   await expect(page.getByText("보던 할 일은 처리됐거나 없어졌어요", { exact: true })).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(fixtureProductId(1)));
 });
+
+for (const mode of ["503", "partial"] as const) test(`409 자동 종료 뒤 대상 확인이 ${mode}여도 닫힌 이유를 보인다`, async ({ page }) => {
+  const live = await scene(page, resumeNotice, claim({ cancelState: "고객철회됨" }));
+  const reads: string[] = [];
+  await page.route("**/v1/home/tasks?*taskSelection=*", route => {
+    const params = new URL(route.request().url()).searchParams;
+    if (params.get("homeSnapshot") !== "closed-home") return route.fallback();
+    reads.push(params.get("homeSnapshot")!);
+    if (mode === "503") return route.fulfill({ status: 503, json: problem("TEMPORARILY_UNAVAILABLE", 503, true) });
+    const total = { value: null, state: "uncollected", asOf: null, stale: true };
+    return route.fulfill({ json: { snapshot: live.snapshot, asOf: live.asOf, filter: "all", category: null, scope: "all",
+      items: [], total, hasMore: false, nextCursor: null, coverage: "partial", taskSelection: JSON.parse(params.get("taskSelection")!) } });
+  });
+  await page.route("**/v1/claims/claim-1/resume-delivered", route => {
+    live.tasks = [];
+    live.snapshot = "closed-home";
+    return route.fulfill({ status: 409, json: { ...problem("INVALID_TRANSITION", 409), errors: [{ path: "/claimId", code: "FOLLOWUP_AUTO_CLOSED", message: "합성 오류" }] } });
+  });
+  await page.goto(home);
+  await save(page).click();
+  await expect(details(page).getByText("그사이 주문이 바뀌어 이 할 일은 닫혔어요. 지금 할 일을 확인해 주세요", { exact: true })).toBeVisible();
+  expect(reads).toEqual(["closed-home"]);
+  await expect(details(page).getByText(failed, { exact: true })).toHaveCount(0);
+});

@@ -23,6 +23,7 @@ const claimKey = (listing: Listed) => `claim:${listingKey(listing)}`;
 /** 연결 확인으로 온 연결 없는 판매처 상품이면 그 값. */
 const saleKey = (badge: string | null | undefined, target: DetailTask["target"]) => badge === "connection_check" && target?.salesSourceId && target.listingIdentity
   ? `sale:${listingKey({ salesSourceId: target.salesSourceId, listingIdentity: target.listingIdentity })}` : null;
+export const matchesSaleAddress = (task: DetailTask, key: string) => task.relation === "unlinked_sale" && saleKey("connection_check", task.target) === key;
 export const isSupplierKey = (key: string) => key.startsWith(supplierPrefix);
 /** 상품이 아니라 제 줄로만 여는 할 일이면 그 값, 아니면 null. */
 export function taskKey(task: Pick<DetailTask, "taskKind" | "target" | "relation" | "listing" | "badgeKind">) {

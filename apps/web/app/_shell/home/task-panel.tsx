@@ -11,8 +11,8 @@ import { useHomeSelection } from "./selection-state.tsx";
 import { TaskActions, TaskFolds, TaskHead, TaskNotices } from "./task-detail.tsx";
 import { taskDue, taskName } from "./task-format.ts";
 import { taskKindView, type TaskBodyProps } from "./task-kinds.tsx";
-import { isSupplierKey, listedName, taskIdentity } from "./task-rows.ts";
-import { taskSelectionForKey } from "./task-selection.ts";
+import { isSupplierKey, listedName, matchesSaleAddress, taskIdentity } from "./task-rows.ts";
+import { taskReadForKey } from "./task-selection.ts";
 import { useNow } from "./use-now.ts";
 import { focusList, useRecheck } from "./use-recheck.tsx";
 import { useAddressedTask, useViewed } from "./use-viewed.ts";
@@ -36,17 +36,18 @@ export function TaskPanel({ taskKey }: { taskKey: string }) {
     dropTask(taskKey, home.state.data.snapshot);
   }, [home.state, taskKey, dropTask]);
   const complete = check !== null && check.complete && !check.items.some(task => task.newer) && (!supplier || found.length === 0 || !!supplierTask);
-  const { onOpen, evidence: viewed } = useViewed(taskKey, unresolved ? [] : loaded, shown, complete && !unresolved, close);
+  // 주소의 배지가 바뀐 줄은 아직 존재하므로 R422 안내를 내지 않고 상세만 닫는다.
+  const outsideAddress = fresh && complete && !loaded.length && check.items.some(task => matchesSaleAddress(task, taskKey));
+  const { onOpen, evidence: viewed } = useViewed(taskKey, unresolved ? [] : loaded, shown, complete && !unresolved && !outsideAddress, close);
   const evidence = unresolved ? addressed : viewed;
   const verifying = evidence.state === "checking", failedEvidence = evidence.state === "failed", partialEvidence = evidence.state === "ready" && !evidence.check?.complete;
   const feedback = verifying || failedEvidence ? { ...shown, check: tasks.length ? check : null,
     failed: failedEvidence && !tasks.length, error: evidence.error, fresh: false, busy: verifying } : shown;
-  const { panel, notice } = useRecheck(feedback, now, verifying || complete && !unresolved && !failedEvidence && !partialEvidence, ownPanel);
-  // 주소의 배지와 달라진 줄은 여기에 펴지 않아도 여전히 존재한다.
-  const invalid = taskSelectionForKey(taskKey) === null;
-  const empty = fresh && complete && check.items.length === 0 && !unresolved && !result;
+  const { panel, notice } = useRecheck(feedback, now, verifying || complete && (!unresolved || shown.busy) && !failedEvidence && !partialEvidence, ownPanel);
+  const invalid = taskReadForKey(taskKey) === null;
+  const empty = fresh && complete && !loaded.length && !unresolved && !result;
   useEffect(() => { if (tasks.length) seen.current = taskKey; }, [tasks.length, taskKey]);
-  useEffect(() => { if ((empty || invalid) && seen.current !== taskKey) close(); }, [empty, invalid, close, taskKey]);
+  useEffect(() => { if (empty && (outsideAddress || seen.current !== taskKey) || invalid && seen.current !== taskKey) close(); }, [outsideAddress, empty, invalid, close, taskKey]);
   useEffect(() => { if (result?.phase.kind === "list" && !tasks.length) close(); }, [result, tasks.length, close]);
 
   const single = tasks.length === 1, view = !unresolved && single && !supplier ? taskKindView(tasks[0]!) : null;

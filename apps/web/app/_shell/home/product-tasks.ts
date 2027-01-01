@@ -9,7 +9,7 @@ import { useHomeTaskCheck } from "./task-check.tsx";
 import { byBadgeOrder } from "./task-format.ts";
 import { inFilter, isSupplierKey, taskInRow, taskKey, unlinkedTaskDetailKey } from "./task-rows.ts";
 
-import { isWaitingSupplier, matchesTaskSelection, taskSelectionForKey, taskSelectionSchema, type TaskSelection } from "./task-selection.ts";
+import { isWaitingSupplier, matchesTaskSelection, taskReadForKey, taskSelectionSchema, type TaskSelection } from "./task-selection.ts";
 
 const { products, urgent, dueAt, reason, badgeKind, deadline } = homeTaskSchema.shape;
 /** 이 화면이 아직 모르는 종류. 버리지 않고 이름과 까닭만 받아 "아직 만들지 않은 종류"로 보인다. */
@@ -195,9 +195,9 @@ export function useTaskCheck({ productId, selection, active = true }: Condition 
  */
 export function useShownTasks(picked: string, scope: "all" | "product" = "all") {
   const productId = scope === "product" ? picked : undefined;
-  const selection = scope === "all" ? taskSelectionForKey(picked) : null;
-  const invalid = productId !== undefined ? !isProductId(productId) : selection === null;
-  const { check, failed: readFailed, error: readError, retry } = useTaskCheck({ productId, selection: selection ?? undefined, active: !invalid });
+  const taskRead = scope === "all" ? taskReadForKey(picked) : null;
+  const invalid = productId !== undefined ? !isProductId(productId) : taskRead === null;
+  const { check, failed: readFailed, error: readError, retry } = useTaskCheck({ productId, selection: taskRead?.selection, active: !invalid });
   const failed = invalid || readFailed, error = invalid ? invalidCondition() : readError;
   const [shown, setShown] = useState<{ picked: string; check: TaskCheck | null; failed: boolean; round: number }>({ picked, check, failed, round: 0 });
   const last = shown.picked === picked ? shown : { picked, check: null, failed: false, round: shown.round };

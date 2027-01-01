@@ -33,7 +33,7 @@ export function ReturnCheck() {
   const { missed, miss } = useHomeSelection(), { home } = useWorkData();
   const newBasis = missed !== null && home.state.status === "ready" && home.state.data.snapshot !== missed.snapshot;
   const { check } = useTaskEvidence(missed?.key ?? null, newBasis);
-  const returned = newBasis && check !== null && Date.parse(check.asOf) > Date.parse(missed.asOf) && has(check, missed.key);
+  const returned = newBasis && missed.key !== null && check !== null && Date.parse(check.asOf) > Date.parse(missed.asOf) && has(check, missed.key);
   useEffect(() => { if (returned) miss(null); }, [returned, miss]);
   return null;
 }
@@ -42,35 +42,39 @@ export function ReturnCheck() {
 export function useViewed(picked: string, tasks: DetailTask[], { check, fresh }: Checked, sure: boolean, onEmpty?: () => void) {
   const { miss } = useHomeSelection(), { entry } = useClaimDelivery();
   const snapshot = check?.snapshot;
-  const [viewed, setViewed] = useState<{ picked: string; key: string; check: TaskCheck } | null>(null);
+  const [viewed, setViewed] = useState<{ picked: string; key: string | null; check: TaskCheck } | null>(null);
   const [open, setOpen] = useState<{ picked: string; key: string | null } | null>(null);
   const before = viewed?.picked === picked ? viewed : null;
   const opening = open?.picked === picked ? open : null;
   const shown = tasks.length === 1 ? taskIdentity(tasks[0]!) : opening?.key ?? null;
   const claimManaged = entry?.picked === picked && entry.taskKey === before?.key;
-  const absent = before !== null && check !== null && !has(check, before.key);
+  const absent = before !== null && check !== null && (before.key === null ? tasks.length === 0 : !has(check, before.key));
   const missing = Boolean(!claimManaged && absent && fresh && sure && snapshot && snapshot !== before.check.snapshot
     && Date.parse(check.asOf) >= Date.parse(before.check.asOf));
-  const evidence = useTaskEvidence(before?.key ?? null, missing);
-  const confirmed = missing && complete(evidence.check);
-  const gone = before !== null && confirmed && !has(evidence.check!, before.key);
+  const key = before?.key ?? null;
+  const evidence = useTaskEvidence(key, missing);
+  // 모두 접었으면 특정 대상 대신 그 줄이 비었는지를 현재 조회에서 확인한다.
+  const basis = key === null ? check : evidence.check;
+  const confirmed = missing && complete(basis);
+  const gone = confirmed && basis !== null && (key === null || !has(basis, key));
   useEffect(() => {
-    if (!gone || !before || !evidence.check || !snapshot) return;
+    if (!gone || !before || !basis || !snapshot) return;
     setViewed(null);
     if (entry?.taskKey !== before.key || entry.picked !== picked) {
-      miss({ key: before.key, asOf: evidence.check.asOf, snapshot });
+      miss({ key: before.key, asOf: basis.asOf, snapshot });
       if (!tasks.length) onEmpty?.();
     }
-  }, [gone, before, evidence.check, entry, picked, miss, tasks.length, onEmpty, snapshot]);
+  }, [gone, before, basis, entry, picked, miss, tasks.length, onEmpty, snapshot]);
 
   // 자동으로 다음 일을 펼쳐도 보던 일의 확인이 끝날 때까지 그 기록을 유지한다.
-  const present = check !== null && shown !== null && tasks.some(task => !task.newer && taskIdentity(task) === shown);
-  if (!gone && (!absent || confirmed) && fresh && present && snapshot && (viewed?.picked !== picked || viewed.key !== shown || viewed.check !== check)) {
+  const present = check !== null && tasks.some(task => !task.newer && (shown === null ? opening?.key === null : taskIdentity(task) === shown));
+  if (viewed !== null && before === null) setViewed(null);
+  else if (!gone && (!absent || confirmed) && fresh && present && snapshot && (before === null || before.key !== shown || before.check !== check)) {
     setViewed({ picked, key: shown, check });
   }
   const onOpen = useCallback((key: string | null, chosen: boolean) => {
     setOpen({ picked, key });
-    if (chosen) setViewed(key !== null && check ? { picked, key, check } : null);
+    if (chosen) setViewed(check ? { picked, key, check } : null);
   }, [picked, check]);
   return { onOpen, evidence };
 }

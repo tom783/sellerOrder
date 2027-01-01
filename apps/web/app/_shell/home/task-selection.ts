@@ -42,27 +42,38 @@ const addressListing = z.tuple([z.string(), z.string(), z.string().nullable(), z
   .transform(([salesSourceId, kind, externalProductId, productNameRaw, optionText]) => ({
     salesSourceId, listingIdentity: { kind, externalProductId, productNameRaw, optionText },
   }));
-const listingFromAddress = (raw: string) => addressListing.safeParse(parseJson(raw)).data;
+const listingFromAddress = (raw: string) => addressListing.pipe(z.object({
+  salesSourceId: z.string().min(1), listingIdentity,
+})).safeParse(parseJson(raw)).data;
 const addressTask = z.tuple([z.string(), z.string(), z.string().nullable(), z.string().nullable()], z.unknown())
   .refine(values => values.length <= 5);
 
-export function processingSelection(key: string | null): TaskSelection | null {
+function processingAddress(key: string | null) {
   if (key === null) return null;
   const parts = addressTask.safeParse(parseJson(key)).data;
   if (!parts) return null;
   const [processingAction, kind, targetId, rawListing, scope] = parts;
   const listing = rawListing === null ? { salesSourceId: null, listingIdentity: null } : listingFromAddress(rawListing);
   if (!listing) return null;
-  return taskSelectionSchema.safeParse({ kind: "processing_target", processingAction,
-    target: { kind, id: targetId, ...listing, ...(scope !== undefined && { scope }) } }).data ?? null;
+  const target = taskTargetSchema.safeParse({ kind, id: targetId, ...listing, ...(scope !== undefined && { scope }) }).data;
+  return target ? { kind: "processing_target" as const, processingAction, target } : null;
 }
 
-export function taskSelectionForKey(key: string): TaskSelection | null {
-  if (key.startsWith("supplier:")) return taskSelectionSchema.safeParse({ kind: "processing_target", processingAction: "dispatch_time_missing",
-    target: { kind: "supplier", id: key.slice("supplier:".length), salesSourceId: null, listingIdentity: null } }).data ?? null;
+export function processingSelection(key: string | null): TaskSelection | null {
+  return taskSelectionSchema.safeParse(processingAddress(key)).data ?? null;
+}
+
+/** 주소가 유효해도 선택 조건의 길이 제한을 넘으면 기존 전체 읽기를 쓴다. */
+export function taskReadForKey(key: string): { selection: TaskSelection | undefined } | null {
+  if (key.startsWith("supplier:")) {
+    const selection = taskSelectionSchema.safeParse({ kind: "processing_target", processingAction: "dispatch_time_missing",
+      target: { kind: "supplier", id: key.slice("supplier:".length), salesSourceId: null, listingIdentity: null } }).data;
+    return selection ? { selection } : null;
+  }
   if (key.startsWith("unlinked-task:")) {
-    const selection = processingSelection(key.slice("unlinked-task:".length));
-    return selection?.kind === "processing_target" && selection.processingAction === "mapping" && selection.target.kind === "listing_connection" ? selection : null;
+    const address = processingAddress(key.slice("unlinked-task:".length));
+    return address?.processingAction === "mapping" && address.target.kind === "listing_connection"
+      ? { selection: taskSelectionSchema.safeParse(address).data } : null;
   }
   const prefix = key.startsWith("claim:") ? "claim:" : key.startsWith("sale:") ? "sale:" : null;
   if (!prefix) return null;
@@ -70,7 +81,7 @@ export function taskSelectionForKey(key: string): TaskSelection | null {
   if (!listing) return null;
   const selection = prefix === "claim:" ? { kind: "listing", relation: "unlinked_claim", ...listing }
     : { kind: "processing_target", processingAction: "mapping", target: { kind: "listing_connection", id: null, ...listing } };
-  return taskSelectionSchema.safeParse(selection).data ?? null;
+  return { selection: taskSelectionSchema.safeParse(selection).data };
 }
 
 export function taskIdSelection(ids: string[]): TaskSelection | null {

@@ -57,7 +57,7 @@ export function ProductTasksPanel({ productId: picked }: { productId: string }) 
   const feedback = verifying
     ? { ...shown, check: hasTasks ? check : null, failed: failedEvidence && !hasTasks, error: evidence.error, fresh: false, busy: checkingEvidence }
     : shown;
-  const { notice } = useRecheck(feedback, now, verifying ? checkingEvidence : !unresolved && check?.complete, panel);
+  const { notice } = useRecheck(feedback, now, verifying ? checkingEvidence : (!unresolved || shown.busy) && check?.complete, panel);
   const onFoldOpen = useCallback((key: string | null, chosen: boolean) => {
     if (awaitingTaskChoice && chosen && key !== null) chooseAfterDetailReturn();
     onOpen(key, chosen);

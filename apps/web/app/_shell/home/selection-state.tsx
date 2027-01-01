@@ -27,7 +27,7 @@ function detailReturnAt(value: DetailReturn | null, address: string, home: boole
 }
 /** 주소만으로는 어느 줄인지 정해지지 않을 때(줄을 적지 않았거나 그 줄이 없어짐) 목록이 고른 줄. asked는 그때 고른 것이라 다른 것을 고르면 쓰지 않는다. */
 type SettledRow = { asked: string; row: string };
-type MissedTask = { key: string; asOf: string; snapshot: string };
+type MissedTask = { key: string | null; asOf: string; snapshot: string };
 type State = Place & { unrelated: boolean; auto: AutoSelection | null; settledRow: SettledRow | null; /** 확인해 보니 없어진 할 일과 그때의 기준. 같은 기준에서는 저절로 다시 고르지 않고, 새로 확인한 목록에 다시 있으면 고른다. */ gone: { key: string; snapshot: string } | null; /** 접힌 보낼 발주를 펼쳤는가. 칸을 바꿔도 남고 홈을 떠나면 접힌다. */ expanded: boolean;
   /** 보던 할 일이 다시 읽었더니 없어졌으면 그 할 일(taskIdentity). 다시 생기거나 다른 줄을 고르거나 홈을 떠날 때까지 목록 위에 알린다(R422). */ missed: MissedTask | null;
   /** 주소로 연 할 일이 없어 사용자가 다음 일을 고르기를 기다린다(R493). */ detailReturn: DetailReturn | null };

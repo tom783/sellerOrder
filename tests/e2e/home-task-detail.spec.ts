@@ -22,6 +22,56 @@ const evidenceTasks = (url: string) => {
 const evidenceLoading = (page: Page) => detail(page).getByText("할 일을 확인하고 있어요", { exact: true });
 const disappeared = (page: Page) => page.getByText("보던 할 일은 처리됐거나 없어졌어요", { exact: true });
 
+test("상품의 일을 모두 접은 뒤 마지막 일까지 끝나면 목록에 알리고 상세를 옮긴다", async ({ page }) => {
+  const live = await detailApi(page, { tasks: [shipping, claim], partialList: true });
+  await page.goto(home);
+  await detail(page).locator(".task-fold button[aria-expanded=true]").click();
+  await expect(detail(page).locator(".task-fold button[aria-expanded=true]")).toHaveCount(0);
+  live.tasks = [];
+  live.snapshot = "all-done";
+  live.asOf = "2026-12-24T05:30:00Z";
+  await recheckList(page);
+  await expect(disappeared(page)).toBeVisible();
+  await expect(page).toHaveURL(url => !url.searchParams.has("product"));
+  await expect(title(page)).toHaveText("부여 방울토마토");
+});
+
+test("다른 상품으로 옮기는 동안 끝난 일은 돌아와도 보던 일로 알리지 않는다", async ({ page }) => {
+  const live = await detailApi(page, { tasks: [shipping, claim], partialList: true });
+  await page.goto(home);
+  await expect(detail(page).locator(".task-fold button[aria-expanded=true]")).toBeVisible();
+  await page.locator(".task-row").filter({ hasText: "성주 참외" }).click();
+  await expect(page).toHaveURL(url => url.searchParams.get("product") === fixtureProductId(9));
+  await expect(title(page)).toHaveText("부여 방울토마토");
+  live.tasks = [claim];
+  live.snapshot = "ended-while-away";
+  live.asOf = "2026-12-24T05:30:00Z";
+  await recheckList(page);
+  await page.locator(".task-row").first().click();
+  await expect(page).toHaveURL(url => url.searchParams.get("product") === fixtureProductId(1));
+  await expect(reason(page)).toHaveText(claim.reason);
+  await page.waitForLoadState("networkidle");
+  await expect(disappeared(page)).toHaveCount(0);
+});
+
+test("다른 상품에 있는 일을 가리킨 주소를 다시 읽는 동안 안내를 하나만 보인다", async ({ page }) => {
+  const elsewhere = forProduct(claim, fixtureProductId(2));
+  const live = await detailApi(page, { tasks: [shipping, elsewhere], partialList: true });
+  await page.goto(`${home}&taskDetail=${encodeURIComponent(taskIdentity(elsewhere))}`);
+  const incomplete = detail(page).getByText("할 일을 다 확인하지 못했어요", { exact: true });
+  await expect(incomplete).toBeVisible();
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/v1/home/tasks?*productId=*", async route => { await held; await route.fallback(); });
+  live.snapshot = "retry-address";
+  try {
+    await again(page).click();
+    await expect(evidenceLoading(page)).toBeVisible();
+    await expect(incomplete).toHaveCount(0);
+    await expect(again(page)).toHaveCount(0);
+  } finally { release(); }
+});
+
 test("발송 마감은 사진·까닭·정보 줄을 확정 순서로 보이고 서버가 없는 버튼은 두지 않는다", async ({ page }) => {
   await detailApi(page, { tasks: [shipping, others] });
   await page.goto(home);
