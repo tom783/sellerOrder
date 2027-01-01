@@ -13,7 +13,9 @@ import { homeValues } from "./fixtures/home-values.ts";
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
 import { expectMenuSummary } from "./fixtures/home-menu-summary.ts";
 import type { S } from "../src/read-model.ts";
+import { liveHomeTaskCheckRows } from "../src/home-menu-source.ts";
 import { ReadProvider } from "../src/read-provider.ts";
+import { storableHomeTasks } from "../src/home-task-summary.ts";
 import { readQuery, type ReadQuery } from "../src/read-request.ts";
 import { OwnerSessions, ownerCredential } from "../src/auth.ts";
 import { inTenant } from "../src/transaction.ts";
@@ -90,6 +92,7 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
   it("일곱 실제 HTTP 작업과 세 선택 읽기는 스냅숏 표만 쓰고 일반 읽기는 읽기 전용이다", async () => {
     const read = http.api.read.bind(http.api);
     const observed = new Map<string, string>();
+    let menuIsolation: string | undefined;
     const audit = vi.spyOn(http.api, "read").mockImplementation((request, operation, work) => read(request, operation, async (context, query) => {
       const response = await work(context, query);
       const { rows } = await sql<{ name: string }>`
@@ -99,6 +102,10 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
       expect(rows.filter(row => !row.name.startsWith("read_snapshot")), operation).toEqual([]);
       const state = await sql<{ transaction_read_only: string }>`show transaction_read_only`.execute(context.tx);
       observed.set(query.taskSelection?.kind ?? operation, state.rows[0]!.transaction_read_only);
+      if (operation === "getHomeMenuSummary") {
+        const isolation = await sql<{ transaction_isolation: string }>`show transaction_isolation`.execute(context.tx);
+        menuIsolation = isolation.rows[0]!.transaction_isolation;
+      }
       return response;
     }));
     try {
@@ -124,6 +131,7 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
         listHomeDispatches: "off", listHomeProductDispatches: "off", listHomeProductSales: "off",
         listListingConnectionRows: "off", listProducts: "off", getProduct: "on", getDashboard: "on", getHomeMenuSummary: "on",
       });
+      expect(menuIsolation).toBe("repeatable read");
     } finally { audit.mockRestore(); }
   });
 
@@ -154,6 +162,44 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
     await values.build(() => values.source());
     const checked = await body<S["HomeMenuSummary"]>("/home/menu-summary", another.token);
     expect(checked).toMatchObject({ taskCheckState: "complete", urgent: { state: "known", value: 0, stale: false } });
+  });
+
+  it("상품 번호가 있는 201자 연결 줄과 클레임의 원천 칸과 수집 시각은 홈과 메뉴가 같다", async () => {
+    const isolated = await pg.owner("상품 번호가 있는 긴 이름");
+    const collectedAt = new Date(Date.now() - 3_600_000);
+    const values = homeValues(pg, isolated, () => collectedAt);
+    const listingName = "긴".repeat(201), externalId = "external-long-listing", optionName = "판매 줄 옵션";
+    const source = await values.build(async () => {
+      const source = await values.source();
+      await values.remote("수집한 판매처");
+      const listingId = await values.listing(listingName, "발견됨", undefined, { external_product_id: externalId, option_text_raw: optionName });
+      const { item } = await values.order(null, "신규", { item: { listing_id: listingId, name_snapshot: "주문 이름", option_snapshot: "주문 옵션" } });
+      const claimId = await values.claim(item, "return", "접수감지");
+      await values.exception("claim", claimId, "클레임", null, true);
+      return source;
+    });
+    const home = await body<S["HomeSummary"]>("/home/summary", isolated.token);
+    expect(home).toMatchObject({ taskCheckState: "complete", urgent: { value: 1, asOf: collectedAt.toISOString() }, remainingTodos: { value: 1 } });
+    await expectMenuSummary(http, isolated.token, home);
+
+    const rows = await pg.setup.query(`select t.relation, t.listing_source_id, t.listing_external_product_id, t.listing_product_name, t.option_name
+      from read_snapshot_tasks t join read_snapshot_tokens k on k.snapshot_id=t.snapshot_id
+      where k.id=$1 order by t.relation`, [home.snapshot]);
+    expect(rows.rows).toEqual(["unlinked_claim", "unlinked_sale"].map(relation => ({
+      relation, listing_source_id: source, listing_external_product_id: externalId, listing_product_name: listingName, option_name: optionName,
+    })));
+    const request = new Request("http://localhost/v1/home/menu-summary", { headers: { cookie: `so_session=${isolated.token}` } });
+    const reads = new ReadProvider();
+    const live = await pg.db.transaction().setIsolationLevel("repeatable read").execute(async tx => {
+      const principal = await new OwnerSessions(pg.manifestDigest).authenticate(tx, ownerCredential(request), "getHomeMenuSummary");
+      return inTenant(tx, principal.sellerId, principal.actor, async context => {
+        const { facts, home } = await reads.current(context, { includeExcluded: false });
+        return liveHomeTaskCheckRows(context, facts, storableHomeTasks(home).tasks);
+      });
+    });
+    expect(live.map(({ relation, listing_source_id, listing_external_product_id, listing_product_name, option_name }) => ({
+      relation, listing_source_id, listing_external_product_id, listing_product_name, option_name,
+    })).sort((a, b) => a.relation.localeCompare(b.relation))).toEqual(rows.rows);
   });
 
   it("메뉴 읽기는 세션을 요구하고 본문과 쿼리를 거절한다", async () => {
