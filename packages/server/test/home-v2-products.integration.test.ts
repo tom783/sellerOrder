@@ -6,6 +6,7 @@ import { fixture } from "./pg-fixture.ts";
 import { homeValues, hours, when } from "./fixtures/home-values.ts";
 import { schemaErrors, webErrors } from "./fixtures/openapi-schema.ts";
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
+import { expectMenuSummary } from "./fixtures/home-menu-summary.ts";
 import type { TaskSources } from "../src/home-catalog-sql.ts";
 import { unknownValues } from "../src/home-task-facts.ts";
 import { HomeReadRepository, type HomeFacts, type TaskFact } from "../src/read-home.ts";
@@ -400,21 +401,27 @@ describe("다시 인증해야 하는 판매처 (R439)", () => {
       const { id } = (await pg.setup.query("UPDATE channel_connections SET state='재인증필요' WHERE sales_source_id=$1 RETURNING id", [remote])).rows[0]; await work(v, id, remote);
     });
     const summary = await get<S["HomeSummary"]>("HomeSummary", "/home/summary", o.token);
-    return { summary, tasks: (await get<{ items: S["HomeTask"][] }>("HomeTaskPage", `/home/tasks?homeSnapshot=${summary.snapshot}`, o.token)).items };
+    return { o, summary, tasks: (await get<{ items: S["HomeTask"][] }>("HomeTaskPage", `/home/tasks?homeSnapshot=${summary.snapshot}`, o.token)).items };
   };
-  it("이미 열린 연결 할 일은 그대로 한 건이다", async () => {
+  it("최근 값이 아니어도 남은 일이 있으면 먼저 확인할 일은 확인된 0건이다", async () => {
     const mapping = await read("재인증과 연결할 상품", async (v, _, remote) => { await v.listing("연결할 상품", "발견됨", undefined, { sales_source_id: remote }); });
     expect(mapping.summary).toMatchObject({ urgent: { value: 0 }, remainingTodos: { state: "known", value: 1, stale: true } }); expect(mapping.tasks).toMatchObject([{ relation: "unlinked_sale" }]);
+    const menu = await expectMenuSummary(http, mapping.o.token, mapping.summary);
+    expect(menu).toMatchObject({ taskCheckState: "complete", urgent: { state: "known", value: 0, stale: true } });
     const delayed = await read("재인증과 수집 지연", async (v, connection) => { await v.exception("connection", connection, "연결·실행기", null, true, { kind: "collection_delayed", read_operation_kind: "order.collect" }); });
     expect(delayed.summary).toMatchObject({ urgent: { state: "known", value: 1, stale: true } }); expect(delayed.tasks).toMatchObject([{ processingAction: "collection_retry", relation: "unrelated" }]);
+    await expectMenuSummary(http, delayed.o.token, delayed.summary);
   });
   it("처리 방법을 모르는 연결 예외는 0건이 아니라 확인하지 못함이다", async () => {
     const { summary, tasks } = await read("재인증 예외", async (v, connection) => { await v.exception("connection", connection, "연결·실행기", null, true); });
     expect(summary).toMatchObject({ taskCoverage: "partial", urgent: { state: "uncollected", value: null }, remainingTodos: { state: "uncollected", value: null } }); expect(tasks).toEqual([]);
   });
   it("할 일로 적힌 것이 없으면 최근 값이 아닌 0이다", async () => {
-    const { summary, tasks } = await read("재인증만", async () => {});
+    const { o, summary, tasks } = await read("재인증만", async () => {});
     expect(summary).toMatchObject({ taskCoverage: "complete", urgent: { state: "known", value: 0, stale: true }, remainingTodos: { state: "known", value: 0, stale: true } }); expect(tasks).toEqual([]);
+    expect(summary.taskCheckState).toBe("complete");
+    const menu = await expectMenuSummary(http, o.token, summary);
+    expect(menu.taskCheckState).toBe("failed");
   });
 });
 
@@ -435,6 +442,7 @@ describe("재고 품절의 원인", () => {
       await v.exception("fulfillment", (await v.order((await v.product("다른 상품")).option, "송장오류")).run, "송장", null, false);
     });
     const server = await serve(new ReadProvider(undefined, new WithStock(stock))), summary = await get<S["HomeSummary"]>("HomeSummary", "/home/summary", o.token, server);
+    await expectMenuSummary(server, o.token, summary);
     return { summary, tasks: (await get<{ items: S["HomeTask"][] }>("HomeTaskPage", `/home/tasks?homeSnapshot=${summary.snapshot}`, o.token, server)).items };
   };
   it.each([["원인을 모르는 급한 품절", { urgent: true, dueAt: hours(4) }], ["내 재고만 원인인 급한 품절", { urgent: true, dueAt: hours(4), stockCauses: ["own"] }], ["기한을 모르는 급한 거래처 품절", { urgent: true, dueAt: null, stockCauses: ["trading_partner"] }]] as [string, ConstructorParameters<typeof WithStock>[0]][])(

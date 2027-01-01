@@ -1,3 +1,4 @@
+import { staleHomeTaskZero } from "@sellerorder/contracts";
 import type { TenantContext } from "./transaction.ts";
 import { ApiError } from "./problem.ts";
 import { digest, kstPeriod, scalarCompare, type ReadQuery } from "./read-request.ts";
@@ -9,6 +10,8 @@ import { HomeReader } from "./home-reader.ts";
 import { DashboardReader } from "./read-dashboard.ts";
 import type { Selectable } from "kysely";
 import type { Database } from "@sellerorder/db";
+import { liveHomeTaskCheckRows } from "./home-menu-source.ts";
+import { classifiedHomeTasks, homeTaskClassifiedCoverage, homeTaskSourceCoverage, homeTaskTotals, storableHomeTasks } from "./home-task-summary.ts";
 
 type FrozenProduct = Selectable<Database["read_snapshot_products"]> | Selectable<Database["read_snapshot_product_list_items"]>;
 const loggedEvidenceKinds = new Set(["template_required_missing", "collection_delayed", "human_check_timeout", "canceled_shipment_claim"]);
@@ -38,8 +41,8 @@ export class ReadProvider {
     return { facts: await this.snapshotFacts(context, needsCatalog ? "catalog" : "home_projection") };
   }
 
-  async current(context: TenantContext): Promise<{ facts: SourceFacts; home: HomeFacts }> {
-    const facts = await this.snapshotFacts(context), home = await this.home.load(context, facts);
+  async current(context: TenantContext, options?: { includeExcluded: boolean }): Promise<{ facts: SourceFacts; home: HomeFacts }> {
+    const facts = await this.snapshotFacts(context), home = await this.home.load(context, facts, options);
     const batchesWithItems = new Set(home.items.map(item => item.batch_id));
     const unknownRoutes = home.dispatches.filter(batch => batch.channel_snapshot !== "self" && batch.channel_snapshot !== "manual" && batch.channel_snapshot !== "trade_link"
       && batchesWithItems.has(batch.id) && batch.state !== "취소됨" && (batch.delivered_at === null || batch.state === "전달실패"));
@@ -70,6 +73,17 @@ export class ReadProvider {
   }
 
   async getHomeSummary(context: TenantContext, query: ReadQuery) { const { facts, home } = await this.homeRequest(context, query); return this.homePages.summary(context, facts, query, home); }
+
+  async getHomeMenuSummary(context: TenantContext): Promise<S["HomeMenuSummary"]> {
+    const { facts, home } = await this.current(context, { includeExcluded: false });
+    const { tasks, unconfirmed } = storableHomeTasks(home);
+    const liveRows = await liveHomeTaskCheckRows(context, facts, tasks);
+    const { rows, unclassified } = classifiedHomeTasks(liveRows, "home_unclassified_menu_tasks");
+    const sourceCoverage = homeTaskSourceCoverage(facts.coverage.tasks, facts.asOf, home, unconfirmed);
+    const totals = homeTaskTotals(rows, homeTaskClassifiedCoverage(sourceCoverage, unclassified));
+    if (staleHomeTaskZero(totals)) return { urgent: { state: "uncollected", value: null, asOf: null, stale: true }, taskCheckState: "failed" };
+    return { urgent: totals.urgent, taskCheckState: totals.taskCheckState };
+  }
   async listHomeTasks(context: TenantContext, query: ReadQuery) {
     const { facts, home } = await this.homeRequest(context, query);
     return query.view === "rows" ? this.homePages.taskRows(context, facts, query, home) : this.homePages.tasks(context, facts, query, home);

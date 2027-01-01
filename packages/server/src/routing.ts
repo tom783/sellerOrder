@@ -75,6 +75,7 @@ export async function routeWebApi(request: Request, api: () => OwnerApi): Promis
   }
   const homeRoute = {
     "/v1/home/summary": "getHomeSummary", "/v1/home/tasks": "listHomeTasks",
+    "/v1/home/menu-summary": "getHomeMenuSummary",
     "/v1/home/dispatches": "listHomeDispatches", "/v1/home/product-sales": "listHomeProductSales",
   } as const;
   const homeMethod = homeRoute[url.pathname as keyof typeof homeRoute];

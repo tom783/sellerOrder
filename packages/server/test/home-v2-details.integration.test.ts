@@ -4,6 +4,7 @@ import { fixture } from "./pg-fixture.ts";
 import { dayEnd, homeValues, hours, kstAt, when } from "./fixtures/home-values.ts";
 import { schemaErrors, webErrors } from "./fixtures/openapi-schema.ts";
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
+import { expectMenuSummary } from "./fixtures/home-menu-summary.ts";
 import { unknownValues, type TaskValues } from "../src/home-task-facts.ts";
 import { HomeReadRepository, type HomeFacts, type TaskFact } from "../src/read-home.ts";
 import { ReadProvider } from "../src/read-provider.ts";
@@ -153,7 +154,7 @@ describe("취소의 종류와 공급처의 답", () => {
   it("취소된 주문 출고는 이미 나간 취소 하나를 가리킬 때만 할 일이다", async () => {
     const warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
-      const { summary, tasks, detail } = await seeded("취소된 주문 출고", async v => {
+      const { o, summary, tasks, detail } = await seeded("취소된 주문 출고", async v => {
         for (const [name, states] of [["하나", ["출고됨", "감지됨"]], ["없음", ["감지됨"]], ["둘", ["출고됨", "출고됨"]]] as const) {
           const order = await v.order((await v.product(name)).option, "발송처리완료", { item: { cancel_confirmed_at: hours(-1) } });
           for (const state of states) await v.claim(order.item, "cancel", state);
@@ -167,6 +168,7 @@ describe("취소의 종류와 공급처의 답", () => {
       expect(detail("하나").claimId).toBe(claim);
       // 어느 클레임인지 모르는 둘은 0건으로 숨기지 않고 확인하지 못한 것으로 둔다.
       expect(summary).toMatchObject({ taskCoverage: "partial", urgent: { state: "uncollected", value: null } });
+      await expectMenuSummary(http, o.token, summary);
       expect(warnings.mock.calls.map(call => String(call[0])).some(line => line.includes('"canceled_shipment_claim:order_item":2'))).toBe(true);
     } finally { warnings.mockRestore(); }
   });
@@ -435,6 +437,7 @@ describe("연결되지 않은 클레임", () => {
       await claim("매칭필요", "cancel", "판매처처리가능", undefined, { listing_id: other }); await claim("송장수령", "cancel", "출고됨");
     });
     expect(summary).toMatchObject({ taskCoverage: "complete", taskGroupCounts: { stock_claim: 4, connection_inventory: 2 } });
+    await expectMenuSummary(http, o.token, summary);
     const claims = tasks.filter(task => task.relation === "unlinked_claim"), of = (name: string) => claims.filter(task => task.listing!.productName === name);
     expect(claims).toHaveLength(4);
     for (const task of claims) { expect(task.products).toEqual([]); expect(task.detail).not.toHaveProperty("supplier"); expect(task.salesChannels).toEqual([{ salesSourceId: task.listing!.salesSourceId, name: "직접 판매" }]); }
@@ -455,15 +458,28 @@ describe("연결되지 않은 클레임", () => {
   it("계약이 담지 못하는 이름은 자르지 않고 확인하지 못한 것으로 둔다", async () => {
     const warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
-      const { summary, tasks } = await seeded("긴 이름의 클레임", async v => {
+      const { o, summary, tasks } = await seeded("긴 이름의 클레임", async v => {
         const order = await v.order(null, "신규", { item: { name_snapshot: "긴".repeat(201) } }); await v.exception("claim", await v.claim(order.item, "return", "접수감지"), "클레임", null, false);
       });
       expect(tasks).toEqual([]); expect(summary).toMatchObject({ taskCoverage: "partial", remainingTodos: { state: "uncollected", value: null } });
+      await expectMenuSummary(http, o.token, summary);
     } finally { warnings.mockRestore(); }
   });
 });
 
 describe("연결 필요와 연결 확인", () => {
+  it("DB가 채운 200자 초과 연결 이름은 홈과 메뉴 둘 다 확인하지 못한 것으로 본다", async () => {
+    const name = "판".repeat(201);
+    const { o, summary, tasks } = await seeded("긴 원문 이름 연결", async v => {
+      await v.listing(name, "발견됨", undefined, { external_product_id: null });
+    });
+    const stored = await pg.setup.query(`select t.listing_product_name, t.listing_external_product_id
+      from read_snapshot_tasks t join read_snapshot_tokens k on k.snapshot_id=t.snapshot_id where k.id=$1 and t.target_kind='mapping_group'`, [summary.snapshot]);
+    expect(stored.rows).toEqual([{ listing_product_name: name, listing_external_product_id: null }]);
+    expect(tasks).toEqual([]);
+    expect(summary).toMatchObject({ taskCheckState: "failed", urgent: { state: "uncollected", value: null } });
+    await expectMenuSummary(http, o.token, summary);
+  });
   const listed = async (v: Values, source: string, name: string, more: object = {}, option?: string) => v.listing(name, "재확인필요", option ?? (await v.product(name)).option, { sales_source_id: source, observed_at: hours(-1), ...more });
   const order = (v: Values, listing: string, due: Date | null, more: object = {}) => v.order(null, "매칭필요", { due, item: { listing_id: listing, ...more } });
 

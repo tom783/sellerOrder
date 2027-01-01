@@ -14,28 +14,13 @@ import { ApiError } from "./problem.ts";
 import { homeTaskGroup } from "./home-task-group.ts";
 import { countsRemaining, documented, remainingSql } from "./home-catalog-sql.ts";
 import { deadlineWhen, isDateOnly, type DeadlineKind } from "./home-task-facts.ts";
-import { homeTaskDetails, taskListing } from "./home-detail-reader.ts";
+import { homeTaskDetails } from "./home-detail-reader.ts";
+import { classifiedHomeTasks, homeTaskClassifiedCoverage, homeTaskReasons, taskListing } from "./home-task-summary.ts";
 import { selectsWaitingSupplier } from "./home-task-selection.ts";
 import { readExcludedOrders } from "./home-excluded-orders.ts";
 import { dispatchAttention, foldHomeDispatchRows, projectHomeTaskRows, type HomeRowFact } from "./home-task-rows.ts";
 
 type Task = Selectable<Database["read_snapshot_tasks"]>;
-const reasons: Record<string, string> = {
-  mapping: "판매와 상품의 연결을 확인해 주세요.", batch_confirmation: "발주 확인 응답을 확인해 주세요.",
-  send_batch: "보낼 발주를 확인해 주세요.",
-  kakao_delivery_confirmation: "발주서 카톡 전달을 확인해 주세요.", supplier_upload_manual: "발주서 업로드의 사람 확인이 필요합니다.",
-  claim_confirmation: "클레임 처리를 확인해 주세요.", template_input: "필수 입력 칸을 확인해 주세요.",
-  supplier_resolution: "품절 상품의 발주를 확인해 주세요.", tracking_input: "송장을 확인해 주세요.",
-  tracking_confirmation: "송장 반영을 확인해 주세요.", canceled_shipment: "취소된 주문의 출고를 확인해 주세요.",
-  collection_retry: "수집 지연을 확인해 주세요.", job_confirmation: "판매처 작업의 사람 확인이 필요합니다.",
-  mapping_missing_fields: "상품의 발주 정보를 확인해 주세요.", order_preparation: "상품의 발주 준비를 확인해 주세요.",
-  supplier_item_name_missing: "공급처 품목명을 확인해 주세요.", supply_connection_removed: "공급 상품 연결을 확인해 주세요.",
-  dispatch_time_missing: "발주 시각이 없어 주문이 기다리고 있어요.",
-  supply_product_reconfirmation: "공급 상품 연결을 다시 확인해 주세요.", inventory_out_of_stock: "재고 품절을 확인해 주세요.",
-  inventory_low_stock: "안전재고를 확인해 주세요.", inventory_discrepancy: "재고 불일치를 확인해 주세요.", inventory_reconfirmation: "재고를 다시 확인해 주세요.",
-  // 클레임이 끝난 뒤의 두 할 일(DB.md §30.11). 읽는 길만 있고 만드는 서버는 아직 없다.
-  shipment_resume_notice: "공급처에 다시 보내 달라고 알려 주세요.", send_back_to_customer: "받은 물건을 고객에게 돌려보내 주세요.",
-};
 const taskKinds = new Set(["order_preparation", "mapping_missing_fields", "supplier_item_name_missing", "supply_connection_removed", "supply_product_reconfirmation", "inventory_low_stock", "dispatch_time_missing"]);
 
 const waitsForDispatchTime = (row: Task) => row.action_key === "dispatch_time_missing" && row.target_kind === "supplier";
@@ -153,22 +138,9 @@ export class HomeReader {
     forSummary?: boolean; affectedScope?: "all" | "non_mapping" | "none"; taskFilter?: (row: Task) => boolean;
   } = {}) {
     const storedRows = await context.tx.selectFrom("read_snapshot_tasks").selectAll().where("snapshot_id", "=", selection.root.id).orderBy("position").execute();
-    const unclassified = storedRows.filter(row => homeTaskGroup(row) === undefined || !reasons[row.action_key]
-      || row.action_key === "supplier_item_name_missing" && row.due_at === null
-      // 어느 클레임인지 모르면 처리할 곳을 열 수 없다. 확인하지 못한 할 일이다(API.md §21).
-      || row.action_key === "canceled_shipment" && row.facts_version !== null && row.claim_id === null
-      || row.relation === "unlinked_claim" && !taskListing(row)
-      || row.target_kind === "mapping_group" && (row.listing_source_id === null
-        || row.option_name === null
-        || row.listing_external_product_id === null && (row.listing_product_name === null || Array.from(row.listing_product_name).length > 200)));
-    const omitted = new Set(unclassified.map(row => row.id));
     // 선택 범위를 알 수 없는 미분류 근거는 조건을 적용하기 전에 확인 상태에 남긴다.
-    const rows = storedRows.filter(row => !omitted.has(row.id) && (taskFilter?.(row) ?? true));
-    if (unclassified.length) {
-      const counts: Record<string, number> = {};
-      for (const row of unclassified) { const action = reasons[row.action_key] ? row.action_key : "unknown"; counts[action] = (counts[action] ?? 0) + 1; }
-      console.warn(JSON.stringify({ event: "home_unclassified_snapshot_tasks", count: unclassified.length, counts }));
-    }
+    const classified = classifiedHomeTasks(storedRows, "home_unclassified_snapshot_tasks");
+    const rows = taskFilter ? classified.rows.filter(taskFilter) : classified.rows;
     const products = await context.tx.selectFrom("read_snapshot_products").selectAll().where("snapshot_id", "=", selection.root.id).execute();
     const claimIds = affectedScope !== "none" ? [...new Set(rows.flatMap(row => row.target_kind === "claim" && row.target_id ? [row.target_id] : []))] : [];
     const claims = claimIds.length ? await context.tx.selectFrom("claims").select(["id", "order_item_id"])
@@ -193,7 +165,7 @@ export class HomeReader {
         if (line.remaining !== false) affected.add(line.order_item_id);
       }
       else if (row.target_kind === "batch") for (const line of batchesById.get(row.target_id!)?.lines ?? []) affected.add(line.orderItemId);
-      if (!reasons[row.action_key]) throw new ApiError("TEMPORARILY_UNAVAILABLE");
+      if (!homeTaskReasons[row.action_key]) throw new ApiError("TEMPORARILY_UNAVAILABLE");
       const group = homeTaskGroup(row);
       const frozenDispatch = row.action_key === "send_batch" && row.target_id ? dispatchByBatch.get(row.target_id) : undefined;
       const attention = frozenDispatch ? dispatchAttention(frozenDispatch.scheduled_at, frozenDispatch.earliest_dispatch_due_at, frozenDispatch.late_order_count, selection.root.as_of) : undefined;
@@ -218,7 +190,7 @@ export class HomeReader {
         state, ...(listing ? { listing } : {}),
         // 추천 수량은 재고를 만드는 T277-126이 저장한다. 그 전에는 모름이다.
         ...(row.action_key === "inventory_low_stock" ? { recommendedOrderQuantity: null } : {}),
-        dueAt: row.due_at?.toISOString() ?? null, reason: reasons[row.action_key]!,
+        dueAt: row.due_at?.toISOString() ?? null, reason: homeTaskReasons[row.action_key]!,
         affectedCount: (waitsForDispatchTime(row) && row.waiting_order_count !== null ? safeInteger(row.waiting_order_count) : 0) || mappingCounts?.get(row.id) || affected.size || row.listing_ids.length || 1,
         // A home read offers navigation; it never invents a write capability.
         actions: [] };
@@ -252,7 +224,7 @@ export class HomeReader {
       .select(["source.id as sourceId", "source.label as sourceName", "c.last_success_at as lastCollectedAt"])
       .where("c.snapshot_id", "=", selection.root.id).where("c.dataset", "=", "dispatches").where("c.checkpoint_id", "is not", null).orderBy("source.id").execute();
     const rawTaskCoverage = await this.coverage(context, selection, "tasks"), dispatchCoverage = await this.coverage(context, selection, "dispatches");
-    const taskCoverage: Coverage = unclassified.length ? { ...rawTaskCoverage, state: "partial", stale: true } : rawTaskCoverage;
+    const taskCoverage = homeTaskClassifiedCoverage(rawTaskCoverage, classified.unclassified);
     const supplierOf = (row: Task) => { const batch = row.action_key === "send_batch" && row.target_id ? metadataById.get(row.target_id) : undefined; return batch && { id: batch.supplier_id, name: batch.supplier_name }; };
     const projected = rows.map(row => ({ row, position: safeInteger(row.position), task: project(row), unlinkedName: row.listing_product_name ?? undefined, supplier: supplierOf(row) }));
     const automaticProductCount = forSummary ? await this.automaticProductCount(context, selection) : null;

@@ -143,6 +143,10 @@ export class OwnerApi {
     return this.read(request, "getHomeSummary", (context, query) => this.reads.getHomeSummary(context, query));
   }
 
+  async getHomeMenuSummary(request: Request): Promise<Response> {
+    return this.read(request, "getHomeMenuSummary", context => this.reads.getHomeMenuSummary(context));
+  }
+
   // The caller sends this only for a human opening or returning to home.
   async openHome(request: Request): Promise<Response> {
     const traceId = requestId();
