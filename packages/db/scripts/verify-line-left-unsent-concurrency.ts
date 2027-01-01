@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import type pg from "pg";
-import { one } from "./dispatch-calendar-fixture.ts";
+import { one, pid } from "./dispatch-calendar-fixture.ts";
+import { blocked, outcome } from "./g11-test-env.ts";
 import { GONE, unsentGround, type Scene } from "./line-left-unsent-fixture.ts";
 import * as h from "./manual-handoff-fixture.ts";
 
@@ -59,6 +60,17 @@ try {
     const take = (v: Scene) => locked(v, async c => h.download(c, await t.sheet(v, c))), unlocked = async (names: string[], run: () => Promise<void>) => { await db.query("COMMIT"); const was: string[] = []; for (const n of names) { const def = await one(db, "SELECT pg_get_functiondef(oid) FROM pg_proc WHERE proname=$1 AND pronamespace='public'::regnamespace", [n]) as string; assert.equal(def.split(" FOR SHARE").length, 2, n); was.push(def); await db.query(def.replace(" FOR SHARE", "")); } try { await run(); } finally { await db.query("ROLLBACK"); for (const d of was) await db.query(d); await t.begin(); } };
     for (const [names, wrong] of [[["so_freeze_guard"], false], [["so_line_left_unsent"], false], [["so_freeze_guard", "so_line_left_unsent"], true]] as [string[], boolean][]) { await t.begin(); const v = await failed("manual_handoff"); await unlocked(names, async () => { const r = await t.race(take(v), c => end(v, c)); assert.equal(r.error, undefined, r.error?.message); }); same(`${names.join("·")}의 잠금을 뺌: 적힌 근거`, wrong, await left(v)); if (wrong) await allow("둘 다 빼면 파일에 든 주문이 옮겨짐", () => go(v)); else await deny("하나가 남으면 막힘", GONE, () => go(v)); await db.query("COMMIT"); }
     await t.begin(); ok("LC07 차수의 잠금을 뺀 변이");
+  }
+  { // 줄 끝내기와, 그 전에 만들어 둔 두 주문의 파일 받기. 뒤는 차수 행에서 기다린다. READ COMMITTED에서는 남은 줄과 견줘 거부하고 REPEATABLE READ에서는 40001이다(처음부터 다시 하면 된다)
+    const stale = { by: "so_handoff_file_valid", message: "발주 파일의 상품주문이 남은 발주 줄과 다름" }, take = (v: Scene, f: string): Act => async c => h.addFile(c, await t.sheet(v, c), [], { asset_id: f });
+    const held = async (v: Scene) => [await one(db, "SELECT count(*)::int FROM batch_handoff_files f JOIN asset_order_items m ON m.asset_id=f.asset_id WHERE f.batch_id=$1 AND m.order_item_id=$2", [v.x, v.i.item]), await left(v)];
+    const at = async (level: string, first: Act, second: Act) => { await db.query("COMMIT"); await t.begin(app, t.a, level); await t.begin(rival, t.a, level); const p1 = await pid(app), p2 = await pid(rival); try { await first(app); const later = outcome((async () => { await second(rival); await rival.query("COMMIT"); })()); await blocked(t.e.control, p2, p1); await app.query("COMMIT"); return (await later).error as h.Failure | undefined; } finally { await app.query("ROLLBACK"); await rival.query("ROLLBACK"); await t.begin(); } };
+    for (const level of ["READ COMMITTED", "REPEATABLE READ"]) for (const first of [false, true]) {
+      const read = level === "READ COMMITTED", w = `${level}${first ? ", 먼저 잠금" : ""}`, on = (v: Scene, act: Act) => first ? locked(v, act) : act, ready = async () => { const v = await failed("manual_handoff"), f = await h.asset(db, await t.sheet(v), [v.i.item, v.rest.item]); await step(); return [v, f] as const; };
+      { const [v, f] = await ready(), r = await at(level, on(v, c => end(v, c)), on(v, take(v, f))); if (read) h.rejected(r, `${w}: 줄 끝내기, 옛 파일 받기`, stale); else h.rejected(r, `${w}: 줄 끝내기, 옛 파일 받기`, { code: "40001" }); same(`${w}: 파일이 남지 않고 보내기 전에 빠짐`, [0, true], await held(v)); await deny(`${w}: 다시 해도 받지 못함`, stale, () => take(v, f)(db)); }
+      { const [v, f] = await ready(), r = await at(level, on(v, take(v, f)), on(v, c => end(v, c))); if (read) assert.equal(r, undefined, r?.message); else { h.rejected(r, `${w}: 옛 파일 받기, 줄 끝내기`, { code: "40001" }); same(`${w}: 줄은 그대로`, [1, null], await held(v)); await end(v); await step(); } same(`${w}: 파일에 들어 근거가 거짓`, [1, false], await held(v)); await deny(`${w}: 파일에 든 주문은 옮기지 못함`, GONE, () => go(v)); }
+    }
+    ok("LC08 줄 끝내기와 그 전에 만든 발주 파일 받기의 두 순서, READ COMMITTED와 REPEATABLE READ");
   }
   await db.query("ROLLBACK"); process.stdout.write(`T277-295 보내기 전에 빠진 줄의 두 세션 ${t.total()}건 통과\n`);
 } finally { await t.e.close(); }

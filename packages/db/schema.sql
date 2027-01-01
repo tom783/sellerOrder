@@ -3243,8 +3243,10 @@ DECLARE p public.purchase_orders; BEGIN
  -- 보내기를 시작하거나 결과를 적거나 파일을 받는 쪽은 차수 행을 고치므로 여기서 기다린다. po_line_freeze가 먼저 잡는 잠금과 같다.
  SELECT * INTO p FROM public.purchase_orders WHERE seller_id=NEW.seller_id AND id=NEW.batch_id FOR SHARE;
  NEW.left_unsent:=
-  -- 상태만 먼저 바꾸고 사건을 아직 적지 않은 실패는 까닭을 모른다.
-  (p.state IN ('차수열림','전송전확인','검토대기') OR p.state IN ('전달실패','취소됨') AND p.state=(SELECT e.to_state FROM public.state_events e WHERE e.seller_id=p.seller_id AND e.batch_id=p.id ORDER BY e.aggregate_version DESC LIMIT 1))
+  -- 상태를 바꾼 사건이 하나라도 아직 적히지 않았으면 그사이 무엇이 있었는지 모른다. 판은 0에서 시작해 상태를 바꿀 때마다 1씩 오르고 판마다 사건이 하나라서, 지금 판까지의 사건 수가 판과 같아야 빠진 것이 없다.
+  -- 앞의 세 상태는 보내기 전이고, 보낸 뒤에 돌아오는 전이가 없어 사건을 묻지 않는다.
+  (p.state IN ('차수열림','전송전확인','검토대기') OR p.state IN ('전달실패','취소됨') AND p.state=(SELECT e.to_state FROM public.state_events e WHERE e.seller_id=p.seller_id AND e.batch_id=p.id ORDER BY e.aggregate_version DESC LIMIT 1)
+   AND p.version=(SELECT count(*) FROM public.state_events e WHERE e.seller_id=p.seller_id AND e.batch_id=p.id AND e.aggregate_version<=p.version))
   AND NOT public.so_batch_maybe_sent(NEW.seller_id,NEW.batch_id,NEW.order_item_id,'infinity')
   -- 이 주문이 든 파일을 받은 적이 있으면 대체된 판이어도 참이 아니다. TRN-PO-39와 같다. 든 주문을 모르는 판은 든 것으로 본다.
   AND NOT EXISTS(SELECT 1 FROM public.batch_handoff_files h WHERE h.seller_id=NEW.seller_id AND h.batch_id=NEW.batch_id

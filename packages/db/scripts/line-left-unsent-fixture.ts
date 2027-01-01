@@ -66,6 +66,16 @@ export async function unsentGround(label: string, through?: string) {
   /** 발주전송됨까지 간 주문 하나. */
   const past0 = (g: Shop) => t.past(db, g.s, g.option, 1, "전달됨");
   const ended = async (v: Scene) => { await end(v); await step(); return v; }, sent = async (v: Scene, name?: string) => { await sendRest(v, name); return v; };
+  /** 한 저장에서 상태를 차례로 바꾸고, early번째 사건만 먼저 적은 뒤 줄을 끝내고, 나머지 사건을 그 뒤에 적는다. DB는 사건을 적는 차례를 보지 않는다. 차수를 닫는 차례면 나머지 주문의 줄도 끝낸다. */
+  async function mixed(v: Scene, early: number[], ...turns: [name: string, more?: Record<string, unknown>][]) {
+    const at: string[] = []; for (const [name] of turns) at.push(await t.turn(db, v.x, name)); const write = (k: number) => t.event(db, v.x, turns[k]![0], at[k]!, turns[k]![1] ?? {});
+    for (const k of early) await write(k); await end(v); if (["PO-36", "PO-39"].includes(turns.at(-1)![0])) await t.release(db, v.x, v.rest.item); for (const k of turns.keys()) if (!early.includes(k)) await write(k); await step(); return v;
+  }
+  /** 확실한 실패 뒤 한 저장에서 다시 보내 모르는 실패까지 상태만 바꾸고, 아직 하지 않은 다음 보내기와 확실한 실패의 사건을 당겨 적은 뒤 줄을 끝낸다. 빠진 사건 둘과 당겨 적은 사건 둘의 수가 같다. */
+  async function ahead() {
+    const v = await failed(), sure = { reason_code: "post_failed" }, a1 = await t.turn(db, v.x, "PO-08"), a2 = await t.turn(db, v.x, "PO-07"), next = (n: number) => String(BigInt(a2) + BigInt(n)); await t.event(db, v.x, "PO-08", next(1)); await t.event(db, v.x, "PO-07", next(2), sure); await end(v);
+    await t.turn(db, v.x, "PO-08"); await t.turn(db, v.x, "PO-07"); await t.event(db, v.x, "PO-08", a1); await t.event(db, v.x, "PO-07", a2); await step(); return v;
+  }
   /** 함수 한 곳을 바꾼 판을 commit해 두고 여러 저장에 걸친 장면을 돌린 뒤 되돌린다. */
   async function installed<R>([name, from, to]: Edit, run: () => Promise<R>): Promise<R> {
     await db.query("COMMIT"); const def = await one(db, "SELECT pg_get_functiondef(oid) FROM pg_proc WHERE proname=$1 AND pronamespace='public'::regnamespace", [name]) as string; assert.equal(def.split(from).length, 2, `${name}의 변이 위치 하나 필요: ${from}`);
@@ -73,7 +83,7 @@ export async function unsentGround(label: string, through?: string) {
   }
   /** 미룬 검사를 지금 당긴다. */
   const pull = async () => { await db.query("SET CONSTRAINTS ALL IMMEDIATE"); await db.query("SET CONSTRAINTS ALL DEFERRED"); };
-  return { ...t, plant, needed, killedBy: killed, kills: tally, past, past0, lineOf, make, end, roots, start, fail, sheet, sheetOf: (s: string, x: string) => t.sheet(db, s, x), arrive, download, mark, sendRest, go, left, exclude, next0, failed, unsure, late, answered, replaced, kept, ended, sent, installed, pull };
+  return { ...t, plant, needed, killedBy: killed, kills: tally, past, past0, lineOf, make, end, roots, start, fail, sheet, sheetOf: (s: string, x: string) => t.sheet(db, s, x), arrive, download, mark, sendRest, go, left, exclude, next0, failed, unsure, late, answered, replaced, kept, ended, sent, mixed, ahead, installed, pull };
 }
 export type Unsent = Awaited<ReturnType<typeof unsentGround>>;
 export type Scene = Awaited<ReturnType<Unsent["make"]>>;
@@ -81,7 +91,7 @@ export type Scene = Awaited<ReturnType<Unsent["make"]>>;
 /** 장면마다 줄에 적히는 값과, 나머지가 나간 뒤 다른 공급처로 옮기는 저장의 결과. 번호는 T277-295 1단계의 표를 따른다. */
 export type Case = [no: string, name: string, left: boolean | null, moves: boolean, run: () => Promise<Scene>];
 export function cases(t: Unsent): Case[] {
-  const { db, step, make, end, start, fail, arrive, download, mark, failed, unsure, late, replaced, kept, ended, sent, plant } = t, blank = async (v: Scene) => { await plant("UPDATE po_lines SET left_unsent=NULL WHERE id=$1", [v.line]); await step(); return v; };
+  const { db, step, make, end, start, fail, arrive, download, mark, failed, unsure, late, replaced, kept, ended, sent, mixed, ahead, plant } = t, sure = { reason_code: "post_failed" }, blank = async (v: Scene) => { await plant("UPDATE po_lines SET left_unsent=NULL WHERE id=$1", [v.line]); await step(); return v; };
   return [
     ["01", "고정본 없음: 확정 뒤 뺌, 나머지 받음", true, true, async () => sent(await ended(await make()))],
     ["02", "고정본에 든 채 확정 뒤 뺌, 나머지 받음", true, true, async () => sent(await ended(await make({ snap: true })))],
@@ -112,6 +122,13 @@ export function cases(t: Unsent): Case[] {
     ["46", "사람 확인을 기다리다 끝난 실패 뒤 확실한 실패, 뺌, 다시 보내 받음", false, false, async () => { const v = await make(); await start(v); await start(v, "PO-09"); await step(); await t.move(db, v.x, "PO-16", "", { reason_code: "manual_handoff" }); await step(); await start(v, "PO-08"); await step(); await fail(v, "post_failed"); await step(); return sent(await ended(v), "PO-08"); }],
     ["47", "옛 자료: 상태만 전송중으로 바꾸고 사건을 적기 전에 뺌, 받음", false, false, async () => { const v = await make(); await t.before(async () => { const n = await t.turn(db, v.x, "PO-04"); await end(v); await t.event(db, v.x, "PO-04", n); }); await step(); await arrive(v); return v; }],
     ["48", "옛 자료: 상태만 전달실패까지 바꾸고 사건을 적기 전에 뺌, 확실한 실패로 적고 다시 보내 받음", false, false, async () => { const v = await make(); await t.before(async () => { const n = await t.turn(db, v.x, "PO-04"), m = await t.turn(db, v.x, "PO-07"); await end(v); await t.event(db, v.x, "PO-04", n); await t.event(db, v.x, "PO-07", m, { reason_code: "post_failed" }); }); await step(); return sent(v, "PO-08"); }],
+    // 여기부터는 DB가 지금도 받는 차례다. 한 저장에서 여러 번 바꾼 상태의 사건을 나중에 적으면, 줄을 끝낼 때는 그사이 모르는 실패가 있었는지 알 수 없다
+    ["52", "확실한 실패 뒤 한 저장에서 다시 보내 모르는 실패, 두 사건을 적기 전에 뺌, 다시 보내 받음", false, false, async () => sent(await mixed(await failed(), [], ["PO-08"], ["PO-07"]), "PO-08")],
+    ["53a", "한 저장에서 모르는 실패, 다시 보내 확실한 실패, 마지막 사건만 적고 뺌, 다시 보내 받음", false, false, async () => sent(await mixed(await make(), [3], ["PO-04"], ["PO-07"], ["PO-08"], ["PO-07", sure]), "PO-08")],
+    ["53b", "53a와 같으나 확실한 실패가 이미 저장된 차수", false, false, async () => sent(await mixed(await failed(), [3], ["PO-08"], ["PO-07"], ["PO-08"], ["PO-07", sure]), "PO-08")],
+    ...(["PO-36", "PO-39"] as const).flatMap((name, n): Case[] => [["a", "첫 보내기", "PO-04", make], ["b", "확실한 실패가 이미 저장된 차수", "PO-08", failed]].map(([k, when, go, ready]): Case => [`${54 + n}${k}`, `한 저장에서 모르는 실패 뒤 차수를 닫음(TRN-${name}, ${when}), 닫은 사건만 적고 뺌`, false, false, async () => mixed(await (ready as () => Promise<Scene>)(), [2], [go as string], ["PO-07"], [name, name === "PO-39" ? t.owner : {}])])),
+    ["56", "53b와 같으나 아직 하지 않은 보내기와 확실한 실패의 사건을 당겨 적고 뺌, 다시 보내 받음", false, false, async () => sent(await ahead(), "PO-08")],
+    ["57", "실패를 적은 시각(occurred_at)이 보내기를 시작한 시각보다 이름: 확실한 실패 뒤 뺌, 다시 보내 받음", true, true, async () => { const v = await make(), early = await h.now(db); await start(v); await step(); await t.move(db, v.x, "PO-07", "", { ...sure, occurred_at: early }); await step(); return sent(await ended(v), "PO-08"); }],
   ];
 }
 /** 여섯 차례의 지금 결과. SOE·SEO·ESO는 취소로 뺀 주문의 예외로 저장되고 나머지는 거부된다. left_unsent는 모두 거짓이라 새 근거와는 상관없다. 차례에 따라 갈리는 것은 T277-401이 바꿀 자리다. */
