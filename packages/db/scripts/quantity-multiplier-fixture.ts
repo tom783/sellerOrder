@@ -80,6 +80,6 @@ export async function send(db: pg.Client, a: Base, items: string[], more: Row = 
 }
 export const as = (db: pg.Client, a: Base, role = "sellerorder_app") => templateContext(db, a, role);
 /** 줄 하나를 발주에서 뺀다. */
-export const leave = (db: pg.Client, a: Base, batch: string, i: Item, more: Row = {}) => insert(db, "po_exclusions", { seller_id: a.seller, batch_id: batch, order_item_id: i.item, line_id: i.line, reason: "연결 확인 필요", checked_at: new Date(), ...more });
+export const leave = (db: pg.Client, a: Base, batch: string, i: Item, more: Row = {}) => insert(db, "po_exclusions", { seller_id: a.seller, batch_id: batch, order_item_id: i.item, line_id: i.line, reason: "재조회 실패", checked_at: new Date(), ...more });
 /** 뺀 줄을 판매자가 되살린다. */
 export const revive = (db: pg.Client, a: Base, i: Item) => db.query("UPDATE po_exclusions SET override_by=$2,override_at=clock_timestamp() WHERE line_id=$1", [i.line, a.user]);

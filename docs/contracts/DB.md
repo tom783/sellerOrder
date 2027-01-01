@@ -1,10 +1,12 @@
-# sellerOrder DB 계약 — 0.1.0-draft.63 되살린 주문도 필수 칸이 비면 다시 뺌
+# sellerOrder DB 계약 — 0.1.0-draft.64 제외 사유를 정한 값만 받음
+
+> T277-358은 발주 제외의 저장 사유(`po_exclusions.reason`)를 표의 열세 값만 받게 CHECK로 닫았다. 올리기 전에 표에 없는 값을 세는 조회, 표에 없는 사유의 옛 행에 생기는 일, 잠금과 되돌리기는 **§16.3.1**이다. 연결을 풀며 쓴 제외인지는 DB가 적는 새 열 `write_transaction_id`로 가르고, 검사를 먼저 당긴 뒤 다른 사유의 제외를 새로 넣는 길도 막는다(**§34.3**). 격리 PG17 시험까지이며 서버와 운영 실행은 포함하지 않는다.
 
 > T277-359는 판매자가 되살린 주문의 필수 칸이 비었을 때 같은 제외 행을 `양식 필수 칸 비어 있음`으로 고쳐 다시 뺄 수 있게 했다. 되살린 사람과 시각은 새 두 열 `last_override_by`·`last_override_at`에 DB가 남긴다. 서버가 쓸 차례, 거부, 두 세션, 적용과 되돌리기는 **§16.3.1**이다. 연결을 풀며 되살린 제외를 고쳐 쓸 때 `매칭 필요`가 아닌 사유도 거부한다(**§34.3**). 격리 PG17 시험까지이며 서버(T277-215)와 운영 실행은 포함하지 않는다.
 
 > T277-391은 조회 스냅숏이 업무 행을 가리키던 외래 키 18개를 없앴다. 읽기가 스냅숏을 넣을 때 상품·공급처·상품주문을 잠가 저장과 교착하거나(`40P01`) 읽기가 실패하던(`40001`) 것이 없어진다. 없는 행과 다른 판매자의 행은 trigger가 같은 번호와 이름으로 거부하고, 5년 기록 파기는 목록을 보고 같은 행을 지운다. 저장의 공통 잠금과 `so_assert_auth_access`는 그대로다. 달라지는 답, 스냅숏 열을 더할 때 지킬 것, 지운 원천을 가리킨 채 남는 스냅숏, 적용과 되돌리기는 **§39**다. 격리 PG17 시험까지이며 서버와 운영 실행은 포함하지 않는다.
 
-> T277-381은 로그인한 사람의 읽기가 쓸 확인 함수 `so_assert_auth_read`를 더했다. 같은 사람의 읽기끼리, 읽기와 저장이 확인에서 서로 기다리지 않는다. 스냅숏을 만드는 읽기 7개는 T277-391의 판(§39)이 main에 든 뒤에 옮긴다. 읽기는 사람마다의 새 행(`auth_access_gates`)을 함께 잡고, 로그아웃·동의 철회·종료처럼 권한을 빼앗는 일만 DB trigger가 그 행을 혼자 고친다. 저장이 쓰는 `so_assert_auth_access`와 저장끼리의 순서는 그대로다. 이 판만으로는 빨라지지 않고 서버가 읽기를 옮기는 T277-390에서 효과가 난다. 필수 동의 철회, 카카오 연결 해제 통지, 공급처 송장·회신, 카카오 로그인을 **켜는 조건**, 새 확인 조건을 만들 때 지킬 것, 적용과 되돌리기는 **§38**이다. §35.3·§35.4·§35.6의 어긋난 문장도 고쳤다. 격리 PG17 시험까지이며 서버와 운영 실행은 포함하지 않는다.
+> T277-381은 로그인한 사람의 읽기가 쓸 확인 함수 `so_assert_auth_read`를 더했다. 같은 사람의 읽기끼리, 읽기와 저장이 확인에서 서로 기다리지 않는다. 읽기는 사람마다의 새 행(`auth_access_gates`)을 함께 잡고, 로그아웃·동의 철회·종료처럼 권한을 빼앗는 일만 DB trigger가 그 행을 혼자 고친다. 저장이 쓰는 `so_assert_auth_access`와 저장끼리의 순서는 그대로다. 서버는 T277-390(PR #451)에서 스냅숏을 만드는 읽기 7개까지 모두 이 확인으로 옮겼고, 로그인과 동의의 `users` 잠금 세 곳도 낮췄다. 필수 동의 철회, 카카오 연결 해제 통지, 공급처 송장·회신, 카카오 로그인을 **켜는 조건**, 새 확인 조건을 만들 때 지킬 것, 적용과 되돌리기는 **§38**이다. §35.3·§35.4·§35.6의 어긋난 문장도 고쳤다. 격리 PG17 시험까지이며 서버와 운영 실행은 포함하지 않는다.
 
 > T277-385는 홈과 상품 목록이 오늘 보낸 발주, 오늘 취소된 주문, 직접 판매한 옵션, 보낼 발주서, 열린 클레임을 찾을 때 지난 이력을 훑지 않게 색인 여섯을 더했다. 표·열·권한·함수와 답은 그대로다. 색인마다의 조건, 늘어나는 저장 비용, 남은 읽기, 적용과 되돌리기는 **§37**이다. 받는 사람의 가림을 확인하던 읽기는 T277-387이 서버에서 없애 새 표·색인을 만들지 않았다. 서버(T277-378)와 운영 실행은 포함하지 않는다.
 
@@ -290,7 +292,7 @@ ERD의 사용자–판매자 1:1은 가입 완료 뒤의 1단계 경계다. 필�
 | `order_recipients` | order_item_id, encrypted_name?, encrypted_phone?, phone_kind?, encrypted_address?, encrypted_postcode?, encrypted_memo?, privacy_state, masked_at?, mask_due_at?, restore_reapplied_at? | 상품주문 1:1. 배송 메모 등도 PII 검사. 가림 후 해당 값/복호화 가능한 별도 원본 남기지 않음. 주소 변경은 최신 값·시각만, 장기 PII 이력 금지 | DR-002·BR-009·TRN-ORD-32·33 |
 | `fulfillment_runs` | id, order_item_id, kind(primary/replacement), state, supplier_id?, option_snapshot, components_snapshot, mapping_revision?, replacement_claim_id?, prior_run_id?, dispatched_confirmed_at?, stopped_at?, ended_at?, terminal_outcome?, current_shipment_id?, portal_locked_at?, confirmation_wait_until? | 원 판매와 재발송 분리. `confirmation_wait_until`은 기다리기 시작한 때의 다음 발주 시각이고 `발주전송됨`인 동안만 있다(§27.7). `created_at`은 다음 발주를 셀 때 "주문이 온 때"다(§27.3). 같은 상품주문 활성 이행 하나. 교환 claim당 유효 replacement 하나 부분 UNIQUE. source EXCHANGE_REPLACEMENT는 신규 매출 아님. 수취인가림 뒤에도 terminal_outcome에 발송/중단 결과 유지 | BEH-ORDER·BR-008·018·TRN-RET-06·TRN-ORD-32·33 |
 | `purchase_orders` | id, supplier_id, scheduled_at, state, channel_snapshot, mode_snapshot, template_revision, frozen_at?, completed_at?, confirmation_due_at?, locked_at?, expires_at?, send_idempotency_key, slot_released, advanced_from_at? | `(seller_id,supplier_id,scheduled_at)` UNIQUE(TRN-PO-41로 비운 차수만 뺀다. 미리 보낸 차수는 확정 전에 예정 시각을 지금으로 바꾼다, §27.5). 예정 차수의 동일 발생은 재생성하지 않음. 수동 지금 발주는 별도 실제 발생 instant·명령키. `mode_snapshot`(§19.27.2)과 `channel_snapshot`이 `self`인지 아닌지는 차수를 만들 때부터 고정하고, supplier_id·scheduled_at·template_revision과 `channel_snapshot`의 나머지 값은 발송 확정(frozen_at) 뒤 고정한다. `channel_snapshot`의 값과 뜻은 §24.2 | DR-006·BR-008·TRN-PO-* |
-| `po_lines`, `po_assignments`, `po_exclusions` | line(id,batch_id,fulfillment_id,order_item_id,product/option/sku_snapshot,quantity,mapping_multiplier?,supplier_id,ended_at?); assignment(order_item_id,fulfillment_id,batch_id,line_id); exclusion(batch_id,order_item_id,line_id?,reason,checked_at,override_by?,override_at?,last_override_by?,last_override_at?). `last_override_*`는 비운 되살리기를 DB가 옮겨 적는 자리다(§16.3.1). `line_id`는 옛 행에만 비어 있을 수 있다(§16.2) | assignment PK `(seller_id,order_item_id)`로 활성 차수 1개. line의 차수·상품주문·공급처 소속 복합 FK. 이전 발주 종료 뒤에만 새 assignment로 이동. 전송 후 포함 행 불변. `quantity`는 배수를 곱하기 전의 주문 수량이고 `mapping_multiplier`는 확정할 때 DB가 적은 연결 배수다(§16.5) | BR-004·005·008·DR-006 |
+| `po_lines`, `po_assignments`, `po_exclusions` | line(id,batch_id,fulfillment_id,order_item_id,product/option/sku_snapshot,quantity,mapping_multiplier?,supplier_id,ended_at?); assignment(order_item_id,fulfillment_id,batch_id,line_id); exclusion(batch_id,order_item_id,line_id?,reason,checked_at,override_by?,override_at?,last_override_by?,last_override_at?,write_transaction_id?). `last_override_*`는 비운 되살리기를 DB가 옮겨 적는 자리다(§16.3.1). `write_transaction_id`는 그 행을 마지막으로 넣거나 고친 transaction의 번호이고 DB만 적는다(§34.3). `line_id`는 옛 행에만 비어 있을 수 있다(§16.2) | assignment PK `(seller_id,order_item_id)`로 활성 차수 1개. line의 차수·상품주문·공급처 소속 복합 FK. 이전 발주 종료 뒤에만 새 assignment로 이동. 전송 후 포함 행 불변. `quantity`는 배수를 곱하기 전의 주문 수량이고 `mapping_multiplier`는 확정할 때 DB가 적은 연결 배수다(§16.5) | BR-004·005·008·DR-006 |
 | `shipments`, `tracking_reservations` | shipment(id,fulfillment_id,revision,carrier_code,tracking_number_raw,tracking_number_key,validation_result,submitted_by,source,observed_at,superseded_at?); reservation(order_item_id,shipment_id,tracking_number_key) | 잘못된/중복 입력도 검증 기록으로 보관. `submitted_by`는 필수다. 거래 연결 송장(`source='trade_link'`)에서만 비고 제출자는 사건에 남는다(§19.29.2, migration 예정). 유효 reservation은 판매자별 송장번호 UNIQUE; 택배사쌍 검색 색인은 별도. carrier가 달라도 같은 번호면 먼저 멈춤 | BR-010·DEC-016·DR-007 |
 | `claims` | id, order_item_id, sales_source_id, connection_id?, external_claim_group_id?, external_claim_key, claim_round, origin, kind, external_status_raw, return_observed_state?, cancel_replacement_run_id?, replacement_cancel_confirmed_at?, external_created_at?, observed_at, cancel_state? / return_state?, deadline_at?, deadline_date_only?, supplier_reply_due_at?, closed_at?, replacement_run_id?, original_item_ref? | `(seller_id,sales_source_id,external_claim_key,order_item_id,kind,claim_round)` UNIQUE. 철회나 거부로 끝난 취소의 번호로 다시 오면 다음 회차의 새 줄이고 이 열들은 만든 뒤 바꿀 수 없다(§29.7). `created_at`은 DB가 정하고 고칠 수 없으며, 기한이 날짜만인지는 `deadline_at`과 함께 쓴다(§30.6). 판매처 클레임 없는 취소는 `order-state-cancel:<원 상품주문ID>` 합성 key와 origin 기록. kind별 상태 열 XOR. 환불은 판매처 원 금액/상태 snapshot만 | DR-008·BR-004·012·TRN-CAN-*·TRN-RET-* |
 | `supplier_replies` | id, batch_id?, line_id?, claim_id?, order_item_id, grant_id?, receipt_id, reply_kind, reply_source, actor_user_id?, client_request_uuid, request_digest, occurred_at, recorded_at, result, reason?, shipment_id?, photo_asset_id? | 포털 client_request_uuid는 **HTTP Idempotency-Key와 같은 UUID**. 여러 행 요청은 receipt+대상별 fact를 남기며 `(seller_id,grant_id,client_request_uuid,reply_kind,line_id 또는 claim+item)` 업무 UNIQUE. 요청 전체 중복은 receipts의 actor+operation+UUID로 보장(6.1). 대표 수동 입력은 owner actor·receipt로 구분. 이미 출고면 송장 필수, 검수 이상이면 사진 필수 | EVT-005·C-05·TRN-CAN-05·08·26·TRN-RET-03·19 |
@@ -2182,13 +2184,23 @@ freeze writer도 기존 순서대로 supplier 등 전제 root를 먼저 잠그�
 
 시험은 `packages/db/scripts`의 `verify-revived-exclusion.ts`(RE01~RE07, 저장·거부·기록·변이 8), `verify-revived-exclusion-concurrency.ts`(RC01~RC04), `verify-revived-exclusion-upgrade.ts`(RU01~RU03)다.
 
-**적용과 되돌리기.** 있던 행을 고치지 않는다. `po_exclusions`를 읽기까지 잠깐 막고 CHECK를 위해 한 번 훑는다. 잠금은 5초까지 기다리고 넘으면 `55P03`으로 아무것도 남기지 않는다. 되돌리면 함수 본문이 직전 판과 글자까지 같아지고, 새 길로 다시 뺀 줄은 빠진 채 남는다. **두 열이 지워지므로 이미 비운 되살리기의 기록은 사라지고 다시 올려도 돌아오지 않는다.** 되돌리기 전에 소유자 역할로 아래를 돌려 사라질 수를 보고, 0이 아니면 결과를 따로 보관할지 정한다. **운영 DB에는 적용하지 않았다.**
+**적용과 되돌리기.** 있던 행을 고치지 않는다. `po_exclusions`를 읽기까지 잠깐 막고 CHECK를 위해 한 번 훑는다. 잠금은 5초까지 기다리고 넘으면 `55P03`으로 아무것도 남기지 않는다. 되돌리면 함수 본문이 직전 판과 글자까지 같아지고, 새 길로 다시 뺀 줄은 빠진 채 남는다. **두 열이 지워지므로 이미 비운 되살리기의 기록은 사라지고 다시 올려도 돌아오지 않는다.** **운영 DB에는 적용하지 않았다.**
+
+**되돌리는 차례.** 지금 서버는 두 열을 읽지 않는다. 읽는 서버가 생기면 **그 서버를 먼저 되돌리고** DB를 되돌린다. DB를 먼저 되돌리면 두 열을 읽는 요청이 모두 `42703`이다. 그다음 소유자 역할로 첫째 문장을 돌려 사라질 수를 본다. 0행이 아니면 둘째 문장의 결과를 파일로 내려받아 둔다. 사람을 가리키는 값이 들어 있으므로 저장소나 PR에 올리지 않는다.
 
 <!-- sql:revived-exclusion-before-down -->
 ```sql
 SELECT seller_id, count(*) AS only_here, count(*) FILTER (WHERE reason = '양식 필수 칸 비어 있음') AS excluded_again
 FROM po_exclusions WHERE last_override_by IS NOT NULL GROUP BY seller_id ORDER BY seller_id
 ```
+
+<!-- sql:revived-exclusion-keep -->
+```sql
+SELECT seller_id, id, last_override_by, last_override_at, batch_id, order_item_id, reason, override_by, override_at
+FROM po_exclusions WHERE last_override_by IS NOT NULL ORDER BY seller_id, id
+```
+
+내려받은 값은 다시 올려도 두 열에 넣을 수 없다. 앱이든 소유자든 적은 값은 trigger가 받지 않는다. 누가 되살렸는지 찾아볼 기록으로만 쓴다.
 
 **취소로 끝난 줄(R506).** 저장 사유는 그 줄이 처음 빠진 까닭이고, 나중에 취소가 끝나도 바꾸지 않는다. `ORDER_CANCELED`는 취소 완료 때문에 처음 빠질 때만 적는다. 뒤에 바꿔 적는 방법은 쓸 수 없다. 칸 근거가 있는 `양식 필수 칸 비어 있음`은 `so_template_exclusion_identity`가, 확정한 자체 출고 차수의 제외는 `so_self_list_guard`가 변경을 23514로 거부한다.
 
@@ -2218,16 +2230,57 @@ FROM po_exclusions WHERE last_override_by IS NOT NULL GROUP BY seller_id ORDER B
 
 **제외 사유가 아닌 것.** 홈의 "빼기"로 차수를 통째로 옮긴 것(TRN-PO-05·38·39)과 상품의 공급처나 연결을 바꿔 다른 차수로 옮긴 것(TRN-ORD-46·47)은 제외 사유를 두지 않는다. 공급처가 없는 주문은 발주서에 든 적이 없어 가리킬 줄이 없다.
 
-**서버가 적을 값이 아닌 글자.** `합성`, `합성 제외`, `새 까닭`, `다른 사유`, `연결 확인 필요`, `확인하지 못함`, `template_required_missing`은 시험이 지어낸 글자다. `template_required_missing`은 예외의 종류(`exceptions.kind`)로는 맞는 값이고 제외 사유로는 아니다. 시험이 저장값으로 쓴 `CLAIM_OPEN`과 `MAPPING_INCOMPLETE`도 서버가 적을 값이 아니다. 모르는 글자를 읽으면 `included=false`, `exclusionReason=null`, `templateMissingColumns=[]`로 낸다.
+**서버가 적을 값이 아닌 글자.** `template_required_missing`은 예외의 종류(`exceptions.kind`)로는 맞는 값이고 제외 사유로는 아니다. `합성`, `새 까닭`처럼 지어낸 글자와 `CLAIM_OPEN` 같은 공개 값은 이제 DB가 거부하므로 DB를 거치는 시험도 표의 값을 쓴다. 모르는 글자를 읽으면 `included=false`, `exclusionReason=null`, `templateMissingColumns=[]`로 낸다. 이 경우는 DB를 거치지 않는 단위 시험이 본다.
 
-**CHECK로 닫는다(migration은 T277-358).** 지금은 자유 문자열이고 DB가 막지 않는다. 표의 열세 값만 받는 CHECK를 값을 적는 첫 서버보다 먼저 더한다. 서버 시험이 넣는 글자는 T277-356이 표의 값으로 바꿨다. DB 시험(`packages/db/scripts`)에는 `합성`, `합성 제외`, `연결 확인 필요`, `확인하지 못함`, `MAPPING_INCOMPLETE`를 넣는 곳이 남아 있어 CHECK를 더하는 변경이 함께 바꾼다. 바꾸지 않으면 그 시험이 23514로 실패한다.
+**CHECK로 닫았다(T277-358).** 제약은 `po_exclusions_reason`이고 표의 열세 값만 받는다. 값은 바이트까지 같아야 한다. 앞뒤나 가운데의 공백, 줄바꿈 없는 공백(U+00A0), 자모가 풀린 한글(NFD), 대소문자가 다르면 거부한다. **표에 값을 더하면 CHECK를 바꾸는 migration을 그 값을 쓰는 서버보다 먼저 올린다.** `verify-exclusion-reason.ts`의 목록도 함께 고친다.
+
+| 저장 | 결과 |
+| --- | --- |
+| 표의 값으로 넣기, 사유 바꾸기, 되살리기, 되살린 뒤 다시 빼기 | 저장된다. 필수 칸과 연결 해제의 규칙(위, §34.3)은 그대로다 |
+| 표에 없는 값을 INSERT, UPDATE, UPSERT로 적기 | 23514 `po_exclusions_reason` |
+| 사유를 NULL로 | 23502 |
+
+23514는 이 표의 여러 검사가 함께 쓴다. 서버와 시험은 제약 이름으로 가린다. 연결 해제의 거부는 `po_exclusions_unlink_reason`이다.
+
+**적용.** migration은 둘이다. `20261231030000_exclusion_reason_check.sql`이 `NOT VALID`로 걸고 `20261231030100_exclusion_reason_validate.sql`이 있던 행을 확인한다. **`dbmate up`은 둘을 이어서 올리므로 아래 조회를 그보다 먼저 돌린다.** 0행이 아니면 올리지 않고 멈춘다. 값마다 어느 까닭이었는지 정해 고친 뒤 다시 센다. dbmate는 migration의 경고를 보여 주지 않으므로 경고로 대신하지 않는다. 모든 판매자를 보는 `sellerorder_owner`로 돌린다. 앱 역할은 판매자를 정하지 않으면 한 행도 보지 못해 늘 0행이다.
+
+<!-- sql:exclusion-reason-before-up -->
+```sql
+SELECT reason, count(*) AS rows, count(DISTINCT seller_id) AS sellers FROM po_exclusions
+WHERE reason <> ALL (ARRAY['재조회 실패', '클레임 보류', 'ORDER_CANCELED', '매칭 필요', 'quantity_unknown', '양식 필수 칸 비어 있음', '발송 확인', '받는 사람 없음',
+ '판매처에서 이미 발송됨', '거래처 상품 연결 끊김', '거래처 상품 바뀜', '거래처 품절', '교환 중복 의심'])
+GROUP BY reason ORDER BY reason
+```
+
+**잠금과 시간.** 네 작업 모두 `po_exclusions` 한 표만 잠그므로, 사건과 제외를 어느 순서로 쓰거나 읽는 요청과도 교착하지 않는다. 잠금은 5초까지 기다리고 넘으면 `55P03`이며 그 판은 아무것도 남기지 않는다. 기다리는 동안 뒤에 온 읽기도 함께 줄을 선다.
+
+| 작업 | 잠금 | 막는 것 | 걸린 시간(제외 10만 행, 세 번) |
+| --- | --- | --- | --- |
+| 첫째 올리기 | ACCESS EXCLUSIVE | 읽기와 쓰기 | 18~33ms |
+| 둘째 올리기 | SHARE UPDATE EXCLUSIVE | 없음. 읽기와 저장이 그대로 된다 | 92~512ms |
+| 둘째 되돌리기 | ACCESS EXCLUSIVE | 읽기와 쓰기 | 8~19ms |
+| 첫째 되돌리기 | ACCESS EXCLUSIVE | 읽기와 쓰기 | 9~13ms |
+
+PG 17.12 격리 컨테이너, 합성 자료, 1분 부하 6~8에서 잰 값이다. 되돌리기는 제약만 지우며 저장된 행과 상관없이 언제나 된다. 둘째를 되돌리면 제약은 `NOT VALID`로 남고, 첫째까지 되돌려야 없어진다.
+
+**표에 없는 사유의 옛 행.** 조회를 거르고 올렸을 때의 일이다. PostgreSQL은 `NOT VALID`여도 고치는 행을 모두 검사한다.
+
+| 옛 행에 하는 저장 | 결과(첫째 판을 올린 뒤) |
+| --- | --- |
+| 되살리기, 되살린 것을 비우기, `checked_at`만 고치기, 같은 값으로 다시 쓰기 | 23514 `po_exclusions_reason` |
+| 사유를 표의 값으로 바꾸기(되살리기와 한 문장이어도) | 저장된다 |
+| 되살린 옛 행을 표의 값으로 다시 빼기(UPSERT도 같음) | 저장된다 |
+| 그 줄을 끝내기, 그 차수를 확정하기 | 저장된다. 제외 행을 고치지 않는다 |
+| 5년 기록 파기 | 된다. 행을 고치지 않고 지운다 |
+
+옛 행이 남아 있으면 둘째 판이 23514로 실패한다. 이때 첫째 판과 `NOT VALID` 제약은 남아 새 저장을 계속 막고, 옛 행은 그대로다. 위 조회로 찾아 사유를 표의 값으로 고친 뒤 `dbmate up`을 다시 돌리면 둘째 판부터 이어진다. 바로 고칠 수 없으면 첫째 판을 되돌린다. 되돌리면 옛 행을 전처럼 고칠 수 있다.
 
 | 견준 것 | 자유 문자열로 둠 | CHECK로 닫음(고름) |
 | --- | --- | --- |
 | 오타 | 저장되고 까닭이 말없이 `null`이 된다. 기다리는 주문이면 홈의 빠진 주문 전체가 모름이 될 수 있다. 뒤에 고치려면 저장된 행을 찾아야 한다 | 쓰는 순간 23514로 드러난다 |
 | 값을 더할 때 | 문서만 고친다 | CHECK를 바꾸는 migration이 하나 든다. 아직 저장이 없는 여섯 까닭은 T277-376·155가 어차피 migration을 만들고, 값은 표에 미리 넣어 둔다 |
-| 시험 자료 | 그대로 | 지어낸 글자와 공개 값을 표의 값으로 바꾼다. 모르는 글자의 시험은 DB를 거치지 않는 단위 시험으로 옮긴다 |
-| 기존 행 | 그대로 | 값을 적는 제품 코드는 DB 함수의 `quantity_unknown`뿐이라 다른 값은 없어야 한다. 적용 전에 센다 |
+| 시험 자료 | 그대로 | 지어낸 글자와 공개 값을 표의 값으로 바꿨다. 모르는 글자의 시험은 DB를 거치지 않는 단위 시험으로 옮겼다 |
+| 기존 행 | 그대로 | 값을 적는 제품 코드는 DB 함수의 `quantity_unknown`뿐이라 다른 값은 없어야 한다. 적용 전에 위의 조회로 센다 |
 
 서버 상수로만 닫는 안은 DB 함수와 직접 쓰는 SQL을 막지 못해 버렸다. 참조 표로 두는 안은 판매자마다 다르지 않은 열세 값에 표, 권한, FK가 더 들어 버렸다.
 
@@ -9967,12 +10020,36 @@ down은 새 전이(TRN-RET-21·23·24·25, TRN-ORD-42·45)의 사건이나 `clai
 
 같은 transaction에서 다시 해제해 `매칭필요`로 끝난 주문에는 위 조건을 묻지 않는다.
 
-**연결을 풀며 고쳐 쓴 제외(T277-359).** `20261231020000_unlink_exclusion_reason.sql`의 `so_unlink_exclusion_guard`가 commit 때 본다. 앞선 검사는 이번에 쓴 제외를 `created_at`으로 갈라서, 되살린 행을 UPDATE로 다시 쓰면 다른 사유도 저장됐다. 이제 `owner`의 TRN-ORD-35·36이 있는 transaction에서 넣거나 고친 그 이행의 확정 전 차수 제외는 사유가 `매칭 필요`가 아니거나 되살림이 남아 있으면 23514(`po_exclusions_unlink_reason`) "연결을 풀며 다시 쓴 제외의 사유는 매칭 필요"다.
+**연결을 풀며 쓴 제외(T277-359·T277-358).** `so_unlink_exclusion_guard`가 commit 때 본다. 앞선 검사(`so_order_link_guard`)는 이번에 쓴 제외를 `created_at`으로 갈라서, 되살린 행을 UPDATE로 다시 쓰면 다른 사유도 저장됐다. 이제 `owner`의 TRN-ORD-35·36이 있는 transaction에서 넣거나 고친 그 이행의 확정 전 차수 제외는 사유가 `매칭 필요`가 아니거나 되살림이 남아 있으면 23514(`po_exclusions_unlink_reason`) "연결을 풀며 다시 쓴 제외의 사유는 매칭 필요"다.
 
-- 되살린 적 없는 제외의 사유를 이 저장에서 바꾸는 것도 거부한다. 건드리지 않은 앞선 제외는 그대로 저장된다.
-- 시각이 아니라 행을 쓴 transaction으로 가른다. savepoint 안에서 쓰거나, `SET CONSTRAINTS ... IMMEDIATE` 뒤에 고치거나, `created_at`을 옛 시각으로 적어도 같다.
-- 시스템이 배수 미상으로 적는 TRN-ORD-35(`quantity_unknown`, §16.5.1)와 연결을 바꾸는 저장은 보지 않는다.
-- 있던 행은 고치거나 훑지 않는다. trigger를 붙이는 동안 `po_exclusions`, `state_events` 차례로 쓰기를 막고(읽기는 된다) 잠금은 각각 5초까지 기다린다. 넘으면 `55P03`이고 아무것도 남기지 않는다. 되돌리기는 trigger 둘과 함수만 지우며 저장된 자료와 상관없이 언제나 된다. 되돌리면 위의 틀린 사유가 다시 저장된다.
+- 되살린 적 없는 제외의 사유를 이 저장에서 바꾸는 것도 거부한다. 앞선 다른 사유의 제외에서 `checked_at`만 고쳐도 같다. 건드리지 않은 앞선 제외는 그대로 저장된다.
+- **이번에 썼는지는 시각이 아니라 `po_exclusions.write_transaction_id`로 가른다.** 행을 넣거나 고칠 때마다 DB가 `pg_current_xact_id()`를 적고 앱이 적은 값은 버린다. savepoint 안에서 쓰거나 `created_at`을 옛 시각으로 적어도 같다. `20261231020000`은 행의 `xmin`을 `age()`로 견줬는데, `age()`의 기준은 그 transaction에서 처음 부른 때로 굳는다. 번호를 받기 전에 먼저 부르면 틀린 사유가 저장되거나 맞는 해제가 거부될 수 있어 `20261231040000_exclusion_write_transaction.sql`이 바꿨다.
+- **검사를 먼저 당겨도 같다.** 사건 쪽 검사를 `SET CONSTRAINTS ... IMMEDIATE`로 통과시킨 뒤 제외의 사유나 되살림을 바꾸거나 다른 사유의 제외를 새로 넣으면 제외 쪽 trigger(`unlink_exclusion_reason`, `unlink_exclusion_insert`)가 거부한다. 당긴 뒤 앞선 다른 사유의 제외에서 `checked_at`만 고치는 것은 보지 않는다. 사유가 바뀌지 않기 때문이다.
+- 맞는 저장은 그대로다: `매칭 필요`로 넣으며 해제, 시스템의 배수 미상, 같은 저장에서 다른 주문을 다른 사유로 빼기, 지난 해제 뒤 다시 연결한 주문을 다음 차수에서 빼기. 한 저장에서 풀고 다시 연결한 주문을 다른 사유로 빼는 것은 이 판 전부터 거부한다. 저장을 둘로 나눈다.
+- 시스템이 배수 미상으로 적는 TRN-ORD-35(`quantity_unknown`, §16.5.1)와 연결을 바꾸는 저장은 보지 않는다. 확정한 차수의 제외도 지난 기록이라 보지 않는다.
+- **있던 행의 `write_transaction_id`는 비어 있고 이번에 쓴 것이 아니라고 읽는다.** 백업을 다른 서버에 복원하면 옛 번호가 새 서버의 지금 번호와 겹칠 수 있다. 정확히 같은 번호의 transaction이 그 주문의 연결을 풀 때만 맞는 해제가 23514로 거부되고, 새 transaction으로 다시 하면 저장된다. `template_transaction_id`(§16.3)도 같은 처지다. 그쪽은 겹친 transaction에서만 늦은 칸 근거를 받는 쪽으로 어긋난다.
+
+**`20261231020000`의 잠금.** 이 판은 두 표를 `po_exclusions` → `state_events` 차례로 잠근다. 잠금마다 5초까지 기다리고, 넘으면 `55P03`이며 아무것도 남기지 않는다.
+
+| | 막는 것 | 겹친 요청 |
+| --- | --- | --- |
+| 올리기 | 두 표의 쓰기. 읽기는 된다 | 사건을 먼저 쓰고 제외를 쓰는 저장은 `40P01`로 질 수 있다. 제외를 먼저 쓰는 저장은 기다렸다가 된다 |
+| 되돌리기 | 두 표의 **읽기까지 모두** | 한 transaction에서 사건을 먼저 읽고 제외를 읽는 조회도 `40P01`로 질 수 있다. 제외를 먼저 읽는 조회는 기다렸다가 된다 |
+
+`40P01`을 받은 쪽은 올리기와 되돌리기 모두 요청이었고 migration은 끝났다(PR #452 독립 검수, PG 17.12, 2026-12-31). 요청은 처음부터 다시 하면 된다. 요청이 적은 때에 올리고 되돌린다.
+
+**적용과 되돌리기.** `20261231040000`은 `po_exclusions` 한 표만 잠근다. 올리기와 되돌리기 모두 ACCESS EXCLUSIVE라 읽기와 쓰기를 잠깐 막고, 잠금은 5초까지 기다린다. 넘으면 `55P03`이고 아무것도 남기지 않는다. 제외 10만 행에서 올리기 14~153ms, 되돌리기 16~86ms였다(PG 17.12 격리 컨테이너, 세 번씩, 1분 부하 6~8). 한 표만 잠그므로 사건과 제외를 어느 순서로 쓰거나 읽는 요청과도 교착하지 않는다. 표와 있던 행을 다시 쓰지 않는다. 되돌리기는 저장된 자료와 상관없이 언제나 되고, 함수 본문이 직전 판과 글자까지 같아지며, 위의 `age()` 문제와 넣기 길이 다시 열린다.
+
+**연결을 바꾸고 해제하는 저장의 `COMMIT`은 직전 판과 차이를 찾지 못했다.** 대기 500건, 과거 10,000건에서 두 판을 순서를 바꿔 가며 7번씩 쟀다(`verify-mapping-transitions-load.ts 500:10000 1`). 가운데값과 가장 짧은 값(초)이고, PG 17.12 격리 컨테이너, 2027-01-01이다.
+
+| | 직전 판 | 이 판 |
+| --- | --- | --- |
+| 통계 없음, 변경 | 2.10 (1.70) | 2.14 (2.01) |
+| 통계 없음, 해제 | 2.15 (1.69) | 1.98 (1.69) |
+| 통계 있음, 변경 | 2.15 (1.49) | 2.28 (1.44) |
+| 통계 있음, 해제 | 1.60 (1.43) | 1.64 (1.44) |
+
+다른 프로그램이 함께 돌아 1분 부하가 1.5~13.4로 흔들렸다. 그래서 두 판 모두 가장 긴 값은 13.62초(이 판), 6.91초(직전 판)까지 튀었다. 작은 차이는 이 측정으로 가리지 못한다.
 
 - **취소가 와도 연결되지 않은 주문은 `매칭필요`다**(TRN-CAN-02). 이행 전이가 없고, 화면은 열린 클레임을 읽어 보류를 함께 보인다. 그 취소가 끝나면 TRN-ORD-34이고 짝은 TRN-CAN-01(즉시 취소)이나 TRN-CAN-09(판매자가 판매처에서 승인)다. 시각은 두 사건이 같아야 한다.
 - **연결되지 않은 재발송도 같다.** §33.2의 `so_replacement_cancel_end_guard`가 TRN-CAN-02에 `발주보류`만 받던 것을 `매칭필요`도 받게 했다. 연결된 적 없는 원 주문의 재발송은 원 이행을 TRN-ORD-50(§36)으로 끝낸 뒤에야 저장된다. 원 이행이 `매칭필요`인 채로는 끝날 수 없기 때문이다.
@@ -10244,7 +10321,7 @@ down은 네 전이의 사건이 하나라도 있으면 55000으로 멈추고 아
 | --- | --- | --- |
 | 새 대표가 자기 판매자를 만들지 않고 가입을 끝냄 | 기다렸다가 저장 | 기다리지 않고 가입이 `23514`. 다시 하면 저장 |
 | 같은 때, 넘기는 쪽이 두 대표를 먼저 잠금(§35.6의 4) | 기다렸다가 저장 | 같음 |
-| 같은 때, 가입이 `users`를 먼저 `FOR UPDATE`로 잡음(지금 서버) | 기다렸다가 저장 | 같음 |
+| 같은 때, 가입이 `users`를 먼저 `FOR UPDATE`로 잡음(T277-390 전의 서버) | 기다렸다가 저장 | 같음. 지금 서버는 `FOR NO KEY UPDATE`로 잡으므로 첫 줄처럼 기다리지 않는다(읽고 판단) |
 
 놓쳐도 거부하는 쪽이고 거부된 가입은 아무것도 남기지 않는다(AC04). **지금은 이 길도 없다.** `sellers.owner_user_id`를 바꾸는 서버와 DB 함수가 없고, 서버의 가입은 판매자를 같은 transaction에서 만든다.
 
@@ -10265,11 +10342,11 @@ down은 네 전이의 사건이 하나라도 있으면 55000으로 멈추고 아
 4. **대표를 바꾸는 저장(`sellers.owner_user_id`)은 옛 대표와 새 대표의 `users`를 id 순서로 `FOR NO KEY UPDATE`로 먼저 잠근 뒤 바꾼다.** 그러면 가입이 전처럼 기다렸다가 저장된다(AC04에서 돌림). auth 역할에 `sellers`의 UPDATE 권한이 있고 DB는 이 순서를 강제하지 않는다.
 5. `40P01`을 받으면 되돌리고 transaction을 처음부터 다시 한다.
 
-**남은 것.** 이 판은 고치지 않았다.
+**남은 것.** 이 판은 고치지 않았다. 첫 줄은 뒤에 서버가 고쳤다.
 
 | 곳 | 영향 |
 | --- | --- |
-| 서버의 로그인과 동의(`identity-sessions.ts`에 둘, `consent-repository.ts`에 하나)가 `users`를 `FOR UPDATE`로 잡음 | 처음부터 `FOR UPDATE`라 commit에서 올리는 것이 아니다. 끝날 때까지 외래 키만 거치는 저장이 기다린다. **네 요청이 겹치면 `40P01`이 난다**: 같은 사람의 로그인 둘, 상품주문을 기다리는 대표의 저장, 그 상품주문을 쥔 인증 없는 송장 저장(AY06). 지금은 그런 저장의 서버가 없어 나지 않는다. T277-390이 세 곳을 낮추고, 그 전에는 공급처 송장·회신 서버와 카카오 로그인을 켜지 않는다(§38.6) |
+| 서버의 로그인과 동의(`identity-sessions.ts`에 둘, `consent-repository.ts`에 하나)가 `users`를 `FOR UPDATE`로 잡던 것 | **T277-390이 세 곳을 `FOR NO KEY UPDATE`로 낮췄다.** 전에는 외래 키만 거치는 저장이 기다렸고, 네 요청이 겹치면 `40P01`이 났다: 같은 사람의 로그인 둘, 상품주문을 기다리는 대표의 저장, 그 상품주문을 쥔 인증 없는 송장 저장(AY06). 서버에서 `users`를 다시 `FOR UPDATE`로 잡지 않는다 |
 | 넘겨받은 판매자를 도로 넘기는 저장과 가입이 겹침 | **판매자 없는 가입이 남는다. main에서도 같은, 전부터 있던 빈틈이다**(AC05) |
 
 빈틈의 재현 순서: ① 아직 가입하지 않은 U가 남의 판매자를 넘겨받아 commit한다. ② 한 세션이 그 판매자를 도로 넘기고 commit하지 않는다. ③ 다른 세션이 U의 가입을 끝낸다. 검사는 아직 U의 것인 판매자를 보고 지나간다. ④ 둘 다 commit된다. ②와 ③의 순서를 바꿔도 같다. ②가 두 대표를 먼저 잠그면 ③이 기다렸다가 `23514`다. 가입이 먼저면 잠가도 막지 못한다. 넘긴 뒤에 옛 대표의 가입을 다시 보는 검사가 없기 때문이다(읽고 판단). 대표를 바꾸는 서버와 함수가 없어 지금은 나지 않는다.
@@ -10647,7 +10724,7 @@ up과 거꾸로 잠그는 저장이다. **모두 지금 서버가 부르지 않�
 
 `20261230030000_auth_read_access.sql`. 로그인한 요청의 확인(`so_assert_auth_access`)은 `users` 행을 transaction이 끝날 때까지 혼자 쥔다. 읽기도 이 함수를 써서, 한 사람의 화면을 여러 개 열면 한 줄로 서고 읽는 동안에는 저장도 못 했다. 막아야 하는 것은 읽기와 **권한을 빼앗는 일**(로그아웃, 필수 동의 철회, 종료 등)이 겹치는 것뿐이다.
 
-| 같은 사람의 두 일 | 전 | 읽기가 `so_assert_auth_read`를 쓰면 |
+| 같은 사람의 두 일 | 전 | 지금(읽기가 `so_assert_auth_read`를 씀) |
 | --- | --- | --- |
 | 읽기 × 읽기 | 한 줄 | **함께** |
 | 읽기 × 저장. 스냅숏을 만들지 않는 읽기 | 한 줄 | **함께** |
@@ -10656,9 +10733,9 @@ up과 거꾸로 잠그는 저장이다. **모두 지금 서버가 부르지 않�
 | 읽기 × 빼앗는 일 | 한 줄 | 한 줄(그대로) |
 | 저장 × 빼앗는 일 | 한 줄 | 한 줄(그대로) |
 
-**스냅숏을 만드는 읽기.** 스냅숏 표의 외래 키가 상품·공급처·상품주문 같은 업무 행을 `FOR KEY SHARE`로 잡는다. 홈은 상품 → 공급처 순서로 잡고, 저장의 `so_lock_mutation_roots`는 공급처 → 상품 순서로 `FOR UPDATE`를 잡아 서로 물린다. 전에는 같은 사람의 읽기와 저장이 확인에서 한 줄로 서서 드러나지 않았다. 서버 초안에서 0.3초마다 품목명을 저장하며 홈을 읽으면 저장 33번 중 9번이 `40P01`로 503이었고(전에는 0), 쉬지 않고 저장하면 홈이 `40001`로 세 번 다시 하고도 실패했다. **이것은 T277-391(§39, `20261230040000`)이 푼다. 그 판이 없는 DB에서는 스냅숏을 만드는 읽기 7개를 새 확인으로 옮기지 않는다.**
+**스냅숏을 만드는 읽기.** 스냅숏 표의 외래 키가 상품·공급처·상품주문 같은 업무 행을 `FOR KEY SHARE`로 잡는다. 홈은 상품 → 공급처 순서로 잡고, 저장의 `so_lock_mutation_roots`는 공급처 → 상품 순서로 `FOR UPDATE`를 잡아 서로 물린다. 전에는 같은 사람의 읽기와 저장이 확인에서 한 줄로 서서 드러나지 않았다. 서버 초안에서 0.3초마다 품목명을 저장하며 홈을 읽으면 저장 33번 중 9번이 `40P01`로 503이었고(전에는 0), 쉬지 않고 저장하면 홈이 `40001`로 세 번 다시 하고도 실패했다. **이것은 T277-391(§39, `20261230040000`)이 풀었다. 지금 서버는 이 7개도 새 확인을 쓰므로, 그 판이 없는 DB에는 지금 서버를 올리지 않는다.**
 
-**이 판만으로는 빨라지지 않는다.** 서버가 읽기를 새 함수로 바꾸는 T277-390에서 효과가 난다. 저장용 `so_assert_auth_access`와 있던 함수는 한 글자도 바꾸지 않았다.
+**효과는 서버가 읽기를 새 함수로 바꾼 T277-390(PR #451)부터 난다.** DB의 이 판만으로는 빨라지지 않는다. 저장용 `so_assert_auth_access`와 있던 함수는 한 글자도 바꾸지 않았다.
 
 ### 38.2 표와 함수
 
@@ -10727,22 +10804,24 @@ PG는 두 공간을 따로 본다. 비트가 같은 bigint 키를 남이 쥐어�
 
 ### 38.6 옛 서버와 새 서버가 함께 돌 때, 켜는 조건
 
-DB를 먼저 올리고 서버를 나중에 바꾼다. 그 사이 옛 확인(`users`를 혼자 쥠)과 새 확인(줄과 전용 행)이 섞인다. 빼앗는 일은 **둘을 모두 잡으므로** 어느 확인도 빠지지 않는다. 섞은 104조합에서 새 읽기가 빼앗긴 뒤 지나간 것은 0이다(AY03).
+DB를 먼저 올리고 서버를 나중에 바꾼다. main의 서버는 이미 바뀌었지만(T277-390), 운영에 올릴 때는 옛 서버와 새 서버가 함께 도는 때가 있다. 그 사이 옛 확인(`users`를 혼자 쥠)과 새 확인(줄과 전용 행)이 섞인다. 빼앗는 일은 **둘을 모두 잡으므로** 어느 확인도 빠지지 않는다. 섞은 104조합에서 새 읽기가 빼앗긴 뒤 지나간 것은 0이다(AY03).
 
-옛 읽기가 REPEATABLE READ이면 셋이 지나간다: 필수 동의(이용약관이나 개인정보) 철회, 카카오 연결 해제 통지(불명), 파기 범위의 동의 기록 삭제. `users`를 잠그기만 하고 고치지 않아 먼저 뜬 스냅숏이 알아채지 못한다. **이 판이 만든 것이 아니라 전부터 있던 구멍이고**, 읽기를 새 확인으로 바꾸면 닫힌다.
+옛 읽기가 REPEATABLE READ이면 셋이 지나간다: 필수 동의(이용약관이나 개인정보) 철회, 카카오 연결 해제 통지(불명), 파기 범위의 동의 기록 삭제. `users`를 잠그기만 하고 고치지 않아 먼저 뜬 스냅숏이 알아채지 못한다. **이 판이 만든 것이 아니라 전부터 있던 구멍이고**, 읽기를 새 확인으로 바꾸면 닫힌다. **지금 서버는 닫혔고, 셋은 옛 서버가 남아 있는 동안에만 생긴다.**
 
-**첫째는 지금 서버에서도 난다.** 재동의(`POST /v1/auth/reconsents`)에서 필수 동의를 거절하면 철회가 적힌다. 재동의 창을 둘 열어 하나에서 동의하고 다른 하나에서 거절하면, 거절하기 전에 스냅숏을 뜬 홈 읽기가 거절 뒤에 통과한다. 그 뒤의 새 읽기는 거부된다. 새 확인을 쓰면 `40001`로 다시 하고 거부된다. 새는 것은 이미 시작한 읽기 한 번이고, 읽기를 새 확인으로 옮기는 T277-390에서 닫는다. 나머지 둘은 하는 서버가 아직 없다.
+**첫째는 옛 서버에 나는 길이 있었다.** 재동의(`POST /v1/auth/reconsents`)에서 필수 동의를 거절하면 철회가 적힌다. 재동의 창을 둘 열어 하나에서 동의하고 다른 하나에서 거절하면, 거절하기 전에 스냅숏을 뜬 홈 읽기가 거절 뒤에 통과했다. 새던 것은 이미 시작한 읽기 한 번이고 그 뒤의 새 읽기는 거부됐다. 지금 서버는 그 읽기도 `40001`로 다시 하고 거부한다(`packages/server/test/auth.integration.test.ts`). 나머지 둘은 하는 서버가 아직 없다.
 
 **켜는 조건**
 
-- 필수 동의를 따로 철회하는 화면과 카카오 연결 해제 통지 서버는 T277-381, T277-391, T277-390이 **모두** main에 든 뒤에만 켠다.
-- 재동의에서 필수 동의를 거절하는 길은 이미 main에 있고 같은 구멍이 있다(위의 첫째). 켜는 조건으로 막을 수 없으므로 T277-390에서 닫는다.
-- 공급처 송장·회신 서버(T277-202)와 카카오 로그인(T277-65)은 서버의 `users` 잠금 세 곳(38.7)을 낮춘 뒤에 켠다.
+- 필수 동의를 따로 철회하는 화면과 카카오 연결 해제 통지 서버는 T277-381, T277-391, T277-390이 모두 든 서버에서만 켠다. 셋은 2026-12-31에 모두 main에 들었다. 켜는 곳에 옛 서버가 남아 있지 않은지 본다.
+- 재동의에서 필수 동의를 거절하는 길의 구멍(위의 첫째)은 T277-390이 닫았다.
+- 공급처 송장·회신 서버(T277-202)와 카카오 로그인(T277-65)은 서버의 `users` 잠금 세 곳(38.7)을 낮춘 뒤에 켠다. T277-390이 낮췄으므로 이 조건은 채워졌다. 카카오 로그인에는 §35.6의 2(T277-374)가 따로 남아 있다.
 
-### 38.7 서버가 할 것 (T277-390)
+### 38.7 서버가 지키는 것 (T277-390, PR #451)
 
-1. 읽기의 확인을 `so_assert_auth_read`로 바꾼다. 스냅숏을 만드는 읽기 일곱(`getHomeSummary`, `listHomeTasks`, `listHomeDispatches`, `listHomeProductDispatches`, `listHomeProductSales`, `listProducts`, `listListingConnectionRows`)만 둘째 인자를 `true`로 둔다. **이 일곱은 T277-391의 판(§39)이 main에 든 뒤에 옮긴다.** 나머지 읽기는 먼저 옮겨도 된다. 저장, 로그아웃, 동의 제출은 그대로 둔다.
-2. **로그인과 동의가 `users`를 `FOR UPDATE`로 잡는 세 곳(`identity-sessions.ts` 둘, `consent-repository.ts` 하나)을 `FOR NO KEY UPDATE`로 낮춘다.** 그대로 두면 네 요청이 겹칠 때 `40P01`이 난다(AY06): 같은 사람의 로그인 둘, 상품주문을 기다리는 대표의 저장, 그 상품주문을 쥐고 commit에서 외래 키로 `users`를 확인하는 인증 없는 저장. 마지막 저장의 서버가 아직 없어 지금은 나지 않는다.
+아래는 모두 main의 서버에 들었다. 새 읽기나 저장을 더할 때도 지킨다.
+
+1. 읽기의 확인은 `so_assert_auth_read`다(`packages/server/src/auth.ts`). 스냅숏을 만드는 읽기 일곱(`getHomeSummary`, `listHomeTasks`, `listHomeDispatches`, `listHomeProductDispatches`, `listHomeProductSales`, `listProducts`, `listListingConnectionRows`)만 둘째 인자가 `true`다. 저장, 로그아웃, 동의 제출은 저장용 확인을 그대로 쓴다.
+2. **로그인과 동의는 `users`를 세 곳(`identity-sessions.ts` 둘, `consent-repository.ts` 하나) 모두 `FOR NO KEY UPDATE`로 잡는다.** `FOR UPDATE`로 되돌리면 네 요청이 겹칠 때 `40P01`이 난다(AY06): 같은 사람의 로그인 둘, 상품주문을 기다리는 대표의 저장, 그 상품주문을 쥐고 commit에서 외래 키로 `users`를 확인하는 인증 없는 저장.
 3. **새 확인을 부르는 모양.** 아래는 실제로 돌려 확인했다.
 
    | 이렇게 하면 | 일어나는 일 |
@@ -10751,8 +10830,8 @@ DB를 먼저 올리고 서버를 나중에 바꾼다. 그 사이 옛 확인(`use
    | 한 transaction에서 보통의 확인을 두 번 | 둘째가 `25006`. 확인은 transaction의 첫머리에서 한 번만 한다 |
    | 보통의 확인 뒤에 `FOR SHARE`나 저장 | `25006`. **스냅숏의 다음 쪽도** `so_lock_read_snapshot`이 `FOR SHARE`를 쓰므로, 첫 쪽만이 아니라 다음 쪽도 둘째 인자를 `true`로 둔다 |
    | savepoint 안에서 확인하고 그 savepoint로 되돌림 | **잠금이 풀리고 읽기 전용도 풀린다.** 그 뒤의 읽기는 빼앗는 일을 막지 못한다. 확인은 savepoint 밖에서 한다 |
-4. **둘째 인자 `true`는 서버의 한 곳에서만 부른다.** 아무 읽기나 `true`로 부르면 저장이 되고, 같은 사람의 저장끼리 한 줄로 서지 않는다. DB는 부른 쪽이 누구인지 모른다. 스냅숏 읽기용 함수 하나가 위의 일곱 이름만 받게 하고, 시험은 `true`를 쓰는 곳이 그 하나인지와 일곱이 `read_snapshot*` 말고 다른 표에 쓴 행이 0인지를 본다.
-5. **저장한 뒤 다시 확인하는 `awayWrite`와 `GET /v1/auth/consents`는 옮기지 않는다.** 저장용 확인을 그대로 쓴다. 앞은 저장한 transaction이라 38.5의 6에 걸린다.
+4. **둘째 인자 `true`는 서버의 한 곳에서만 부른다.** 아무 읽기나 `true`로 부르면 저장이 되고, 같은 사람의 저장끼리 한 줄로 서지 않는다. DB는 부른 쪽이 누구인지 모른다. `auth.ts`의 `snapshotReadOperations`가 위의 일곱 이름이고 그 이름일 때만 `true`로 부른다. 시험은 `true`를 쓰는 곳이 그 하나인지(`auth.integration.test.ts`)와 일곱이 `read_snapshot*` 말고 다른 표에 쓴 행이 0인지(`home-read.integration.test.ts`)를 본다.
+5. **저장한 뒤 다시 확인하는 `awayWrite`와 `GET /v1/auth/consents`는 옮기지 않았다.** 저장용 확인을 그대로 쓴다. 앞은 저장한 transaction이라 38.5의 6에 걸린다.
 6. 되돌릴 때는 서버를 먼저 되돌린다. DB만 되돌리면 새 확인을 부르는 읽기가 모두 `42883`이다.
 
 ### 38.8 적용과 되돌리기
@@ -10933,7 +11012,7 @@ SELECT c.relname, mxid_age(c.relminmxid), s.n_dead_tup FROM pg_class c JOIN pg_s
 
 **막히는 시간.**
 
-격리 PG 17.12, 합성 자료(주문 281,100건, 사용자 10만과 50만), 지금 서버에 홈 요약·상품 목록·품목명 저장을 보내며 잰 값이다. 운영에서는 재지 않았다.
+격리 PG 17.12, 합성 자료(주문 281,100건, 사용자 10만과 50만), T277-390 전의 서버에 홈 요약·상품 목록·품목명 저장을 보내며 잰 값이다. 읽기를 새 확인으로 옮긴 서버로는 다시 재지 않았다. 운영에서는 재지 않았다.
 
 | 요청의 세기 | 올리기 실패 | 올릴 때 멈춘 시간 | 되돌리기 실패 | 되돌릴 때 멈춘 시간: 스냅숏 379만 행 | 비운 뒤 |
 | --- | --- | --- | --- | --- | --- |
@@ -10954,7 +11033,7 @@ SELECT c.relname, mxid_age(c.relminmxid), s.n_dead_tup FROM pg_class c JOIN pg_s
 | --- | --- |
 | 1. `so_lock_mutation_roots`를 `FOR NO KEY UPDATE`로 낮춤 | 뒤에서 `FOR UPDATE`로 다시 잡는 함수가 하나라도 남으면 저장끼리 새 `40P01`이 난다. 공통 잠금만 낮춘 판에서 `so_refresh_order_retention`을 부르는 저장으로 두 순서 모두 확인했고, 지금 판은 나지 않는다. 그런 함수가 22개 더 있고 서버의 `claims` 잠금도 낮춰야 한다. `FOR UPDATE`가 막아 주던 자식 행의 INSERT(개인정보 파기가 놓치는 파일, 예외 대상)를 다시 막아야 한다 |
 | 2. 스냅숏을 넣기 전에 부모를 저장과 같은 순서로 잡음 | `40P01`은 없지만 저장이 읽기를 기다리고 `40001`이 남는다. 잡을 부모를 미리 알아야 해서 읽기 7개를 고쳐야 한다 |
-| 3. 스냅숏을 만드는 읽기 7개만 옛 확인에 둠 | 홈·상품·연결이 모두 스냅숏을 만드는 읽기라, 읽는 중의 저장이 기다리는 시간이 지금과 같다 |
+| 3. 스냅숏을 만드는 읽기 7개만 옛 확인에 둠 | 홈·상품·연결이 모두 스냅숏을 만드는 읽기라, 읽는 중의 저장이 기다리는 시간이 전과 같다 |
 | 4. 저장의 `40P01`을 서버가 다시 함 | 저장은 끝내 되지만 교착을 알아채는 1초를 여러 번 기다린다(가장 길게 5.4초). 홈의 `40001`은 남는다 |
 | 5. 스냅숏을 다른 transaction에서 넣음 | 외래 키가 그대로라 교착이 남는다. 읽기 7개를 두 transaction으로 나눠야 하고, 그 사이에 자료가 바뀌면 `23514`로 처음부터 다시 해야 한다 |
 | 6. 상품주문의 색인 `fk_order_items_37`(판매자, 옵션, 공급가 판)을 함께 지움 | **쓰는 읽기가 있다.** 1년치 자료에서 상품 하나의 매출(`GET /v1/products/{id}`)이 옵션으로 주문을 찾을 때 탄다. 없어도 다른 색인이 대신해 시간은 비슷하지만(28 → 31ms) 얻는 것도 작다. 색인 15개 118MB 가운데 2MB이고, 상품주문 5,000줄을 넣는 시간이 약 350 → 310ms인데 회차끼리의 폭(210~360ms)보다 작다. 되돌리려면 색인을 다시 만드는 동안 상품주문의 저장이 멈춘다(28만 줄 0.2~1.0초, 280만 줄 2.3~6.5초). 지금은 `cost_version_id`를 채우는 코드가 없다. 채우기 시작하면 크기와 쓰임을 다시 본다 |

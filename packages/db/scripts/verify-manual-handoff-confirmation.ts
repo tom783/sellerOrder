@@ -33,11 +33,11 @@ try {
     // 품절을 "보낼 수 있어요"로 고친 줄은 확인으로 센다. 그 전이(TRN-ORD-40)는 뒤 작업이 만들어 상태를 직접 놓는다.
     await run(x, db => h.reply(db, x, a)); await root.query("BEGIN; SET LOCAL session_replication_role=replica"); await root.query("UPDATE fulfillment_runs SET state='공급사확인' WHERE id=$1", [a.run]); await root.query("COMMIT"); await run(x, db => done(db, x, "PO-13")); assert.equal(await state(x), "확인완료"); }
   { // 확정할 때 제외된 줄(양식 snapshot 없음)과 전달 전에 취소로 끝난 줄은 전달된 적이 없다.
-    const x = await make(3, { bare: true, prepare: async a => { await insert(root, "po_exclusions", { seller_id: a.seller, batch_id: a.batch, order_item_id: a.items[2]!.item, reason: "합성 제외", checked_at: new Date() }); } }), [a, b] = x.items as [h.Item, h.Item];
+    const x = await make(3, { bare: true, prepare: async a => { await insert(root, "po_exclusions", { seller_id: a.seller, batch_id: a.batch, order_item_id: a.items[2]!.item, reason: "클레임 보류", checked_at: new Date() }); } }), [a, b] = x.items as [h.Item, h.Item];
     await run(x, db => h.detect(db, x, b.item)); await run(x, db => h.download(db, x)); await run(x, db => h.mark(db, x)); assert.deepEqual(await counts(x), [1, 0, 0]);
     await run(x, async db => { await h.confirm(db, x, a); await done(db, x, "PO-11", { owner: x.user }); }); assert.equal(await state(x), "확인완료"); }
   { // 제외된 줄이 있는 양식 snapshot 차수
-    const x = await make(2, { upto: "차수열림" }); await run(x, db => insert(db, "po_exclusions", { seller_id: x.seller, batch_id: x.batch, order_item_id: x.items[1]!.item, reason: "합성 제외", checked_at: new Date() }));
+    const x = await make(2, { upto: "차수열림" }); await run(x, db => insert(db, "po_exclusions", { seller_id: x.seller, batch_id: x.batch, order_item_id: x.items[1]!.item, reason: "클레임 보류", checked_at: new Date() }));
     const { snapshot } = await import("./supplier-template-test.ts"); await root.query("BEGIN"); await templateContext(root, x, "sellerorder_owner"); await h.move(root, x.seller, "PO-01", x.batch); const s = await snapshot(root, x); await h.move(root, x.seller, "PO-03", x.batch, { set: { template_snapshot_id: s, frozen_at: await h.now(root) } }); await root.query("COMMIT");
     await run(x, async db => { const at = await h.now(db), ev = id(), k = await insert(db, "delivery_attempts", { seller_id: x.seller, batch_id: x.batch, channel: "portal", provider_app_ref: "합성", provider_event_id: id(), confirmation_kind: "webhook", confirmed_at: at }); await h.move(db, x.seller, "PO-06", x.batch, { at, eventId: ev, set: { delivered_at: at, delivery_evidence_event_id: ev, delivery_attempt_id: k } }); await h.move(db, x.seller, "ORD-08", x.items[0]!.run, { at }); });
     assert.deepEqual(await counts(x), [1, 0, 0]); await run(x, async db => { await h.confirm(db, x, x.items[0]!); await done(db, x); }); }

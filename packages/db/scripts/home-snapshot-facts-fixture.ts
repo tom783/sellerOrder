@@ -43,7 +43,7 @@ export async function shop(db: pg.Client) {
   const batch = (at: string) => insert(db, "purchase_orders", { ...s, supplier_id: a.supplier, scheduled_at: at, channel_snapshot: "manual", mode_snapshot: "manual", template_revision: 0, send_idempotency_key: id(), state: "차수열림" });
   const kst = async (days: number, time: string) => (await db.query("SELECT ((((now() AT TIME ZONE 'Asia/Seoul')::date+$1::int)+$2::time) AT TIME ZONE 'Asia/Seoul')::text t", [days, time])).rows[0].t as string;
   const today = await batch(await kst(0, "23:59")), tomorrow = await batch(await kst(1, "00:00"));
-  for (const item of [linked, loose, a.item]) for (const batch_id of [today, tomorrow]) await insert(db, "po_exclusions", { ...s, batch_id, order_item_id: item, reason: "합성", checked_at: now });
+  for (const item of [linked, loose, a.item]) for (const batch_id of [today, tomorrow]) await insert(db, "po_exclusions", { ...s, batch_id, order_item_id: item, reason: "재조회 실패", checked_at: now });
   const cause = await insert(db, "exceptions", { ...s, kind: "template_required_missing", cause_domain: "order_item", cause_id: linked, category: "발주", immediate_action: false, state: "열림" });
   await insert(db, "exception_targets", { ...s, exception_id: cause, order_item_id: linked });
   await db.query("COMMIT");
