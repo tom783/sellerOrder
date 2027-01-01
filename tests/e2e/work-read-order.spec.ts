@@ -16,7 +16,10 @@ for (const screen of screens) {
       const list = Promise.withResolvers<void>();
       const menu = Promise.withResolvers<void>();
       const requested: string[] = [];
+      let bodyRequestedAt = 0;
+      let listRequestedAt = 0;
       await page.route(url => url.pathname === screen.api, async route => {
+        bodyRequestedAt = performance.now();
         requested.push("본문");
         await body.promise;
         return outcome === "오류"
@@ -24,6 +27,7 @@ for (const screen of screens) {
           : route.fallback();
       });
       await page.route(url => url.pathname === "/v1/products", async route => {
+        listRequestedAt = performance.now();
         requested.push("상품 목록");
         await list.promise;
         return route.fallback();
@@ -50,7 +54,10 @@ for (const screen of screens) {
         // 목록 응답을 붙들어 둔 채 본문의 성공, 오류, 지연 상태를 확인한다.
         if (outcome === "성공") await expect(heading).toBeVisible();
         if (outcome === "오류") await expect(content.getByRole("alert")).toHaveText(`${screen.readLabel} · 정보를 불러오지 못했습니다.`);
-        if (outcome === "2초 넘게 지연") await expect(loading).toBeVisible();
+        if (outcome === "2초 넘게 지연") {
+          expect(listRequestedAt - bodyRequestedAt, "본문 요청부터 상품 목록 요청까지 걸린 시간(ms)").toBeLessThan(4_000);
+          await expect(loading).toBeVisible();
+        }
         await expect(page.locator(".product-index-row")).toHaveCount(0);
         expect(requested).toEqual(["본문", "상품 목록"]);
 
