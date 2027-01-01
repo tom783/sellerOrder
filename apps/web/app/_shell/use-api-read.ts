@@ -17,7 +17,9 @@ export function useRead<T>(url: string | null, load: (path: string, signal: Abor
   useEffect(() => {
     if (url === null) return;
     const controller = new AbortController();
-    load(url, controller.signal).then(data => setResult({ key, state: { status: "ready", data } })).catch(error => {
+    load(url, controller.signal).then(data => {
+      if (!controller.signal.aborted) setResult({ key, state: { status: "ready", data } });
+    }).catch(error => {
       if (!controller.signal.aborted) setResult({ key, state: { status: "error", error: error instanceof ReadFailure ? error : new ReadFailure("정보를 불러오지 못했습니다.", true) } });
     });
     return () => controller.abort();

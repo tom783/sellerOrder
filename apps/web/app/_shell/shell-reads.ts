@@ -1,8 +1,9 @@
 "use client";
+import { homeTaskCheck } from "@sellerorder/contracts";
 import { useCallback, useState } from "react";
 import { z } from "zod";
 import { observation, readApi, ReadFailure } from "./api.ts";
-import { homeSummarySchema, taskCheck, type CheckState } from "./home-api.ts";
+import { homeSummarySchema, type CheckState } from "./home-api.ts";
 import type { components as ShellSchemas } from "./api.generated.ts";
 import type { components as SellerSchemas } from "./seller-api.generated.ts";
 import { useApiRead, useRead } from "./use-api-read.ts";
@@ -36,13 +37,13 @@ const menuSummarySchema: z.ZodType<ShellSchemas["schemas"]["HomeMenuSummary"]> =
 
 async function readUrgent(path: string, signal: AbortSignal): Promise<{ check: CheckState; count: number | null }> {
   try {
-    const menu = await readApi(path, menuSummarySchema, signal);
+    const menu = await readApi(path, menuSummarySchema, signal, 200);
     return { check: menu.taskCheckState === "complete" ? "known" : "failed", count: menu.urgent.value };
   } catch (error) {
     if (!(error instanceof ReadFailure && error.httpStatus === 404 && error.code === "NOT_FOUND")) throw error;
   }
   const home = await readApi("/v1/home/summary", homeSummarySchema, signal);
-  return { check: taskCheck(home, false), count: home.urgent.value };
+  return { check: homeTaskCheck(home), count: home.urgent.value };
 }
 
 /** 메뉴에 붙일 먼저 확인할 일. 0이거나 확인 중이면 null이라 아무것도 보이지 않는다. */

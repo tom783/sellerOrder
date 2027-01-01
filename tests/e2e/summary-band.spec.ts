@@ -395,6 +395,11 @@ test("메뉴의 먼저 확인할 일 수는 다시 읽는 동안 옛 값을 보�
 
 test("모르는 묶음의 할 일을 받으면 띠와 메뉴가 함께 확인 못 함이 되고 다음 확인이 깨끗하면 함께 풀린다", async ({ page }) => {
   let round = 1, future = true;
+  let menuReads = 0;
+  await page.route("**/v1/home/menu-summary", route => {
+    menuReads++;
+    return route.fulfill({ json: { urgent: summary.urgent, taskCheckState: "complete" } });
+  });
   await page.route("**/v1/home/summary", route => route.fulfill({ json: { ...summary, snapshot: `home-${round}` } }));
   await page.route("**/v1/home/tasks?*", route => {
     if (asked(route).get("view") !== "rows") return route.fallback();
@@ -406,11 +411,13 @@ test("모르는 묶음의 할 일을 받으면 띠와 메뉴가 함께 확인 �
   round = 2; // 메뉴는 홈을 떠난 뒤 새 기준으로 읽는다.
   await menu(page, "상품").click();
   await expect(menu(page, "홈")).toHaveText("홈 먼저 확인할 일 확인 못 함");
+  expect(menuReads).toBe(1);
   future = false;
   await menu(page, "홈").click();
   await expect(page.locator(".metric-value")).toHaveText(["255", "127", "63", "128"]);
   await menu(page, "상품").click();
   await expect(menu(page, "홈")).toHaveText("홈 먼저 확인할 일 127");
+  expect(menuReads).toBe(2);
 });
 
 test("홈의 거르기는 다른 화면의 목록·주소·검색에 번지지 않는다", async ({ page }) => {

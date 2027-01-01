@@ -16,6 +16,11 @@ const style = (target: Locator, name: string) => target.evaluate((element, prope
 const home = (page: Page) => menu(page).getByRole("link", { name: /^홈/ });
 
 test("먼저 확인할 일 수는 홈에서는 메뉴에 없고 다른 화면에서만 이름과 함께 붙는다", async ({ page }) => {
+  const reads: string[] = [];
+  page.on("request", request => {
+    const path = new URL(request.url()).pathname;
+    if (path === "/v1/home/menu-summary" || path === "/v1/home/summary") reads.push(path);
+  });
   await expect(page.locator(".metric-value").nth(1)).toHaveText("127");
   await expect(home(page)).toHaveText("홈");
   for (const [name, path] of [["상품", "/products"], ["주문·발주", "/sales/orders"], ["설정", "/settings/connections"]] as const) {
@@ -27,9 +32,12 @@ test("먼저 확인할 일 수는 홈에서는 메뉴에 없고 다른 화면에
   await expect(count).toHaveCSS("height", "22px");
   expect(await style(count, "background-color")).toBe(await token(page, "--color-status-urgent-bg"));
   expect(await style(count, "color")).toBe(await token(page, "--color-status-urgent-fg"));
+  expect(reads).toEqual(["/v1/home/menu-summary"]);
   await home(page).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(home(page)).toHaveText("홈");
+  await expect(page.locator(".metric-value").nth(1)).toHaveText("127");
+  expect(reads).toEqual(["/v1/home/menu-summary", "/v1/home/summary"]);
 });
 
 test("메뉴의 수는 0과 확인 중에는 없고 못 읽으면 메뉴 홈 줄에만 확인 못 함으로 적는다", async ({ page }) => {
@@ -51,6 +59,10 @@ test("메뉴의 수는 0과 확인 중에는 없고 못 읽으면 메뉴 홈 줄
     [{ json: known(0) }, "홈"],
     [{ json: { urgent: unknown, taskCheckState: "failed" } }, "홈 먼저 확인할 일 확인 못 함"],
     [{ json: { urgent: unknown, taskCheckState: "complete" } }, "홈 먼저 확인할 일 확인 못 함"],
+    [{ status: 201, json: known(3) }, "홈 먼저 확인할 일 확인 못 함"],
+    [{ status: 401, json: problem("UNAUTHENTICATED", 401) }, "홈 먼저 확인할 일 확인 못 함"],
+    [{ status: 403, json: problem("OWNER_REQUIRED", 403) }, "홈 먼저 확인할 일 확인 못 함"],
+    [{ status: 404, json: {} }, "홈 먼저 확인할 일 확인 못 함"],
     [{ status: 503, json: problem("TEMPORARILY_UNAVAILABLE", 503, true) }, "홈 먼저 확인할 일 확인 못 함"],
   ] as const) {
     await page.setViewportSize({ width: 1280, height: 768 });
