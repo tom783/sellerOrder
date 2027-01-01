@@ -81,7 +81,7 @@ try {
         selected = `ColumnType<${selected}, never, never>`;
       } else if (col.generated) {
         selected = `ColumnType<${selected}, never, never>`;
-      } else if (col.column_name === "mutation_revision" || col.column_name === "submission_transaction_id" || col.column_name === "template_transaction_id" || (table === "order_form_lines" && col.column_name.startsWith("selected_")) || col.column_name === "enqueue_transaction_id" || (table === "runner_commands" && col.column_name === "check_sequence")) {
+      } else if (col.column_name === "mutation_revision" || col.column_name === "submission_transaction_id" || col.column_name === "template_transaction_id" || col.column_name === "write_transaction_id" || (table === "order_form_lines" && col.column_name.startsWith("selected_")) || col.column_name === "enqueue_transaction_id" || (table === "runner_commands" && col.column_name === "check_sequence")) {
         selected = `ColumnType<${selected}, undefined, never>`;
       } else if (table === "local_identity_verifications" && ["verified_at", "consumed_at", "transaction_id", "verification_revision"].includes(col.column_name)) {
         selected = `ColumnType<${selected}, undefined, never>`;

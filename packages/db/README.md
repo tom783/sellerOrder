@@ -67,3 +67,5 @@ T277-359는 `20261231010000_revived_exclusion.sql`로 판매자가 되살린 제
 같은 카드의 `20261231020000_unlink_exclusion_reason.sql`은 연결을 풀며 고쳐 쓴 제외의 사유를 `매칭 필요`로만 받는다(DB.md §34.3). `verify-unlink-exclusion.ts`와 `verify-unlink-exclusion-upgrade.ts`가 지킨다.
 
 T277-358은 `20261231030000_exclusion_reason_check.sql`로 `po_exclusions.reason`을 DB.md §16.3.1의 열세 값만 받게 하고, `20261231030100_exclusion_reason_validate.sql`로 있던 행을 확인한다. **올리기 전에 §16.3.1의 조회로 표에 없는 값을 센다. 시험도 표의 값만 쓴다.** `verify-exclusion-reason.ts`와 `verify-exclusion-reason-upgrade.ts`가 지킨다.
+
+같은 카드의 `20261231040000_exclusion_write_transaction.sql`은 연결을 풀며 쓴 제외인지를 행의 `xmin` 대신 `po_exclusions.write_transaction_id`로 가르고, 검사를 먼저 당긴 뒤 넣는 길도 막는다(DB.md §34.3). 이 열은 DB만 적는다. `verify-unlink-exclusion-write.ts`와 `verify-exclusion-write-upgrade.ts`가 지킨다.

@@ -1143,6 +1143,7 @@ export interface PoExclusionsTable {
   line_id: string | null;
   last_override_by: string | null;
   last_override_at: Date | null;
+  write_transaction_id: ColumnType<string | null, undefined, never>;
 }
 
 export interface PoLinesTable {
