@@ -7,12 +7,11 @@ import { ReadStatus } from "../read-status.tsx";
 import { ClaimDetailResult } from "./claim-delivery-controls.tsx";
 import { useClaimDelivery, useClaimDeliveryResult } from "./claim-delivery-state.tsx";
 import { useHomeFilter } from "./filter-state.ts";
-import { tasksOf, useShownTasks } from "./product-tasks.ts";
+import { isProductId, tasksOf, useShownTasks } from "./product-tasks.ts";
 import { inFilter, taskIdentity, taskInRow } from "./task-rows.ts";
 import { productHead, SelectionHead } from "./selection-head.tsx";
 import { useHomeSelection } from "./selection-state.tsx";
 import { TaskActions, TaskFolds, TaskHead, TaskNotices } from "./task-detail.tsx";
-import { useTaskEvidence } from "./task-evidence.tsx";
 import { taskDue, taskName } from "./task-format.ts";
 import { taskKindView, type TaskBodyProps } from "./task-kinds.tsx";
 import { latest, useCheckedRead } from "./use-checked-read.ts";
@@ -22,22 +21,21 @@ import { useAddressedTask, useViewed } from "./use-viewed.ts";
 
 /** 고른 상품의 할 일 상세. 할 일이 없는 상품은 상품 화면과 같은 상세를 보인다. 할 일이 하나면 머리도 그 종류의 글을 쓴다. */
 export function ProductTasksPanel({ productId: picked }: { productId: string }) {
-  const productId = picked.toLowerCase();
+  const productId = picked.toLowerCase(), validProduct = isProductId(productId);
   const { homeFilter } = useHomeFilter(), { row, rowSettled, addressedTask: initialTask, dropProduct, returnedFromDetail, awaitingTaskChoice, chooseAfterDetailReturn } = useHomeSelection();
   const search = useSearchParams(), now = useNow();
-  const evidence = useTaskEvidence();
-  const shown = useShownTasks(productId, "product", evidence.remember), { check, failed, round, fresh } = shown;
-  const { clear } = useClaimDelivery(), result = useClaimDeliveryResult(productId, shown, evidence);
+  const shown = useShownTasks(productId, "product"), { check, failed, round, fresh } = shown;
+  const { clear } = useClaimDelivery(), { result, confirmation } = useClaimDeliveryResult(productId, shown);
   const path = `/v1/products/${encodeURIComponent(productId)}`;
   const period = new URLSearchParams();
   for (const name of ["from", "to"]) if (search.get(name)) period.set(name, search.get(name)!);
-  const read = useCheckedRead(period.size ? `${path}?${period}` : path, productSchema, round);
+  const read = useCheckedRead(validProduct ? (period.size ? `${path}?${period}` : path) : null, productSchema, round);
   // 기간 없이 읽으면 최근 30일이다. 주소에 고른 기간이 있을 때만 따로 읽는다.
-  const recent = useCheckedRead(period.size ? path : null, productSchema, round);
+  const recent = useCheckedRead(validProduct && period.size ? path : null, productSchema, round);
   const found = check ? tasksOf(check, productId, homeFilter, row) : [];
   const success = result?.phase.kind === "detail" ? result : null;
   const tasks = success ? found.filter(task => taskIdentity(task) !== success.taskKey) : found;
-  const addressed = useAddressedTask(productId, initialTask, found, shown, productId, evidence), unresolved = addressed !== null;
+  const { unresolved, evidence: addressed } = useAddressedTask(productId, initialTask, found, shown, productId);
   // 어느 줄의 일을 펼지는 목록이 정한다. 주소만으로 정해지지 않으면 목록이 정할 때까지 기다린다. 먼저 펴 두면 보던 일이 바뀐다.
   const waiting = !success && !returnedFromDetail && tasks.length > 1 && !rowSettled && !tasks.some(task => taskIdentity(task) === initialTask || row !== null && inFilter(task, homeFilter) && taskInRow(task, row));
   const product = latest(read.value) ?? null;
@@ -46,16 +44,20 @@ export function ProductTasksPanel({ productId: picked }: { productId: string }) 
   const knownTasks = check !== null && check.complete && !check.items.some(task => task.newer);
   const panel = useRef<HTMLDivElement>(null);
   // 보던 할 일이 모두 끝났으면 상품만 남겨 두지 않는다. 보던 자리에 있던 초점은 목록에 둔다.
-  const { onOpen, needsEvidence } = useViewed(productId, unresolved || awaitingTaskChoice ? [] : found, shown, !unresolved && !awaitingTaskChoice && !waiting && knownTasks, useCallback(() => {
+  const { onOpen, evidence: viewed } = useViewed(productId, unresolved || awaitingTaskChoice ? [] : found, shown, !unresolved && !awaitingTaskChoice && !waiting && knownTasks, useCallback(() => {
     if (document.activeElement === document.body || panel.current?.contains(document.activeElement)) focusList();
     dropProduct();
-  }, [dropProduct, panel]), evidence);
-  const verifying = !failed && (addressed === "evidence" || needsEvidence);
-  const checkingEvidence = verifying && (evidence.state === "idle" || evidence.state === "checking");
+  }, [dropProduct, panel]));
+  const evidence = confirmation ?? (unresolved ? addressed : viewed);
+  const checkingEvidence = !failed && evidence.state === "checking";
+  const failedEvidence = !failed && evidence.state === "failed";
+  const incompleteEvidence = !failed && evidence.state === "ready" && Boolean(!evidence.check?.complete || evidence.check.items.some(task => task.newer));
+  const verifying = checkingEvidence || failedEvidence || incompleteEvidence;
+  const hasTasks = tasks.length > 0;
   const feedback = verifying
-    ? { ...shown, check: null, failed: evidence.state === "failed", error: evidence.error, fresh: false, busy: checkingEvidence }
+    ? { ...shown, check: hasTasks ? check : null, failed: failedEvidence && !hasTasks, error: evidence.error, fresh: false, busy: checkingEvidence }
     : shown;
-  const { notice } = useRecheck(feedback, now, addressed === "unresolved" && !shown.busy ? false : check?.complete, panel);
+  const { notice } = useRecheck(feedback, now, verifying ? checkingEvidence : (!unresolved || shown.busy) && check?.complete, panel);
   const onFoldOpen = useCallback((key: string | null, chosen: boolean) => {
     if (awaitingTaskChoice && chosen && key !== null) chooseAfterDetailReturn();
     onOpen(key, chosen);
@@ -68,7 +70,7 @@ export function ProductTasksPanel({ productId: picked }: { productId: string }) 
   const checking = <p className="task-checking" role={rowSettled ? "status" : undefined}>할 일을 확인하고 있어요</p>;
   const inlineResult = result?.phase.kind === "inline" && <div role="status"><TaskNotices texts={[result.phase.text]} /></div>;
   const notFound = shown.error?.httpStatus === 404 ? shown.error : undefined;
-  if (notFound) return <div ref={panel}><SelectionHead label={productHead} /><ReadStatus label="상품 상세" error={notFound} /></div>;
+  if (notFound || !validProduct) return <div ref={panel}><SelectionHead label={productHead} /><ReadStatus label="상품 상세" error={notFound ?? shown.error ?? undefined} /></div>;
   if (unresolved || verifying && !tasks.length && !success) return <div ref={panel} data-behind={behind}><SelectionHead label={productHead} />
     {name && <TaskHead name={name} />}{inlineResult}{notice}{(shown.busy || checkingEvidence) && checking}</div>;
   if (waiting) return <div ref={panel} data-behind={behind}><SelectionHead label={productHead} /><TaskHead name={name!} />{checking}</div>;

@@ -1,4 +1,5 @@
 import { summary as contractHomeSummary, taskPage as contractTaskPage, dispatchPage as contractDispatchPage } from "../../packages/server/test/fixtures/home-filter.ts";
+import { isDeepStrictEqual } from "node:util";
 import type { Page } from "@playwright/test";
 import type { components } from "../../apps/web/app/_shell/api.generated.ts";
 
@@ -60,6 +61,19 @@ export const connectionRows = Array.from({ length: 37 }, (_, index) => ({ id: `r
 export function problem(code: string, status: number, retryable = false) {
   return { type: "about:blank", title: code, code, status, retryable, traceId: "synthetic-shell-smoke" };
 }
+type S = components["schemas"];
+export function fixtureTaskSelection(params: URLSearchParams, tasks: unknown[]) {
+  const raw = params.get("taskSelection"), taskSelection = raw === null ? undefined : JSON.parse(raw) as S["HomeTaskSelection"];
+  const items = taskSelection === undefined ? tasks : (tasks as S["HomeTask"][]).filter(task => {
+    switch (taskSelection.kind) {
+      case "task_ids": return taskSelection.ids.includes(task.id);
+      case "listing": return task.relation === taskSelection.relation && task.listing?.salesSourceId === taskSelection.salesSourceId
+        && isDeepStrictEqual(task.listing.listingIdentity, taskSelection.listingIdentity);
+      case "processing_target": return task.processingAction === taskSelection.processingAction && isDeepStrictEqual(task.target, taskSelection.target);
+    }
+  });
+  return { taskSelection, items };
+}
 export const homeSummary = { ...contractHomeSummary, connectionSummary: { ...connectionSummary, asOf: contractHomeSummary.asOf } };
 export const homeSales = {
   snapshot: "synthetic-sales-snapshot", asOf, scope: "visible_products", period: revenue.period, sort: "urgent_first", productCount: observation(products.length), coverage: "complete",
@@ -95,7 +109,7 @@ export async function fixtureApi(page: Page) {
     // 화면 뼈대의 상품 상세에는 할 일이 없다. 할 일이 있는 장면은 task-detail-data.ts에서 정의한다.
     if (!params.has("filter") && params.get("scope") === "all") {
       const productId = params.get("productId");
-      return route.fulfill({ json: { ...contractTaskPage("all"), ...(productId !== null && { productId }), items: [], nextCursor: null, hasMore: false, total: { ...observation(0), asOf: homeSummary.asOf } } });
+      return route.fulfill({ json: { ...contractTaskPage("all"), ...(productId !== null && { productId }), taskSelection: fixtureTaskSelection(params, []).taskSelection, items: [], nextCursor: null, hasMore: false, total: { ...observation(0), asOf: homeSummary.asOf } } });
     }
     const data = contractTaskPage(params.get("filter") === "urgent" ? "urgent" : "remaining_todos", params.has("cursor") ? 100 : 0, params.get("scope") === "unrelated" ? "unrelated" : "all");
     return route.fulfill({ json: { ...data, items: data.items.map(task => ({ ...task, products: task.products.map((product, index) => ({ ...product, productId: products[index % products.length]!.id, productName: products[index % products.length]!.name })) })) } });

@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { readProductTasks } from "./product-tasks.ts";
+import { readProductTasks, readSelectedTasks } from "./product-tasks.ts";
 
 const home = { snapshot: "same-home", asOf: "2026-12-30T00:00:00Z" };
 const id = "abcdefab-cdef-4abc-8def-abcdefabcdef", other = "abcdefab-cdef-4abc-8def-abcdefabcdee";
@@ -75,4 +75,39 @@ test.each([[401, "UNAUTHENTICATED"], [403, "SCOPE_FORBIDDEN"], [404, "NOT_FOUND"
   const requests = respond(problem(status, code));
   await expect(readProductTasks(home, id, new AbortController().signal, vi.fn())).rejects.toMatchObject({ httpStatus: status, code });
   expect(requests()).toHaveLength(1);
+});
+
+test.each(["BAD_REQUEST", "조건 생략"])("선택 첫 쪽의 %s에서만 같은 기준의 전체 읽기로 바꾼다", async legacy => {
+  const selection = { kind: "task_ids", ids: [id] } as const;
+  const whole = { ...page([item(id), item(other)]), productId: undefined };
+  const first = legacy === "BAD_REQUEST" ? problem(400, legacy) : Response.json(whole);
+  const requests = respond(first, Response.json(whole));
+  const normalized = { ...selection, ids: [...selection.ids] };
+  await expect(readSelectedTasks(home, normalized, new AbortController().signal, vi.fn())).resolves.toMatchObject({ items: [item(id)], complete: true });
+  expect(requests().map(query => [query.get("taskSelection"), query.get("homeSnapshot"), query.get("limit")])).toEqual([
+    [JSON.stringify(normalized), home.snapshot, "100"], [null, home.snapshot, "100"],
+  ]);
+});
+
+test.each(["조건 생략", "잘못된 조건", "다른 기준", "400 BAD_REQUEST"])("선택 이어 읽기의 %s은 대체하지 않는다", async change => {
+  const selection = { kind: "task_ids" as const, ids: [id, other] };
+  const first = { ...page([item(id)], 2, "next"), productId: undefined, taskSelection: selection };
+  const second = { ...first, items: [item(other)], nextCursor: null, hasMore: false };
+  const next = change === "400 BAD_REQUEST" ? problem(400, "BAD_REQUEST") : Response.json({
+    ...second, taskSelection: change === "조건 생략" ? undefined : change === "잘못된 조건" ? { ...selection, ids: [other] } : selection,
+    snapshot: change === "다른 기준" ? "old-home" : home.snapshot,
+  });
+  const requests = respond(Response.json(first), next);
+  await expect(readSelectedTasks(home, selection, new AbortController().signal, vi.fn())).rejects.toThrow();
+  expect(requests().map(query => query.get("cursor"))).toEqual([null, "next"]);
+  expect(requests().every(query => query.has("taskSelection"))).toBe(true);
+});
+
+test("선택 UUID는 정규화하고 틀린 주소 조건과 정규화 후 중복은 요청 전에 거른다", async () => {
+  const selection = { kind: "task_ids" as const, ids: [id.toUpperCase()] };
+  const requests = respond(Response.json({ ...page([item(id)]), productId: undefined, taskSelection: { ...selection, ids: [id] } }));
+  const signal = new AbortController().signal;
+  await expect(readSelectedTasks(home, selection, signal, vi.fn())).resolves.toMatchObject({ complete: true });
+  await expect(readSelectedTasks(home, { ...selection, ids: [id, id.toUpperCase()] }, signal, vi.fn())).rejects.toThrow();
+  expect(requests().map(query => JSON.parse(query.get("taskSelection")!))).toEqual([{ ...selection, ids: [id] }]);
 });

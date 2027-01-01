@@ -5,7 +5,8 @@ import { saveClaimDelivery, type ClaimDeliveryAction, type DeliveryReply } from 
 import { claimDeliveryCopy as copy } from "./claim-delivery-copy.ts";
 import { useHomeFilter } from "./filter-state.ts";
 import type { DetailTask, ShownTasks } from "./product-tasks.ts";
-import type { TaskEvidence } from "./task-evidence.tsx";
+import { useTaskEvidence } from "./task-evidence.tsx";
+import { useWorkData } from "../work-data.tsx";
 import { taskIdentity } from "./task-rows.ts";
 
 type Focus = { button: HTMLElement; row: string | null; nextRows: string[]; fallback: boolean };
@@ -15,7 +16,7 @@ const operationKey = (action: ClaimDeliveryAction, claimId: string) => `${action
 type Entry = {
   request: symbol; name: string; round: number; focus: Focus | null;
   phase: { kind: "saving" } | { kind: "checking"; reply: DeliveryReply }
-    | { kind: "detail" | "list" | "late" | "inline"; text: string; login?: boolean; speak?: boolean };
+    | { kind: "detail" | "list" | "late" | "inline"; text: string; login?: boolean; speak?: boolean; confirmClosed?: boolean };
 } & DeliveryTarget;
 type Start = Omit<Entry, "request" | "phase"> & { revision: number; reload: () => void };
 const DeliveryContext = createContext<{
@@ -111,32 +112,35 @@ const previouslyMarked = (action: ClaimDeliveryAction) => action === "back" ? co
 const checkedLate = (task: DetailTask | undefined) => task?.detail?.claimState === "판매자확인필요" && task.detail?.supplierAnswer?.state === "waiting";
 
 /** 목록을 다시 읽기 전의 줄로 성공이나 사라짐을 판단하지 않는다. */
-export function useClaimDeliveryResult(picked: string, { check, failed, fresh, round }: ShownTasks, evidence?: TaskEvidence) {
+export function useClaimDeliveryResult(picked: string, { failed }: ShownTasks) {
   const { entry, settle } = useClaimDelivery();
   const own = entry?.picked === picked ? entry : null;
+  const { home } = useWorkData();
+  const confirmClosed = own?.phase.kind === "inline" && own.phase.confirmClosed;
+  const reply = own?.phase.kind === "checking" ? own.phase.reply.kind : confirmClosed ? "closed" : null;
+  const afterWrite = own !== null && reply !== null && home.round !== own.round;
+  const evidence = useTaskEvidence(own?.taskKey ?? null, afterWrite);
   useLayoutEffect(() => {
     if (own?.phase.kind === "late" && own.phase.speak && failed) {
       restoreClaimFocus(own, document.querySelector<HTMLElement>(".home-product-detail .task-recheck button"));
     }
   }, [own, failed]);
   useEffect(() => {
-    if (!own || own.phase.kind !== "checking") return;
-    const { reply } = own.phase;
-    if ((!fresh || round === own.round) && !failed) return;
-    const whole = evidence ? evidence.check : check;
-    const matches = (task: DetailTask) => taskIdentity(task) === own.taskKey;
-    const match = fresh ? check?.items.find(matches) ?? whole?.items.find(matches) : undefined;
-    if (fresh && !match && evidence && !whole && evidence.state !== "failed") { evidence.request(); return; }
-    const gone = fresh && whole?.complete && !whole.items.some(task => task.newer) && !match;
+    if (!own || !afterWrite || evidence.state === "checking") return;
+    const closedCheckFailed = reply === "closed" && evidence.state === "failed";
+    if (confirmClosed && closedCheckFailed) return;
+    const check = evidence.check;
+    const match = check?.items.find(task => !task.newer && taskIdentity(task) === own.taskKey);
+    const gone = check?.complete && !check.items.some(task => task.newer) && !match;
     const late = own.action === "manual" && checkedLate(match);
-    const text = reply.kind === "already" || (late && reply.kind === "conflict") ? previouslyMarked(own.action)
-      : reply.kind === "closed" ? copy.autoClosed
-      : reply.kind === "notEligible" ? copy.missing
-      : gone ? reply.kind === "missing" ? copy.missing : copy.gone
-      : reply.kind === "changed" ? copy.changed : copy.failed;
-    settle(own, { kind: gone ? "list" : late ? "late" : "inline", text });
-  }, [own, settle, check, evidence, failed, fresh, round]);
-  return own;
+    const text = reply === "already" || (late && reply === "conflict") ? previouslyMarked(own.action)
+      : reply === "closed" ? match ? copy.changed : copy.autoClosed
+      : reply === "notEligible" ? copy.missing
+      : gone ? reply === "missing" ? copy.missing : copy.gone
+      : reply === "changed" ? copy.changed : copy.failed;
+    settle(own, { kind: gone ? "list" : late ? "late" : "inline", text, confirmClosed: closedCheckFailed });
+  }, [own, settle, evidence.check, evidence.state, afterWrite, confirmClosed, reply]);
+  return { result: own, confirmation: confirmClosed ? evidence : null };
 }
 
 function neighborRows(row: string | null) {

@@ -1,7 +1,7 @@
 import { fixtureProductId } from "./fixtures.ts";
 import { expect, test, type Page, type Request } from "@playwright/test";
 import { claimCheckCancel, claimCheckExchange, claimRead, orderRead, connectionLong, connectionRenamed, minusInventory, pausedInventory, productRemoved, productRemovedRow, stockCheck, stockDiscrepancy, supplyChanged, supplyRemoved, supplyRequested, trackingDuplicate, trackingFormat } from "./task-check-data.ts";
-import { detailProduct, inventory, lowStock } from "./task-detail-data.ts";
+import { detailProduct, inventory, lowStock, now } from "./task-detail-data.ts";
 import { bothSoldOut, collecting, collectionNoticeAgain, emptyInventory, emptyOrdered, emptyUnset, sendBackOwn, stockSoldOut } from "./task-followup-data.ts";
 import { batch, kindApi, noResponseSeven } from "./task-kind-data.ts";
 import { cancelRow, deadlineRow, listApi, productRow, tasks, unlinkedSaleRow } from "./task-list-data.ts";
@@ -339,7 +339,7 @@ test.describe("보던 할 일이 없어짐(R422)", () => {
   /** 다음 확인의 답을 정하고 다시 확인한 뒤 그 답이 화면에 보일 때까지 기다린다. */
   async function next(page: Page, live: Awaited<ReturnType<typeof listApi>>, patch: Parameters<typeof listApi>[1]) {
     const asked = live.asked.tasks;
-    Object.assign(live, { snapshot: `snapshot-${asked + 1}`, partialTasks: false, ...patch });
+    Object.assign(live, { snapshot: `snapshot-${asked + 1}`, asOf: new Date(Date.parse(now) + (asked + 1) * 1000).toISOString(), partialTasks: false, ...patch });
     await recheck(page).click();
     await expect.poll(() => live.asked.tasks).toBeGreaterThan(asked);
     await expect(page.locator("[data-behind]")).toHaveCount(0);

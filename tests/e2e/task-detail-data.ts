@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import type { components } from "../../apps/web/app/_shell/api.generated.ts";
 import type { components as trade } from "../../apps/web/app/_shell/trade-api.generated.ts";
-import { fixtureProductId, fixtureApi, homeSummary, problem, products } from "./fixtures.ts";
+import { fixtureProductId, fixtureTaskSelection, fixtureApi, homeSummary, problem, products } from "./fixtures.ts";
 
 type S = components["schemas"];
 type Task = S["HomeTask"];
@@ -66,7 +66,7 @@ export async function detailApi(page: Page, scene: Scene) {
   await page.clock.setFixedTime(now);
   await fixtureApi(page);
   const live = { asOf: now, snapshot: summary.snapshot, ...scene };
-  const requests: string[] = [], productQueries: URLSearchParams[] = [];
+  const requests: string[] = [], productQueries: URLSearchParams[] = [], selectionQueries: URLSearchParams[] = [];
   await page.route("**/v1/home/summary", route => route.fulfill({ json: { ...JSON.parse(JSON.stringify(summary).replaceAll(now, live.asOf)), snapshot: live.snapshot } }));
   await page.route(`**/v1/products/${fixtureProductId(1)}*`, route => route.fulfill(live.product === null ? { status: 503, json: problem("UNAVAILABLE", 503, true) } : { json: live.product ?? detailProduct() }));
   await page.route("**/v1/sales-options/*/inventory", route => { requests.push(new URL(route.request().url()).pathname); return route.fulfill(live.inventory === null ? live.noInventory ? { status: 404, json: problem("NOT_FOUND", 404, false) } : { status: 503, json: problem("UNAVAILABLE", 503, true) } : { json: live.inventory ?? inventory }); });
@@ -81,12 +81,13 @@ export async function detailApi(page: Page, scene: Scene) {
     if (productId !== null) {
       productQueries.push(params);
       if (live.scoped === false) return route.fulfill({ status: 400, json: problem("BAD_REQUEST", 400, false) });
-    } else requests.push(`tasks${params.has("cursor") ? ` ${params.get("cursor")}` : ""}`);
+    } else if (params.has("taskSelection")) selectionQueries.push(params);
+    else requests.push(`tasks${params.has("cursor") ? ` ${params.get("cursor")}` : ""}`);
     if (live.failed) return route.fulfill({ status: 503, json: problem("UNAVAILABLE", 503, true) });
-    const rows = productId === null ? live.tasks ?? [] : fixtureTasksOf(live.tasks ?? [], productId);
+    const { items: rows, taskSelection } = fixtureTaskSelection(params, productId === null ? live.tasks ?? [] : fixtureTasksOf(live.tasks ?? [], productId));
     const coverage = live.coverage ?? "complete", size = live.pageSize ?? 100, start = Number(params.get("cursor") ?? 0), more = start + size < rows.length;
-    return route.fulfill({ json: { items: rows.slice(start, start + size), nextCursor: more ? String(start + size) : null, hasMore: more, asOf: live.asOf, snapshot: live.snapshot, filter: "all", scope: "all", category: null, coverage, ...(productId !== null && { productId }),
+    return route.fulfill({ json: { items: rows.slice(start, start + size), nextCursor: more ? String(start + size) : null, hasMore: more, asOf: live.asOf, snapshot: live.snapshot, filter: "all", scope: "all", category: null, coverage, taskSelection, ...(productId !== null && { productId }),
       total: coverage === "complete" ? { value: rows.length, state: "known", asOf: live.asOf, stale: false } : { value: null, state: "uncollected", asOf: null, stale: true } } });
   });
-  return Object.assign(live, { requests, productQueries });
+  return Object.assign(live, { requests, productQueries, selectionQueries });
 }

@@ -87,7 +87,7 @@ describe("한 상품의 할 일", () => {
   });
   it("그 상품이 든 일만 고르고 여러 상품에 걸친 일은 넣고 보낼 발주는 뺀다", () => {
     const other = { productId: "p2", productName: "사과", salesOptionId: null, optionName: null };
-    const check: TaskCheck = { asOf: "2026-12-24T05:20:00Z", complete: true, items: [task({ id: "mine" }), task({ id: "shared", products: [other, ...task({}).products] }),
+    const check: TaskCheck = { snapshot: "기준", asOf: "2026-12-24T05:20:00Z", complete: true, items: [task({ id: "mine" }), task({ id: "shared", products: [other, ...task({}).products] }),
       task({ id: "other", products: [other] }), task({ id: "dispatch", group: "pending_dispatch" })] };
     expect(tasksOf(check, "p1").map(row => row.id)).toEqual(["mine", "shared"]);
   });

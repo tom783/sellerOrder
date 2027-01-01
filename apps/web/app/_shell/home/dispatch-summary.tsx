@@ -19,7 +19,8 @@ import { pendingCheck, useDispatchState, useStacked, type DispatchPage, type Exc
 import { dayOf, dayTime, kstDate, plainTime } from "./dispatch-time.ts";
 import { useHomeFilter } from "./filter-state.ts";
 import { quantityText, useProductDispatches } from "./product-dispatch.tsx";
-import { useShownTasks, type DetailTask } from "./product-tasks.ts";
+import { useTaskCheck, type DetailTask } from "./product-tasks.ts";
+import { taskIdSelection } from "./task-selection.ts";
 import { useHomeSelection } from "./selection-state.tsx";
 import { taskIdentity, taskKey, unlinkedTaskDetailKey } from "./task-rows.ts";
 import { unknown as unknownValue } from "./task-values.ts";
@@ -178,13 +179,14 @@ function ExcludedGroup({ data, hasRecheck, restartError }: { data: ExclusionPage
 
 function LinkedExcludedRows({ rows, basis }: { rows: ExcludedOrder[]; basis: Pick<DispatchPage, "snapshot" | "asOf"> }) {
   const { home } = useWorkData(), search = useSearchParams();
-  const { check, fresh } = useShownTasks(`excluded:${basis.snapshot}`);
   const current = home.state.status === "ready" && sameHomeSnapshot(home.state.data, basis);
-  const tasks = new Map(current && fresh ? check?.items.filter(task => !task.newer).map(task => [task.id, task]) : []);
+  const selection = taskIdSelection(rows.flatMap(row => row.taskState === "available" && row.taskId ? [row.taskId] : []));
+  const { check } = useTaskCheck({ active: current && selection !== null, selection: selection ?? undefined });
+  const tasks = new Map(check?.items.filter(task => !task.newer).map(task => [task.id.toLowerCase(), task]));
   const params = new URLSearchParams(search);
   params.delete("homeFilter");
   const link = (row: ExcludedOrder) => {
-    const task = row.taskState === "available" && row.taskId ? tasks.get(row.taskId) : undefined;
+    const task = row.taskState === "available" && row.taskId ? tasks.get(row.taskId.toLowerCase()) : undefined;
     return task ? excludedTaskHref(task, row.productId, params) : null;
   };
   return <ExcludedRows rows={rows} link={link} />;
