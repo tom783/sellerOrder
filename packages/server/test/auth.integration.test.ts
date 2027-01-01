@@ -6,6 +6,7 @@ import type { AddressInfo } from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
 import { sql } from "kysely";
 import pgDriver from "pg";
+import ts from "typescript";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { bench, type Who } from "../../db/scripts/cancel-close-fixture.ts";
 import { closeAccount, policyOf, roots, seller as sellerContext } from "../../db/scripts/auth-user-lock-fixture.ts";
@@ -33,6 +34,13 @@ function submit(source: Source, key = randomUUID(), body: object = input(), head
     "x-signup-csrf-token": source.csrf, "idempotency-key": key, "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
 }
 function read(path: string, cookie: string) { return new Request(`${base}${path}`, { headers: { cookie } }); }
+
+function serverSources() {
+  const src = new URL("../src/", import.meta.url);
+  return readdirSync(src, { recursive: true, encoding: "utf8" })
+    .filter(file => file.endsWith(".ts") && !file.endsWith(".test.ts")).sort()
+    .map(file => ({ file, text: readFileSync(new URL(file, src), "utf8") }));
+}
 
 async function deadlineRequests() {
   const signup = await pg.signupSource();
@@ -351,10 +359,58 @@ describe("PG17·HTTP 읽기 인증과 세션 회수", () => {
     }
   });
 
-  it("서버의 읽기 인증 SQL 호출은 인자를 여러 줄로 써도 auth.ts의 두 곳으로 제한된다", () => {
-    const src = new URL("../src/", import.meta.url);
-    const callSites = readdirSync(src, { recursive: true, encoding: "utf8" }).filter(file => file.endsWith(".ts"))
-      .flatMap(file => [...readFileSync(new URL(file, src), "utf8").matchAll(/\bso_assert_auth_read\s*\(([^)]*)\)/g)]
+  it("스냅숏 예외 이름의 전달은 지정된 인증 호출과 공통 읽기 경로로 제한된다", () => {
+    type Call = [caller: string, operation: string | null];
+    const calls = { authenticate: [] as Call[], readResponse: [] as Call[] };
+    for (const { file, text } of serverSources()) {
+      const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+      function visit(node: ts.Node, caller: string) {
+        if (ts.isMethodDeclaration(node)) caller = `${file}:${node.name.getText(source)}`;
+        if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+          const name = node.expression.name.text;
+          if (name === "authenticate" || name === "readResponse") {
+            const operation = node.arguments[2]?.getText(source).replace(/\s+/g, " ") ?? null;
+            calls[name].push([caller, operation]);
+          }
+        }
+        ts.forEachChild(node, child => visit(child, caller));
+      }
+      visit(source, file);
+    }
+    expect(calls.authenticate).toEqual([
+      ["owner-api.ts:authenticated", "access"],
+      ["owner-api.ts:awayWrite", null],
+      ["owner-api.ts:awayWrite", null],
+      ["owner-api.ts:readResponse", 'operation ?? "read"'],
+      ["owner-api.ts:openHome", '"read"'],
+      ["seller-auth-api.ts:getSession", '"read"'],
+      ["seller-auth-api.ts:logoutSeller", null],
+    ]);
+    expect(calls.readResponse).toEqual([
+      ["owner-api.ts:businessName", null],
+      ["owner-api.ts:readTenantResponse", null],
+      ["owner-api.ts:read", "operation"],
+      ["owner-api.ts:getClaim", null],
+      ["owner-api.ts:getClaimManualMessage", null],
+    ]);
+  });
+
+  it("자리 비움 안내와 상호, 세션 조회는 일반 읽기 인증을 요청한다", async () => {
+    const owner = await makeOwner(), auth = sessions();
+    const authenticate = vi.spyOn(auth, "authenticate");
+    await withHttp(async send => {
+      for (const path of ["/home/away-notice", "/seller/business-name", "/session"]) {
+        authenticate.mockClear();
+        const response = await send(path, { headers: { cookie: owner.cookie } });
+        expect(response.status, path).toBe(200);
+        expect(authenticate.mock.calls.map(([, , access]) => access), path).toEqual(["read"]);
+      }
+    }, auth);
+  });
+
+  it("서버의 읽기 인증 SQL 호출은 대소문자와 줄바꿈에 관계없이 auth.ts의 두 곳으로 제한된다", () => {
+    const callSites = serverSources()
+      .flatMap(({ file, text }) => [...text.matchAll(/\bso_assert_auth_read\s*\(([^)]*)\)/gi)]
         .map(match => ({ file, args: match[1]!.split(",").map(arg => arg.trim()) })));
     expect(callSites).toEqual([
       { file: "auth.ts", args: ["${sessionId}::uuid", "true"] },
