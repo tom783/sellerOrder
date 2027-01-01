@@ -108,7 +108,7 @@ try {
   await reject(root, "FORM08 비필수 칸 제외 근거 불가", "23514", () => insert(root, "po_exclusion_template_columns", { ...detail, column_position: 2 }));
   await insert(root, "po_exclusion_template_columns", detail);
   await flush(root);
-  await reject(root, "FORM08 제외 원본 변경", "23514", () => root.query("UPDATE po_exclusions SET reason='다른 사유' WHERE id=$1", [exclude]));
+  await reject(root, "FORM08 제외 원본 변경", "23514", () => root.query("UPDATE po_exclusions SET reason='클레임 보류' WHERE id=$1", [exclude]), "양식 제외 근거의 원 제외 사실 불변");
   await reject(root, "FORM08 필수 누락 강제 포함 금지", "23514", () => root.query("UPDATE po_exclusions SET override_by=$1,override_at=clock_timestamp() WHERE id=$2", [c.user, exclude]));
   const partial = await snapshot(root, c); await preview(root, c, partial);
   assert.deepEqual((await root.query("SELECT line_id,supplier_item_name_text FROM batch_template_line_snapshots WHERE snapshot_id=$1", [partial])).rows, [{ line_id: normalLine, supplier_item_name_text: "정상 품목" }]);

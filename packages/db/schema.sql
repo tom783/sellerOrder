@@ -7084,6 +7084,8 @@ CREATE FUNCTION public.so_template_exclusion_identity() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$ BEGIN
+ -- 넣거나 고친 transaction을 DB가 적는다. 앱이 적은 값은 받지 않는다. savepoint 안에서 써도 같은 번호다.
+ IF TG_OP<>'DELETE' THEN NEW.write_transaction_id:=pg_current_xact_id(); END IF;
  IF TG_OP='INSERT' THEN
   IF NEW.reason='양식 필수 칸 비어 있음' AND NEW.override_by IS NOT NULL THEN RAISE EXCEPTION '필수 칸 누락을 강제 포함할 수 없음' USING ERRCODE='23514'; END IF;
   NEW.last_override_by:=NULL; NEW.last_override_at:=NULL;
@@ -7112,7 +7114,7 @@ CREATE FUNCTION public.so_template_exclusion_identity() RETURNS trigger
   RAISE EXCEPTION '양식 제외 최초 transaction/종류 변경 금지' USING ERRCODE='23514'; END IF;
  IF TG_OP='UPDATE' AND NEW.line_id IS DISTINCT FROM OLD.line_id THEN RAISE EXCEPTION '제외한 줄 변경 금지' USING ERRCODE='23514'; END IF;
  IF EXISTS(SELECT 1 FROM public.po_exclusion_template_columns WHERE seller_id=OLD.seller_id AND exclusion_id=OLD.id) AND
- (TG_OP='DELETE' OR (to_jsonb(NEW)-'override_by'-'override_at'-'updated_at') IS DISTINCT FROM (to_jsonb(OLD)-'override_by'-'override_at'-'updated_at')) THEN
+ (TG_OP='DELETE' OR (to_jsonb(NEW)-'override_by'-'override_at'-'updated_at'-'write_transaction_id') IS DISTINCT FROM (to_jsonb(OLD)-'override_by'-'override_at'-'updated_at'-'write_transaction_id')) THEN
   RAISE EXCEPTION '양식 제외 근거의 원 제외 사실 불변' USING ERRCODE='23514'; END IF;
  IF TG_OP='DELETE' THEN RETURN OLD; END IF; RETURN NEW;
 END $$;
@@ -7655,11 +7657,10 @@ DECLARE s uuid:=NEW.seller_id; x xid8:=pg_current_xact_id(); run uuid; BEGIN
  ELSE SELECT l.fulfillment_id INTO run FROM public.po_lines l WHERE l.seller_id=s AND l.id=NEW.line_id;
   IF NOT EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=s AND e.fulfillment_id=run AND e.transaction_id=x AND e.actor_type='owner' AND e.transition_id IN ('TRN-ORD-35','TRN-ORD-36')) THEN RETURN NULL; END IF;
  END IF;
- -- 이번에 쓴 제외인지는 앱이 적는 시각이 아니라 행의 xmin으로 가른다. savepoint 안에서 쓴 행은 xmin이 하위 transaction이라 끝났는지로 본다.
+ -- 이번에 쓴 제외인지는 앱이 적는 시각이 아니라 DB가 적은 transaction 번호로 가른다. 이 열이 생기기 전의 행은 비어 있어 이번 것이 아니다.
  IF EXISTS(SELECT 1 FROM public.po_lines l JOIN public.purchase_orders p ON p.seller_id=l.seller_id AND p.id=l.batch_id
    JOIN public.po_exclusions e ON e.seller_id=l.seller_id AND e.batch_id=l.batch_id AND e.order_item_id=l.order_item_id AND e.line_id=l.id
-   WHERE l.seller_id=s AND l.fulfillment_id=run AND p.frozen_at IS NULL AND (e.reason<>'매칭 필요' OR e.override_by IS NOT NULL)
-    AND age(e.xmin)<=0 AND pg_xact_status((x::text::bigint-age(e.xmin))::text::xid8)='in progress') THEN
+   WHERE l.seller_id=s AND l.fulfillment_id=run AND p.frozen_at IS NULL AND (e.reason<>'매칭 필요' OR e.override_by IS NOT NULL) AND e.write_transaction_id=x) THEN
   RAISE EXCEPTION '연결을 풀며 다시 쓴 제외의 사유는 매칭 필요' USING ERRCODE='23514',CONSTRAINT='po_exclusions_unlink_reason'; END IF;
  RETURN NULL;
 END $$;
@@ -9843,8 +9844,10 @@ CREATE TABLE public.po_exclusions (
     line_id uuid,
     last_override_by uuid,
     last_override_at timestamp with time zone,
+    write_transaction_id xid8,
     CONSTRAINT po_exclusions_check CHECK (((override_by IS NULL) = (override_at IS NULL))),
-    CONSTRAINT po_exclusions_last_override CHECK (((last_override_by IS NULL) = (last_override_at IS NULL)))
+    CONSTRAINT po_exclusions_last_override CHECK (((last_override_by IS NULL) = (last_override_at IS NULL))),
+    CONSTRAINT po_exclusions_reason CHECK ((reason = ANY (ARRAY['재조회 실패'::text, '클레임 보류'::text, 'ORDER_CANCELED'::text, '매칭 필요'::text, 'quantity_unknown'::text, '양식 필수 칸 비어 있음'::text, '발송 확인'::text, '받는 사람 없음'::text, '판매처에서 이미 발송됨'::text, '거래처 상품 연결 끊김'::text, '거래처 상품 바뀜'::text, '거래처 품절'::text, '교환 중복 의심'::text])))
 );
 
 ALTER TABLE ONLY public.po_exclusions FORCE ROW LEVEL SECURITY;
@@ -18553,6 +18556,13 @@ CREATE CONSTRAINT TRIGGER unlink_exclusion_event AFTER INSERT ON public.state_ev
 
 
 --
+-- Name: po_exclusions unlink_exclusion_insert; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER unlink_exclusion_insert AFTER INSERT ON public.po_exclusions DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((new.reason <> '매칭 필요'::text) OR (new.override_by IS NOT NULL))) EXECUTE FUNCTION public.so_unlink_exclusion_guard();
+
+
+--
 -- Name: po_exclusions unlink_exclusion_reason; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -24963,4 +24973,7 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261230030000'),
     ('20261230040000'),
     ('20261231010000'),
-    ('20261231020000');
+    ('20261231020000'),
+    ('20261231030000'),
+    ('20261231030100'),
+    ('20261231040000');
