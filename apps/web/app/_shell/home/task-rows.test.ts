@@ -75,7 +75,7 @@ describe("줄의 배지(R371·R375)", () => {
     const products = [{ productId: "p1", productName: "감귤", salesOptionId: "o1", optionName: "3kg" }];
     const task = (id: string, patch: object) => ({ id, category: "발주·상품", products, urgent: false, dueAt: null, reason: "까닭", group: "stock_claim", ...patch }) as DetailTask;
     const urgent = task("urgent", { taskKind: "inventory_out_of_stock", badgeKind: "out_of_stock", urgent: true, dueAt: "2026-12-24T09:00:00Z", deadline: at });
-    expect(tasksOf({ asOf, complete: true, items: [task("claim", { badgeKind: "cancel_block" }), urgent] }, "p1").map(value => value.id)).toEqual(["urgent", "claim"]);
+    expect(tasksOf({ snapshot: "s", asOf, complete: true, items: [task("claim", { badgeKind: "cancel_block" }), urgent] }, "p1").map(value => value.id)).toEqual(["urgent", "claim"]);
     expect([inFilter(urgent, "urgent"), inFilter(urgent, "remaining_todos")]).toEqual([true, false]);
   });
   it("추천 수량은 할 일이 하나일 때만 적는다", () => {
@@ -131,14 +131,14 @@ describe("줄의 갈 곳(R393)", () => {
   });
   it("한 연결 줄의 취소·반품은 고른 칸에 드는 것부터 배지와 같은 순서로 모은다", () => {
     const line = unlinked(), items = [claim("return", line, { badgeKind: "return_check" }), claim("cancel", line, { badgeKind: "cancel_block", urgent: true }), claim("other", unlinked({}, "s2"))];
-    const order = (filter: Parameters<typeof tasksOfKey>[2]) => tasksOfKey({ asOf, complete: true, items }, rowKey(row(line)), filter).map(item => item.id);
+    const order = (filter: Parameters<typeof tasksOfKey>[2]) => tasksOfKey({ snapshot: "s", asOf, complete: true, items }, rowKey(row(line)), filter).map(item => item.id);
     expect(order(null)).toEqual(["cancel", "return"]); expect(order("remaining_todos")).toEqual(["return", "cancel"]);
   });
 });
 
 describe("상세에서 펼치는 순서(R392)", () => {
   const task = (id: string, patch: Partial<DetailTask>): DetailTask => ({ id, category: "발주·상품", products: [{ productId: "p1", productName: "감귤", salesOptionId: null, optionName: null }], urgent: false, dueAt: null, reason: "까닭", group: "other", ...patch });
-  const order = (items: DetailTask[], ...rest: [Parameters<typeof tasksOf>[2]?, string?]) => tasksOf({ asOf, complete: true, items }, "p1", ...rest).map(item => item.id);
+  const order = (items: DetailTask[], ...rest: [Parameters<typeof tasksOf>[2]?, string?]) => tasksOf({ snapshot: "s", asOf, complete: true, items }, "p1", ...rest).map(item => item.id);
   const items = [task("blank", { badgeKind: "order_sheet_blank" }), task("later", { group: "stock_claim", badgeKind: "return_check", deadline: { kind: "return_claim", when: { precision: "datetime", date: "2026-12-26", at: "2026-12-26T09:00:00Z" } } }),
     task("sooner", { group: "stock_claim", badgeKind: "exchange_check", deadline: { kind: "exchange_claim", when: { precision: "date", date: "2026-12-25", at: null } } }), task("urgent", { urgent: true, badgeKind: "supplier_no_response" }), task("sold-out", { group: "stock_claim", badgeKind: "out_of_stock" })];
   it("급한 것, 이른 기한, 배지 표의 순서다", () => { expect(order(items)).toEqual(["urgent", "sooner", "later", "sold-out", "blank"]); });

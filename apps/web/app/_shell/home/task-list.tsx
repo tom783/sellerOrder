@@ -20,12 +20,10 @@ import { useHomeFilter } from "./filter-state.ts";
 import { SearchEmpty } from "./search-empty.tsx";
 import { useHomeSelection } from "./selection-state.tsx";
 import { useHomeTaskCheck, useListNews } from "./task-check.tsx";
-import { useTaskEvidence } from "./task-evidence.tsx";
 import { confirmedLabel } from "./task-format.ts";
 import { TaskRecheck, TaskUnchecked } from "./task-recheck.tsx";
 import { foldText, listRowIdentity, rowKey, rowName, rowNote, rowOpens, taskGroups } from "./task-rows.ts";
 import { useNow } from "./use-now.ts";
-import { useReturned } from "./use-viewed.ts";
 
 type RowPage = z.infer<typeof homeTaskRowPageSchema>;
 /** 옛 서버는 표시줄을 주지 않는다. 그때는 상품 목록을 그대로 보인다. */
@@ -144,7 +142,6 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
   return <IndexFrame label="할 일 표시줄" search={products.search} top={<div className="task-list-top">
     {outcome?.phase.kind === "list" && <p className="task-list-checking" role="status">{outcome.phase.text}</p>}
     {!outcome && (missed !== null || awaitingTaskChoice) && <p className="task-list-checking" role="status">보던 할 일은 처리됐거나 없어졌어요</p>}
-    {missed !== null && (homeFilter === "today_dispatch" || taskKey === null) && <ReturnCheck />}
     {checking && (any || query) && <p className="task-list-checking" role="status">확인한 할 일부터 보여 드려요. 나머지는 확인하고 있어요</p>}
     {data && summary && unrelated !== 0 && !blankPage && <Button kind="row" className="task-unrelated" aria-current={unrelatedSelected || undefined} onClick={selectUnrelated}>
       <MenuIcon name="plug" /><span>상품과 무관한 할 일{unrelated === null ? "" : ` ${unrelated.toLocaleString("ko-KR")}건`}</span>{unrelatedSelected && <MenuIcon name="check" />}<span className="task-unrelated-tag">연결</span></Button>}
@@ -173,13 +170,6 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
   </IndexFrame>;
 }
 
-/** 상품 상세의 범위 밖에서도 없어졌다고 알린 할 일이 다시 생겼는지 본다. */
-function ReturnCheck() {
-  const { check, request } = useTaskEvidence();
-  useEffect(request, [request]);
-  useReturned({ check, fresh: check !== null });
-  return null;
-}
 /** 한 줄. 홈 안에서 여는 줄만 고른 표시가 생긴다. */
 function Row({ row, now, selected, onOpen }: { row: TaskRow; now: number; selected: boolean; onOpen: () => void }) {
   const search = useSearchParams();

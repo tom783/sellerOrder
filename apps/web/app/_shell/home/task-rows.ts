@@ -23,6 +23,7 @@ const claimKey = (listing: Listed) => `claim:${listingKey(listing)}`;
 /** 연결 확인으로 온 연결 없는 판매처 상품이면 그 값. */
 const saleKey = (badge: string | null | undefined, target: DetailTask["target"]) => badge === "connection_check" && target?.salesSourceId && target.listingIdentity
   ? `sale:${listingKey({ salesSourceId: target.salesSourceId, listingIdentity: target.listingIdentity })}` : null;
+export const matchesSaleAddress = (task: DetailTask, key: string) => task.relation === "unlinked_sale" && saleKey("connection_check", task.target) === key;
 export const isSupplierKey = (key: string) => key.startsWith(supplierPrefix);
 /** 상품이 아니라 제 줄로만 여는 할 일이면 그 값, 아니면 null. */
 export function taskKey(task: Pick<DetailTask, "taskKind" | "target" | "relation" | "listing" | "badgeKind">) {
@@ -38,7 +39,7 @@ export const listedName = ({ listing, target }: Pick<DetailTask, "listing" | "ta
 };
 /** 다시 확인해도 같은 할 일을 가리키는 값. 할 일의 id는 확인할 때마다 바뀌고, 처리 종류와 대상이 같으면 한 건이다. */
 export const taskIdentity = ({ id, processingAction, target }: Pick<DetailTask, "id" | "processingAction" | "target">) => !processingAction || !target ? id
-  : JSON.stringify([processingAction, target.kind, target.id ?? null, target.salesSourceId && target.listingIdentity ? listingKey({ salesSourceId: target.salesSourceId, listingIdentity: target.listingIdentity }) : null]);
+  : JSON.stringify([processingAction, target.kind, target.id ?? null, target.salesSourceId && target.listingIdentity ? listingKey({ salesSourceId: target.salesSourceId, listingIdentity: target.listingIdentity }) : null, ...(target.scope ? [target.scope] : [])]);
 
 /** 발주 요약에서 연결되지 않은 판매의 할 일 하나를 상세로 연다. */
 export const unlinkedTaskDetailKey = (task: DetailTask) => `unlinked-task:${taskIdentity(task)}`;

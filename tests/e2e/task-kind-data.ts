@@ -40,7 +40,7 @@ export const exchangeChecked = task("exchange-checked", { ...returnChecked, id: 
 const option = { target: { kind: "product", id: fixtureProductId(1), salesSourceId: null, listingIdentity: null } } as const;
 export const missingSupplier = task("missing-supplier", { ...option, ...toss, group: "connection_inventory", taskKind: "order_preparation", badgeKind: "missing_supplier", processingAction: "order_preparation", deadline: null,
   products: [product("의성 깐마늘 1kg", "깐마늘 / 1kg", null)], reason: "상품의 발주 준비를 확인해 주세요.", detail: { missingFields: ["supplier", "order_time"] } });
-export const connectionRequired = task("connection-required", { ...toss, group: "connection_inventory", relation: "unlinked_sale", badgeKind: "connection_required", processingAction: "mapping", deadline: null, products: [], affectedCount: 2, reason: "판매와 상품의 연결을 확인해 주세요.",
+export const connectionRequired = task(fixtureProductId(107), { ...toss, group: "connection_inventory", relation: "unlinked_sale", badgeKind: "connection_required", processingAction: "mapping", deadline: null, products: [], affectedCount: 2, reason: "판매와 상품의 연결을 확인해 주세요.",
   target: { kind: "listing_connection", id: null, salesSourceId: "source-1", listingIdentity: { kind: "external_product_id", externalProductId: "item-1", productNameRaw: null, optionText: "자른 미역 / 150g" } },
   detail: { waitingOrderCount: 2, earliestShippingDeadline: { precision: "date", date: "2026-12-26", at: null } } });
 export const trackingInput = task("tracking-input", { ...order, ...toss, ...due("shipping", 26, null), group: "other", category: "송장", taskKind: "self_ship_tracking_required", badgeKind: "tracking_input", processingAction: "self_ship_tracking_required", orderedAt: kst(23, "10:12"),
@@ -51,13 +51,13 @@ export const sheetBlank = task("sheet-blank", { ...order, ...toss, group: "other
 const beef = [product("횡성 한우 국거리 300g", "한우 국거리 / 300g", 5), product("강릉 초당두부 500g 4팩", "초당두부 / 500g 4팩", 4, fixtureProductId(2)), product("봉평 메밀국수 800g", "메밀국수 / 800g", 2, fixtureProductId(3)), product("평창 감자", "1팩", 2, fixtureProductId(4)),
   product("강릉 찰옥수수", "1팩", 2, fixtureProductId(5)), product("정선 곤드레 200g", "곤드레 / 200g", 1, fixtureProductId(6)), product("양양 송이버섯 500g", "송이 / 500g", null, fixtureProductId(7))];
 export const noResponseSeven = task("no-response-7", { ...toss, group: "other", badgeKind: "supplier_no_response", processingAction: "batch_confirmation", deadline: null, target: { kind: "batch", id: "batch-1", salesSourceId: null, listingIdentity: null },
-  products: beef, affectedCount: 17, reason: "발주 확인 응답을 확인해 주세요.", detail: { supplier: { supplierId: "supplier-6", name: "강원예시식품" } } });
+  products: beef, affectedCount: 17, reason: "발주 확인 응답을 확인해 주세요.", detail: { supplier: { supplierId: fixtureProductId(106), name: "강원예시식품" } } });
 export const noResponse = task("no-response", { ...noResponseSeven, id: "no-response", products: [{ ...beef[0]!, orderCount: 8 }, { ...beef[1]!, orderCount: 6 }, { ...beef[2]!, orderCount: 3 }] });
 
 /** 발주 시각이 없어 기다리는 주문. 주문 수와 기한은 목록 줄의 supplierTask로 온다. */
-export const timeMissing = task("time-missing", { group: "connection_inventory", taskKind: "dispatch_time_missing", processingAction: "dispatch_time_missing", deadline: null, target: { kind: "supplier", id: "supplier-6", salesSourceId: null, listingIdentity: null },
+export const timeMissing = task("time-missing", { group: "connection_inventory", taskKind: "dispatch_time_missing", processingAction: "dispatch_time_missing", deadline: null, target: { kind: "supplier", id: fixtureProductId(106), salesSourceId: null, listingIdentity: null },
   products: beef, affectedCount: 17, reason: "발주 시각을 확인해 주세요." });
-export const timeMissingSupplier = { taskKind: "dispatch_time_missing", supplierId: "supplier-6", supplierName: "강원예시식품", orderCount: 17, scheduledAt: null, earliestDeadline: { precision: "date", date: "2026-12-26", at: null } } satisfies S["HomeTaskRow"]["supplierTask"];
+export const timeMissingSupplier = { taskKind: "dispatch_time_missing", supplierId: fixtureProductId(106), supplierName: "강원예시식품", orderCount: 17, scheduledAt: null, earliestDeadline: { precision: "date", date: "2026-12-26", at: null } } satisfies S["HomeTaskRow"]["supplierTask"];
 
 /** 그 할 일의 목록 줄. 값은 supplierTask에만 있다. */
 export const timeMissingRow: S["HomeTaskRow"] = { id: "row-time-missing", kind: "supplier", group: "connection_inventory", displayName: timeMissingSupplier.supplierName, representativeProductId: null, productCount: beef.length, matchedProductName: null, taskCount: 1, urgent: false, sortRevenue: null,

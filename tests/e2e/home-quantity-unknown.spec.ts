@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { components } from "../../apps/web/app/_shell/api.generated.ts";
 import { asOf, counts, dispatchApi, dispatchProducts, overdue, productDispatches, today, unknownCounts } from "./dispatch-fixture.ts";
-import { fixtureProductId, homeSummary, problem } from "./fixtures.ts";
+import { fixtureProductId, fixtureTaskSelection, homeSummary, problem } from "./fixtures.ts";
 import { connectionRequired, kindApi, product, soldOutTask, trackingInput } from "./task-kind-data.ts";
 import { detailProduct, fixtureTasksOf } from "./task-detail-data.ts";
 import { taskIdentity } from "../../apps/web/app/_shell/home/task-rows.ts";
@@ -17,7 +17,7 @@ const excludedGroup = (page: Page) => dispatchSummary(page).locator(".dispatch-g
 const productDispatch = (page: Page) => page.getByRole("region", { name: "선택한 상품 발주 내역", exact: true });
 
 const quantityTask = {
-  ...connectionRequired, id: "quantity-task", relation: "product",
+  ...connectionRequired, id: fixtureProductId(110), relation: "product",
   products: [product(firstProduct.name, "갓김치 / 2kg", 2, firstProduct.id)],
   detail: { ...connectionRequired.detail, connectionIssue: "quantity_unknown" },
 } satisfies S["HomeTask"];
@@ -41,8 +41,9 @@ async function taskReply(page: Page, tasks: S["HomeTask"][], snapshot = homeSumm
   await page.route("**/v1/home/tasks?*", route => {
     const params = new URL(route.request().url()).searchParams;
     if (params.has("view") || params.get("scope") !== "all" || params.has("filter")) return route.fallback();
-    const productId = params.get("productId"), items = productId === null ? tasks : fixtureTasksOf(tasks, productId);
-    return route.fulfill({ json: { items, snapshot, asOf, ...(productId !== null && { productId }), nextCursor: null, hasMore: false, scope: "all", filter: "all", coverage: "complete",
+    const productId = params.get("productId");
+    const { items, taskSelection } = fixtureTaskSelection(params, productId === null ? tasks : fixtureTasksOf(tasks, productId));
+    return route.fulfill({ json: { items, taskSelection, snapshot, asOf, ...(productId !== null && { productId }), nextCursor: null, hasMore: false, scope: "all", filter: "all", coverage: "complete",
       total: { value: items.length, asOf, stale: false, state: "known" } } });
   });
 }

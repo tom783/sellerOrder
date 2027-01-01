@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import type { components } from "../../apps/web/app/_shell/api.generated.ts";
 import { automatic, counts, dispatchApi, future, row as batch, sent, type Scene as DispatchScene } from "./dispatch-fixture.ts";
-import { fixtureProductId, homeSummary, problem } from "./fixtures.ts";
+import { fixtureProductId, fixtureTaskSelection, homeSummary, problem } from "./fixtures.ts";
 import { detailProduct, fixtureTasksOf, kst, longName, mandarin, now } from "./task-detail-data.ts";
 
 type S = components["schemas"];
@@ -69,7 +69,7 @@ export const tasks = {
 };
 
 export type ListScene = DispatchScene & { items: Row[]; tasks: unknown[]; unrelated: [number, number]; automatic: number;
-  /** 홈의 목록·상세·발주 요약이 이 기준(snapshot)이면 만료로 답한다. "always"는 늘 만료다. */ expired?: string | "always"; /** 다음 답을 붙잡아 둔다. */ hold?: Promise<void>; status?: number; partial?: boolean; /** 할 일의 수가 최근 값이 아니다. */ stale?: boolean; unknownRow?: boolean; /** 상세가 읽는 할 일을 다 읽지 못했다. */ partialTasks?: boolean };
+  /** 홈의 목록·상세·발주 요약이 이 기준(snapshot)이면 만료로 답한다. "always"는 늘 만료다. */ expired?: string | "always"; /** 다음 답을 붙잡아 둔다. */ hold?: Promise<void>; status?: number; partial?: boolean; /** 할 일의 수가 최근 값이 아니다. */ stale?: boolean; unknownRow?: boolean; /** 상세가 읽는 할 일을 다 읽지 못했다. */ partialTasks?: boolean; legacySelection?: boolean; asOf?: string };
 /** 서버처럼 걸러서 준다: 고른 칸 → 검색어 → 세 장 뒤로 둘 이상이면 접기(고른 발주서는 접지 않는다). */
 export function rowsPage(scene: ListScene, params: URLSearchParams) {
   const filter = (params.get("filter") ?? "all") as "all" | "urgent" | "remaining_todos", query = params.get("q");
@@ -80,7 +80,7 @@ export function rowsPage(scene: ListScene, params: URLSearchParams) {
   for (const item of matched) total[item.group] = (total[item.group] ?? 0) + item.taskCount;
   if (scene.unknownRow) { items.push({ ...soldOutRow, id: "row-new", kind: "brand_new_kind", displayName: "아직 모르는 줄" }); total.stock_claim = (total.stock_claim ?? 0) + 1; }
   const at = folded.map(item => item.dispatch!.scheduledAt), known = counted(scene.stale);
-  return { view: "rows", snapshot: params.get("homeSnapshot"), asOf: now, filter, coverage: scene.partial ? "partial" : "complete", items, hasMore: false, nextCursor: null,
+  return { view: "rows", snapshot: params.get("homeSnapshot"), asOf: scene.asOf ?? now, filter, coverage: scene.partial ? "partial" : "complete", items, hasMore: false, nextCursor: null,
     total: scene.partial ? unknown : known(Object.values(total).reduce((sum, value) => sum + value, 0)), groupCounts: scene.partial ? null : Object.fromEntries(Object.entries(total).map(([group, value]) => [group, known(value)])),
     dispatchFold: scene.partial ? null : folded.length ? { foldedBatchCount: folded.length, overdueBatchCount: folded.filter(item => item.dispatch!.group === "overdue").length, earliestScheduledAt: at[0]!, sameScheduledAt: at.every(value => value === at[0]), hasUrgent: folded.some(item => item.urgent) }
       : { foldedBatchCount: 0, overdueBatchCount: 0, earliestScheduledAt: null, sameScheduledAt: null, hasUrgent: null } };
@@ -99,9 +99,9 @@ export async function listApi(page: Page, patch: Partial<ListScene> = {}) {
     if (scene.home) return route.fallback();
     const total = scene.partial ? null : scene.items.reduce((sum, item) => sum + item.taskCount, 0) + scene.unrelated[0] + scene.unrelated[1], urgent = scene.items.filter(item => item.urgent).reduce((sum, item) => sum + item.taskCount, 0) + scene.unrelated[0];
     const value = (count: number) => total === null ? unknown : counted(scene.stale)(count), left = (total ?? 0) - urgent;
-    return route.fulfill({ json: { ...homeSummary, snapshot: scene.expired ? `${scene.snapshot}-${round++}` : scene.snapshot, asOf: now, taskCheckState: scene.check ?? (scene.partial ? "failed" : "complete"), taskCoverage: scene.partial ? "partial" : "complete", dispatchCoverage: scene.counts.state === "known" ? "complete" : "partial",
+    return route.fulfill({ json: { ...homeSummary, snapshot: scene.expired ? `${scene.snapshot}-${round++}` : scene.snapshot, asOf: scene.asOf ?? now, taskCheckState: scene.check ?? (scene.partial ? "failed" : "complete"), taskCoverage: scene.partial ? "partial" : "complete", dispatchCoverage: scene.counts.state === "known" ? "complete" : "partial",
       urgent: value(urgent), remainingTodos: value(left), unrelatedUrgent: value(scene.unrelated[0]), unrelatedRemaining: value(scene.unrelated[1]), remainingByCategory: { preparation: value(left), tracking: value(0), connection: value(0), claim: value(0) },
-      automaticProductCount: value(scene.automatic), todoBreakdown: undefined, remainingTodoBreakdown: undefined, pendingDispatch: pending(), connectionSummary: { ...homeSummary.connectionSummary, asOf: now } } });
+      automaticProductCount: value(scene.automatic), todoBreakdown: undefined, remainingTodoBreakdown: undefined, pendingDispatch: pending(), connectionSummary: { ...homeSummary.connectionSummary, asOf: scene.asOf ?? now } } });
   });
   await page.route("**/v1/home/tasks?*", async route => {
     const params = new URL(route.request().url()).searchParams;
@@ -117,18 +117,25 @@ export async function listApi(page: Page, patch: Partial<ListScene> = {}) {
     if (scope === "unrelated") {
       const link = (key: string, urgent: boolean): Task => ({ id: key, processingAction: "connection", category: "연결·실행기", urgent, relation: "unrelated", state: urgent ? "긴급" : "열림", target: { kind: "connection", id: `connection-${key}`, salesSourceId: null, listingIdentity: null }, products: [], dueAt: null, reason: "판매처 연결을 확인해 주세요", affectedCount: 1, actions: [] });
       const items = [...Array.from({ length: scene.unrelated[0] }, (_, index) => link(`u${index}`, true)), ...Array.from({ length: scene.unrelated[1] }, (_, index) => link(`r${index}`, false))].filter(item => filter === "all" || item.urgent === (filter === "urgent"));
-      return route.fulfill({ json: { items, nextCursor: null, hasMore: false, asOf: now, snapshot: params.get("homeSnapshot"), filter, scope, category: null, coverage: "complete", total: counted(scene.stale)(items.length) } });
+      return route.fulfill({ json: { items, nextCursor: null, hasMore: false, asOf: scene.asOf ?? now, snapshot: params.get("homeSnapshot"), filter, scope, category: null, coverage: "complete", total: counted(scene.stale)(items.length) } });
     }
+    if (scene.legacySelection && params.has("taskSelection")) return route.fulfill({ status: 400, json: problem("BAD_REQUEST", 400) });
     asked.tasks++;
-    const productId = params.get("productId"), items = productId === null ? scene.tasks : fixtureTasksOf(scene.tasks, productId);
-    return route.fulfill({ json: { items, ...(productId !== null && { productId }), nextCursor: null, hasMore: false, asOf: now, snapshot: params.get("homeSnapshot"), filter: "all", scope: "all", category: null,
-      ...(scene.partialTasks ? { coverage: "partial", total: unknown } : { coverage: "complete", total: known(items.length) }) } });
+    const productId = params.get("productId");
+    const { items, taskSelection } = fixtureTaskSelection(params, productId === null ? scene.tasks : fixtureTasksOf(scene.tasks, productId));
+    const waiting = taskSelection?.kind === "processing_target" && taskSelection.processingAction === "dispatch_time_missing" && taskSelection.target.kind === "supplier";
+    if (waiting && scene.hold) await scene.hold;
+    const supplierTask = waiting ? scene.items.find(row => row.supplierTask?.supplierId === taskSelection.target.id)?.supplierTask ?? null : undefined;
+    const partial = scene.partialTasks || waiting && items.length > 0 && supplierTask === null;
+    return route.fulfill({ json: { items, ...(productId !== null && { productId }), taskSelection, ...(waiting && { supplierTask: items.length ? supplierTask : null }),
+      nextCursor: null, hasMore: false, asOf: scene.asOf ?? now, snapshot: params.get("homeSnapshot"), filter: "all", scope: "all", category: null,
+      ...(partial ? { coverage: "partial", total: unknown } : { coverage: "complete", total: known(items.length) }) } });
   });
   await page.route("**/v1/home/dispatches?*", route => { asked.dispatches++;
     const params = new URL(route.request().url()).searchParams;
     if (gone(params)) return route.fulfill({ status: 410, json: problem("CURSOR_EXPIRED", 410) });
     if (scene.dispatches) return route.fallback();
-    return route.fulfill({ json: { items: scene.rows, nextCursor: null, hasMore: false, asOf: now, snapshot: params.get("homeSnapshot"), coverage: scene.counts.state === "known" ? "complete" : "partial", pendingDispatch: pending() } }); });
+    return route.fulfill({ json: { items: scene.rows, nextCursor: null, hasMore: false, asOf: scene.asOf ?? now, snapshot: params.get("homeSnapshot"), coverage: scene.counts.state === "known" ? "complete" : "partial", pendingDispatch: pending() } }); });
   await page.route("**/v1/products/*", route => {
     const found = scene.items.find(item => new URL(route.request().url()).pathname.endsWith(`/${item.representativeProductId}`));
     return found ? route.fulfill({ json: detailProduct({ id: found.representativeProductId!, name: found.displayName }, found.sortRevenue?.amount ?? null) }) : route.fallback();
