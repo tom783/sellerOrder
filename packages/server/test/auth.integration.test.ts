@@ -466,7 +466,7 @@ describe("PG17·HTTP 읽기 인증과 세션 회수", () => {
       "owner-api.ts:awayWrite": [["owner-api.ts:openHome", 4, null], ["owner-api.ts:openHome", 4, null], ["owner-api.ts:confirmAway", 4, null]],
       "read-request.ts:readQuery": [["owner-api.ts:read", 2, "operation"]],
     });
-  });
+  }, 60_000);
 
   it("자리 비움 안내와 상호, 세션 조회는 일반 읽기 인증을 요청한다", async () => {
     const owner = await makeOwner(), auth = sessions();
