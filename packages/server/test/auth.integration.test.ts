@@ -1,12 +1,22 @@
 import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { readdirSync, readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
 import { sql } from "kysely";
+import pgDriver from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { bench, type Who } from "../../db/scripts/cancel-close-fixture.ts";
+import { closeAccount, policyOf, roots, seller as sellerContext } from "../../db/scripts/auth-user-lock-fixture.ts";
 import { authFixture, syntheticManifest } from "./auth-fixture.ts";
 import { routeSellerAuth, SellerAuthApi } from "../src/seller-auth-api.ts";
 import { ConsentRepository } from "../src/consent-repository.ts";
 import { OwnerApi } from "../src/owner-api.ts";
-import { OwnerSessions } from "../src/auth.ts";
+import { OwnerSessions, ownerCredential, snapshotReadOperations } from "../src/auth.ts";
+import { Commands } from "../src/commands.ts";
+import { LocalIdentityLogin } from "../src/local-identity.ts";
+import { routeWebApi } from "../src/routing.ts";
 
 let pg: Awaited<ReturnType<typeof authFixture>>, api: SellerAuthApi;
 beforeAll(async () => { pg = await authFixture(); api = new SellerAuthApi(pg.db, pg.manifest, new OwnerSessions(pg.manifest.digest, base)); });
@@ -78,9 +88,9 @@ describe("세션과 동의 문서 조회의 전체 10초 한도", () => {
       }
     }
     const authenticate = sessions.authenticate.bind(sessions), identify = consents.identify.bind(consents);
-    vi.spyOn(sessions, "authenticate").mockImplementation(async (tx, credential) => {
+    vi.spyOn(sessions, "authenticate").mockImplementation(async (tx, ...args) => {
       await slowAuthentication(tx, "/v1/session");
-      return authenticate(tx, credential);
+      return authenticate(tx, ...args);
     });
     vi.spyOn(consents, "identify").mockImplementation(async (tx, ...args) => {
       await slowAuthentication(tx, "/v1/auth/consents");
@@ -230,5 +240,524 @@ describe("PG17 제한 역할 가입·동의·서버 세션", () => {
       expect((await pg.setup.query("SELECT policy_version,action FROM user_consent_events WHERE user_id=$1 AND consent_kind='feature_news'", [source.userId])).rows).toEqual([{ policy_version: pg.manifest.documents.productUpdates.version, action: "decline" }]);
       expect((await pg.setup.query("SELECT count(*)::int count FROM reconsent_command_receipts WHERE user_id=$1", [source.userId])).rows[0].count).toBe(2);
     } finally { await pg.activate(pg.manifest); }
+  });
+});
+
+describe("PG17·HTTP 읽기 인증과 세션 회수", () => {
+  type AuthArguments = Parameters<OwnerSessions["authenticate"]>;
+  type Owner = Awaited<ReturnType<typeof makeOwner>>;
+  const sessions = () => new OwnerSessions(pg.manifest.digest, base);
+  const storeName = (cookie: string, csrf: string): RequestInit => ({
+    method: "PUT",
+    headers: { cookie, origin: base, "x-csrf-token": csrf, "idempotency-key": randomUUID(), "content-type": "application/json" },
+    body: JSON.stringify({ businessName: "겹치기 시험 상호" }),
+  });
+
+  async function makeOwner() {
+    const source = await pg.signupSource();
+    expect((await api.submitSignupConsents(submit(source))).status).toBe(204);
+    const owner = await pg.login(source.label);
+    expect(owner.kind).toBe("owner");
+    const { seller_id: sellerId, kakao_connection_id: connectionId } = (await pg.setup.query<{ seller_id: string; kakao_connection_id: string }>(
+      "SELECT seller_id,kakao_connection_id FROM seller_sessions WHERE id=$1", [owner.sessionId])).rows[0]!;
+    return { ...owner, sellerId, connectionId, cookie: `so_session=${owner.token}` };
+  }
+
+  async function withHttp(run: (send: (path: string, init: RequestInit) => Promise<Response>) => Promise<void>,
+    auth = sessions(), owner = new OwnerApi(pg.db, auth), seller = new SellerAuthApi(pg.db, pg.manifest, auth)) {
+    const server = createServer((incoming, outgoing) => {
+      void (async () => {
+        const chunks: Uint8Array[] = [];
+        for await (const chunk of incoming) chunks.push(chunk as Uint8Array);
+        const request = new Request(`${base}${incoming.url}`, {
+          method: incoming.method, headers: incoming.headers as Record<string, string>,
+          ...(chunks.length ? { body: Buffer.concat(chunks) } : {}),
+        });
+        const response = await routeSellerAuth(request, () => seller) ?? await routeWebApi(request, () => owner);
+        outgoing.writeHead(response.status, Object.fromEntries(response.headers));
+        outgoing.end(await response.text());
+      })().catch(error => outgoing.destroy(error));
+    });
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const { port } = server.address() as AddressInfo;
+    try { await run((path, init) => fetch(`http://127.0.0.1:${port}/v1${path}`, init)); }
+    finally { await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve())); }
+  }
+
+  const backend = async (tx: AuthArguments[0]) => (await sql<{ pid: number }>`select pg_backend_pid() as pid`.execute(tx)).rows[0]!.pid;
+  async function waitForBlock(blocker: number | null, pattern: string) {
+    await expect.poll(async () => (await pg.setup.query(`SELECT pid FROM pg_stat_activity
+      WHERE datname=current_database() AND query LIKE $2 AND (
+        ($1::integer IS NULL AND cardinality(pg_blocking_pids(pid))>0) OR $1=ANY(pg_blocking_pids(pid))
+      )`, [blocker, pattern])).rowCount, { message: pattern, timeout: 3_000 }).toBe(1);
+  }
+
+  function entered<T>(gate: Promise<T>, request: Promise<unknown>) {
+    return Promise.race([gate, request.then(() => { throw new Error("대기 지점에 도달하기 전에 요청이 끝났습니다."); })]);
+  }
+
+  function holdAuthentication(auth: OwnerSessions, matches: (...args: AuthArguments) => boolean = () => true) {
+    const checked = Promise.withResolvers<number>(), release = Promise.withResolvers<void>();
+    const authenticate = auth.authenticate.bind(auth);
+    let first = true;
+    vi.spyOn(auth, "authenticate").mockImplementation(async (...args) => {
+      const principal = await authenticate(...args);
+      if (first && matches(...args)) {
+        first = false;
+        checked.resolve(await backend(args[0]));
+        await release.promise;
+      }
+      return principal;
+    });
+    return { checked: checked.promise, release: release.resolve };
+  }
+
+  it("새 인증 뒤의 저장과 행 잠금, 인증 재호출 및 처음부터 READ ONLY인 인증을 25006으로 막는다", async () => {
+    const owner = await makeOwner(), auth = sessions(), credential = ownerCredential(read("/v1/session", owner.cookie));
+    const ordinary = (tx: AuthArguments[0]) => auth.authenticate(tx, credential, "read");
+    const effects = [
+      (tx: AuthArguments[0]) => sql`update users set display_name='합성' where id=${owner.userId}::uuid`.execute(tx),
+      (tx: AuthArguments[0]) => sql`select id from users where id=${owner.userId}::uuid for share`.execute(tx),
+      ordinary,
+    ];
+    for (const effect of effects) {
+      await expect(pg.db.transaction().execute(async tx => {
+        await ordinary(tx);
+        expect((await sql<{ transaction_read_only: string }>`show transaction_read_only`.execute(tx)).rows[0]).toEqual({ transaction_read_only: "on" });
+        await effect(tx);
+      })).rejects.toMatchObject({ code: "25006" });
+    }
+    await expect(pg.db.transaction().setAccessMode("read only").execute(ordinary)).rejects.toMatchObject({ code: "25006" });
+    await pg.db.transaction().execute(async tx => {
+      await auth.authenticate(tx, credential);
+      expect((await sql<{ transaction_read_only: string }>`show transaction_read_only`.execute(tx)).rows[0]).toEqual({ transaction_read_only: "off" });
+    });
+  });
+
+  it("정해 둔 읽기 일곱 개만 스냅숏 쓰기 권한을 받고 서버 SQL 호출 지점은 한 함수에 모인다", async () => {
+    const owner = await makeOwner(), auth = sessions(), credential = ownerCredential(read("/v1/session", owner.cookie));
+    const snapshots = [
+      "getHomeSummary", "listHomeTasks", "listHomeDispatches", "listHomeProductDispatches",
+      "listHomeProductSales", "listProducts", "listListingConnectionRows",
+    ] as const;
+    expect(snapshotReadOperations).toEqual(snapshots);
+    for (const operation of [...snapshots, "read", "getDashboard", "getProduct"] as const) {
+      await pg.db.transaction().execute(async tx => {
+        await auth.authenticate(tx, credential, operation);
+        const state = (await sql<{ transaction_read_only: string }>`show transaction_read_only`.execute(tx)).rows[0]!;
+        expect(state.transaction_read_only, operation).toBe(snapshots.some(name => name === operation) ? "off" : "on");
+      });
+    }
+    const src = new URL("../src/", import.meta.url);
+    const callSites = readdirSync(src, { recursive: true, encoding: "utf8" }).filter(file => file.endsWith(".ts"))
+      .flatMap(file => [...readFileSync(new URL(file, src), "utf8").matchAll(/\bso_assert_auth_read\s*\([^\n)]*\)/g)]
+        .map(match => ({ file, call: match[0] })));
+    expect(callSites).toEqual([
+      { file: "auth.ts", call: "so_assert_auth_read(${sessionId}::uuid, true)" },
+      { file: "auth.ts", call: "so_assert_auth_read(${sessionId}::uuid)" },
+    ]);
+  });
+
+  const changes = [
+    ["모든 기기 로그아웃", 401, "UPDATE seller_sessions SET revoked_at=clock_timestamp() WHERE user_id=$1 AND revoked_at IS NULL"],
+    ["필수 동의 철회", 403, `INSERT INTO user_consent_events(user_id,sequence,consent_kind,policy_version,action,occurred_at)
+      SELECT $1,max(sequence)+1,'terms',$2,'withdraw',clock_timestamp() FROM user_consent_events WHERE user_id=$1`],
+    ["계정 정지", 401, "UPDATE users SET disabled_at=clock_timestamp() WHERE id=$1"],
+    ["세션 교체", 401, "UPDATE seller_sessions SET replaced_at=clock_timestamp(),replaced_by_session_id=$2 WHERE id=$1"],
+  ] as const;
+
+  it.each(changes)("%s와 읽기·저장이 두 순서로 겹쳐도 이후 요청은 거부한다", async (name, deniedStatus, change) => {
+    const revoker = new pgDriver.Client({ connectionString: pg.adminUrl });
+    await revoker.connect();
+    const revokerPid = (await revoker.query<{ pid: number }>("SELECT pg_backend_pid() AS pid")).rows[0]!.pid;
+    try {
+      for (const reading of [true, false]) for (const requestFirst of [true, false]) {
+        const who = await makeOwner();
+        const replacement = name === "세션 교체" ? await pg.login(who.label) : undefined;
+        const auth = sessions(), held = requestFirst ? holdAuthentication(auth) : undefined;
+        await withHttp(async send => {
+          const request = (owner: Owner = who) => reading
+            ? send("/session", { headers: { cookie: owner.cookie } })
+            : send("/seller/business-name", storeName(owner.cookie, owner.csrf));
+          const pending: Promise<unknown>[] = [];
+          const changeAccess = async () => {
+            await revoker.query("SELECT id FROM users WHERE id=$1 FOR NO KEY UPDATE", [who.userId]);
+            const args = replacement ? [who.sessionId, replacement.sessionId]
+              : name === "필수 동의 철회" ? [who.userId, pg.manifest.documents.terms.version] : [who.userId];
+            expect((await revoker.query(change, args)).rowCount).toBeGreaterThan(0);
+          };
+          await revoker.query("BEGIN; SET LOCAL ROLE sellerorder_owner");
+          try {
+            if (held) {
+              const requestRun = request();
+              pending.push(requestRun);
+              const pid = await entered(held.checked, requestRun);
+              const revoke = changeAccess();
+              pending.push(revoke);
+              await waitForBlock(pid, reading ? "%clock_timestamp()%" : "%FOR NO KEY UPDATE%");
+              held.release();
+              expect((await requestRun).status).toBe(200);
+              await revoke;
+              await revoker.query("COMMIT");
+            } else {
+              await changeAccess();
+              const requestRun = request();
+              pending.push(requestRun);
+              await waitForBlock(revokerPid, reading ? "%so_assert_auth_read%" : "%so_assert_auth_access%");
+              await revoker.query("COMMIT");
+              // Account suspension can be detected at lookup or inside the guard, depending on timing.
+              expect((await requestRun).status).toBe(name === "계정 정지" ? 403 : deniedStatus);
+            }
+            const late = await request();
+            expect(late.status).toBe(deniedStatus);
+            await late.body?.cancel();
+            if (replacement) expect((await request({ ...who, ...replacement, cookie: `so_session=${replacement.token}` })).status).toBe(200);
+          } finally {
+            held?.release();
+            // Release the revocation transaction before waiting for any HTTP requests it blocked.
+            await revoker.query("ROLLBACK");
+            await Promise.allSettled(pending);
+          }
+        }, auth);
+      }
+    } finally { await revoker.end(); }
+  });
+
+  it("실제 HTTP 로그아웃은 이미 확인한 읽기를 기다리고 뒤에 온 읽기를 거부한다", async () => {
+    const who = await makeOwner(), auth = sessions();
+    const held = holdAuthentication(auth, (_tx, _credential, access) => access === "read");
+    await withHttp(async send => {
+      const readSession = () => send("/session", { headers: { cookie: who.cookie } });
+      const firstRead = readSession();
+      let logout: Promise<Response> | undefined;
+      try {
+        const pid = await entered(held.checked, firstRead);
+        logout = send("/auth/logout", { method: "POST", headers: {
+          cookie: who.cookie, origin: base, "x-csrf-token": who.csrf, "idempotency-key": randomUUID(),
+        } });
+        await waitForBlock(pid, "%so_logout_owner_session%");
+        held.release();
+        expect((await firstRead).status).toBe(200);
+        expect((await logout).status).toBe(204);
+        expect((await readSession()).status).toBe(401);
+        expect((await send("/seller/business-name", storeName(who.cookie, who.csrf))).status).toBe(401);
+      } finally {
+        held.release();
+        await Promise.allSettled([firstRead, logout]);
+      }
+    }, auth);
+  });
+
+  it("읽기·저장과 대표 변경이 겹쳐도 DB가 기존 세션의 대표 변경을 fk_253으로 막는다", async () => {
+    const closer = new pgDriver.Client({ connectionString: pg.adminUrl });
+    await closer.connect();
+    try {
+      for (const requestFirst of [true, false]) {
+        const who = await makeOwner(), next = await pg.signupSource();
+        const auth = sessions(), held = requestFirst ? holdAuthentication(auth) : undefined;
+        await withHttp(async send => {
+          const readSession = () => send("/session", { headers: { cookie: who.cookie } });
+          const write = () => send("/seller/business-name", storeName(who.cookie, who.csrf));
+          const attempts: Promise<Response>[] = [];
+          const transfer = async () => {
+            await closer.query("BEGIN; SET LOCAL ROLE sellerorder_owner");
+            expect((await closer.query("UPDATE sellers SET owner_user_id=$1 WHERE id=$2", [next.userId, who.sellerId])).rowCount).toBe(1);
+          };
+          try {
+            if (held) {
+              attempts.push(readSession());
+              await entered(held.checked, attempts[0]!);
+              await transfer();
+              attempts.push(write());
+            } else {
+              await transfer();
+              attempts.push(readSession(), write());
+            }
+            await expect(closer.query("COMMIT")).rejects.toMatchObject({ code: "23503", constraint: "fk_253" });
+            held?.release();
+            expect((await Promise.all(attempts)).map(response => response.status)).toEqual([200, 200]);
+            expect((await send("/session", { headers: { cookie: `so_session=${next.token}` } })).status).toBe(401);
+          } finally {
+            held?.release();
+            await closer.query("ROLLBACK");
+            await Promise.allSettled(attempts);
+          }
+        }, auth);
+      }
+    } finally { await closer.end(); }
+  });
+
+  it.each(["읽기", "저장"])("실제 DB 시계로 만료되면 이후 %s는 세션을 거부한다", async kind => {
+    const who = await makeOwner(), auth = sessions(), held = holdAuthentication(auth);
+    await withHttp(async send => {
+      // Only seed the short TTL in the isolated fixture. The request transactions use the guarded sessions normally.
+      await pg.setup.query("BEGIN; SET LOCAL session_replication_role=replica");
+      try {
+        await pg.setup.query("UPDATE seller_sessions SET expires_at=clock_timestamp()+interval '2 seconds' WHERE id=$1", [who.sessionId]);
+        await pg.setup.query("COMMIT");
+      } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
+      const request = () => kind === "읽기" ? send("/session", { headers: { cookie: who.cookie } })
+        : send("/seller/business-name", storeName(who.cookie, who.csrf));
+      const earlier = request();
+      try {
+        await entered(held.checked, earlier);
+        await pg.setup.query(`SELECT pg_sleep(greatest(0,extract(epoch FROM expires_at-clock_timestamp()))+0.01)
+          FROM seller_sessions WHERE id=$1`, [who.sessionId]);
+        held.release();
+        expect((await earlier).status).toBe(200);
+        expect((await request()).status).toBe(401);
+      } finally {
+        held.release();
+        await Promise.allSettled([earlier]);
+      }
+    }, auth);
+  });
+
+  it("로그인 두 건, 대표 HTTP 저장, 대표 인증 없는 송장 저장이 실제 잠금을 잡고 겹쳐도 모두 끝난다", async () => {
+    const who = await makeOwner();
+    const app = new pgDriver.Client({ connectionString: pg.appUrl });
+    await app.connect();
+    const [supplier, product, option, source] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+    const shop = { seller: who.sellerId, user: who.userId, supplier, product, option, source } as unknown as Who;
+    const orders = bench(pg.setup, app);
+    const issued = Promise.withResolvers<number>(), release = Promise.withResolvers<void>();
+    const login = new LocalIdentityLogin(pg.db, pg.manifest);
+    const create = login.source.create;
+    let first = true;
+    vi.spyOn(login.source, "create").mockImplementation(async (...args) => {
+      if (first) {
+        first = false;
+        issued.resolve(await backend(args[0]));
+        await release.promise;
+      }
+      return create(...args);
+    });
+    try {
+      await pg.setup.query("BEGIN; SET LOCAL ROLE sellerorder_owner");
+      await pg.setup.query("INSERT INTO suppliers(id,seller_id,name,kind,contact_ref,delivery_channel,send_mode,confirmation_due_rule) VALUES($1,$2,'합성 공급처','supplier','합성','manual','manual','합성')", [supplier, who.sellerId]);
+      await pg.setup.query("INSERT INTO products(id,seller_id,name,default_supplier_id) VALUES($1,$2,'합성 상품',$3)", [product, who.sellerId, supplier]);
+      await pg.setup.query("INSERT INTO sale_options(id,seller_id,product_id,name) VALUES($1,$2,$3,'합성 옵션')", [option, who.sellerId, product]);
+      await pg.setup.query("INSERT INTO sales_sources(id,seller_id,kind,label) VALUES($1,$2,'manual','합성 판매')", [source, who.sellerId]);
+      await pg.setup.query("COMMIT");
+      await orders.load();
+      const order = await orders.make(shop, "manual", "발주전송됨");
+      await app.query("BEGIN; SET LOCAL lock_timeout='3s'");
+      await sellerContext(app, shop);
+      await roots(app, order.item);
+      await orders.ship(app, shop, order.run, new Date(Date.now() - 3600_000));
+
+      class OrderLockingCommands extends Commands {
+        override async execute(...args: Parameters<Commands["execute"]>) {
+          await sql`select so_lock_mutation_roots(ARRAY['order_items'], ARRAY[${order.item}::uuid])`.execute(args[0].tx);
+          return super.execute(...args);
+        }
+      }
+      const auth = sessions();
+      await withHttp(async send => {
+        const firstLogin = login.login(who.label);
+        const pending: Promise<unknown>[] = [firstLogin];
+        try {
+          const loginPid = await entered(issued.promise, firstLogin);
+          const save = send("/seller/business-name", storeName(who.cookie, who.csrf));
+          pending.push(save);
+          await waitForBlock(loginPid, "%so_assert_auth_access%");
+          const secondLogin = login.login(who.label);
+          pending.push(secondLogin);
+          void secondLogin.catch(() => {});
+          // PostgreSQL can queue the second login behind the already waiting owner write.
+          await waitForBlock(null, '%from "users"%for%update%');
+          // Deferred shipment FKs require KEY SHARE on users and must finish while the first login holds its lock.
+          await app.query("COMMIT");
+          release.resolve();
+          expect((await firstLogin).kind).toBe("owner");
+          expect((await secondLogin).kind).toBe("owner");
+          expect((await save).status).toBe(200);
+          expect((await pg.setup.query("SELECT id FROM shipments WHERE fulfillment_id=$1", [order.run])).rowCount).toBe(1);
+        } finally {
+          release.resolve();
+          await app.query("ROLLBACK");
+          await Promise.allSettled(pending);
+        }
+      }, auth, new OwnerApi(pg.db, auth, new OrderLockingCommands()));
+    } finally {
+      await pg.setup.query("ROLLBACK");
+      await app.end();
+    }
+  });
+
+  it("계정 종료가 먼저 잠그면 뒤따르는 로그인이 새 원인 거래나 세션을 남기지 않는다", async () => {
+    const who = await makeOwner(), policy = await policyOf(pg.setup);
+    const counts = async () => (await pg.setup.query(`SELECT
+      (SELECT count(*)::int FROM seller_sessions WHERE user_id=$1) sessions,
+      (SELECT count(*)::int FROM local_identity_verifications WHERE user_id=$1) verifications,
+      (SELECT count(*)::int FROM oidc_login_transactions WHERE verified_user_id=$1) trades`, [who.userId])).rows[0];
+    const before = await counts();
+    const closer = new pgDriver.Client({ connectionString: pg.adminUrl });
+    await closer.connect();
+    let loggingIn: ReturnType<LocalIdentityLogin["login"]> | undefined;
+    try {
+      const pid = (await closer.query<{ pid: number }>("SELECT pg_backend_pid() AS pid")).rows[0]!.pid;
+      await closer.query("BEGIN");
+      await closeAccount(closer, { user: who.userId, seller: who.sellerId, connection: who.connectionId, session: who.sessionId, kind: "owner", policy });
+      loggingIn = new LocalIdentityLogin(pg.db, pg.manifest).login(who.label);
+      void loggingIn.catch(() => {});
+      await waitForBlock(pid, '%from "users"%');
+      await closer.query("COMMIT");
+      await expect(loggingIn).rejects.toMatchObject({ code: "OWNER_REQUIRED" });
+      expect(await counts()).toEqual(before);
+    } finally {
+      await closer.query("ROLLBACK");
+      await Promise.allSettled([loggingIn]);
+      await closer.end();
+    }
+  });
+
+  it("동의 증명은 외래 키가 잡는 users의 KEY SHARE와 함께 끝난다", async () => {
+    const proof = await pg.signupSource();
+    await pg.setup.query("BEGIN");
+    try {
+      await pg.setup.query("SELECT id FROM users WHERE id=$1 FOR KEY SHARE", [proof.userId]);
+      await pg.db.transaction().execute(async tx => {
+        await sql`set local lock_timeout='1s'`.execute(tx);
+        const repository = new ConsentRepository();
+        const session = await repository.identify(tx, proof, pg.manifest);
+        await repository.documents(tx, session);
+        expect(session.id).toBe(proof.sessionId);
+      });
+    } finally { await pg.setup.query("ROLLBACK"); }
+  });
+
+  it("홈 초기 조회 네 건이 모두 인증을 마치고 멈춰 있어도 같은 판매자의 HTTP 저장이 끝난다", async () => {
+    const who = await makeOwner(), auth = sessions(), authorize = auth.authenticate.bind(auth);
+    const allChecked = Promise.withResolvers<void>(), release = Promise.withResolvers<void>();
+    const reads = new Set<string>(), maxConnections = pg.pool.options.max;
+    pg.pool.options.max = 6;
+    vi.spyOn(auth, "authenticate").mockImplementation(async (...args) => {
+      const principal = await authorize(...args);
+      const access = args[2];
+      if (access && access !== "write") {
+        reads.add(access);
+        if (reads.size === 4) allChecked.resolve();
+        await release.promise;
+      }
+      return principal;
+    });
+    try {
+      await withHttp(async send => {
+        const active = ["/seller/business-name", "/dashboard", "/products", "/home/summary"]
+          .map(path => send(path, { headers: { cookie: who.cookie } }));
+        try {
+          await entered(allChecked.promise, Promise.race(active));
+          expect(reads).toEqual(new Set(["read", "getDashboard", "listProducts", "getHomeSummary"]));
+          const saved = await send("/seller/business-name", storeName(who.cookie, who.csrf));
+          expect(saved.status).toBe(200);
+          release.resolve();
+          expect((await Promise.all(active)).map(response => response.status)).toEqual([200, 200, 200, 200]);
+        } finally {
+          release.resolve();
+          await Promise.allSettled(active);
+        }
+      }, auth);
+    } finally { pg.pool.options.max = maxConnections; }
+  });
+
+  it("재동의에서 필수 동의를 거절하면 실제 40001을 받은 홈 요청을 새 transaction에서 다시 확인해 거부한다", async () => {
+    const who = await makeOwner(), auth = sessions();
+    const next = syntheticManifest("local-test-refusal");
+    await pg.activate(next);
+    const proof = await pg.reconsentSource(who.userId, next);
+    expect(proof.kind).toBe("reconsent");
+    await pg.activate(pg.manifest);
+
+    const observed = Promise.withResolvers<void>(), release = Promise.withResolvers<void>();
+    const authorize = auth.authenticate.bind(auth), attempts: string[] = [], errors: unknown[] = [];
+    vi.spyOn(auth, "authenticate").mockImplementation(async (...args) => {
+      attempts.push((await sql<{ xid: string }>`select pg_current_xact_id()::text as xid`.execute(args[0])).rows[0]!.xid);
+      if (attempts.length === 1) {
+        observed.resolve();
+        await release.promise;
+      }
+      try { return await authorize(...args); }
+      catch (error) { errors.push(error); throw error; }
+    });
+    await withHttp(async send => {
+      const pending = send("/home/summary", { headers: { cookie: who.cookie } });
+      try {
+        await entered(observed.promise, pending);
+        const refusal = await send("/auth/reconsents", {
+          method: "POST",
+          headers: { cookie: `so_reconsent=${proof.token}`, origin: base, "x-reconsent-csrf-token": proof.csrf,
+            "idempotency-key": randomUUID(), "content-type": "application/json" },
+          body: JSON.stringify({ termsVersion: pg.manifest.documents.terms.version, termsAccepted: false,
+            privacyPolicyVersion: pg.manifest.documents.privacyPolicy.version, privacyPolicyAccepted: true }),
+        });
+        expect(refusal.status, await refusal.clone().text()).toBe(422);
+        expect(await refusal.json()).toMatchObject({ code: "RECONSENT_CONSENT_REQUIRED" });
+        release.resolve();
+        const denied = await pending;
+        expect(denied.status).toBe(403);
+        expect(await denied.json()).toMatchObject({ code: "RECONSENT_REQUIRED" });
+        expect(errors).toMatchObject([{ code: "40001" }, { code: "RECONSENT_REQUIRED" }]);
+        expect(attempts).toHaveLength(2);
+        expect(new Set(attempts).size).toBe(2);
+        expect((await pg.setup.query("SELECT 1 FROM read_snapshots WHERE seller_id=$1", [who.sellerId])).rowCount).toBe(0);
+      } finally {
+        release.resolve();
+        await Promise.allSettled([pending]);
+      }
+    }, auth);
+  });
+
+  it("실제 교착으로 40P01을 받은 홈 읽기는 재시도 때 그 사이 끝난 회수를 다시 확인한다", async () => {
+    const who = await makeOwner(), auth = sessions(), authorize = auth.authenticate.bind(auth);
+    const held = Promise.withResolvers<number>(), release = Promise.withResolvers<void>(), revoked = Promise.withResolvers<void>();
+    const errors: unknown[] = [];
+    let attempts = 0;
+    vi.spyOn(auth, "authenticate").mockImplementation(async (...args) => {
+      const tx = args[0];
+      if (++attempts === 1) {
+        // Add an isolated test lock to form a real cycle with the production auth gate.
+        await sql`select pg_advisory_xact_lock(390, 1)`.execute(tx);
+        held.resolve(await backend(tx));
+        await release.promise;
+      }
+      try { return await authorize(...args); }
+      catch (error) {
+        errors.push(error);
+        if (attempts === 1) await revoked.promise;
+        throw error;
+      }
+    });
+    const revoker = new pgDriver.Client({ connectionString: pg.adminUrl });
+    await revoker.connect();
+    try {
+      await withHttp(async send => {
+        const pending = send("/home/summary", { headers: { cookie: who.cookie } });
+        let wait: Promise<unknown> | undefined;
+        try {
+          const pid = await entered(held.promise, pending);
+          await revoker.query("BEGIN; SET LOCAL deadlock_timeout='5s'; SET LOCAL ROLE sellerorder_owner");
+          await revoker.query("SELECT id FROM users WHERE id=$1 FOR NO KEY UPDATE", [who.userId]);
+          await revoker.query("UPDATE seller_sessions SET revoked_at=clock_timestamp() WHERE id=$1", [who.sessionId]);
+          wait = revoker.query("SELECT pg_advisory_xact_lock(390, 1)");
+          await waitForBlock(pid, "%pg_advisory_xact_lock(390, 1)%");
+          release.resolve();
+          await wait;
+          await revoker.query("COMMIT");
+          revoked.resolve();
+          const denied = await pending;
+          expect(denied.status).toBe(401);
+          expect(await denied.json()).toMatchObject({ code: "UNAUTHENTICATED" });
+          expect(errors).toMatchObject([{ code: "40P01" }, { code: "UNAUTHENTICATED" }]);
+          expect(attempts).toBe(2);
+        } finally {
+          release.resolve();
+          revoked.resolve();
+          await Promise.allSettled([pending, wait]);
+          await revoker.query("ROLLBACK");
+        }
+      }, auth);
+    } finally { await revoker.end(); }
   });
 });

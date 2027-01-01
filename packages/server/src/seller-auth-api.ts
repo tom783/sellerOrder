@@ -89,7 +89,7 @@ export class SellerAuthApi {
         const credential = ownerCredential(request);
         const body = await readTransaction(this.db, deadline, undefined, async tx => {
           await sql`select set_config('app.consent_manifest_digest', ${this.manifest.digest}, true)`.execute(tx);
-          const principal = await this.sessions.authenticate(tx, credential);
+          const principal = await this.sessions.authenticate(tx, credential, "read");
           const proof = sessionCookie(request, "owner")!;
           const csrfToken = sessionCsrf(proof.token);
           if (tokenHash(csrfToken) !== principal.csrfHash) throw new ApiError("TEMPORARILY_UNAVAILABLE");
