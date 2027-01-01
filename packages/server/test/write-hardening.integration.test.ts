@@ -32,13 +32,16 @@ const gate = () => {
   let release!: () => void; let enter!: () => void;
   return { held: new Promise<void>(r => { release = r; }), entered: new Promise<void>(r => { enter = r; }), release: () => release(), enter: () => enter() };
 };
-async function waitForBlock(blocker: number) {
+async function waitForBlock(blocker: number, expectedQuery?: string) {
   for (let i = 0; i < 200; i++) {
-    const rows = (await test.setup.query("SELECT pid FROM pg_stat_activity WHERE usename=$1 AND $2=ANY(pg_blocking_pids(pid))", [test.login, blocker])).rows;
-    if (rows.length) return rows[0].pid as number;
+    // The lock holder can be in a transaction, where pg_stat_activity keeps its first snapshot.
+    await test.setup.query("SELECT pg_stat_clear_snapshot()");
+    const { rows } = await test.setup.query<{ pid: number }>(`SELECT pid FROM pg_stat_activity
+      WHERE usename=$1 AND $2=ANY(pg_blocking_pids(pid)) AND ($3::text IS NULL OR query=$3)`, [test.login, blocker, expectedQuery ?? null]);
+    if (rows[0]) return rows[0].pid;
     await new Promise(r => setTimeout(r, 5));
   }
-  throw new Error("지정한 연결의 잠금 대기가 관찰되지 않았습니다.");
+  throw new Error(`지정한 연결에 막힌 ${expectedQuery ?? "문장"}의 잠금 대기를 확인하지 못했습니다.`);
 }
 
 async function expectTimeoutLog(response: Response, log: MockInstance<typeof console.error>) {
@@ -112,8 +115,7 @@ describe("PG17 쓰기 경계·G11 실제 역할", () => {
       } });
       try {
         const blocker = (await test.setup.query("SELECT pg_backend_pid() pid")).rows[0].pid;
-        const pid = await waitForBlock(blocker);
-        expect((await test.setup.query("SELECT query FROM pg_stat_activity WHERE pid=$1", [pid])).rows[0]?.query).toBe("commit");
+        const pid = await waitForBlock(blocker, "commit");
         const response = await Promise.race([pending, delay(11_000, undefined, { ref: false }).then(() => undefined)]);
         expect(response?.status, "잠금을 풀기 전에 COMMIT이 끊겨야 합니다.").toBe(503);
         expect(performance.now() - started).toBeLessThan(11_000);
@@ -158,8 +160,7 @@ describe("PG17 쓰기 경계·G11 실제 역할", () => {
     } finally { for (const client of held) client.release(); }
     let response: Response;
     try {
-      const pid = await waitForBlock(blocker);
-      expect((await test.setup.query("SELECT query FROM pg_stat_activity WHERE pid=$1", [pid])).rows[0]?.query).toBe("commit");
+      await waitForBlock(blocker, "commit");
       [response] = await Promise.all([pending, delay(7000)]);
     } finally {
       await test.setup.query("ROLLBACK");

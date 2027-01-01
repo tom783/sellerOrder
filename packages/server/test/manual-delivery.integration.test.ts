@@ -486,7 +486,11 @@ describe("두 요청이 겹침", () => {
     try {
       await pg.setup.query("SELECT id FROM claims WHERE id=$1 FOR UPDATE", [o.claim]);
       const pressed = first(), holder = await pid(pg.setup), find = async (blocker: number) => {
-        for (let n = 0; n < 200; n++) { const row = (await pg.setup.query("SELECT a.pid FROM pg_locks l JOIN pg_stat_activity a ON a.pid=l.pid WHERE NOT l.granted AND $1=ANY(pg_blocking_pids(a.pid))", [blocker])).rows[0]; if (row) return row.pid as number; await new Promise(resolve => setTimeout(resolve, 10)); }
+        for (let n = 0; n < 200; n++) {
+          const { rows } = await pg.setup.query<{ pid: number }>("SELECT pid FROM pg_locks WHERE NOT granted AND $1=ANY(pg_blocking_pids(pid))", [blocker]);
+          if (rows[0]) return rows[0].pid;
+          await new Promise(resolve => setTimeout(resolve, 10));
+        }
         throw new Error("기다리는 요청이 없습니다.");
       };
       const presser = await find(holder);
