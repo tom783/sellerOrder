@@ -182,7 +182,10 @@ try {
     for (const n of numbers) { const o = await make(n); await b.save(a, all(end(o, n), ...(n === 51 ? [t.drop(o)] : []))); const r = await can(o); assert.equal(r, [49, 50, 51, 52, 55, 57].includes(n) ? "저장됨" : sent, String(n)); got.push(`${n}:${r === "저장됨" ? "됨" : "막음"}`); if ([53, 54, 56].includes(n)) { await b.save(a, note(o, 60)); assert.equal(await can(o), "저장됨", `${n} 뒤 60`); } }
     // 끝난 주문을 뺀 발주서가 나중에 나가도 보낸 적이 없는 주문이다.
     const p = await t.make("trade_link"), q = await b.make(a, "trade_link", "발주대기"); await b.save(a, async c => { await t.drop(q)(c); q.batch = p.batch; q.line = await t.put(c, q, p.batch, q.supplier); }); await b.save(a, t.play(p, "PO-01")); await b.save(a, all(end(q, 51), t.drop(q))); await b.save(a, t.play(p, "PO-03")); await b.save(a, async c => { const now = (await c.query("SELECT clock_timestamp() t")).rows[0].t as Date; await t.batch(c, p, "PO-06", now); await b.move(c, a, p.run, "ORD-08", now); });
-    assert.equal(await can(q), "저장됨", "뺀 뒤에 나간 발주서"); const mutant = said(await b.attempt(a, back(q), async () => { await without(db, "so_run_left_sent", "d.transition_id IN ('TRN-ORD-49','TRN-ORD-50','TRN-ORD-51','TRN-ORD-52')", "false"); })); assert.equal(mutant, sent, "변이"); killed(1);
+    assert.equal(await can(q), "저장됨", "뺀 뒤에 나간 발주서");
+    // 줄에 적은 근거(DB.md §27.6.1)도 같은 주문을 봐준다. 그 근거가 없는 줄에서는 이 예외가 꼭 있어야 한다.
+    const unmarked = () => without(db, "so_run_left_sent", "l.left_unsent IS TRUE", "false"); assert.equal(said(await b.attempt(a, back(q), unmarked)), "저장됨", "줄에 적은 근거가 없는 줄");
+    const mutant = said(await b.attempt(a, back(q), async () => { await unmarked(); await without(db, "so_run_left_sent", "d.transition_id IN ('TRN-ORD-49','TRN-ORD-50','TRN-ORD-51','TRN-ORD-52')", "false"); })); assert.equal(mutant, sent, "변이"); killed(1);
     ok(`MS09 TRN-RET-27을 발주 기록으로 판정: ${got.join(" ")}, 60을 누르면 됨`);
   }
   process.stdout.write(`통과 MS00 조건을 뺀 변이 ${killed()}개가 모두 드러남\n`);
