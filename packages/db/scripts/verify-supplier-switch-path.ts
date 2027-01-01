@@ -6,7 +6,7 @@ import { ground, tools, type Edit } from "./supplier-switch-fixture.ts";
 import { linked, relink, unlinkedOut } from "./order-link-fixture.ts";
 
 // T277-206 시각이나 사건을 거짓으로 적지 않고 정상 문장만 여러 번에 나눠 저장해도 A에 보낸 주문이 B로 옮겨지지 않는지 본다(DB.md §27.6.1). 격리 PG17 전용.
-const t = await ground("switchpath"), { db, a, ok, deny, allow } = t, { killed, needed, plant, tally } = tools(t), owner = { actor_type: "owner", actor_id: a.user };
+const t = await ground("switchpath"), { db, a, ok, deny, allow } = t, { killed, needed: marked, alone: needed, plant, tally } = tools(t), owner = { actor_type: "owner", actor_id: a.user };
 const LEAVE = "so_switch_leave_guard", RUN = "so_run_supplier_guard", LEFT = "so_run_left_sent", SENT = "so_batch_maybe_sent", STRAY = "so_switch_lines_stray", OUT = "so_line_left_out", GONE = "보내는 중이거나 파일을 받은 차수의 주문은 옮길 수 없음";
 const byLeave = { by: LEAVE, message: GONE }, byRun = { by: RUN, message: GONE };
 type Shop = Awaited<ReturnType<typeof t.shop>>;
@@ -132,10 +132,10 @@ try {
       const lie = async () => { await db.query("UPDATE po_lines SET ended_at=created_at WHERE id=$1", [old]); }; await deny(`${upto}: 살아 있던 줄을 보내기 전에 끝났다고 적음`, late, lie); await killed(`종료 시각의 규칙(${upto})`, [TIME], async () => { await t.before(lie); if (await one(db, "SELECT so_order_left_sent($1)", [i.run])) throw new Error("이미 나갔을 수 있음으로 봄"); });
       await allow(`${upto}: 첫 사건과 같은 시각은 저장되지만 먼저 끝난 줄은 아님`, async () => { await t.before(() => db.query("UPDATE po_lines SET ended_at=(SELECT min(occurred_at) FROM state_events WHERE batch_id=$2) WHERE id=$1", [old, x])); assert.equal(await one(db, "SELECT so_order_left_sent($1)", [i.run]), true); });
       await t.before(() => db.query("UPDATE po_lines SET ended_at=clock_timestamp() WHERE id=$1", [old])); await step(); await deny(`${upto}: 두 줄이던 주문을 옮김`, byLeave, () => turn(i, g)); }
-    // 남는 한계(DB.md §27.6.1): 재확인하는 차수에서 제외 기록 없이 줄만 끝내면 보내기 전에 빠진 것인지 알 수 없다. 기록을 남기면 옮겨진다
+    // 재확인하는 차수에서 제외 기록 없이 줄만 끝낸 주문도 DB가 줄에 적은 근거로 옮겨진다(DB.md §27.6.1, T277-295). 기록을 남긴 주문은 그 근거가 없어도 옮겨진다
     for (const at of ["전송전확인", "검토대기"] as const) for (const noted of [false, true]) { const g = await t.shop(), x = await batch(g.s), i = await t.order(db, g.s, x, g.option); await beside(g, x); await t.move(db, x, "PO-01"); if (at === "검토대기") await t.move(db, x, "PO-02"); await step(); if (noted) await insert(db, "po_exclusions", { seller_id: a.seller, batch_id: x, order_item_id: i.item, reason: "재조회 실패", checked_at: new Date() }); await out(i); await step();
-      if (at === "전송전확인") await t.move(db, x, "PO-02"); await t.move(db, x, "PO-04", ",frozen_at=clock_timestamp()"); await h.delivered(db, await t.sheet(db, g.s, x)); await step(); const go = () => turn(i, g); if (noted) await allow(`${at}에서 제외 기록을 남기고 뺀 주문`, go); else await deny(`${at}에서 제외 기록 없이 뺀 주문`, byLeave, go); }
-    ok("SP08 사건 없이 빠진 주문은 차수가 움직이기 전에 끝난 줄일 때만 옮김");
+      if (at === "전송전확인") await t.move(db, x, "PO-02"); await t.move(db, x, "PO-04", ",frozen_at=clock_timestamp()"); await h.delivered(db, await t.sheet(db, g.s, x)); await step(); const go = () => turn(i, g); await allow(`${at}에서 제외 기록 ${noted ? "을 남기고" : "없이"} 뺀 주문`, go); if (noted) await needed(`${at}에서 남긴 제외 기록`, [[OUT, "RETURN EXISTS(SELECT 1 FROM public.po_lines l JOIN", "RETURN false AND EXISTS(SELECT 1 FROM public.po_lines l JOIN"]], go); else await marked(`${at}에서 줄에 적은 근거`, [[LEFT, "l.left_unsent IS TRUE", "false"]], go); }
+    ok("SP08 사건 없이 빠진 주문은 차수가 움직이기 전에 끝난 줄이거나, 보내기 전에 빠졌다고 적힌 줄이거나, 그 전에 적은 제외가 있을 때만 옮김");
   }
   await db.query("ROLLBACK"); process.stdout.write(`T277-206 나눠 저장하는 길 ${t.total()}건 통과, 변이 ${tally()}가지\n`);
 } finally { await t.e.close(); }

@@ -9,7 +9,7 @@ type Row = Record<string, unknown>;
 type Act = () => Promise<unknown>;
 const t = await ground("switchguard"), { db, a, b, same, ok, deny, allow } = t, owner = { actor_type: "owner", actor_id: a.user };
 const step = async () => { await db.query("COMMIT"); await t.begin(); };
-const { killed, needed, plant, tally } = tools(t);
+const { killed, alone: needed, plant, tally } = tools(t);
 const LEAVE = "so_switch_leave_guard", SENT = "so_batch_maybe_sent", LINE = "so_line_supplier_guard", RUN = "so_run_supplier_guard", LEFT = "so_run_left_sent", GONE = "보내는 중이거나 파일을 받은 차수의 주문은 옮길 수 없음", WAITS = { by: "so_send_result_guard", message: "보내기의 결과가 나오기 전에는 발주서에서 뺄 수 없음" };
 const setSupplier = (i: Placed, s: string | null) => db.query("UPDATE fulfillment_runs SET supplier_id=$2 WHERE id=$1", [i.run, s]);
 /** 사건과 함께 공급처를 바꾼다. */

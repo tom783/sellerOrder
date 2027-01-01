@@ -120,6 +120,10 @@
     [
       "node",
       "scripts/verify-exchange-concurrency.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-line-left-unsent-concurrency.ts"
     ]
   ],
   "b": [
@@ -206,6 +210,10 @@
     [
       "node",
       "scripts/verify-unlink-exclusion-write.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-line-left-unsent.ts"
     ]
   ],
   "c": [
