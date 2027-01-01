@@ -2275,6 +2275,26 @@ PG 17.12 격리 컨테이너, 합성 자료, 1분 부하 6~8에서 잰 값이다
 
 옛 행이 남아 있으면 둘째 판이 23514로 실패한다. 이때 첫째 판과 `NOT VALID` 제약은 남아 새 저장을 계속 막고, 옛 행은 그대로다. 위 조회로 찾아 사유를 표의 값으로 고친 뒤 `dbmate up`을 다시 돌리면 둘째 판부터 이어진다. 바로 고칠 수 없으면 첫째 판을 되돌린다. 되돌리면 옛 행을 전처럼 고칠 수 있다.
 
+**확정한 자체 출고 차수의 옛 행은 위의 차례로 고쳐지지 않는다.** `so_self_list_guard`가 사유를 바꾸는 것도 23514 "확정한 자체 출고 차수의 제외 기록 변경 금지"로 거부한다. 올리기 전에 고쳐도, 소유자 역할이어도 같다. 이 행은 아래를 한 transaction으로 돌려 고친다. 두 `<…>`만 바꾼다. 나간 기록이므로 사유의 글자만 표의 값으로 바로잡고 다른 열은 고치지 않는다. `양식 필수 칸 비어 있음`은 칸 근거가 있어야 해서 이 길로 적지 못한다.
+
+<!-- sql:exclusion-reason-self-row -->
+```sql
+BEGIN;
+SET LOCAL lock_timeout = '5s';
+SET LOCAL ROLE sellerorder_owner;
+ALTER TABLE po_exclusions DISABLE TRIGGER z_self_dispatch;
+UPDATE po_exclusions SET reason = '<표의 값>' WHERE id = '<그 행의 id>';
+SET CONSTRAINTS ALL IMMEDIATE;
+ALTER TABLE po_exclusions ENABLE TRIGGER z_self_dispatch;
+COMMIT;
+```
+
+- **소유자 역할이 필요하다.** trigger를 끄고 켜는 것은 표의 소유자만 할 수 있다. `sellerorder_owner`로 바꿀 수 없는 연결이면 42501로 멈추고 아무것도 남지 않는다.
+- **`SET CONSTRAINTS` 줄을 빼지 않는다.** 미뤄 둔 검사가 남은 채 trigger를 켜면 55006으로 실패하고 전체가 되돌아간다.
+- **잠금은 SHARE ROW EXCLUSIVE이고 commit까지 간다.** 그동안 모든 판매자의 제외 쓰기가 기다린다. 읽기는 된다. 다른 세션이 trigger가 꺼진 채로 쓰는 일은 없다. 잠금을 5초까지 기다리고 넘으면 55P03이다.
+- **제외를 쓰는 요청이 없을 때 돌린다.** 그 차수를 먼저 잠근 뒤 제외를 쓰는 저장과 겹치면 서로 기다려 한쪽이 40P01로 끊긴다. 다른 차수를 잠근 저장은 기다렸다가 이어 간다. 끊긴 쪽은 아무것도 남기지 않으니 처음부터 다시 한다.
+- 끝나면 위의 세는 조회가 0행인지 보고 `dbmate up`을 다시 돌린다. trigger가 켜졌는지는 `SELECT tgenabled FROM pg_trigger WHERE tgrelid = 'po_exclusions'::regclass AND tgname = 'z_self_dispatch'`가 `O`인지로 본다.
+
 | 견준 것 | 자유 문자열로 둠 | CHECK로 닫음(고름) |
 | --- | --- | --- |
 | 오타 | 저장되고 까닭이 말없이 `null`이 된다. 기다리는 주문이면 홈의 빠진 주문 전체가 모름이 될 수 있다. 뒤에 고치려면 저장된 행을 찾아야 한다 | 쓰는 순간 23514로 드러난다 |
