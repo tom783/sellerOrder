@@ -1,6 +1,7 @@
 import type { components } from "../../../apps/web/app/_shell/api.generated.ts";
 import { ApiError } from "./problem.ts";
 import { nearestDeadline } from "./home-task-facts.ts";
+import { homeTaskCount, homeTaskTotals } from "./home-task-summary.ts";
 
 type S = components["schemas"];
 /** Server-only facts after current tenant authorization and processing-action resolution.
@@ -49,12 +50,6 @@ const kstDate = (at: string) => new Date(Date.parse(at) + 9 * 60 * 60 * 1000).to
 const targetIdentity = (target: S["HomeTaskTarget"]) => target.kind === "listing_connection"
   ? [target.kind, target.salesSourceId, target.listingIdentity?.kind, target.listingIdentity?.externalProductId, target.listingIdentity?.productNameRaw, target.listingIdentity?.optionText]
   : [target.kind, target.id, target.scope?.kind, target.scope?.kind === "read" ? target.scope.readKind : target.scope?.jobKind];
-const observation = (coverage: S["HomeCoverage"], value: number, asOf: string | null, stale: boolean): S["CountObservation"] => {
-  if (coverage !== "complete") return { state: "uncollected", value: null, asOf: null, stale: true };
-  if (asOf === null) throw new ApiError("TEMPORARILY_UNAVAILABLE");
-  return { state: "known", value, asOf, stale };
-};
-
 /** Pure read projection. The common provider supplies the *whole* authorized snapshot.
  * Passing a UI page, unresolved action registry or current-only revenue is not supported.
  */
@@ -150,7 +145,9 @@ export class HomeReadModel {
   }
   summary(): S["HomeSummary"] {
     const { input } = this;
-    const taskCount = (rows: readonly S["HomeTask"][]) => observation(input.taskCoverage, rows.length, input.taskAsOf, input.taskStale);
+    const coverage = { state: input.taskCoverage, asOf: input.taskAsOf, stale: input.taskStale };
+    const totals = homeTaskTotals(this.tasks, coverage);
+    const taskCount = (rows: readonly S["HomeTask"][]) => homeTaskCount(coverage, rows.length);
     const remaining = this.taskRows("remaining_todos");
     const breakdown = (rows: readonly S["HomeTask"][]): S["HomeTodoBreakdown"] => ({
       dispatch: taskCount(rows.filter(row => row.group === "pending_dispatch")),
@@ -169,15 +166,15 @@ export class HomeReadModel {
       sendButtonBatchCount: value(pending.filter(fact => fact.row.route === "trade_link").length),
       unknownRouteBatchCount: value(this.dispatches.filter(fact => fact.row.group === "unknown_route").length), failedSources: input.failedSources ?? null };
     const automaticKnown = input.automaticProductCount !== null && input.automaticProductCount !== undefined && input.dispatchCoverage === "complete";
-    const automaticCount = observation(automaticKnown ? input.taskCoverage : "uncollected", input.automaticProductCount ?? 0, input.taskAsOf, input.taskStale);
+    const automaticCount = homeTaskCount(automaticKnown ? coverage : { ...coverage, state: "uncollected" }, input.automaticProductCount ?? 0);
     let groupCounts: Record<string, number> | null = null;
     if (input.taskCoverage === "complete") {
       groupCounts = {};
       for (const { group } of this.tasks) if (group) groupCounts[group] = (groupCounts[group] ?? 0) + 1;
     }
-    return { snapshot: input.snapshot, asOf: input.asOf, taskCoverage: input.taskCoverage, taskCheckState: input.taskCoverage === "complete" ? "complete" : "failed", dispatchCoverage: input.dispatchCoverage,
+    return { snapshot: input.snapshot, asOf: input.asOf, taskCoverage: input.taskCoverage, taskCheckState: totals.taskCheckState, dispatchCoverage: input.dispatchCoverage,
       todoBreakdown: breakdown(this.tasks), remainingTodoBreakdown: breakdown(remaining),
-      urgent: taskCount(this.taskRows("urgent")), remainingTodos: taskCount(remaining), unrelatedUrgent: taskCount(this.taskRows("urgent", "unrelated")), unrelatedRemaining: taskCount(this.taskRows("remaining_todos", "unrelated")),
+      urgent: totals.urgent, remainingTodos: totals.remainingTodos, unrelatedUrgent: taskCount(this.taskRows("urgent", "unrelated")), unrelatedRemaining: taskCount(this.taskRows("remaining_todos", "unrelated")),
       remainingByCategory: { preparation: taskCount(remaining.filter(row => row.category === "발주·상품")), tracking: taskCount(remaining.filter(row => row.category === "송장")), connection: taskCount(remaining.filter(row => row.category === "연결·실행기")), claim: taskCount(remaining.filter(row => row.category === "클레임")) },
       pendingDispatch, automaticProductCount: automaticCount, taskGroupCounts: groupCounts,
       nearestDeadline: nearestDeadline(this.tasks, input.batchDeadlines ?? new Map(), input.asOf, input.taskCoverage === "complete", input.deadlineSources),

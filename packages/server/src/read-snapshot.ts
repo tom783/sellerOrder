@@ -8,7 +8,8 @@ import { HomeReadRepository, type HomeFacts } from "./read-home.ts";
 import { earliestNextDispatch } from "./home-next-dispatch.ts";
 import { kstPeriod, readFingerprint, scalarCompare, type ProductSort, type ReadQuery } from "./read-request.ts";
 import { countsRemaining, currentSources, readProductReadiness, type TaskSources } from "./home-catalog-sql.ts";
-import { stockUnconfirmed, unknownValues, type TaskValues } from "./home-task-facts.ts";
+import { unknownValues, type TaskValues } from "./home-task-facts.ts";
+import { homeTaskSourceCoverage, storableHomeTasks } from "./home-task-summary.ts";
 import { orderedProducts, safeInteger, storedRevenue, type Coverage, type S } from "./read-model.ts";
 
 type TokenKind = Selectable<Database["read_snapshot_tokens"]>["kind"];
@@ -146,9 +147,7 @@ export class ReadSnapshotRepository {
     // 구하지 않았으면 두 값을 넣지 않아 NULL로 남는다. 나중에 조건이 열려도 이 스냅샷의 나머지 N은 모름이다(§22.7).
     await this.products(context, root, facts, undefined, countsRemaining(this.sources) ? await readProductReadiness(context) : undefined);
     // 원인을 모르는 품절 한 줄 때문에 홈 스냅샷 전체를 잃지 않는다. 그 할 일은 확인하지 못한 것으로 둔다.
-    const storable = details.tasks.filter(t => !stockUnconfirmed(t));
-    const unconfirmed = details.tasks.length - storable.length;
-    if (unconfirmed) console.warn(JSON.stringify({ event: "home_unconfirmed_stock_cause", count: unconfirmed }));
+    const { tasks: storable, unconfirmed } = storableHomeTasks(details);
     const taskIds = new Map(storable.map(t => [t, randomUUID()])), tasks = storable.map(t => ({ ...t, id: taskIds.get(t)! }));
     const exceptionStates = new Map(facts.exceptions.map(e => [e.id, e.state]));
     const rank = (t: typeof tasks[number]) => t.urgent ? 0 : t.exceptions.length && t.exceptions.every(id => exceptionStates.get(id) === "미룸") ? 2 : 1;
@@ -182,7 +181,7 @@ export class ReadSnapshotRepository {
     });
     for (const batch of batches(excludedRows)) await context.tx.insertInto("read_snapshot_excluded_orders").values(batch).execute();
     await this.coverage(context, root, "products", facts.coverage.products);
-    const taskCoverage: Coverage = details.gaps.length || unconfirmed ? { state: "partial", asOf: facts.coverage.tasks.asOf ?? facts.asOf, stale: true } : facts.coverage.tasks;
+    const taskCoverage = homeTaskSourceCoverage(facts.coverage.tasks, facts.asOf, details, unconfirmed);
     await this.coverage(context, root, "tasks", taskCoverage);
     // R297: 집계는 부분 확인이다. 같은 시각의 다른 발주 결과는 현재 확인한 값이다(R389).
     await this.coverage(context, root, "dispatches", details.retryDeliverySetsDiffer

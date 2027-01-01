@@ -3,7 +3,7 @@ import { ApiError } from "./problem.ts";
 import { parseHomeTaskSelection } from "./home-task-selection.ts";
 import type { S } from "./read-model.ts";
 
-export type ReadOperation = "listProducts" | "getDashboard" | "listListingConnectionRows" | "getHomeSummary" | "listHomeTasks" | "listHomeDispatches" | "listHomeProductSales" | "listHomeProductDispatches" | "getProduct";
+export type ReadOperation = "listProducts" | "getDashboard" | "listListingConnectionRows" | "getHomeSummary" | "getHomeMenuSummary" | "listHomeTasks" | "listHomeDispatches" | "listHomeProductSales" | "listHomeProductDispatches" | "getProduct";
 export type ProductSort = "urgent_first" | "registered" | "work_priority";
 export type HomeFilter = "urgent" | "today_dispatch" | "remaining_todos";
 export interface ReadQuery {
@@ -23,12 +23,16 @@ const fields: Record<ReadOperation, readonly string[]> = {
   getDashboard: ["from", "to"],
   getProduct: ["from", "to"],
   listListingConnectionRows: ["limit", "cursor", "snapshot"], getHomeSummary: ["homeSnapshot"],
+  getHomeMenuSummary: [],
   listHomeTasks: ["filter", "scope", "category", "view", "q", "expandDispatch", "selectedBatchId", "productId", "taskSelection", "homeSnapshot", "cursor", "limit"],
   listHomeDispatches: ["homeSnapshot", "cursor", "limit"],
   listHomeProductDispatches: ["homeSnapshot"],
   listHomeProductSales: ["from", "to", "sort", "salesSnapshot", "cursor", "limit"],
 };
 export function readQuery(request: Request, operation: ReadOperation): ReadQuery {
+  if (operation === "getHomeMenuSummary" && (request.body || request.headers.has("transfer-encoding") || (request.headers.get("content-length") ?? "0") !== "0")) {
+    throw new ApiError("BAD_REQUEST");
+  }
   const params = new URL(request.url).searchParams;
   for (const name of params.keys()) if (!fields[operation].includes(name) || params.getAll(name).length !== 1) throw new ApiError("BAD_REQUEST");
   const result: ReadQuery = { operation, limit: 50 };
