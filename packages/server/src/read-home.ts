@@ -38,7 +38,7 @@ export interface HomeFacts {
 
 /** R144/API17 typed action normalization. Unknown source semantics remain coverage gaps. */
 export class HomeReadRepository {
-  async load(context: TenantContext, facts: SourceFacts): Promise<HomeFacts> {
+  async load(context: TenantContext, facts: SourceFacts, { includeExcluded = true } = {}): Promise<HomeFacts> {
     const { tx } = context;
     const period = kstPeriod(facts.asOf), dayFrom = new Date(Date.parse(period.to) - 86_400_000), dayTo = new Date(period.to);
     const { items, runs, batches, lines, jobs, inputs, claims } = await readHomeHistory(context, facts, dayFrom, dayTo);
@@ -492,8 +492,8 @@ export class HomeReadRepository {
         else gaps.push({ exceptionId: task.exceptions[0]!, kind: "collection_delayed", causeDomain: "connection", missing: "수집 할 일의 읽기 기록" });
       }
     }
-    const judged = await excludedOrders(context, facts, { dayFrom, dayTo, items, activeRunByItem, latestRunByItem, claims, batches, linesByBatch, tasks: [...tasks.values()], mappingsByListing,
-      supplierMissing: options => this.supplierMissing(context, options) });
+    const judged = includeExcluded ? await excludedOrders(context, facts, { dayFrom, dayTo, items, activeRunByItem, latestRunByItem, claims, batches, linesByBatch, tasks: [...tasks.values()], mappingsByListing,
+      supplierMissing: options => this.supplierMissing(context, options) }) : {};
     return { ...judged, retryDeliverySetsDiffer, incompleteDispatchBatches, tasks: [...tasks.values()].sort((a, b) => Number(b.urgent) - Number(a.urgent) || (a.dueAt?.getTime() ?? Infinity) - (b.dueAt?.getTime() ?? Infinity)
       || scalarCompare(digest([a.action, a.kind, a.target, a.operation, a.listings]).toString("hex"), digest([b.action, b.kind, b.target, b.operation, b.listings]).toString("hex"))), gaps, dispatches, items: included, deadlineItems };
   }

@@ -342,7 +342,7 @@ describe("PG17·HTTP 읽기 인증과 세션 회수", () => {
       "listHomeProductSales", "listProducts", "listListingConnectionRows",
     ] as const;
     expect(snapshotReadOperations).toEqual(snapshots);
-    for (const operation of [...snapshots, "read", "getDashboard", "getProduct"] as const) {
+    for (const operation of [...snapshots, "read", "getDashboard", "getProduct", "getHomeMenuSummary"] as const) {
       await pg.db.transaction().execute(async tx => {
         await auth.authenticate(tx, credential, operation);
         const state = (await sql<{ transaction_read_only: string }>`show transaction_read_only`.execute(tx)).rows[0]!;
