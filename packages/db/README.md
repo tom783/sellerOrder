@@ -58,7 +58,7 @@ R58의 DB draft.8은 기존4개 바이트를 보존하고 `20261214043600_unmatc
 
 T277-242는 `20261230010000_marketplace_shipped.sql`로 판매처에서 이미 발송된 주문을 끝내는 저장을 더한다. `db:verify`에 전이·받은 파일·두 세션·저장 시간 시험 넷, `db:verify:migrations`에 직전 판에서 올리고 내리는 시험 하나가 있다. 판매처에서 읽은 송장은 `submitted_by`와 `carrier_code`가 비므로 생성 타입이 null을 받는다. 규칙과 적용 순서는 [DB.md §36](../../docs/contracts/DB.md)이다.
 
-T277-381은 `20261230030000_auth_read_access.sql`로 읽기의 확인(`so_assert_auth_read`)과 사람마다의 확인용 행(`auth_access_gates`)을 더한다. `db:verify`에 확인이 읽는 값, 두 확인의 비교, 두 세션 시험 셋, `db:verify:migrations`에 직전 판에서 올리고 내리는 시험 하나가 있다. **`so_assert_auth_access`의 조건을 고치면 `so_assert_auth_read`와 trigger도 함께 고친다.** 서버가 할 것과 켜는 조건, 적용 순서는 [DB.md §38](../../docs/contracts/DB.md)이다.
+T277-381은 `20261230030000_auth_read_access.sql`로 읽기의 확인(`so_assert_auth_read`)과 사람마다의 확인용 행(`auth_access_gates`)을 더한다. `db:verify`에 확인이 읽는 값, 두 확인의 비교, 두 세션 시험 셋, `db:verify:migrations`에 직전 판에서 올리고 내리는 시험 하나가 있다. **`so_assert_auth_access`의 조건을 고치면 `so_assert_auth_read`와 trigger도 함께 고친다.** 서버가 지키는 것과 켜는 조건, 적용 순서는 [DB.md §38](../../docs/contracts/DB.md)이다.
 
 T277-391은 `20261230040000_snapshot_source_refs.sql`로 스냅숏 표에서 업무 행을 가리키는 외래 키 18개를 없앤다. 읽기가 스냅숏을 넣으며 저장과 교착하지 않게 하려는 것이다. **업무 행을 가리키는 스냅숏 열을 더하면 외래 키를 걸지 않고 `so_snapshot_source_refs()`에 적는다**(DB.md §39). `verify-snapshot-source-refs.ts`가 지키고, 되돌리기는 `verify-snapshot-source-refs-upgrade.ts`가 본다.
 
