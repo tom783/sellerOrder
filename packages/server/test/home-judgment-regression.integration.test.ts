@@ -7,6 +7,7 @@ import { inTenant } from "../src/transaction.ts";
 import { ReadProvider } from "../src/read-provider.ts";
 import { fixture } from "./pg-fixture.ts";
 import { homeValues, hours } from "./fixtures/home-values.ts";
+import { expectMenuSummary } from "./fixtures/home-menu-summary.ts";
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
 import type { S } from "../src/read-model.ts";
 import { seedHistoryBoundaries, seedOpenHistory } from "./fixtures/order-history.ts";
@@ -233,6 +234,8 @@ it("닫힌 이력이 늘어도 조회 결과 행 수가 늘지 않고, 오래된
     const actions = first.tasks.value.items.map(task => task.processingAction);
     expect(actions).toEqual(expect.arrayContaining(["mapping", "supplier_resolution", "tracking_input", "tracking_confirmation", "template_input",
       "claim_confirmation", "canceled_shipment", "send_batch", "batch_confirmation", "kakao_delivery_confirmation", "supplier_upload_manual"]));
+    const firstMenu = await expectMenuSummary(http, owner.token, first.summary.value);
+    expect(firstMenu.urgent).toMatchObject({ state: "known", value: first.tasks.value.items.filter(task => task.urgent).length });
     for (const id of [ids.cancel, ids.unlinkedCancel, ids.returnedClaim, ids.exchange]) {
       expect(first.tasks.value.items.find(task => task.target.id === id)?.processingAction).toBe("claim_confirmation");
     }
@@ -277,6 +280,8 @@ it("닫힌 이력이 늘어도 조회 결과 행 수가 늘지 않고, 오래된
     const later = await measure();
     expect(later.counts, "닫힌 이력 증가 전후의 반환 행 수").toEqual(first.counts);
     expect(later.tasks.value.items.map(task => task.processingAction).sort()).toEqual(actions.sort());
+    const laterMenu = await expectMenuSummary(http, owner.token, later.summary.value);
+    expect(laterMenu).toEqual({ ...firstMenu, urgent: { ...firstMenu.urgent, asOf: laterMenu.urgent.asOf } });
     expect(homeLoad).toHaveBeenCalledTimes(2);
   } finally { await api.close(); }
 });

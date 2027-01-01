@@ -4,6 +4,10 @@ import { fixture } from "./pg-fixture.ts";
 import { homeBusinessDay, homeValues, when, type HomeDates } from "./fixtures/home-values.ts";
 import { schemaErrors, webErrors } from "./fixtures/openapi-schema.ts";
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
+import { expectMenuSummary } from "./fixtures/home-menu-summary.ts";
+import { seedOpenHistory } from "./fixtures/order-history.ts";
+import { HomeReadRepository } from "../src/read-home.ts";
+import { ReadProvider } from "../src/read-provider.ts";
 import type { S } from "../src/read-model.ts";
 
 // T277-228 (가). 저장된 실제 스냅샷을 HTTP로 읽어 값과 계약을 함께 본다.
@@ -79,6 +83,9 @@ const deadline = (kind: string, at: Date, dateOnly = false) => ({ kind, when: wh
 it("할 일마다 배지, 기한, 클레임, 주문한 날을 원천에서 확인한 만큼만 준다", async () => {
   const o = await seedTasks("홈 새 값"), summary = await summaryOf(o.token), tasks = await tasksOf(o.token, summary.snapshot);
   expect(summary.taskCoverage).toBe("complete");
+  await expectMenuSummary(http, o.token, summary);
+  expect(summary.urgent.value).toBe(tasks.filter(task => task.urgent).length);
+  expect(summary.remainingTodos.value).toBe(tasks.filter(task => !task.urgent).length);
   const byName = (name: string) => tasks.filter(task => task.products[0]?.productName === name);
   const expected: Record<string, object> = {
     "취소 차단": { badgeKind: "cancel_block", claim: claimOf("cancel", false), deadline: deadline("cancel_claim", hours(3)), urgent: true },
@@ -113,6 +120,33 @@ it("할 일마다 배지, 기한, 클레임, 주문한 날을 원천에서 확�
   expect(row("가르지 못한 취소").badge).toBeNull();
   expect(row("교환 재발송 송장")).toMatchObject({ group: "shipping_deadline", badge: { deadline: deadline("exchange_claim", hours(7)) } });
   for (const value of rows) expect("badge" in value, value.displayName).toBe(true);
+});
+
+it("원천에서 읽은 각 처리 종류를 홀로 두어도 홈과 메뉴가 같은 수를 센다", async () => {
+  const o = await pg.owner("종류별 메뉴 수");
+  await seedOpenHistory(pg, o);
+  const full = await summaryOf(o.token), tasks = await tasksOf(o.token, full.snapshot);
+  const actions = [...new Set(tasks.map(task => task.processingAction))].sort();
+  expect(actions).toEqual(["batch_confirmation", "canceled_shipment", "claim_confirmation", "kakao_delivery_confirmation", "mapping", "send_batch",
+    "supplier_resolution", "supplier_upload_manual", "template_input", "tracking_confirmation", "tracking_input"]);
+  for (const action of actions) {
+    class OneAction extends HomeReadRepository {
+      override async load(...args: Parameters<HomeReadRepository["load"]>) {
+        const home = await super.load(...args);
+        return { ...home, tasks: home.tasks.filter(task => task.action === action) };
+      }
+    }
+    const server = await readProviderHttp(pg, new ReadProvider(undefined, new OneAction()));
+    try {
+      const response = await server.get("/home/summary", o.token), summary: S["HomeSummary"] = await response.json();
+      expect(response.status, action).toBe(200);
+      expect(summary.taskCheckState, action).toBe("complete");
+      const selected = tasks.filter(task => task.processingAction === action);
+      expect(summary.urgent.value, action).toBe(selected.filter(task => task.urgent).length);
+      expect(summary.remainingTodos.value, action).toBe(selected.filter(task => !task.urgent).length);
+      await expectMenuSummary(server, o.token, summary);
+    } finally { await server.close(); }
+  }
 });
 
 it("보내기의 결과를 기다리는 네 상태에 온 취소는 취소 확인이고 나갔는지는 모름이다 (TRN-CAN-46)", async () => {
