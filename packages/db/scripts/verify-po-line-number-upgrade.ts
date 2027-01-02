@@ -39,7 +39,7 @@ try {
   // 자료만 되살린다. 그 자리는 trigger를 끄므로(replica) 적힌 번호는 그대로 두고, 번호가 없으면 오류 없이 새로 붙는다. DB.md §16.6의 견주는 문장이 둘을 가르는지 본다.
   const data = new pg.Client({ connectionString: empty.target.toString() }), app = await empty.client("sellerorder_app"), n = String(whole.size), compare = async (c = data) => (await c.query(written("line-number-compare")) as unknown as pg.QueryResult[])[2]!.rows[0]; await data.connect();
   try {
-    await data.query("DELETE FROM schema_migrations"); await execute("pg_restore", ["--data-only", "--exit-on-error", "-d", empty.target.toString(), file], { env: { ...process.env, PGOPTIONS: "-c session_replication_role=replica" } });
+    await data.query("DELETE FROM schema_migrations"); await execute("pg_restore", ["--data-only", "--exit-on-error", "-d", `${empty.target}&options=-c%20session_replication_role%3Dreplica`, file]);
     const kept = join(work, "kept"); await db.query(written("line-number-keep")); await execute("pg_dump", ["--format=custom", "--table=po_line_numbers_kept", "--file", kept, "-d", e.target.toString()]); await execute("pg_restore", ["--exit-on-error", "-d", empty.target.toString(), kept]); await db.query("DROP TABLE po_line_numbers_kept");
     assert.deepEqual(await compare(), { kept: n, restored: n, same: n }, "자료만 되살린 번호"); assert.deepEqual(await numbers(data), whole);
     // 앱 역할은 이 문장을 돌리지 못하고, 줄만 읽으면 하나도 보이지 않는다.
