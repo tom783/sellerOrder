@@ -157,7 +157,11 @@ export class ReadSnapshotRepository {
       urgent: t.urgent, due_at: t.dueAt, position: String(index + 1), product_ids: t.products, exception_ids: t.exceptions, listing_ids: t.listings, job_ids: t.jobs, derived_on_read: t.derivedOnRead ?? false,
       // facts_version=1은 이 값들을 아는 서버의 행이다. 상품과 무관한 할 일은 수집 할 일에서 마지막 읽기 시각을 확인했을 때만 넣는다.
       // 빈 시각은 "한 번도 성공하지 않음"으로 읽히기 때문이다(DB.md §30.3). 채우지 않은 나머지 열은 NULL이고 모름이다.
-      ...(t.values || t.stockCauses ? { facts_version: 1, stock_causes: t.stockCauses ?? null, ...storedValues(t.values ?? unknownValues()) } : {}) }));
+      ...(t.values || t.stockCauses || t.unfinishedOrderCount !== undefined ? {
+        facts_version: 1, stock_causes: t.stockCauses ?? null,
+        unfinished_order_count: t.unfinishedOrderCount === undefined ? null : String(t.unfinishedOrderCount),
+        ...storedValues(t.values ?? unknownValues()),
+      } : {}) }));
     for (const batch of batches(taskRows)) await context.tx.insertInto("read_snapshot_tasks").values(batch).execute();
     // Guarded source timestamps must keep PostgreSQL microseconds; a JS Date round trip
     // truncates them and breaks the equality with the original delivery facts.
