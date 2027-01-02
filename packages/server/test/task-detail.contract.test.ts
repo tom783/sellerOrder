@@ -201,6 +201,74 @@ describe("연결 확인과 거래처 상품", () => {
   });
 });
 
+describe("판매처에서 처리할 할 일의 상세(T277-284)", () => {
+  const cancelBlock = claim("cancel", "cancel_before_shipping", {}, { claimState: "판매처처리가능" });
+  const returnCheck = claim("return", "marketplace_processing", {}, { claimState: "판매처처리대기" });
+  const exchangeCheck = claim("exchange", "marketplace_processing", {}, { claimState: "판매처처리대기" });
+
+  it("주문 하나에 귀속된 상세에 HTTPS 주소 또는 null을 받는다(R550)", () => {
+    const soldOutOrder: Task = { ...base, processingAction: "supplier_resolution", group: "stock_claim", category: "발주·상품", badgeKind: "out_of_stock", detail: { orderNumber: "1" } };
+    const url = "https://seller.example/orders/1";
+    for (const task of [soldOutOrder, cancelBlock, returnCheck, exchangeCheck, applyCheck]) {
+      check("HomeTask", task, true, "필드 누락");
+      check("HomeTask", set(task, { marketplaceOrderUrl: null }), true, "주소 미확인");
+      check("HomeTask", set(task, { marketplaceOrderUrl: url }), true, "주문 주소 확인");
+    }
+    reject("HomeTask", [
+      ["상품 단위 품절", set(soldOut, { marketplaceOrderUrl: url })],
+      ["송장 확인", set(trackingCheck, { marketplaceOrderUrl: url })],
+      ["버튼이 없는 취소", set(sending, { marketplaceOrderUrl: url })],
+      ...["", "/orders/1", "http://seller.example/orders/1", "https://token@seller.example/orders/1"].map<Example>(value => [value, set(returnCheck, { marketplaceOrderUrl: value })]),
+    ]);
+    expect(contract.marketplaceCheck.orderLink.unavailable).toContain("지금 확인을 처음부터 보인다");
+    expect(guide).toContain(contract.marketplaceCheck.orderLink.soldOutWithoutUrl);
+  });
+
+  it("상품과 무관한 판매처 연결 까닭 네 가지와 미확인을 가른다", () => {
+    const unrelated: Task = { ...base, target: target("connection"), category: "연결·실행기", relation: "unrelated", group: undefined, products: [] };
+    const issue = (value: unknown) => set(unrelated, { salesChannelConnectionIssue: value });
+    check("HomeTask", unrelated, true, "필드 누락");
+    check("HomeTask", issue(null), true, "까닭 미확인");
+    check("HomeTask", issue({ reason: "disconnect_scheduled", disconnectsOn: "2027-01-03" }), true, "확인한 한국 날짜");
+    for (const reason of ["disconnect_scheduled", "disconnected", "access_restricted", "file_format_changed"]) {
+      check("HomeTask", issue({ reason, disconnectsOn: null }), true, reason);
+    }
+    reject("HomeTask", [
+      ["이미 끊겼는데 예정일을 줌", issue({ reason: "disconnected", disconnectsOn: "2027-01-03" })],
+      ["날짜 대신 시각을 줌", issue({ reason: "disconnect_scheduled", disconnectsOn: at })],
+      ["예정일 자리가 없음", issue({ reason: "disconnect_scheduled" })],
+      ["상품 판매 옵션의 연결 확인", set(connection, { salesChannelConnectionIssue: null })],
+    ]);
+  });
+
+  it("열린 반품·교환에서 TRN-RET-27과 검수 결과를 별도로 받는다", () => {
+    for (const task of [returnCheck, exchangeCheck]) {
+      check("HomeTask", task, true, "필드 누락");
+      for (const reason of ["supplier_did_not_ship", "inspection_recorded", null]) {
+        check("HomeTask", set(task, { marketplaceProcessingReason: reason }), true, String(reason));
+      }
+    }
+    reject("HomeTask", [
+      ["취소", set(cancelBlock, { marketplaceProcessingReason: null })],
+      ["회수 지연", set(delayed, { marketplaceProcessingReason: "supplier_did_not_ship" })],
+      ["현재 상태가 판매처처리대기가 아님", set(returnCheck, { claimState: "회수진행", marketplaceProcessingReason: "supplier_did_not_ship" })],
+    ]);
+  });
+
+  it("취소의 회수 기록과 적용 여부를 가른다(R444)", () => {
+    check("HomeTask", cancelBlock, true, "필드 누락");
+    for (const recovery of ["recorded", "not_recorded", "not_applicable", null]) {
+      check("HomeTask", set(cancelBlock, { cancelReplacementRecovery: recovery }), true, String(recovery));
+    }
+    reject("HomeTask", [
+      ["교환 자체", set(exchangeCheck, { cancelReplacementRecovery: null })],
+      ["취소 종료 뒤의 할 일", set(followup("cancel", "shipment_resume_notice"), { cancelReplacementRecovery: "recorded" })],
+      ["증거 상태를 참·거짓으로 합침", set(cancelBlock, { cancelReplacementRecovery: false })],
+    ]);
+    expect(guide).toContain("`recorded` 또는 `not_applicable`일 때만 기존 승인 조건을 평가한다");
+  });
+});
+
 describe("급해지는 때", () => {
   it("거래처 재고 품절만 급해지고 묶음은 그대로다 (R390)", () => {
     accept("HomeTask", [["급하지 않음", soldOut], ["급하지 않지만 기한을 앎", { ...soldOut, ...due("shipping") }], ["발송 기한으로 급함", { ...soldOut, ...due("shipping"), ...urgent }], ["발주 시각으로 급함", { ...soldOut, ...due("dispatch_schedule"), ...urgent }],
