@@ -69,3 +69,5 @@ T277-359는 `20261231010000_revived_exclusion.sql`로 판매자가 되살린 제
 T277-358은 `20261231030000_exclusion_reason_check.sql`로 `po_exclusions.reason`을 DB.md §16.3.1의 열세 값만 받게 하고, `20261231030100_exclusion_reason_validate.sql`로 있던 행을 확인한다. **올리기 전에 §16.3.1의 조회로 표에 없는 값을 센다. 시험도 표의 값만 쓴다.** `verify-exclusion-reason.ts`와 `verify-exclusion-reason-upgrade.ts`가 지킨다.
 
 같은 카드의 `20261231040000_exclusion_write_transaction.sql`은 연결을 풀며 쓴 제외인지를 행의 `xmin` 대신 `po_exclusions.write_transaction_id`로 가르고, 검사를 먼저 당긴 뒤 넣는 길도 막는다(DB.md §34.3). 이 열은 DB만 적는다. `verify-unlink-exclusion-write.ts`와 `verify-exclusion-write-upgrade.ts`가 지킨다.
+
+T277-295는 `20270102010000_line_left_unsent.sql`로 발주 줄을 끝내는 순간 보내기 전에 빠진 줄인지를 `po_lines.left_unsent`에 적는다(DB.md §27.6.1). 이 열은 DB만 적고, 거짓과 NULL(이 판 전에 끝난 줄)은 판정이 같다. **확실한 실패의 까닭(`TRN-PO-07`의 세 값)을 바꾸면 이미 적힌 줄을 어떻게 볼지 함께 정한다.** `verify-line-left-unsent.ts`가 장면과 변이를, `verify-line-left-unsent-concurrency.ts`가 두 세션을, `verify-line-left-unsent-upgrade.ts`가 올리기와 되돌리기를 본다.

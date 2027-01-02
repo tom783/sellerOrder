@@ -39,10 +39,12 @@ try {
   // RE03 되살리지 않은 줄과 칸 근거가 있는 제외는 전과 같다.
   const active = await r.revived(b, { active: true }), grounded = await r.revived(b, { active: true, count: 3 }), second = grounded.a.items[1]!, g = await run(grounded.a, db => t.missing(db, grounded.a, second, grounded.a.batch, grounded.a.supplier, grounded.version)), fixed = { ...grounded, i: second, exclusion: g.exclusion };
   await deny("되살리지 않은 줄의 사유를 필수 칸으로", active.a, KIND, db => r.again(db, active)); await deny("근거가 있는 제외를 되살림", fixed.a, FORCED, db => r.revive(db, fixed)); await deny("근거가 있는 제외의 사유 변경", fixed.a, FIXED, db => r.rewrite(db, fixed, "클레임 보류", "")); await deny("근거가 있는 제외의 checked_at 변경", fixed.a, FIXED, db => r.rewrite(db, fixed, F, ""));
+  // DB가 쓸 때마다 적는 write_transaction_id는 불변 비교에서 빠진다. 근거가 있는 제외도 updated_at만 고치는 저장은 다음 transaction에서 된다.
+  const touch = (db: pg.Client) => db.query("UPDATE po_exclusions SET updated_at=clock_timestamp() WHERE id=$1", [fixed.exclusion]), stamp = async () => h.one(root, "SELECT write_transaction_id::text w,updated_at::text u FROM po_exclusions WHERE id=$1", [fixed.exclusion]), before = await stamp(); await run(fixed.a, touch); const after = await stamp(); assert(after.w !== before.w && after.u !== before.u, "근거가 있는 제외의 updated_at만 고침");
   await deny("template_transaction_id를 직접 적음", active.a, KIND, db => r.rewrite(db, active, r.RECHECK, "template_transaction_id=pg_current_xact_id()"));
   // 판정은 문장 직전에 저장된 값이다. 되살리기는 필수 칸이 아닌 모든 사유에 열려 있어 transaction 둘로 나눈 것과 같다.
   assert.equal((await peek(active, async db => { await r.revive(db, active); await r.again(db, active); return r.fact(db, active.exclusion); })).last_override_by, active.a.user, "한 transaction에서 되살린 뒤 다시 뺌");
-  ok("RE03 되살리지 않은 줄의 필수 칸 사유와 근거가 있는 제외의 변경은 전과 같이 거부. 한 transaction에서 되살린 뒤 빼면 저장되고 기록이 남음");
+  ok("RE03 되살리지 않은 줄의 필수 칸 사유와 근거가 있는 제외의 변경은 전과 같이 거부. 한 transaction에서 되살린 뒤 빼면 저장되고 기록이 남음. 근거가 있는 제외도 updated_at만 고치는 저장은 됨");
 
   // RE04 확정한 차수. 고정본이 있으면 옛 고정본으로 확정할 수 없고, 확정한 뒤에는 어느 길로도 다시 뺄 수 없다.
   { const y = await r.revived(b); await run(y.a, db => r.names(db, y.a)); await deny("옛 고정본으로 확정", y.a, { code: "40001", by: "so_template_binding_guard" }, async db => { await h.move(db, y.a.seller, "PO-01", y.a.batch); const snap = await t.save(db, y.a.batch); await r.again(db, y); await h.move(db, y.a.seller, "PO-03", y.a.batch, { set: { template_snapshot_id: snap, template_revision: 1, frozen_at: await h.now(db) } }); });
@@ -73,11 +75,12 @@ try {
     saved(await mutant(y.a, name, " IF TG_OP='UPDATE' AND NEW.reason='양식 필수 칸 비어 있음' AND NEW.override_by IS NOT NULL THEN RAISE", " IF false THEN RAISE", async db => { await r.rewrite(db, y, F, ""); await r.ground(db, y, await t.exception(db, y.a, y.i.item)); }), "되살림을 남겨도 받음");
     h.rejected(await mutant(y.a, name, "  NEW.template_transaction_id:=pg_current_xact_id();\n", "  NULL;\n", db => r.again(db, y)), "변이 transaction을 다시 적지 않음", GROUND);
     saved(await mutant(y.a, "so_template_exclusion_complete", "IF EXISTS(SELECT 1 FROM public.po_exclusions e WHERE e.id=NEW.id AND", "IF TG_OP='INSERT' AND EXISTS(SELECT 1 FROM public.po_exclusions e WHERE e.id=NEW.id AND", db => r.rewrite(db, y)), "UPDATE의 근거를 보지 않음");
+    { const both = (side: string) => `(to_jsonb(${side})-'override_by'-'override_at'-'updated_at'-'write_transaction_id')`, old = (side: string) => both(side).replace("-'write_transaction_id'", ""); h.rejected(await mutant(fixed.a, name, `${both("NEW")} IS DISTINCT FROM ${both("OLD")}`, `${old("NEW")} IS DISTINCT FROM ${old("OLD")}`, touch), "변이 불변 비교에서 write_transaction_id를 빼지 않음", FIXED); }
     // 기록: 값을 직접 견준다.
     const kept = async (from: string, to: string, act: (db: pg.Client) => Promise<unknown>) => { let v: Row = {}; const e2 = await mutant(y.a, name, from, to, async db => { await act(db); v = await r.fact(db, y.exclusion); }); assert.equal(e2, undefined, e2?.message); return v; }; type Row = Record<string, unknown>;
     assert.equal((await kept("   NEW.last_override_by:=OLD.override_by; NEW.last_override_at:=OLD.override_at; END IF;", "   NULL; END IF;", db => r.again(db, y))).last_override_by, null, "변이 옮겨 적지 않음");
     assert.equal((await kept("  NEW.last_override_by:=OLD.last_override_by; NEW.last_override_at:=OLD.last_override_at;\n", "", db => db.query("UPDATE po_exclusions SET last_override_by=$2,last_override_at='2020-01-01' WHERE id=$1", [y.exclusion, a.user]))).last_override_by, a.user, "변이 앱의 값을 받음");
     assert.equal((await kept("IF OLD.override_by IS NOT NULL AND (NEW.override_by", "IF (NEW.override_by", async db => { await r.rewrite(db, y, r.RECHECK); await r.revive(db, y); })).last_override_by, null, "변이 되살릴 때 앞의 기록을 지움");
     let forged: unknown; assert.equal(await mutant(y.a, name, "  NEW.last_override_by:=NULL; NEW.last_override_at:=NULL;\n", "", async db => { const k = await t.exclude(db, y.a, y.a.items[1]!, y.a.batch, { last_override_by: a.user, last_override_at: new Date() }); forged = (await r.fact(db, k)).last_override_by; }), undefined); assert.equal(forged, a.user, "변이 새 행의 값을 받음"); }
-  ok("RE07 조건을 하나씩 뺀 변이 8개를 모두 잡음");
+  ok("RE07 조건을 하나씩 뺀 변이 9개를 모두 잡음");
 } finally { await e.close(); }
