@@ -6,8 +6,8 @@ import { digest, kstPeriod, scalarCompare } from "./read-request.ts";
 import { dispatchAttention } from "./home-task-rows.ts";
 import { homeTaskGroup } from "./home-task-group.ts";
 import { documented, preparationSql } from "./home-catalog-sql.ts";
-import { claimBadge, claimDeadline, claimDue, claimShipped, directBadge, dispatchSchedule, finiteDate, isDateOnly, missingBadge, missingFieldsOf, orderDeadline, sameTime, sendingStates, unknownValues, type TaskValues } from "./home-task-facts.ts";
-import { calmWithoutDue, cancelAnswer, claimTask, replacementState, selfShip, soldOutAnswer, urgentFromStart, type RunSupplier } from "./home-claim-facts.ts";
+import { claimBadge, claimDeadline, claimDue, claimShipped, directBadge, dispatchSchedule, finiteDate, isDateOnly, mappingTaskUrgency, missingBadge, missingFieldsOf, orderDeadline, sameTime, sendingStates, unknownValues, type TaskValues } from "./home-task-facts.ts";
+import { cancelAnswer, claimTask, claimTaskUrgency, replacementState, selfShip, soldOutAnswer, type RunSupplier } from "./home-claim-facts.ts";
 import { collectionKey, currentShipments, lastClaimEvents, lastCollected, priorReturns, selfSuppliers, soldOutTimes, stopReplyTimes } from "./home-detail-source.ts";
 import { excludedOrders, type ExcludedGap, type ExcludedOrder } from "./home-excluded-orders.ts";
 import type { S } from "./read-model.ts";
@@ -299,7 +299,8 @@ export class HomeReadRepository {
       if (!rechecking && task.relation !== "unlinked_sale") continue;
       const { count, earliest } = source.counted = waitingOf(source.waiting);
       // 기다리는 주문이 없으면 급하지 않고 기한도 없다(API.md §21). 할 일은 남는다.
-      if (count === 0) { task.urgent = false; task.dueAt = null; }
+      task.urgent = mappingTaskUrgency(count, task.urgent);
+      if (count === 0) task.dueAt = null;
       else if (rechecking && task.dueAt === null) task.dueAt = earliest;
     }
     for (const task of tasks.values()) if (task.action === "supplier_item_name_missing" && task.dueAt === null || homeTaskGroup({ relation: task.relation, category: task.category, action_key: task.action,
@@ -430,9 +431,7 @@ export class HomeReadRepository {
         task.dueAt = [task.dueAt, own].find(due => { const { deadlineKind, dueDateOnly } = claimDeadlineOf(claim, due); return deadlineKind !== null && dueDateOnly !== null; }) ?? null;
       }
       const states = task.exceptions.map(id => exceptionById.get(id)?.state);
-      // 생길 때부터 급한 할 일이다. 회수 지연은 맡거나 미룬 동안만 급하지 않다. 기한을 모르는 종류는 급하다고 하지 않는다(API.md §21).
-      if (kind === "canceled_shipment" || urgentFromStart.has(kind) && !states.includes("담당중") && !states.every(state => state === "미룸")) task.urgent = true;
-      else if (calmWithoutDue.has(kind) && task.dueAt === null) task.urgent = false;
+      task.urgent = claimTaskUrgency(kind, task.dueAt, states, task.urgent);
     }
     for (const task of tasks.values()) if (task.action === "canceled_shipment" && !claimByTask.has(task)) gaps.push({ exceptionId: task.exceptions[0]!, kind: "canceled_shipment_claim", causeDomain: "order_item", missing: "취소된 주문 출고의 클레임" });
     const templateDeadline = (task: TaskFact, due: Date | null) => {

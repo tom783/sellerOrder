@@ -3,6 +3,8 @@ import type { Database } from "@sellerorder/db";
 import type { S } from "./read-model.ts";
 
 type Row<K extends keyof Database> = Selectable<Database[K]>;
+/** 연결하면 발주될 주문이 0건이면 급하지 않다(API.md §21). */
+export const mappingTaskUrgency = (waitingCount: number | null, urgent: boolean) => waitingCount === 0 ? false : urgent;
 export type Claim = Pick<Row<"claims">, "id" | "order_item_id" | "kind" | "cancel_state" | "return_state" | "deadline_at" | "deadline_date_only">;
 export type Run = Pick<Row<"fulfillment_runs">, "kind" | "state">;
 export type DeadlineKind = S["HomeTaskDeadline"]["kind"];
