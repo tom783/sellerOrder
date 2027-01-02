@@ -1162,6 +1162,7 @@ export interface PoLinesTable {
   updated_at: Generated<Date>;
   mapping_multiplier: number | null;
   left_unsent: ColumnType<boolean | null, undefined, never>;
+  line_number: ColumnType<string, undefined, never>;
 }
 
 export interface PortalGrantsTable {

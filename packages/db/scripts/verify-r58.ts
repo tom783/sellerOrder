@@ -101,8 +101,10 @@ async function history(f: Fixture, kind: History) {
   const tables = ["fulfillment_runs", "state_events", "purchase_orders", "po_lines", "delivery_attempts"];
   const triggerSql = "SELECT tgrelid::regclass::text tab,tgname,tgenabled FROM pg_trigger WHERE NOT tgisinternal AND tgrelid=ANY($1::regclass[]) ORDER BY tab,tgname";
   const before = (await db.query(triggerSql, [tables])).rows;
-  assert(before.every(t => t.tgenabled === "O"));
+  assert(before.every(t => t.tgenabled === (t.tgname === "po_line_number" ? "A" : "O")));
   for (const table of tables) await db.query(`ALTER TABLE ${table} DISABLE TRIGGER USER`);
+  // 줄의 번호는 비울 수 없고 이 trigger만 붙인다(DB.md §16.6).
+  const numbered = "ALTER TABLE po_lines ENABLE ALWAYS TRIGGER po_line_number"; await db.query(numbered);
   let run = f.run;
   if (kind === "current_send") {
     // 기존 ORD02 v1과 겹치지 않고, 저장된 과거 사건 v2 <= 직접 이력의 v3이다.
@@ -130,6 +132,7 @@ async function history(f: Fixture, kind: History) {
   // 직접 과거 자료의 실제 FK/UNIQUE/CHECK를 먼저 끝낸다. 목표 guard는 아직 새 ORD34를 받지 않았다.
   await db.query("SET CONSTRAINTS ALL IMMEDIATE");
   for (const table of tables) await db.query(`ALTER TABLE ${table} ENABLE TRIGGER USER`);
+  await db.query(numbered);
   assert.deepEqual((await db.query(triggerSql, [tables])).rows, before);
   await db.query("SET CONSTRAINTS ALL DEFERRED");
   const facts = (await db.query("SELECT count(*)::int n FROM state_events e JOIN fulfillment_runs h ON h.seller_id=e.seller_id AND h.id=e.fulfillment_id WHERE h.id=$1 AND e.aggregate_version>0 AND e.aggregate_version<=h.version", [run])).rows[0].n;

@@ -271,6 +271,10 @@
     {
       "file": "20270102010000_line_left_unsent.sql",
       "sha256": "9a4c10b11fb4117dce1645fa329597eb78dd710d4b2ec01531c9d9e6012a95ee"
+    },
+    {
+      "file": "20270102020000_po_line_number.sql",
+      "sha256": "241037a313dda4300bc2ca7a75fe1444ef89917e8712fbca9233da84e662073e"
     }
   ],
   "schema": [
@@ -3107,6 +3111,30 @@
     },
     {
       "proname": "so_line_multiplier_guard",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_line_number_assign",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_line_number_draw",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_line_number_guard",
       "prosecdef": false,
       "owner": "sellerorder_owner",
       "acl": [
