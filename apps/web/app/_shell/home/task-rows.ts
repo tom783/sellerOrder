@@ -41,8 +41,26 @@ export const listedName = ({ listing, target }: Pick<DetailTask, "listing" | "ta
 export const taskIdentity = ({ id, processingAction, target }: Pick<DetailTask, "id" | "processingAction" | "target">) => !processingAction || !target ? id
   : JSON.stringify([processingAction, target.kind, target.id ?? null, target.salesSourceId && target.listingIdentity ? listingKey({ salesSourceId: target.salesSourceId, listingIdentity: target.listingIdentity }) : null, ...(target.scope ? [target.scope] : [])]);
 
-/** 평소 다른 화면으로 가는 줄도 종료 상태에서는 그 일의 상세를 연다. */
-export const processingTaskKey = (task: Parameters<typeof taskIdentity>[0]) => `processing-task:${taskIdentity(task)}`;
+/** 처리 대상 주소는 표시줄의 현재 상태와 별개다. */
+export const processingTaskPrefix = "processing-task:";
+export const processingTaskKey = (task: Parameters<typeof taskIdentity>[0]) => `${processingTaskPrefix}${taskIdentity(task)}`;
+
+export function rowProcessingTaskKey(row: TaskRow) {
+  if (row.kind === "dispatch") return processingTaskKey({ id: row.id, processingAction: "send_batch", target: { kind: "batch", id: row.dispatch!.id } });
+  if (row.kind === "supplier" || row.kind === "unlinked_sale") return processingTaskKey(row);
+  return null;
+}
+
+/** 종료 상세를 열었던 주소에서 현재 열린 할 일이 가는 곳. */
+export function reopenedTaskDestination(task: DetailTask): Extract<RowOpens, { in: "batch" | "away" }> | null {
+  if (task.target?.kind === "batch" && task.target.id && (task.processingAction === "send_batch" || task.taskKind === "dispatch_after_due")) {
+    return { in: "batch", batchId: task.target.id };
+  }
+  if (task.relation === "unlinked_sale" && task.processingAction === "mapping" && taskKey(task) === null) {
+    return { in: "away", path: "/products/mapping" };
+  }
+  return null;
+}
 
 /** 발주 요약에서 연결되지 않은 판매의 할 일 하나를 상세로 연다. */
 export const unlinkedTaskDetailKey = (task: DetailTask) => `unlinked-task:${taskIdentity(task)}`;
@@ -56,14 +74,14 @@ export function rowOpens(row: TaskRow): RowOpens {
   switch (row.kind) {
     case "product": case "shared": return { in: "product", productId: row.representativeProductId! };
     case "dispatch": return row.state
-      ? { in: "task", key: processingTaskKey({ id: row.id, processingAction: "send_batch", target: { kind: "batch", id: row.dispatch!.id } }) }
+      ? { in: "task", key: rowProcessingTaskKey(row)! }
       : { in: "batch", batchId: row.dispatch!.id };
     case "supplier": return row.supplierTask!.taskKind === "dispatch_time_missing" ? { in: "task", key: supplierKey(row.target!) }
-      : row.state ? { in: "task", key: processingTaskKey(row) } : { in: "batch", batchId: row.target!.id! };
+      : row.state ? { in: "task", key: rowProcessingTaskKey(row)! } : { in: "batch", batchId: row.target!.id! };
     case "unlinked_claim": return { in: "task", key: claimKey(row.listing!) };
     case "unlinked_sale": {
       const key = saleKey(row.badge?.kind, row.target);
-      return row.state ? { in: "task", key: key ?? processingTaskKey(row) } : key ? { in: "task", key } : { in: "away", path: "/products/mapping" };
+      return row.state ? { in: "task", key: key ?? rowProcessingTaskKey(row)! } : key ? { in: "task", key } : { in: "away", path: "/products/mapping" };
     }
   }
 }

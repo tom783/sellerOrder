@@ -22,7 +22,7 @@ import { useHomeSelection } from "./selection-state.tsx";
 import { useHomeTaskCheck, useListNews } from "./task-check.tsx";
 import { confirmedLabel } from "./task-format.ts";
 import { TaskRecheck, TaskUnchecked } from "./task-recheck.tsx";
-import { foldText, listRowIdentity, rowKey, rowName, rowNote, rowOpens, taskGroups } from "./task-rows.ts";
+import { foldText, listRowIdentity, rowProcessingTaskKey, rowKey, rowName, rowNote, rowOpens, taskGroups } from "./task-rows.ts";
 import { useNow } from "./use-now.ts";
 
 type RowPage = z.infer<typeof homeTaskRowPageSchema>;
@@ -67,7 +67,11 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
   const old = read.state.status === "error" && read.state.error.code === unsupportedServer;
   // 보이는 순서대로 둔다. 저절로 여는 첫 줄이 화면의 첫 줄과 같아야 한다.
   const known = data?.items.filter((row): row is TaskRow & { unsupported: false } => !row.unsupported) ?? [], rows = taskGroups.flatMap(([group]) => known.filter(row => row.group === group));
-  const own = rows.filter(row => { const opens = rowOpens(row); return opens.in === "product" ? opens.productId === productId : opens.in === "batch" ? opens.batchId === batchId : opens.in === "task" && opens.key === taskKey; });
+  const own = rows.filter(row => {
+    if (taskKey !== null && rowProcessingTaskKey(row) === taskKey) return true;
+    const opens = rowOpens(row);
+    return opens.in === "product" ? opens.productId === productId : opens.in === "batch" ? opens.batchId === batchId : opens.in === "task" && opens.key === taskKey;
+  });
   // 고른 발주서가 접힌 자리에 있을 때만 서버에 접지 말라고 한다. 누를 때마다 보내면 목록을 처음부터 다시 읽는다.
   if (pin.place !== place) setPin({ place, batchId });
   else if (data && batchId !== null && pin.batchId !== batchId && !own.length) setPin({ place, batchId });
@@ -77,7 +81,7 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
 
   // 주소가 할 일을 지정했거나 사라진 할 일에서 돌아왔으면 같은 상품의 다른 줄을 저절로 고르지 않는다(R493).
   const fallback = addressedTask === null && (opened === null || !data?.hasMore) ? own[0] : undefined;
-  const selected = returnedFromDetail ? undefined : own.find(row => rowKey(row) === opened) ?? fallback, selectedKey = selected ? rowKey(selected) : null;
+  const selected = returnedFromDetail ? undefined : own.find(row => rowKey(row) === opened) ?? fallback, selectedKey = selected ? taskKey ?? rowKey(selected) : null;
   const selectedState = selected?.state, closedName = selectedState && selected ? rowName(selected).name : undefined;
   useEffect(() => {
     if (live && selectedKey !== null && (selectedKey !== opened || selectedState !== rowState || closedName !== closedRowName)) {

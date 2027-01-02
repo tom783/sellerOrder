@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { components } from "../api.generated.ts";
 import { listingIdentity, taskTargetSchema } from "../home-api.ts";
 import type { DetailTask } from "./product-tasks.ts";
+import { processingTaskPrefix } from "./task-rows.ts";
 
 export type TaskSelection = components["schemas"]["HomeTaskSelection"];
 const text = (max: number) => z.string().refine(value => Array.from(value).length <= max);
@@ -66,7 +67,7 @@ export function processingTaskRead(key: string | null): { selection: TaskSelecti
 
 /** 주소가 유효해도 선택 조건의 길이 제한을 넘으면 기존 전체 읽기를 쓴다. */
 export function taskReadForKey(key: string): { selection: TaskSelection | undefined } | null {
-  if (key.startsWith("processing-task:")) return processingTaskRead(key.slice("processing-task:".length));
+  if (key.startsWith(processingTaskPrefix)) return processingTaskRead(key.slice(processingTaskPrefix.length));
   if (key.startsWith("supplier:")) {
     const selection = taskSelectionSchema.safeParse({ kind: "processing_target", processingAction: "dispatch_time_missing",
       target: { kind: "supplier", id: key.slice("supplier:".length), salesSourceId: null, listingIdentity: null } }).data;

@@ -3,7 +3,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { z } from "zod";
 import type { components } from "../api.generated.ts";
 import { ReadFailure, homeCoverage, observation, readApi, type HomeFilter, type ReadQuery } from "../api.ts";
-import { hasNewName, homeTaskRowPageSchema, homeTaskSchema, isClosedTask, newNames, sameHomeSnapshot, supplierTaskSchema, type BadgeKind, type HomeSummary, type HomeTaskTarget, type TaskDeadline, type TaskFields, type TaskRow } from "../home-api.ts";
+import { hasNewName, homeTaskRowPageSchema, homeTaskSchema, isClosedTask, newNames, sameHomeSnapshot, supplierTaskSchema, taskTargetSchema, type BadgeKind, type HomeSummary, type HomeTaskTarget, type TaskDeadline, type TaskFields, type TaskRow } from "../home-api.ts";
 import { useWorkData } from "../work-data.tsx";
 import { useHomeTaskCheck } from "./task-check.tsx";
 import { byBadgeOrder } from "./task-format.ts";
@@ -14,6 +14,7 @@ import { isWaitingSupplier, matchesTaskSelection, taskReadForKey, taskSelectionS
 const { products, urgent, dueAt, reason, badgeKind, deadline } = homeTaskSchema.shape;
 /** 이 화면이 아직 모르는 종류. 버리지 않고 이름과 까닭만 받아 "아직 만들지 않은 종류"로 보인다. */
 const newerTask = z.object({ id: z.string().min(1), ...newNames, processingAction: z.string().min(1).optional(),
+  target: z.union([taskTargetSchema, newNames.target]), state: homeTaskSchema.shape.state.optional().catch(undefined),
   category: z.string().min(1), products, urgent, dueAt, reason, badgeKind, deadline }).refine(hasNewName)
   .transform(value => ({ ...value, newer: true as const }));
 export type DetailTask = TaskFields & {

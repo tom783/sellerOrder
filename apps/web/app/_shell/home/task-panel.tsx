@@ -1,10 +1,13 @@
 "use client";
+import { useRouter, useSearchParams } from "next/navigation";
+import { workHref } from "../navigation.ts";
 import { useCallback, useEffect, useRef } from "react";
 import { useWorkData } from "../work-data.tsx";
 import { ClaimDetailResult } from "./claim-delivery-controls.tsx";
 import { useClaimDelivery, useClaimDeliveryResult } from "./claim-delivery-state.tsx";
 import { DispatchTimeMissing, dispatchTimeMissingHead } from "./dispatch-time-missing.tsx";
 import { isClosedTask } from "../home-api.ts";
+import { useDispatchState } from "./dispatch-state.tsx";
 import { useHomeFilter } from "./filter-state.ts";
 import { tasksOfKey, useShownTasks } from "./product-tasks.ts";
 import { productHead, SelectionHead } from "./selection-head.tsx";
@@ -12,8 +15,9 @@ import { useHomeSelection } from "./selection-state.tsx";
 import { TaskActions, TaskFolds, TaskHead, TaskNotices, TaskResolved } from "./task-detail.tsx";
 import { taskDue, taskName } from "./task-format.ts";
 import { taskKindView, type TaskBodyProps } from "./task-kinds.tsx";
-import { closedTaskLabel, isSupplierKey, listedName, matchesSaleAddress, taskIdentity } from "./task-rows.ts";
+import { closedTaskLabel, isSupplierKey, listedName, matchesSaleAddress, processingTaskPrefix, reopenedTaskDestination, taskIdentity } from "./task-rows.ts";
 import { taskReadForKey } from "./task-selection.ts";
+import { unrelatedTaskTitle } from "./unrelated-task-copy.ts";
 import { useNow } from "./use-now.ts";
 import { focusList, useRecheck } from "./use-recheck.tsx";
 import { useAddressedTask, useViewed } from "./use-viewed.ts";
@@ -21,7 +25,8 @@ import { useAddressedTask, useViewed } from "./use-viewed.ts";
 const noProduct = { status: "failed" } as const;
 /** 상품으로 찾을 수 없는 할 일의 상세(R393): 발주 시각이 없어 기다리는 주문, 상품과 연결되지 않은 주문의 취소·반품, 내 상품이 삭제된 연결 확인. */
 export function TaskPanel({ taskKey }: { taskKey: string }) {
-  const { homeFilter } = useHomeFilter(), { rowState, closedRowName, rowSettled, addressedTask: initialTask, dropTask } = useHomeSelection(), { home } = useWorkData(), now = useNow();
+  const { homeFilter } = useHomeFilter(), { rowState, closedRowName, rowSettled, addressedTask: initialTask, dropTask } = useHomeSelection(), { home, setConnectionSnapshot } = useWorkData(), now = useNow();
+  const router = useRouter(), search = useSearchParams(), { unfold } = useDispatchState();
   const supplier = isSupplierKey(taskKey), shown = useShownTasks(taskKey, "all", rowState), { check, failed, fresh, round } = shown;
   const { clear } = useClaimDelivery(), { result, confirmation } = useClaimDeliveryResult(taskKey, shown);
   const found = check ? tasksOfKey(check, taskKey, homeFilter) : [], supplierTask = check?.supplierTask;
@@ -54,8 +59,24 @@ export function TaskPanel({ taskKey }: { taskKey: string }) {
   const single = tasks.length === 1, view = !unresolved && single && !supplier ? taskKindView(tasks[0]!) : null;
   const head = supplier ? dispatchTimeMissingHead : view?.head ?? productHead;
   const first = tasks[0];
+  const destination = taskKey.startsWith(processingTaskPrefix) && fresh && !rowState && first?.state && !first.newer
+    && !isClosedTask(first.state) ? reopenedTaskDestination(first) : null;
+  const reopenPath = destination?.in === "away" ? destination.path : null;
+  const reopenBatch = destination?.in === "batch" ? destination.batchId : null;
+  useEffect(() => {
+    const params = new URLSearchParams(search);
+    if (reopenBatch) {
+      unfold();
+      router.replace(workHref("/", params, null, { batchId: reopenBatch, row: first?.group }), { scroll: false });
+    } else if (reopenPath) {
+      setConnectionSnapshot(home.state.status === "ready" ? home.state.data.connectionSummary.snapshot : undefined);
+      router.replace(workHref(reopenPath, params, null), { scroll: false });
+    }
+  }, [first?.group, home.state, reopenBatch, reopenPath, router, search, setConnectionSnapshot, unfold]);
+
+  if (destination) return null;
   const name = success?.name ?? closedRowName ?? (first ? supplier ? supplierTask!.supplierName
-    : first.relation === "unrelated" ? first.reason
+    : first.relation === "unrelated" ? unrelatedTaskTitle(first)
       : first.products[0]?.productName ?? listedName(first) : confirmation ? result?.name : undefined);
   const body = (task: typeof tasks[number]) => {
     if (rowState && !fresh) return <TaskResolved />;

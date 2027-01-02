@@ -107,15 +107,21 @@ function ClosedTask({ task, productId, single }: TaskBodyProps) {
   const option = task.products.find(product => product.productId === productId)?.optionName ?? task.listing?.optionName ?? task.target?.listingIdentity?.optionText;
   const channels = task.salesChannels?.map(channel => channel.name).join(" · ");
   const order = task.detail?.orderNumber;
-  return <><TaskResolved />{(single || option || channels || order) && <TaskRows rows={[
-    single && ["처리할 일", taskName(task)], !!option && ["판매 옵션", option], !!channels && ["판매채널", channels], !!order && ["주문번호", order],
+  const showKind = single && task.relation !== "unrelated";
+  return <><TaskResolved />{(showKind || option || channels || order) && <TaskRows rows={[
+    showKind && ["처리할 일", taskName(task)], !!option && ["판매 옵션", option], !!channels && ["판매채널", channels], !!order && ["주문번호", order],
   ]} />}</>;
 }
 const closed: TaskKindView = { Body: ClosedTask };
+const closedDispatch: TaskKindView = { ...closed, head: "발주 요약" };
+const closedUnrelated: TaskKindView = { ...closed, head: "상품과 무관한 할 일" };
 
 /** 할 일의 종류를 고르는 한 곳. 새 종류는 여기에 더한다. */
 export function taskKindView(task: DetailTask): TaskKindView {
-  if (isClosedTask(task.state)) return closed;
+  if (isClosedTask(task.state)) {
+    if (task.group === "pending_dispatch" || task.taskKind === "dispatch_after_due") return closedDispatch;
+    return task.relation === "unrelated" ? closedUnrelated : closed;
+  }
   if (task.newer) return unbuilt;
   const kind = task.taskKind ?? "", own = (kind === "inventory_out_of_stock" ? soldOutView(task) : stockViews[kind]) ?? (task.detail && supplyViews[kind]) ?? badgeView(task);
   if (own) return own;
