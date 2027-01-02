@@ -3,7 +3,7 @@
 .task-head h1 { margin: 0; }
 .task-reason { display: flex; align-items: flex-start; gap: var(--space-related); min-height: 24px; margin-top: var(--space-stack); padding-block: calc((24px - var(--typography-item-line-height)) / 2); color: var(--color-status-caution-fg); font-size: var(--typography-item-font-size); font-weight: var(--typography-item-font-weight); line-height: var(--typography-item-line-height); }
 .task-reason[data-urgent] { color: var(--color-status-urgent-fg); }
-.task-reason.claim-delivery-result { color: var(--color-text-primary); }
+.task-reason:is(.claim-delivery-result, .task-resolved) { color: var(--color-text-primary); }
 .claim-delivery-result .menu-icon { background: var(--color-status-ok); }
 /* 두 줄이면 아이콘은 첫 줄에 맞춘다. */
 .task-reason .menu-icon { flex-basis: var(--size-icon-sm); width: var(--size-icon-sm); height: var(--size-icon-sm); margin-top: calc((var(--typography-item-line-height) - var(--size-icon-sm)) / 2); }

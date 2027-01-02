@@ -209,7 +209,7 @@ export interface paths {
         };
         /**
          * 전체·긴급·남은 할 일의 처리 줄과 상품과 무관한 일 조회
-         * @description 원 예외 행 목록이 아닌 읽기 전용 처리 줄 또는 가운데 표시줄이다. 같은 연결 줄의 개별 주문 예외를 합치고 같은 처리 ID를 긴급과 남은 할 일에 중복 배치하지 않는다. filter 생략은 전체 할 일 선택과 같다. q는 view=rows에서만, productId는 view=tasks(생략 포함)에서만 허용한다. 표시 기간은 받지 않는다. view=rows에서는 scope/category를 받지 않는다. 요약은 검색과 독립이다. 원 예외 상세·조치는 기존 getException 등에서 현재 권한/판을 재확인한다.
+         * @description 원 예외 행 목록이 아닌 읽기 전용 처리 줄 또는 가운데 표시줄이다. 같은 연결 줄의 개별 주문 예외를 합치고 같은 처리 ID를 긴급과 남은 할 일에 중복 배치하지 않는다. filter 생략은 전체 할 일 선택과 같다. q는 view=rows에서만, productId는 view=tasks(생략 포함)에서만 허용한다. 표시 기간은 받지 않는다. view=rows에서는 scope/category를 받지 않는다. 요약은 검색과 독립이다. 원 예외 상세·조치는 기존 getException 등에서 현재 권한/판을 재확인한다. R538에 따라 이어 읽는 처리 줄과 표시줄은 현재 종료 상태를 표시하되 최초 집합·순서·묶음·건수를 유지한다. 종료 줄은 처리할 수 없다.
          */
         get: operations["listHomeTasks"];
         put?: never;
@@ -1439,8 +1439,11 @@ export interface components {
             /** @enum {string} */
             relation: "product" | "unlinked_sale" | "unrelated" | "unlinked_claim" | "unlinked_order";
             products: components["schemas"]["HomeTaskProduct"][];
-            /** @enum {string} */
-            state: "열림" | "긴급" | "담당중" | "미룸";
+            /**
+             * @description R538. 읽는 시점의 상태다. 열린 근거가 있으면 그 근거로 정하고 모두 닫혔으면 마지막으로 닫힌 근거를 따른다. 다시 열린 근거가 있으면 열린 상태로 돌아간다.
+             * @enum {string}
+             */
+            state: "열림" | "긴급" | "담당중" | "미룸" | "해결됨" | "자동해소됨";
             /** Format: date-time */
             dueAt: string | null;
             reason: string;
@@ -1463,7 +1466,7 @@ export interface components {
             listing?: components["schemas"]["HomeTaskListing"];
             /** @description 상세 정보 줄의 값. 필드가 없으면 옛 서버이거나 더 줄 값이 없는 할 일이다. */
             detail?: components["schemas"]["HomeTaskDetail"];
-        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
         /** @description 읽기용 처리 대상. listing_connection은 DB §3.2/Q03의 seller/source와 두 원문 정확값 영역을 재사용하며 저장행 UUID·parent 승인 UUID를 그룹 키로 쓰지 않는다. 다른 대상은 기존의 현재 인가된 실체 ID다. connection.id는 범위를 합성하지 않은 기존 연결 ID이며 범위가 필요한 원인에만 scope를 넣고 나머지는 null 대신 생략한다. 처리 action은 안정된 동작 분류이며 scope를 문자열에 붙이지 않는다. 새 영속 테이블이나 쓰기 capability가 아니다. */
         HomeTaskTarget: {
             /** @enum {string} */
@@ -1962,6 +1965,11 @@ export interface components {
              */
             requestedAt?: string | null;
         };
+        /**
+         * @description R538. 같은 홈 스냅숏에서 줄의 근거가 모두 닫힌 상태. 마지막으로 닫힌 근거를 따른다.
+         * @enum {string}
+         */
+        HomeTaskClosedState: "해결됨" | "자동해소됨";
         /** @description 전체 대상을 정규화·긴급 제외·종류별 유일 귀속한 뒤 filter/scope/category를 AND 적용해 total을 세고 페이지를 자른다. 요청 filter 생략은 응답 filter=all이며 종류 미지정일 때 total은 summary의 urgent와 remainingTodos 합이다. unrelated는 해당 무관 수의 합이다. urgent/remaining 및 종류 지정은 해당 집계와 같다. 이 처리 줄 조회는 화면 표시줄 조회와 구별한다. 순서는 긴급→열린 줄(담당중 포함)→미룸, 같은 단계는 dueAt 오름차순 NULL 마지막→처리 ID Unicode scalar 오름차순이다. 처리 줄을 페이지 사이에서 나누지 않는다. hasMore는 nextCursor!=null과 같다. partial의 빈 페이지는 확인된 0이 아니다. productId를 주면 상품 조건까지 적용한 뒤 total을 세고 페이지를 자른다. coverage와 total은 그 상품 상세의 요청 범위 전체에 대한 값이고 후속 페이지에도 같다. 미확인 근거가 그 범위에 영향을 줄 수 있으면 complete로 답하지 않는다. taskSelection도 적용한 전체 범위의 coverage와 total을 모든 쪽에 동일하게 반환한다. */
         HomeTaskPage: {
             items: components["schemas"]["HomeTask"][];
@@ -2009,6 +2017,8 @@ export interface components {
             /** @description 검색에 맞은 대표 아닌 상품의 이름. 그 외 null */
             matchedProductName: string | null;
             taskCount: number;
+            /** @description 표시줄에 모인 할 일이 모두 닫힌 경우만 제공한다. 열린 근거가 있는 줄은 생략한다. 종료 상태는 줄 수·순서·묶음별 수·확인 여부를 바꾸지 않는다. */
+            state?: components["schemas"]["HomeTaskClosedState"];
             /** @description 선택된 일 가운데 긴급이 하나라도 있음 */
             urgent: boolean;
             /** @description 공유 일 또는 미연결 판매의 해당 snapshot HomeTask.id */

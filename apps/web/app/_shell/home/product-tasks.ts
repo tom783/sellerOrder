@@ -3,11 +3,11 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { z } from "zod";
 import type { components } from "../api.generated.ts";
 import { ReadFailure, homeCoverage, observation, readApi, type HomeFilter, type ReadQuery } from "../api.ts";
-import { hasNewName, homeTaskRowPageSchema, homeTaskSchema, newNames, sameHomeSnapshot, supplierTaskSchema, type BadgeKind, type HomeSummary, type HomeTaskTarget, type TaskDeadline, type TaskFields, type TaskRow } from "../home-api.ts";
+import { hasNewName, homeTaskRowPageSchema, homeTaskSchema, isClosedTask, newNames, sameHomeSnapshot, supplierTaskSchema, type BadgeKind, type HomeSummary, type HomeTaskTarget, type TaskDeadline, type TaskFields, type TaskRow } from "../home-api.ts";
 import { useWorkData } from "../work-data.tsx";
 import { useHomeTaskCheck } from "./task-check.tsx";
 import { byBadgeOrder } from "./task-format.ts";
-import { inFilter, isSupplierKey, taskInRow, taskKey, unlinkedTaskDetailKey } from "./task-rows.ts";
+import { inFilter, isSupplierKey, taskInRow, taskKey, unlinkedTaskDetailKey, processingTaskKey } from "./task-rows.ts";
 
 import { isWaitingSupplier, matchesTaskSelection, taskReadForKey, taskSelectionSchema, type TaskSelection } from "./task-selection.ts";
 
@@ -17,7 +17,7 @@ const newerTask = z.object({ id: z.string().min(1), ...newNames, processingActio
   category: z.string().min(1), products, urgent, dueAt, reason, badgeKind, deadline }).refine(hasNewName)
   .transform(value => ({ ...value, newer: true as const }));
 export type DetailTask = TaskFields & {
-  id: string; processingAction?: string; group?: string; taskKind?: string; category: string; relation?: string; products: z.infer<typeof products>; urgent: boolean; dueAt: string | null; reason: string;
+  id: string; processingAction?: string; group?: string; taskKind?: string; category: string; relation?: string; state?: components["schemas"]["HomeTask"]["state"]; products: z.infer<typeof products>; urgent: boolean; dueAt: string | null; reason: string;
   target?: { kind: string } & Partial<Pick<HomeTaskTarget, "id" | "salesSourceId" | "listingIdentity" | "scope">>; badgeKind?: BadgeKind | null; deadline?: TaskDeadline | null;
   dispatchAttention?: unknown; recommendedOrderQuantity?: number | null; stockCauses?: ("own" | "trading_partner")[]; newer?: true;
 };
@@ -140,28 +140,30 @@ const isProductTask = (task: DetailTask, productId: string) => task.group !== "p
  * 고른 줄이 없어졌으면 고른 칸에 드는 첫 건을 편다. 보낼 발주는 발주서의 줄이라(DEC-046), 발주 시각이 없어 기다리는 주문은 공급처의 줄이라 상품 상세에 넣지 않는다.
  */
 export function tasksOf(check: TaskCheck, productId: string, filter: HomeFilter | null = null, row: string | null = null) {
-  const tasks = check.items.filter(task => isProductTask(task, productId)).sort(byBadgeOrder);
+  const tasks = check.items.filter(task => isProductTask(task, productId)).sort(byAvailableBadge);
   const first = row === null ? undefined : tasks.find(task => inFilter(task, filter) && taskInRow(task, row));
   return tasks.sort(byFilter(filter, first));
 }
+/** 같은 줄에서는 열린 할 일이 종료된 일보다 배지와 상세의 첫 자리에 온다. */
+const byAvailableBadge = (a: DetailTask, b: DetailTask) => Number(isClosedTask(a.state)) - Number(isClosedTask(b.state)) || byBadgeOrder(a, b);
 /** 제 줄로 여는 할 일. 한 연결 줄의 취소·반품은 여럿일 수 있고 상품의 할 일과 같은 순서로 보인다. */
 export const tasksOfKey = (check: TaskCheck, key: string, filter: HomeFilter | null = null) => check.items
-  .filter(task => taskKey(task) === key || task.relation === "unlinked_sale" && unlinkedTaskDetailKey(task) === key
-    || isSupplierKey(key) && taskKey(task) === key.toLowerCase()).sort(byBadgeOrder).sort(byFilter(filter));
+  .filter(task => processingTaskKey(task) === key || taskKey(task) === key || task.relation === "unlinked_sale" && unlinkedTaskDetailKey(task) === key
+    || isSupplierKey(key) && taskKey(task) === key.toLowerCase()).sort(byAvailableBadge).sort(byFilter(filter));
 
 /** 이번 홈 요약과 같은 선택·회차·기준에서 확인한 할 일. */
-export function useTaskCheck({ productId, selection, active = true }: Condition & { active?: boolean }) {
+export function useTaskCheck({ productId, selection, active = true, rowState }: Condition & { active?: boolean; rowState?: TaskRow["state"] }) {
   const { home } = useWorkData();
   const { reportTasks } = useHomeTaskCheck();
   const data = active && home.state.status === "ready" ? home.state.data : null, { retry: reload, expire, round } = home;
   const selected = encoded(selection);
-  const [result, setResult] = useState<{ home: HomeSummary; round: number; productId?: string; selected?: string; check: TaskCheck | null; error?: ReadFailure } | null>(null);
-  const isCurrent = useEffectEvent((basis: HomeSummary, visit: number, product?: string, key?: string) =>
-    data === basis && round === visit && productId === product && selected === key);
+  const [result, setResult] = useState<{ home: HomeSummary; round: number; productId?: string; selected?: string; rowState?: TaskRow["state"]; check: TaskCheck | null; error?: ReadFailure } | null>(null);
+  const isCurrent = useEffectEvent((basis: HomeSummary, visit: number, product: string | undefined, key: string | undefined, state: TaskRow["state"]) =>
+    data === basis && round === visit && productId === product && selected === key && rowState === state);
   useEffect(() => {
     if (!data) return;
     const controller = new AbortController();
-    const current = () => !controller.signal.aborted && isCurrent(data, round, productId, selected);
+    const current = () => !controller.signal.aborted && isCurrent(data, round, productId, selected, rowState);
     const onUnknown = () => { if (current()) reportTasks(data.snapshot, true); };
     const reportWhole = (check: TaskCheck) => {
       if (!current()) return;
@@ -173,17 +175,17 @@ export function useTaskCheck({ productId, selection, active = true }: Condition 
     read.then(check => {
       if (!current()) return;
       if (productId === undefined && selected === undefined) reportWhole(check);
-      setResult({ home: data, round, productId, selected, check });
+      setResult({ home: data, round, productId, selected, rowState, check });
     }).catch(error => {
       if (!current()) return;
       // 표시줄과 상세가 동시에 기준을 거부해도 같은 기준에서 한 번만 요약부터 읽는다.
       if (!(error instanceof ReadFailure && error.restartList && expire(error.code))) {
-        setResult({ home: data, round, productId, selected, check: null, error: error instanceof ReadFailure ? error : undefined });
+        setResult({ home: data, round, productId, selected, rowState, check: null, error: error instanceof ReadFailure ? error : undefined });
       }
     });
     return () => controller.abort();
-  }, [data, round, productId, selected, expire, reportTasks]);
-  const current = result && result.home === data && result.round === round && result.productId === productId && result.selected === selected ? result : null;
+  }, [data, round, productId, selected, rowState, expire, reportTasks]);
+  const current = result && result.home === data && result.round === round && result.productId === productId && result.selected === selected && result.rowState === rowState ? result : null;
   const error = active && home.state.status === "error" ? home.state.error : current?.error;
   return { check: current?.check ?? null, failed: active && home.state.status === "error" || current?.check === null, error, retry: reload };
 }
@@ -193,11 +195,11 @@ export function useTaskCheck({ productId, selection, active = true }: Condition 
  * round는 앞의 확인(실패 포함) 뒤에 새로 확인할 때마다 는다. 함께 보이는 값도 그때 다시 읽는다.
  * fresh일 때만 처리할 수 있고, failed는 마지막으로 읽기에 실패한 뒤 아직 다시 확인하지 못했다는 뜻이다.
  */
-export function useShownTasks(picked: string, scope: "all" | "product" = "all") {
+export function useShownTasks(picked: string, scope: "all" | "product" = "all", rowState?: TaskRow["state"]) {
   const productId = scope === "product" ? picked : undefined;
   const taskRead = scope === "all" ? taskReadForKey(picked) : null;
   const invalid = productId !== undefined ? !isProductId(productId) : taskRead === null;
-  const { check, failed: readFailed, error: readError, retry } = useTaskCheck({ productId, selection: taskRead?.selection, active: !invalid });
+  const { check, failed: readFailed, error: readError, retry } = useTaskCheck({ productId, selection: taskRead?.selection, active: !invalid, rowState });
   const failed = invalid || readFailed, error = invalid ? invalidCondition() : readError;
   const [shown, setShown] = useState<{ picked: string; check: TaskCheck | null; failed: boolean; round: number }>({ picked, check, failed, round: 0 });
   const last = shown.picked === picked ? shown : { picked, check: null, failed: false, round: shown.round };

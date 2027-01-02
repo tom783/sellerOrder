@@ -59,12 +59,14 @@ function processingAddress(key: string | null) {
   return target ? { kind: "processing_target" as const, processingAction, target } : null;
 }
 
-export function processingSelection(key: string | null): TaskSelection | null {
-  return taskSelectionSchema.safeParse(processingAddress(key)).data ?? null;
+export function processingTaskRead(key: string | null): { selection: TaskSelection | undefined } | null {
+  const address = processingAddress(key);
+  return address ? { selection: taskSelectionSchema.safeParse(address).data } : null;
 }
 
 /** 주소가 유효해도 선택 조건의 길이 제한을 넘으면 기존 전체 읽기를 쓴다. */
 export function taskReadForKey(key: string): { selection: TaskSelection | undefined } | null {
+  if (key.startsWith("processing-task:")) return processingTaskRead(key.slice("processing-task:".length));
   if (key.startsWith("supplier:")) {
     const selection = taskSelectionSchema.safeParse({ kind: "processing_target", processingAction: "dispatch_time_missing",
       target: { kind: "supplier", id: key.slice("supplier:".length), salesSourceId: null, listingIdentity: null } }).data;

@@ -36,7 +36,7 @@ const batchIds = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
 export function TaskList({ products }: { products: ProductIndexProps }) {
   const { home, productQuery: query } = useWorkData();
   const { homeFilter } = useHomeFilter();
-  const { productId, batchId, taskKey, addressedTask, row: opened, settleRow, unrelated: unrelatedOpen, selectUnrelated, clearUnrelated, undecided, suggest, expanded, setExpanded, missed, returnedFromDetail, awaitingTaskChoice } = useHomeSelection();
+  const { productId, batchId, taskKey, addressedTask, row: opened, rowState, closedRowName, settleRow, unrelated: unrelatedOpen, selectUnrelated, clearUnrelated, undecided, suggest, expanded, setExpanded, missed, returnedFromDetail, awaitingTaskChoice } = useHomeSelection();
   const { reportTasks } = useHomeTaskCheck();
   const { entry } = useClaimDelivery();
   const now = useNow();
@@ -78,7 +78,12 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
   // 주소가 할 일을 지정했거나 사라진 할 일에서 돌아왔으면 같은 상품의 다른 줄을 저절로 고르지 않는다(R493).
   const fallback = addressedTask === null && (opened === null || !data?.hasMore) ? own[0] : undefined;
   const selected = returnedFromDetail ? undefined : own.find(row => rowKey(row) === opened) ?? fallback, selectedKey = selected ? rowKey(selected) : null;
-  useEffect(() => { if (selectedKey !== null && selectedKey !== opened) settleRow(selectedKey); }, [selectedKey, opened, settleRow]);
+  const selectedState = selected?.state, closedName = selectedState && selected ? rowName(selected).name : undefined;
+  useEffect(() => {
+    if (live && selectedKey !== null && (selectedKey !== opened || selectedState !== rowState || closedName !== closedRowName)) {
+      settleRow(selectedKey, selectedState, closedName);
+    }
+  }, [live, selectedKey, selectedState, closedName, opened, rowState, closedRowName, settleRow]);
 
   // 처음 연 상세. 홈 안에서 열 수 있는 첫 줄, 없으면 상품과 무관한 할 일이다(R393).
   const first = live && !old ? rows.find(row => rowOpens(row).in !== "away") : undefined;
@@ -180,7 +185,7 @@ function Row({ row, now, selected, onOpen }: { row: TaskRow; now: number; select
   const open = () => { onOpen(); if (opens.in === "batch") unfold(); };
   return <Link className={controlClass("row", "task-row")} data-kind={row.kind} data-claim-list-key={listRowIdentity(row)} href={href} scroll={false} aria-current={selected || undefined} onClick={opens.in === "away" ? undefined : open}>
     <span className="task-row-text"><strong>{name}{extra && <span> {extra}</span>}</strong>
-      {note && <span className="task-note" data-shape={note.shape} data-urgent={row.urgent || undefined}>{note.text}</span>}</span>
+      {note && <span className="task-note" data-shape={note.shape} data-urgent={row.urgent && note.shape !== "closed" || undefined}>{note.text}</span>}</span>
     {selected && <MenuIcon name="check" />}
     {/* 연결 필요처럼 판매 금액을 모르는 줄은 비운다. 0원으로 적지 않는다. */}
     {row.sortRevenue && <span className="task-amount">{row.sortRevenue.amount.toLocaleString("ko-KR")}원</span>}

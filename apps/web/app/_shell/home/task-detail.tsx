@@ -6,6 +6,10 @@ import { MenuIcon } from "../menu-icon.tsx";
 import type { MenuId } from "../navigation.ts";
 import { ProductPhoto } from "../product-index.tsx";
 
+export function TaskResolved() {
+  return <p className="task-reason task-resolved" role="status"><MenuIcon name="circle-check" /><span>이미 해소됐어요</span></p>;
+}
+
 /** 할 일 상세의 뼈대(design/blocks/task-detail.md). 종류별 내용은 task-kinds.tsx에서 끼운다. */
 export function TaskHead({ name, photo }: { name: string; photo?: string | null }) {
   return <div className="task-head">{photo && <ProductPhoto url={photo} detail />}<h1 tabIndex={-1}>{name}</h1></div>;

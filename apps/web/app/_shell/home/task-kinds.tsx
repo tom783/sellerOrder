@@ -1,7 +1,7 @@
 "use client";
 import type { ComponentType } from "react";
 import type { IndexProduct } from "../api.ts";
-import type { ClaimTask } from "../home-api.ts";
+import { isClosedTask, type ClaimTask } from "../home-api.ts";
 import { LowStock } from "./low-stock.tsx";
 import { CollectionDelayed, CollectionNotice, ResumeNotice, SendBack } from "./claim-followup-tasks.tsx";
 import { AlreadyShipped, CanceledShipment, CancelWhileSending, ClaimCheck } from "./claim-check-tasks.tsx";
@@ -14,7 +14,8 @@ import { ShippingDeadline } from "./shipping-deadline.tsx";
 import { StockCheck, StockDiscrepancy } from "./stock-tasks.tsx";
 import { sharedTitle, SupplierNoResponse } from "./supplier-no-response.tsx";
 import { SupplyChanged, SupplyRemoved } from "./supply-tasks.tsx";
-import { claimTaskOf } from "./task-format.ts";
+import { TaskResolved, TaskRows } from "./task-detail.tsx";
+import { claimTaskOf, taskName } from "./task-format.ts";
 import { TrackingApplyCheck, TrackingCheck } from "./tracking-tasks.tsx";
 import { UnbuiltTask } from "./unbuilt-task.tsx";
 import type { Value } from "./use-checked-read.ts";
@@ -101,8 +102,20 @@ function badgeView(task: DetailTask): TaskKindView | null {
 }
 /** SERVICE_SPEC "할 일의 상세"에 제 줄이 있고 계약으로 가려지는 종류. 상세를 아직 만들지 않았어도 발송 마감으로 보이지 않는다. */
 const hasOwnDetail = (task: DetailTask) => Boolean(task.taskKind) || task.category === "송장" || task.category === "클레임";
+/** 종료된 일은 처리 부품을 열지 않고 이미 받은 정보만 보여 준다. */
+function ClosedTask({ task, productId, single }: TaskBodyProps) {
+  const option = task.products.find(product => product.productId === productId)?.optionName ?? task.listing?.optionName ?? task.target?.listingIdentity?.optionText;
+  const channels = task.salesChannels?.map(channel => channel.name).join(" · ");
+  const order = task.detail?.orderNumber;
+  return <><TaskResolved />{(single || option || channels || order) && <TaskRows rows={[
+    single && ["처리할 일", taskName(task)], !!option && ["판매 옵션", option], !!channels && ["판매채널", channels], !!order && ["주문번호", order],
+  ]} />}</>;
+}
+const closed: TaskKindView = { Body: ClosedTask };
+
 /** 할 일의 종류를 고르는 한 곳. 새 종류는 여기에 더한다. */
 export function taskKindView(task: DetailTask): TaskKindView {
+  if (isClosedTask(task.state)) return closed;
   if (task.newer) return unbuilt;
   const kind = task.taskKind ?? "", own = (kind === "inventory_out_of_stock" ? soldOutView(task) : stockViews[kind]) ?? (task.detail && supplyViews[kind]) ?? badgeView(task);
   if (own) return own;

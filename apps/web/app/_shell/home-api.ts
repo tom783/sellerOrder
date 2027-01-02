@@ -116,12 +116,16 @@ const dispatchAttention = z.object({ taskKind: z.literal("dispatch_after_due").n
 const laterKinds = new Set<string>(["dispatch_after_due", "dispatch_time_missing", "self_ship_tracking_required"]);
 /** 원인에 거래처가 든 재고 품절. 재고 할 일 가운데 이것만 기다리는 주문의 기한으로 급해진다(R390, T277-251). */
 const supplierSoldOut = (value: { taskKind?: string; stockCauses?: string[] }) => value.taskKind === "inventory_out_of_stock" && !!value.stockCauses?.includes("trading_partner");
+const closedTaskState = z.enum(["해결됨", "자동해소됨"]) satisfies z.ZodType<components["schemas"]["HomeTaskClosedState"]>;
+const taskState = z.enum(["열림", "긴급", "담당중", "미룸", ...closedTaskState.options]) satisfies z.ZodType<components["schemas"]["HomeTask"]["state"]>;
+export const isClosedTask = (state: unknown): state is z.infer<typeof closedTaskState> => state === "해결됨" || state === "자동해소됨";
+
 export const homeTaskSchema = z.object({ id: z.string().min(1), processingAction: z.string().min(1), target, category, urgent: z.boolean(),
   group: taskGroup.optional(),
   taskKind: taskKind.optional(),
   dispatchAttention: dispatchAttention.optional(),
   stockCauses: z.array(z.enum(["own", "trading_partner"])).min(1).optional(), recommendedOrderQuantity: z.number().int().min(1).nullable().optional(),
-  relation: taskRelation, products: z.array(taskProduct), ...badgeFields, listing: listing.optional(), state: z.enum(["열림", "긴급", "담당중", "미룸"]),
+  relation: taskRelation, products: z.array(taskProduct), ...badgeFields, listing: listing.optional(), state: taskState,
   dueAt: z.iso.datetime().nullable(), reason: z.string().min(1), affectedCount: count, actions: z.array(z.string()), ...detailFields,
 }).refine(value => (value.relation === "product") === (value.products.length > 0))
   .refine(value => value.relation !== "unrelated" || value.category === "연결·실행기" && ["connection", "device"].includes(value.target.kind))
@@ -133,7 +137,8 @@ export const homeTaskSchema = z.object({ id: z.string().min(1), processingAction
   .refine(value => value.taskKind !== "self_ship_tracking_required" || value.category === "송장" && value.relation === "product" && value.group !== undefined && value.target.kind === "order_item")
   .refine(value => !value.taskKind || laterKinds.has(value.taskKind) || (value.taskKind === "order_preparation" ? value.target.kind === "product" : value.target.kind === "sale_option"))
   .refine(value => !value.taskKind || laterKinds.has(value.taskKind) || ["mapping_missing_fields", "supplier_item_name_missing", "supply_connection_removed", "supply_product_reconfirmation"].includes(value.taskKind) || value.group === (value.taskKind === "inventory_out_of_stock" ? "stock_claim" : "connection_inventory"))
-  .refine(value => !["order_preparation", "inventory_reconfirmation"].includes(value.taskKind ?? "") || value.state === "열림")
+  .refine(value => !["order_preparation", "inventory_reconfirmation"].includes(value.taskKind ?? "") || value.state === "열림" || isClosedTask(value.state))
+  .refine(value => !isClosedTask(value.state) || value.actions.length === 0)
   .refine(value => value.taskKind !== "inventory_out_of_stock" || !!value.stockCauses && new Set(value.stockCauses).size === value.stockCauses.length)
   .refine(value => value.taskKind !== "inventory_low_stock" || value.recommendedOrderQuantity !== undefined)
   .refine(value => value.taskKind !== "supplier_item_name_missing" || value.dueAt !== null && value.group === (value.urgent ? "shipping_deadline" : "connection_inventory"))
@@ -172,7 +177,7 @@ export const supplierTaskSchema = z.object({ taskKind: supplierTaskKind, supplie
 // 새 선택 필드가 더 와도 쪽 전체를 거부하지 않도록 모르는 필드는 버리고 읽는다.
 const taskRow = z.object({ id: z.string().min(1), kind: rowKind, group: taskGroup,
   displayName: z.string().min(1).max(200), representativeProductId: z.string().min(1).nullable(), productCount: count,
-  matchedProductName: z.string().min(1).max(200).nullable(), taskCount: count.min(1), urgent: z.boolean(),
+  matchedProductName: z.string().min(1).max(200).nullable(), taskCount: count.min(1), urgent: z.boolean(), state: closedTaskState.optional(),
   sortRevenue: z.object({ amount: z.number().int().safe(), currency: z.literal("KRW") }).nullable(),
   taskId: z.string().min(1).optional(), target: target.optional(), processingAction: z.string().min(1).optional(), optionName: z.string().optional(), dispatch: dispatchRow.optional(),
   badge: taskBadge.nullable().optional().catch(null), listing: listing.optional(), supplierTask: supplierTaskSchema.optional(),
