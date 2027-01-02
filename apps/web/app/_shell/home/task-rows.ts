@@ -1,6 +1,6 @@
 import type { HomeTaskTarget, TaskBadge, TaskDeadline, TaskRow } from "../home-api.ts";
 import type { HomeFilter } from "../api.ts";
-import { shownName } from "../home-api.ts";
+import { isClosedTask, shownName } from "../home-api.ts";
 import { badgeNames, dayLabel, deadlinePassed, whenLabel } from "./task-format.ts";
 import type { DetailTask } from "./product-tasks.ts";
 
@@ -41,6 +41,22 @@ export const listedName = ({ listing, target }: Pick<DetailTask, "listing" | "ta
 export const taskIdentity = ({ id, processingAction, target }: Pick<DetailTask, "id" | "processingAction" | "target">) => !processingAction || !target ? id
   : JSON.stringify([processingAction, target.kind, target.id ?? null, target.salesSourceId && target.listingIdentity ? listingKey({ salesSourceId: target.salesSourceId, listingIdentity: target.listingIdentity }) : null, ...(target.scope ? [target.scope] : [])]);
 
+/** 처리 대상 주소는 표시줄의 현재 상태와 별개다. */
+export const processingTaskPrefix = "processing-task:";
+export const processingTaskKey = (task: Parameters<typeof taskIdentity>[0]) => `${processingTaskPrefix}${taskIdentity(task)}`;
+
+export function rowProcessingTaskKey(row: TaskRow) {
+  if (row.kind === "dispatch") return processingTaskKey({ id: row.id, processingAction: "send_batch", target: { kind: "batch", id: row.dispatch!.id } });
+  if (row.kind === "supplier" || row.kind === "unlinked_sale") return processingTaskKey(row);
+  return null;
+}
+
+/** 다시 열린 발주는 홈의 발주 요약에서 그 발주서를 연다. */
+export function reopenedBatchId(task: DetailTask) {
+  return task.target?.kind === "batch" && (task.processingAction === "send_batch" || task.taskKind === "dispatch_after_due")
+    ? task.target.id ?? null : null;
+}
+
 /** 발주 요약에서 연결되지 않은 판매의 할 일 하나를 상세로 연다. */
 export const unlinkedTaskDetailKey = (task: DetailTask) => `unlinked-task:${taskIdentity(task)}`;
 
@@ -52,12 +68,15 @@ export type RowOpens = { in: "product"; productId: string } | { in: "batch"; bat
 export function rowOpens(row: TaskRow): RowOpens {
   switch (row.kind) {
     case "product": case "shared": return { in: "product", productId: row.representativeProductId! };
-    case "dispatch": return { in: "batch", batchId: row.dispatch!.id };
-    case "supplier": return row.supplierTask!.taskKind === "dispatch_after_due" ? { in: "batch", batchId: row.target!.id! } : { in: "task", key: supplierKey(row.target!) };
+    case "dispatch": return row.state
+      ? { in: "task", key: rowProcessingTaskKey(row)! }
+      : { in: "batch", batchId: row.dispatch!.id };
+    case "supplier": return row.supplierTask!.taskKind === "dispatch_time_missing" ? { in: "task", key: supplierKey(row.target!) }
+      : row.state ? { in: "task", key: rowProcessingTaskKey(row)! } : { in: "batch", batchId: row.target!.id! };
     case "unlinked_claim": return { in: "task", key: claimKey(row.listing!) };
     case "unlinked_sale": {
       const key = saleKey(row.badge?.kind, row.target);
-      return key ? { in: "task", key } : { in: "away", path: "/products/mapping" };
+      return row.state ? { in: "task", key: key ?? rowProcessingTaskKey(row)! } : key ? { in: "task", key } : { in: "away", path: "/products/mapping" };
     }
   }
 }
@@ -119,8 +138,12 @@ function badgeText(badge: TaskBadge, row: Pick<TaskRow, "group" | "taskCount">, 
   return `${badgeNames[badge.kind]}${badge.multipleKinds ? " 외" : ""} · ${count}건`;
 }
 /** 줄의 아랫줄. shape가 plain이면 배지 면 없이 글만 적는다. */
-export type RowNote = { text: string; shape: "badge" | "plain" };
+export const closedTaskLabel = (state: unknown) => isClosedTask(state) ? state === "해결됨" ? state : "저절로 해결됨" : null;
+
+export type RowNote = { text: string; shape: "badge" | "plain" | "closed" };
 export function rowNote(row: TaskRow, now: number): RowNote | null {
+  const closed = closedTaskLabel(row.state);
+  if (closed) return { text: closed, shape: "closed" };
   if (row.kind === "dispatch") return { text: dispatchNote(row.dispatch!, row.urgent, now), shape: row.urgent ? "badge" : "plain" };
   if (row.kind === "supplier") {
     const task = row.supplierTask!;

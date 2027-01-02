@@ -32,7 +32,7 @@
 .task-amount { flex-shrink: 0; color: var(--color-text-secondary); font-size: var(--typography-item-regular-font-size); font-weight: var(--typography-item-regular-font-weight); line-height: var(--typography-item-regular-line-height); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .task-row[aria-current] .task-amount { color: inherit; font-weight: var(--typography-item-font-weight); }
 /* 색은 종류가 아니라 먼저 확인할 일에 드는지로 정한다. */
-.task-note { max-width: 100%; color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
+.task-note:not([data-shape=closed]) { max-width: 100%; color: var(--color-text-tertiary); font-size: var(--typography-label-font-size); font-weight: var(--typography-label-font-weight); line-height: var(--typography-label-line-height); }
 .task-note[data-shape=badge] { min-height: var(--size-badge); padding: calc((var(--size-badge) - var(--typography-label-medium-line-height)) / 2) var(--space-tight); border-radius: var(--radius-badge); background: var(--color-status-caution-bg); color: var(--color-status-caution-fg); font-size: var(--typography-label-medium-font-size); font-weight: var(--typography-label-medium-font-weight); line-height: var(--typography-label-medium-line-height); }
 .task-note[data-urgent] { color: var(--color-status-urgent-fg); }
 .task-note[data-shape=badge][data-urgent] { background: var(--color-status-urgent-bg); }

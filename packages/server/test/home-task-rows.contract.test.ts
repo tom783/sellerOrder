@@ -68,9 +68,27 @@ describe("홈 표시줄과 확인 상태 계약", () => {
         if (name === "HomeSummary" && key === "todayDispatch") expect(current.properties.pendingDispatch).toEqual({ $ref: "#/components/schemas/HomePendingDispatchSummary" });
         // T277-227과 T277-276이 더한 값을 뺀 관계는 이전과 같다. 새 값의 조건은 home-v2와 ship-check의 계약 시험이 검증한다.
         else if (name === "HomeTask" && key === "relation") expect({ ...current.properties.relation, enum: current.properties.relation.enum.filter((value: string) => !["unlinked_claim", "unlinked_order"].includes(value)) }).toEqual(schema);
-        else expect(current.properties[key]).toEqual(schema);
+        else if (name === "HomeTask" && key === "state") {
+          expect(current.properties.state.enum.slice(0, -2)).toEqual((schema as { enum: string[] }).enum);
+          expect(current.properties.state.type).toBe((schema as { type: string }).type);
+        } else expect(current.properties[key]).toEqual(schema);
       }
     }
+  });
+  it("종료 값은 표시줄의 선택 필드이고 종료 처리 줄에는 조치가 없다", () => {
+    const row = rows(facts)[0]!;
+    const task: S["HomeTask"] = {
+      id: "done", processingAction: "connection", target: { kind: "connection", id: "source", salesSourceId: null, listingIdentity: null },
+      category: "연결·실행기", urgent: false, relation: "unrelated", products: [], state: "해결됨",
+      dueAt: null, reason: "연결을 확인해 주세요", affectedCount: 1, actions: [],
+    };
+    for (const state of ["해결됨", "자동해소됨"] as const) {
+      check("HomeTaskRow", { ...row, state });
+      check("HomeTask", { ...task, state });
+      check("HomeTask", { ...task, state, actions: ["resolve"] }, false);
+    }
+    check("HomeTaskRow", row);
+    check("HomeTaskRow", { ...row, state: "열림" }, false);
   });
   it("공통 일과 상품 전용 일은 별도 두 줄·두 건이고 비대표 검색은 대표를 유지한다", () => {
     const all = rows(facts);

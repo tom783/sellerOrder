@@ -12,6 +12,7 @@
 .menu-link[aria-current=page] { background: var(--color-bg-nav-current); }
 .menu-link:not([aria-current=page]):active { background: var(--color-bg-row-pressed); }
 .menu-icon { display: block; flex: 0 0 var(--size-icon-md); width: var(--size-icon-md); height: var(--size-icon-md); background: currentColor; mask: center / contain no-repeat; }
+.menu-icon-chevron-right { transform: rotate(-90deg); }
 .menu-link .menu-icon { background: var(--color-icon-default); }
 .menu-link[aria-current] .menu-icon { background: var(--color-text-brand); }
 .urgent-count { display: inline-flex; align-items: center; height: var(--size-badge); padding: 0 var(--space-tight); border-radius: var(--radius-badge); background: var(--color-status-urgent-bg); color: var(--color-status-urgent-fg); font-size: var(--typography-label-medium-font-size); font-weight: var(--typography-label-medium-font-weight); line-height: var(--typography-label-medium-line-height); }
