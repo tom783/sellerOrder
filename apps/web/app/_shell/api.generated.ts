@@ -1765,12 +1765,12 @@ export interface components {
              */
             marketplaceProcessingReason?: "supplier_did_not_ship" | "inspection_recorded" | null;
             /**
-             * @description 열린 취소에서 교환 원 상품의 회수 근거(R444·R553, T277-284). 우리가 만든 재발송의 송장 수령 전 취소가 적용 대상이다. 읽기 기준까지 같은 교환 회차 원 상품의 실제 도착·검수 사건(TRN-RET-02·03·19·20)이 하나라도 있으면 recorded다. 기록이 없음을 확인했으면 not_recorded, 적용 대상은 확인했지만 기록을 확인할 수 없으면 unconfirmed다. TRN-RET-27로 시작한 교환은 도착·검수 기록이 있으면 recorded, 없거나 확인하지 못하면 unconfirmed다. 회수 접수, 기한 경과, 판매처 교환 완료, 앞 회차나 다른 물건의 기록은 근거에서 뺀다. R444 대상이 아님을 확인하면 not_applicable이다. 대상인지조차 확인하지 못하면 null이며 서버 까닭을 보인다. not_recorded이면 “교환할 물건을 아직 돌려받지 못했어요. 돌려받은 것을 확인한 뒤 판매처에서 처리해 주세요”를 보인다. unconfirmed이면 “교환할 물건을 돌려받았는지 확인하지 못했어요. 돌려받은 것을 확인한 뒤 판매처에서 처리해 주세요”를 보인다. 둘의 이름표와 버튼은 같으며 “판매처에서 확인하기 / 지금 확인”에 R550의 주소와 서버 지원 조건을 적용한다. recorded와 not_applicable에서만 기존 승인 조건을 평가한다. 서버도 그 외에는 승인을 권하는 reason을 주지 않는다.
+             * @description 열린 취소에서 기존 승인 안내를 보이는 claimState=판매처처리가능에만 준다(R444·R553·R555, T277-284). 판매자전달대기·출고확인중·판매자확인필요에서는 이 값을 주지 않고 기존 화면·버튼·전할 문구와 재발송을 맡은 공급처·연락처를 유지한다. 우리가 만든 재발송의 송장 수령 전 취소가 회수 판단 대상이다. 읽기 기준까지 같은 교환 회차 원 상품의 실제 도착·검수 사건(TRN-RET-02·03·19·20)이 하나라도 있으면 recorded다. 기록이 없음을 확인했으면 not_recorded, 적용 대상은 확인했지만 기록을 확인할 수 없으면 unconfirmed다. TRN-RET-27로 시작한 교환은 도착·검수 기록이 있으면 recorded, 없거나 확인하지 못하면 unconfirmed다. 회수 접수, 기한 경과, 판매처 교환 완료, 앞 회차나 다른 물건의 기록은 근거에서 뺀다. R444 대상이 아님을 확인하면 not_applicable이다. 대상인지조차 확인하지 못하면 null이며 서버 까닭을 보인다. not_recorded이면 “교환할 물건을 아직 돌려받지 못했어요. 돌려받은 것을 확인한 뒤 판매처에서 처리해 주세요”를 보인다. unconfirmed이면 “교환할 물건을 돌려받았는지 확인하지 못했어요. 돌려받은 것을 확인한 뒤 판매처에서 처리해 주세요”를 보인다. 둘의 이름표와 버튼은 같으며 “판매처에서 확인하기 / 지금 확인”에 R550의 주소와 서버 지원 조건을 적용한다. 승인 안내 자리에서 필드가 없거나 화면이 모르는 값이면 HomeTask.reason을 보이고 승인을 권하지 않는다. recorded와 not_applicable에서만 기존 승인 조건을 평가한다. 서버도 그 외에는 승인을 권하는 reason을 주지 않는다.
              * @enum {string|null}
              */
             cancelReplacementRecovery?: "recorded" | "not_recorded" | "unconfirmed" | "not_applicable" | null;
             /**
-             * @description R444 대상 중 같은 교환 회차가 TRN-RET-27로 시작했음을 확인한 때만 준다(R553). 화면은 공급처와 연락처 줄을 숨긴다. 필드가 없으면 이 근거를 표시하지 않는다. 이 값은 취소 완료 전이나 완료 뒤의 상태 전이를 바꾸지 않는다.
+             * @description claimState=판매처처리가능에서 R444 대상인 같은 교환 회차가 TRN-RET-27로 시작했음을 확인한 때만 준다(R553). 화면은 이 자리에서 공급처와 연락처 줄을 숨긴다. 필드가 없으면 이 근거를 표시하지 않는다. 이 값은 취소 완료 전이나 완료 뒤의 상태 전이를 바꾸지 않는다.
              * @constant
              */
             cancelReplacementOriginalSupplierDidNotShip?: true;

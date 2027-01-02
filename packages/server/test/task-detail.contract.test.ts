@@ -295,6 +295,16 @@ describe("판매처에서 처리할 할 일의 상세(T277-284)", () => {
     check("HomeTask", set(cancelBlock, { cancelReplacementOriginalSupplierDidNotShip: false, cancelReplacementRecovery: "recorded" }), false, "근거가 없는 표시값");
   });
 
+  it("승인 안내 전에는 출고 중지 상세를 유지하고 회수 안내 필드를 받지 않는다(R553)", () => {
+    for (const claimState of ["판매자전달대기", "출고확인중", "판매자확인필요", null, undefined] as const) {
+      const task = claim("cancel", "cancel_before_shipping", {}, { claimState, supplier });
+      check("HomeTask", task, true, `기존 상세 ${claimState}`);
+      check("HomeTask", set(task, { cancelReplacementRecovery: "not_recorded" }), false, `회수 안내 ${claimState}`);
+      check("HomeTask", set(task, { cancelReplacementRecovery: "unconfirmed", cancelReplacementOriginalSupplierDidNotShip: true }), false, `공급처 숨김 ${claimState}`);
+      check("HomeTask", set(task, { cancelReplacementRecovery: null }), false, `회수 미확인 ${claimState}`);
+    }
+  });
+
   it("종료된 할 일에 새 상세 필드가 남지 않는다", () => {
     const details = [
       [returnCheck, { marketplaceOrderUrl: null }],
