@@ -1,8 +1,8 @@
-name: T277-406 동일 실행기 고정 묶음 대조
+name: T277-406 동일 실행기 실제 홈 대조
 
 on:
   push:
-    branches: [tom783/perf-home-load-t277-406-paired]
+    branches: [tom783/perf-home-load-t277-406-browser-paired]
 
 permissions:
   contents: read
@@ -14,7 +14,7 @@ jobs:
       matrix:
         dataset: [S]
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -59,14 +59,15 @@ jobs:
           test "$(cat /sys/fs/cgroup/t277383.slice/cpuset.cpus.effective)" = '0-1'
           test "$(cat /sys/fs/cgroup/t277383.slice/memory.max)" = 8589934592
       - name: 홈 화면과 첫 HTTP 묶음 측정
-        timeout-minutes: 30
+        timeout-minutes: 40
         env:
           PERF_DATASET: ${{ matrix.dataset }}
-          PERF_PROFILE: paired-main-web
+          PERF_PROFILE: paired-browser
+          PERF_EXTENDED: "1"
         run: taskset -c 2-3 node scripts/perf/remeasure/run.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: t277406-paired-${{ matrix.dataset }}
+          name: t277406-browser-paired-${{ matrix.dataset }}
           path: ${{ runner.temp }}/t277383-raw/
           if-no-files-found: error

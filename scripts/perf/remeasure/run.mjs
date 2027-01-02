@@ -118,19 +118,22 @@ async function startLockObserver(database) {
   return async () => { running = false; try { await observe; } finally { await client.end(); } return seen; };
 }
 
-async function runScreens(browser, base, dataset, owners, name, selected, sellerIds = [0], rounds = 1, monitor = false) {
+async function runScreens(browser, base, dataset, owners, name, selected, sellerIds = [0], rounds = 1, monitor = false, observation = null) {
   const group = { name, loadStart: load(), cgroupStart: await readGroupStats(), samples: [], locks: [] };
   report.groups.push(group);
+  if (observation) group.browserCpu = [];
   try {
     for (const screen of selected) {
       for (let i = 0; i < rounds; i++) {
-        const jobs = await Promise.all(sellerIds.map(index => prepareScreen(browser, base, owners[index], dataset.product, screen, id)));
+        const jobs = await Promise.all(sellerIds.map(index => prepareScreen(browser, base, owners[index], dataset.product, screen, id, observation)));
         try {
           const before = load(), begin = Date.now();
           const stop = monitor ? await startLockObserver(dataset.adminUrl) : null;
           let samples;
+          const browserStart = observation ? await browserCpu(observation.session) : null;
           try { samples = await Promise.all(jobs.map(job => job.sample())); }
           finally { if (stop) group.locks.push(...await stop()); }
+          if (browserStart) group.browserCpu.push({ start: browserStart, end: await browserCpu(observation.session) });
           group.samples.push(...samples.map((sample, index) => ({ ...sample, before, load: load(), round: i, seller: sellerIds[index], begin })));
         } finally { await Promise.allSettled(jobs.map(job => job.close())); }
       }
@@ -214,6 +217,45 @@ async function rttProbe(direct, wan) {
   return probes;
 }
 
+async function browserCpu(session) {
+  const cpu = (await read("/proc/stat")).split("\n").filter(line => /^cpu[23]\s/.test(line));
+  const { processInfo } = await session.send("SystemInfo.getProcessInfo");
+  return { at: Date.now(), cpu, chromium: processInfo.map(({ id, cpuTime, type }) => ({ id, cpuTime, type })) };
+}
+
+async function compareBrowsers(browser, dataset, owners, manifest, pg) {
+  const main = join(temp, "t277406-main/apps/web/.next/standalone/apps/web");
+  const session = await browser.newBrowserCDPSession();
+  report.probeClockTicks = Number(shell("getconf", ["CLK_TCK"]));
+  const sellers = { actual: Array.from({ length: 20 }, (_, index) => index), mixed: [0, 0, 0, 0, 0, 1, 2, 3, 4, 5] };
+  const extra = process.env.PERF_EXTENDED === "1";
+  const designs = [
+    { label: "legacy", limitMs: 25000, legacy: true, repeats: 1 },
+    { label: "full", limitMs: 25000, legacy: false, repeats: 3 },
+    ...(extra ? [{ label: "extended", limitMs: 55000, legacy: false, repeats: 2 }] : []),
+  ];
+  try {
+    for (const { label: method, limitMs, legacy, repeats } of designs) {
+      for (let round = 0; round < repeats; round++) {
+        const choices = [["actual", 0], ["mixed", 80], ["mixed", 0], ["actual", 80]];
+        for (const [index, [kind, network]] of (round % 2 ? choices.toReversed() : choices).entries()) {
+          const builds = (round + index) % 2 ? [["web", standalone], ["main", main]] : [["main", main], ["web", standalone]];
+          for (const [name, build] of builds) {
+            report.stage = `브라우저 ${method} 회차 ${round + 1} ${name} ${kind} 왕복 ${network}ms`;
+            let proxy;
+            try {
+              const base = await startWeb(dataset, manifest, pg, false, build);
+              proxy = network ? await addRoundTrip(base, rtt) : null;
+              await runScreens(browser, proxy?.base ?? base, dataset, owners, `browser-${method}-${kind}-${name}-${network}`,
+                [screens[0]], sellers[kind], 1, false, { legacy, limitMs, session });
+            } finally { await proxy?.close(); stopWeb(); }
+          }
+        }
+      }
+    }
+  } finally { await session.detach(); }
+}
+
 async function compareBuilds(dataset, owners, manifest, pg) {
   const main = join(temp, "t277406-main/apps/web/.next/standalone/apps/web");
   for (let round = 0; round < 5; round++) {
@@ -253,6 +295,12 @@ try {
     const { appUrl, adminUrl, product, ...counts } = dataset;
     report.counts = counts;
     report.pgVersion = pgVersion;
+    if (profile === "paired-browser") {
+      await compareBrowsers(browser, dataset, owners, manifest, pg);
+      report.stage = "완료";
+      report.loadEnd = load();
+      return;
+    }
     if (profile === "paired-main-web") {
       await compareBuilds(dataset, owners, manifest, pg);
       report.stage = "완료";

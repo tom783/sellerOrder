@@ -66,13 +66,40 @@ export function requestPath(address) {
   return path + (flags.length ? "?" + flags.join("&") : "");
 }
 
-export async function prepareScreen(browser, base, owner, selectedProduct, screen, nextId) {
+export async function prepareScreen(browser, base, owner, selectedProduct, screen, nextId, observation = null) {
   const [screenName, path, row, bodyRow, incomplete] = screen;
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await context.addCookies([{ name: "so_session", value: owner.token, url: base }]);
   const page = await context.newPage(), requests = new Map(), ids = new Map();
   const pageErrors = [];
-  let lastActivity = 0;
+  const chunks = new Map();
+  let lastActivity = 0, navigationStarted = 0;
+  const milestones = {};
+  const elapsed = () => Date.now() - navigationStarted;
+  if (observation) {
+    milestones.chunks = [];
+    page.on("domcontentloaded", () => { milestones.domReadyMs = elapsed(); });
+    page.on("load", () => { milestones.loadMs = elapsed(); });
+    page.on("request", req => {
+      const pathname = new URL(req.url()).pathname;
+      if (!pathname.startsWith("/_next/static/") || !pathname.endsWith(".js")) return;
+      const record = { name: pathname, requestMs: elapsed() };
+      chunks.set(req, record);
+      milestones.chunks.push(record);
+    });
+    page.on("response", res => {
+      const entry = chunks.get(res.request());
+      if (entry) Object.assign(entry, { responseMs: elapsed(), status: res.status() });
+    });
+    page.on("requestfinished", req => {
+      const entry = chunks.get(req);
+      if (entry) entry.finishMs = elapsed();
+    });
+    page.on("requestfailed", req => {
+      const entry = chunks.get(req);
+      if (entry) Object.assign(entry, { finishMs: elapsed(), failure: req.failure()?.errorText });
+    });
+  }
   // Each real fetch gets a correlation id. Static assets retain Chromium's normal cache behavior.
   await page.route("**/v1/**", async route => {
     const req = route.request(), id = nextId();
@@ -83,6 +110,7 @@ export async function prepareScreen(browser, base, owner, selectedProduct, scree
   page.on("request", req => {
     if (isApi(req)) {
       lastActivity = Date.now();
+      if (observation) milestones.firstApiMs ??= elapsed();
       requests.set(req, { path: requestPath(req.url()), method: req.method() });
     }
   });
@@ -128,38 +156,52 @@ export async function prepareScreen(browser, base, owner, selectedProduct, scree
   return {
     sample: async () => {
       const started = Date.now();
+      navigationStarted = started;
       lastActivity = started;
-      let navigation, issue, measured;
+      const limitMs = observation?.limitMs ?? 25000;
+      let navigation, issue, measured, stopReason;
       try {
         navigation = (await page.goto(base + path.replace("@product", selectedProduct), { waitUntil: "commit", timeout: 18000 }))?.status();
+        if (observation) milestones.documentCommitMs = elapsed();
         do {
           await delay(60);
           measured = await page.evaluate(() => ({
             ...window.perfScreen, now: performance.now(), origin: performance.timeOrigin,
+            readyState: document.readyState,
             fcp: performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? null,
             lastApi: performance.getEntriesByType("resource")
               .reduce((last, entry) => new URL(entry.name).pathname.startsWith("/v1/") ? Math.max(last, entry.responseEnd) : last, 0),
             errors: [...document.querySelectorAll('[role="alert"],.task-list-recheck,[data-state="failed"]')]
               .filter(e => e.checkVisibility()).length,
           }));
-          if (Date.now() - lastActivity > 5000 && [...requests.values()].every(r => r.ended)
+          if ((!observation || observation.legacy) && Date.now() - lastActivity > 5000 && [...requests.values()].every(r => r.ended)
             && measured.now - measured.busy <= 600) { issue = "표시 대기 지속"; break; }
           if (measured.now - measured.busy > 600 && Date.now() - lastActivity > 600
-            && [...requests.values()].every(r => r.ended)
-            && ((measured.first !== null && (!bodyRow || measured.bodyFirst !== null)) ||
-              measured.errors > 0 || [...requests.values()].some(r => r.status >= 400) || measured.now > 3500)) break;
-        } while (Date.now() - started < 25000);
-      } catch (error) { issue = error.name; }
+            && [...requests.values()].every(r => r.ended)) {
+            const hasRow = measured.first !== null && (!bodyRow || measured.bodyFirst !== null);
+            const hasError = measured.errors > 0 || [...requests.values()].some(r => r.status >= 400);
+            if (hasRow || hasError || ((!observation || observation.legacy) && measured.now > 3500)) {
+              stopReason = hasRow ? "row" : hasError ? "error" : "legacy-idle";
+              break;
+            }
+          }
+        } while (elapsed() < limitMs);
+        if (!stopReason) stopReason = issue ? "legacy-loading" : "observation-limit";
+      } catch (error) {
+        issue = error.name;
+        stopReason = navigation ? "page-error" : "document-error";
+      }
       const api = [...requests.values()].map(r => ({ ...r, start: r.epochStart > 0 && measured ? r.epochStart - measured.origin : null }));
       const valid = measured && navigation === 200 && !issue && !pageErrors.length && !measured.errors
         && measured.first !== null && (!bodyRow || measured.bodyFirst !== null)
-        && Date.now() - started < 25000 && api.every(r => r.ended && (r.status >= 200 && r.status < 300 || r.failure === "net::ERR_ABORTED"));
+        && elapsed() < limitMs && api.every(r => r.ended && (r.status >= 200 && r.status < 300 || r.failure === "net::ERR_ABORTED"));
       const all = valid ? Math.max(measured.first, measured.bodyFirst ?? 0, measured.busy, measured.lastApi,
         ...api.map(r => (r.start ?? 0) + (r.ms ?? 0))) : null;
       return { screen: screenName, incomplete: Boolean(incomplete), started,
         first: measured?.first ?? null, bodyFirst: measured?.bodyFirst ?? null, all, lastBusy: measured?.busy, lcp: measured?.lcp,
         fcp: measured?.fcp, documentMs: await page.evaluate(() => performance.getEntriesByType("navigation")[0]?.responseStart).catch(() => null),
-        navigation, issue, alerts: measured?.errors, pageErrors, api };
+        navigation, issue, alerts: measured?.errors, pageErrors, api,
+        ...(observation ? { observer: { ...milestones, limitMs, elapsedMs: elapsed(), stopReason, readyState: measured?.readyState } } : {}) };
     },
     close: () => context.close(),
   };
