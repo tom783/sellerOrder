@@ -3273,6 +3273,57 @@ END $$;
 
 
 --
+-- Name: so_line_number_assign(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_line_number_assign() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    SET enable_seqscan TO 'off'
+    AS $$
+DECLARE c text; BEGIN
+ IF NEW.line_number IS NOT NULL THEN
+  -- 백업의 자료만 되살리는 길(superuser의 session_replication_role=replica)은 적힌 번호를 지킨다.
+  IF current_setting('session_replication_role')='replica' THEN RETURN NEW; END IF;
+  RAISE EXCEPTION '발주 줄의 번호는 줄을 넣을 때 DB가 붙임' USING ERRCODE='23514',CONSTRAINT='po_lines_line_number_owner'; END IF;
+ -- enable_seqscan을 끄지 않으면 줄이 적을 때 세운 계획을 이어 쓰는 연결에서 넣는 줄마다 표를 다 훑는다.
+ FOR i IN 1..10 LOOP
+  c:=public.so_line_number_draw();
+  IF NOT EXISTS(SELECT FROM public.po_lines l WHERE l.seller_id=NEW.seller_id AND l.line_number=c AND l.line_number>'') THEN NEW.line_number:=c; RETURN NEW; END IF;
+ END LOOP;
+ -- UNIQUE가 낸 것과 같은 번호와 이름이다. 서버는 둘을 한 가지로 다시 시도한다.
+ RAISE EXCEPTION '겹치지 않는 발주 줄 번호를 정하지 못함: 저장 전체를 다시 해야 함' USING ERRCODE='23505',CONSTRAINT='po_lines_line_number_once';
+END $$;
+
+
+--
+-- Name: so_line_number_draw(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_line_number_draw() RETURNS text
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+DECLARE k CONSTANT text:='CDFGHJKMNPQRTVWXY23456789'; h text:=gen_random_uuid(); n bigint:=('x'||substr(h,1,8)||substr(h,10,4)||substr(h,16,3))::bit(60)::bigint; BEGIN
+ RETURN substr(k,(n%17)::integer+1,1)||substr(k,(n/17%25)::integer+1,1)||substr(k,(n/425%25)::integer+1,1)||substr(k,(n/10625%25)::integer+1,1)
+  ||substr(k,(n/265625%25)::integer+1,1)||substr(k,(n/6640625%25)::integer+1,1)||substr(k,(n/166015625%25)::integer+1,1)||substr(k,(n/4150390625%25)::integer+1,1);
+END $$;
+
+
+--
+-- Name: so_line_number_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.so_line_number_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$ BEGIN
+ IF NEW.line_number IS DISTINCT FROM OLD.line_number THEN RAISE EXCEPTION '발주 줄의 번호는 바꿀 수 없음' USING ERRCODE='23514',CONSTRAINT='po_lines_line_number_owner'; END IF;
+ RAISE EXCEPTION '발주 줄의 공급처는 바꿀 수 없음: 줄을 끝내고 새 줄을 넣어야 함' USING ERRCODE='23514',CONSTRAINT='po_lines_supplier_fixed';
+END $$;
+
+
+--
 -- Name: so_line_supplier_guard(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -8376,6 +8427,8 @@ CREATE TABLE public.po_lines (
     updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     mapping_multiplier integer,
     left_unsent boolean,
+    line_number text NOT NULL COLLATE pg_catalog."C",
+    CONSTRAINT po_lines_line_number CHECK ((line_number ~ '^[CDFGHJKMNPQRTVWXY][CDFGHJKMNPQRTVWXY23456789]{7}$'::text)),
     CONSTRAINT po_lines_mapping_multiplier CHECK ((mapping_multiplier > 0)),
     CONSTRAINT po_lines_quantity_check CHECK ((quantity > 0))
 );
@@ -8395,6 +8448,13 @@ COMMENT ON COLUMN public.po_lines.mapping_multiplier IS '발주를 확정할 때
 --
 
 COMMENT ON COLUMN public.po_lines.left_unsent IS '줄을 끝낼 때 그 주문이 아직 나갔을 수 없었는가. DB만 적는다. 거짓은 나갔을 수 있었음, NULL은 모름이고 판정은 같다. DB.md §27.6.1';
+
+
+--
+-- Name: COLUMN po_lines.line_number; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.po_lines.line_number IS '우리 자체 발주 번호(DEC-051). 줄을 넣을 때 DB가 붙이고 바뀌지 않는다. 줄의 차례가 아니다. 보일 때만 가운데에 "-"를 넣는다. DB.md §16.6';
 
 
 --
@@ -15796,6 +15856,13 @@ CREATE INDEX order_items_option_source ON public.order_items USING btree (seller
 
 
 --
+-- Name: po_lines_line_number_once; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX po_lines_line_number_once ON public.po_lines USING btree (seller_id, line_number) WHERE (line_number > ''::text);
+
+
+--
 -- Name: po_lines_open; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -17928,6 +17995,22 @@ CREATE TRIGGER po_line_multiplier_insert BEFORE INSERT ON public.po_lines FOR EA
 --
 
 CREATE TRIGGER po_line_multiplier_update BEFORE UPDATE ON public.po_lines FOR EACH ROW WHEN ((old.mapping_multiplier IS DISTINCT FROM new.mapping_multiplier)) EXECUTE FUNCTION public.so_line_multiplier_guard();
+
+
+--
+-- Name: po_lines po_line_number; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER po_line_number BEFORE INSERT ON public.po_lines FOR EACH ROW EXECUTE FUNCTION public.so_line_number_assign();
+
+ALTER TABLE public.po_lines ENABLE ALWAYS TRIGGER po_line_number;
+
+
+--
+-- Name: po_lines po_line_number_fixed; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER po_line_number_fixed BEFORE UPDATE ON public.po_lines FOR EACH ROW WHEN (((old.line_number IS DISTINCT FROM new.line_number) OR (old.supplier_id IS DISTINCT FROM new.supplier_id))) EXECUTE FUNCTION public.so_line_number_guard();
 
 
 --
@@ -25039,4 +25122,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261231030100'),
     ('20261231040000'),
     ('20270102010000'),
-    ('20270102030000');
+    ('20270102030000'),
+    ('20270102040000');
