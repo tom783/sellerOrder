@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { unknownCounts } from "./dispatch-fixture.ts";
 import { quietApi, salesRows } from "./empty-states-data.ts";
+import { problem } from "./fixtures.ts";
 import { deadlineRow, lowStockRow, soldOutRow } from "./task-list-data.ts";
 
 /** 읽은 할 일은 0건인데 최근 값이 아님(T277-305, SERVICE_SPEC SCR-01 "확인하지 못했을 때", SCN-EXC-08). 새 취소가 와 있을 수 있으므로 할 일이 없다고 하지 않는다. */
@@ -141,7 +142,10 @@ test.describe("할 일이 0건인데 최근 값이 아님", () => {
   });
 
   test("다른 메뉴에 있을 때도 급한 일이 없는 것처럼 비우지 않는다", async ({ page }) => {
-    const { scene } = await quietApi(page, { stale: true }); await page.goto("/settings/connections");
+    const { scene } = await quietApi(page, { stale: true });
+    // 옛 서버의 홈 요약은 최근 값이 아닌 0을 그대로 준다.
+    await page.route("**/v1/home/menu-summary", route => route.fulfill({ status: 404, json: problem("NOT_FOUND", 404) }));
+    await page.goto("/settings/connections");
     const home = page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: /^홈/ });
     await expect(home).toContainText(unknown);
     scene.items = [lowStockRow]; await page.reload(); await page.waitForLoadState("networkidle"); await expect(home).toHaveText("홈");

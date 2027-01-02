@@ -150,21 +150,26 @@ test("회수 안내 전 철회와 앞 물건의 값이 와도 주문 목록이 �
   await expect(rows.nth(0)).toContainText(withdrawn.fulfillmentState); await expect(rows.nth(1)).toContainText(again.fulfillmentState);
 });
 
-test("홈 숫자와 다른 화면의 메뉴 수는 같은 홈 요약에서 오고 홈에서만 판매처 상태를 읽는다", async ({ page }) => {
-  let dashboards = 0, summaries = 0;
+test("홈 요약과 메뉴 읽기는 같은 수를 내고 각 화면에서 필요한 경로만 부른다", async ({ page }) => {
+  let dashboards = 0, summaries = 0, menus = 0;
   await page.route("**/v1/dashboard?*", route => { dashboards++; return route.fulfill({ json: dashboard }); });
   await page.route("**/v1/home/summary", route => { summaries++; return route.fulfill({ json: homeSummary }); });
+  await page.route("**/v1/home/menu-summary", route => { menus++; return route.fulfill({ json: { urgent: homeSummary.urgent, taskCheckState: "complete" } }); });
   await page.goto("/"); await expect(page.locator(".metric-value")).toHaveText(["255", "127", "63", "128"]);
   await expect(page.getByRole("region", { name: "보낼 발주", exact: true })).toContainText("주문 63건");
   const home = page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: /^홈/ });
   await expect(home).toHaveText("홈");
   await expect.poll(() => dashboards).toBe(1); // 판매처 상태는 홈 요약보다 늦게 물을 수 있다.
-  expect([dashboards, summaries]).toEqual([1, 1]);
+  expect([dashboards, summaries, menus]).toEqual([1, 1, 0]);
   for (const name of ["상품", "주문·발주", "설정"]) {
     await page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name, exact: true }).click();
     await expect(home.locator(".urgent-count")).toContainText("127");
   }
-  expect([dashboards, summaries]).toEqual([1, 2]); // 홈을 떠날 때 한 번 읽고 화면마다 다시 읽지 않는다.
+  expect([dashboards, summaries, menus]).toEqual([1, 1, 1]); // 홈을 떠날 때 메뉴 수를 한 번 읽는다.
+  await home.click();
+  await expect(page.locator(".metric-value").nth(1)).toHaveText("127");
+  await expect(home).toHaveText("홈");
+  expect([summaries, menus]).toEqual([2, 1]);
 });
 
 test("홈의 구 응답·확인된 0·미수집·전날 snapshot은 구분된다", async ({ page }) => {

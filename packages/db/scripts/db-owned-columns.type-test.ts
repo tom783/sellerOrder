@@ -6,6 +6,7 @@ import type { Database } from "../src/database.ts";
 export function dbOwnedColumns(db: Kysely<Database>) {
   const row = { seller_id: "", batch_id: "", order_item_id: "", reason: "재조회 실패", checked_at: new Date() } as const, at = new Date();
   const insert = () => db.insertInto("po_exclusions"), update = () => db.updateTable("po_exclusions");
+  const placed = { seller_id: "", batch_id: "", fulfillment_id: "", order_item_id: "", supplier_id: "", product_snapshot: "", option_snapshot: "", sku_snapshot: "[]", quantity: 1 } as const, line = () => db.insertInto("po_lines"), ends = () => db.updateTable("po_lines");
   return [
     insert().values(row), insert().values({ ...row, override_by: "", override_at: at }), update().set({ reason: "매칭 필요", override_by: null, override_at: null }),
     db.selectFrom("po_exclusions").select(["last_override_by", "last_override_at", "write_transaction_id", "template_transaction_id"]),
@@ -29,6 +30,14 @@ export function dbOwnedColumns(db: Kysely<Database>) {
     update().set({ write_transaction_id: "1" }),
     // @ts-expect-error 같은 방법을 쓰던 열.
     update().set({ template_transaction_id: "1" }),
+    // 줄을 넣고 끝내는 것은 앱이, 보내기 전에 빠졌는지(T277-295)는 DB가 적는다.
+    line().values(placed), ends().set({ ended_at: at }), db.selectFrom("po_lines").select("left_unsent"),
+    // @ts-expect-error 보내기 전에 빠졌는지는 DB만 넣는다.
+    line().values({ ...placed, left_unsent: true }),
+    // @ts-expect-error 앱이 고치지 않는다.
+    ends().set({ ended_at: at, left_unsent: true }),
+    // @ts-expect-error 비우는 것도 같다.
+    ends().set({ left_unsent: null }),
     // @ts-expect-error 표에 없는 사유는 타입에서도 걸린다.
     insert().values({ ...row, reason: "재조회실패" }),
   ];

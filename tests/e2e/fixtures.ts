@@ -102,6 +102,9 @@ export async function fixtureApi(page: Page) {
     return route.fulfill(product ? { json: product } : { status: 404, json: problem("NOT_FOUND", 404) });
   });
   await page.route("**/v1/home/summary", route => route.fulfill({ json: homeSummary }));
+  await page.route("**/v1/home/menu-summary", route => route.fulfill({ json: {
+    urgent: homeSummary.urgent, taskCheckState: "complete",
+  } satisfies components["schemas"]["HomeMenuSummary"] }));
   await page.route("**/v1/home/product-sales?*", route => route.fulfill({ json: homeSales }));
   await page.route("**/v1/home/tasks?*", route => {
     const params = new URL(route.request().url()).searchParams;

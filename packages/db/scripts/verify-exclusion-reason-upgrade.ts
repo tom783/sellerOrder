@@ -59,6 +59,23 @@ try {
   for (const n of [0, 1, 2]) await run(a, set(n, "reason='클레임 보류'")); assert.deepEqual(await count(), []); const fixed = await rows(); await e.migrate(dir.all); assert.deepEqual([await rows(), await valid(), await last()], [fixed, [true], VALIDATE.split("_")[0]]); assert.equal(await dump(e.target), fresh, "빈 DB와 올린 DB의 구조");
   await back(e.env, dir.all); assert.deepEqual([await rows(), await valid()], [fixed, [false]]); await back(e.env, dir.added); assert.deepEqual([await rows(), await valid()], [fixed, []]); assert.equal(await dump(e.target), none);
   process.stdout.write("통과 RV04 VALIDATE가 실패하면 첫째 판과 NOT VALID 제약이 남아 새 저장을 계속 막음. 표의 값으로 고치고 이어 올릴 수 있고, 되돌리기는 제약만 지움\n");
+
+  // RV05 확정한 자체 출고 차수의 옛 행. 위의 차례로는 고쳐지지 않아 DB.md의 문장을 글 그대로 돌린다. 앞 판에서 만든 자료다.
+  const self = await h.batch(root, 2, { upto: "차수열림", channel: "self" }), key = await run(self, db => t.exclude(db, self, self.items[0]!, self.batch, { reason: "합성" })); await run(self, async db => { await h.move(db, self.seller, "PO-01", self.batch); await h.move(db, self.seller, "PO-30", self.batch, { set: { frozen_at: await h.now(db) } }); });
+  const GUARD: h.Rule = { by: "so_self_list_guard", message: "확정한 자체 출고 차수의 제외 기록 변경 금지" }, fix = (db: pg.Client) => db.query("UPDATE po_exclusions SET reason='클레임 보류' WHERE id=$1", [key]), byOwner = async () => (await outcome(t.owner(root, self, async () => { await fix(root); await flush(root); }))).error;
+  h.rejected(await byOwner(), "올리기 전에 소유자가 고침", GUARD); assert((await outcome(e.migrate(dir.all))).error, "자체 출고의 옛 행이 남은 채 올림"); assert.deepEqual([await valid(), await last()], [[false], ADD.split("_")[0]]); h.rejected(await byOwner(), "올린 뒤에 소유자가 고침", GUARD); h.rejected((await outcome(run(self, fix))).error, "앱이 고침", GUARD);
+  const found = contract.split("<!-- sql:exclusion-reason-self-row -->\n```sql\n"); assert.equal(found.length, 2); const text = found[1]!.split("\n```")[0]!, filled = text.replace("<표의 값>", "클레임 보류").replace("<그 행의 id>", key); assert(!/[<>]/.test(filled), "채우지 않은 자리");
+  const state = async () => (await h.one(root, "SELECT tgenabled s FROM pg_trigger WHERE tgrelid='po_exclusions'::regclass AND tgname='z_self_dispatch'")).s as string, whole = async () => (await h.one(root, "SELECT to_jsonb(x)-'reason' j FROM po_exclusions x WHERE id=$1", [key])).j, kept = await whole();
+  /** 여러 문장을 글 그대로 돌리고, 실패하면 되돌린다. */
+  const script = async (c: pg.Client, sql: string) => { const o = await outcome(c.query(sql)); if (o.error) await c.query("ROLLBACK"); return o.error as h.Failure | undefined; };
+  const cut = (line: string) => { assert.equal(filled.split(line).length, 2, line); return filled.replace(line, ""); };
+  assert.equal((await script(app, filled))?.code, "42501", "소유자로 바꿀 수 없는 연결"); assert.equal((await script(root, cut("SET LOCAL ROLE sellerorder_owner;\n").replace("BEGIN;", "BEGIN; SET LOCAL ROLE sellerorder_app;")))?.code, "42501", "앱 역할은 trigger를 끌 수 없음"); assert.equal((await script(root, cut("SET CONSTRAINTS ALL IMMEDIATE;\n")))?.code, "55006", "미뤄 둔 검사가 남음"); assert.deepEqual([await state(), await count()], ["O", [{ reason: "합성", rows: "1", sellers: "1" }]], "실패하면 그대로");
+  // commit하기 전까지의 잠금. 읽기는 되고 제외 쓰기는 기다린다.
+  await root.query(cut("COMMIT;")); assert.deepEqual((await root.query("SELECT mode m FROM pg_locks WHERE pid=pg_backend_pid() AND relation='po_exclusions'::regclass AND mode<>'AccessShareLock' ORDER BY 1")).rows.map(x => x.m), ["RowExclusiveLock", "ShareRowExclusiveLock"]);
+  await app.query("BEGIN; SET LOCAL lock_timeout='200ms'"); await templateContext(app, a); assert.equal((await outcome(app.query("SELECT count(*) FROM po_exclusions"))).error, undefined, "읽기"); assert.equal(((await outcome(r.revive(app, at(0)))).error as h.Failure | undefined)?.code, "55P03", "다른 판매자의 제외 쓰기"); await app.query("ROLLBACK"); await root.query("ROLLBACK");
+  assert.equal(await script(root, filled), undefined, "문서의 문장"); assert.deepEqual([(await h.one(root, "SELECT reason r FROM po_exclusions WHERE id=$1", [key])).r, await whole(), await state(), await count()], ["클레임 보류", kept, "O", []]); h.rejected(await byOwner(), "고친 뒤에 다시 고침", GUARD);
+  await e.migrate(dir.all); assert.deepEqual([await valid(), await last()], [[true], VALIDATE.split("_")[0]]);
+  process.stdout.write("통과 RV05 확정한 자체 출고 차수의 옛 행은 소유자도 고칠 수 없고, 문서의 문장을 그대로 돌리면 사유만 바뀌고 trigger가 다시 켜지며 이어 올릴 수 있음\n");
 } finally {
   await e.close(); await empty.close(); const control = new pg.Client({ connectionString: process.env.DB_VERIFY_DATABASE_URL }); await control.connect();
   try { for (const x of [e, empty]) await control.query(`DROP DATABASE ${x.target.pathname.slice(1)}`); } finally { await control.end(); await rm(work, { recursive: true }); }

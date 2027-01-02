@@ -16,6 +16,11 @@ const style = (target: Locator, name: string) => target.evaluate((element, prope
 const home = (page: Page) => menu(page).getByRole("link", { name: /^홈/ });
 
 test("먼저 확인할 일 수는 홈에서는 메뉴에 없고 다른 화면에서만 이름과 함께 붙는다", async ({ page }) => {
+  const reads: string[] = [];
+  page.on("request", request => {
+    const path = new URL(request.url()).pathname;
+    if (path === "/v1/home/menu-summary" || path === "/v1/home/summary") reads.push(path);
+  });
   await expect(page.locator(".metric-value").nth(1)).toHaveText("127");
   await expect(home(page)).toHaveText("홈");
   for (const [name, path] of [["상품", "/products"], ["주문·발주", "/sales/orders"], ["설정", "/settings/connections"]] as const) {
@@ -27,19 +32,22 @@ test("먼저 확인할 일 수는 홈에서는 메뉴에 없고 다른 화면에
   await expect(count).toHaveCSS("height", "22px");
   expect(await style(count, "background-color")).toBe(await token(page, "--color-status-urgent-bg"));
   expect(await style(count, "color")).toBe(await token(page, "--color-status-urgent-fg"));
+  expect(reads).toEqual(["/v1/home/menu-summary"]);
   await home(page).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(home(page)).toHaveText("홈");
+  await expect(page.locator(".metric-value").nth(1)).toHaveText("127");
+  expect(reads).toEqual(["/v1/home/menu-summary", "/v1/home/summary"]);
 });
 
 test("메뉴의 수는 0과 확인 중에는 없고 못 읽으면 메뉴 홈 줄에만 확인 못 함으로 적는다", async ({ page }) => {
-  const known = (value: number) => ({ ...homeSummary, urgent: { ...homeSummary.urgent, value }, todoBreakdown: undefined });
+  const known = (value: number) => ({ urgent: { ...homeSummary.urgent, value }, taskCheckState: "complete" });
   const unknown = { value: null, state: "uncollected" as const, asOf: null, stale: true };
-  const unchecked = (taskCheckState: "checking" | "failed") => ({ ...homeSummary, taskCheckState, taskCoverage: "uncollected", urgent: unknown, remainingTodos: unknown, unrelatedUrgent: unknown, unrelatedRemaining: unknown,
-    remainingByCategory: Object.fromEntries(Object.keys(homeSummary.remainingByCategory).map(key => [key, unknown])), todoBreakdown: undefined, remainingTodoBreakdown: undefined, automaticProductCount: undefined });
+  let summaries = 0;
+  await page.route("**/v1/home/summary", route => { summaries++; return route.fulfill({ json: homeSummary }); });
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
-  await page.route("**/v1/home/summary", async route => { await gate; await route.fulfill({ json: known(3) }); });
+  await page.route("**/v1/home/menu-summary", async route => { await gate; await route.fulfill({ json: known(3) }); });
   await page.goto("/products");
   await expect(page.locator(".product-index-row")).toHaveCount(12);
   await expect(home(page)).toHaveText("홈"); // 응답을 기다리는 동안 0이나 빈 배지를 만들지 않는다.
@@ -49,14 +57,18 @@ test("메뉴의 수는 0과 확인 중에는 없고 못 읽으면 메뉴 홈 줄
   const button = page.getByRole("button", { name: /^메뉴/ });
   for (const [answer, text] of [
     [{ json: known(0) }, "홈"],
-    [{ json: unchecked("checking") }, "홈"],
-    [{ json: unchecked("failed") }, "홈 먼저 확인할 일 확인 못 함"],
+    [{ json: { urgent: unknown, taskCheckState: "failed" } }, "홈 먼저 확인할 일 확인 못 함"],
+    [{ json: { urgent: unknown, taskCheckState: "complete" } }, "홈 먼저 확인할 일 확인 못 함"],
+    [{ status: 201, json: known(3) }, "홈 먼저 확인할 일 확인 못 함"],
+    [{ status: 401, json: problem("UNAUTHENTICATED", 401) }, "홈 먼저 확인할 일 확인 못 함"],
+    [{ status: 403, json: problem("OWNER_REQUIRED", 403) }, "홈 먼저 확인할 일 확인 못 함"],
+    [{ status: 404, json: {} }, "홈 먼저 확인할 일 확인 못 함"],
     [{ status: 503, json: problem("TEMPORARILY_UNAVAILABLE", 503, true) }, "홈 먼저 확인할 일 확인 못 함"],
   ] as const) {
     await page.setViewportSize({ width: 1280, height: 768 });
-    await page.unroute("**/v1/home/summary");
-    await page.route("**/v1/home/summary", route => route.fulfill(answer));
-    const response = page.waitForResponse("**/v1/home/summary");
+    await page.unroute("**/v1/home/menu-summary");
+    await page.route("**/v1/home/menu-summary", route => route.fulfill(answer));
+    const response = page.waitForResponse("**/v1/home/menu-summary");
     await page.goto("/products"); await response;
     await expect(menu(page).getByRole("link", { name: text, exact: true })).toBeVisible();
     await expect(page.locator(".urgent-count")).toHaveCount(0);
@@ -65,6 +77,44 @@ test("메뉴의 수는 0과 확인 중에는 없고 못 읽으면 메뉴 홈 줄
     await button.click();
     await expect(page.getByRole("dialog").getByRole("link", { name: text, exact: true })).toBeVisible();
   }
+  expect(summaries).toBe(0);
+});
+
+for (const remaining of [0, 1]) test(`최근 값이 아니고 남은 일이 ${remaining}건일 때 새 서버와 404 대체의 메뉴 글이 같다`, async ({ page }) => {
+  const zero = { ...homeSummary.urgent, value: 0, stale: true };
+  const left = { ...zero, value: remaining };
+  const staleHome = { ...homeSummary, taskCheckState: "complete", urgent: zero, remainingTodos: left, unrelatedUrgent: zero, unrelatedRemaining: zero,
+    remainingByCategory: { preparation: left, tracking: zero, connection: zero, claim: zero }, todoBreakdown: undefined, remainingTodoBreakdown: undefined };
+  const checked = remaining > 0;
+  const newMenu = checked ? { urgent: zero, taskCheckState: "complete" }
+    : { urgent: { state: "uncollected", value: null, asOf: null, stale: true }, taskCheckState: "failed" };
+  const label = checked ? "홈" : "홈 먼저 확인할 일 확인 못 함";
+  let summaries = 0;
+  await page.route("**/v1/home/summary", route => { summaries++; return route.fulfill({ json: staleHome }); });
+  for (const old of [false, true]) {
+    await page.setViewportSize({ width: 1280, height: 768 });
+    await page.route("**/v1/home/menu-summary", route => route.fulfill(old ? { status: 404, json: problem("NOT_FOUND", 404) } : { json: newMenu }));
+    const received = page.waitForResponse(old ? "**/v1/home/summary" : "**/v1/home/menu-summary");
+    await page.goto("/products"); await received;
+    await page.waitForLoadState("networkidle");
+    await expect(home(page)).toHaveAccessibleName(label);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("button", { name: "메뉴", exact: true }).click();
+    await expect(page.getByRole("dialog").getByRole("link", { name: label, exact: true })).toBeVisible();
+  }
+  expect(summaries).toBe(1);
+});
+
+test("옛 서버에서는 홈 요약의 양수를 보이고 대체 읽기도 실패하면 확인 못 함이라고 적는다", async ({ page }) => {
+  let failing = false;
+  await page.route("**/v1/home/menu-summary", route => route.fulfill({ status: 404, json: problem("NOT_FOUND", 404) }));
+  await page.route("**/v1/home/summary", route => route.fulfill(failing
+    ? { status: 503, json: problem("TEMPORARILY_UNAVAILABLE", 503, true) } : { json: homeSummary }));
+  await page.goto("/products");
+  await expect(home(page)).toHaveAccessibleName("홈 먼저 확인할 일 127");
+  failing = true;
+  await page.reload();
+  await expect(home(page)).toHaveAccessibleName("홈 먼저 확인할 일 확인 못 함");
 });
 
 test("사업자 칸은 읽는 중·이름·비어 있음·못 읽음을 서로 다르게 보이고 칸 크기는 같다", async ({ page }) => {

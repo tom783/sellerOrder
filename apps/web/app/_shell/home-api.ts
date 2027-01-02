@@ -1,3 +1,4 @@
+import { homeTaskCheck as taskCheck } from "@sellerorder/contracts";
 import { z } from "zod";
 import type { components } from "./api.generated.ts";
 import { connectionSummarySchema, count, homeCoverage, observation, period, revenueSchema, type HomeFilter } from "./api.ts";
@@ -227,16 +228,8 @@ export const homeFilters: { value: HomeFilter; label: string }[] = [
 ];
 /** 확인 상태. 화면에는 checking을 "확인 중", failed를 "확인 못 함"으로 적는다. */
 export type CheckState = "known" | "checking" | "failed";
-/**
- * 읽은 할 일은 0건인데 최근 값이 아니다(R439, SCN-EXC-08). 그사이 온 취소를 모를 수 있어 할 일이 없다고 하지 않는다.
- * 할 일이 1건이라도 있으면 최근 값이 아니어도 숫자와 줄을 그대로 보인다.
- */
-export const staleZero = ({ urgent, remainingTodos }: Pick<HomeSummary, "urgent" | "remainingTodos">) => urgent.value === 0 && remainingTodos.value === 0 && (urgent.stale || remainingTodos.stale);
-/** 전체·먼저·남은 할 일의 확인 상태. 요약 띠와 메뉴의 수가 이 판단 하나를 함께 쓴다. unknownTasks는 웹이 모르는 종류의 할 일을 받았는지다. */
-export function taskCheck(data: Pick<HomeSummary, "taskCheckState" | "urgent" | "remainingTodos">, unknownTasks: boolean): CheckState {
-  if (unknownTasks || data.taskCheckState === "failed" || staleZero(data)) return "failed";
-  return data.urgent.state === "known" ? "known" : "checking";
-}
+export { taskCheck };
+export { staleHomeTaskZero as staleZero } from "@sellerorder/contracts";
 export type HomeMetric = { filter: HomeFilter | null; label: string; unit: string; value: number | null; status: CheckState; note: string[] };
 const metricFrames = [
   { filter: null, label: "전체 할 일", unit: "건" }, { filter: "urgent", label: "먼저 확인할 일", unit: "건" },
