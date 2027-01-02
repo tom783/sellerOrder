@@ -1,7 +1,8 @@
 import { taskIdentity } from "../../apps/web/app/_shell/home/task-rows.ts";
 import { expect, test, type Page } from "@playwright/test";
-import { claim, detailApi, detailProduct, inventory, kst, longName, lowStock, mandarin, nameMissing, others, returned, shipping, soldOut, summary, tracking, trackingSent } from "./task-detail-data.ts";
+import { claim, detailApi, detailProduct, inventory, kst, longName, lowStock, mandarin, nameMissing, others, returned, shipping, soldOut, summary, task, tracking, trackingSent } from "./task-detail-data.ts";
 import { fixtureProductId, problem } from "./fixtures.ts";
+import { kindApi, returnChecked } from "./task-kind-data.ts";
 
 const home = `/?product=${fixtureProductId(1)}`;
 const detail = (page: Page) => page.getByRole("region", { name: "선택한 상품", exact: true });
@@ -154,11 +155,31 @@ test("모르는 값은 그 줄만 모른다고 하고 0이나 지난 값으로 �
   await expect.poll(async () => (await rows(page)).slice(2)).toEqual([["판매채널", "확인 못 함"], ["최근 30일 판매", "확인 못 함"]]);
 });
 
-test("최근 30일 판매는 주소에 고른 기간이 있어도 기간 없이 읽은 값이다", async ({ page }) => {
-  await detailApi(page, { tasks: [shipping] });
-  await page.route(`**/v1/products/${fixtureProductId(1)}*`, route => route.fulfill({ json: detailProduct({}, new URL(route.request().url()).searchParams.has("from") ? 5000 : 1248000) }));
-  await page.goto(`${home}&from=2026-12-20T15%3A00%3A00Z&to=2026-12-24T15%3A00%3A00Z`);
+test("펼친 상세의 최근 30일 판매만 읽고 실패한 표시를 다시 확인한다", async ({ page }) => {
+  await detailApi(page, { tasks: [shipping, { ...claim, state: "해결됨" }] });
+  const queries: string[] = [];
+  let answer!: () => void;
+  const pending = new Promise<void>(resolve => { answer = resolve; });
+  await page.route(`**/v1/products/${fixtureProductId(1)}*`, async route => {
+    queries.push(new URL(route.request().url()).search);
+    if (queries.length === 1) {
+      await pending;
+      return route.fulfill({ status: 503, json: problem("TEMPORARILY_UNAVAILABLE", 503, true) });
+    }
+    return route.fulfill({ json: detailProduct({}, 1248000) });
+  });
+  await page.goto(`${home}&taskDetail=${encodeURIComponent(taskIdentity(claim))}&from=2026-12-20T15%3A00%3A00Z&to=2026-12-24T15%3A00%3A00Z`);
+  await expect(detail(page).getByText("이미 해소됐어요", { exact: true })).toBeVisible();
+  expect(queries).toEqual([]);
+  const folded = detail(page).getByRole("button", { name: /^발송 마감 임박 · 1건/ });
+  try {
+    await folded.click();
+    await expect.poll(async () => (await rows(page)).at(-1)).toEqual(["최근 30일 판매", "확인 중"]);
+  } finally { answer(); }
+  await expect.poll(async () => (await rows(page)).at(-1)).toEqual(["최근 30일 판매", "확인 못 함"]);
+  await detail(page).getByRole("button", { name: "최근 30일 판매 다시 확인하기" }).click();
   await expect.poll(async () => (await rows(page)).at(-1)).toEqual(["최근 30일 판매", "1,248,000원"]);
+  expect(queries).toEqual(["", ""]);
 });
 
 test("할 일이 여럿이면 급한 하나만 펼치고 키보드로도 한 건씩 펼치고 접는다", async ({ page }) => {
@@ -678,4 +699,126 @@ test("대상 확인만 실패하면 일부 확인 문구를 보이고 다른 일
   await detail(page).locator(".task-fold button[aria-expanded=false]").click();
   await expect(notice).toHaveCount(0);
   await expect(disappeared(page)).toHaveCount(0);
+});
+
+const selectedPeriod = "&from=2026-12-20T15%3A00%3A00Z&to=2026-12-24T15%3A00%3A00Z";
+const productRead = /\/v1\/products\/[^/?]+(\?|$)/;
+
+test("같은 회차의 상품은 할 일을 접었다 펴도 금액을 유지하고 다시 읽지 않는다", async ({ page }) => {
+  await detailApi(page, { tasks: [shipping, lowStock] });
+  let requests = 0, unavailable = false;
+  await page.route(productRead, route => {
+    requests++;
+    return unavailable ? route.fulfill({ status: 503, json: problem("TEMPORARILY_UNAVAILABLE", 503, true) })
+      : route.fulfill({ json: detailProduct({ name: "바뀐 감귤 이름" }) });
+  });
+  await page.goto(home);
+  await expect(detail(page)).toContainText("1,248,000원");
+  const fold = detail(page).locator(".task-fold h2 button").first();
+  unavailable = true;
+  await fold.click();
+  await expect(fold).toHaveAttribute("aria-expanded", "false");
+  await expect(title(page)).toHaveText("바뀐 감귤 이름");
+  await fold.click();
+  await expect(detail(page)).toContainText("1,248,000원");
+  await page.waitForLoadState("networkidle");
+  expect(requests).toBe(1);
+});
+
+test("바로 연 상품은 줄이 먼저 정해져도 같은 주소로 한 번만 요청한다", async ({ page }) => {
+  await detailApi(page, { tasks: [shipping] });
+  const item = Promise.withResolvers<void>(), tasks = Promise.withResolvers<void>();
+  let requested = 0, waitingForTasks = false;
+  await page.route(productRead, async route => { requested++; await item.promise; await route.fulfill({ json: detailProduct() }); });
+  await page.route("**/v1/home/tasks?*", async route => {
+    if (new URL(route.request().url()).searchParams.get("view") !== "rows") { waitingForTasks = true; await tasks.promise; }
+    await route.fallback();
+  });
+  try {
+    await page.goto(home);
+    await expect.poll(() => requested).toBe(1);
+    await expect.poll(() => waitingForTasks).toBe(true);
+    await expect(page.locator(".task-row").first()).toHaveAttribute("aria-current", "true");
+    tasks.resolve();
+    await expect(reason(page)).toHaveText(shipping.reason);
+    item.resolve();
+    await expect(detail(page)).toContainText("1,248,000원");
+    await page.waitForLoadState("networkidle");
+    expect(requested).toBe(1);
+  } finally { item.resolve(); tasks.resolve(); }
+});
+
+test("기간 주소에서 목록과 할 일이 차례로 와도 먼저 읽은 현재 이름이 남는다", async ({ page }) => {
+  await detailApi(page, { tasks: [shipping] });
+  const rowsGate = Promise.withResolvers<void>(), tasksGate = Promise.withResolvers<void>(), recentGate = Promise.withResolvers<void>();
+  const newest = "방금 바꾼 감귤 이름", reads: string[] = [];
+  await page.route("**/v1/home/tasks?*", async route => {
+    await (new URL(route.request().url()).searchParams.get("view") === "rows" ? rowsGate.promise : tasksGate.promise);
+    await route.fallback();
+  });
+  await page.route(productRead, async route => {
+    const period = new URL(route.request().url()).searchParams.has("from");
+    reads.push(period ? "기간" : "30일");
+    if (!period) await recentGate.promise;
+    await route.fulfill({ json: detailProduct({ name: newest }, period ? 5000 : 1248000) });
+  });
+  try {
+    await page.goto(home + selectedPeriod);
+    await expect(title(page)).toHaveText(newest);
+    rowsGate.resolve();
+    await expect(page.locator(".task-row").first()).toContainText(mandarin);
+    await expect(title(page)).toHaveText(newest);
+    tasksGate.resolve();
+    await expect(reason(page)).toHaveText(shipping.reason);
+    await expect(title(page)).toHaveText(newest);
+    recentGate.resolve();
+    await expect(detail(page)).toContainText("1,248,000원");
+    await page.waitForLoadState("networkidle");
+    expect(reads).toEqual(["기간", "30일"]);
+    await expect(title(page)).toHaveText(newest);
+  } finally { rowsGate.resolve(); tasksGate.resolve(); recentGate.resolve(); }
+});
+
+const unbuilt = task("unbuilt", { group: "other", reason: "상세를 만들기 전의 처리 안내" });
+
+for (const [scene, tasks] of [["미구현 상세", [unbuilt]], ["할 일 없는 상품", []]] as const) {
+  test(`${scene}의 상품 금액은 주소의 표시 기간을 따른다`, async ({ page }) => {
+    await detailApi(page, { tasks: [...tasks] });
+    await page.route(productRead, route => {
+      const period = new URL(route.request().url()).searchParams.has("from");
+      return route.fulfill({ json: detailProduct({}, period ? 5000 : 1248000) });
+    });
+    await page.goto(home + selectedPeriod);
+    const amount = detail(page).getByRole("link", { name: "판매 금액 5,000원", exact: true });
+    await expect(amount).toBeVisible();
+    await expect(detail(page)).not.toContainText("1,248,000원");
+  });
+}
+
+test("미구현 상세는 실패한 표시 기간의 상품만 다시 확인한다", async ({ page }) => {
+  await detailApi(page, { tasks: [unbuilt] });
+  let retry = false;
+  const periods: boolean[] = [];
+  await page.route(productRead, route => {
+    const period = new URL(route.request().url()).searchParams.has("from");
+    periods.push(period);
+    return period && !retry ? route.fulfill({ status: 503, json: problem("TEMPORARILY_UNAVAILABLE", 503, true) })
+      : route.fulfill({ json: detailProduct({}, period ? 5000 : 1248000) });
+  });
+  await page.goto(home + selectedPeriod);
+  await expect(again(page)).toHaveCount(1);
+  retry = true;
+  await again(page).click();
+  await expect(detail(page).getByText("5,000원", { exact: true })).toBeVisible();
+  expect(periods.filter(Boolean)).toHaveLength(2);
+});
+
+test("판매채널이 이미 확인된 반품 상세에는 상품 조회의 다시 확인하기를 두지 않는다", async ({ page }) => {
+  await kindApi(page, { tasks: [returnChecked], product: null, claim: { reason: "크기가 달라요" } });
+  const response = page.waitForResponse(r => productRead.test(r.url()) && r.status() === 503);
+  await page.goto(home);
+  await response;
+  await expect(detail(page)).toContainText("토스쇼핑");
+  await expect(detail(page)).toContainText("크기가 달라요");
+  await expect(again(page)).toHaveCount(0);
 });

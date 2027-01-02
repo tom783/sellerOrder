@@ -159,13 +159,12 @@ test("홈 요약과 메뉴 읽기는 같은 수를 내고 각 화면에서 필�
   await expect(page.getByRole("region", { name: "보낼 발주", exact: true })).toContainText("주문 63건");
   const home = page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: /^홈/ });
   await expect(home).toHaveText("홈");
-  await expect.poll(() => dashboards).toBe(1); // 판매처 상태는 홈 요약보다 늦게 물을 수 있다.
-  expect([dashboards, summaries, menus]).toEqual([1, 1, 0]);
+  expect([dashboards, summaries, menus]).toEqual([0, 1, 0]);
   for (const name of ["상품", "주문·발주", "설정"]) {
     await page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name, exact: true }).click();
     await expect(home.locator(".urgent-count")).toContainText("127");
   }
-  expect([dashboards, summaries, menus]).toEqual([1, 1, 1]); // 홈을 떠날 때 메뉴 수를 한 번 읽는다.
+  expect([dashboards, summaries, menus]).toEqual([0, 1, 1]); // 홈을 떠날 때 메뉴 수를 한 번 읽는다.
   await home.click();
   await expect(page.locator(".metric-value").nth(1)).toHaveText("127");
   await expect(home).toHaveText("홈");
@@ -280,4 +279,30 @@ test("가린 이름이 들어온 잘못된 응답은 원문 없이 오류로 처
   await page.goto("/sales/orders");
   await expect(page.locator(".work-content [role=alert]")).toContainText("응답을 확인하지 못했습니다");
   await expect(page.locator(".work-content")).not.toContainText("가림검증용 합성 이름");
+});
+
+test("더 읽은 상품 목록은 홈을 다녀와도 줄어들거나 다시 읽히지 않는다", async ({ page }) => {
+  const requests: boolean[] = [];
+  let unavailable = false;
+  await page.route("**/v1/products?*", route => {
+    const next = new URL(route.request().url()).searchParams.has("cursor");
+    requests.push(next);
+    if (unavailable) return route.fulfill({ status: 503, json: problem("TEMPORARILY_UNAVAILABLE", 503, true) });
+    return route.fulfill({ json: { ...productPage, items: products.slice(next ? 6 : 0, next ? 12 : 6),
+      hasMore: !next, nextCursor: next ? null : "more-products" } });
+  });
+  const menu = page.getByRole("navigation", { name: "주 메뉴", exact: true });
+  const rows = page.locator(".product-index-row");
+  await page.goto("/products");
+  await expect(rows).toHaveCount(6);
+  await page.getByRole("button", { name: "상품 더 보기", exact: true }).click();
+  await expect(rows).toHaveCount(12);
+  const names = await rows.locator("strong").allTextContents();
+  await menu.getByRole("link", { name: /^홈/ }).click();
+  await expect(page.getByRole("region", { name: "할 일 표시줄", exact: true })).toBeVisible();
+  unavailable = true;
+  await menu.getByRole("link", { name: "상품", exact: true }).click();
+  await expect(rows.locator("strong")).toHaveText(names);
+  await page.waitForLoadState("networkidle");
+  expect(requests).toEqual([false, true]);
 });

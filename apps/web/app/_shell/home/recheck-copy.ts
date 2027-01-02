@@ -5,7 +5,7 @@ const targets = {
   dispatch: "보낼 발주",
   /** 할 일이 0건인 날의 발주 기록. 이번에 읽지 못한 것만 이름에 넣는다. */
   sent: "오늘 보낸 발주", automatic: "저절로 나갈 발주", sentAutomatic: "오늘 보낸 발주와 저절로 나갈 발주",
-  shops: "판매처 상태", sales: "상품별 판매 현황",
+  shops: "판매처 상태", sales: "상품별 판매 현황", recentSales: "최근 30일 판매", productDetails: "상품 상세",
   /** 할 일 하나를 연 상세의 맨 위. */
   opened: "열어 둔 할 일",
   unrelated: "상품과 무관한 할 일",

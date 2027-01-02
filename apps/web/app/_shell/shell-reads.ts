@@ -1,8 +1,9 @@
 "use client";
 import { homeTaskCheck } from "@sellerorder/contracts";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useState } from "react";
 import { z } from "zod";
-import { observation, readApi, ReadFailure } from "./api.ts";
+import { dashboardSchema, observation, readApi, ReadFailure } from "./api.ts";
 import { homeSummarySchema, type CheckState } from "./home-api.ts";
 import type { components as ShellSchemas } from "./api.generated.ts";
 import type { components as SellerSchemas } from "./seller-api.generated.ts";
@@ -59,4 +60,14 @@ export function useUrgent(away: boolean, ready: boolean, unknownTasks: boolean):
   if (!active || state.status === "loading") return null;
   if (state.status === "error" || unknownTasks || state.data.check === "failed") return { state: "failed" };
   return state.data.check === "known" && state.data.count ? { state: "count", count: state.data.count } : null;
+}
+
+/** 판매처 상태가 화면에 나온 회차와 기간에만 읽고, 같은 회차에서는 앞서 읽은 값을 쓴다. */
+export function useHomeDashboard(active: boolean, round: number) {
+  const search = useSearchParams(), period = new URLSearchParams();
+  for (const key of ["from", "to"]) if (search.get(key)) period.set(key, search.get(key)!);
+  const path = `/v1/dashboard?${period}`, key = `${round}|${path}`;
+  const [asked, setAsked] = useState<string | null>(null);
+  const read = useApiRead(active && asked === key ? path : null, dashboardSchema, round);
+  return { ...read, open: useCallback(() => setAsked(key), [key]) };
 }

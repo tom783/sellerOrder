@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useContext, useEffect } from "react";
-import type { HeaderDashboard } from "./api.ts";
+import type { useHomeDashboard } from "./shell-reads.ts";
 import type { ReadState } from "./use-api-read.ts";
 import type { HomeSummary } from "./home-api.ts";
 import type { SalesRead } from "./home/sales-read.ts";
@@ -8,7 +8,7 @@ import type { SalesRead } from "./home/sales-read.ts";
 /** 여러 자리가 함께 쓰는 읽기와 적용된 검색어. 홈 안에서만 쓰는 상태는 home/의 자리별 파일에 둔다. */
 export const WorkDataContext = createContext<{
   /** 판매처 상태와 판매 현황. 홈을 다시 읽으면 둘도 새로 읽고, retry는 그 자리만 다시 읽는다(R414). */
-  dashboard: { state: ReadState<HeaderDashboard>; retry: () => void };
+  dashboard: ReturnType<typeof useHomeDashboard>;
   sales: SalesRead;
   productQuery: string; setProductQuery: (value: string) => void;
   connectionSnapshot?: string; setConnectionSnapshot: (value: string | undefined) => void;

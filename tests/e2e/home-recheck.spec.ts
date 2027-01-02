@@ -119,14 +119,16 @@ test.describe("한 화면에 다시 확인하기가 여럿이면 무엇을 다�
     await expect(list(page).locator(".all-clear-recheck")).toHaveText("발주를 다 확인하지 못했어요다시 확인하기"); expect(await names(page)).toEqual([`${name} 다시 확인하기`]);
   });
   for (const [left, first, rows] of [["저절로 나갈 발주", sentBatches, 6], ["오늘 보낸 발주", [...sentBatches.slice(0, 2), ...automatic], 2]] as const) test(`발주 기록을 다시 확인해 하나만 읽히면 이름이 남은 ${left}로 바뀌고 초점은 버튼에 남는다`, async ({ page }) => {
+    const checking = "판매처 상태와 상품별 판매 현황 확인 중";
     const spoken = await listen(page), { scene } = await quietApi(page, { dispatch: "fail" }), block = page.locator(".all-clear-recheck"), button = block.getByRole("button"); await page.goto("/");
     await expect(button).toHaveAccessibleName("오늘 보낸 발주와 저절로 나갈 발주 다시 확인하기"); await page.waitForLoadState("networkidle"); await spoken.forget();
     let open = await hold(page, "**/v1/home/dispatches?*"); Object.assign(scene, { dispatch: "part", first: [...first], snapshot: "half" }); const asked = page.waitForRequest(/dispatches\?.*half/); await press(button); await asked;
     // 읽는 동안에도 보던 글과 버튼이 그대로다.
-    await expect(block).toHaveText("발주를 다 확인하지 못했어요다시 확인하기"); await expect(button).toBeFocused(); expect(await spoken.all()).toEqual([]);
+    await expect(block).toHaveText("발주를 다 확인하지 못했어요다시 확인하기"); await expect(button).toBeFocused(); await expect.poll(spoken.all).toEqual([checking]); await spoken.forget();
     open(); await expect(button).toHaveAccessibleName(`${left} 다시 확인하기`); await expect(button).toBeFocused(); await expect(list(page).locator(".dispatch-sent")).toHaveCount(rows); await expect.poll(spoken.all).toEqual([still]);
     // 하나를 읽은 뒤 또 실패해도 읽는 동안 읽은 줄을 지우지 않는다.
     open = await hold(page, "**/v1/home/dispatches?*"); scene.snapshot = "half-again"; await spoken.forget(); const more = page.waitForRequest(/dispatches\?.*half-again/); await page.keyboard.press("Enter"); await more; await expect(list(page).locator(".dispatch-sent")).toHaveCount(rows); await expect(button).toHaveAccessibleName(`${left} 다시 확인하기`);
+    await expect.poll(spoken.all).toEqual([checking]); await spoken.forget();
     open(); await expect.poll(spoken.all).toEqual([still]); await expect(button).toBeFocused();
     Object.assign(scene, { dispatch: "ok", snapshot: "whole" }); await page.keyboard.press("Enter"); await expect(block).toHaveCount(0); await expect(list(page).getByRole("heading", { level: 3 })).toHaveText("오늘 보낸 발주 · 주문 80건"); await expect(list(page).locator(".task-results")).toBeFocused();
   });
