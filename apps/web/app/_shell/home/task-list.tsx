@@ -66,6 +66,9 @@ export function TaskList({ search, legacy }: { search: ReactNode; legacy: ReactN
   if (failed && kept) setKept(null);
   const data = live ?? (!failed && kept?.place === place ? kept.page : null);
   const old = read.state.status === "error" && read.state.error.code === unsupportedServer;
+  const [legacySnapshot, setLegacySnapshot] = useState<string | null>(null);
+  if (old && summary && legacySnapshot !== summary.snapshot) setLegacySnapshot(summary.snapshot);
+  const keepingLegacy = read.state.status === "loading" && summary !== null && legacySnapshot === summary.snapshot;
   // 보이는 순서대로 둔다. 저절로 여는 첫 줄이 화면의 첫 줄과 같아야 한다.
   const known = data?.items.filter((row): row is TaskRow & { unsupported: false } => !row.unsupported) ?? [], rows = taskGroups.flatMap(([group]) => known.filter(row => row.group === group));
   const own = rows.filter(row => {
@@ -150,7 +153,7 @@ export function TaskList({ search, legacy }: { search: ReactNode; legacy: ReactN
     if (target && target.tagName === "H2") target.tabIndex = -1;
     restoreClaimFocus(outcome, target);
   }, [outcome, live]);
-  if (old) return legacy;
+  if (old || keepingLegacy) return legacy;
   return <IndexFrame label="할 일 표시줄" search={search} top={<div className="task-list-top">
     {outcome?.phase.kind === "list" && <p className="task-list-checking" role="status">{outcome.phase.text}</p>}
     {!outcome && (missed !== null || awaitingTaskChoice) && <p className="task-list-checking" role="status">보던 할 일은 처리됐거나 없어졌어요</p>}
