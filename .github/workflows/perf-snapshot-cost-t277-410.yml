@@ -9,6 +9,7 @@ permissions:
 
 jobs:
   measure:
+    if: ${{ !contains(github.event.head_commit.message, '[시험만]') }}
     strategy:
       fail-fast: false
       matrix:
@@ -18,6 +19,12 @@ jobs:
           - { mode: cost, dataset: S, arms: "main_nostat,p2_nostat", tag: nostat-S }
           - { mode: explain, dataset: S, arms: "main,p1,p2", tag: explain-S }
           - { mode: explain, dataset: H, arms: "main,p1,p2", tag: explain-H }
+          - { mode: load, dataset: S, arms: "main,p2,p2json", tag: load-S }
+          - { mode: load, dataset: H, arms: "main,p2,p2json", tag: load-H }
+          - { mode: rate, dataset: S, arms: "main,p2", home: bundle, tag: rate-S-bundle }
+          - { mode: rate, dataset: H, arms: "main,p2", home: bundle, tag: rate-H-bundle }
+          - { mode: rate, dataset: S, arms: "main,p2", home: web468, tag: rate-S-web468 }
+          - { mode: rate, dataset: H, arms: "main,p2", home: web468, tag: rate-H-web468 }
     name: ${{ matrix.tag }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
@@ -74,9 +81,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { variant: main, suite: db }
-          - { variant: p1, suite: db }
-          - { variant: p2, suite: db }
+          - { variant: main, suite: db, patch: 1 }
+          - { variant: p1, suite: db, patch: 1 }
+          - { variant: p2, suite: db, patch: 1 }
           - { variant: main, suite: server }
           - { variant: p1, suite: server }
           - { variant: p2, suite: server }
@@ -107,6 +114,7 @@ jobs:
           PERF_VARIANT: ${{ matrix.variant }}
           PERF_SUITE: ${{ matrix.suite }}
           PERF_SNAPSHOT_WRITE: ${{ matrix.write }}
+          PERF_PATCH: ${{ matrix.patch }}
           DB_VERIFY_ISOLATED: '1'
         run: |
           if [ "$PERF_SUITE" = db ]; then

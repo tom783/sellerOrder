@@ -177,7 +177,8 @@ DECLARE r record; k text; BEGIN
   IF k='products' THEN RAISE EXCEPTION '일반 목록은 count가 있는 전용 payload 필요' USING ERRCODE='23514'; END IF;
   IF k='home' AND EXISTS(SELECT 1 FROM added a WHERE a.seller_id=r.seller_id AND a.snapshot_id=r.snapshot_id AND a.display_revenue IS NOT NULL) THEN RAISE EXCEPTION 'home에는 요청시점 표시 매출을 보존하지 않음' USING ERRCODE='23514'; END IF;
  END LOOP;
- IF EXISTS(SELECT 1 FROM added a WHERE a.archived IS DISTINCT FROM (SELECT p.retired_at IS NOT NULL FROM public.products p WHERE p.seller_id=a.seller_id AND p.id=a.product_id)) THEN RAISE EXCEPTION '보관 표시와 상품 원천 불일치' USING ERRCODE='23514'; END IF;
+ -- 없는 상품은 뒤이어 도는 read_snapshot_sources가 지금과 같은 글로 거부한다.
+ IF EXISTS(SELECT 1 FROM added a WHERE (SELECT (p.retired_at IS NOT NULL) IS DISTINCT FROM a.archived FROM public.products p WHERE p.seller_id=a.seller_id AND p.id=a.product_id)) THEN RAISE EXCEPTION '보관 표시와 상품 원천 불일치' USING ERRCODE='23514'; END IF;
  RETURN NULL;
 END $$;
 CREATE FUNCTION public.so_read_snapshot_list_verify() RETURNS trigger
@@ -242,12 +243,12 @@ DROP TRIGGER read_snapshot_remaining ON public.read_snapshot_dispatch_items;
 CREATE TRIGGER read_snapshot_remaining BEFORE INSERT ON public.read_snapshot_dispatch_items FOR EACH ROW WHEN (NEW.remaining IS NULL) EXECUTE FUNCTION public.so_read_snapshot_item_fill();
 DROP TRIGGER read_snapshot_task_facts ON public.read_snapshot_tasks;
 CREATE TRIGGER read_snapshot_task_facts BEFORE INSERT ON public.read_snapshot_tasks FOR EACH ROW WHEN (NEW.facts_version IS NOT NULL AND NEW.relation='unlinked_claim' AND (NEW.target_kind='claim' OR NEW.claim_id IS NOT NULL OR NEW.shipment_id IS NOT NULL)) EXECUTE FUNCTION public.so_read_snapshot_task_facts();
--- 이름순으로 read_snapshot_sources·read_snapshot_task_products 다음에 돈다.
-CREATE TRIGGER read_snapshot_verify AFTER INSERT ON public.read_snapshot_tasks REFERENCING NEW TABLE AS added FOR EACH STATEMENT EXECUTE FUNCTION public.so_read_snapshot_task_verify();
-CREATE TRIGGER read_snapshot_verify AFTER INSERT ON public.read_snapshot_dispatch_items REFERENCING NEW TABLE AS added FOR EACH STATEMENT EXECUTE FUNCTION public.so_read_snapshot_item_verify();
-CREATE TRIGGER read_snapshot_verify AFTER INSERT ON public.read_snapshot_products REFERENCING NEW TABLE AS added FOR EACH STATEMENT EXECUTE FUNCTION public.so_read_snapshot_product_verify();
-CREATE TRIGGER read_snapshot_verify AFTER INSERT ON public.read_snapshot_product_list_items REFERENCING NEW TABLE AS added FOR EACH STATEMENT EXECUTE FUNCTION public.so_read_snapshot_list_verify();
-CREATE TRIGGER read_snapshot_verify AFTER INSERT ON public.read_snapshot_connection_rows REFERENCING NEW TABLE AS added FOR EACH STATEMENT EXECUTE FUNCTION public.so_read_snapshot_connection_verify();
+-- 이름순으로 read_snapshot_sources·read_snapshot_task_products보다 먼저 돈다. 지금도 행 가드가 이 둘보다 먼저 거부한다.
+CREATE TRIGGER read_snapshot_check AFTER INSERT ON public.read_snapshot_tasks REFERENCING NEW TABLE AS added FOR EACH STATEMENT EXECUTE FUNCTION public.so_read_snapshot_task_verify();
+CREATE TRIGGER read_snapshot_check AFTER INSERT ON public.read_snapshot_dispatch_items REFERENCING NEW TABLE AS added FOR EACH STATEMENT EXECUTE FUNCTION public.so_read_snapshot_item_verify();
+CREATE TRIGGER read_snapshot_check AFTER INSERT ON public.read_snapshot_products REFERENCING NEW TABLE AS added FOR EACH STATEMENT EXECUTE FUNCTION public.so_read_snapshot_product_verify();
+CREATE TRIGGER read_snapshot_check AFTER INSERT ON public.read_snapshot_product_list_items REFERENCING NEW TABLE AS added FOR EACH STATEMENT EXECUTE FUNCTION public.so_read_snapshot_list_verify();
+CREATE TRIGGER read_snapshot_check AFTER INSERT ON public.read_snapshot_connection_rows REFERENCING NEW TABLE AS added FOR EACH STATEMENT EXECUTE FUNCTION public.so_read_snapshot_connection_verify();
 RESET ROLE;
 
 -- migrate:down
