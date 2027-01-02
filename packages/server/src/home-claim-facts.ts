@@ -81,5 +81,9 @@ export function replacementState(run: Run | undefined, { hasReplacement, sending
 }
 
 /** 기한을 모르면 급하지 않은 종류와, 생길 때부터 급한 종류(API.md §21). */
-export const calmWithoutDue = new Set<ClaimTask | null>(["cancel_while_sending", "already_shipped", "claim_check", "collection_notice"]);
-export const urgentFromStart = new Set<ClaimTask | null>(["canceled_shipment", "collection_delayed"]);
+const calmWithoutDue = new Set(["cancel_while_sending", "already_shipped", "claim_check", "collection_notice"]);
+
+export function claimTaskUrgency(kind: string | null, dueAt: Date | null, states: readonly (string | undefined)[], urgent: boolean) {
+  if (kind === "canceled_shipment" || kind === "collection_delayed" && !states.includes("담당중") && !states.every(state => state === "미룸")) return true;
+  return dueAt === null && kind !== null && calmWithoutDue.has(kind) ? false : urgent;
+}

@@ -341,7 +341,7 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
     await pg.setup.query("UPDATE sales_sources SET label='합성 직접 판매' WHERE seller_id=$1 AND retired_at IS NULL", [isolated.sellerId]);
     await changeSnapshotException(isolated.sellerId, isolated.userId, before.items[0]!.id, "resolve");
     const after = await body<S["HomeTaskPage"]>(path, isolated.token);
-    expect(itemsWithoutDetailAsOf(after.items)).toEqual(itemsWithoutDetailAsOf(before.items));
+    expect(itemsWithoutDetailAsOf(after.items)).toEqual(itemsWithoutDetailAsOf(before.items.map(task => ({ ...task, state: "해결됨" }))));
     expect(Date.parse(after.items[0]!.detail!.nextDispatch!.asOf)).toBeGreaterThan(Date.parse(before.items[0]!.detail!.nextDispatch!.asOf));
     expect(after.total).toEqual(before.total);
     const fresh = await body<S["HomeTaskPage"]>("/home/tasks", isolated.token);
@@ -363,7 +363,8 @@ describe("T277-87 정상 인증 HTTP·격리 PG17 홈 조회", () => {
     expect(inProgress.items).toEqual(before.items); expect(inProgress.groupCounts).toEqual(first.groupCounts);
     await changeSnapshotException(isolated.sellerId, isolated.userId, tasks[0]!.id, "resolve");
     const after = await body<S["HomeTaskRowPage"]>(path, isolated.token);
-    expect(after.items).toEqual(before.items); expect(after.groupCounts).toEqual(before.groupCounts);
+    expect(after.items).toEqual(before.items.map(row => ({ ...row, state: "해결됨" })));
+    expect(after.groupCounts).toEqual(before.groupCounts);
     expect(after.groupCounts).toEqual(first.groupCounts); expect(after.total).toEqual(first.total);
     const fresh = await body<S["HomeTaskRowPage"]>("/home/tasks?view=rows", isolated.token);
     expect(fresh.total.value).toBe(first.total.value! - 1);
