@@ -25,7 +25,7 @@ import { useAddressedTask, useViewed } from "./use-viewed.ts";
 /** 고른 상품의 할 일 상세. 할 일이 없는 상품은 상품 화면과 같은 상세를 보인다. 할 일이 하나면 머리도 그 종류의 글을 쓴다. */
 export function ProductTasksPanel({ productId: picked }: { productId: string }) {
   const productId = picked.toLowerCase(), validProduct = isProductId(productId);
-  const { homeFilter } = useHomeFilter(), { row, rowState, rowSettled, addressedTask: initialTask, dropProduct, returnedFromDetail, awaitingTaskChoice, chooseAfterDetailReturn } = useHomeSelection();
+  const { homeFilter } = useHomeFilter(), { row, rowState, rowSettled, selectedRowName, addressedTask: initialTask, dropProduct, returnedFromDetail, awaitingTaskChoice, chooseAfterDetailReturn } = useHomeSelection();
   const search = useSearchParams(), now = useNow();
   const directlyOpenedProduct = search.has("product") && initialTask === null && row === null;
   const shown = useShownTasks(productId, "product", rowState), { check, failed, round, fresh } = shown;
@@ -41,7 +41,7 @@ export function ProductTasksPanel({ productId: picked }: { productId: string }) 
   const photo = view?.photo === true && !(rowState && !fresh && row !== null && taskInRow(tasks[0]!, row) && inFilter(tasks[0]!, homeFilter));
   const read = useTaskProduct(validProduct && (overview && (directlyOpenedProduct || check !== null || failed) || photo) ? productId : null, round, overview);
   const product = latest(read.value) ?? null;
-  const name = product?.name ?? tasks[0]?.products.find(value => value.productId === productId)?.productName;
+  const name = product?.name ?? selectedRowName ?? tasks[0]?.products.find(value => value.productId === productId)?.productName;
 
   const knownTasks = check !== null && check.complete && !check.items.some(task => task.newer);
   const panel = useRef<HTMLDivElement>(null);
