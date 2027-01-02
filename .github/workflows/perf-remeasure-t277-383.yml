@@ -1,0 +1,69 @@
+name: T277-406 연결 풀 네 크기 대조
+
+on:
+  push:
+    branches: [tom783/perf-home-load-t277-406-pools]
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    strategy:
+      fail-fast: false
+      matrix:
+        dataset: [S, H]
+        rtt: [0, 80]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: 측정 대상 확인
+        run: |
+          git merge-base --is-ancestor f6055b98cfa60fa7ba19a596ec1b53f19a18bd60 HEAD
+          test -z "$(git diff --name-only f6055b98cfa60fa7ba19a596ec1b53f19a18bd60 HEAD | sed '\|^scripts/perf/remeasure/|d;\|^\.github/workflows/perf-remeasure-t277-383\.yml$|d')"
+          echo "CI_DEADLINE=$(( $(date +%s) + 870 ))" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/t277383-raw"
+          git rev-parse HEAD > "$RUNNER_TEMP/t277383-raw/workflow-head.txt"
+          git rev-parse f6055b98cfa60fa7ba19a596ec1b53f19a18bd60 > "$RUNNER_TEMP/t277383-raw/application-head.txt"
+      - uses: ./.github/actions/pnpm
+      - name: 웹 빌드와 Chromium 준비
+        run: |
+          git clean -fdX -- apps/web/.next apps/web/dist packages/*/dist
+          find apps packages -name node_modules -prune -o -name "*.tsbuildinfo" -type f -exec rm -f {} +
+          pnpm --filter @sellerorder/web build
+          cp -R apps/web/.next/static apps/web/.next/standalone/apps/web/.next/static
+          pnpm exec playwright install --with-deps chromium
+      - name: 공용 CPU·메모리 제한 적용
+        run: |
+          test "$(stat -fc %T /sys/fs/cgroup)" = cgroup2fs
+          test "$(docker info --format '{{.CgroupDriver}}/{{.CgroupVersion}}')" = systemd/2
+          test "$(nproc)" -ge 4
+          cat <<'UNIT' | sudo tee /run/systemd/system/t277383.slice >/dev/null
+          [Slice]
+          AllowedCPUs=0-1
+          CPUQuota=200%
+          MemoryMax=8G
+          MemorySwapMax=0
+          UNIT
+          sudo systemctl daemon-reload
+          sudo systemctl start t277383.slice
+          test "$(cat /sys/fs/cgroup/t277383.slice/cpu.max)" = '200000 100000'
+          test "$(cat /sys/fs/cgroup/t277383.slice/cpuset.cpus.effective)" = '0-1'
+          test "$(cat /sys/fs/cgroup/t277383.slice/memory.max)" = 8589934592
+      - name: 홈 화면과 첫 HTTP 묶음 측정
+        timeout-minutes: 40
+        env:
+          PERF_DATASET: ${{ matrix.dataset }}
+          PERF_PROFILE: pool-study
+          PERF_RTT: ${{ matrix.rtt }}
+        run: taskset -c 2-3 node scripts/perf/remeasure/run.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: t277406-pools-${{ matrix.dataset }}-${{ matrix.rtt }}
+          path: ${{ runner.temp }}/t277383-raw/
+          if-no-files-found: error
