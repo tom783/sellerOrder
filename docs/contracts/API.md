@@ -2268,7 +2268,11 @@ R289에 따라 재고·거래처 품절·공급 상품 재확인은 계약만 �
 
 첫 `getHomeSummary` 또는 homeFilter 상품 조회에서 seller 전체 처리 줄·차수·상품 집합과 정렬 순서를 같은 읽기 경계에 고정하고 불투명 `homeSnapshot`을 반환한다. 공급처 이름과 예외 상태는 조회 시점의 현재 값이다. 어떤 줄이 있는지, 순서, 개수는 스냅숏에 고정한다. 이후 세 읽기와 상품·처리 줄 조건 조회는 이 token을 공유할 수 있다. summary의 connectionSummary.snapshot은 별도 이름 공간의 SCR-05 token이다. R153에 따라 양쪽은 최초 DB asOf 시각만 공유하며 만료·수명·판별 근거·정리는 독립이다(§16). 후속 cursor는 operation·seller/현재 권한·활성·연결·수집 범위·homeSnapshot·정규화 q·기존 상품 필터/sort·homeFilter 또는 task filter/scope/category/productId/taskSelection에 묶인다. 함께 보낸 token은 cursor의 token과 같아야 한다. limit 변경은 모집단/순서를 바꾸지 않으며 기본50/최대100을 따른다.
 
-#### 같은 홈 기준에서 끝난 할 일 — T277-400, R538
+R146에 따라 같은 `homeSnapshot`으로 cursor 없이 임의 `from/to`를 지정해 `listProducts`를 읽을 수 있다. **homeSnapshot은 표시 매출을 고정하지 않으며 매출과 응답 `ProductPage.asOf`는 그 요청 시점의 현재 읽기다. 최초 home MVCC/asOf로 소급하지 않는다.** 상품별 표시 `Revenue.asOf`도 현재 집계 경계이며 `homeSelection.asOf`는 집합·정렬을 고정한 최초 시각이다. 고정30일 `work_priority` 정렬의 키·순서는 현재 표시 매출이 바뀌어도 유지한다. 기존 cursor와 다른 기간을 조합하면 여전히400 INVALID_CURSOR이고, 같은 homeSnapshot의 새 기간 읽기는 cursor 없이 첫 페이지에서 시작한다. 홈 작업·차수의 집합·날짜·순서는 KST 자정·판매 금액/할 일 변경으로 바뀌지 않는다.
+
+R146/R147에 따라 `homeSnapshot`과 그 cursor는 **최초 DB asOf + 900초에 만료되며 요청·후속 페이지로 연장되지 않는다.** 현재 인가와 활성·연결·수집 범위는 매 요청 재검사하고 범위 밖은400 INVALID_CURSOR다. 받는 사람 정보의 가림 기한 도래나 물리 파기만으로 토큰이나 cursor가 무효가 되지 않는다. 가림 표시는 해당 상세의 조회 시점에 구한다(§23). 만료 판별용 비민감 기록(tombstone)은 `expires_at + 24시간`까지 보존하며, 이 기록으로 확인되는 만료는410 CURSOR_EXPIRED다. 그 뒤 발급 여부를 구별할 수 없는 token/cursor는400 INVALID_CURSOR다. 두 응답 모두 기존 token과 cursor를 버리고 같은 필터로 첫 페이지부터 새 snapshot을 읽는다. 최초 인증/인가 실패401/403은 유지한다. SCR-05는 §16의 R153 독립 규칙을 따르며 일반 cursor의 보존 시간은 바꾸지 않는다. token은 서명된 원문/가역 PII 사본이 아니며 q/token을 브라우저 이력·Referer·일반 요청 로그/추적/오류에 복제하지 않는 §16 인수 조건을 유지한다.
+
+### 같은 홈 기준에서 끝난 할 일 — T277-400, R538
 
 `GET /home/tasks`의 처리 줄(`HomeTask`)에서 `state`는 `열림`·`긴급`·`담당중`·`미룸`에 `해결됨`(TRN-EXC-02)과 `자동해소됨`(TRN-EXC-04·07·11·12)을 더한다. 이어 읽기는 스냅숏에 담긴 줄, 순서, 필터·묶음 귀속과 건수를 유지한다. 한 줄에 근거가 여럿이면 하나라도 열린 동안에는 열린 근거로 기존 규칙에 따라 상태를 정한다. 모두 닫히면 마지막으로 닫힌 근거의 상태를 따른다. 다시 열린 근거가 있으면 같은 기준에서도 열린 상태로 돌아간다. 새 스냅숏에서는 더 이상 열린 근거가 없는 줄을 세거나 보여 주지 않는다.
 
@@ -2284,10 +2288,6 @@ R289에 따라 재고·거래처 품절·공급 상품 재확인은 계약만 �
 | 기존 서버 + 기존 웹 | 기존 네 상태와 표시줄을 읽는다. |
 
 응답 열거형 확장은 기존 상세 소비자에게 호환되지 않는다. 계약과 웹을 먼저 반영하고 그 웹이 main에 들어가 배포된 뒤에만 서버가 새 값을 보낸다. 되돌릴 때는 서버의 새 값 송신을 먼저 되돌린다.
-
-R146에 따라 같은 `homeSnapshot`으로 cursor 없이 임의 `from/to`를 지정해 `listProducts`를 읽을 수 있다. **homeSnapshot은 표시 매출을 고정하지 않으며 매출과 응답 `ProductPage.asOf`는 그 요청 시점의 현재 읽기다. 최초 home MVCC/asOf로 소급하지 않는다.** 상품별 표시 `Revenue.asOf`도 현재 집계 경계이며 `homeSelection.asOf`는 집합·정렬을 고정한 최초 시각이다. 고정30일 `work_priority` 정렬의 키·순서는 현재 표시 매출이 바뀌어도 유지한다. 기존 cursor와 다른 기간을 조합하면 여전히400 INVALID_CURSOR이고, 같은 homeSnapshot의 새 기간 읽기는 cursor 없이 첫 페이지에서 시작한다. 홈 작업·차수의 집합·날짜·순서는 KST 자정·판매 금액/할 일 변경으로 바뀌지 않는다.
-
-R146/R147에 따라 `homeSnapshot`과 그 cursor는 **최초 DB asOf + 900초에 만료되며 요청·후속 페이지로 연장되지 않는다.** 현재 인가와 활성·연결·수집 범위는 매 요청 재검사하고 범위 밖은400 INVALID_CURSOR다. 받는 사람 정보의 가림 기한 도래나 물리 파기만으로 토큰이나 cursor가 무효가 되지 않는다. 가림 표시는 해당 상세의 조회 시점에 구한다(§23). 만료 판별용 비민감 기록(tombstone)은 `expires_at + 24시간`까지 보존하며, 이 기록으로 확인되는 만료는410 CURSOR_EXPIRED다. 그 뒤 발급 여부를 구별할 수 없는 token/cursor는400 INVALID_CURSOR다. 두 응답 모두 기존 token과 cursor를 버리고 같은 필터로 첫 페이지부터 새 snapshot을 읽는다. 최초 인증/인가 실패401/403은 유지한다. SCR-05는 §16의 R153 독립 규칙을 따르며 일반 cursor의 보존 시간은 바꾸지 않는다. token은 서명된 원문/가역 PII 사본이 아니며 q/token을 브라우저 이력·Referer·일반 요청 로그/추적/오류에 복제하지 않는 §16 인수 조건을 유지한다.
 
 ### 홈 기본 목록 보강 — DEC-039 기획 #132
 
