@@ -1,6 +1,8 @@
-# sellerOrder DB 계약 — 0.1.0-draft.66 홈을 만든 때의 끝나지 않은 주문 수를 저장
+# sellerOrder DB 계약 — 0.1.0-draft.67 발주 줄마다 우리 번호를 붙임
 
-> T277-393은 홈을 만든 때 연결 할 일마다 끝나지 않은 상품주문이 몇 건인지를 새 열 `read_snapshot_tasks.unfinished_order_count`에 저장한다. 같은 홈 토큰으로 이어 읽는 사이 발송 완료 같은 저장이 겹쳐도 가장 가까운 마감이 달라지지 않게 하려는 것이다. 읽을 때 `state_events`로 다시 세던 규칙은 없앴다. 값, NULL의 뜻과 그것이 나오는 기간, 클레임 할 일의 기한을 세는 법은 **§30.3**, 적용과 되돌리기는 **§30.8**이다. 있던 행은 고치지 않고 색인·함수·trigger·권한은 그대로다. 격리 PG17 시험까지이며 값을 넣고 읽는 서버와 운영 실행은 포함하지 않는다.
+> T277-365는 발주 줄마다 우리 번호를 붙였다(DEC-051). 새 열은 `po_lines.line_number`이고 줄을 넣는 순간 DB가 무작위 여덟 글자를 적는다. 앱은 넣지도 고치지도 못하고, 번호가 붙은 줄의 공급처를 바꾸는 저장도 거부한다. 모양, 거부와 오류, 찾는 문장, 서버가 지킬 것, 적용할 때 서버를 멈추는 까닭과 잠금, 번호를 잃지 않고 되돌리는 차례, 백업에서 되살린 번호를 견주는 문장은 **§16.6**이다.
+
+> T277-393은 홈을 만든 때 연결 할 일마다 끝나지 않은 상품주문이 몇 건인지를 새 열 `read_snapshot_tasks.unfinished_order_count`에 저장한다. 같은 홈 토큰으로 이어 읽는 사이 발송 완료 같은 저장이 겹쳐도 가장 가까운 마감이 달라지지 않게 하려는 것이다. 읽을 때 `state_events`로 다시 세던 규칙은 없앴다. 값, NULL의 뜻과 그것이 나오는 기간, 클레임 할 일의 기한을 세는 법은 **§30.3**, 적용과 되돌리기는 **§30.8**이다. 있던 행은 고치지 않고 색인·함수·trigger·권한은 그대로다. 격리 PG17 시험까지이며 운영 실행은 포함하지 않는다.
 
 > T277-295는 보내기 전에 발주서에서 뺀 주문을, 나머지가 나간 뒤에도 다른 공급처로 옮길 수 있게 했다. 발주 줄을 끝내는 순간 DB가 그때의 차수를 보고 새 열 `po_lines.left_unsent`에 적는다. 보내는 중이나 나갔을 수 있는 때에 뺀 주문은 그대로 막는다. 조건, 함께 열리는 저장, 새로 거부하는 저장, 서버가 지킬 것, 남은 한계, 적용과 되돌리기는 **§27.6.1**이다.
 
@@ -296,7 +298,7 @@ ERD의 사용자–판매자 1:1은 가입 완료 뒤의 1단계 경계다. 필�
 | `order_recipients` | order_item_id, encrypted_name?, encrypted_phone?, phone_kind?, encrypted_address?, encrypted_postcode?, encrypted_memo?, privacy_state, masked_at?, mask_due_at?, restore_reapplied_at? | 상품주문 1:1. 배송 메모 등도 PII 검사. 가림 후 해당 값/복호화 가능한 별도 원본 남기지 않음. 주소 변경은 최신 값·시각만, 장기 PII 이력 금지 | DR-002·BR-009·TRN-ORD-32·33 |
 | `fulfillment_runs` | id, order_item_id, kind(primary/replacement), state, supplier_id?, option_snapshot, components_snapshot, mapping_revision?, replacement_claim_id?, prior_run_id?, dispatched_confirmed_at?, stopped_at?, ended_at?, terminal_outcome?, current_shipment_id?, portal_locked_at?, confirmation_wait_until? | 원 판매와 재발송 분리. `confirmation_wait_until`은 기다리기 시작한 때의 다음 발주 시각이고 `발주전송됨`인 동안만 있다(§27.7). `created_at`은 다음 발주를 셀 때 "주문이 온 때"다(§27.3). 같은 상품주문 활성 이행 하나. 교환 claim당 유효 replacement 하나 부분 UNIQUE. source EXCHANGE_REPLACEMENT는 신규 매출 아님. 수취인가림 뒤에도 terminal_outcome에 발송/중단 결과 유지 | BEH-ORDER·BR-008·018·TRN-RET-06·TRN-ORD-32·33 |
 | `purchase_orders` | id, supplier_id, scheduled_at, state, channel_snapshot, mode_snapshot, template_revision, frozen_at?, completed_at?, confirmation_due_at?, locked_at?, expires_at?, send_idempotency_key, slot_released, advanced_from_at? | `(seller_id,supplier_id,scheduled_at)` UNIQUE(TRN-PO-41로 비운 차수만 뺀다. 미리 보낸 차수는 확정 전에 예정 시각을 지금으로 바꾼다, §27.5). 예정 차수의 동일 발생은 재생성하지 않음. 수동 지금 발주는 별도 실제 발생 instant·명령키. `mode_snapshot`(§19.27.2)과 `channel_snapshot`이 `self`인지 아닌지는 차수를 만들 때부터 고정하고, supplier_id·scheduled_at·template_revision과 `channel_snapshot`의 나머지 값은 발송 확정(frozen_at) 뒤 고정한다. `channel_snapshot`의 값과 뜻은 §24.2 | DR-006·BR-008·TRN-PO-* |
-| `po_lines`, `po_assignments`, `po_exclusions` | line(id,batch_id,fulfillment_id,order_item_id,product/option/sku_snapshot,quantity,mapping_multiplier?,supplier_id,ended_at?,left_unsent?); assignment(order_item_id,fulfillment_id,batch_id,line_id); exclusion(batch_id,order_item_id,line_id?,reason,checked_at,override_by?,override_at?,last_override_by?,last_override_at?,write_transaction_id?). `last_override_*`는 비운 되살리기를 DB가 옮겨 적는 자리다(§16.3.1). `write_transaction_id`는 그 행을 마지막으로 넣거나 고친 transaction의 번호이고 DB만 적는다(§34.3). `line_id`는 옛 행에만 비어 있을 수 있다(§16.2) | assignment PK `(seller_id,order_item_id)`로 활성 차수 1개. line의 차수·상품주문·공급처 소속 복합 FK. 이전 발주 종료 뒤에만 새 assignment로 이동. 전송 후 포함 행 불변. `quantity`는 배수를 곱하기 전의 주문 수량이고 `mapping_multiplier`는 확정할 때 DB가 적은 연결 배수다(§16.5) | BR-004·005·008·DR-006 |
+| `po_lines`, `po_assignments`, `po_exclusions` | line(id,batch_id,fulfillment_id,order_item_id,product/option/sku_snapshot,quantity,mapping_multiplier?,supplier_id,ended_at?,left_unsent?,line_number); assignment(order_item_id,fulfillment_id,batch_id,line_id); exclusion(batch_id,order_item_id,line_id?,reason,checked_at,override_by?,override_at?,last_override_by?,last_override_at?,write_transaction_id?). `last_override_*`는 비운 되살리기를 DB가 옮겨 적는 자리다(§16.3.1). `write_transaction_id`는 그 행을 마지막으로 넣거나 고친 transaction의 번호이고 DB만 적는다(§34.3). `line_id`는 옛 행에만 비어 있을 수 있다(§16.2) | assignment PK `(seller_id,order_item_id)`로 활성 차수 1개. line의 차수·상품주문·공급처 소속 복합 FK. 이전 발주 종료 뒤에만 새 assignment로 이동. 전송 후 포함 행 불변. `quantity`는 배수를 곱하기 전의 주문 수량이고 `mapping_multiplier`는 확정할 때 DB가 적은 연결 배수다(§16.5). `line_number`는 줄을 넣을 때 DB가 붙이는 우리 번호이고 그 뒤로 번호와 공급처가 바뀌지 않는다(§16.6) | BR-004·005·008·DR-006 |
 | `shipments`, `tracking_reservations` | shipment(id,fulfillment_id,revision,carrier_code,tracking_number_raw,tracking_number_key,validation_result,submitted_by,source,observed_at,superseded_at?); reservation(order_item_id,shipment_id,tracking_number_key) | 잘못된/중복 입력도 검증 기록으로 보관. `submitted_by`는 필수다. 거래 연결 송장(`source='trade_link'`)에서만 비고 제출자는 사건에 남는다(§19.29.2, migration 예정). 유효 reservation은 판매자별 송장번호 UNIQUE; 택배사쌍 검색 색인은 별도. carrier가 달라도 같은 번호면 먼저 멈춤 | BR-010·DEC-016·DR-007 |
 | `claims` | id, order_item_id, sales_source_id, connection_id?, external_claim_group_id?, external_claim_key, claim_round, origin, kind, external_status_raw, return_observed_state?, cancel_replacement_run_id?, replacement_cancel_confirmed_at?, external_created_at?, observed_at, cancel_state? / return_state?, deadline_at?, deadline_date_only?, supplier_reply_due_at?, closed_at?, replacement_run_id?, original_item_ref? | `(seller_id,sales_source_id,external_claim_key,order_item_id,kind,claim_round)` UNIQUE. 철회나 거부로 끝난 취소의 번호로 다시 오면 다음 회차의 새 줄이고 이 열들은 만든 뒤 바꿀 수 없다(§29.7). `created_at`은 DB가 정하고 고칠 수 없으며, 기한이 날짜만인지는 `deadline_at`과 함께 쓴다(§30.6). 판매처 클레임 없는 취소는 `order-state-cancel:<원 상품주문ID>` 합성 key와 origin 기록. kind별 상태 열 XOR. 환불은 판매처 원 금액/상태 snapshot만 | DR-008·BR-004·012·TRN-CAN-*·TRN-RET-* |
 | `supplier_replies` | id, batch_id?, line_id?, claim_id?, order_item_id, grant_id?, receipt_id, reply_kind, reply_source, actor_user_id?, client_request_uuid, request_digest, occurred_at, recorded_at, result, reason?, shipment_id?, photo_asset_id? | 포털 client_request_uuid는 **HTTP Idempotency-Key와 같은 UUID**. 여러 행 요청은 receipt+대상별 fact를 남기며 `(seller_id,grant_id,client_request_uuid,reply_kind,line_id 또는 claim+item)` 업무 UNIQUE. 요청 전체 중복은 receipts의 actor+operation+UUID로 보장(6.1). 대표 수동 입력은 owner actor·receipt로 구분. 이미 출고면 송장 필수, 검수 이상이면 사진 필수 | EVT-005·C-05·TRN-CAN-05·08·26·TRN-RET-03·19 |
@@ -2036,7 +2038,7 @@ local user/연결 생성과 local 현재 연결 확인에서만 gate를 검사�
 | `batch_template_line_snapshots` | 같은 seller/batch/snapshot/po_line/order_item FK, 당시 옵션/판·공급처 품목명 text·주문/낱개 수량 text. 같은 생성 xid의 원 사실만 INSERT. 이후 UPDATE/DELETE·늦은 자식 추가 거부. 수취인/배송 메모 사본 없음 |
 | `po_exclusion_template_columns` | 같은 seller/batch/supplier의 **불변 양식판과 column_position 직접 참조**, exclusion·exception FK. 생성 snapshot을 선행으로 요구하지 않아 필수 품목명이 없어도 먼저 제외 가능. required이며 blank/delivery_memo가 아닌 칸만. 제외 최초 xid와 같은 transaction에서 저장하고 칸 근거·해당 item 예외/target 누락 commit 거부 |
 
-`layout_spec`은 정적 행 높이, `column_specs`는 원 위치·머리글·숨김·폭·header/body 서식·BR-019의 우리 값10종/constant/blank·필수·문자 고정값·날짜 표시다. 모든 깊이의 추가 key/타입/enum·자유 수식/스크립트·원 XML/payload를 거부한다. 머리글·binding 중복은 허용하고 열 위치는 연속이다. `delivery_memo`는 필수 표시가 가능하지만 미입력 제외 근거가 될 수 없다. 원본 업로드/다른 시트/자료 줄은 저장 입력이 아니다. 원본 파서와 실제 xlsx 재현 검증은 T277-47 인수다.
+`layout_spec`은 정적 행 높이, `column_specs`는 원 위치·머리글·숨김·폭·header/body 서식·BR-019의 우리 값10종/constant/blank·필수·문자 고정값·날짜 표시다. 모든 깊이의 추가 key/타입/enum·자유 수식/스크립트·원 XML/payload를 거부한다. 머리글·binding 중복은 허용하고 열 위치는 연속이다. `order_item_number` 칸에 넣는 값은 판매처 주문번호가 아니라 발주 줄의 우리 번호다(DEC-051, §16.6). `delivery_memo`는 필수 표시가 가능하지만 미입력 제외 근거가 될 수 없다. 원본 업로드/다른 시트/자료 줄은 저장 입력이 아니다. 원본 파서와 실제 xlsx 재현 검증은 T277-47 인수다.
 
 ### 16.2 제한 쓰기·판과 잠금
 
@@ -2373,7 +2375,7 @@ T277-205의 시험은 `verify-template-supplier.ts`와 `verify-template-supplier
 
 **연결은 세 열이 함께 찬다.** `mapping_rule_id`가 차 있으면 `listing_id`와 `sale_option_id`도 차 있어야 한다(23514, `order_items_mapping_complete`). 연결과 판매 목록·판매 옵션이 맞는지 보는 FK(`fk_277`)는 하나라도 비면 검사하지 않아, 판매 목록만 비운 주문이 다른 옵션의 배수로 나갈 수 있었다. CHECK는 commit까지 미룰 수 없으므로 연결을 풀거나 옮길 때는 세 열을 **한 문장에서 함께** 바꾼다. 연결 없이 판매 목록이나 판매 옵션만 찬 주문은 그대로 저장된다.
 
-**발주할 때의 배수.** `po_lines.mapping_multiplier`다. `frozen_at`이 처음 채워지는 문장에서 `so_freeze_multiplier`가 보낼 줄마다 위 함수로 적는다. 양식의 유무, 직접 전달, 거래 연결, 포털, 자체 출고가 모두 `frozen_at`을 거치므로(§24.11) 양식 고정 함수가 아니라 확정에 두었다. 교환 재발송도 새 줄에 같은 규칙으로 적는다. 앱이 적거나 고치면 23514(`po_lines_mapping_multiplier_owner`)이고, 확정한 뒤에는 `so_freeze_guard`도 막는다. 그 뒤 연결을 바꾸거나 해제해도 바뀌지 않는다. 양식을 만든 뒤 확정하기 전에 연결을 바꾸면 차수의 판이 올라 확정이 40001로 멈춘다(§16.3). 양식에 적힌 주문 수량이 `quantity × 배수`와 다르면 확정을 40001(`order_item_multiplier_form`)로 거부한다. 이 판을 올리기 전에 배수를 곱하지 않고 만들어 둔 양식이 그렇고, 양식을 다시 만들면 된다. 배수가 1인 주문만 든 양식은 그대로 확정된다.
+**발주할 때의 배수.** `po_lines.mapping_multiplier`다. `frozen_at`이 처음 채워지는 문장에서 `so_freeze_multiplier`가 보낼 줄마다 위 함수로 적는다. 양식의 유무, 직접 전달, 거래 연결, 포털, 자체 출고가 모두 `frozen_at`을 거치므로(§24.11) 양식 고정 함수가 아니라 확정에 두었다. 교환 재발송도 새 줄에 같은 규칙으로 적는다. 배수는 확정할 때, 줄의 우리 번호(§16.6)는 줄을 넣을 때 적는다. 앱이 적거나 고치면 23514(`po_lines_mapping_multiplier_owner`)이고, 확정한 뒤에는 `so_freeze_guard`도 막는다. 그 뒤 연결을 바꾸거나 해제해도 바뀌지 않는다. 양식을 만든 뒤 확정하기 전에 연결을 바꾸면 차수의 판이 올라 확정이 40001로 멈춘다(§16.3). 양식에 적힌 주문 수량이 `quantity × 배수`와 다르면 확정을 40001(`order_item_multiplier_form`)로 거부한다. 이 판을 올리기 전에 배수를 곱하지 않고 만들어 둔 양식이 그렇고, 양식을 다시 만들면 된다. 배수가 1인 주문만 든 양식은 그대로 확정된다.
 
 **확정할 때 줄의 수량도 주문과 같아야 한다.** 보낸 수는 뒤에 `po_lines.quantity × mapping_multiplier`로 읽는데 양식은 `order_items.quantity`로 만든다. 보낼 줄 하나라도 `po_lines.quantity`가 `order_items.quantity`와 다르면 확정을 40001(`po_lines_order_quantity`)로 거부하고 `DETAIL`에 상품주문 ID를 적는다. 양식이 없거나 직접 전달, 거래 연결, 자체 출고, 교환 재발송이어도 같다. 제외된 줄과 이미 끝난 줄은 보지 않는다. **같은 요청을 그대로 다시 보내면 또 실패한다.** 서버가 줄의 수량을 고치고, 양식이 있으면 다시 만든 뒤 확정한다.
 
@@ -2459,6 +2461,156 @@ ROLLBACK;
 **읽기 계약.** 발주 이력은 `po_exclusions`를 같은 `line_id`로 읽어 `QUANTITY_UNKNOWN`으로, 홈은 현재 제외와 할 일 조건을 대조해 `quantity_unknown`으로 바꾼다. 할 일은 활성 이행이 `매칭필요`이고 해당 시스템 사건과 현재 주문의 미상 조건이 맞을 때에만 `detail.connectionIssue='quantity_unknown'`을 사용한다. 재확인필요인 연결 줄은 API.md §26의 우선순위를 따른다. 연결 해제에서 `sale_option_id`와 `mapping_rule_id`를 함께 비우면 일반 매칭 필요가 된다. 재연결은 `listing_id`, `sale_option_id`, `mapping_rule_id`를 새 연결에 맞춰 함께 적고 TRN-ORD-03으로 발주대기에 돌린다. 다음 차수의 새 줄이 새 배수를 사용하며 옛 제외는 옛 줄에 남는다. 이미 발주한 주문의 고정 배수 미상은 수량 표시에만 쓴다.
 
 **적용·되돌리기.** 직전 판 `20261228060000`에 `20261228070000_exclude_unknown_order_quantities.sql`을 적용한다. 기존 주문·발주 데이터를 이관하거나 다시 쓰지 않는다. 신규 함수 호출은 제외와 할 일 표시를 이해하는 서버·화면을 준비한 뒤 시작한다. down 전에는 먼저 호출을 중지한다. down은 새 함수를 제거하고 이전 `so_line_left_out`을 복원한다. 이미 적은 제외·이행·사건은 기존 열에 있으므로 남는다. 격리 PG17에서 `verify-unknown-order-quantities.ts`와 `verify-unknown-order-quantities-upgrade.ts`로 동작과 이관을 대조한다.
+
+### 16.6 발주 줄의 우리 번호(T277-365)
+
+근거는 DEC-051과 R512다. 가입하지 않은 공급처에 가는 발주 파일, 직접 전달 문구, 송장 엑셀은 판매처 주문번호 대신 이 번호를 쓴다. 번호는 `po_lines.line_number`이고 발주 줄마다 하나다. 이름에 number가 들지만 줄의 차례가 아니다. migration은 `20270102040000_po_line_number.sql`이다.
+
+| 항목 | 정한 것 |
+| --- | --- |
+| 모양 | 여덟 글자. 첫 글자는 `CDFGHJKMNPQRTVWXY`(17자), 나머지 일곱은 그 17자와 `23456789`(25자). 모두 103,759,765,625가지 |
+| 저장 | 대문자, "-" 없음. `text COLLATE "C" NOT NULL`, 기본값 없음 |
+| 모양의 CHECK | `po_lines_line_number` |
+| 겹치지 않는 범위 | 한 판매자의 모든 발주 줄. 끝난 줄과 직접 출고 줄도 든다. UNIQUE 색인 `po_lines_line_number_once (seller_id, line_number) WHERE line_number > ''` |
+| 붙이는 때 | 줄을 INSERT하는 순간. 확정, 보내기, 다시 보내기, 줄 끝내기 뒤에도 그대로다 |
+| 새 번호를 받는 줄 | 새로 넣는 모든 줄. 다른 공급처로 옮긴 줄, 같은 공급처의 다음 발주에 다시 실은 줄, 교환 재발송 줄도 새 줄이라 새 번호다. 옛 줄의 번호는 남는다 |
+| 보이는 모양 | 가운데에 "-"를 넣은 아홉 칸(`K7M9-4X2P`). 계약의 `PurchaseOrderLineNumber`이고 글자 목록이 CHECK와 같은지 시험이 견준다 |
+
+**붙이기.** BEFORE INSERT trigger `po_line_number`(함수 `so_line_number_assign`)가 `so_line_number_draw`로 번호 하나를 뽑고, 그 판매자에게 이미 있으면 다시 뽑는다. 같은 문장에서 앞서 넣은 줄도 본다. 열 번 모두 겹치면 저장 전체를 거부한다. 줄이 100만 개인 판매자도 한 번에 겹칠 가능성이 10만분의 1이라, 정상 자료에서 열 번이 모두 겹치는 일은 없다고 본다.
+
+- 난수는 `gen_random_uuid()`의 무작위 60비트를 나눈 나머지다. uuid의 판 번호와 variant 자리는 쓰지 않는다. 번호마다 나올 가능성의 차이는 천만분의 1보다 작다(2^60을 103,759,765,625로 나눈 몫이 11,111,934라 한 번 더 나오는 번호가 생기는 만큼이다). `random()`은 쓰지 않는다. 씨앗이 같으면 같은 수열을 내는 난수라, 나간 번호로 다음 번호를 짐작할 여지가 있다.
+- 찾아보는 함수에는 `enable_seqscan=off`를 걸었다. 줄이 몇 없을 때 세운 계획을 이어 쓰는 연결은 이것이 없으면 넣는 줄마다 표를 처음부터 훑는다. 1,000줄을 넣는 동안 51만 행을 읽는 것을 시험이 본다.
+- 이 trigger만 `ENABLE ALWAYS`다. trigger를 끄고 자료를 넣는 자리(`session_replication_role=replica`)에서도 번호 없는 줄이 생기지 않는다. 그 자리에서 번호를 적어 넣으면 적힌 번호를 지킨다. 백업의 자료만 되살릴 때 쓴다. 이 설정은 superuser의 것이라 앱 역할은 바꾸지 못한다.
+
+**거부.** 오류의 `constraint` 필드로 가른다.
+
+| 저장 | 결과 |
+| --- | --- |
+| INSERT에 번호를 적음(모양이 맞아도) | 23514 `po_lines_line_number_owner` |
+| 번호를 다른 값으로 고치거나 비움. `ON CONFLICT DO UPDATE`도 같다 | 23514 `po_lines_line_number_owner`. 확정한 차수의 줄은 `so_freeze_guard`가 먼저 거부한다 |
+| 같은 값을 다시 씀, 다른 열을 고침 | 저장된다 |
+| 줄의 `supplier_id`를 바꿈. 끝난 줄과, 차수·이행의 공급처를 함께 바꾸는 저장도 같다 | 23514 `po_lines_supplier_fixed`. 다른 공급처로 옮길 때는 줄을 끝내고 새 줄을 넣는다(§24.11) |
+| 줄을 둔 채 차수의 `supplier_id`만 바꿈 | commit에서 23503. 전부터 있던 외래 키다 |
+| 다시 뽑기가 끝남 | 23505 `po_lines_line_number_once` |
+| 두 저장이 같은 때 같은 번호를 뽑음 | 뒤의 저장이 앞을 기다린다. 앞이 commit하면 23505 `po_lines_line_number_once`, 앞이 되돌리면 그 번호로 저장된다 |
+| 모양이 틀린 번호(trigger를 끈 자리) | 23514 `po_lines_line_number` |
+
+**막지 않는 것.**
+
+- 같은 공급처의 다른 차수로 `batch_id`를 바꾸는 것. 번호도 그대로다.
+- 확정 전 차수에서 끝나고 배정이 풀린 줄의 주문(`order_item_id`, `fulfillment_id`)을 바꾸는 것. 번호가 그대로라 옛 번호가 다른 주문을 가리키게 된다. 확정한 차수의 줄은 23514로, 배정이 남은 줄은 23503으로 막히므로 밖으로 나간 번호에는 닿지 않는다.
+- 다른 판매자가 같은 번호를 갖는 것. 어느 오류도 남의 번호가 있음을 알리지 않는다.
+
+**찾기.** 전체와 앞 네 글자 이상을 아래 한 문장으로 찾는다. 겹침을 막는 UNIQUE 색인 하나를 쓴다. `:word`에는 입력에서 "-"와 띄어쓰기를 빼고 대문자로 바꾼 네~여덟 글자를 넣는다. `'Z'`는 허용 글자보다 모두 뒤에 오는 글자라, 이 범위에는 `:word`로 시작하는 번호만 든다.
+
+<!-- sql:line-number-find -->
+```sql
+SELECT l.id, i.order_id
+FROM po_lines l
+JOIN order_items i ON i.seller_id = l.seller_id AND i.id = l.order_item_id
+WHERE l.seller_id = :seller AND l.line_number >= :word AND l.line_number < :word || 'Z' AND l.line_number > ''
+ORDER BY l.line_number
+```
+
+- **`LIKE`를 쓰지 않는다.** 행 수준 보안이 걸린 표에서는 leakproof가 아닌 `LIKE`가 색인 조건으로 내려가지 않는다. 줄이 20만 개인 판매자를 앱 역할로 찾으면 `LIKE`는 그 판매자의 줄을 모두 훑어 6,304쪽을 읽고, 위 문장은 4쪽을 읽는다. 매개변수로 보낼 때와 일반 계획(`force_generic_plan`)도 같다.
+- **`l.line_number > ''`를 꼭 적는다.** 모든 줄에서 참이지만 이 색인의 조건이다. 빼면 답은 같아도, 연결이 이어 쓰는 일반 계획은 이 색인을 쓰지 못하고 그 판매자의 줄을 모두 훑는다. 까닭은 아래 "색인에 `WHERE line_number > ''`를 둔 까닭"이다.
+- 끝난 줄도 나온다. 옛 번호로도 주문을 찾으려는 것이다. 한 주문에 줄이 여럿이면 같은 `order_id`가 여러 번 나온다.
+- 판매처 주문번호와는 따로 찾아 합친다. 우리 번호는 늘 영문으로 시작하므로 숫자로 시작하는 판매처 번호와는 전체도 앞 네 글자도 겹치지 않는다. 영문으로 시작하는 판매처 번호와는 같을 수 있고 DB가 막지 않는다. 어느 쪽과 일치했는지를 결과에 함께 준다.
+
+**서버가 지킬 것.**
+
+- 줄을 넣을 때 번호를 적지 않는다. 생성 타입도 막는다. 붙은 번호는 `RETURNING line_number`로 읽는다.
+- **23505이고 제약이 `po_lines_line_number_once`이면 transaction 전체를 새로 다시 한다.** 줄만 다시 넣지 않는다. 거부된 transaction에는 줄도 사건도 남지 않는다. 몇 번 더 해도 안 되면 계약대로 503 `TEMPORARILY_UNAVAILABLE`(`retryable: true`)을 준다. 1,500줄씩 넣는 두 저장이 완전히 겹칠 때마다 4만 6천 번에 한 번쯤 생긴다.
+- 23514 `po_lines_line_number_owner`와 `po_lines_supplier_fixed`는 서버의 잘못이다. 다시 시도하지 않는다.
+- **줄의 주문을 바꾸지 않는다.** 다른 주문을 실을 때는 새 줄을 넣는다. 끝난 줄도 같다.
+- **줄을 넣을 때 대상을 적지 않은 `ON CONFLICT DO NOTHING`을 쓰지 않는다.** READ COMMITTED에서 같은 때 저장하는 다른 세션과 번호가 겹치면 오류 없이 그 줄만 빠지고 COMMIT도 된다. `ON CONFLICT (id)`처럼 대상을 적으면 겹친 번호는 23505로 나온다.
+- "-"는 서버 한 곳에서 붙인다. 파일, 문구, 송장 엑셀, 화면이 모두 그것을 쓴다.
+- 송장 엑셀의 번호도 "-"와 띄어쓰기를 빼고 대문자로 바꿔 여덟 글자 전체를 견준다. 그다음 그 줄이 받을 대상인지 본다. 번호가 맞는 것만으로 받지 않는다.
+- 양식의 `order_item_number` 칸(§16.1)에는 이 번호를 넣는다. 고정본(`batch_template_line_snapshots`)은 이 칸의 값을 따로 들고 있지 않으므로 줄에서 읽는다.
+
+**남는 한계.** 한 공급처가 두 판매자에게서 같은 번호를 받을 수 있다. 5년이 지나 줄을 파기하면 번호도 지워져 찾을 수 없고, 그 번호가 다시 나올 수 있다.
+
+**적용할 때.** `po_lines`를 읽거나 쓰는 서버를 모두 멈추고 올린다. 번호를 읽는 서버는 올린 뒤에 켠다. 번호를 모르는 서버를 다시 켜도 된다. 그 서버가 넣는 줄에도 번호가 붙는다.
+
+- **멈추는 까닭.** 올리기 전에 시작한 REPEATABLE READ 읽기가 올린 뒤에 `po_lines`를 읽으면 오류 없이 빈 표로 보인다. 표를 다시 쓰는 `ALTER TABLE`의 성질이다. 홈 스냅숏을 REPEATABLE READ에서 만들므로, 그 순간 만든 홈은 발주 줄이 하나도 없는 것으로 저장될 수 있다.
+- 있던 줄은 열을 더하면서 한 번에 채운다. 확정한 줄과 끝난 줄도 든다. 번호 말고는 바뀌지 않는다.
+- **`po_lines` 하나를 읽기도 막는 잠금(ACCESS EXCLUSIVE)으로 잡고 표를 다시 쓴다.** 잠금을 얻을 때까지 최대 5초 기다린다. 멈추지 않은 연결이 표를 쓰고 있을 때만 기다리고, 그동안 뒤에 온 읽기와 쓰기도 함께 멈춘다. 얻은 뒤에 migration 전체가 줄 1만 개에 0.2~0.6초, 10만 개에 1.3~4.8초 걸렸다(맥의 Docker PG 17.12, `fsync=off`. 맥이 바쁠수록 길었다). 그래서 10만 개면 서버를 멈춰 두는 시간에 최대 10초쯤이 더 든다. 한가한 때를 골라 멈춘다.
+- 잠금을 못 얻으면 55P03, 60초를 넘으면 57014다. 둘 다 바뀐 것이 없으니 다시 실행한다.
+- **채우는 동안 번호가 겹치면 UNIQUE 색인을 만들 때 23505로 실패하고 바뀐 것이 없다. 그대로 다시 실행하면 된다.** 한 판매자의 줄이 1만 개면 2천 번에 한 번, 10만 개면 스무 번에 한 번쯤 생긴다.
+- 운영 DB에는 적용하지 않았다. 적용할 운영 DB가 아직 없다는 것을 2027-01-02에 다시 확인했다. 판매자에게 연 뒤에 올리게 되면 이 방법을 다시 정한다.
+
+**되돌릴 때. down은 번호를 지운다. 다시 올리면 같은 줄이 다른 번호를 받는다.** 번호가 공급처에 나간 뒤에는 그대로 되돌리지 않는다. 받은 파일과 송장 엑셀의 번호가 맞지 않게 된다. 번호를 읽는 서버만 먼저 되돌리고 열은 남겨 두어도 된다. 열까지 되돌려야 하면 아래 차례로 한다.
+
+1. 줄을 넣는 서버와 번호를 읽는 서버를 멈춘다. 2번과 3번 사이에 넣은 줄의 번호는 남지 않는다.
+2. 번호를 따로 남긴다.
+
+<!-- sql:line-number-keep -->
+```sql
+BEGIN;
+SET LOCAL ROLE sellerorder_owner;
+CREATE TABLE po_line_numbers_kept AS SELECT id, line_number FROM po_lines;
+COMMIT;
+```
+
+3. down을 한다. 열, 제약, trigger, 함수가 지워지고 구조가 직전 판과 글자까지 같아진다. 표를 다시 쓰지 않아 짧지만 `po_lines`의 읽기도 막는다. `po_line_numbers_kept`는 계약 밖의 표라, 남아 있는 동안 구조 대조(`db:schema:check`)가 실패한다.
+4. 위 "적용할 때"처럼 서버를 멈추고 다시 올린 뒤 남긴 번호를 되살린다. 되돌린 사이에 생긴 줄은 다시 올릴 때 받은 번호를 그대로 쓴다.
+
+<!-- sql:line-number-restore -->
+```sql
+BEGIN;
+SET LOCAL ROLE sellerorder_owner;
+SET LOCAL lock_timeout = '5s';
+ALTER TABLE po_lines DISABLE TRIGGER USER;
+DROP INDEX po_lines_line_number_once;
+UPDATE po_lines l SET line_number = k.line_number FROM po_line_numbers_kept k WHERE k.id = l.id;
+CREATE UNIQUE INDEX po_lines_line_number_once ON po_lines (seller_id, line_number) WHERE line_number > '';
+ALTER TABLE po_lines ENABLE TRIGGER USER, ENABLE ALWAYS TRIGGER po_line_number;
+DROP TABLE po_line_numbers_kept;
+COMMIT;
+```
+
+되돌린 사이에 생긴 줄의 번호가 남긴 번호와 겹치면 UNIQUE 색인을 다시 만들 때 23505로 전체가 되돌아가고 남긴 표도 그대로다. down과 up을 다시 한 뒤 4번을 한다.
+
+5. **번호를 읽는 서버는 4번이 끝난 뒤에 연다.** 다시 올린 직후의 번호는 공급처에 나간 번호와 모두 다르다. 그때 서버가 열려 있으면 틀린 번호가 나가고, 그 번호는 4번 뒤에 바뀐다.
+
+**백업.** `pg_dump` 전체를 새 DB에 복원하면 번호가 그대로다. 자료만 되살릴 때는 `session_replication_role=replica`로 넣는다. `pg_restore --disable-triggers`는 끝날 때 모든 trigger를 보통 상태로 켜므로, 그 뒤에 `ALTER TABLE po_lines ENABLE ALWAYS TRIGGER po_line_number`를 한다.
+
+- **`replica`로 넣을 때 번호 열이 없거나 비면 오류 없이 새 번호가 붙는다.** 번호를 붙이는 trigger가 그 자리에서도 돌기 때문이다. CSV를 `COPY`로 넣을 때와 논리 복제가 그렇다. `pg_dump`가 만든 파일은 `row_security = off`를 함께 적어 이때 오류로 끝난다. 백업과 복제의 열 목록에 `line_number`를 꼭 넣는다.
+- **되살린 뒤에는 원본과 줄마다 `id`와 `line_number`를 견준다.** 원본에서 위 2번의 문장으로 번호를 남기고, 그 표를 `pg_dump --table=po_line_numbers_kept`로 되살린 DB에 옮긴 뒤, 되살린 DB에서 아래 문장을 돌린다. 원본이 없어졌으면 백업 전체를 따로 복원한 DB를 원본으로 쓴다.
+
+<!-- sql:line-number-compare -->
+```sql
+BEGIN;
+SET LOCAL ROLE sellerorder_owner;
+SELECT count(*) AS kept, count(l.id) AS restored, count(*) FILTER (WHERE l.line_number = k.line_number) AS same
+FROM po_line_numbers_kept k
+LEFT JOIN po_lines l ON l.id = k.id;
+COMMIT;
+```
+
+`kept`는 원본의 줄, `restored`는 그 가운데 되살린 DB에 있는 줄, `same`은 번호까지 같은 줄의 수다. **셋이 모두 같고 0이 아니어야 번호가 그대로다.**
+
+- `restored`가 `kept`보다 작으면 되살아나지 않은 줄이 있다. 백업한 뒤 원본에 생긴 줄도 여기에 든다. 0이면 줄을 하나도 읽지 못한 것이니 DB와 역할부터 다시 본다.
+- `same`이 `restored`보다 작으면 번호가 바뀐 줄이 있다. 위 4번의 문장을 돌리면 남긴 번호로 돌아간다.
+- **superuser 연결에서 돌린다.** 문장이 `sellerorder_owner`로 바꿔 모든 판매자의 줄을 읽는다. 앱 역할은 역할을 바꾸지 못해 42501이다. 앱 역할로 `po_lines`만 읽어 견주면 행 수준 보안이 줄을 숨겨 견줄 줄이 없고, 그것을 "차이 없음"으로 잘못 읽을 수 있다. 그래서 다른 줄만 찾지 않고 줄 수를 함께 낸다.
+- 다 보면 두 DB에서 `po_line_numbers_kept`를 지운다. 4번의 문장은 돌린 DB의 것을 스스로 지운다.
+
+**저장 시간.** 주문 1,500건을 한 차수에 넣고 확정하는 저장 하나를, 같은 CI 실행기의 같은 잡에서 번호가 없는 판과 이 판으로 번갈아 다섯 번 쟀다(PG 17.12, 2027-01-02). 번호가 없는 판은 `20270102010000`까지 올린 main이다. 그 뒤에 들어온 `20270102030000`은 홈 스냅숏 표 하나에 열과 CHECK만 더해 이 저장과 겹치지 않으므로 다시 재지 않았다. 중앙값(ms)은 아래와 같다.
+
+| | 번호가 없는 판 | 이 판 | 차이 |
+| --- | --- | --- | --- |
+| 통계 있음, 줄을 넣는 문장 | 837.2 | 870.5 | +4.0% |
+| 통계 있음, COMMIT | 1,676.6 | 1,698.0 | +1.3% |
+| 통계 있음, 저장 전체 | 4,446.1 | 4,543.5 | +2.2% |
+| 통계 없음, 줄을 넣는 문장 | 2,663.0 | 2,741.1 | +2.9% |
+| 통계 없음, COMMIT | 2,766.4 | 2,746.8 | −0.7% |
+| 통계 없음, 저장 전체 | 9,549.3 | 9,548.7 | 0.0% |
+
+번호는 줄을 넣는 문장에서 붙으므로 COMMIT에는 더하는 일이 없다.
+
+**색인에 `WHERE line_number > ''`를 둔 까닭.** 이 조건이 없는 UNIQUE로 먼저 쟀을 때는 통계가 있는 쪽의 COMMIT이 1,688.6ms에서 2,363.0ms로 40% 늘었다. 줄이 적을 때 통계를 모은 표에서는 판매자 칸이 맨 앞인 색인들의 예상 비용이 거의 같고, PostgreSQL은 그 가운데 가장 나중에 만든 것을 고른다. 그래서 발주 줄을 확인하는 외래 키 검사가 새 색인을 판매자 칸만으로 훑어, 저장 하나에 색인 항목 677만 개를 읽었다(번호가 없는 판은 같은 검사가 다른 색인으로 227만 개). 외래 키 검사에는 이 조건이 없으므로 이제 이 색인을 고를 수 없고, 읽는 양이 번호가 없는 판과 같다. **`po_lines`에 판매자 칸이 맨 앞인 색인을 더할 때는 같은 일이 생기지 않는지 통계가 있는 표에서 COMMIT을 잰다.**
+
+**시험** (`packages/db/scripts`, 격리 PG17): `verify-po-line-number.ts`(글자 목록, 붙이기, 번호가 남는 길과 새로 붙는 길, 거부, 겹침, 판매자 격리, 찾기와 실행 계획, 변이), `verify-po-line-number-concurrency.ts`(두 세션), `verify-po-line-number-upgrade.ts`(올리기, 채우다 겹침, 백업 전체와 자료만 복원, 되돌리기와 번호 되살리기). 찾기, 되돌리기, 견주기의 문장은 이 절에서 읽어 그대로 실행한다.
 
 ## 17. T277-79 표시줄 승인과 listing별 적용 — 제안·검토 대기
 
@@ -6906,7 +7058,7 @@ ORDER BY 1 NULLS LAST
 | 외부 차수를 전달한 뒤 제외 기록을 더하기 | 저장되고, 양식 고정본이 없는 차수는 원본에서 세는 오늘 보낸 수가 준다. 고정본이 있으면 고정본을 보므로 달라지지 않는다. 이미 만든 스냅샷은 그대로다 |
 | 오늘 전달한 뒤 어제 시각의 성공을 다시 적기 | 저장된다. 사건으로 세면 오늘 보낸 주문이지만 `delivered_at`이 어제가 되어 위 조회는 0으로 센다. 앱은 다시 전달할 때 앞선 전달보다 늦은 시각만 적는다 |
 | 처음부터 `ended_at`이 찬 줄을 넣기 | 지금이거나 지난 시각이면 확정 전 차수에는 저장된다. 끝난 줄이라 남은 줄에 들지 않고, 뒤에 전달해도 전달된 줄이 아니다. 지금보다 뒤이거나 차수의 첫 사건보다 앞이면 23514다. 확정한 차수에는 어떤 줄도 넣지 못한다. 보내기 전에 빠진 줄인지는 모르는 것으로 둔다(`left_unsent` NULL, §27.6.1) |
-| 끝난 줄의 `batch_id`를 다른 차수로 옮기기 | 확정 전 차수 사이에서는 저장된다. 옮긴 때에 이미 지난 종료 시각이라 뒤에 전달해도 전달된 줄이 아니다. 확정한 차수로는 전송중·전달됨·전달실패 모두 `so_freeze_guard`가 23514로 거부한다. 서버는 줄의 `batch_id`를 고치지 않는다(§24.11) |
+| 끝난 줄의 `batch_id`를 다른 차수로 옮기기 | 같은 공급처의 확정 전 차수 사이에서는 저장된다. 다른 공급처의 차수로는 줄의 공급처도 바꿔야 하므로 23514다(T277-365, §16.6). 옮긴 때에 이미 지난 종료 시각이라 뒤에 전달해도 전달된 줄이 아니다. 확정한 차수로는 전송중·전달됨·전달실패 모두 `so_freeze_guard`가 23514로 거부한다. 서버는 줄의 `batch_id`를 고치지 않는다(§24.11) |
 | 확정 전 차수에서 끝난 줄을 지우고 새로 넣기 | 앱 역할에는 `po_lines`의 DELETE 권한이 없어 42501이다. 줄을 더 넣는 것은 정상 경로다 |
 
 **적용 순서와 잠금.** 옮길 데이터는 없다. 적용하기 직전에 아래 조회로 지금보다 뒤인 시각을 센다. owner(`sellerorder_owner`)로 실행한다. 앱 역할은 행 수준 보안 때문에 0건으로 보인다.

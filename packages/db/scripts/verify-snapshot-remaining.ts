@@ -122,7 +122,7 @@ try {
   const change: [string, string][] = [["비우기", "NULL"], ["앞당기기", "ended_at-interval '1 microsecond'"], ["늦추기", "ended_at+interval '1 microsecond'"]];
   /** 끝난 줄을 바꾸는 세 방법: 그 열만, 다른 열과 함께, 같은 id를 넣는 upsert. */
   const ways = (to: string): [string, string][] => [["", `UPDATE po_lines SET ended_at=${to} WHERE id=$1`], ["(updated_at과 함께)", `UPDATE po_lines SET ended_at=${to},updated_at=clock_timestamp() WHERE id=$1`],
-    ["(upsert)", `INSERT INTO po_lines SELECT * FROM po_lines WHERE id=$1 ON CONFLICT(id) DO UPDATE SET ended_at=${to.replace("ended_at", "po_lines.ended_at")},updated_at=clock_timestamp()`]];
+    ["(upsert)", `INSERT INTO po_lines SELECT (jsonb_populate_record(l,'{"line_number":null}')).* FROM po_lines l WHERE id=$1 ON CONFLICT(id) DO UPDATE SET ended_at=${to.replace("ended_at", "po_lines.ended_at")},updated_at=clock_timestamp()`]];
   const frozenLine = async (label: string, x: h.Batch) => { const i = x.items[0]!; if (!(await h.one(root, "SELECT ended_at e FROM po_lines WHERE id=$1", [i.line])).e) await run(x, async db => r.end(db, i, await h.now(db)));
     // 확정한 차수의 upsert는 INSERT에서 먼저 거부된다.
     const b = await h.one(root, "SELECT frozen_at f FROM purchase_orders WHERE id=$1", [x.batch]);

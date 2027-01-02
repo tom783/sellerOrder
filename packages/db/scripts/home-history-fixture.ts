@@ -17,10 +17,10 @@ const keys = ["delivered", "chosen", "direct"] as const;
 const marks = { delivered: "as first_success", chosen: "i.cancel_confirmed_at='-infinity'", direct: "as first_order" };
 
 async function copy(db: pg.Client, table: string, source: string, own: Record<string, string>, from: string, args: unknown[]) {
-  const rest = (await db.query("SELECT quote_ident(attname) c FROM pg_attribute WHERE attrelid=$1::regclass AND attnum>0 AND NOT attisdropped AND attgenerated='' AND attname<>ALL($2)", [table, Object.keys(own)])).rows.map(r => r.c as string);
+  const rest = (await db.query("SELECT quote_ident(attname) c FROM pg_attribute WHERE attrelid=$1::regclass AND attnum>0 AND NOT attisdropped AND attgenerated='' AND attname<>ALL($2)", [table, [...Object.keys(own), "line_number"]])).rows.map(r => r.c as string);
   await db.query(`INSERT INTO ${table}(${[...Object.keys(own), ...rest].join(",")}) SELECT ${[...Object.values(own), ...rest.map(c => `s.${c}`)].join(",")} FROM ${from},${table} s WHERE s.id='${source}'`, args);
 }
-/** 업무 저장으로 만든 차수의 사건, 주문, 발주서를 베낀다. 베끼는 동안에는 trigger와 외래 키를 끈다. */
+/** 업무 저장으로 만든 차수의 사건, 주문, 발주서를 베낀다. 베끼는 동안에는 trigger와 외래 키를 끈다. 발주 줄의 번호(DB.md §16.6)는 베끼지 않는다. 그 열이 있는 판에서는 DB가 붙인다. */
 export async function ground(db: pg.Client) {
   const a = await batch(db, 1, { upto: "차수열림" }), one = a.items[0]!;
   const seed = (await db.query("SELECT id FROM state_events WHERE seller_id=$1 AND domain='fulfillment' LIMIT 1", [a.seller])).rows[0].id as string;
