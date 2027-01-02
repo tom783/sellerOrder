@@ -83,11 +83,8 @@ it("홈 snapshot의 상품주문 구성원은 유지되지만 동결 전 발주 
     await pg.setup.query("SET LOCAL ROLE sellerorder_owner");
     await pg.setup.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [owner.sellerId, owner.userId]);
     await pg.setup.query("UPDATE po_lines SET quantity=2 WHERE batch_id=$1 AND order_item_id=$2", [batch, target]);
-    const changed = await pg.setup.query("INSERT INTO suppliers(seller_id,name,kind,contact_ref,delivery_channel,send_mode,confirmation_due_rule) VALUES($1,'바뀐 합성 공급처','supplier','합성','manual','manual','기존 규칙') RETURNING id", [owner.sellerId]);
-    await pg.setup.query("UPDATE purchase_orders SET supplier_id=$2 WHERE id=$1", [batch, changed.rows[0].id]);
-    // 이행의 공급처도 함께 바꾼다. 끝나지 않은 줄과 이행의 공급처가 다르면 DB가 거부한다(DB.md §27.6.1).
-    await pg.setup.query("UPDATE fulfillment_runs f SET supplier_id=$2 FROM po_lines l WHERE l.batch_id=$1 AND f.id=l.fulfillment_id", [batch, changed.rows[0].id]);
-    await pg.setup.query("UPDATE po_lines SET supplier_id=$2 WHERE batch_id=$1", [batch, changed.rows[0].id]);
+    // 번호가 붙은 줄의 공급처는 바뀌지 않는다(DB.md §16.6). 읽는 순간의 값을 보이는지는 같은 공급처의 이름으로 본다.
+    await pg.setup.query("UPDATE suppliers SET name='바뀐 합성 공급처' WHERE id=$1", [supplier]);
     await pg.setup.query("COMMIT");
   } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
   const secondResponse = await http.get(`/products?homeFilter=today_dispatch&homeSnapshot=${summary.snapshot}&limit=1&cursor=${first.nextCursor}`, owner.token);
@@ -100,8 +97,8 @@ it("홈 snapshot의 상품주문 구성원은 유지되지만 동결 전 발주 
   expect(Date.parse(current.quantityAsOf)).toBeGreaterThanOrEqual(Date.parse(original.quantityAsOf));
   const nextResponse = await http.get(path, owner.token); expect(nextResponse.status).toBe(200);
   const next = await nextResponse.json();
-  expect(next.items).toEqual(initial.items.map((row: Record<string, unknown>) => ({ ...row, supplierId: expect.any(String), supplierName: "바뀐 합성 공급처", quantity: 2 })));
-  expect(next.items[0].supplierId).not.toBe(supplier);
+  expect(next.items).toEqual(initial.items.map((row: Record<string, unknown>) => ({ ...row, supplierName: "바뀐 합성 공급처", quantity: 2 })));
+  expect(initial.items[0].supplierName).not.toBe("바뀐 합성 공급처"); expect(next.items[0].supplierId).toBe(supplier);
   expect(next.snapshotAsOf).toBe(initial.snapshotAsOf);
 });
 
