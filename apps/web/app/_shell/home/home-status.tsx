@@ -20,7 +20,8 @@ export function HomeStatus({ zero }: { zero: boolean }) {
   // 홈을 읽은 회차마다 처음에는 둘을 함께 기다린다. 한 번 보인 뒤 한쪽만 다시 읽을 때는 다른 쪽을 그대로 둔다.
   const [shown, setShown] = useState<number | null>(null), waiting = left === "wait" || right === "wait";
   if (!waiting && shown !== round) setShown(round);
-  if (waiting && !(shown === round && zero)) return <div role="status" aria-label="판매처 상태와 상품별 판매 현황 확인 중"><StatusSkeleton /></div>;
+  const confirming = "판매처 상태와 상품별 판매 현황 확인 중";
+  if (waiting && !(shown === round && zero)) return <div role="status" aria-label={confirming}>{zero && <span className="sr-only">{confirming}</span>}<StatusSkeleton /></div>;
   if (left === "hide" && right === "hide") return null;
   return <div className="home-status">
     {left !== "hide" && <Side name="connection-status" target="shops" title={statusCopy.connections} unread={statusCopy.connectionsUnread} error={shops.status === "error" ? shops.error : undefined} onRetry={retry}>

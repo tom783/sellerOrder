@@ -9,8 +9,8 @@ import { useTaskProduct } from "./use-task-product.ts";
 import { valueText } from "./use-checked-read.ts";
 
 /** 아직 상세를 만들지 않은 종류(T277-252). 이름과 처리할 일을 보이고, 처리하러 갈 바로가기를 남긴다. */
-export function UnbuiltTask({ task, productId, single, now, round, recentProductRead }: TaskBodyProps) {
-  const read = useTaskProduct(productId, round, true, recentProductRead), product = read.value;
+export function UnbuiltTask({ task, productId, single, now, round, recentProductRead, displayProductRead }: TaskBodyProps) {
+  const read = useTaskProduct(productId, round, recentProductRead, displayProductRead), product = read.value;
   return <>
     <TaskReason urgent={task.urgent} icon={taskMenu(task)}>{task.reason}</TaskReason>
     <TaskRows rows={[single && taskRow(task), productId === null ? optionRow(task, productId) : ["다음 발주", valueText(product, ({ nextDispatch }) => nextDispatchText(nextDispatch, now))]]} />

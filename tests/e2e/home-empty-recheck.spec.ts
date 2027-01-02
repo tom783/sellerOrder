@@ -47,7 +47,7 @@ test.describe("홈을 다시 읽으면 판매처 상태와 판매 현황도 함�
     const { scene, asked, midnight } = await open(page), counts = [asked.dashboard, asked.sales.length];
     const release = await hold(page, "**/v1/dashboard?*"), releaseSales = await hold(page, "**/v1/home/product-sales?*"), releaseSent = await hold(page, "**/v1/home/dispatches?*");
     Object.assign(scene, { snapshot: "next-day", count: { ...quietCounts, date: "2026-12-25", sentTodayOrderCount: 9 }, sent: [{ ...sentBatches[2]!, deliveredAt: "2026-12-24T15:00:05Z" }], sales: salesRows(3), shops: [broken] }); await midnight();
-    await expect(right(page).locator(".home-status-skeleton")).toBeVisible(); await expect.poll(() => asked.summary).toBe(2); await expect(list(page).locator(".all-clear-sent")).toHaveCount(0); await expect(title(page, "지금 할 일이 없어요")).toBeVisible(); await expect(right(page)).toHaveText("");
+    await expect(right(page).locator(".home-status-skeleton")).toBeVisible(); await expect.poll(() => asked.summary).toBe(2); await expect(list(page).locator(".all-clear-sent")).toHaveCount(0); await expect(title(page, "지금 할 일이 없어요")).toBeVisible(); await expect(right(page)).toHaveText("판매처 상태와 상품별 판매 현황 확인 중");
     releaseSent(); await expect(list(page).locator(".dispatch-sent")).toHaveText(["이천예시상회오늘 00:00주문 9건"]); release(); releaseSales();
     await expect(shops(page)).toContainText("연결 끊김"); await expect(sales(page).locator("tbody tr")).toHaveCount(3);
     expect([asked.dashboard, asked.sales.length]).toEqual([counts[0]! + 1, counts[1]! + 1]);

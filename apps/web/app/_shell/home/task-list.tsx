@@ -153,7 +153,7 @@ export function TaskList({ search, legacy }: { search: ReactNode; legacy: ReactN
     if (target && target.tagName === "H2") target.tabIndex = -1;
     restoreClaimFocus(outcome, target);
   }, [outcome, live]);
-  if (old || keepingLegacy) return legacy;
+  if (old || keepingLegacy) return <IndexFrame label="상품 목록" title="상품" search={search}>{legacy}</IndexFrame>;
   return <IndexFrame label="할 일 표시줄" search={search} top={<div className="task-list-top">
     {outcome?.phase.kind === "list" && <p className="task-list-checking" role="status">{outcome.phase.text}</p>}
     {!outcome && (missed !== null || awaitingTaskChoice) && <p className="task-list-checking" role="status">보던 할 일은 처리됐거나 없어졌어요</p>}

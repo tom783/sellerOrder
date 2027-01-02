@@ -27,6 +27,8 @@ export type TaskBodyProps = {
   recent: Value<IndexProduct>;
   /** 펼친 상세가 이미 요청한 기간 없는 상품 읽기. */
   recentProductRead?: CheckedRead<IndexProduct>;
+  /** 상품 개요에서 이미 시작한 표시 기간 읽기. */
+  displayProductRead?: CheckedRead<IndexProduct>;
   /** 할 일이 하나뿐인가. 여럿이면 상자의 이름 줄이 처리할 일을 말한다. */
   single: boolean; now: number;
   /** 몇 번째 확인인가. 종류마다 따로 읽는 값도 이것이 바뀌면 다시 읽는다. */
@@ -41,6 +43,8 @@ export type TaskKindView = {
   photo?: boolean;
   /** 최근 30일 판매를 이 상세에 보이는가. */
   recentSales?: boolean;
+  /** 상품 조회에서 가져오는 상세 줄. 판매채널은 할 일에 없을 때만 가져온다. */
+  productRows?: "channels" | "options";
   /** 까닭 글과 정보 줄. */
   Body: ComponentType<TaskBodyProps>;
   /** 버튼 자리에 놓을 버튼. 이번에 확인한 할 일일 때만 보인다. */
@@ -49,23 +53,23 @@ export type TaskKindView = {
 const shippingDeadline: TaskKindView = { photo: true, Body: ShippingDeadline, recentSales: true };
 const lowStock: TaskKindView = { Body: LowStock, recentSales: true };
 const unbuilt: TaskKindView = { Body: UnbuiltTask };
-const soldOut: TaskKindView = { Body: SoldOut };
-const cancelBlock: TaskKindView = { Body: CancelBlock };
-const cancelUndelivered: TaskKindView = { Body: CancelUndelivered };
-const returnCheck: TaskKindView = { Body: ReturnCheck };
+const soldOut: TaskKindView = { Body: SoldOut, productRows: "channels" };
+const cancelBlock: TaskKindView = { Body: CancelBlock, productRows: "channels" };
+const cancelUndelivered: TaskKindView = { Body: CancelUndelivered, productRows: "channels" };
+const returnCheck: TaskKindView = { Body: ReturnCheck, productRows: "channels" };
 const missingSetup: TaskKindView = { Body: MissingSetup, recentSales: true };
 const connectHead = "선택한 상품 / 연결할 상품";
-const connectionRequired: TaskKindView = { head: connectHead, Body: ConnectionRequired, Actions: ConnectProduct };
-const trackingInput: TaskKindView = { Body: TrackingInput };
-const sheetBlank: TaskKindView = { Body: SheetBlank };
+const connectionRequired: TaskKindView = { head: connectHead, Body: ConnectionRequired, productRows: "channels", Actions: ConnectProduct };
+const trackingInput: TaskKindView = { Body: TrackingInput, productRows: "channels" };
+const sheetBlank: TaskKindView = { Body: SheetBlank, productRows: "channels" };
 const supplierNoResponse: TaskKindView = { head: "선택한 할 일 / 공급처 응답 없음", title: sharedTitle, Body: SupplierNoResponse };
-const connectionCheck: TaskKindView = { Body: ConnectionCheck };
-const productRemoved: TaskKindView = { head: connectHead, Body: ConnectionCheck };
-const trackingCheck: TaskKindView = { Body: TrackingCheck };
-const trackingApplyCheck: TaskKindView = { Body: TrackingApplyCheck };
-const claimCheck: TaskKindView = { Body: ClaimCheck };
+const connectionCheck: TaskKindView = { Body: ConnectionCheck, productRows: "channels" };
+const productRemoved: TaskKindView = { head: connectHead, Body: ConnectionCheck, productRows: "channels" };
+const trackingCheck: TaskKindView = { Body: TrackingCheck, productRows: "channels" };
+const trackingApplyCheck: TaskKindView = { Body: TrackingApplyCheck, productRows: "channels" };
+const claimCheck: TaskKindView = { Body: ClaimCheck, productRows: "channels" };
 /** 재고의 할 일. 제 종류(taskKind)만으로 가려지고 값은 재고에서 읽는다. */
-const stockViews: Record<string, TaskKindView> = { inventory_low_stock: lowStock, inventory_reconfirmation: { Body: StockCheck }, inventory_discrepancy: { Body: StockDiscrepancy } };
+const stockViews: Record<string, TaskKindView> = { inventory_low_stock: lowStock, inventory_reconfirmation: { Body: StockCheck, productRows: "options" }, inventory_discrepancy: { Body: StockDiscrepancy, productRows: "options" } };
 /** 거래처 상품의 할 일. 지금 서버는 종류만 주고 상세의 값(detail)은 주지 않는다. 그때는 모두 모른다고 적는 대신 바로가기가 있는 모습을 보인다. */
 const supplyViews: Record<string, TaskKindView> = { supply_product_reconfirmation: { Body: SupplyChanged }, supply_connection_removed: { Body: SupplyRemoved } };
 const stockSoldOut: TaskKindView = { Body: StockSoldOut, recentSales: true }, partnerSoldOut: TaskKindView = { Body: PartnerSoldOut }, bothSoldOut: TaskKindView = { Body: BothSoldOut };
@@ -76,10 +80,10 @@ function soldOutView(task: DetailTask) {
 }
 /** 취소 확인. 모르는 종류는 서버의 까닭만 보인다. */
 const cancelChecks: Partial<Record<ClaimTask, TaskKindView>> = {
-  cancel_while_sending: { Body: CancelWhileSending }, already_shipped: { Body: AlreadyShipped }, canceled_shipment: { Body: CanceledShipment }, claim_check: claimCheck, shipment_resume_notice: { Body: ResumeNotice },
+  cancel_while_sending: { Body: CancelWhileSending, productRows: "channels" }, already_shipped: { Body: AlreadyShipped, productRows: "channels" }, canceled_shipment: { Body: CanceledShipment, productRows: "channels" }, claim_check: claimCheck, shipment_resume_notice: { Body: ResumeNotice, productRows: "channels" },
 };
 /** 반품 확인과 교환 확인 가운데 확인 결과를 보고 판매처에서 처리하는 일이 아닌 것. */
-const returnChecks: Partial<Record<ClaimTask, TaskKindView>> = { collection_notice: { Body: CollectionNotice }, collection_delayed: { Body: CollectionDelayed }, send_back_to_customer: { Body: SendBack } };
+const returnChecks: Partial<Record<ClaimTask, TaskKindView>> = { collection_notice: { Body: CollectionNotice, productRows: "channels" }, collection_delayed: { Body: CollectionDelayed, productRows: "channels" }, send_back_to_customer: { Body: SendBack, productRows: "channels" } };
 function returnView(task: DetailTask) {
   const kind = claimTaskOf(task);
   // 반품의 클레임 확인 필요는 정한 글이 없다.

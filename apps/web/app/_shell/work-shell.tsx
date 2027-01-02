@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { indexQuery, workHref, workMenus, workRoute } from "./navigation.ts";
-import { ProductIndex, type ProductIndexProps } from "./product-index.tsx";
+import { ProductIndex, ProductIndexContent, type ProductIndexProps } from "./product-index.tsx";
 import { useProductIndex } from "./use-product-index.ts";
 import { ReadFailure } from "./api.ts";
 import { HomeList } from "./home/home-list.tsx";
@@ -47,6 +47,7 @@ function WorkFrame({ children }: { children: ReactNode }) {
   const home = useHomeRestart(isHome, homeFilter, useHomeSummary(isHome));
   const dashboard = useHomeDashboard(isHome, home.round), sales = useSalesRead(home.round);
   const productParams = indexQuery(params, productQuery);
+  const normalQuery = productParams.toString();
   if (homeFilter && home.state.status === "ready") {
     productParams.set("homeFilter", homeFilter);
     productParams.set("homeSnapshot", home.state.data.snapshot);
@@ -54,7 +55,11 @@ function WorkFrame({ children }: { children: ReactNode }) {
   const body = useWorkBodyRead(route.productId || workBodyRoutes.has(pathname) ? JSON.stringify([pathname, search.toString(), connectionSnapshot]) : null);
   const query = productParams.toString();
   const productScope = { query, homeFilter, home };
-  const products = useShellProducts(productScope, !isHome || homeFilter === "today_dispatch", !body.ready);
+  const [listedQuery, setListedQuery] = useState<string | null>(null);
+  const normal = useShellProducts({ query: normalQuery, homeFilter: null, home }, !isHome || listedQuery === normalQuery, !body.ready);
+  if (normal.state.status === "ready" && listedQuery !== normalQuery) setListedQuery(normalQuery);
+  const dispatch = useShellProducts(productScope, homeFilter === "today_dispatch");
+  const products = homeFilter === "today_dispatch" ? dispatch : normal;
   const urgent = useUrgent(!isHome, body.ready && products.state.status !== "loading", unknownTasks);
   useEffect(() => {
     if (pathname === "/search") return; // 옛 검색 주소는 SearchRedirect가 검색어를 옮기고 지운다.
@@ -95,7 +100,7 @@ function WorkFrame({ children }: { children: ReactNode }) {
             {isHome && <HomeTop />}
             {route.productId && <ProductBack href={href("/products")} />}
             <div className={`work-surface${listVisible ? " work-surface-split" : ""}`} data-narrow={narrowPart(route.section, pathname)}>
-              <div className="work-list" hidden={!listVisible}>{isHome ? <HomeList products={{ ...products, ...productIndex }} legacy={props => <LegacyHomeProductIndex props={props} scope={productScope} />} /> : <ProductIndex {...products} {...productIndex} />}</div>
+              <div className="work-list" hidden={!listVisible}>{isHome ? <HomeList products={{ ...products, ...productIndex }} legacy={props => <LegacyHomeProductContent props={props} scope={productScope} />} /> : <ProductIndex {...products} {...productIndex} />}</div>
               <div className={`work-area work-area-${route.section}`}>
                 {!route.productId && !isHome && <h1>{route.title}</h1>}
                 {selected && route.section === "sales" && <p className="product-context">선택 상품 · <Link href={href(`/products/${encodeURIComponent(selected.id)}`)}>{selected.name}</Link></p>}
@@ -120,7 +125,7 @@ function useShellProducts({ query, homeFilter, home }: ProductScope, enabled: bo
     : homeFilter && home.state.status === "error" ? home.state : products.state;
   return { state, onRetry: homeFilter ? home.retry : products.retry, onLoadMore: products.loadMore, pageStatus: products.pageStatus, notice: products.notice };
 }
-function LegacyHomeProductIndex({ props, scope }: { props: ProductIndexProps; scope: ProductScope }) {
+function LegacyHomeProductContent({ props, scope }: { props: ProductIndexProps; scope: ProductScope }) {
   const products = useShellProducts(scope, true);
-  return <ProductIndex {...props} {...products} notice={props.notice || products.notice} />;
+  return <ProductIndexContent {...props} {...products} notice={props.notice || products.notice} />;
 }
