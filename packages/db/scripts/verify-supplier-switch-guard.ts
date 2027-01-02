@@ -70,7 +70,7 @@ try {
       ["사람확인대기", async g => { const v = await put(g, "전송중"); await t.move(db, v.x, "PO-09"); return v; }, [[SENT, "'차수열림','전송전확인','검토대기','전달실패','취소됨'", "'사람확인대기','차수열림','전송전확인','검토대기','전달실패','취소됨'"]], { waits: true }],
       ["유효한 파일 판", async g => { const v = await t.past(db, g.s, g.option, 1, "전달실패", "manual_handoff", {}, (await t.option(db, g.s)).option); await h.download(db, await t.sheet(db, g.s, v.x)); return { x: v.x, i: v.items[0]! }; }, [[SENT, "OR EXISTS(SELECT 1 FROM public.batch_handoff_files h", "OR false AND EXISTS(SELECT 1 FROM public.batch_handoff_files h"]], { held: false }],
       ["전달된 적 있음", g => missed(g, resent), [[SENT, "SELECT p.delivered_at<=p_at FROM", "SELECT false FROM"]], { waits: true }],
-      ["까닭을 모르는 전달실패", g => put(g, "전달실패", null), [[SENT, "IS NOT TRUE FROM", "IS NULL AND false FROM"]], { waits: true }],
+      ["까닭을 모르는 전달실패", g => put(g, "전달실패", null), [[SENT, "IS NOT TRUE)", "IS NULL AND false)"]], { waits: true }],
       ["사람 확인을 기다리다 끝난 전달실패", async g => { const v = await put(g, "전송중"); await t.move(db, v.x, "PO-09"); await t.move(db, v.x, "PO-16", "", { reason_code: "manual_handoff" }); return v; }, [[SENT, "k.transition_id='TRN-PO-07' AND", ""]], { waits: true }],
       ["출고할 목록이 된 자체 출고", async g => { const v = await t.past(db, g.s, g.option, 1, "차수열림", null, { channel_snapshot: "self" }); await t.move(db, v.x, "PO-01"); await t.move(db, v.x, "PO-30", ",frozen_at=clock_timestamp()"); return { x: v.x, i: v.items[0]! }; }, [], { from: "self" }],
     ];

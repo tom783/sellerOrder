@@ -279,6 +279,10 @@
     {
       "file": "20270102040000_po_line_number.sql",
       "sha256": "96009520f7dc048fa3b699877df28453fa71dc982850031b02ff761e3ae09236"
+    },
+    {
+      "file": "20270103010000_maybe_sent.sql",
+      "sha256": "a5bea6cd91b90599ad85902f5fa562c5cfbeb611c173efc76377ff2590ded71e"
     }
   ],
   "schema": [

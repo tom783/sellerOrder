@@ -15,7 +15,7 @@ try {
   await db.query("BEGIN"); const a = await fixture(db); await db.query("COMMIT");
   const b = bench(db, app); await b.load(); const t = sender(db, b, a), { play, make, at, hold } = t, { yes, no, killed } = judge(db, b, a);
   const OPEN = "so_send_result_open", GUARD = "so_send_result_guard", CANCEL = "so_cancel_fulfillment_guard", START = "so_send_start_guard", ok = "저장됨", external = ["manual", "trade_link"] as const;
-  const m = (fn: string, from: string, to: string): Change => [fn, from, to];
+  const m = (fn: string, from: string, to: string): Change => [fn, from, to], FULL = "(last_state=p.state\n";
   const other = (k: Kind, name = "다음") => b.save(a, c => b.supplier(c, a, k, name));
 
   // SR01: 발주서의 모습 × 공급처 종류 × 전이. 처음 보내기와 다시 보내기를 나눈다.
@@ -92,9 +92,14 @@ try {
       for (const k of ["self", ...external] as const) for (const s of ["발송처리완료", "발송 뒤 가림"] as const) { const o = await b.make(a, k, s); await end(o); await no(`${k} ${s}, ended_at이 참: CAN-02`, play(o, "CAN-02"), words.sent, [alive]); await no(`${k} ${s}, ended_at이 참: CAN-01`, play(o, "확인", "CAN-01"), unfinished); await yes(`${k} ${s}, ended_at이 참: CAN-42`, play(o, "CAN-42")); }
       for (const k of external) { const o = await b.make(a, k, "발송처리완료"), to = await other(k), swap = await b.save(a, c => b.reship(c, a, o, to)); await b.save(a, c => b.finish(c, a, swap, day(8))); await no(`${k} 재발송도 발송: CAN-02`, play(swap, "CAN-02"), words.sent, [sentRule]); await end(swap); await no(`${k} 재발송도 발송, ended_at이 참: CAN-02`, play(swap, "CAN-02"), words.sent, [alive]); } }
     for (const [s, path] of [["매칭필요", ["CAN-02"]], ["매칭필요", ["확인", "CAN-01", "ORD-34"]], ["발주보류", ["CAN-02", "CAN-09", "ORD-07"]], ["발주보류", ["확인", "ORD-07", "CAN-01"]], ["신규", ["CAN-02", "ORD-04"]]] as const) { const o = await b.make(a, "manual", s); await yes(`${s}의 ${path.join(", ")}`, play(o, ...path)); } }
-  { // 전달실패로 옮긴 사건이 하나도 없는 옛 자료. 까닭을 모르므로 결과를 기다리는 것으로 본다. 보내기 전에 취소된 차수는 아니다.
-    const o = await make("manual", "PO-01", "PO-02"), rule = "ORDER BY k.aggregate_version DESC LIMIT 1),p.state='전달실패')"; await t.plant("UPDATE purchase_orders SET state='전달실패' WHERE id=$1", [o.batch]); await no("사건이 없는 전달실패", play(o, "ORD-05"), words.hold, [m(OPEN, rule, rule.replace("p.state='전달실패'", "false"))]);
-    await t.plant("UPDATE purchase_orders SET state='취소됨' WHERE id=$1", [o.batch]); await needed("전달실패가 없던 취소된 차수", play(o, "ORD-05"), m(OPEN, rule, rule.replace("p.state='전달실패'", "true")), words.hold); }
+  { // 전달실패로 들어간 사건이 없는 옛 자료. 까닭을 모르므로 결과를 기다리는 것으로 본다. 보내기 전에 취소된 차수는 아니다.
+    const rule = "ORDER BY k.aggregate_version DESC LIMIT 1),p.state='전달실패')", other = (v: string) => m(OPEN, rule, rule.replace("p.state='전달실패'", v));
+    /** 검토대기의 차수를 정한 상태로 심는다. event를 주면 그 판의 사건도 심어 빠진 사건이 없게 한다. */
+    const old = async (state: string, event?: [name: string, from: string]) => { const o = await make("manual", "PO-01", "PO-02"); await t.plant(`UPDATE purchase_orders SET state=$2${event ? ",version=version+1" : ""} WHERE id=$1`, [o.batch, state]); if (event) await t.plant("INSERT INTO state_events(seller_id,domain,batch_id,transition_id,from_state,to_state,aggregate_version,actor_type,occurred_at,policy_revision,correlation_id) SELECT seller_id,'batch',id,$2,$3,state,version,'system',now(),'T277-401',gen_random_uuid() FROM purchase_orders WHERE id=$1", [o.batch, ...event]); return o; };
+    await no("답한 사건만 있는 전달실패", play(await old("전달실패", ["TRN-PO-33", "전달실패"]), "ORD-05"), words.hold, [other("false")]);
+    await needed("전달실패가 없던 취소된 차수", play(await old("취소됨", ["TRN-PO-35", "검토대기"]), "ORD-05"), other("true"), words.hold);
+    // 사건이 빠졌으면 까닭을 읽기 전에 보내는 중으로 본다. 그 조건과 위의 기본값을 함께 빼야 저장된다.
+    for (const s of ["전달실패", "취소됨"]) await no(`사건이 빠진 ${s}`, play(await old(s), "ORD-05"), words.hold, [m(OPEN, FULL, `false AND ${FULL}`), other("false")]); }
   process.stdout.write("통과 SR02 거부와 통과의 조건을 하나씩 뺀 변이가 드러남\n");
 
   // SR03: 결과와 뒤 전이를 한 transaction에 쓰는 차례. 결과를 먼저 쓰면 받고, 먼저 빼거나 보류하면 거부한다. 문장마다 검사를 당겨도 같다.
@@ -112,7 +117,7 @@ try {
   for (const [label, o, names, w] of flows) { assert.equal(said(await b.attempt(a, play(o, ...names))), w, label); assert.equal(said(await b.attempt(a, play(o, ...names.flatMap(n => [n, "당김"])))).replace(/^23514 R51.*$/, "R51"), names.includes("CAN-01") ? "R51" : w, `${label}: 문장마다 당김`); }
   // 상태만 바꾸고 까닭이 든 사건을 뒤로 미룬 저장. 앞 시도의 확실한 까닭으로 지나가지 못한다.
   const half: Run = async c => { await c.query("UPDATE purchase_orders SET state='전달실패',version=version+1 WHERE id=$1", [resend.batch]); await play(resend, "ORD-05")(c); const v = (await c.query("SELECT version v FROM purchase_orders WHERE id=$1", [resend.batch])).rows[0].v; await insert(c, "state_events", { seller_id: a.seller, domain: "batch", batch_id: resend.batch, transition_id: "TRN-PO-07", from_state: "전송중", to_state: "전달실패", aggregate_version: v, actor_type: "system", occurred_at: at, policy_revision: "T277-256", correlation_id: id() }); };
-  await no("사건보다 먼저 보류", half, words.hold, [m(OPEN, " OR p.state IN ('전달실패','취소됨') AND coalesce(last_state=ANY(flying),false)", "")]);
+  await no("사건보다 먼저 보류", half, words.hold, [m(OPEN, FULL, `false AND ${FULL}`)]);
   // 대표의 "빼기"(TRN-PO-39). 상태를 먼저 취소됨으로 바꿔도 모르는 실패면 줄을 끝내지 못한다.
   const owner = { actor_type: "owner", actor_id: a.user }, out = (o: Order, stateFirst: boolean, reason = "removed_from_home"): Run => async c => { const close = () => b.move(c, a, o.batch, "PO-39", at, {}, { ...owner, reason_code: reason }); if (stateFirst) await close(); await t.drop(o)(c); if (!stateFirst) await close(); };
   for (const k of external) for (const r of sure) { const o = O(`전달실패(${r})`, k); for (const f of [true, false]) await yes(`빼기 ${k} ${r} ${f}`, out(o, f)); }

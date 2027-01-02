@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { one, type Placed } from "./dispatch-calendar-fixture.ts";
 import { insert } from "./g11-fixture.ts";
-import { cases, GONE, LEFT, MARK, ORDERS, SURE, unsentGround, WITHOUT, type Scene } from "./line-left-unsent-fixture.ts";
+import { cases, GONE, LASTONLY, LEFT, MARK, ORDERS, SENT, SURE, unsentGround, WITHOUT, type Scene } from "./line-left-unsent-fixture.ts";
 import * as h from "./manual-handoff-fixture.ts";
 import type { Edit } from "./supplier-switch-fixture.ts";
 import { preview, snapshot, upload } from "./supplier-template-test.ts";
@@ -11,15 +11,15 @@ const t = await unsentGround("leftunsent"), { db, a, ok, same, deny, allow, step
 const table = cases(t), scene = (no: string) => { const c = table.find(x => x[0] === no); assert(c, no); return c; };
 const saved = async (run: () => Promise<unknown>) => { const r = await t.attempt(db, run); if (r.error) assert.equal((r.error as h.Failure).code, "23514", r.error.message); return !r.error; };
 /** 근거를 정하는 함수를 바꾼 판에서 장면을 처음부터 만든다. 적히는 값과 옮기는 저장의 결과가 함께 뒤집혀야 그 조건이 일한 것이다. moves가 false면 옛 근거도 여는 장면이라 값만 본다. */
-async function marked(label: string, from: string, to: string, no: string, was: boolean, run: () => Promise<Scene>, moves = true) {
-  const v = await installed([MARK, from, to], run), got = await left(v); assert.equal(got, !was, `변이 ${label}(${no}): 값 ${got}`); if (moves) assert.equal(await saved(() => go(v)), !was, `변이 ${label}(${no}): 옮긴 결과`); marks++; process.stdout.write(`변이 ${label}(${no}): ${was} → ${got}\n`);
+async function marked(label: string, from: string, to: string, no: string, was: boolean, run: () => Promise<Scene>, moves = true, by = MARK) {
+  const v = await installed([by, from, to], run), got = await left(v); assert.equal(got, !was, `변이 ${label}(${no}): 값 ${got}`); if (moves) assert.equal(await saved(() => go(v)), !was, `변이 ${label}(${no}): 옮긴 결과`); marks++; process.stdout.write(`변이 ${label}(${no}): ${was} → ${got}\n`);
 }
 /** 값만 견주는 변이. 지금 판의 값이 was이고 바꾼 판의 값이 다르다. */
 async function valued(label: string, edit: [string, string], was: unknown, run: () => Promise<unknown>) { const look = async () => { const r = await t.attempt(db, run); assert.equal(r.error, undefined, `${label}: ${r.error?.message}`); return r.value; }; same(label, was, await look()); const got = await t.mutant(MARK, ...edit, look); assert.notDeepEqual(got, was, `변이 ${label}: 그대로 ${got}`); marks++; process.stdout.write(`변이 ${label}: ${was} → ${got}\n`); }
 const touch = (v: Scene, set = "updated_at=clock_timestamp()") => async () => { await db.query(`UPDATE po_lines SET ${set} WHERE id=$1`, [v.line]); return left(v); };
 const gone = { by: GONE.by, message: GONE.message }, KEEP = "NEW.left_unsent:=OLD.left_unsent;", BEFORE = ["차수열림", "전송전확인", "검토대기"],
   LAST = " AND p.state=(SELECT e.to_state FROM public.state_events e WHERE e.seller_id=p.seller_id AND e.batch_id=p.id ORDER BY e.aggregate_version DESC LIMIT 1)", COUNT = "\n   AND p.version=(SELECT count(*) FROM public.state_events e WHERE e.seller_id=p.seller_id AND e.batch_id=p.id AND e.aggregate_version<=p.version)",
-  NOW = "EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=p.seller_id AND e.batch_id=p.id AND e.aggregate_version=p.version AND e.to_state=p.state)", ANY = "EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=p.seller_id AND e.batch_id=p.id AND e.to_state=p.state)", FILE = "AND NOT EXISTS(SELECT 1 FROM public.batch_handoff_files h WHERE", KNOWN = "EXISTS(SELECT 1 FROM public.asset_order_items m WHERE m.seller_id=h.seller_id AND m.asset_id=h.asset_id AND m.order_item_id=NEW.order_item_id)", FAILED = "AND NOT EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=p.seller_id AND e.batch_id=p.id AND e.to_state='전달실패'";
+  NOW = "EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=p.seller_id AND e.batch_id=p.id AND e.aggregate_version=p.version AND e.to_state=p.state)", ANY = "EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=p.seller_id AND e.batch_id=p.id AND e.to_state=p.state)", FILE = "AND NOT EXISTS(SELECT 1 FROM public.batch_handoff_files h WHERE", KNOWN = "EXISTS(SELECT 1 FROM public.asset_order_items m WHERE m.seller_id=h.seller_id AND m.asset_id=h.asset_id AND m.order_item_id=NEW.order_item_id)", FAILED = "AND EXISTS(SELECT 1 FROM public.state_events k\n";
 
 try {
   await t.begin();
@@ -37,9 +37,10 @@ try {
     const first = { by: "so_send_result_guard", message: "보내기의 결과가 나오기 전에는 발주서에서 뺄 수 없음" };
     { const v = await make(); await deny("05 한 저장에서 보내기 시작을 먼저 적고 뺌", first, async () => { await start(v); await end(v); }); await start(v); await step(); await deny("08 보내는 중에 뺌", first, () => end(v)); }
     { const v = await failed(null as unknown as string); await deny("받았는지 모르는 실패에서 뺌", first, () => end(v)); }
+    for (const [no, name, ready, act] of t.unwritten) { const v = await ready(); await deny(`${no} 지금 저장: ${name}`, first, () => act(v)); }
     { const v = await ended(await make()), rule = { by: "so_line_end_guard", message: "끝난 발주 줄의 종료 시각" }; await deny("21 끝난 줄의 시각을 고침", rule, () => touch(v, "ended_at=clock_timestamp()")()); await deny("22 끝난 줄을 되살림", rule, () => touch(v, "ended_at=NULL")()); }
     { const v = await make(); await start(v); await step(); const y = await t.open(db, v.g.s, t.past()); await step(); await deny("33 보내는 중인 차수의 줄을 열린 차수로 바꾸며 끝냄", { message: "전송 확정 차수의 발주 줄을 다른 차수로 옮길 수 없음" }, () => db.query("UPDATE po_lines SET batch_id=$2,ended_at=clock_timestamp() WHERE id=$1", [v.line, y])); }
-    ok("LU02 보내는 중이나 받았는지 모르는 실패에서는 뺄 수 없고, 끝난 줄은 고치거나 되살리거나 옮길 수 없음");
+    ok("LU02 보내는 중이나 받았는지 모르는 실패에서, 그리고 차수의 사건을 다 적기 전에는 뺄 수 없고, 끝난 줄은 고치거나 되살리거나 옮길 수 없음");
   }
   { // 한 저장에서 빼고, 차수를 움직이고, 옮긴다. 검사를 앞으로 당겨도 마지막 옮기기가 나갔을 수 있는 차수를 본다
     for (const early of [false, true]) { const v = await make(), run = async () => { await end(v); if (early) await pull(); await start(v); if (early) await pull(); await go(v); if (early) await pull(); }; await deny(`${early ? "07 06에서 검사를 당김" : "06 한 저장에서 빼고 보내기 시작하고 옮김"}`, gone, run); if (early) /* 당기지 않으면 줄을 끝낸 쪽의 검사(so_switch_leave_guard)도 막는다 */ await killedBy("이번 저장에서 움직인 차수(07)", [[LEFT, "AND NOT EXISTS(SELECT 1 FROM public.state_events b WHERE b.seller_id=p_seller AND b.batch_id=l.batch_id AND b.transaction_id=pg_current_xact_id())", ""]], run); }
@@ -65,20 +66,22 @@ try {
     ok("LU04 뺀 주문이 든 고정본의 파일을 올리는 차수는 그대로 막음");
   }
   { // 근거를 정하는 조건마다 변이. 값이 뒤집히고 옮기는 결과도 뒤집힌다
-    const on = async (label: string, from: string, to: string, no: string, moves = true) => { const c = scene(no); await marked(label, from, to, no, c[2] === true, c[4], moves); };
+    const on = async (label: string, from: string, to: string, no: string, moves = true, by = MARK) => { const c = scene(no); await marked(label, from, to, no, c[2] === true, c[4], moves, by); }, sent = (label: string, from: string, to: string, no: string) => on(label, from, to, no, true, SENT);
     await on("차수열림", "p.state IN ('차수열림',", "p.state IN (", "28", false); await on("전송전확인에서 뺌", "'차수열림','전송전확인','검토대기'", "'차수열림','검토대기'", "03"); await on("검토대기에서 뺌", "'전송전확인','검토대기'", "'전송전확인'", "01"); await on("전달실패에서 뺌", "p.state IN ('전달실패','취소됨')", "p.state IN ('취소됨')", "14b");
     await on("차수의 상태", "(p.state IN ('차수열림','전송전확인','검토대기') OR", "(true OR", "47"); await on("사건을 적은 뒤인지", LAST + COUNT, "", "48");
     for (const no of ["52", "53a", "53b", "54a", "54b", "55a", "55b"]) await on("지금 판까지 빠진 사건이 없음", COUNT, "", no); for (const no of ["53b", "54b"]) await on("지금 판의 사건 하나만 봄", LAST + COUNT, ` AND ${NOW}`, no);
     await on("지금 상태와 같은 사건이 하나라도 있음", LAST + COUNT, ` AND ${ANY}`, "52"); await on("당겨 적은 사건은 세지 않음", " AND e.aggregate_version<=p.version)", ")", "56"); await on("마지막 사건을 판 번호로 고름", "ORDER BY e.aggregate_version DESC", "ORDER BY e.occurred_at DESC", "57");
     { // 마지막 사건과 지금 상태. 빠진 것이 없으면 commit 때 늘 같아지므로, 다음 전이의 사건을 상태보다 먼저 적은 때만 갈린다. 먼저 적힌 것이 있으면 거짓이 되는 쪽을 고른다
-      const v = await failed(), early = async () => { const n = BigInt(await one(db, "SELECT version FROM purchase_orders WHERE id=$1", [v.x])) + 1n; await t.event(db, v.x, "PO-36", String(n)); await end(v); await t.release(db, v.x, v.rest.item); await t.turn(db, v.x, "PO-36"); return left(v); };
+      const v = await failed(), write = async () => { const n = BigInt(await one(db, "SELECT version FROM purchase_orders WHERE id=$1", [v.x])) + 1n; await t.event(db, v.x, "PO-36", String(n)); await end(v); await t.release(db, v.x, v.rest.item); await t.turn(db, v.x, "PO-36"); return left(v); }, early = () => t.before(write);
+      await deny("당겨 적은 사건이 있으면 지금은 뺄 수 없음", { by: "so_send_result_guard", message: "보내기의 결과가 나오기 전에는 발주서에서 뺄 수 없음" }, write);
       await valued("마지막 사건이 지금 상태", [LAST, ""], false, early); await valued("마지막 사건 대신 같은 상태의 사건이 하나라도 있으면 됨", [LAST, ` AND ${ANY}`], false, early); }
     same("보낸 뒤에 보내기 전의 세 상태로 돌아오는 전이가 없음", [], [...t.rules.values()].filter(r => r.domain === "batch" && BEFORE.includes(r.to_state!) && !BEFORE.includes(r.from_state!)).map(r => r.transition_id));
     await on("나갔을 수 있는 차수", "AND NOT public.so_batch_maybe_sent(NEW.seller_id,NEW.batch_id,NEW.order_item_id,'infinity')", "", "16");
     await on("받은 파일", FILE, "AND NOT EXISTS(SELECT 1 FROM public.batch_handoff_files h WHERE false AND", "37"); await on("대체된 판도 셈", FILE, `${FILE} h.superseded_at IS NULL AND`, "37"); await on("든 주문을 모르는 판", `\n    OR NOT EXISTS(SELECT 1 FROM public.asset_order_items m WHERE m.seller_id=h.seller_id AND m.asset_id=h.asset_id)`, "", "45"); await on("이 주문이 든 판만", KNOWN, "true", "44");
-    await on("까닭 모르는 실패가 있었음", FAILED, `${FAILED} AND false`, "30"); for (const [n, r] of SURE.entries()) await on(`확실한 실패(${r})`, { manual_handoff: "'manual_handoff',", post_failed: "'post_failed',", link_inactive: ",'link_inactive'" }[r], "", `14${"abc"[n]}`);
-    await on("실패를 적은 전이", "e.transition_id='TRN-PO-07' AND ", "", "46"); await on("실패에서 실패로 가는 답", " AND e.from_state<>'전달실패'", "", "44");
-    for (const order of ["OSE", "OES", "EOS"]) { const v = await installed([MARK, FILE, `${FILE} h.superseded_at IS NULL AND`], () => answered(order)), got = [await left(v)]; await t.download(v); await t.mark(v); got.push(await saved(() => go(v))); process.stdout.write(`대체된 판을 세지 않는 판의 차례 ${order}: [근거, 옮김]=${JSON.stringify(got)}\n`); if (order === "OSE") { same("파일 대체를 먼저 적은 차례는 대체된 판을 세야 막힘", [true, true], got); marks++; } }
+    // 받았는지 모르는 실패가 있었는지는 so_batch_maybe_sent가 본다
+    await sent("까닭 모르는 실패가 있었음", FAILED, `AND false ${FAILED}`, "30"); await sent("마지막 실패만 봄", LASTONLY[1], LASTONLY[2], "30"); for (const [n, r] of SURE.entries()) await sent(`확실한 실패(${r})`, { manual_handoff: "'manual_handoff',", post_failed: "'post_failed',", link_inactive: ",'link_inactive'" }[r], "", `14${"abc"[n]}`);
+    await sent("실패를 적은 전이", "k.transition_id='TRN-PO-07' AND ", "", "46"); await sent("실패에서 실패로 가는 답", " AND k.from_state<>'전달실패'", "", "44");
+    for (const order of ["OSE", "OES", "EOS"]) { const v = await installed([MARK, FILE, `${FILE} h.superseded_at IS NULL AND`], () => answered(order)), got = [await left(v)]; await t.download(v); await t.mark(v); got.push(await saved(() => go(v))); same(`대체된 판을 세지 않는 판의 차례 ${order}: 줄보다 먼저 대체했을 때만 근거가 참으로 바뀌고, 옮기는 것은 근거와 상관없음`, [order === "OSE", true], got); marks++; }
     { const v = await make({ upto: "검토대기", frozen: false }); await valued("취소된 차수에서 뺌", ["'전달실패','취소됨'", "'전달실패'"], true, async () => { await t.move(db, v.x, "PO-35"); await db.query("UPDATE po_lines SET ended_at=clock_timestamp() WHERE batch_id=$1", [v.x]); for (const i of [v.i, v.rest]) await db.query("SELECT so_release_ended_assignment($1,$2)", [v.x, i.item]); return left(v); }); }
     ok("LU05 줄을 끝낼 때 적는 근거의 조건마다 하나씩 뺀 변이");
   }
@@ -116,18 +119,21 @@ try {
         if (early) { await deny(`${word}: 옮길 수 있는 주문을 두고 감`, { message: "연결을 바꾸거나 해제한 줄에 옛 연결을 따르는 보내지 않은 주문이 남음" }, skip); await killedBy(`${word}: 새 근거가 없으면 두고 가도 됨`, [WITHOUT], skip); await allow(`${word}: 함께 옮김`, take); } else { await allow(`${word}: 나갔을 수 있는 주문은 두고 감`, skip); await allow(`${word}: 나갔을 수 있는 주문은 옮기지 않음`, take); } } }
     ok("LU08 연결을 바꾸거나 해제할 때 보내기 전에 뺀 주문을 두고 가면 거부, 함께 옮기면 저장");
   }
-  { // 한 저장에서 파일 대체·취소·줄 끝내기를 적는 여섯 차례. 차례에 따라 결과가 갈리는 것은 지금 그대로이고 T277-401이 바꿀 자리다
+  { // 한 저장에서 파일 대체·취소·줄 끝내기를 적는 여섯 차례. 결과가 모두 같다(T277-401)
     const WHY: Edit = [LEFT, "(public.so_handoff_removed_by_cancel(", "(false AND public.so_handoff_removed_by_cancel("];
-    for (const [order, moves] of ORDERS) { const v = await answered(order); same(`36-${order} 근거는 거짓`, false, await left(v)); await allow(`36-${order} 나머지를 아직 전하지 않음`, () => go(v)); await t.download(v); await t.mark(v); same(`35-${order} 근거는 거짓`, false, await left(v));
-      if (moves) { await allow(`35-${order} 나머지를 새 파일로 전함`, () => go(v)); await needed(`35-${order} 취소로 뺀 예외`, [WHY], () => go(v), gone); await t.mutant(...WITHOUT, () => allow(`35-${order} 새 근거가 없어도 저장`, () => go(v))); } else await deny(`35-${order} 나머지를 새 파일로 전함`, gone, () => go(v));
+    /** 취소와 한 저장에서 대체한 파일을 취소를 적은 때로 보던 앞의 규칙 */
+    const ASIS: Edit = [LEFT, "greatest(o.recorded_at,(SELECT max(h.superseded_at)", "coalesce(o.recorded_at,(SELECT max(h.superseded_at)"];
+    for (const [order, late] of ORDERS) { const v = await answered(order); same(`36-${order} 근거는 거짓`, false, await left(v)); await allow(`36-${order} 나머지를 아직 전하지 않음`, () => go(v)); await t.download(v); { const w = { ...v, i: v.rest, line: await t.lineOf(v.rest) }; await deny(`${order} 그 답이 있어도 새 파일에 든 주문`, gone, async () => { await end(w); await go(w); }); } await t.mark(v); same(`35-${order} 근거는 거짓`, false, await left(v));
+      await allow(`35-${order} 나머지를 새 파일로 전함`, () => go(v)); await needed(`35-${order} 취소로 뺀 예외`, [WHY], () => go(v), gone); await t.mutant(...WITHOUT, () => allow(`35-${order} 줄에 적은 근거가 없어도 저장`, () => go(v)));
+      if (late) await needed(`35-${order} 취소를 적은 때의 파일로 봄`, [ASIS], () => go(v), gone); else await t.mutant(...ASIS, () => allow(`35-${order} 파일 대체를 먼저 적은 차례는 전부터 저장`, () => go(v)));
       if (order === "SOE" || order === "OES") { await allow(`40·41 ${order} 같은 공급처의 다음 발주에 실음`, () => t.next0(v)); await allow(`42 ${order} 보류`, () => t.move(db, v.i.run, "ORD-05")); } }
-    ok("LU09 여섯 차례의 지금 결과(SOE·SEO·ESO 저장, OSE·OES·EOS 거부)는 취소로 뺀 예외에서 나옴");
+    ok("LU09 여섯 차례가 모두 저장되고 모두 취소로 뺀 예외에서 나옴, 취소를 적은 때의 파일로 보면 OSE·OES·EOS만 막힘");
   }
-  { // 받았는지 모르는 실패 뒤에 확실히 실패한 차수는 다시 보내기 전까지 옮겨진다. 지금 그대로이고 T277-401이 바꿀 자리다
-    { const v = await failed(null as unknown as string); await t.before(() => end(v)); await step(); await start(v, "PO-08"); await step(); await fail(v, "post_failed"); await step(); same("11 근거는 거짓", false, await left(v)); await allow("11 모르는 실패 뒤 뺀 옛 줄, 확실한 실패", () => go(v)); await start(v, "PO-08"); await step(); await deny("11 다시 보내는 중", gone, () => go(v)); }
-    { const v = await ended(await unsure()); same("29 근거는 거짓", false, await left(v)); await allow("29 모르는 실패, 확실한 실패 뒤에 뺌", () => go(v)); await start(v, "PO-08"); await step(); await deny("29 다시 보내는 중", gone, () => go(v)); }
+  { // 받았는지 모르는 실패가 있던 차수의 주문은 뒤에 확실히 실패해도 옮기지 않는다(T277-401)
+    { const v = await failed(null as unknown as string); await t.before(() => end(v)); await step(); await start(v, "PO-08"); await step(); await fail(v, "post_failed"); await step(); same("11 근거는 거짓", false, await left(v)); await deny("11 모르는 실패 뒤 뺀 옛 줄, 확실한 실패", gone, () => go(v)); await killedBy("11 마지막 실패만 봄", [LASTONLY], () => go(v)); await start(v, "PO-08"); await step(); await deny("11 다시 보내는 중", gone, () => go(v)); }
+    { const v = await ended(await unsure()); same("29 근거는 거짓", false, await left(v)); await deny("29 모르는 실패, 확실한 실패 뒤에 뺌", gone, () => go(v)); await killedBy("29 마지막 실패만 봄", [LASTONLY], () => go(v)); await start(v, "PO-08"); await step(); await deny("29 다시 보내는 중", gone, () => go(v)); }
     { const v = await ended(await replaced()); same("38 근거는 거짓", false, await left(v)); await allow("38 파일이 대체된 뒤 뺌, 나머지를 아직 보내지 않음", () => go(v)); const y = await t.next0(v); await step(); await allow("38 같은 공급처의 다음 발주에 싣고 보류", () => t.move(db, v.i.run, "ORD-05")); await t.download(v); await t.mark(v); await t.release(db, y, v.i.item); await step(); await deny("39 나머지를 새 파일로 전한 뒤 다음 발주에서도 빼고 옮김", gone, () => go(v)); }
-    ok("LU10 다시 보내기 전의 실패한 차수는 지금 그대로");
+    ok("LU10 모르는 실패가 있던 차수의 주문은 다시 보내기 전에도 막히고, 파일이 대체된 주문은 지금 그대로");
   }
   { // 같은 공급처의 다음 발주, 보류, 취소는 근거와 상관없이 그대로다
     for (const no of ["01", "09", "26"]) { const v = await scene(no)[4](); await allow(`${no} 같은 공급처의 다음 발주`, () => t.next0(v)); await allow(`${no} 보류`, () => t.move(db, v.i.run, "ORD-05")); await allow(`${no} 취소`, async () => { const key = await t.claim(db, v.i.item); await t.move(db, v.i.run, "ORD-05"); await t.move(db, key, "CAN-02"); }); }

@@ -27,7 +27,7 @@ const targets = (p: Plan) => `SELECT f.id run,f.order_item_id item,f.state,f.sup
   WHEN EXISTS(SELECT 1 FROM po_lines l JOIN purchase_orders p ON p.id=l.batch_id WHERE l.fulfillment_id=f.id AND l.ended_at IS NULL
     AND NOT EXISTS(SELECT 1 FROM po_exclusions x WHERE x.batch_id=l.batch_id AND x.order_item_id=l.order_item_id AND x.override_by IS NULL)
     AND NOT (p.state IN ('차수열림','검토대기') OR p.state='전달실패' AND p.delivered_at IS NULL AND NOT EXISTS(SELECT 1 FROM batch_handoff_files w WHERE w.batch_id=p.id AND w.superseded_at IS NULL)
-     AND (SELECT e.reason_code IN ('manual_handoff','post_failed','link_inactive') FROM state_events e WHERE e.batch_id=p.id AND e.transition_id='TRN-PO-07' ORDER BY e.aggregate_version DESC LIMIT 1) IS TRUE)) THEN 'sent'
+     AND NOT EXISTS(SELECT 1 FROM state_events e WHERE e.batch_id=p.id AND e.to_state='전달실패' AND e.from_state<>'전달실패' AND (e.transition_id='TRN-PO-07' AND e.reason_code IN ('manual_handoff','post_failed','link_inactive')) IS NOT TRUE))) THEN 'sent'
   ELSE 'move' END fate
  FROM fulfillment_runs f JOIN order_items i ON i.id=f.order_item_id LEFT JOIN po_assignments a ON a.fulfillment_id=f.id WHERE ${chosen(p)}${p.reason === "supplier_changed" ? "" : " AND i.quantity_unit='listing'"}${p.listings ? ` AND i.listing_id=ANY('{${p.listings.join()}}')` : ""}${p.skip ? ` AND i.id<>ALL('{${p.skip.join()}}')` : ""} AND f.state IN ('발주대기','발주보류') AND f.ended_at IS NULL ORDER BY f.order_item_id`;
 

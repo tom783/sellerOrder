@@ -887,8 +887,9 @@ CREATE FUNCTION public.so_batch_maybe_sent(p_seller uuid, p_batch uuid, p_item u
    -- 이 주문을 뺀 새 판은 이 주문과 무관하다. 든 주문을 모르는 판은 든 것으로 본다. 끝난 시각은 앱이 적는 값이라 판을 받은 때와 견주지 않는다.
    AND (EXISTS(SELECT 1 FROM public.asset_order_items m WHERE m.seller_id=h.seller_id AND m.asset_id=h.asset_id AND m.order_item_id=p_item)
     OR NOT EXISTS(SELECT 1 FROM public.asset_order_items m WHERE m.seller_id=h.seller_id AND m.asset_id=h.asset_id)))
-  OR coalesce((SELECT e.to_state NOT IN ('차수열림','전송전확인','검토대기','전달실패','취소됨') OR e.to_state IN ('전달실패','취소됨') AND (SELECT (k.transition_id='TRN-PO-07' AND k.reason_code IN ('manual_handoff','post_failed','link_inactive')) IS NOT TRUE FROM public.state_events k
-     WHERE k.seller_id=p_seller AND k.batch_id=p_batch AND k.to_state='전달실패' AND k.from_state<>'전달실패' AND k.recorded_at<=p_at ORDER BY k.aggregate_version DESC LIMIT 1)
+  -- 받지 못한 것이 확실한 실패는 TRN-PO-07의 까닭 셋이다. 그때까지 받았는지 모르는 실패가 한 번이라도 있었으면 그 뒤에 확실히 실패했어도 나갔을 수 있다(DB.md §31.2).
+  OR coalesce((SELECT e.to_state NOT IN ('차수열림','전송전확인','검토대기','전달실패','취소됨') OR e.to_state IN ('전달실패','취소됨') AND EXISTS(SELECT 1 FROM public.state_events k
+     WHERE k.seller_id=p_seller AND k.batch_id=p_batch AND k.to_state='전달실패' AND k.from_state<>'전달실패' AND k.recorded_at<=p_at AND (k.transition_id='TRN-PO-07' AND k.reason_code IN ('manual_handoff','post_failed','link_inactive')) IS NOT TRUE)
     FROM public.state_events e WHERE e.seller_id=p_seller AND e.batch_id=p_batch AND e.recorded_at<=p_at ORDER BY e.aggregate_version DESC LIMIT 1),false);
 END $$;
 
@@ -3247,14 +3248,12 @@ DECLARE p public.purchase_orders; BEGIN
   -- 앞의 세 상태는 보내기 전이고, 보낸 뒤에 돌아오는 전이가 없어 사건을 묻지 않는다.
   (p.state IN ('차수열림','전송전확인','검토대기') OR p.state IN ('전달실패','취소됨') AND p.state=(SELECT e.to_state FROM public.state_events e WHERE e.seller_id=p.seller_id AND e.batch_id=p.id ORDER BY e.aggregate_version DESC LIMIT 1)
    AND p.version=(SELECT count(*) FROM public.state_events e WHERE e.seller_id=p.seller_id AND e.batch_id=p.id AND e.aggregate_version<=p.version))
+  -- 받았는지 모르는 실패가 한 번이라도 있었는지도 여기서 본다.
   AND NOT public.so_batch_maybe_sent(NEW.seller_id,NEW.batch_id,NEW.order_item_id,'infinity')
   -- 이 주문이 든 파일을 받은 적이 있으면 대체된 판이어도 참이 아니다. TRN-PO-39와 같다. 든 주문을 모르는 판은 든 것으로 본다.
   AND NOT EXISTS(SELECT 1 FROM public.batch_handoff_files h WHERE h.seller_id=NEW.seller_id AND h.batch_id=NEW.batch_id
    AND (EXISTS(SELECT 1 FROM public.asset_order_items m WHERE m.seller_id=h.seller_id AND m.asset_id=h.asset_id AND m.order_item_id=NEW.order_item_id)
-    OR NOT EXISTS(SELECT 1 FROM public.asset_order_items m WHERE m.seller_id=h.seller_id AND m.asset_id=h.asset_id)))
-  -- 받았는지 모르는 실패가 한 번이라도 있었으면 그 뒤에 확실히 실패했어도 참이 아니다.
-  AND NOT EXISTS(SELECT 1 FROM public.state_events e WHERE e.seller_id=p.seller_id AND e.batch_id=p.id AND e.to_state='전달실패' AND e.from_state<>'전달실패'
-   AND (e.transition_id='TRN-PO-07' AND e.reason_code IN ('manual_handoff','post_failed','link_inactive')) IS NOT TRUE);
+    OR NOT EXISTS(SELECT 1 FROM public.asset_order_items m WHERE m.seller_id=h.seller_id AND m.asset_id=h.asset_id)));
  RETURN NEW;
 END $$;
 
@@ -6076,7 +6075,9 @@ CREATE FUNCTION public.so_run_left_sent(p_seller uuid, p_run uuid) RETURNS boole
     AND NOT EXISTS(SELECT 1 FROM public.state_events o WHERE o.seller_id=p_seller AND o.fulfillment_id=p_run AND o.transition_id='TRN-ORD-05' AND o.occurred_at=l.ended_at
       AND (public.so_handoff_removed_by_cancel(p_seller,l.batch_id,l.order_item_id,l.created_at,o.transaction_id)
         OR public.so_handoff_removed_by_exchange(p_seller,l.batch_id,l.order_item_id,l.created_at,o.transaction_id))
-      AND NOT public.so_batch_maybe_sent(p_seller,l.batch_id,l.order_item_id,o.recorded_at))
+      -- 취소와 한 저장에서 "아직 안 전했어요"(TRN-PO-33·34)로 대체한 파일은, 취소를 먼저 적었어도 뺄 때 이미 대체된 것으로 본다. 적는 차례에 따라 결과가 갈리지 않는다.
+      AND NOT public.so_batch_maybe_sent(p_seller,l.batch_id,l.order_item_id,greatest(o.recorded_at,(SELECT max(h.superseded_at) FROM public.batch_handoff_files h JOIN public.state_events z ON z.seller_id=h.seller_id AND z.id=h.superseded_event_id
+        WHERE h.seller_id=p_seller AND h.batch_id=l.batch_id AND z.transition_id IN ('TRN-PO-33','TRN-PO-34') AND z.transaction_id=o.transaction_id))))
     -- 발주하기 전에 판매처의 발송으로 끝난 주문(TRN-ORD-49~52)은 끝날 때까지 나갔을 수 없던 차수를 봐준다. 끝난 이행은 그 뒤의 보내기에 실리지 않는다.
     AND NOT EXISTS(SELECT 1 FROM public.state_events d WHERE d.seller_id=p_seller AND d.fulfillment_id=p_run AND d.transition_id IN ('TRN-ORD-49','TRN-ORD-50','TRN-ORD-51','TRN-ORD-52')
       AND NOT public.so_batch_maybe_sent(p_seller,l.batch_id,l.order_item_id,d.recorded_at))
@@ -6421,10 +6422,11 @@ DECLARE l public.po_lines; p public.purchase_orders; run_state text; last_state 
  -- p_run_state는 이행을 고친 뒤에 부르는 쪽이 주는 고치기 전의 상태다. 없으면 지금 상태를 읽는다.
  SELECT coalesce(p_run_state,f.state) INTO run_state FROM public.fulfillment_runs f WHERE f.seller_id=p_seller AND f.id=l.fulfillment_id;
  IF run_state IN ('이행중단','발송처리완료','수취인가림') THEN RETURN false; END IF;
- -- 차수의 상태만 바꾸고 사건을 아직 쓰지 않았으면 결과의 까닭을 모른다. 그동안은 앞의 상태로 본다.
+ -- 상태를 바꾼 사건이 하나라도 아직 적히지 않았으면 그사이 무엇이 있었는지 모르므로 보내는 중으로 본다. 지금 판까지의 사건 수가 판과 같고 마지막 사건이 지금 상태여야 빠진 것이 없다(so_line_left_unsent와 같은 조건).
  SELECT e.to_state INTO last_state FROM public.state_events e WHERE e.seller_id=p_seller AND e.batch_id=p.id ORDER BY e.aggregate_version DESC LIMIT 1;
- sending:=p.state=ANY(flying) OR p.state IN ('전달실패','취소됨') AND coalesce(last_state=ANY(flying),false);
- -- 받지 못한 것이 확실한 실패는 마지막 TRN-PO-07의 까닭 셋이다(§27.6.1).
+ sending:=p.state=ANY(flying) OR p.state IN ('전달실패','취소됨') AND (last_state=p.state
+  AND p.version=(SELECT count(*) FROM public.state_events e WHERE e.seller_id=p_seller AND e.batch_id=p.id AND e.aggregate_version<=p.version)) IS NOT TRUE;
+ -- 받지 못한 것이 확실한 실패는 마지막 TRN-PO-07의 까닭 셋이다(§27.6.1). 여기서는 마지막 실패만 본다: 확실히 실패한 뒤의 취소·보류·빼기는 두 공급처로 나가지 않는다.
  IF NOT sending AND p.state IN ('전달실패','취소됨') THEN
   unsure:=coalesce((SELECT (k.transition_id='TRN-PO-07' AND k.reason_code IN ('manual_handoff','post_failed','link_inactive')) IS NOT TRUE FROM public.state_events k
    WHERE k.seller_id=p_seller AND k.batch_id=p.id AND k.to_state='전달실패' AND k.from_state<>'전달실패' ORDER BY k.aggregate_version DESC LIMIT 1),p.state='전달실패'); END IF;
@@ -25123,4 +25125,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261231040000'),
     ('20270102010000'),
     ('20270102030000'),
-    ('20270102040000');
+    ('20270102040000'),
+    ('20270103010000');
