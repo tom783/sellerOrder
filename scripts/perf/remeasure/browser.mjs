@@ -142,6 +142,8 @@ export async function prepareScreen(browser, base, owner, selectedProduct, scree
             errors: [...document.querySelectorAll('[role="alert"],.task-list-recheck,[data-state="failed"]')]
               .filter(e => e.checkVisibility()).length,
           }));
+          if (Date.now() - lastActivity > 5000 && [...requests.values()].every(r => r.ended)
+            && measured.now - measured.busy <= 600) { issue = "표시 대기 지속"; break; }
           if (measured.now - measured.busy > 600 && Date.now() - lastActivity > 600
             && [...requests.values()].every(r => r.ended)
             && ((measured.first !== null && (!bodyRow || measured.bodyFirst !== null)) ||

@@ -55,6 +55,7 @@ jobs:
         timeout-minutes: 30
         env:
           PERF_DATASET: ${{ matrix.dataset }}
+          PERF_PROFILE: concurrency-rtt
         run: taskset -c 2-3 node scripts/perf/remeasure/run.mjs
       - uses: actions/upload-artifact@v4
         if: always()

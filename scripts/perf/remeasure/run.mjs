@@ -18,11 +18,12 @@ const standalone = join(repo, "apps/web/.next/standalone/apps/web");
 const groupPath = "/sys/fs/cgroup/t277383.slice";
 const unit = "t277383-web.service", origin = "https://perf.invalid", rtt = 80;
 const idleMs = 300_000, repeats = 20;
+const focused = process.env.PERF_PROFILE === "concurrency-rtt";
 const { Client } = createRequire(join(repo, "packages/server/package.json"))("pg");
 const load = () => loadavg().map(value => Number(value.toFixed(2)));
 const shell = (bin, args) => execFileSync(bin, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 32 * 1024 * 1024 }).trim();
 const sudo = (...args) => shell("sudo", args);
-const report = { label, node: process.version, chrome: null, cpu: cpus()[0].model, hostCpuCount: cpus().length,
+const report = { label, profile: focused ? "concurrency-rtt" : "full", node: process.version, chrome: null, cpu: cpus()[0].model, hostCpuCount: cpus().length,
   hostMemory: totalmem(), loadStart: load(), groups: [], placeholders, rtt, idleMs, runtime: [], requests: [] };
 let next = 0;
 const id = () => "m" + ++next;
@@ -237,14 +238,21 @@ try {
       report.stage = "단독 대조·80ms 왕복";
       wan = await addRoundTrip(base, rtt);
       report.rttProbe = await rttProbe(base, wan.base);
-      await runScreens(browser, base, dataset, owners, "loopback", screens, [0], repeats);
-      await runScreens(browser, wan.base, dataset, owners, "rtt80", screens, [0], repeats);
-      await wan.close();
-      wan = null;
+      const selected = focused ? screens.filter(screen => ["/", "/products/mapping", "/products/@product"].includes(screen[1])) : screens;
+      await runScreens(browser, base, dataset, owners, "loopback", selected, [0], repeats);
+      await runScreens(browser, wan.base, dataset, owners, "rtt80", selected, [0], repeats);
       report.stage = "동시 접속";
       await runScreens(browser, base, dataset, owners, "same-seller-5", [screens[0]], [0, 0, 0, 0, 0], 4, true);
       await runScreens(browser, base, dataset, owners, "five-plus-five", [screens[0]], [0, 0, 0, 0, 0, 1, 2, 3, 4, 5], 2, true);
       await httpBurst(base, dataset, owners);
+      if (focused) {
+        await runScreens(browser, wan.base, dataset, owners, "five-plus-five-rtt80", [screens[0]], [0, 0, 0, 0, 0, 1, 2, 3, 4, 5], 2, true);
+      }
+      await wan.close();
+      wan = null;
+      report.requests = journal();
+      report.pgEvidence = pgEvidence(pg);
+      await persist();
       report.stage = "오래 쉰 뒤";
       const idleStarted = Date.now();
       await delay(idleMs);
