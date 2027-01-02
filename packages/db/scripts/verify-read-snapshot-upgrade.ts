@@ -30,7 +30,10 @@ try {
   const functionQuery = "SELECT oid,proname,prosrc,proacl,proowner,proconfig,prosecdef FROM pg_proc WHERE pronamespace='public'::regnamespace ORDER BY oid";
   const functions = (await db.query(functionQuery)).rows;
   await e.migrate(); await e.migrate();
-  const now = await facts(); for (const rows of Object.values(now)) for (const row of rows as Record<string, unknown>[]) for (const [key, value] of Object.entries(added)) if (key in row) { assert.equal(row[key], value, key); delete row[key]; }
+  const now = await facts();
+  // T277-365(DB.md §16.6)는 있던 발주 줄에도 번호를 붙인다. 값은 줄마다 달라 모양만 본다.
+  for (const row of now.po_lines as Record<string, unknown>[]) { assert.match(String(row.line_number), /^[CDFGHJKMNPQRTVWXY][CDFGHJKMNPQRTVWXY2-9]{7}$/); delete row.line_number; }
+  for (const rows of Object.values(now)) for (const row of rows as Record<string, unknown>[]) for (const [key, value] of Object.entries(added)) if (key in row) { assert.equal(row[key], value, key); delete row[key]; }
   assert.deepEqual(now, original);
   const current = (await db.query(functionQuery)).rows;
   // T277-140(DB.md §24), T277-142(§25), T277-157(§23), T277-163(§26), T277-205(§16), T277-184(§27), T277-321(§16.5)이 본문만 바꾼 함수
