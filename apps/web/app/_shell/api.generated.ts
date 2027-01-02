@@ -1760,15 +1760,20 @@ export interface components {
             /** @description 클레임 할 일의 종류. 필드가 없으면 옛 서버이거나 클레임이 아니거나 이 목록에 없는 종류다. null은 모르는 것이다. */
             claimTask?: components["schemas"]["HomeTaskClaimKind"] | null;
             /**
-             * @description 판매처에서 처리할 반품·교환의 까닭(T277-284). 같은 클레임 회차에서 현재 판매처처리대기를 만든 전이가 TRN-RET-27이면 supplier_did_not_ship, 검수 결과 전이(TRN-RET-03·19·20)면 inspection_recorded다. 자체 출고는 TRN-RET-27에 포함하지 않으며, 뒤늦게 상품을 연결해도 당시 전이는 그대로 읽는다. null은 까닭 근거를 확인하지 못했거나 이 목록에 없는 전이이고 화면은 HomeTask.reason을 쓴다. 필드가 없으면 적용 대상이 아니거나 이 값을 아직 제공하지 않는 서버다.
+             * @description 판매처에서 처리할 반품·교환의 까닭(T277-284). 같은 클레임 회차의 현재 판매처처리대기 까닭이 TRN-RET-27로 확인되면 supplier_did_not_ship, 검수 결과(TRN-RET-03·19·20)로 확인되면 inspection_recorded다. 같은 회차의 재발송 품절(TRN-RET-08) 뒤 늦은 검수(TRN-RET-20)가 온 경우의 까닭은 기획 확인 대기다. 자체 출고는 TRN-RET-27에 포함하지 않으며, 뒤늦게 상품을 연결해도 당시 전이는 그대로 읽는다. null은 까닭 근거를 확인하지 못했거나 이 목록에 없는 전이다. null 또는 화면이 모르는 값이면 HomeTask.reason을 쓴다. 필드가 없으면 적용 대상이 아니거나 이 값을 아직 제공하지 않는 서버다.
              * @enum {string|null}
              */
             marketplaceProcessingReason?: "supplier_did_not_ship" | "inspection_recorded" | null;
             /**
-             * @description 열린 취소에서 교환 원 상품의 회수 근거(R444, T277-284). 우리가 만든 재발송의 송장 수령 전 취소에서, 읽기 기준까지 같은 교환 회차 원 상품의 실제 도착 또는 검수 사건(TRN-RET-02·03·19·20)이 하나라도 있으면 recorded, 확인했지만 둘 다 없으면 not_recorded다. 회수 접수, 기한 경과, 판매처 교환 완료, 앞 회차나 다른 물건의 기록은 근거에서 뺀다. R444 대상이 아님을 확인하면 not_applicable, 적용 여부나 기록을 확인하지 못하면 null이다. 필드가 없거나 null이면 화면은 승인 안내를 하지 않는다. not_recorded이면 회수 확인 안내를 보인다. recorded와 not_applicable에서도 기존 승인 조건을 충족할 때만 승인 안내를 보인다. 서버도 기록 없음이나 미확인 상태에서는 승인을 권하는 reason을 주지 않는다.
+             * @description 열린 취소에서 교환 원 상품의 회수 근거(R444·R553, T277-284). 우리가 만든 재발송의 송장 수령 전 취소가 적용 대상이다. 읽기 기준까지 같은 교환 회차 원 상품의 실제 도착·검수 사건(TRN-RET-02·03·19·20)이 하나라도 있으면 recorded다. 기록이 없음을 확인했으면 not_recorded, 적용 대상은 확인했지만 기록을 확인할 수 없으면 unconfirmed다. TRN-RET-27로 시작한 교환은 도착·검수 기록이 있으면 recorded, 없거나 확인하지 못하면 unconfirmed다. 회수 접수, 기한 경과, 판매처 교환 완료, 앞 회차나 다른 물건의 기록은 근거에서 뺀다. R444 대상이 아님을 확인하면 not_applicable이다. 대상인지조차 확인하지 못하면 null이며 서버 까닭을 보인다. not_recorded이면 “교환할 물건을 아직 돌려받지 못했어요. 돌려받은 것을 확인한 뒤 판매처에서 처리해 주세요”를 보인다. unconfirmed이면 “교환할 물건을 돌려받았는지 확인하지 못했어요. 돌려받은 것을 확인한 뒤 판매처에서 처리해 주세요”를 보인다. 둘의 이름표와 버튼은 같으며 “판매처에서 확인하기 / 지금 확인”에 R550의 주소와 서버 지원 조건을 적용한다. recorded와 not_applicable에서만 기존 승인 조건을 평가한다. 서버도 그 외에는 승인을 권하는 reason을 주지 않는다.
              * @enum {string|null}
              */
-            cancelReplacementRecovery?: "recorded" | "not_recorded" | "not_applicable" | null;
+            cancelReplacementRecovery?: "recorded" | "not_recorded" | "unconfirmed" | "not_applicable" | null;
+            /**
+             * @description R444 대상 중 같은 교환 회차가 TRN-RET-27로 시작했음을 확인한 때만 준다(R553). 화면은 공급처와 연락처 줄을 숨긴다. 필드가 없으면 이 근거를 표시하지 않는다. 이 값은 취소 완료 전이나 완료 뒤의 상태 전이를 바꾸지 않는다.
+             * @constant
+             */
+            cancelReplacementOriginalSupplierDidNotShip?: true;
             /** @description 클레임 할 일의 클레임. 취소된 주문 출고처럼 target.kind가 claim이 아니어도 getClaim과 recordReturnHandling을 부를 수 있게 준다. 취소된 주문 출고의 target.kind가 order_item이면 필수다. 다시 보내 달라고 알리기와 돌려보내기는 이미 끝난 클레임이며 늘 필수이고, 문구와 닫는 요청의 경로에 넣는다. target.kind가 claim이면 target.id와 같다. 모르면 그 할 일을 확인하지 못한 것이다(HomeCoverage). */
             claimId?: string;
             /** @description 이미 출고됨, 취소된 주문 출고, 송장 확인, 송장 반영 확인의 송장. null은 송장을 읽지 못한 것이다. */
@@ -1792,7 +1797,7 @@ export interface components {
             trackingIssue?: components["schemas"]["HomeTaskTrackingIssue"] | null;
             /** @description 연결 확인의 까닭과 바뀐 것. null은 모르는 것이다. */
             connectionCheck?: components["schemas"]["HomeTaskConnectionCheck"] | null;
-            /** @description 상품과 무관한 판매처 연결 할 일에서 그 연결을 확인할 까닭(T277-284). null은 네 까닭 가운데 어느 것인지 확인하지 못했다는 뜻이다. 값이 없으면 해당 할 일이 아니거나 이 값을 아직 제공하지 않는 서버다. 화면은 null이나 필드 누락에서 HomeTask.reason을 쓴다. */
+            /** @description 상품과 무관한 판매처 연결 할 일에서 그 연결을 확인할 까닭(T277-284). 판매처 이름은 HomeTask.salesChannels[0].name에서 읽는다. null은 네 까닭 가운데 어느 것인지 확인하지 못했다는 뜻이다. 값이 없으면 해당 할 일이 아니거나 이 값을 아직 제공하지 않는 서버다. 화면은 null이나 필드 누락, 모르는 reason에서 HomeTask.reason을 쓴다. */
             salesChannelConnectionIssue?: components["schemas"]["HomeTaskSalesChannelConnectionIssue"] | null;
             /**
              * @description 연결 필요의 까닭이 상품을 연결하지 않은 것이 아닐 때만 준다(R478, T277-322). quantity_unknown은 상품은 연결됐는데 연결한 수량을 확인하지 못한 주문이 기다리는 것이고, 화면은 "연결한 수량을 확인하지 못했어요. 연결을 해제하고 다시 연결해 주세요"를 보인다. 필드가 없으면 보통의 연결 필요이거나 옛 서버다. 줄에 재확인필요가 있으면 연결 확인이 먼저이고 이 필드를 주지 않는다. 연결을 해제한 뒤에는 기다리던 주문의 판매 옵션도 비우므로 보통의 연결 필요이고 이 필드를 주지 않는다.
@@ -1806,7 +1811,7 @@ export interface components {
              * @description 수집 지연 할 일에서 마지막으로 성공한 읽기 시각. null은 아직 한 번도 성공하지 않은 것이고 모름이 아니다. 읽기 기록을 확인하지 못했으면 그 할 일을 확인하지 못한 것이다(HomeCoverage).
              */
             lastCollectedAt?: string | null;
-        } & (unknown & unknown & unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown & unknown & unknown);
         /** @description 공급처의 답과 답한 시각. 이 상품주문의 지금 유효한 답 하나이며 지난 답의 기록이 아니다. */
         HomeTaskSupplierAnswer: {
             /**

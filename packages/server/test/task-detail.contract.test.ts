@@ -205,27 +205,28 @@ describe("판매처에서 처리할 할 일의 상세(T277-284)", () => {
   const cancelBlock = claim("cancel", "cancel_before_shipping", {}, { claimState: "판매처처리가능" });
   const returnCheck = claim("return", "marketplace_processing", {}, { claimState: "판매처처리대기" });
   const exchangeCheck = claim("exchange", "marketplace_processing", {}, { claimState: "판매처처리대기" });
+  const unrelated: Task = { ...base, target: target("connection"), category: "연결·실행기", relation: "unrelated", group: undefined, products: [] };
 
   it("주문 하나에 귀속된 상세에 HTTPS 주소 또는 null을 받는다(R550)", () => {
     const soldOutOrder: Task = { ...base, processingAction: "supplier_resolution", group: "stock_claim", category: "발주·상품", badgeKind: "out_of_stock", detail: { orderNumber: "1" } };
     const url = "https://seller.example/orders/1";
-    for (const task of [soldOutOrder, cancelBlock, returnCheck, exchangeCheck, applyCheck]) {
+    for (const task of [soldOutOrder, cancelBlock, shipped, delayed, returnCheck, exchangeCheck, applyCheck]) {
       check("HomeTask", task, true, "필드 누락");
       check("HomeTask", set(task, { marketplaceOrderUrl: null }), true, "주소 미확인");
       check("HomeTask", set(task, { marketplaceOrderUrl: url }), true, "주문 주소 확인");
     }
+    check("HomeTask", set(returnCheck, { marketplaceOrderUrl: url.padEnd(2048, "a") }), true, "최대 길이 주소");
     reject("HomeTask", [
       ["상품 단위 품절", set(soldOut, { marketplaceOrderUrl: url })],
       ["송장 확인", set(trackingCheck, { marketplaceOrderUrl: url })],
       ["버튼이 없는 취소", set(sending, { marketplaceOrderUrl: url })],
-      ...["", "/orders/1", "http://seller.example/orders/1", "https://token@seller.example/orders/1"].map<Example>(value => [value, set(returnCheck, { marketplaceOrderUrl: value })]),
+      ...["", "/orders/1", "http://seller.example/orders/1", "https://token@seller.example/orders/1", url.padEnd(2049, "a")].map<Example>(value => [value.slice(0, 80), set(returnCheck, { marketplaceOrderUrl: value })]),
     ]);
     expect(contract.marketplaceCheck.orderLink.unavailable).toContain("지금 확인을 처음부터 보인다");
     expect(guide).toContain(contract.marketplaceCheck.orderLink.soldOutWithoutUrl);
   });
 
   it("상품과 무관한 판매처 연결 까닭 네 가지와 미확인을 가른다", () => {
-    const unrelated: Task = { ...base, target: target("connection"), category: "연결·실행기", relation: "unrelated", group: undefined, products: [] };
     const issue = (value: unknown) => set(unrelated, { salesChannelConnectionIssue: value });
     check("HomeTask", unrelated, true, "필드 누락");
     check("HomeTask", issue(null), true, "까닭 미확인");
@@ -255,9 +256,9 @@ describe("판매처에서 처리할 할 일의 상세(T277-284)", () => {
     ]);
   });
 
-  it("취소의 회수 기록과 적용 여부를 가른다(R444)", () => {
+  it("취소의 회수 기록과 적용 여부를 가른다(R444·R553)", () => {
     check("HomeTask", cancelBlock, true, "필드 누락");
-    for (const recovery of ["recorded", "not_recorded", "not_applicable", null]) {
+    for (const recovery of ["recorded", "not_recorded", "unconfirmed", "not_applicable", null]) {
       check("HomeTask", set(cancelBlock, { cancelReplacementRecovery: recovery }), true, String(recovery));
     }
     reject("HomeTask", [
@@ -265,7 +266,36 @@ describe("판매처에서 처리할 할 일의 상세(T277-284)", () => {
       ["취소 종료 뒤의 할 일", set(followup("cancel", "shipment_resume_notice"), { cancelReplacementRecovery: "recorded" })],
       ["증거 상태를 참·거짓으로 합침", set(cancelBlock, { cancelReplacementRecovery: false })],
     ]);
-    expect(guide).toContain("`recorded` 또는 `not_applicable`일 때만 기존 승인 조건을 평가한다");
+    const description = schemas.HomeTaskDetail.properties.cancelReplacementRecovery.description;
+    expect(description).toContain("recorded와 not_applicable에서만 기존 승인 조건을 평가한다");
+    expect(guide).toContain("교환할 물건을 돌려받았는지 확인하지 못했어요.");
+    expect(guide).toContain("`판매처에서 확인하기` / `지금 확인` 버튼");
+  });
+
+  it("TRN-RET-27 교환의 재발송 취소는 회수 기록 확인 여부와 공급처 숨김 근거를 함께 준다", () => {
+    const source = { cancelReplacementOriginalSupplierDidNotShip: true };
+    for (const recovery of ["recorded", "unconfirmed"]) {
+      check("HomeTask", set(cancelBlock, { ...source, cancelReplacementRecovery: recovery }), true, recovery);
+    }
+    for (const recovery of ["not_recorded", "not_applicable", null, undefined]) {
+      check("HomeTask", set(cancelBlock, { ...source, cancelReplacementRecovery: recovery }), false, String(recovery));
+    }
+    check("HomeTask", set(cancelBlock, { cancelReplacementOriginalSupplierDidNotShip: false, cancelReplacementRecovery: "recorded" }), false, "근거가 없는 표시값");
+  });
+
+  it("종료된 할 일에 새 상세 필드가 남지 않는다", () => {
+    const details = [
+      [returnCheck, { marketplaceOrderUrl: null }],
+      [unrelated, { salesChannelConnectionIssue: null }],
+      [returnCheck, { marketplaceProcessingReason: null }],
+      [cancelBlock, { cancelReplacementRecovery: null }],
+    ] as const;
+    for (const state of ["해결됨", "자동해소됨"]) {
+      for (const [task, detail] of details) {
+        check("HomeTask", { ...task, state }, true, `종료 상태 ${state}`);
+        check("HomeTask", set(task, detail, { state }), false, `${state}의 ${Object.keys(detail)[0]}`);
+      }
+    }
   });
 });
 
