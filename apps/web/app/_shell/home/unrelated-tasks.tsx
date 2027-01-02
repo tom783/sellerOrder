@@ -26,14 +26,14 @@ export function unrelatedTaskNote({ target, salesChannels, detail }: Pick<Detail
  * 상품과 무관한 할 일의 목록(design/blocks/task-detail.md). total이 null이면 다 확인하지 못한 것이다.
  * "지금 가져오기", "지금 확인하기", "연결 확인하기"는 그 서버와 화면이 생기면 줄마다 하나씩 더한다(R371).
  */
-export function UnrelatedTasks({ tasks, total, back, notice, children, closedHref }: { tasks: UnrelatedTask[]; total: number | null; back?: ReactNode; notice?: ReactNode; children?: ReactNode; closedHref: (task: UnrelatedTask) => string }) {
+export function UnrelatedTasks({ tasks, total, back, notice, children, closedHref, onOpenClosed }: { tasks: UnrelatedTask[]; total: number | null; back?: ReactNode; notice?: ReactNode; children?: ReactNode; closedHref: (task: UnrelatedTask) => string; onOpenClosed: (task: UnrelatedTask) => void }) {
   const now = useNow();
   return <section className="unrelated-detail" aria-labelledby="home-tasks-title">
     <div className="unrelated-heading"><h2 id="home-tasks-title">상품과 무관한 할 일{total !== null && ` ${total.toLocaleString("ko-KR")}건`}</h2>{back}</div>
     {notice}
     {tasks.length > 0 && <ul>{tasks.map(task => { const name = unrelatedTaskTitle(task), note = unrelatedTaskNote(task, now); const closed = closedTaskLabel(task.state);
       // 종료된 줄의 상세 진입 꺾쇠는 디자인 검수에서 정한 화면 검사 F10의 예외다.
-      return <li key={task.id}>{closed ? <Link className={controlClass("row", "unrelated-task-link")} href={closedHref(task)} scroll={false} data-qa-allow="F10">
+      return <li key={task.id}>{closed ? <Link className={controlClass("row", "unrelated-task-link")} href={closedHref(task)} scroll={false} data-qa-allow="F10" onNavigate={() => onOpenClosed(task)}>
         <span className="unrelated-task-label"><strong>{name}</strong><span className="task-closed-badge">{closed}</span></span>
         <MenuIcon name="chevron-right" />
       </Link>

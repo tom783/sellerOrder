@@ -170,8 +170,17 @@ test("상품과 무관한 종료 줄은 키보드로 열고 목록의 이름을 
   await expect(page.locator(".unrelated-detail .menu-icon-chevron-right")).toHaveCount(1);
   const left = (label: string) => page.locator(".unrelated-detail strong").filter({ hasText: label }).evaluate(el => el.getBoundingClientRect().left);
   expect(await left(name)).toBe(await left("토스쇼핑 클레임 확인 지연"));
-  await page.keyboard.press("Enter");
   const detail = page.locator(".home-product-detail");
+  const read = (url: URL) => url.pathname === "/v1/home/tasks" && url.searchParams.has("taskSelection");
+  const { promise: holdDetail, resolve: releaseDetail } = Promise.withResolvers<void>();
+  await page.route(read, async route => { await holdDetail; await route.fallback(); }, { times: 1 });
+  try {
+    await page.keyboard.press("Enter");
+    await expect(detail.getByText("할 일을 확인하고 있어요", { exact: true })).toBeVisible();
+    await expect(group).toHaveAttribute("aria-current", "true");
+  } finally {
+    releaseDetail();
+  }
   await expect(detail.getByRole("heading", { level: 1 })).toHaveText(name);
   await expect(group).toHaveAttribute("aria-current", "true");
   await expect(detail.getByText("이미 해소됐어요", { exact: true })).toBeVisible();

@@ -25,7 +25,7 @@ const categoryLabel = (category: string) => category === "연결·실행기" ? "
 export function RelatedTasks() {
   const { home, setConnectionSnapshot } = useWorkData();
   const { homeFilter } = useHomeFilter();
-  const { unrelated, unrelatedClosable, clearUnrelated } = useHomeSelection();
+  const { unrelated, unrelatedClosable, clearUnrelated, setUnrelatedTask } = useHomeSelection();
   const { reportTasks, listNews } = useHomeTaskCheck();
   const homeTaskScope = unrelated ? "unrelated" : "all";
   const search = useSearchParams();
@@ -47,6 +47,7 @@ export function RelatedTasks() {
   // 최근 값이 아닌 0건이거나 보낼 발주를 확인하지 못했으면 보일 줄이 없을 때 할 일이 없다고 하지 않는다(가운데 목록과 같다). 상품과 무관한 할 일에는 발주가 없다.
   const unsure = supported.length === 0 && (staleZero(home.state.data) || !unrelated && home.state.data.pendingDispatch.state !== "known");
   const incomplete = data.coverage !== "complete" || supported.length !== data.items.length || unsure;
+  const selectClosedUnrelated = (row: Omit<typeof supported[number], "unsupported">) => setUnrelatedTask(processingTaskKey(row), true);
   const href = (row: Omit<typeof supported[number], "unsupported">) => {
     if (isClosedTask(row.state)) return workHref("/", new URLSearchParams(search), null, { taskKey: processingTaskKey(row) });
     if (row.target.kind === "connection") return workHref("/settings/connections", new URLSearchParams(search), null);
@@ -63,7 +64,7 @@ export function RelatedTasks() {
   const live = listNews === "quiet", notice = incomplete && <p key={String(live)} role={live ? "status" : undefined}>할 일을 다 확인하지 못했어요 <Button aria-label={recheckCopy.name(unrelated ? "unrelated" : "tasks")} onClick={home.retry}>{recheckCopy.button}</Button></p>;
   // "선택 풀기"는 휴대폰 창의 "닫기"(T277-234)가 들어올 때까지의 임시 자리다.
   if (unrelated) return <UnrelatedTasks tasks={supported} total={incomplete ? null : data.total.value} back={unrelatedClosable && <Button onClick={clearUnrelated}>선택 풀기</Button>}
-    notice={notice} closedHref={href}>
+    notice={notice} closedHref={href} onOpenClosed={selectClosedUnrelated}>
     {more}
   </UnrelatedTasks>;
   return <section className="home-task-list" aria-labelledby="home-tasks-title"><div className="home-list-heading"><h2 id="home-tasks-title">{label} {!incomplete && data.total.state === "known" ? `${data.total.value}건` : "확인하지 못함"}</h2></div>
@@ -71,7 +72,8 @@ export function RelatedTasks() {
     {supported.length === 0 && !incomplete && <p role="status">{noTasks(filter)}</p>}
     <ul>{supported.map(row => <li key={row.id}><div><strong>{row.products.length ? row.products.map(product => `${product.productName}${product.optionName ? ` · ${product.optionName}` : ""}`).join(" / ") : row.relation === "unlinked_sale" && taskKey(row) === null ? "연결 필요" : row.relation.startsWith("unlinked_") ? listedName(row) : "상품과 무관한 할 일"}</strong>
       <p>{categoryLabel(row.category)} · {closedTaskLabel(row.state) ?? row.state}{!isClosedTask(row.state) && row.dueAt ? <> · <time dateTime={row.dueAt}>{observationLabel(row.dueAt)}</time>까지</> : ""}</p></div><p>{row.reason}</p>
-      <Link href={href(row)} scroll={false} onClick={() => { if (!isClosedTask(row.state) && row.relation === "unlinked_sale" && taskKey(row) === null) setConnectionSnapshot(home.state.status === "ready" ? home.state.data.connectionSummary.snapshot : undefined); }}>{isClosedTask(row.state) ? "상세 보기" : "관련 업무"}</Link></li>)}</ul>
+      <Link href={href(row)} scroll={false} onNavigate={row.relation === "unrelated" && isClosedTask(row.state) ? () => selectClosedUnrelated(row) : undefined}
+        onClick={() => { if (!isClosedTask(row.state) && row.relation === "unlinked_sale" && taskKey(row) === null) setConnectionSnapshot(home.state.status === "ready" ? home.state.data.connectionSummary.snapshot : undefined); }}>{isClosedTask(row.state) ? "상세 보기" : "관련 업무"}</Link></li>)}</ul>
     {more}
   </section>;
 }
