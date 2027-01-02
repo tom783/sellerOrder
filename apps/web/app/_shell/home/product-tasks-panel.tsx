@@ -6,12 +6,13 @@ import { ProductOverview } from "../product-detail.tsx";
 import { ReadStatus } from "../read-status.tsx";
 import { ClaimDetailResult } from "./claim-delivery-controls.tsx";
 import { useClaimDelivery, useClaimDeliveryResult } from "./claim-delivery-state.tsx";
+import { isClosedTask } from "../home-api.ts";
 import { useHomeFilter } from "./filter-state.ts";
 import { isProductId, tasksOf, useShownTasks } from "./product-tasks.ts";
-import { inFilter, taskIdentity, taskInRow } from "./task-rows.ts";
+import { closedTaskLabel, inFilter, taskIdentity, taskInRow } from "./task-rows.ts";
 import { productHead, SelectionHead } from "./selection-head.tsx";
 import { useHomeSelection } from "./selection-state.tsx";
-import { TaskActions, TaskFolds, TaskHead, TaskNotices } from "./task-detail.tsx";
+import { TaskActions, TaskFolds, TaskHead, TaskNotices, TaskResolved } from "./task-detail.tsx";
 import { taskDue, taskName } from "./task-format.ts";
 import { taskKindView, type TaskBodyProps } from "./task-kinds.tsx";
 import { latest, useCheckedRead } from "./use-checked-read.ts";
@@ -22,9 +23,9 @@ import { useAddressedTask, useViewed } from "./use-viewed.ts";
 /** 고른 상품의 할 일 상세. 할 일이 없는 상품은 상품 화면과 같은 상세를 보인다. 할 일이 하나면 머리도 그 종류의 글을 쓴다. */
 export function ProductTasksPanel({ productId: picked }: { productId: string }) {
   const productId = picked.toLowerCase(), validProduct = isProductId(productId);
-  const { homeFilter } = useHomeFilter(), { row, rowSettled, addressedTask: initialTask, dropProduct, returnedFromDetail, awaitingTaskChoice, chooseAfterDetailReturn } = useHomeSelection();
+  const { homeFilter } = useHomeFilter(), { row, rowState, rowSettled, addressedTask: initialTask, dropProduct, returnedFromDetail, awaitingTaskChoice, chooseAfterDetailReturn } = useHomeSelection();
   const search = useSearchParams(), now = useNow();
-  const shown = useShownTasks(productId, "product"), { check, failed, round, fresh } = shown;
+  const shown = useShownTasks(productId, "product", rowState), { check, failed, round, fresh } = shown;
   const { clear } = useClaimDelivery(), { result, confirmation } = useClaimDeliveryResult(productId, shown);
   const path = `/v1/products/${encodeURIComponent(productId)}`;
   const period = new URLSearchParams();
@@ -83,6 +84,7 @@ export function ProductTasksPanel({ productId: picked }: { productId: string }) 
   </div>;
   const single = tasks.length === 1 && !returnedFromDetail, view = single ? taskKindView(tasks[0]!) : null;
   const body = (task: typeof tasks[number]) => {
+    if (rowState && !fresh && row !== null && taskInRow(task, row) && inFilter(task, homeFilter)) return <TaskResolved />;
     const { Body, Actions } = taskKindView(task);
     const props: TaskBodyProps = { task, productId, product: read.value, recent: period.size ? recent.value : read.value, single, now, round, fresh };
     return <><Body key={taskIdentity(task)} {...props} />{fresh && Actions && <TaskActions><Actions {...props} /></TaskActions>}</>;
@@ -94,6 +96,6 @@ export function ProductTasksPanel({ productId: picked }: { productId: string }) 
     {notice}
     {checkingEvidence && checking}
     {single ? <div key={productId} className="task-single" tabIndex={-1}>{body(tasks[0]!)}</div>
-      : tasks.length > 0 && <TaskFolds key={JSON.stringify([productId, homeFilter, row, initialTask])} initialTask={initialTask} startCollapsed={returnedFromDetail} onOpen={onFoldOpen} onChoose={clear} items={tasks.map(task => ({ id: taskIdentity(task), name: `${taskName(task)} · 1건`, due: taskDue(task, now), urgent: task.urgent, body: body(task) }))} />}
+      : tasks.length > 0 && <TaskFolds key={JSON.stringify([productId, homeFilter, row, initialTask])} initialTask={initialTask} startCollapsed={returnedFromDetail} onOpen={onFoldOpen} onChoose={clear} items={tasks.map(task => ({ id: taskIdentity(task), name: `${taskName(task)} · 1건`, due: isClosedTask(task.state) ? { at: null, label: closedTaskLabel(task.state)! } : taskDue(task, now), urgent: task.urgent && !isClosedTask(task.state), body: body(task) }))} />}
   </div>;
 }
