@@ -15,7 +15,7 @@ try {
     await db.query("BEGIN; SET LOCAL session_replication_role=replica"); await db.query("CREATE TEMP TABLE m ON COMMIT DROP AS SELECT gen_random_uuid() item,gen_random_uuid() run,gen_random_uuid() line FROM generate_series(2,$1::int)", [size]);
     let c = await cols("order_items", ["id", "external_order_item_id"]); await db.query(`INSERT INTO order_items(id,external_order_item_id,${c}) SELECT m.item,m.item::text,${c} FROM m,order_items WHERE id=$1`, [p.item]);
     c = await cols("fulfillment_runs", ["id", "order_item_id"]); await db.query(`INSERT INTO fulfillment_runs(id,order_item_id,${c}) SELECT m.run,m.item,${c} FROM m,fulfillment_runs WHERE id=$1`, [p.run]);
-    c = await cols("po_lines", ["id", "order_item_id", "fulfillment_id"]); await db.query(`INSERT INTO po_lines(id,order_item_id,fulfillment_id,${c}) SELECT m.line,m.item,m.run,${c} FROM m,po_lines WHERE id=$1`, [p.line]);
+    c = await cols("po_lines", ["id", "order_item_id", "fulfillment_id", "line_number"]); await db.query(`INSERT INTO po_lines(id,order_item_id,fulfillment_id,${c}) SELECT m.line,m.item,m.run,${c} FROM m,po_lines WHERE id=$1`, [p.line]);
     c = await cols("po_assignments", ["id", "order_item_id", "fulfillment_id", "line_id"]); await db.query(`INSERT INTO po_assignments(order_item_id,fulfillment_id,line_id,${c}) SELECT m.item,m.run,m.line,${c} FROM m,po_assignments WHERE order_item_id=$1`, [p.item]);
     await db.query("COMMIT; ANALYZE");
     const times: Record<string, number[]> = { "앞 양식": [], "앞 확정": [], "새 양식": [], "새 확정": [] };

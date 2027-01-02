@@ -20,7 +20,7 @@ async function copy(db: pg.Client, table: string, source: string, own: Record<st
   const rest = (await db.query("SELECT quote_ident(attname) c FROM pg_attribute WHERE attrelid=$1::regclass AND attnum>0 AND NOT attisdropped AND attgenerated='' AND attname<>ALL($2)", [table, Object.keys(own)])).rows.map(r => r.c as string);
   await db.query(`INSERT INTO ${table}(${[...Object.keys(own), ...rest].join(",")}) SELECT ${[...Object.values(own), ...rest.map(c => `s.${c}`)].join(",")} FROM ${from},${table} s WHERE s.id='${source}'`, args);
 }
-/** 업무 저장으로 만든 차수의 사건, 주문, 발주서를 베낀다. 베끼는 동안에는 trigger와 외래 키를 끈다. */
+/** 업무 저장으로 만든 차수의 사건, 주문, 발주서를 베낀다. 베끼는 동안에는 trigger와 외래 키를 끈다. 발주 줄의 번호(DB.md §16.6)는 베끼지 않고 비워 두면 DB가 붙인다. */
 export async function ground(db: pg.Client) {
   const a = await batch(db, 1, { upto: "차수열림" }), one = a.items[0]!;
   const seed = (await db.query("SELECT id FROM state_events WHERE seller_id=$1 AND domain='fulfillment' LIMIT 1", [a.seller])).rows[0].id as string;
@@ -48,7 +48,7 @@ export async function ground(db: pg.Client) {
       const made = list.map(() => id());
       await copy(db, "purchase_orders", a.batch, { id: "m.b", send_idempotency_key: "m.b::text", supplier_id: "gen_random_uuid()", state: "m.s", channel_snapshot: "m.c", delivered_at: "m.w", delivery_evidence_event_id: "CASE WHEN m.w IS NOT NULL THEN m.b END", delivery_attempt_id: "CASE WHEN m.w IS NOT NULL THEN m.b END", frozen_at: "now()", slot_released: "false" },
         "unnest($1::uuid[],$2::text[],$3::text[],$4::timestamptz[]) m(b,s,c,w)", [made, list.map(x => x[1]), list.map(x => x[2]), list.map(x => x[3])]);
-      await copy(db, "po_lines", one.line, { id: "gen_random_uuid()", batch_id: "m.b", order_item_id: "m.i", fulfillment_id: "gen_random_uuid()" }, "unnest($1::uuid[],$2::uuid[]) m(b,i)", [made, list.map(x => x[0])]);
+      await copy(db, "po_lines", one.line, { id: "gen_random_uuid()", line_number: "NULL", batch_id: "m.b", order_item_id: "m.i", fulfillment_id: "gen_random_uuid()" }, "unnest($1::uuid[],$2::uuid[]) m(b,i)", [made, list.map(x => x[0])]);
     }),
     /** [클레임, 주문, 닫힌 시각] */
     claims: (list: [string, string, string | null][]) => quiet(() => copy(db, "claims", claim, { id: "m.c", external_claim_key: "m.c::text", order_item_id: "m.i", closed_at: "m.w" }, "unnest($1::uuid[],$2::uuid[],$3::timestamptz[]) m(c,i,w)", [list.map(x => x[0]), list.map(x => x[1]), list.map(x => x[2])])),
@@ -59,7 +59,7 @@ export async function ground(db: pg.Client) {
       await copy(db, "order_items", one.item, { ...order, sale_option_id: pick, sales_source_id: `'${remote}'::uuid`, cancel_confirmed_at: `CASE WHEN n%20=0 THEN ${past} END` }, each, [count]);
       await copy(db, "fulfillment_runs", one.run, { id: "gen_random_uuid()", order_item_id: "gen_random_uuid()", state: "'발송처리완료'", ended_at: past }, each, [count]);
       await copy(db, "purchase_orders", a.batch, { id: made("n"), send_idempotency_key: "gen_random_uuid()::text", supplier_id: "gen_random_uuid()", state: "CASE WHEN n%30>0 THEN '확인완료' ELSE '취소됨' END", delivered_at: sent(past), delivery_evidence_event_id: sent("gen_random_uuid()"), delivery_attempt_id: sent("gen_random_uuid()"), frozen_at: "now()" }, each, [count / 10]);
-      await copy(db, "po_lines", one.line, { id: "gen_random_uuid()", batch_id: made("1+(n-1)/10"), order_item_id: "gen_random_uuid()", fulfillment_id: "gen_random_uuid()", ended_at: `CASE WHEN n>${open} THEN ${past} END` }, each, [count]);
+      await copy(db, "po_lines", one.line, { id: "gen_random_uuid()", line_number: "NULL", batch_id: made("1+(n-1)/10"), order_item_id: "gen_random_uuid()", fulfillment_id: "gen_random_uuid()", ended_at: `CASE WHEN n>${open} THEN ${past} END` }, each, [count]);
       await copy(db, "claims", claim, { id: "gen_random_uuid()", external_claim_key: "gen_random_uuid()::text", order_item_id: "gen_random_uuid()", closed_at: past }, each, [count]);
     })
   };

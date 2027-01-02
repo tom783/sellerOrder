@@ -126,7 +126,7 @@ try {
     { const o = await b.make(a, "manual", "발송처리완료"); await no("60 ← 24", note(o, 60), talk.press); }
     { const o = await make(54, "self"); await b.save(a, end(o, 54)); await no("자체 출고", note(o, 60), talk.self, [off("LIMIT 1)='self' THEN", "LIMIT 1)='없음' THEN")]); }
     { // 내보낸 곳은 마지막으로 든 차수다. 직접 출고 차수에 있다가 공급처 차수로 옮겨 보낸 주문(TRN-ORD-46)이다.
-      const o = await make(53), q = await make(51, "self"); await b.save(a, end(o, 53)); await t.plant("INSERT INTO po_lines SELECT (jsonb_populate_record(l,jsonb_build_object('id',gen_random_uuid(),'batch_id',$2::uuid,'created_at',l.created_at-interval '1 hour','ended_at',l.created_at-interval '30 min'))).* FROM po_lines l WHERE l.id=$1", [o.line, q.batch]);
+      const o = await make(53), q = await make(51, "self"); await b.save(a, end(o, 53)); await t.plant("INSERT INTO po_lines SELECT (jsonb_populate_record(l,jsonb_build_object('id',gen_random_uuid(),'line_number',NULL,'batch_id',$2::uuid,'created_at',l.created_at-interval '1 hour','ended_at',l.created_at-interval '30 min'))).* FROM po_lines l WHERE l.id=$1", [o.line, q.batch]);
       await keep("직접 출고 차수에서 공급처 차수로 옮겨 보낸 주문의 60", note(o, 60), talk.self, [GUARD, "ORDER BY l.created_at DESC,l.id", "ORDER BY l.created_at,l.id"]); }
     { const o = await make(54); await b.save(a, ours(o, "S-1")); await b.save(a, all(end(o, 54), track(o, "S-2"))); await no("공급처의 송장이 이력에 있음", note(o, 60), talk.sent, [off("IF EXISTS(SELECT 1 FROM public.shipments h WHERE h.seller_id=s AND h.fulfillment_id=f.id AND h.source<>'marketplace') THEN")]); }
     const o = closed[53]!, was = await facts(db, o); await no("시스템이 적음", note(o, 60, { event: { actor_type: "system", actor_id: null } }), talk.owner, [off("IF NEW.actor_type<>'owner' THEN")]);

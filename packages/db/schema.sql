@@ -3289,7 +3289,7 @@ DECLARE c text; BEGIN
  -- enable_seqscan을 끄지 않으면 줄이 적을 때 세운 계획을 이어 쓰는 연결에서 넣는 줄마다 표를 다 훑는다.
  FOR i IN 1..10 LOOP
   c:=public.so_line_number_draw();
-  IF NOT EXISTS(SELECT FROM public.po_lines l WHERE l.seller_id=NEW.seller_id AND l.line_number=c) THEN NEW.line_number:=c; RETURN NEW; END IF;
+  IF NOT EXISTS(SELECT FROM public.po_lines l WHERE l.seller_id=NEW.seller_id AND l.line_number=c AND l.line_number>'') THEN NEW.line_number:=c; RETURN NEW; END IF;
  END LOOP;
  -- UNIQUE가 낸 것과 같은 번호와 이름이다. 서버는 둘을 한 가지로 다시 시도한다.
  RAISE EXCEPTION '겹치지 않는 발주 줄 번호를 정하지 못함: 저장 전체를 다시 해야 함' USING ERRCODE='23505',CONSTRAINT='po_lines_line_number_once';
@@ -13078,14 +13078,6 @@ ALTER TABLE ONLY public.po_exclusions
 
 
 --
--- Name: po_lines po_lines_line_number_once; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.po_lines
-    ADD CONSTRAINT po_lines_line_number_once UNIQUE (seller_id, line_number);
-
-
---
 -- Name: po_lines po_lines_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -15852,6 +15844,13 @@ CREATE INDEX order_items_cancel_confirmed ON public.order_items USING btree (sel
 --
 
 CREATE INDEX order_items_option_source ON public.order_items USING btree (seller_id, sale_option_id, sales_source_id);
+
+
+--
+-- Name: po_lines_line_number_once; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX po_lines_line_number_once ON public.po_lines USING btree (seller_id, line_number) WHERE (line_number > ''::text);
 
 
 --

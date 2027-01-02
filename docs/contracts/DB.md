@@ -2469,7 +2469,7 @@ ROLLBACK;
 | 모양 | 여덟 글자. 첫 글자는 `CDFGHJKMNPQRTVWXY`(17자), 나머지 일곱은 그 17자와 `23456789`(25자). 모두 103,759,765,625가지 |
 | 저장 | 대문자, "-" 없음. `text COLLATE "C" NOT NULL`, 기본값 없음 |
 | 모양의 CHECK | `po_lines_line_number` |
-| 겹치지 않는 범위 | 한 판매자의 모든 발주 줄. 끝난 줄과 직접 출고 줄도 든다. `po_lines_line_number_once UNIQUE (seller_id, line_number)` |
+| 겹치지 않는 범위 | 한 판매자의 모든 발주 줄. 끝난 줄과 직접 출고 줄도 든다. UNIQUE 색인 `po_lines_line_number_once (seller_id, line_number) WHERE line_number > ''` |
 | 붙이는 때 | 줄을 INSERT하는 순간. 확정, 보내기, 다시 보내기, 줄 끝내기 뒤에도 그대로다 |
 | 새 번호를 받는 줄 | 새로 넣는 모든 줄. 다른 공급처로 옮긴 줄, 같은 공급처의 다음 발주에 다시 실은 줄, 교환 재발송 줄도 새 줄이라 새 번호다. 옛 줄의 번호는 남는다 |
 | 보이는 모양 | 가운데에 "-"를 넣은 아홉 칸(`K7M9-4X2P`). 계약의 `PurchaseOrderLineNumber`이고 글자 목록이 CHECK와 같은지 시험이 견준다 |
@@ -2495,18 +2495,19 @@ ROLLBACK;
 
 같은 공급처의 다른 차수로 `batch_id`를 바꾸는 것은 막지 않는다. 번호도 그대로다. 다른 판매자가 같은 번호를 가져도 막지 않고, 어느 오류도 남의 번호가 있음을 알리지 않는다.
 
-**찾기.** 전체와 앞 네 글자 이상을 아래 한 문장으로 찾는다. UNIQUE 색인 하나를 쓴다. `:word`에는 입력에서 "-"와 띄어쓰기를 빼고 대문자로 바꾼 네~여덟 글자를 넣는다. `'Z'`는 허용 글자보다 모두 뒤에 오는 글자라, 이 범위에는 `:word`로 시작하는 번호만 든다.
+**찾기.** 전체와 앞 네 글자 이상을 아래 한 문장으로 찾는다. 겹침을 막는 UNIQUE 색인 하나를 쓴다. `:word`에는 입력에서 "-"와 띄어쓰기를 빼고 대문자로 바꾼 네~여덟 글자를 넣는다. `'Z'`는 허용 글자보다 모두 뒤에 오는 글자라, 이 범위에는 `:word`로 시작하는 번호만 든다.
 
 <!-- sql:line-number-find -->
 ```sql
 SELECT l.id, i.order_id
 FROM po_lines l
 JOIN order_items i ON i.seller_id = l.seller_id AND i.id = l.order_item_id
-WHERE l.seller_id = :seller AND l.line_number >= :word AND l.line_number < :word || 'Z'
+WHERE l.seller_id = :seller AND l.line_number >= :word AND l.line_number < :word || 'Z' AND l.line_number > ''
 ORDER BY l.line_number
 ```
 
 - **`LIKE`를 쓰지 않는다.** 행 수준 보안이 걸린 표에서는 leakproof가 아닌 `LIKE`가 색인 조건으로 내려가지 않는다. 줄이 20만 개인 판매자를 앱 역할로 찾으면 `LIKE`는 그 판매자의 줄을 모두 훑어 6,304쪽을 읽고, 위 문장은 4쪽을 읽는다. 매개변수로 보낼 때와 일반 계획(`force_generic_plan`)도 같다.
+- **`l.line_number > ''`를 꼭 적는다.** 모든 줄에서 참이지만, 이 조건을 적은 문장만 이 색인을 쓴다. 빼면 답은 같아도 그 판매자의 줄을 모두 훑는다. 색인에 이 조건을 둔 까닭은 아래 "저장 시간"에 있다.
 - 끝난 줄도 나온다. 옛 번호로도 주문을 찾으려는 것이다. 한 주문에 줄이 여럿이면 같은 `order_id`가 여러 번 나온다.
 - 판매처 주문번호와는 따로 찾아 합친다. 우리 번호는 늘 영문으로 시작하므로 숫자로 시작하는 판매처 번호와는 전체도 앞 네 글자도 겹치지 않는다. 영문으로 시작하는 판매처 번호와는 같을 수 있고 DB가 막지 않는다. 어느 쪽과 일치했는지를 결과에 함께 준다.
 
@@ -2526,7 +2527,7 @@ ORDER BY l.line_number
 - 있던 줄은 열을 더하면서 한 번에 채운다. 확정한 줄과 끝난 줄도 든다. 번호 말고는 바뀌지 않는다.
 - **`po_lines` 하나를 읽기도 막는 잠금(ACCESS EXCLUSIVE)으로 잡고 표를 다시 쓴다.** 잠금을 얻을 때까지 최대 5초 기다리고, 기다리는 동안 그 뒤의 읽기와 쓰기도 함께 멈춘다. 얻은 뒤에는 줄 1만 개에 0.6초, 10만 개에 4~5초 걸렸다(맥의 Docker PG 17.12, `fsync=off`). 그래서 10만 개면 발주 줄을 읽는 요청이 최대 10초쯤 기다린다. 한가한 때 적용한다.
 - 잠금을 못 얻으면 55P03, 60초를 넘으면 57014다. 둘 다 바뀐 것이 없으니 다시 실행한다.
-- **채우는 동안 번호가 겹치면 UNIQUE를 만들 때 23505로 실패하고 바뀐 것이 없다. 그대로 다시 실행하면 된다.** 한 판매자의 줄이 1만 개면 2천 번에 한 번, 10만 개면 스무 번에 한 번쯤 생긴다.
+- **채우는 동안 번호가 겹치면 UNIQUE 색인을 만들 때 23505로 실패하고 바뀐 것이 없다. 그대로 다시 실행하면 된다.** 한 판매자의 줄이 1만 개면 2천 번에 한 번, 10만 개면 스무 번에 한 번쯤 생긴다.
 - 운영 DB에는 적용하지 않았다. 적용할 운영 DB가 아직 없다는 것을 2027-01-02에 다시 확인했다. 판매자에게 연 뒤에 올리게 되면 이 방법을 다시 정한다.
 
 **되돌릴 때. down은 번호를 지운다. 다시 올리면 같은 줄이 다른 번호를 받는다.** 번호가 공급처에 나간 뒤에는 그대로 되돌리지 않는다. 받은 파일과 송장 엑셀의 번호가 맞지 않게 된다. 번호를 읽는 서버만 먼저 되돌리고 열은 남겨 두어도 된다. 열까지 되돌려야 하면 아래 차례로 한다.
@@ -2550,14 +2551,16 @@ COMMIT;
 BEGIN;
 SET LOCAL ROLE sellerorder_owner;
 SET LOCAL lock_timeout = '5s';
-ALTER TABLE po_lines DISABLE TRIGGER USER, DROP CONSTRAINT po_lines_line_number_once;
+ALTER TABLE po_lines DISABLE TRIGGER USER;
+DROP INDEX po_lines_line_number_once;
 UPDATE po_lines l SET line_number = k.line_number FROM po_line_numbers_kept k WHERE k.id = l.id;
-ALTER TABLE po_lines ADD CONSTRAINT po_lines_line_number_once UNIQUE (seller_id, line_number), ENABLE TRIGGER USER, ENABLE ALWAYS TRIGGER po_line_number;
+CREATE UNIQUE INDEX po_lines_line_number_once ON po_lines (seller_id, line_number) WHERE line_number > '';
+ALTER TABLE po_lines ENABLE TRIGGER USER, ENABLE ALWAYS TRIGGER po_line_number;
 DROP TABLE po_line_numbers_kept;
 COMMIT;
 ```
 
-되돌린 사이에 생긴 줄의 번호가 남긴 번호와 겹치면 UNIQUE를 다시 만들 때 23505로 전체가 되돌아가고 남긴 표도 그대로다. down과 up을 다시 한 뒤 4번을 한다.
+되돌린 사이에 생긴 줄의 번호가 남긴 번호와 겹치면 UNIQUE 색인을 다시 만들 때 23505로 전체가 되돌아가고 남긴 표도 그대로다. down과 up을 다시 한 뒤 4번을 한다.
 
 **백업.** `pg_dump` 전체를 새 DB에 복원하면 번호가 그대로다. 자료만 되살릴 때는 `session_replication_role=replica`로 넣는다. `pg_restore --disable-triggers`는 끝날 때 모든 trigger를 보통 상태로 켜므로, 그 뒤에 `ALTER TABLE po_lines ENABLE ALWAYS TRIGGER po_line_number`를 한다.
 
