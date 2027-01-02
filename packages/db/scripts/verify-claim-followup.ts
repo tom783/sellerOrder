@@ -196,8 +196,8 @@ try {
   await open(app, t); assert.equal((await app.query("SELECT count(*)::int n FROM read_snapshot_tasks WHERE snapshot_id=$1", [root])).rows[0].n, 0); await app.query("ROLLBACK");
   ok("CF04 다른 판매자의 공급처는 앞 물건의 공급처로 저장되지 않음, 다른 판매자는 이 홈을 읽지 못함");
 
-  // CF05 앞 판까지의 열 목록은 verify-home-snapshot-facts.ts HF08이 본다. 여기는 이 판이 더한 열이다. 받는 사람, 시각, 이름은 넣지 않는다. 열을 더하면 개인정보인지 다시 보고 이 목록도 고친다.
-  assert.deepEqual((await db.query("SELECT attname::text n,format_type(atttypid,atttypmod) t FROM pg_attribute WHERE attrelid='read_snapshot_tasks'::regclass AND NOT attisdropped AND attnum>(SELECT attnum FROM pg_attribute WHERE attrelid='read_snapshot_tasks'::regclass AND attname='stock_causes') ORDER BY attnum")).rows.map(r => `${r.n} ${r.t}`), ["recipient_masked boolean", "sent_outside_connection boolean", "prior_return_type text", "prior_return_supplier_id uuid", "prior_return_self_ship boolean", "send_back_self_ship boolean"]);
-  ok("CF05 할 일에 더한 열 6개가 적어 둔 목록과 같음");
+  // CF05 앞 판까지의 열 목록은 verify-home-snapshot-facts.ts HF08이 본다. 여기는 이 판과 그 뒤에 더한 열이다. 받는 사람, 시각, 이름은 넣지 않는다. 열을 더하면 개인정보인지 다시 보고 이 목록도 고친다.
+  assert.deepEqual((await db.query("SELECT attname::text n,format_type(atttypid,atttypmod) t FROM pg_attribute WHERE attrelid='read_snapshot_tasks'::regclass AND NOT attisdropped AND attnum>(SELECT attnum FROM pg_attribute WHERE attrelid='read_snapshot_tasks'::regclass AND attname='stock_causes') ORDER BY attnum")).rows.map(r => `${r.n} ${r.t}`), ["recipient_masked boolean", "sent_outside_connection boolean", "prior_return_type text", "prior_return_supplier_id uuid", "prior_return_self_ship boolean", "send_back_self_ship boolean", "unfinished_order_count bigint"]);
+  ok("CF05 할 일에 더한 열 7개(T277-286의 여섯, T277-393의 하나)가 적어 둔 목록과 같음");
   ok(`변이 ${killed()}개를 모두 잡음`);
 } finally { await e.close(); }

@@ -271,6 +271,10 @@
     {
       "file": "20270102010000_line_left_unsent.sql",
       "sha256": "9a4c10b11fb4117dce1645fa329597eb78dd710d4b2ec01531c9d9e6012a95ee"
+    },
+    {
+      "file": "20270102030000_home_unfinished_orders.sql",
+      "sha256": "d164dbdfa4c9bb367bd2eb9d27ed28a91ee776e11a6b4eb444759f5d854e96b7"
     }
   ],
   "schema": [

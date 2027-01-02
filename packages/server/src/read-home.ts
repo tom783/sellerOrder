@@ -20,6 +20,8 @@ export interface TaskFact {
   derivedOnRead?: boolean;
   /** 재고 품절의 원인. 원천은 T277-126·155가 만든다. */
   stockCauses?: ("own" | "trading_partner")[];
+  /** 기한이 있는 연결 할 일의 판매 줄에 붙은 미종결 상품주문 수(DB.md §30.3). */
+  unfinishedOrderCount?: number;
   /** 같은 스냅샷에 고정할 배지·기한·상세 값. 상품과 무관한 할 일에는 마지막 읽기 시각을 확인한 수집 할 일에만 있다. */
   values?: TaskValues;
 }
@@ -56,6 +58,10 @@ export class HomeReadRepository {
     const activeProductIds = new Set(facts.products.map(product => product.id));
     const activeRunByItem = new Map<string, typeof runs[number]>();
     for (const run of runs) if (run.ended_at === null && !activeRunByItem.has(run.order_item_id)) activeRunByItem.set(run.order_item_id, run);
+    const hasUnfinishedRun = (itemId: string) => {
+      const run = activeRunByItem.get(itemId);
+      return run !== undefined && !["발송처리완료", "이행중단", "수취인가림"].includes(run.state);
+    };
     const targetsByException = new Map<string, typeof facts.targets>();
     for (const target of facts.targets) { const group = targetsByException.get(target.exception_id) ?? []; group.push(target); targetsByException.set(target.exception_id, group); }
     const tasks = new Map<string, TaskFact>();
@@ -133,10 +139,7 @@ export class HomeReadRepository {
       return option && productIdSet.has(option.product_id) ? [option] : [];
     });
     for (const [key, members] of groups) {
-      const hasOrder = members.some(listing => (itemsByListing.get(listing.id) ?? []).some(item => {
-        const run = activeRunByItem.get(item.id);
-        return run && !["발송처리완료", "이행중단", "수취인가림"].includes(run.state);
-      }));
+      const hasOrder = members.some(listing => (itemsByListing.get(listing.id) ?? []).some(item => hasUnfinishedRun(item.id)));
       const excluded = hasOrder ? [] : members.filter(listing => {
         const options = mappedOptions(listing.id);
         return options.length > 0 && options.every(option => !activeProductIds.has(option.product_id));
@@ -484,6 +487,13 @@ export class HomeReadRepository {
       return values;
     };
     for (const task of tasks.values()) {
+      if (task.kind === "mapping_group" && task.dueAt !== null) {
+        let count = 0;
+        for (const listing of task.listings) for (const item of itemsByListing.get(listing) ?? []) {
+          if (hasUnfinishedRun(item.id)) count++;
+        }
+        task.unfinishedOrderCount = count;
+      }
       if (task.relation !== "unrelated") task.values = valuesOf(task);
       else if (task.kind === "collection_scope") {
         const key = collectionKey(task.target!, task.operation!);

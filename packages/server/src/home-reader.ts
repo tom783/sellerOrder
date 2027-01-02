@@ -90,23 +90,6 @@ export class HomeReader {
    * 같은 스냅샷에서 늘 같도록 고정된 구성이나, 그 뒤에 바뀌어도 답이 달라지지 않는 사실만 센다.
    */
   private async deadlineSources(context: TenantContext, selection: SnapshotSelection, rows: Task[], included: ReadonlyMap<string, readonly { remaining: boolean | null }[]>, batches: ReadonlyMap<string, S["Batch"]>) {
-    const listings = [...new Set(rows.flatMap(row => row.target_kind === "mapping_group" && row.urgent && row.due_at !== null && row.due_at <= selection.root.as_of ? row.listing_ids : []))];
-    // 발주대기를 포함해 당시 끝나지 않은 주문을 센다. 이후 종결된 이행은 스냅샷에 보이지 않았던 첫 사건의 직전 상태를 본다.
-    const waiting = new Map(listings.length ? (await sql<{ listing_id: string; orders: number }>`select i.listing_id,count(*)::integer as orders
-      from read_snapshots r join order_items i on i.seller_id=r.seller_id and i.listing_id=any(${listings}::uuid[]) and i.created_at<=r.as_of
-      where r.seller_id=${context.sellerId}::uuid and r.id=${selection.root.id}::uuid and exists (
-        select 1 from fulfillment_runs f where f.seller_id=i.seller_id and f.order_item_id=i.id and f.created_at<=r.as_of
-          and (
-            ((f.ended_at is null or f.ended_at>r.as_of) and f.state<>'수취인가림'
-              and not (f.state in ('발송처리완료','이행중단') and f.state_changed_at<=r.as_of))
-            or (f.state_changed_at>r.as_of and f.state in ('발송처리완료','이행중단','수취인가림') and (
-              select e.from_state not in ('발송처리완료','이행중단','수취인가림')
-              from state_events e where e.seller_id=f.seller_id and e.fulfillment_id=f.id and e.domain='fulfillment'
-                and not pg_visible_in_snapshot(e.transaction_id,r.mvcc_snapshot::pg_snapshot)
-              order by e.aggregate_version limit 1
-            ))
-          ))
-      group by i.listing_id`.execute(context.tx)).rows.map(row => [row.listing_id, row.orders]) : []);
     // 늦게 들어온 과거 종결도 원 사건이 당시 스냅샷에 보이지 않았다면 열린 클레임으로 센다.
     const claimed = [...new Set(rows.flatMap(row => row.target_kind === "order_item" && row.category === "클레임" && row.urgent && row.due_at !== null && row.due_at <= selection.root.as_of ? [row.target_id!] : []))];
     const openClaims = new Map(claimed.length ? (await sql<{ item_id: string; claims: number }>`select c.order_item_id as item_id,count(*)::integer as claims
@@ -120,7 +103,7 @@ export class HomeReader {
       group by c.order_item_id`.execute(context.tx)).rows.map(row => [row.item_id, row.claims]) : []);
     const orders = (row: Task): number | null => {
       if (row.target_kind === "batch") return (row.action_key === "send_batch" ? included.get(row.target_id!)?.filter(line => line.remaining !== false).length : new Set(batches.get(row.target_id!)?.lines.map(line => line.orderItemId)).size) || null;
-      if (row.target_kind === "mapping_group") return row.listing_ids.reduce((sum, id) => sum + (waiting.get(id) ?? 0), 0) || null;
+      if (row.target_kind === "mapping_group") return row.unfinished_order_count === null ? null : safeInteger(row.unfinished_order_count) || null;
       // 품목명 빠짐은 걸린 주문마다 예외가 하나다. 다른 옵션·상품·공급처의 할 일은 걸린 주문 수가 저장돼 있지 않다.
       if (row.target_kind === "sale_option") return row.action_key === "supplier_item_name_missing" ? row.exception_ids.length : null;
       return row.target_kind === "product" || row.target_kind === "supplier" ? null : openClaims.get(row.target_id!) ?? 1;

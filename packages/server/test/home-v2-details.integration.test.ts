@@ -246,6 +246,164 @@ describe("새로 아는 기한과 가장 가까운 마감", () => {
     });
     expect(result).toEqual({ state: "uncollected", deadline: null });
   });
+  const seedDeadlineOrders = async (label: string, due = hours(-1), urgent = true) => {
+    const o = await pg.owner(label), v = homeValues(pg, o);
+    const { source, listing, run } = await v.build(async () => {
+      const source = await v.source();
+      const { option } = await v.product("발송 기한이 있는 상품");
+      const listing = await v.listing("연결된 판매 줄", "연결됨", option);
+      const first = await v.order(option, "발주전송됨", { due, item: { listing_id: listing } });
+      await v.order(null, "매칭필요", { due: hours(9), item: { listing_id: listing } });
+      await v.exception("listing", listing, "상품", due, urgent);
+      return { source, listing, run: first.run };
+    });
+    return { o, v, source, listing, run };
+  };
+  const readDeadlineSummary = (token: string, snapshot?: string, server = http) => get<S["HomeSummary"]>("HomeSummary",
+    snapshot ? `/home/summary?homeSnapshot=${snapshot}` : "/home/summary", token, server);
+  const storedDeadlineCount = async (snapshot: string) => {
+    const { rows } = await pg.setup.query<{ unfinished_order_count: string | null }>(`SELECT t.unfinished_order_count
+      FROM read_snapshot_tasks t JOIN read_snapshot_tokens k ON k.seller_id=t.seller_id AND k.snapshot_id=t.snapshot_id
+      WHERE k.id=$1 AND t.target_kind='mapping_group'`, [snapshot]);
+    expect(rows).toHaveLength(1);
+    return rows[0]!.unfinished_order_count;
+  };
+  const writeFulfillment = async <T>(o: Awaited<ReturnType<typeof pg.owner>>, write: () => Promise<T>) => {
+    await pg.setup.query("BEGIN; SET LOCAL ROLE sellerorder_app");
+    try {
+      await pg.setup.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [o.sellerId, o.userId]);
+      const result = await write();
+      await pg.setup.query("COMMIT");
+      return result;
+    } catch (error) {
+      await pg.setup.query("ROLLBACK");
+      throw error;
+    }
+  };
+  const recordDispatch = async (v: Values, run: string) => {
+    const { rows } = await pg.setup.query<{ version: string }>(`UPDATE fulfillment_runs
+      SET state='발송처리완료',version=version+1,dispatched_confirmed_at=$2,marketplace_close_basis='dispatch_status'
+      WHERE id=$1 RETURNING version`, [run, hours(-2)]);
+    await event(v, "fulfillment_id", run, "TRN-ORD-53", "발송처리완료", hours(-2),
+      { from_state: "발주전송됨", aggregate_version: rows[0]!.version, terminal_time_source: "shipment_confirmation" });
+  };
+  const deadlineVisibility = async (snapshot: string, run: string) => {
+    const { rows } = await pg.setup.query<{ transition: string; visible: boolean; changedByAsOf: boolean; state: string }>(`SELECT
+      e.transition_id AS transition, pg_visible_in_snapshot(e.transaction_id, r.mvcc_snapshot::pg_snapshot) AS visible,
+      f.state_changed_at <= r.as_of AS "changedByAsOf", f.state
+      FROM read_snapshot_tokens t JOIN read_snapshots r ON r.seller_id=t.seller_id AND r.id=t.snapshot_id
+      JOIN fulfillment_runs f ON f.seller_id=r.seller_id AND f.id=$2
+      JOIN state_events e ON e.seller_id=f.seller_id AND e.fulfillment_id=f.id
+      WHERE t.id=$1 ORDER BY e.aggregate_version`, [snapshot, run]);
+    return rows;
+  };
+  it("발송 종결을 쓴 거래가 홈 스냅숏을 만든 뒤 확정돼도 같은 마감을 읽는다", async () => {
+    const { o, v, run } = await seedDeadlineOrders("스냅숏과 겹친 발송 종결");
+    const summary = await writeFulfillment(o, async () => {
+      await recordDispatch(v, run);
+      // 읽기 연결이 별도 REPEATABLE READ 거래로 토큰을 만들 때 쓰기 연결은 아직 커밋하지 않았다.
+      return readDeadlineSummary(o.token);
+    });
+    expect(await deadlineVisibility(summary.snapshot, run)).toEqual([
+      { transition: "TRN-ORD-53", visible: false, changedByAsOf: true, state: "발송처리완료" },
+    ]);
+    expect(summary.nearestDeadline).toEqual({ state: "uncollected", deadline: null });
+    expect(await storedDeadlineCount(summary.snapshot)).toBe("2");
+    const fresh = await readDeadlineSummary(o.token);
+    expect(fresh.nearestDeadline).toEqual({ state: "none", deadline: null });
+    expect(await storedDeadlineCount(fresh.snapshot)).toBe("1");
+    expect((await readDeadlineSummary(o.token, summary.snapshot)).nearestDeadline).toEqual(summary.nearestDeadline);
+  });
+  it("끝난 이행에 TRN-ORD-60을 기록해도 같은 홈 스냅숏의 마감을 읽는다", async () => {
+    const { o, v, run } = await seedDeadlineOrders("발송 뒤 공급처 미발송 표시");
+    await writeFulfillment(o, () => recordDispatch(v, run));
+    const summary = await readDeadlineSummary(o.token);
+    expect(summary.nearestDeadline).toEqual({ state: "none", deadline: null });
+    await writeFulfillment(o, async () => {
+      const { rows } = await pg.setup.query<{ version: string }>(
+        "UPDATE fulfillment_runs SET version=version+1 WHERE id=$1 RETURNING version", [run]);
+      await event(v, "fulfillment_id", run, "TRN-ORD-60", "발송처리완료", hours(-1),
+        { from_state: "발송처리완료", aggregate_version: rows[0]!.version, actor_type: "owner", actor_id: o.userId });
+    });
+    expect(await deadlineVisibility(summary.snapshot, run)).toEqual([
+      { transition: "TRN-ORD-53", visible: true, changedByAsOf: false, state: "발송처리완료" },
+      { transition: "TRN-ORD-60", visible: false, changedByAsOf: false, state: "발송처리완료" },
+    ]);
+    expect((await readDeadlineSummary(o.token)).nearestDeadline).toEqual(summary.nearestDeadline);
+    expect((await readDeadlineSummary(o.token, summary.snapshot)).nearestDeadline).toEqual(summary.nearestDeadline);
+  });
+  it("급한 일이 아니고 기한이 아직 오지 않았어도 실제 미종결 수를 저장한다", async () => {
+    const { o, v, listing } = await seedDeadlineOrders("아직 기한이 남은 연결 할 일", hours(3), false);
+    await v.build(async () => { await v.order(null, "발주대기", { item: { listing_id: listing } }); });
+    const summary = await readDeadlineSummary(o.token);
+    expect(await storedDeadlineCount(summary.snapshot)).toBe("3");
+  });
+  it("급하고 기한이 지난 연결 할 일에 미종결 주문이 0건이면 다음 마감은 모름이다", async () => {
+    const { summary } = await seeded("끝난 주문의 연결 할 일", async v => {
+      const { option } = await v.product("연결 확인 상품");
+      const listing = await v.listing("종결된 주문의 판매 줄", "연결됨", option);
+      await v.order(option, "발송처리완료", { item: { listing_id: listing } });
+      await v.exception("listing", listing, "상품", hours(-1), true);
+    });
+    expect(await storedDeadlineCount(summary.snapshot)).toBe("0");
+    expect(summary.nearestDeadline).toEqual({ state: "uncollected", deadline: null });
+  });
+  it("옛 서버가 미종결 수를 저장하지 않은 홈 토큰은 지난 연결 마감을 모름으로 돌려준다", async () => {
+    const { o, v, run } = await seedDeadlineOrders("옛 서버의 홈 토큰");
+    await writeFulfillment(o, () => recordDispatch(v, run));
+    const summary = await readDeadlineSummary(o.token);
+    expect(summary.nearestDeadline).toEqual({ state: "none", deadline: null });
+    expect(await storedDeadlineCount(summary.snapshot)).toBe("1");
+    await v.build(() => pg.setup.query(`UPDATE read_snapshot_tasks t SET unfinished_order_count=NULL
+      FROM read_snapshot_tokens k WHERE k.seller_id=t.seller_id AND k.snapshot_id=t.snapshot_id
+        AND k.id=$1 AND t.target_kind='mapping_group'`, [summary.snapshot]));
+    expect((await readDeadlineSummary(o.token, summary.snapshot)).nearestDeadline).toEqual({ state: "uncollected", deadline: null });
+  });
+  it("같은 판매 줄에 완료 주문이 쌓여도 기존 토큰의 마감을 읽을 때 주문과 이력을 조회하지 않는다", async () => {
+    const { o, v, source, listing } = await seedDeadlineOrders("같은 판매 줄의 완료 이력");
+    const queries: string[] = [];
+    const executor = pg.db.getExecutor();
+    const db = pg.db.withPlugin({
+      transformQuery({ node, queryId }) { queries.push(executor.compileQuery(node, queryId).sql); return node; },
+      async transformResult({ result }) { return result; },
+    });
+    const server = await readProviderHttp({ ...pg, db });
+    servers.push(server);
+    const summary = await readDeadlineSummary(o.token, undefined, server);
+    expect(summary.nearestDeadline).toEqual({ state: "uncollected", deadline: null });
+    const reuse = async () => {
+      queries.length = 0;
+      expect((await readDeadlineSummary(o.token, summary.snapshot, server)).nearestDeadline).toEqual(summary.nearestDeadline);
+      expect(queries.filter(query => /\b(?:order_items|fulfillment_runs|state_events)\b/i.test(query))).toEqual([]);
+      expect(queries.some(query => query.includes("read_snapshot_tasks"))).toBe(true);
+    };
+    await reuse();
+    const added = 4096;
+    const inserted = await v.build(() => pg.setup.query(`WITH batch AS (
+        INSERT INTO orders(seller_id,sales_source_id,external_order_id,origin,ordered_at)
+        VALUES ($1,$2,gen_random_uuid()::text,'manual',now()-interval '1 year') RETURNING id
+      ), items AS (
+        INSERT INTO order_items(seller_id,order_id,sales_source_id,listing_id,external_order_item_id,quantity,quantity_unit,
+          name_snapshot,option_snapshot,external_status_raw,external_order_type,external_observed_at,created_at)
+        SELECT $1,id,$2,$3,gen_random_uuid()::text,1,'listing','과거 주문','기본','합성','SALE',
+          now()-interval '1 year',now()-interval '1 year' FROM batch CROSS JOIN generate_series(1,$4::integer) RETURNING id
+      ), finished AS (
+        INSERT INTO fulfillment_runs(seller_id,order_item_id,kind,state,option_snapshot,components_snapshot,
+          dispatched_confirmed_at,ended_at,created_at,state_changed_at,version)
+        SELECT $1,id,'primary','발송처리완료','{}','[]',now()-interval '1 year',
+          CASE WHEN row_number() OVER () % 2 = 0 THEN now()-interval '1 year' END,
+          now()-interval '1 year',now()-interval '1 year',1 FROM items RETURNING id,dispatched_confirmed_at
+      )
+      INSERT INTO state_events(seller_id,domain,fulfillment_id,transition_id,from_state,to_state,actor_type,occurred_at,
+        policy_revision,correlation_id,aggregate_version,terminal_time_source)
+      SELECT $1,'fulfillment',id,'TRN-ORD-24','송장반영중','발송처리완료','system',dispatched_confirmed_at,
+        '합성',gen_random_uuid(),1,'shipment_confirmation' FROM finished`,
+    [o.sellerId, source, listing, added]));
+    expect(inserted.rowCount).toBe(added);
+    await reuse();
+    const fresh = await readDeadlineSummary(o.token, undefined, server);
+    expect(await storedDeadlineCount(fresh.snapshot)).toBe("2");
+  });
   it("늦게 기록한 과거 종결이 바로 가려져도 같은 홈의 임박 기한을 바꾸지 않는다", async () => {
     let item = "", run = "";
     const { o, v, summary } = await seeded("늦게 들어온 종결과 가림", async v => {
@@ -503,6 +661,12 @@ describe("연결 필요와 연결 확인", () => {
     // 확인된 0건이면 급하지 않고 기한도 없다. 할 일은 남는다.
     expect(of("없음")).toMatchObject({ urgent: false, dueAt: null, deadline: null, group: "connection_inventory", detail: { waitingOrderCount: 0, earliestShippingDeadline: null } });
     expect(of("기한을 모름").detail).toEqual({ waitingOrderCount: 1, earliestShippingDeadline: null });
+    // 임박 기한용 수는 열린 클레임의 이행도 포함하고, 할 일의 기한이 없으면 저장하지 않는다.
+    const stored = await pg.setup.query<{ listing_product_name: string; unfinished_order_count: string | null }>(`SELECT t.listing_product_name,t.unfinished_order_count
+      FROM read_snapshot_tasks t JOIN read_snapshot_tokens k ON k.seller_id=t.seller_id AND k.snapshot_id=t.snapshot_id
+      WHERE k.id=$1 AND t.target_kind='mapping_group'`, [summary.snapshot]);
+    expect(Object.fromEntries(stored.rows.map(row => [row.listing_product_name, row.unfinished_order_count])))
+      .toEqual({ "섞임": "6", "없음": null, "기한을 모름": "1" });
     // 수를 확인하지 못한 행은 모름이고 0이 아니다. 스냅샷 행은 고칠 수 없어 시험에서만 trigger를 끈다.
     await v.build(() => pg.setup.query("UPDATE read_snapshot_tasks t SET waiting_order_count=NULL,earliest_shipping_due_at=NULL FROM read_snapshot_tokens k WHERE k.snapshot_id=t.snapshot_id AND k.id=$1", [summary.snapshot]));
     const unknown = (await tasksOf(o.token, summary.snapshot)).filter(task => task.relation === "unlinked_sale");

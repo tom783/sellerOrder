@@ -71,3 +71,5 @@ T277-358은 `20261231030000_exclusion_reason_check.sql`로 `po_exclusions.reason
 같은 카드의 `20261231040000_exclusion_write_transaction.sql`은 연결을 풀며 쓴 제외인지를 행의 `xmin` 대신 `po_exclusions.write_transaction_id`로 가르고, 검사를 먼저 당긴 뒤 넣는 길도 막는다(DB.md §34.3). 이 열은 DB만 적는다. `verify-unlink-exclusion-write.ts`와 `verify-exclusion-write-upgrade.ts`가 지킨다.
 
 T277-295는 `20270102010000_line_left_unsent.sql`로 발주 줄을 끝내는 순간 보내기 전에 빠진 줄인지를 `po_lines.left_unsent`에 적는다(DB.md §27.6.1). 이 열은 DB만 적고, 거짓과 NULL(이 판 전에 끝난 줄)은 판정이 같다. **확실한 실패의 까닭(`TRN-PO-07`의 세 값)을 바꾸면 이미 적힌 줄을 어떻게 볼지 함께 정한다.** `verify-line-left-unsent.ts`가 장면과 변이를, `verify-line-left-unsent-concurrency.ts`가 두 세션을, `verify-line-left-unsent-upgrade.ts`가 올리기와 되돌리기를 본다.
+
+T277-393은 `20270102030000_home_unfinished_orders.sql`로 홈을 만든 때 연결 할 일의 끝나지 않은 상품주문 수를 `read_snapshot_tasks.unfinished_order_count`에 저장한다(DB.md §30.3). **이 열을 쓰는 서버보다 먼저 올린다.** 서버가 먼저면 홈 저장이 통째로 `42703`으로 실패한다. 되돌릴 때는 서버가 먼저고 홈 스냅숏은 지우지 않는다(DB.md §30.8). `verify-home-unfinished-orders.ts`가 값과 거부와 변이를, `verify-home-unfinished-orders-upgrade.ts`가 올리기와 되돌리기, 두 세션을 본다.

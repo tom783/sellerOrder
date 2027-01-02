@@ -251,6 +251,10 @@
     ],
     [
       "node",
+      "scripts/verify-home-unfinished-orders.ts"
+    ],
+    [
+      "node",
       "scripts/verify-home-visits.ts"
     ],
     [
