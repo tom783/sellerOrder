@@ -4,10 +4,11 @@ const { Socket } = require("node:net");
 const { AsyncLocalStorage } = require("node:async_hooks");
 const { createHash } = require("node:crypto");
 const { performance } = require("node:perf_hooks");
-const { requestCpu, loopWindows, poolTiming } = require("./runtime.cjs");
+const { requestCpu, loopWindows, poolTiming, backendCpu } = require("./runtime.cjs");
 const contexts = new AsyncLocalStorage();
 const connections = new WeakMap();
 const dbPort = Number(process.env.PERF_PG_PORT);
+const statementCpu = process.env.PERF_SQL_CPU === "1";
 const log = value => process.stdout.write("PERF " + JSON.stringify(value) + "\n");
 const cpu = requestCpu(contexts);
 loopWindows(log);
@@ -45,16 +46,18 @@ function finish(state) {
   const current = state.active;
   if (!current) return;
   state.active = null;
-  const { entry, statement, start, at, error } = current;
+  const { entry, statement, start, at, error, cpuStart } = current;
+  const cpuEnd = statementCpu ? backendCpu(state.pid) : null;
+  const pgCpuMs = cpuEnd === null || cpuStart == null || cpuEnd < cpuStart ? null : cpuEnd - cpuStart;
   const ms = performance.now() - start;
   if (error) entry.sqlErrors.push(error);
   const work = /so_option_cost_at\s*\(/i.test(statement) ? "revenue"
     : /insert\s+into\s+"?read_snapshot_tasks"?/i.test(statement) ? "snapshot-tasks" : null;
-  if (error || ms >= 60 || work) {
+  if (statementCpu || error || ms >= 60 || work) {
     const refs = [...statement.matchAll(/\b(?:from|join|into|update|delete from|set role)\s+("?\w+"?(?:\."?\w+"?)?)/gi)]
       .map(match => match[1].replaceAll('"', ''));
     const calls = [...statement.matchAll(/\b(so_[a-z_]+)\s*\(/gi)].map(match => match[1]);
-    log({ type: "sql", id: entry.id, pid: state.pid, at, ms, sqlstate: error ?? null,
+    log({ type: "sql", id: entry.id, pid: state.pid, at, ms, pgCpuMs, sqlstate: error ?? null,
       work, digest: createHash("sha256").update(statement).digest("hex").slice(0, 12),
       refs: [...new Set([...refs, ...calls])], leading: statement.match(/^\s*(\w+)/)?.[1] ?? "" });
   }
@@ -121,7 +124,7 @@ Socket.prototype.write = function (chunk, ...args) {
       const startAt = performance.now();
       entry.firstSql ??= startAt;
       entry.sqlCount++;
-      state.active = { entry, statement: chunk.toString("utf8", start, end), start: startAt, at };
+      state.active = { entry, statement: chunk.toString("utf8", start, end), start: startAt, at, cpuStart: statementCpu ? backendCpu(state.pid) : null };
     }
   }
   return write.call(this, chunk, ...args);

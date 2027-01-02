@@ -1,8 +1,8 @@
-name: T277-406 서버 변경 전 main 기준 측정
+name: T277-406 서버 경로별 실행 계획과 트리거 시간
 
 on:
   push:
-    branches: [tom783/perf-home-load-t277-406-server-baseline]
+    branches: [tom783/perf-home-load-t277-406-explain]
 
 permissions:
   contents: read
@@ -35,7 +35,6 @@ jobs:
           find apps packages -name node_modules -prune -o -name "*.tsbuildinfo" -type f -exec rm -f {} +
           pnpm --filter @sellerorder/web build
           cp -R apps/web/.next/static apps/web/.next/standalone/apps/web/.next/static
-          pnpm exec playwright install --with-deps chromium
       - name: 공용 CPU·메모리 제한 적용
         run: |
           test "$(stat -fc %T /sys/fs/cgroup)" = cgroup2fs
@@ -57,11 +56,11 @@ jobs:
         timeout-minutes: 30
         env:
           PERF_DATASET: ${{ matrix.dataset }}
-          PERF_PROFILE: home-load
+          PERF_PROFILE: explain-server
         run: taskset -c 2-3 node scripts/perf/remeasure/run.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: t277406-server-before-${{ matrix.dataset }}
+          name: t277406-explain-${{ matrix.dataset }}
           path: ${{ runner.temp }}/t277383-raw/
           if-no-files-found: error

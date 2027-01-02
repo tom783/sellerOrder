@@ -108,4 +108,4 @@ function poolTiming(contexts, log, Pool) {
   };
 }
 
-module.exports = { requestCpu, loopWindows, poolTiming };
+module.exports = { requestCpu, loopWindows, poolTiming, backendCpu };

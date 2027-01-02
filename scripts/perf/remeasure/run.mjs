@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { once } from "node:events";
 import { mkdir, readFile, writeFile, unlink } from "node:fs/promises";
@@ -18,11 +19,12 @@ const standalone = join(repo, "apps/web/.next/standalone/apps/web");
 const groupPath = "/sys/fs/cgroup/t277383.slice";
 const unit = "t277383-web.service", origin = "https://perf.invalid", rtt = 80;
 const repeats = 5;
+const profile = process.env.PERF_PROFILE ?? "home-load";
 const { Client } = createRequire(join(repo, "packages/server/package.json"))("pg");
 const load = () => loadavg().map(value => Number(value.toFixed(2)));
 const shell = (bin, args) => execFileSync(bin, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 32 * 1024 * 1024 }).trim();
 const sudo = (...args) => shell("sudo", args);
-const report = { label, profile: "home-load", node: process.version, chrome: null, cpu: cpus()[0].model, hostCpuCount: cpus().length,
+const report = { label, profile, node: process.version, chrome: null, cpu: cpus()[0].model, hostCpuCount: cpus().length,
   hostMemory: totalmem(), loadStart: load(), groups: [], rtt, runtime: [], requests: [] };
 let next = 0;
 const id = () => "m" + ++next;
@@ -53,6 +55,7 @@ async function startWeb(dataset, manifest, pg, trace = true) {
   const values = { NODE_ENV: "production", HOSTNAME: "127.0.0.1", PORT: webPort, DATABASE_URL: dataset.appUrl,
     CONSENT_MANIFEST_DIGEST: manifest, PUBLIC_ORIGIN: origin, NEXT_TELEMETRY_DISABLED: "1",
     PERF_PG_PORT: new URL(dataset.appUrl).port,
+    ...(profile === "explain-server" ? { PERF_SQL_CPU: "1" } : {}),
     ...(trace ? { PERF_PG_MODULE: standalonePg, NODE_OPTIONS: "--require=" + join(repo, "scripts/perf/remeasure/trace.cjs") } : {}) };
   await writeFile(environment, Object.entries(values).map(([k, v]) => k + '="' + v + '"').join("\n"), { mode: 0o600 });
   try {
@@ -213,6 +216,84 @@ async function rttProbe(direct, wan) {
   return probes;
 }
 
+async function configurePlans(dataset) {
+  const database = new URL(dataset.adminUrl).pathname.slice(1);
+  if (!/^sellerorder_loading_[sh]$/.test(database)) throw new Error("격리 합성 DB 이름이 아닙니다");
+  const client = new Client({ connectionString: dataset.adminUrl });
+  await client.connect();
+  try {
+    await client.query("LOAD 'auto_explain'");
+    await client.query(`ALTER DATABASE ${database} SET session_preload_libraries = 'auto_explain'`);
+    await client.query(`ALTER DATABASE ${database} SET auto_explain.log_min_duration = '3ms'`);
+    await client.query(`ALTER DATABASE ${database} SET auto_explain.log_analyze = on`);
+    await client.query(`ALTER DATABASE ${database} SET auto_explain.log_buffers = on`);
+    await client.query(`ALTER DATABASE ${database} SET auto_explain.log_triggers = on`);
+    await client.query(`ALTER DATABASE ${database} SET auto_explain.log_nested_statements = on`);
+    await client.query(`ALTER DATABASE ${database} SET auto_explain.log_format = 'json'`);
+    await client.query(`ALTER DATABASE ${database} SET auto_explain.log_parameter_max_length = 0`);
+  } finally { await client.end(); }
+}
+
+function planNodes(plan) {
+  if (!plan) return [];
+  return [{ kind: plan["Node Type"], relation: plan["Relation Name"], index: plan["Index Name"],
+    rows: plan["Actual Rows"], loops: plan["Actual Loops"], timeMs: plan["Actual Total Time"],
+    removed: plan["Rows Removed by Filter"], hit: plan["Shared Hit Blocks"], read: plan["Shared Read Blocks"] },
+    ...(plan.Plans ?? []).flatMap(planNodes)];
+}
+
+function explainedQueries(pg) {
+  return pg.logs().split(/(?=^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d+ UTC \[\d+\] [A-Z0-9]{5} )/m).flatMap(record => {
+    const match = record.match(/^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d+) UTC \[(\d+)\] [A-Z0-9]{5} .*?duration: ([\d.]+) ms\s+plan:\s*([\s\S]+)/);
+    if (!match) return [];
+    const body = JSON.parse(match[4]);
+    const entries = Array.isArray(body) ? body : [body];
+    return entries.map(plan => ({ at: Date.parse(match[1].replace(" ", "T") + "Z"), pid: Number(match[2]),
+      elapsedMs: Number(match[3]), digest: createHash("sha256").update(plan["Query Text"] ?? "").digest("hex").slice(0, 12),
+      nodes: planNodes(plan.Plan), triggers: (plan.Triggers ?? []).map(trigger => ({ name: trigger["Trigger Name"],
+        relation: trigger.Relation, timeMs: trigger.Time, calls: trigger.Calls })) }));
+  });
+}
+
+async function profileEndpoint(base, owner, path, phase) {
+  const result = await api(base, owner, path);
+  const sample = { phase, ...result.measure };
+  if (sample.status !== 200) throw new Error("합성 경로 확인 실패");
+  report.endpoints.push(sample);
+  return result.body;
+}
+
+async function explainServer(dataset, owners, manifest, pg) {
+  report.endpoints = [];
+  report.plans = [];
+  for (const phase of ["cpu", "explain"]) {
+    report.stage = `경로별 ${phase}`;
+    if (phase === "explain") await configurePlans(dataset);
+    const base = await startWeb(dataset, manifest, pg, true);
+    try {
+      for (let i = 0; i < (phase === "cpu" ? 6 : 2); i++) {
+        const currentPhase = i === 0 && phase === "cpu" ? "warmup" : phase;
+        const calls = [
+          "/v1/home/summary", "/v1/dashboard", "/v1/products?sort=work_priority&limit=100",
+        ];
+        for (const path of i % 2 ? calls.toReversed() : calls) {
+          const input = await profileEndpoint(base, owners[0], path, currentPhase);
+          if (path !== "/v1/home/summary") continue;
+          const query = "/v1/home/tasks?view=rows&expandDispatch=false";
+          if (!input.snapshot) throw new Error("합성 요약 스냅숏 누락");
+          await profileEndpoint(base, owners[0], query + "&homeSnapshot=" + encodeURIComponent(input.snapshot), currentPhase);
+        }
+        await persist();
+      }
+    } finally { stopWeb(); }
+  }
+  report.requests = journal();
+  report.plans = explainedQueries(pg);
+  if (!report.plans.some(plan => plan.triggers.length) || !report.requests.some(entry => entry.type === "sql" && entry.pgCpuMs > 0)) {
+    throw new Error("실행 계획·트리거·쿼리 CPU 계측 누락");
+  }
+}
+
 function safeFailure(error) {
   const result = { name: error.name, sqlstate: /^[0-9A-Z]{5}$/.test(error.code) ? error.code : null,
     stage: report.stage, systemCode: /^(?:ECONNREFUSED|EPIPE|ETIMEDOUT|ENOBUFS)$/.test(error.code) ? error.code : null, source: error.stack?.match(/remeasure\/[a-z.]+:\d+/)?.[0] };
@@ -224,14 +305,27 @@ await mkdir(out, { recursive: true });
 let browser;
 try {
   report.stage = "브라우저 시작";
-  browser = await chromium.launch();
-  report.chrome = browser.version();
+  if (profile !== "explain-server") {
+    browser = await chromium.launch();
+    report.chrome = browser.version();
+  }
   report.stage = "합성 자료 준비";
   await persist();
   await withDataset(label, async (dataset, owners, manifest, pgVersion, pg) => {
     const { appUrl, adminUrl, product, ...counts } = dataset;
     report.counts = counts;
     report.pgVersion = pgVersion;
+    if (profile === "explain-server") {
+      try { await explainServer(dataset, owners, manifest, pg); }
+      finally {
+        if (!report.requests.length) report.requests = journal();
+        report.pgEvidence = pgEvidence(pg);
+        report.loadEnd = load();
+        await persist();
+      }
+      report.stage = "완료";
+      return;
+    }
     let base, wan;
     try {
       report.stage = "브라우저 대조와 계측 확인";
