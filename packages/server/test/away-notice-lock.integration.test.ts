@@ -3,7 +3,8 @@ import { once } from "node:events";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import pgDriver from "pg";
-import { sql } from "kysely";
+import { Kysely, PostgresDialect, sql } from "kysely";
+import type { Database } from "@sellerorder/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { OwnerApi } from "../src/owner-api.ts";
 import { OwnerSessions } from "../src/auth.ts";
@@ -87,6 +88,30 @@ async function secondDevice(who: typeof owner) {
 }
 
 describe("홈 열기 잠금과 홈 읽기의 격리", () => {
+  it("방문 기록과 세기의 앞뒤 확인은 저장용이고 홈 열기의 마지막 읽기는 읽기 전용이다", async () => {
+    const who = await pg.owner("홈 열기 인증 경계");
+    const checks: string[] = [], modes: string[] = [];
+    // The fixture owns the pool. Log just the guard names sent by this request.
+    const db = new Kysely<Database>({ dialect: new PostgresDialect({ pool: pg.pool }), log(event) {
+      if (event.level !== "query") return;
+      const guard = /\b(so_assert_auth_access|so_assert_auth_read)\s*\(/.exec(event.query.sql)?.[1];
+      if (guard) checks.push(guard);
+    } });
+    const sessions = new OwnerSessions(pg.manifestDigest, "http://seller.invalid");
+    const authenticate = sessions.authenticate.bind(sessions);
+    vi.spyOn(sessions, "authenticate").mockImplementation(async (tx, ...args) => {
+      const principal = await authenticate(tx, ...args);
+      const state = await sql<{ transaction_read_only: string }>`show transaction_read_only`.execute(tx);
+      modes.push(state.rows[0]!.transaction_read_only);
+      return principal;
+    });
+    const api = new OwnerApi(db, sessions);
+    const response = await routeWebApi(new Request(`${base}/v1/home/open`, { method: "POST", headers: headers(who) }), () => api);
+    expect(response.status).toBe(200);
+    expect(checks).toEqual([...Array<string>(4).fill("so_assert_auth_access"), "so_assert_auth_read"]);
+    expect(modes).toEqual(["off", "off", "off", "off", "on"]);
+  });
+
   it("홈 열기 마지막 안내 조회가 앞선 방문 기록과 같은 10초 한도를 쓴다", async () => {
     const who = await pg.owner("마지막 안내 조회 한도"), sessions = new OwnerSessions(pg.manifestDigest, "http://seller.invalid");
     const authenticate = sessions.authenticate.bind(sessions);
