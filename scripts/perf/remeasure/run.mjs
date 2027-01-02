@@ -257,6 +257,9 @@ try {
         () => httpBurst(wan.base, dataset, owners, "spread-80", 10_000, 1),
       ];
       for (const run of [...cases, ...cases.toReversed()]) await run();
+      const sellers = Array.from({ length: 20 }, (_, index) => index);
+      await runScreens(browser, base, dataset, owners, "actual-20-0", [screens[0]], sellers, 2, true);
+      await runScreens(browser, wan.base, dataset, owners, "actual-20-80", [screens[0]], sellers, 2, true);
       report.stage = "상세 계측 없는 부하 대조";
       await wan.close();
       wan = null;
@@ -269,8 +272,12 @@ try {
       await runScreens(browser, wan.base, dataset, owners, "solo-off-80", [screens[0]], [0], repeats);
       await runScreens(browser, base, dataset, owners, "mixed-off-0", [screens[0]], mixed, 2, true);
       await runScreens(browser, wan.base, dataset, owners, "mixed-off-80", [screens[0]], mixed, 2, true);
-      await httpBurst(base, dataset, owners, "burst-off-0", 0);
-      await httpBurst(wan.base, dataset, owners, "burst-off-80", 0);
+      await httpBurst(base, dataset, owners, "burst-off-0", 0, 5);
+      await httpBurst(wan.base, dataset, owners, "burst-off-80", 0, 5);
+      await httpBurst(base, dataset, owners, "spread-off-0", 10_000, 2);
+      await httpBurst(wan.base, dataset, owners, "spread-off-80", 10_000, 2);
+      await runScreens(browser, base, dataset, owners, "actual-20-off-0", [screens[0]], sellers, 2, true);
+      await runScreens(browser, wan.base, dataset, owners, "actual-20-off-80", [screens[0]], sellers, 2, true);
       report.stage = "완료";
     } finally {
       await wan?.close();

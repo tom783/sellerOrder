@@ -1,8 +1,8 @@
-name: T277-406 홈 동시 접속
+name: T277-406 웹 요청 변경 재측정
 
 on:
   push:
-    branches: [tom783/perf-home-load-t277-406]
+    branches: [tom783/perf-home-load-t277-406-web]
 
 permissions:
   contents: read
@@ -62,6 +62,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: t277406-${{ matrix.dataset }}
+          name: t277406-web-${{ matrix.dataset }}
           path: ${{ runner.temp }}/t277383-raw/
           if-no-files-found: error
