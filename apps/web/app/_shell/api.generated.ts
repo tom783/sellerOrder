@@ -1743,7 +1743,7 @@ export interface components {
             supplierAnswer?: components["schemas"]["HomeTaskSupplierAnswer"] | null;
             /** @description 클레임 할 일의 지금 상태. 취소는 CancelState, 반품·교환은 ReturnState다. 까닭 한 줄과 버튼을 고르는 재료다. null은 모르는 것이다. */
             claimState?: components["schemas"]["CancelState"] | components["schemas"]["ReturnState"] | null;
-            /** @description null은 확인 결과를 읽지 못한 것이고 아직 확인하지 않은 것은 state=not_checked다. */
+            /** @description null은 확인 결과를 읽지 못한 것이고 아직 확인하지 않은 것은 state=not_checked다. 재발송 품절이 풀리기 전에도 같은 교환 회차의 최신 검수 결과는 state=checked로 별도 표시한다(R554). 이 때 state=not_checked면 확인 결과 줄을 숨기고 null이면 “확인 못 함”을 보인다. */
             inspection?: components["schemas"]["HomeTaskInspection"] | null;
             /** @description 비어 있는 칸 전부. 적은 순서(공급처, 발주 시각, 품목명, 상품 코드)로만 준다. 첫 칸이 badgeKind와 같다. null은 모르는 것이다. */
             missingFields?: ("supplier" | "order_time" | "item_name" | "sku")[] | null;
@@ -1760,7 +1760,7 @@ export interface components {
             /** @description 클레임 할 일의 종류. 필드가 없으면 옛 서버이거나 클레임이 아니거나 이 목록에 없는 종류다. null은 모르는 것이다. */
             claimTask?: components["schemas"]["HomeTaskClaimKind"] | null;
             /**
-             * @description 판매처에서 처리할 반품·교환의 까닭(T277-284). 같은 클레임 회차의 현재 판매처처리대기 까닭이 TRN-RET-27로 확인되면 supplier_did_not_ship, 검수 결과(TRN-RET-03·19·20)로 확인되면 inspection_recorded다. 같은 회차의 재발송 품절(TRN-RET-08) 뒤 늦은 검수(TRN-RET-20)가 온 경우의 까닭은 기획 확인 대기다. 자체 출고는 TRN-RET-27에 포함하지 않으며, 뒤늦게 상품을 연결해도 당시 전이는 그대로 읽는다. null은 까닭 근거를 확인하지 못했거나 이 목록에 없는 전이다. null 또는 화면이 모르는 값이면 HomeTask.reason을 쓴다. 필드가 없으면 적용 대상이 아니거나 이 값을 아직 제공하지 않는 서버다.
+             * @description 판매처에서 처리할 반품·교환의 까닭(T277-284). 같은 클레임 회차의 현재 판매처처리대기 까닭이 TRN-RET-27이면 supplier_did_not_ship, 검수 결과(TRN-RET-03·19·20)면 inspection_recorded다. 재발송 품절(TRN-RET-08)이 TRN-RET-21·22로 풀리기 전에는 같은 회차에 검수(TRN-RET-20)가 몇 번 와도 null로 두고 HomeTask.reason에 품절 까닭을 유지한다(R554). 최신 검수 결과는 inspection으로 준다. 자체 출고는 TRN-RET-27에 포함하지 않으며, 뒤늦게 상품을 연결해도 당시 전이는 그대로 읽는다. 그 밖의 null은 까닭 근거 미확인 또는 이 목록에 없는 까닭이다. null 또는 화면이 모르는 값이면 HomeTask.reason을 쓴다. 필드가 없으면 적용 대상이 아니거나 이 값을 아직 제공하지 않는 서버다.
              * @enum {string|null}
              */
             marketplaceProcessingReason?: "supplier_did_not_ship" | "inspection_recorded" | null;

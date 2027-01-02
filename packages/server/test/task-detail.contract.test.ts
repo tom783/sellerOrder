@@ -256,6 +256,18 @@ describe("판매처에서 처리할 할 일의 상세(T277-284)", () => {
     ]);
   });
 
+  it("재발송 품절의 서버 까닭과 늦은 확인 결과를 함께 받는다(R554)", () => {
+    const reason = "교환 재발송 상품이 품절이에요";
+    const reading = (inspection: Detail["inspection"]) => set(exchangeCheck, { marketplaceProcessingReason: null, inspection }, { reason });
+    accept("HomeTask", [
+      ["품절 유지와 최신 정상 결과", reading({ state: "checked", result: "정상", photoCount: 0, checkedAt: at })],
+      ["품절 유지와 최신 이상 결과", reading({ state: "checked", result: "이상", photoCount: 2, checkedAt: at })],
+      ["결과가 온 적 없음", reading({ state: "not_checked", result: null, photoCount: null, checkedAt: null })],
+      ["확인 결과 읽지 못함", reading(null)],
+    ]);
+    expect(guide.includes("반복된 TRN-RET-20과 무관하게 품절 까닭을 고정한다")).toBe(true);
+  });
+
   it("취소의 회수 기록과 적용 여부를 가른다(R444·R553)", () => {
     check("HomeTask", cancelBlock, true, "필드 누락");
     for (const recovery of ["recorded", "not_recorded", "unconfirmed", "not_applicable", null]) {

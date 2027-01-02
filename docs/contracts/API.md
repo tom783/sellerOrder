@@ -2791,7 +2791,7 @@ SCR-01 "할 일의 상세" 표의 정보 줄마다 어디서 읽는지 적는다
 | --- | --- | --- |
 | `marketplaceOrderUrl` | 해당 상세에 판매처 주문을 여는 자리가 없거나 서버가 값을 아직 제공하지 않음 | 해당 주문 한 건의 판매자 화면 주소를 확인하지 못함. 둘 다 외부 버튼을 숨기고, 해당 상세의 `지금 확인`은 서버가 지원하면 처음부터 보임 |
 | `salesChannelConnectionIssue` | 해당 판매처 연결 할 일이 아니거나 서버가 값을 아직 제공하지 않음 | 연결의 까닭을 확인하지 못함. 둘 다 기존 `HomeTask.reason`을 표시 |
-| `marketplaceProcessingReason` | 해당 반품·교환이 아니거나 서버가 값을 아직 제공하지 않음 | 근거를 모르거나 아래에 분류하지 않은 까닭. 둘 다 기존 `HomeTask.reason`을 표시 |
+| `marketplaceProcessingReason` | 해당 반품·교환이 아니거나 서버가 값을 아직 제공하지 않음 | R554의 재발송 품절, 근거 미확인 또는 이 필드에 분류하지 않은 까닭. 둘 다 `HomeTask.reason`을 표시 |
 | `cancelReplacementRecovery` | 열린 취소가 아니거나 서버가 확인 값을 아직 제공하지 않음. 열린 취소에 필드가 없으면 승인을 권하지 않음 | 재발송 취소인지 확인하지 못함. `HomeTask.reason`을 표시하고 승인을 권하지 않음 |
 | `cancelReplacementOriginalSupplierDidNotShip` | 같은 교환 회차의 TRN-RET-27 근거를 표시하지 않음 | 허용하지 않음. 해당 근거를 확인한 경우에만 `true` |
 
@@ -2812,7 +2812,9 @@ SCR-01 "할 일의 상세" 표의 정보 줄마다 어디서 읽는지 적는다
 
 마지막 세 까닭의 `disconnectsOn`은 `null`이다. 앞 세 까닭에는 `연결 확인하기`, 파일 변경에는 `바뀐 양식 확인하기`를 쓴다. 토스는 실제 단절 날짜를 확인하지 못해 `disconnectsOn=null`이다. 발급 Access Token의 `expires_in`은 토큰 수명이므로 예정일이나 단절 예고를 만들 근거로 쓰지 않는다. [토스 인증 API](https://shopping-docs.toss.im/dev/api-2/auth)
 
-**공급처가 보내지 않은 주문의 반품·교환(TRN-RET-27).** 클레임이 지금 `판매처처리대기`이고 `claimTask=marketplace_processing`일 때 같은 클레임 회차의 전이에서 현재 까닭을 읽는다. `supplier_did_not_ship`은 TRN-RET-27로 확인된 경우다. 화면은 “반품 요청이 왔어요. 판매처에서 확인하고 처리해 주세요”(교환이면 교환)를 쓰고 공급처의 확인 결과를 표시하거나 회수를 알리지 않는다. 자체 출고는 TRN-RET-27에서 제외하며 뒤늦게 상품을 연결해도 이 까닭을 바꾸지 않는다. `inspection_recorded`는 실제 검수 전이(TRN-RET-03·19·20)로 현재 까닭이 확인된 경우고 기존 검수 안내를 쓴다. 재발송 품절(TRN-RET-08)이 현재 까닭이면 서버 까닭을 보여 준다. 같은 회차에서 TRN-RET-08 뒤 TRN-RET-20이 온 경우 어느 까닭을 보일지는 기획 확인 대기다.
+**공급처가 보내지 않은 주문의 반품·교환(TRN-RET-27).** 클레임이 지금 `판매처처리대기`이고 `claimTask=marketplace_processing`일 때 같은 클레임 회차의 전이에서 현재 까닭을 읽는다. `supplier_did_not_ship`은 TRN-RET-27로 확인된 경우다. 화면은 “반품 요청이 왔어요. 판매처에서 확인하고 처리해 주세요”(교환이면 교환)를 쓰고 공급처의 확인 결과를 표시하거나 회수를 알리지 않는다. 자체 출고는 TRN-RET-27에서 제외하며 뒤늦게 상품을 연결해도 이 까닭을 바꾸지 않는다. `inspection_recorded`는 실제 검수 전이(TRN-RET-03·19·20)로 현재 까닭이 확인된 경우고 기존 검수 안내를 쓴다.
+
+**재발송 품절 뒤 늦은 검수(R554).** 같은 교환 회차의 재발송 품절(TRN-RET-08)이 대체 공급처 선택(TRN-RET-21)이나 “보낼 수 있어요” 회신(TRN-RET-22)으로 풀리기 전에는 TRN-RET-20이 반복돼도 `marketplaceProcessingReason=null`과 `HomeTask.reason`의 품절 까닭을 유지한다. 기존 `detail.inspection`에 그 회차의 최신 검수 결과를 싣는다. `state=checked`면 `확인 결과` 줄에 정상 또는 이상 있음, 사진 장수, 시각을 COPY의 반품 확인과 같이 보여 준다. 사진이 0장이면 “사진 없음”이다. 검수가 온 적이 없는 것이 확인된 `state=not_checked`는 줄을 숨기고, 결과를 읽지 못한 `inspection=null`은 “확인 못 함”을 보인다.
 
 **재발송 송장 수령 전 취소(R444·R553).** 서버는 취소가 가리키는 우리 재발송 이행에서 같은 교환 회차를 찾고, 스냅샷의 읽기 기준까지 기록된 그 회차 원 상품의 실제 도착 또는 검수 사건(TRN-RET-02·03·19·20)을 확인한다. 회수 접수, 기한 경과, 판매처의 교환 완료, 앞 회차와 다른 물건의 기록은 근거에서 뺀다.
 
@@ -2832,7 +2834,8 @@ SCR-01 "할 일의 상세" 표의 정보 줄마다 어디서 읽는지 적는다
 
 - `marketplaceOrderUrl` — `read_snapshot_tasks` 새 열 없음. 기존 `target_kind`·`target_id`로 상품주문을 찾아 판매처·상점·외부 주문 식별자로 조립한다. 식별자의 저장과 홈 읽기 경로는 있고 토스 주문 직행 주소와 조립 경로는 없다. 서버 작업 없음.
 - `salesChannelConnectionIssue` — `read_snapshot_tasks.sales_channel_connection_issue_reason`(선택 문자열), `sales_channel_disconnects_on`(선택 날짜) 후보. 대상 연결과 단절 사건의 저장 근거는 있다. 단절 예정일·접속 제한·파일 양식 변경의 확정 적재 경로와 상세 투영은 없다. 서버 작업 없음.
-- `marketplaceProcessingReason` — `read_snapshot_tasks.marketplace_processing_reason`(선택 문자열) 후보. 같은 회차의 TRN-RET-27·03·19·20 원천 사건과 최근 전이 조회는 있고 새 까닭의 스냅샷 적재는 없다. 서버 작업 없음(T277-297의 완료 기준은 주문 목록·상세 읽기).
+- `marketplaceProcessingReason` — `read_snapshot_tasks.marketplace_processing_reason`(선택 문자열) 후보. 같은 회차의 TRN-RET-27·03·08·19·20·21·22 원천 사건과 최근 전이 조회는 있고 새 까닭의 스냅샷 적재는 없다. 마지막 전이만 읽지 않고 같은 재발송의 품절 발생(TRN-RET-08) 뒤 TRN-RET-21·22가 있는지 스냅샷 기준으로 확인한다. 품절이 풀리지 않았으면 반복된 TRN-RET-20과 무관하게 품절 까닭을 고정한다(R554). 서버 작업 없음(T277-297의 완료 기준은 주문 목록·상세 읽기).
+- `inspection`(R554에서 기존 응답 필드 재사용) — 같은 스냅샷 기준에 속하는 최신 검수 사건을 클레임 판으로 고르고, 그 회신의 결과·사진 수·시각을 함께 읽는다. TRN-RET-20의 결과와 사진은 거래 검수 회신(`trade_replies`·`trade_reply_files`)에서 확인한다. 최신 결과를 읽지 못했을 때 앞선 검수로 대신하지 않는다. 홈 스냅샷 적재·투영 경로는 없다. 서버 작업 없음.
 - `cancelReplacementRecovery` — `read_snapshot_tasks.cancel_replacement_recovery`(선택 문자열) 후보. 취소의 `cancel_replacement_run_id` → 재발송의 `replacement_claim_id` → 같은 회차의 TRN-RET-02·03·19·20 원천 사건과 취소 완료의 DB 검사는 있고 열린 할 일의 조회·스냅샷 적재는 없다. 서버 작업 없음.
 - `cancelReplacementOriginalSupplierDidNotShip` — `read_snapshot_tasks.cancel_replacement_original_supplier_did_not_ship`(선택 참 표시) 후보. 같은 교환 회차의 TRN-RET-27 원천 사건과 재발송의 교환 연결은 있고 열린 취소 상세의 회차 판정·스냅샷 적재는 없다. 서버 작업 없음.
 
