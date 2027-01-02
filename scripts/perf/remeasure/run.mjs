@@ -18,11 +18,12 @@ const standalone = join(repo, "apps/web/.next/standalone/apps/web");
 const groupPath = "/sys/fs/cgroup/t277383.slice";
 const unit = "t277383-web.service", origin = "https://perf.invalid", rtt = 80;
 const repeats = 5;
+const profile = process.env.PERF_PROFILE ?? "home-load";
 const { Client } = createRequire(join(repo, "packages/server/package.json"))("pg");
 const load = () => loadavg().map(value => Number(value.toFixed(2)));
 const shell = (bin, args) => execFileSync(bin, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 32 * 1024 * 1024 }).trim();
 const sudo = (...args) => shell("sudo", args);
-const report = { label, profile: "home-load", node: process.version, chrome: null, cpu: cpus()[0].model, hostCpuCount: cpus().length,
+const report = { label, profile, node: process.version, chrome: null, cpu: cpus()[0].model, hostCpuCount: cpus().length,
   hostMemory: totalmem(), loadStart: load(), groups: [], rtt, runtime: [], requests: [] };
 let next = 0;
 const id = () => "m" + ++next;
@@ -45,10 +46,10 @@ async function port() {
   return port;
 }
 
-async function startWeb(dataset, manifest, pg, trace = true) {
+async function startWeb(dataset, manifest, pg, trace = true, app = standalone) {
   const webPort = await port(), base = "http://127.0.0.1:" + webPort;
   const environment = join(temp, "t277383-runtime.env");
-  const standalonePg = trace ? shell("find", [dirname(dirname(standalone)), "-type", "f", "-path", "*/pg/lib/index.js"]) : "";
+  const standalonePg = trace ? shell("find", [dirname(dirname(app)), "-type", "f", "-path", "*/pg/lib/index.js"]) : "";
   if (trace && (!standalonePg || standalonePg.includes("\n"))) throw new Error("독립 빌드의 PG 모듈을 하나로 찾지 못했습니다");
   const values = { NODE_ENV: "production", HOSTNAME: "127.0.0.1", PORT: webPort, DATABASE_URL: dataset.appUrl,
     CONSENT_MANIFEST_DIGEST: manifest, PUBLIC_ORIGIN: origin, NEXT_TELEMETRY_DISABLED: "1",
@@ -57,8 +58,8 @@ async function startWeb(dataset, manifest, pg, trace = true) {
   await writeFile(environment, Object.entries(values).map(([k, v]) => k + '="' + v + '"').join("\n"), { mode: 0o600 });
   try {
     sudo("systemd-run", "--quiet", "--collect", "--unit=" + unit, "--slice=t277383.slice",
-      "--uid=" + shell("id", ["-u"]), "--working-directory=" + standalone,
-      "--property=EnvironmentFile=" + environment, "--property=LogRateLimitIntervalSec=0", process.execPath, join(standalone, "server.js"));
+      "--uid=" + shell("id", ["-u"]), "--working-directory=" + app,
+      "--property=EnvironmentFile=" + environment, "--property=LogRateLimitIntervalSec=0", process.execPath, join(app, "server.js"));
     for (let attempt = 0; attempt < 100; attempt++) {
       const health = await fetch(base + "/health", { signal: AbortSignal.timeout(700) }).catch(() => null);
       if (health?.ok && (await health.json()).service === "web") {
@@ -213,6 +214,26 @@ async function rttProbe(direct, wan) {
   return probes;
 }
 
+async function compareBuilds(dataset, owners, manifest, pg) {
+  const main = join(temp, "t277406-main/apps/web/.next/standalone/apps/web");
+  for (let round = 0; round < 5; round++) {
+    for (const network of round % 2 ? [80, 0] : [0, 80]) {
+      const builds = (round + network / 80) % 2 ? [["web", standalone], ["main", main]] : [["main", main], ["web", standalone]];
+      for (const [name, build] of builds) {
+        report.stage = `회차 ${round + 1} ${name} 왕복 ${network}ms`;
+        let proxy;
+        try {
+          const base = await startWeb(dataset, manifest, pg, false, build);
+          proxy = network ? await addRoundTrip(base, rtt) : null;
+          const target = proxy?.base ?? base;
+          await httpBurst(target, dataset, owners.slice(0, 1), `warmup-${name}-${network}`, 0, 1);
+          await httpBurst(target, dataset, owners, `paired-${name}-${network}`, 0, 1);
+        } finally { await proxy?.close(); stopWeb(); }
+      }
+    }
+  }
+}
+
 function safeFailure(error) {
   const result = { name: error.name, sqlstate: /^[0-9A-Z]{5}$/.test(error.code) ? error.code : null,
     stage: report.stage, systemCode: /^(?:ECONNREFUSED|EPIPE|ETIMEDOUT|ENOBUFS)$/.test(error.code) ? error.code : null, source: error.stack?.match(/remeasure\/[a-z.]+:\d+/)?.[0] };
@@ -232,6 +253,13 @@ try {
     const { appUrl, adminUrl, product, ...counts } = dataset;
     report.counts = counts;
     report.pgVersion = pgVersion;
+    if (profile === "paired-main-web") {
+      await compareBuilds(dataset, owners, manifest, pg);
+      report.stage = "완료";
+      report.pgEvidence = pgEvidence(pg);
+      report.loadEnd = load();
+      return;
+    }
     let base, wan;
     try {
       report.stage = "브라우저 대조와 계측 확인";

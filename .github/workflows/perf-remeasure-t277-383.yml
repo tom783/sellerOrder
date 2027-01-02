@@ -1,8 +1,8 @@
-name: T277-406 웹 요청 변경 재측정
+name: T277-406 동일 실행기 고정 묶음 대조
 
 on:
   push:
-    branches: [tom783/perf-home-load-t277-406-web]
+    branches: [tom783/perf-home-load-t277-406-paired]
 
 permissions:
   contents: read
@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        dataset: [S, H]
+        dataset: [S]
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
@@ -28,6 +28,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/t277383-raw"
           git rev-parse HEAD > "$RUNNER_TEMP/t277383-raw/workflow-head.txt"
           git rev-parse 480739b8bfefb08ab818fdeb1cc98d147e54b56e > "$RUNNER_TEMP/t277383-raw/application-head.txt"
+          git rev-parse 4a85277541a82b52c45b45c16e0aa0d45d38559f > "$RUNNER_TEMP/t277383-raw/main-head.txt"
       - uses: ./.github/actions/pnpm
       - name: 웹 빌드와 Chromium 준비
         run: |
@@ -35,6 +36,10 @@ jobs:
           find apps packages -name node_modules -prune -o -name "*.tsbuildinfo" -type f -exec rm -f {} +
           pnpm --filter @sellerorder/web build
           cp -R apps/web/.next/static apps/web/.next/standalone/apps/web/.next/static
+          git worktree add --detach "$RUNNER_TEMP/t277406-main" 4a85277541a82b52c45b45c16e0aa0d45d38559f
+          pnpm --dir "$RUNNER_TEMP/t277406-main" install --frozen-lockfile
+          pnpm --dir "$RUNNER_TEMP/t277406-main" --filter @sellerorder/web build
+          cp -R "$RUNNER_TEMP/t277406-main/apps/web/.next/static" "$RUNNER_TEMP/t277406-main/apps/web/.next/standalone/apps/web/.next/static"
           pnpm exec playwright install --with-deps chromium
       - name: 공용 CPU·메모리 제한 적용
         run: |
@@ -57,11 +62,11 @@ jobs:
         timeout-minutes: 30
         env:
           PERF_DATASET: ${{ matrix.dataset }}
-          PERF_PROFILE: home-load
+          PERF_PROFILE: paired-main-web
         run: taskset -c 2-3 node scripts/perf/remeasure/run.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: t277406-web-${{ matrix.dataset }}
+          name: t277406-paired-${{ matrix.dataset }}
           path: ${{ runner.temp }}/t277383-raw/
           if-no-files-found: error
