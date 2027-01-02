@@ -1,10 +1,16 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { sql } from "kysely";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import type { S } from "../src/read-model.ts";
 import { homeValues, hours, when } from "./fixtures/home-values.ts";
 import { problemResponseErrors, schemaErrors } from "./fixtures/openapi-schema.ts";
 import { readProviderHttp } from "./fixtures/read-provider-http.ts";
+import { closePendingDispatch, seedReadProvider, seedTodayDispatch } from "./fixtures/read-provider.ts";
 import { fixture } from "./pg-fixture.ts";
+import { StateChanges } from "../src/state-changes.ts";
+import { TenantTransactions } from "../src/transaction.ts";
+import { move, now, tx } from "../../db/scripts/manual-handoff-fixture.ts";
+import { insert } from "../../db/scripts/g11-fixture.ts";
 
 type Selection = S["HomeTaskSelection"];
 type Page = S["HomeTaskPage"];
@@ -45,6 +51,180 @@ async function addClaim(v: ReturnType<typeof homeValues>, listing: string | null
   const exception = await v.exception("claim", claim, "클레임", null, false);
   return { claim, exception };
 }
+
+it("예외를 저장한 뒤에도 같은 기준의 줄과 수를 유지하고 열린 근거와 마지막 종료를 읽는다", async () => {
+  const owner = await pg.owner("이어 읽기 예외"), other = await pg.owner("다른 판매자의 이어 읽기");
+  const v = homeValues(pg, owner);
+  const { first, second, another } = await v.build(async () => {
+    await v.source();
+    const { option } = await v.product("우선 볼 합성 상품");
+    const first = await addClaim(v, null, option);
+    const second = await v.exception("claim", first.claim, "클레임", null, false, { kind: "독립 근거" });
+    return { first, second, another: await addClaim(v, null, option) };
+  });
+  const start = await summary(owner);
+  const current = () => page(owner, params(start.snapshot));
+  const rows = () => read<S["HomeTaskRowPage"]>(owner, `/home/tasks?${params(start.snapshot, undefined, { view: "rows" })}`, "HomeTaskRowPage");
+  const menu = () => read<S["HomeMenuSummary"]>(owner, "/home/menu-summary", "HomeMenuSummary");
+  const startPage = await current(), startRows = await rows(), taskId = startPage.items.find(task => task.target.id === first.claim)!.id;
+  expect(startPage.items).toHaveLength(2);
+  expect(startRows.items).toMatchObject([{ taskCount: 2 }]);
+  const before = await page(owner, params(start.snapshot, undefined, { limit: "1" }));
+  await rejects(other, params(start.snapshot, byIds(taskId)), "INVALID_CURSOR");
+
+  const changes = new StateChanges(), transactions = new TenantTransactions(pg.db);
+  async function transition(id: string, transitionId: string, { system = false, close = false } = {}) {
+    await transactions.run({ sellerId: owner.sellerId, actor: { type: "owner", id: owner.userId } }, async context => {
+      const { tx } = context;
+      const exception = await tx.selectFrom("exceptions").select("version").where("id", "=", id).executeTakeFirstOrThrow();
+      const input = { targetId: id, expectedRevision: exception.version, transitionId, policyRevision: "합성 이어 읽기", correlationId: randomUUID(), reasonCode: "합성 재검증", outbox: [] };
+      const revision = system ? await changes.transitionAsSystem(context, input) : await changes.transition(context, input);
+      if (close) await sql`update exceptions x set resolved_at=e.occurred_at,snoozed_until=null,assignee_id=e.actor_id
+        from state_events e where x.seller_id=${owner.sellerId}::uuid and x.id=${id}::uuid and e.seller_id=x.seller_id
+        and e.exception_id=x.id and e.aggregate_version=${revision}::bigint`.execute(tx);
+    });
+  }
+  const assertState = async (state: S["HomeTask"]["state"]) => {
+    const live = await current();
+    expect(live.items.find(task => task.id === taskId)).toMatchObject({ state, actions: [] });
+    expect(live.items.map(task => task.id)).toEqual(startPage.items.map(task => task.id));
+    expect(live.total).toEqual(startPage.total);
+    expect(live.coverage).toBe("complete");
+  };
+  await assertState("열림");
+  await transition(first.exception, "TRN-EXC-01");
+  await assertState("담당중");
+  await transition(first.exception, "TRN-EXC-03");
+  await assertState("열림");
+  await transition(first.exception, "TRN-EXC-01");
+  await transition(first.exception, "TRN-EXC-02", { close: true });
+  await assertState("열림");
+  await transition(second, "TRN-EXC-08");
+  await assertState("미룸");
+  await transition(second, "TRN-EXC-09", { system: true });
+  // 옛 자동 해소 저장 경로는 시각을 상태 사건에만 남긴다.
+  await transition(second, "TRN-EXC-04", { system: true });
+  await assertState("자동해소됨");
+  expect((await rows()).items[0]).not.toHaveProperty("state");
+  await transition(another.exception, "TRN-EXC-01");
+  await transition(another.exception, "TRN-EXC-02", { close: true });
+  const closed = await rows();
+  expect(closed.items).toMatchObject([{ id: startRows.items[0]!.id, state: "해결됨", taskCount: 2 }]);
+  expect(closed.groupCounts).toEqual(startRows.groupCounts);
+  expect(closed.total).toEqual(startRows.total);
+  const tail = await page(owner, params(start.snapshot, undefined, { cursor: before.nextCursor! }));
+  expect([before.items[0]!.id, ...tail.items.map(task => task.id)]).toEqual(startPage.items.map(task => task.id));
+  expect((await read<S["HomeSummary"]>(owner, `/home/summary?${params(start.snapshot)}`, "HomeSummary"))).toEqual(start);
+  expect((await menu()).taskCheckState).toBe("complete");
+  expect((await page(owner, params((await summary(owner)).snapshot))).items).toEqual([]);
+  await transactions.run({ sellerId: owner.sellerId, actor: { type: "owner", id: owner.userId } }, ({ tx }) =>
+    tx.insertInto("exceptions").values({ seller_id: owner.sellerId, kind: "합성", cause_domain: "claim", cause_id: first.claim, category: "클레임", immediate_action: false, state: "열림" }).execute());
+  await assertState("열림");
+  expect((await rows()).items[0]).not.toHaveProperty("state");
+});
+
+it("판매 줄 자체를 연결하고 다시 확인이 필요해지면 같은 홈 기준에서 상태가 오간다", async () => {
+  const owner = await pg.owner("연결 필요 이어 읽기"), v = homeValues(pg, owner);
+  const { listing, source, option } = await v.build(async () => {
+    const source = await v.source(), { option } = await v.product("연결할 합성 상품");
+    return { source, option, listing: await v.listing("연결할 합성 판매", "발견됨") };
+  });
+  const { snapshot } = await summary(owner);
+  const current = () => page(owner, params(snapshot));
+  const rows = () => read<S["HomeTaskRowPage"]>(owner, `/home/tasks?${params(snapshot, undefined, { view: "rows" })}`, "HomeTaskRowPage");
+  const fresh = (await current()).items[0]!, row = (await rows()).items[0]!;
+  expect(fresh).toMatchObject({ processingAction: "mapping", state: "열림" });
+  expect(row).not.toHaveProperty("state");
+  const changes = new StateChanges(), transactions = new TenantTransactions(pg.db);
+  const transition = async (transitionId: string, expectedRevision: string, first = false) =>
+    transactions.run({ sellerId: owner.sellerId, actor: { type: "owner", id: owner.userId } }, async context => {
+      const input = { targetId: listing, transitionId, expectedRevision, policyRevision: "합성 이어 읽기", correlationId: randomUUID(), outbox: [] };
+      if (!first) return changes.transitionAsSystem(context, input);
+      const line = await context.tx.selectFrom("sales_listings").select(["external_product_id", "option_text_raw"]).where("id", "=", listing).executeTakeFirstOrThrow();
+      await context.tx.insertInto("mapping_rules").values({ seller_id: owner.sellerId, listing_id: listing, sales_source_id: source,
+        external_product_id: line.external_product_id!, option_text_exact: line.option_text_raw, sale_option_id: option, quantity_multiplier: 1,
+        revision: "1", approved_by: owner.userId, approved_at: sql<Date>`clock_timestamp()` }).execute();
+      return changes.transition(context, input);
+    });
+  const revision = await transition("TRN-MAP-02", "0", true);
+  expect((await current()).items).toMatchObject([{ id: fresh.id, state: "해결됨", actions: [] }]);
+  expect((await rows()).items).toMatchObject([{ id: row.id, state: "해결됨", taskCount: row.taskCount }]);
+  expect((await page(owner, params((await summary(owner)).snapshot))).items).toEqual([]);
+  await transition("TRN-MAP-05", revision);
+  expect((await current()).items).toMatchObject([{ id: fresh.id, state: "열림" }]);
+  expect((await rows()).items[0]).not.toHaveProperty("state");
+});
+
+it("보낼 발주를 닫아도 같은 기준에 두고 발주 쓰기 미등록 경로는 404를 낸다", async () => {
+  const owner = await pg.owner("보낼 발주 이어 읽기");
+  const data = await seedReadProvider(pg, owner);
+  const { batch } = await seedTodayDispatch(pg, owner, data);
+  const orderItem = (await pg.setup.query<{ order_item_id: string }>("SELECT order_item_id FROM po_lines WHERE batch_id=$1", [batch])).rows[0]!.order_item_id;
+  const start = await summary(owner), current = () => page(owner, params(start.snapshot));
+  const rows = () => read<S["HomeTaskRowPage"]>(owner, `/home/tasks?${params(start.snapshot, undefined, { view: "rows", selectedBatchId: batch })}`, "HomeTaskRowPage");
+  const first = await rows();
+  expect(first.items).toMatchObject([{ id: batch, kind: "dispatch" }]);
+  const task = (await current()).items.find(row => row.target.id === batch)!;
+  await closePendingDispatch(pg, owner, batch);
+  expect((await current()).items).toContainEqual({ ...task, state: "해결됨" });
+  const closed = await rows();
+  expect(closed.items).toEqual([{ ...first.items[0]!, state: "해결됨" }]);
+  expect(closed.total).toEqual(first.total);
+  expect(closed.groupCounts).toEqual(first.groupCounts);
+  const writes = [
+    ["POST", `/batches/${batch}/dispatch`], ["POST", "/batches/dispatch"],
+    ["POST", `/batches/${batch}/retry`], ["POST", `/batches/${batch}/delivered`],
+    ["POST", `/batches/${batch}/handoff-resolution`], ["PUT", `/orders/${orderItem}/tracking`],
+    ["POST", `/orders/${orderItem}/ship-check`], ["POST", "/mapping-line/confirm"],
+  ] as const;
+  for (const [method, path] of writes) {
+    const response = await fetch(`${http.base}/v1${path}`, { method, headers: { cookie: `so_session=${owner.token}`,
+      origin: http.base, "x-csrf-token": owner.csrf, "x-expected-revision": "1", "idempotency-key": randomUUID() } });
+    expect(response.status, `${method} ${path}`).toBe(404);
+    expect(await response.json()).toMatchObject({ code: "NOT_FOUND" });
+  }
+});
+
+it("보낼 주문이 없어 시스템이 닫은 차수는 자동 해소로 읽는다", async () => {
+  const owner = await pg.owner("자동으로 끝난 발주");
+  const data = await seedReadProvider(pg, owner);
+  const { batch } = await seedTodayDispatch(pg, owner, data);
+  const changes = new StateChanges();
+  await new TenantTransactions(pg.db).runSystem(owner.sellerId, async context => {
+    const input = { targetId: batch, policyRevision: "합성 이어 읽기", correlationId: randomUUID(), outbox: [] };
+    const expectedRevision = await changes.transition(context, { ...input, expectedRevision: "0", transitionId: "TRN-PO-01" });
+    await changes.transition(context, { ...input, expectedRevision, transitionId: "TRN-PO-02" });
+  });
+  const { snapshot } = await summary(owner);
+  const first = await page(owner, params(snapshot));
+  const task = first.items.find(row => row.target.id === batch)!;
+  expect(task.state).toBe("긴급");
+  await closePendingDispatch(pg, owner, batch, true);
+  expect((await page(owner, params(snapshot))).items).toContainEqual({ ...task, state: "자동해소됨" });
+});
+
+it("차수가 실제 전달 근거를 받으면 같은 기준에서 저절로 해결된 줄을 읽는다", async () => {
+  const owner = await pg.owner("실제 전달 사건"), who = { seller: owner.sellerId, user: owner.userId };
+  const data = await seedReadProvider(pg, owner);
+  const { batch } = await seedTodayDispatch(pg, owner, data, { channel: "trade_link", mode: "review" });
+  const first = await summary(owner), initial = await page(owner, params(first.snapshot));
+  const task = initial.items.find(row => row.target.id === batch)!;
+  const runIds: { fulfillment_id: string }[] = (await pg.setup.query("SELECT fulfillment_id FROM po_lines WHERE batch_id=$1", [batch])).rows;
+  await tx(pg.setup, who, async () => {
+    for (const row of runIds) await move(pg.setup, who.seller, "ORD-01", row.fulfillment_id);
+    await move(pg.setup, who.seller, "PO-01", batch);
+    await move(pg.setup, who.seller, "PO-02", batch);
+    await move(pg.setup, who.seller, "PO-04", batch, { set: { frozen_at: await now(pg.setup) } });
+    const at = await now(pg.setup), eventId = randomUUID();
+    const attempt = await insert(pg.setup, "delivery_attempts", { seller_id: who.seller, batch_id: batch, channel: "portal",
+      provider_app_ref: "합성", provider_event_id: randomUUID(), confirmation_kind: "webhook", confirmed_at: at });
+    await move(pg.setup, who.seller, "PO-06", batch, { at, eventId,
+      set: { delivered_at: at, delivery_evidence_event_id: eventId, delivery_attempt_id: attempt } });
+    for (const row of runIds) await move(pg.setup, who.seller, "ORD-08", row.fulfillment_id, { at });
+  });
+  expect((await page(owner, params(first.snapshot))).items).toContainEqual({ ...task, state: "자동해소됨" });
+  expect((await page(owner, params((await summary(owner)).snapshot))).items).toEqual([]);
+});
 
 it("원문 판매 줄, 정본 처리 대상, 섞인 ID를 판매자 범위의 같은 스냅숏에서 고른다", async () => {
   const owner = await pg.owner("선택 조회"), other = await pg.owner("별도 판매자");

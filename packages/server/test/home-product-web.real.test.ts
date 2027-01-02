@@ -8,12 +8,12 @@ import { fileURLToPath } from "node:url";
 import { chromium, expect as browserExpect } from "@playwright/test";
 import { expect, it } from "vitest";
 import { fixture } from "./pg-fixture.ts";
-import { seedReadProvider, seedTodayDispatch } from "./fixtures/read-provider.ts";
+import { closePendingDispatch, seedReadProvider, seedTodayDispatch } from "./fixtures/read-provider.ts";
 
 it("실제 웹에서 보관 상품을 골라 같은 서버와 DB의 발주를 읽고 활성 상품으로 전환한 뒤 상품 상세를 연다", async () => {
   const pg = await fixture();
   const owner = await pg.owner("실제 웹 합성 판매자"), data = await seedReadProvider(pg, owner, 2);
-  await seedTodayDispatch(pg, owner, data);
+  const { batch } = await seedTodayDispatch(pg, owner, data);
   await pg.setup.query("UPDATE products SET retired_at=clock_timestamp() WHERE id=$1", [data.productIds[0]]);
   const reservation = createServer(); reservation.listen(0, "127.0.0.1"); await once(reservation, "listening");
   const address = reservation.address(); if (!address || typeof address === "string") throw new Error("전용 포트가 필요합니다.");
@@ -71,6 +71,49 @@ it("실제 웹에서 보관 상품을 골라 같은 서버와 DB의 발주를 �
       expect(await open(`/products/${missing}`, missing)).toBe(404);
       await browserExpect(next).toHaveCount(0);
       await shot("product-missing");
+
+      // 같은 홈 기준에서 실제 차수가 닫혀도 수와 발주 줄을 이어 읽는다.
+      const rowRead = (url: URL) => url.pathname === "/v1/home/tasks" && url.searchParams.get("view") === "rows";
+      const [firstRows] = await Promise.all([page.waitForResponse(response => response.ok() && rowRead(new URL(response.url()))),
+        page.goto(`${base}/?batch=${batch}`)]);
+      const basis = new URL(firstRows.url()).searchParams.get("homeSnapshot");
+      const batchRow = page.locator(".task-row").filter({ hasText: "합성 공급처" });
+      await browserExpect(batchRow).toBeVisible();
+      await browserExpect(page).toHaveURL(url => url.searchParams.get("batch") === batch);
+      const heads = page.locator(".metric-value");
+      await browserExpect(heads).toHaveCount(4);
+      const firstHeads = await heads.allTextContents();
+      const saveHomeShot = async (name: string) => {
+        if (process.env.T277400_SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.T277400_SCREENSHOT_DIR}/${name}.png`, fullPage: true });
+      };
+      await saveHomeShot("batch-open");
+      await closePendingDispatch(pg, owner, batch);
+      const [closedRows] = await Promise.all([page.waitForResponse(response => {
+        const url = new URL(response.url());
+        return response.ok() && rowRead(url) && url.searchParams.get("filter") === "urgent";
+      }), page.getByRole("button", { name: "먼저 확인할 일로 상품 거르기" }).click()]);
+      expect(new URL(closedRows.url()).searchParams.get("homeSnapshot")).toBe(basis);
+      expect(await closedRows.json()).toMatchObject({ coverage: "complete", items: expect.arrayContaining([{ ...((await firstRows.json()).items.find((row: { id: string }) => row.id === batch)), state: "해결됨" }]) });
+      await browserExpect(batchRow.getByText("해결됨", { exact: true })).toBeVisible();
+      await browserExpect(heads).toHaveText(firstHeads);
+      expect((await context.request.post(`${base}/v1/batches/${batch}/dispatch`, { headers: { origin: base, "x-csrf-token": owner.csrf, "idempotency-key": randomUUID() } })).status()).toBe(404);
+      await saveHomeShot("batch-closed-same-snapshot");
+      await batchRow.getByText("해결됨", { exact: true }).click();
+      await browserExpect(page.getByText("이미 해소됐어요", { exact: true })).toBeVisible();
+      await browserExpect(page.locator(".home-product-detail .task-actions")).toHaveCount(0);
+      await saveHomeShot("batch-closed-detail");
+
+      const menu = page.getByRole("complementary", { name: "작업 메뉴", exact: true });
+      const [menuRead] = await Promise.all([page.waitForResponse(response => response.ok() && new URL(response.url()).pathname === "/v1/home/menu-summary"),
+        menu.getByRole("link", { name: "상품", exact: true }).click()]);
+      expect(await menuRead.json()).toMatchObject({ urgent: { state: "known", value: 0 }, taskCheckState: "complete" });
+      await browserExpect(page).toHaveURL(url => url.pathname === "/products");
+      await browserExpect(menu.getByRole("link", { name: "홈", exact: true })).toBeVisible();
+      await saveHomeShot("menu-current");
+      await menu.getByRole("link", { name: "홈", exact: true }).click();
+      await browserExpect(heads).toHaveCount(4);
+      await browserExpect(batchRow).toHaveCount(0);
+      await saveHomeShot("home-new-snapshot");
       await context.close();
     } finally { await browser.close(); }
   } finally { child.kill("SIGTERM"); await once(child, "exit"); await pg.close(); }

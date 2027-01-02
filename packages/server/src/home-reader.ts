@@ -19,6 +19,7 @@ import { classifiedHomeTasks, homeTaskClassifiedCoverage, homeTaskReasons, taskL
 import { selectsWaitingSupplier } from "./home-task-selection.ts";
 import { readExcludedOrders } from "./home-excluded-orders.ts";
 import { dispatchAttention, foldHomeDispatchRows, projectHomeTaskRows, type HomeRowFact } from "./home-task-rows.ts";
+import { homeTaskStates } from "./home-task-state.ts";
 
 type Task = Selectable<Database["read_snapshot_tasks"]>;
 const taskKinds = new Set(["order_preparation", "mapping_missing_fields", "supplier_item_name_missing", "supply_connection_removed", "supply_product_reconfirmation", "inventory_low_stock", "dispatch_time_missing"]);
@@ -117,8 +118,8 @@ export class HomeReader {
   }
 
   // taskFilter를 준 model의 할 일과 집계는 선택 범위이므로 홈 요약에 쓰면 안 된다.
-  async model(context: TenantContext, facts: SourceFacts, selection: SnapshotSelection, { forSummary = false, affectedScope = "all", taskFilter }: {
-    forSummary?: boolean; affectedScope?: "all" | "non_mapping" | "none"; taskFilter?: (row: Task) => boolean;
+  async model(context: TenantContext, facts: SourceFacts, selection: SnapshotSelection, { forSummary = false, affectedScope = "all", taskFilter, readTaskClosures = false }: {
+    forSummary?: boolean; affectedScope?: "all" | "non_mapping" | "none"; taskFilter?: (row: Task) => boolean; readTaskClosures?: boolean;
   } = {}) {
     const storedRows = await context.tx.selectFrom("read_snapshot_tasks").selectAll().where("snapshot_id", "=", selection.root.id).orderBy("position").execute();
     // 선택 범위를 알 수 없는 미분류 근거는 조건을 적용하기 전에 확인 상태에 남긴다.
@@ -129,7 +130,7 @@ export class HomeReader {
     const claims = claimIds.length ? await context.tx.selectFrom("claims").select(["id", "order_item_id"])
       .where("seller_id", "=", context.sellerId).where(sql<boolean>`id=any(${claimIds}::uuid[])`).execute() : [];
     const productById = new Map(products.map(p => [p.product_id, p]));
-    const exceptionById = new Map(facts.exceptions.map(e => [e.id, e]));
+    const states = await homeTaskStates(context, facts, rows, readTaskClosures ? selection.root : undefined);
     const exceptionIds = affectedScope !== "none" ? [...new Set(rows.filter(row => row.target_kind !== "mapping_group").flatMap(row => row.exception_ids))] : [];
     // Resolved exceptions can still be referenced by an existing snapshot.
     const targets = exceptionIds.length ? await context.tx.selectFrom("exception_targets").select(["exception_id", "order_item_id"])
@@ -140,7 +141,6 @@ export class HomeReader {
     const mappingCounts = affectedScope === "all" ? await this.mappingAffected(context, selection, rows) : undefined;
     const project = (row: Task): S["HomeTask"] => {
       const target = taskTarget(row);
-      const evidence = row.exception_ids.flatMap(id => { const exception = exceptionById.get(id); return exception ? [exception] : []; });
       const affected = new Set(row.exception_ids.flatMap(id => (targetsByException.get(id) ?? []).flatMap(t => t.order_item_id === null ? [] : [t.order_item_id])));
       if (row.target_kind === "order_item") affected.add(row.target_id!);
       if (row.target_kind === "claim") { const claim = claimsById.get(row.target_id!); if (claim) affected.add(claim.order_item_id); }
@@ -157,7 +157,6 @@ export class HomeReader {
       // 날짜만 아는지 모르면 언제인지 말할 수 없다. 종류를 모르는 기한과 같이 null이다.
       const deadline = row.due_at !== null && row.deadline_kind !== null && row.due_date_only !== null
         ? { kind: row.deadline_kind as DeadlineKind, when: deadlineWhen(row.due_at, row.due_date_only) } : null;
-      const state = row.urgent ? "긴급" as const : evidence.length && evidence.every(e => e.state === "미룸") ? "미룸" as const : evidence.some(e => e.state === "담당중") ? "담당중" as const : "열림" as const;
       const listing = taskListing(row);
       return { id: row.id, processingAction: row.action_key, target, category: row.category, urgent: row.urgent, relation: row.relation,
         ...(group ? { group } : {}),
@@ -170,7 +169,7 @@ export class HomeReader {
         ...(taskKinds.has(row.action_key) ? { taskKind: row.action_key as NonNullable<S["HomeTask"]["taskKind"]> } : {}),
         products: row.product_ids.map(id => { const product = productById.get(id); if (!product) throw new ApiError("INVALID_CURSOR"); return { productId: id, productName: product.product_name,
           salesOptionId: row.target_kind === "sale_option" ? row.target_id : null, optionName: row.target_kind === "sale_option" ? row.option_name : null }; }),
-        state, ...(listing ? { listing } : {}),
+        state: states.get(row)!.state, ...(listing ? { listing } : {}),
         // 추천 수량은 재고를 만드는 T277-126이 저장한다. 그 전에는 모름이다.
         ...(row.action_key === "inventory_low_stock" ? { recommendedOrderQuantity: null } : {}),
         dueAt: row.due_at?.toISOString() ?? null, reason: homeTaskReasons[row.action_key]!,
@@ -209,7 +208,8 @@ export class HomeReader {
     const rawTaskCoverage = await this.coverage(context, selection, "tasks"), dispatchCoverage = await this.coverage(context, selection, "dispatches");
     const taskCoverage = homeTaskClassifiedCoverage(rawTaskCoverage, classified.unclassified);
     const supplierOf = (row: Task) => { const batch = row.action_key === "send_batch" && row.target_id ? metadataById.get(row.target_id) : undefined; return batch && { id: batch.supplier_id, name: batch.supplier_name }; };
-    const projected = rows.map(row => ({ row, position: safeInteger(row.position), task: project(row), unlinkedName: row.listing_product_name ?? undefined, supplier: supplierOf(row) }));
+    const projected = rows.map(row => ({ row, position: safeInteger(row.position), task: project(row), closure: states.get(row)!.closure,
+      unlinkedName: row.listing_product_name ?? undefined, supplier: supplierOf(row) }));
     const automaticProductCount = forSummary ? await this.automaticProductCount(context, selection) : null;
     const model = new HomeReadModel({ automaticProductCount, snapshot: selection.token, asOf: selection.root.as_of.toISOString(), taskCoverage: taskCoverage.state, dispatchCoverage: dispatchCoverage.stale && dispatchCoverage.state === "complete" ? "partial" : dispatchCoverage.state,
       taskAsOf: taskCoverage.asOf, dispatchAsOf: dispatchCoverage.asOf, taskStale: taskCoverage.stale, dispatchStale: dispatchCoverage.stale,
@@ -265,7 +265,7 @@ export class HomeReader {
       && (!productId || row.relation === "product" && row.product_ids.includes(productId)
         && row.target_kind !== "supplier" && homeTaskGroup(row) !== "pending_dispatch")
       && matchesSelection(taskSelection, row);
-    const { model, tasks } = await this.model(context, facts, selection, { affectedScope: "non_mapping", taskFilter });
+    const { model, tasks } = await this.model(context, facts, selection, { affectedScope: "non_mapping", taskFilter, readTaskClosures: !home });
     const page = tasks.filter(r => r.position > selection.after).slice(0, query.limit + 1), visible = page.slice(0, query.limit), hasMore = page.length > query.limit;
     const coverage = { ...await this.coverage(context, selection, "tasks"), state: model.input.taskCoverage, stale: model.input.taskStale };
     const supply = selectsWaitingSupplier(taskSelection);
@@ -289,7 +289,7 @@ export class HomeReader {
       nextCursor: hasMore ? await this.snapshots.cursor(context, selection, query, visible.at(-1)!.position) : null };
   }
   async taskRows(context: TenantContext, facts: SourceFacts, query: ReadQuery, home?: HomeFacts): Promise<S["HomeTaskRowPage"]> {
-    const selection = await this.snapshots.select(context, facts, query, home), { model, tasks, products } = await this.model(context, facts, selection, { affectedScope: "none" });
+    const selection = await this.snapshots.select(context, facts, query, home), { model, tasks, products } = await this.model(context, facts, selection, { affectedScope: "none", readTaskClosures: !home });
     const coverage = { ...await this.coverage(context, selection, "tasks"), state: model.input.taskCoverage, stale: model.input.taskStale };
     const workPeriod = { ...kstPeriod(model.input.asOf), from: selection.root.work_from.toISOString(), to: selection.root.work_to.toISOString() };
     const productFacts = products.map(product => ({ id: product.product_id, name: product.product_name,
@@ -300,22 +300,23 @@ export class HomeReader {
       coverage.state = "partial";
       coverage.stale = true;
     }
-    const ordinary: HomeRowFact[] = tasks.flatMap(({ row, task, unlinkedName, supplier }) => task.group && task.group !== "pending_dispatch"
+    const ordinary: HomeRowFact[] = tasks.flatMap(({ row, task, closure, unlinkedName, supplier }) => task.group && task.group !== "pending_dispatch"
       && (!waitsForDispatchTime(row) || supplierTasks.has(row.id))
-      ? [{ task, group: task.group, unlinkedName, supplier, waitingSupplier: supplierTasks.get(row.id) }] : []);
+      ? [{ task, closure, group: task.group, unlinkedName, supplier, waitingSupplier: supplierTasks.get(row.id) }] : []);
     const projected = projectHomeTaskRows(selection.token, ordinary, productFacts, query.filter!, query.q);
     const dispatchById = new Map(model.dispatches.map(value => [value.row.id, value]));
     const productById = new Map(productFacts.map(value => [value.id, value]));
-    const dispatchFacts = tasks.flatMap(({ task }) => {
+    const dispatchFacts = tasks.flatMap(({ task, closure }) => {
       if (task.group !== "pending_dispatch" || !task.target.id) return [];
       const dispatch = dispatchById.get(task.target.id);
       if (!dispatch || !["overdue", "today"].includes(dispatch.row.group)) throw new ApiError("TEMPORARILY_UNAVAILABLE");
       const matches = !query.q || dispatch.productIds.some(id => productById.get(id)?.name.normalize("NFC").toLowerCase().includes(query.q!));
-      return matches ? [{ dispatch: dispatch.row, urgent: task.urgent, searchMatched: !!query.q }] : [];
+      return matches ? [{ dispatch: dispatch.row, urgent: task.urgent, searchMatched: !!query.q, closure }] : [];
     });
     const folded = foldHomeDispatchRows(dispatchFacts, query.filter!, coverage.state === "complete", query.expandDispatch ?? false, query.selectedBatchId);
-    const dispatchRows: S["HomeTaskRow"][] = folded.rows.map(({ dispatch, urgent }) => ({ id: dispatch.id, kind: "dispatch", group: "pending_dispatch",
-      displayName: dispatch.supplierName, representativeProductId: null, productCount: 0, matchedProductName: null, taskCount: 1, urgent, sortRevenue: null, dispatch }));
+    const dispatchRows: S["HomeTaskRow"][] = folded.rows.map(({ dispatch, urgent, closure }) => ({ id: dispatch.id, kind: "dispatch", group: "pending_dispatch",
+      displayName: dispatch.supplierName, representativeProductId: null, productCount: 0, matchedProductName: null, taskCount: 1, urgent, sortRevenue: null, dispatch,
+      ...(closure ? { state: closure.state } : {}) }));
     const firstGroup = projected.rows.filter(row => row.group === "shipping_deadline"), rest = projected.rows.filter(row => row.group !== "shipping_deadline");
     const all = [...firstGroup, ...dispatchRows, ...rest], total = projected.rows.length + (folded.total ?? folded.rows.length);
     const page = all.slice(selection.after, selection.after + query.limit + 1), visible = page.slice(0, query.limit), hasMore = page.length > query.limit;
