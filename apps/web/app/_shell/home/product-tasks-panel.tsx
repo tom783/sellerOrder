@@ -1,7 +1,7 @@
 "use client";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef } from "react";
-import { productSchema } from "../api.ts";
+import type { IndexProduct } from "../api.ts";
 import { ProductOverview } from "../product-detail.tsx";
 import { ReadStatus } from "../read-status.tsx";
 import { ClaimDetailResult } from "./claim-delivery-controls.tsx";
@@ -9,15 +9,17 @@ import { useClaimDelivery, useClaimDeliveryResult } from "./claim-delivery-state
 import { isClosedTask } from "../home-api.ts";
 import { useHomeFilter } from "./filter-state.ts";
 import { isProductId, tasksOf, useShownTasks } from "./product-tasks.ts";
+import { ReadRecheck } from "./read-recheck.tsx";
 import { closedTaskLabel, inFilter, taskIdentity, taskInRow } from "./task-rows.ts";
 import { productHead, SelectionHead } from "./selection-head.tsx";
 import { useHomeSelection } from "./selection-state.tsx";
 import { TaskActions, TaskFolds, TaskHead, TaskNotices, TaskResolved } from "./task-detail.tsx";
 import { taskDue, taskName } from "./task-format.ts";
-import { taskKindView, type TaskBodyProps } from "./task-kinds.tsx";
-import { latest, useCheckedRead } from "./use-checked-read.ts";
+import { taskKindView, type TaskBodyProps, type TaskKindView } from "./task-kinds.tsx";
+import { latest, type CheckedRead } from "./use-checked-read.ts";
 import { useNow } from "./use-now.ts";
 import { focusList, useRecheck } from "./use-recheck.tsx";
+import { useTaskProduct } from "./use-task-product.ts";
 import { useAddressedTask, useViewed } from "./use-viewed.ts";
 
 /** 고른 상품의 할 일 상세. 할 일이 없는 상품은 상품 화면과 같은 상세를 보인다. 할 일이 하나면 머리도 그 종류의 글을 쓴다. */
@@ -25,20 +27,19 @@ export function ProductTasksPanel({ productId: picked }: { productId: string }) 
   const productId = picked.toLowerCase(), validProduct = isProductId(productId);
   const { homeFilter } = useHomeFilter(), { row, rowState, rowSettled, addressedTask: initialTask, dropProduct, returnedFromDetail, awaitingTaskChoice, chooseAfterDetailReturn } = useHomeSelection();
   const search = useSearchParams(), now = useNow();
+  const directlyOpenedProduct = search.has("product") && initialTask === null && row === null;
   const shown = useShownTasks(productId, "product", rowState), { check, failed, round, fresh } = shown;
   const { clear } = useClaimDelivery(), { result, confirmation } = useClaimDeliveryResult(productId, shown);
-  const path = `/v1/products/${encodeURIComponent(productId)}`;
-  const period = new URLSearchParams();
-  for (const name of ["from", "to"]) if (search.get(name)) period.set(name, search.get(name)!);
-  const read = useCheckedRead(validProduct ? (period.size ? `${path}?${period}` : path) : null, productSchema, round);
-  // 기간 없이 읽으면 최근 30일이다. 주소에 고른 기간이 있을 때만 따로 읽는다.
-  const recent = useCheckedRead(validProduct && period.size ? path : null, productSchema, round);
   const found = check ? tasksOf(check, productId, homeFilter, row) : [];
   const success = result?.phase.kind === "detail" ? result : null;
   const tasks = success ? found.filter(task => taskIdentity(task) !== success.taskKey) : found;
   const { unresolved, evidence: addressed } = useAddressedTask(productId, initialTask, found, shown, productId);
   // 어느 줄의 일을 펼지는 목록이 정한다. 주소만으로 정해지지 않으면 목록이 정할 때까지 기다린다. 먼저 펴 두면 보던 일이 바뀐다.
   const waiting = !success && !returnedFromDetail && tasks.length > 1 && !rowSettled && !tasks.some(task => taskIdentity(task) === initialTask || row !== null && inFilter(task, homeFilter) && taskInRow(task, row));
+  const single = tasks.length === 1 && !returnedFromDetail, view = single ? taskKindView(tasks[0]!) : null;
+  const overview = !tasks.length && !success && shown.error?.httpStatus !== 404;
+  const photo = view?.photo === true && !(rowState && !fresh && row !== null && taskInRow(tasks[0]!, row) && inFilter(tasks[0]!, homeFilter));
+  const read = useTaskProduct(validProduct && (overview && (directlyOpenedProduct || check !== null || failed) || photo) ? productId : null, round, overview);
   const product = latest(read.value) ?? null;
   const name = product?.name ?? tasks[0]?.products.find(value => value.productId === productId)?.productName;
 
@@ -79,23 +80,31 @@ export function ProductTasksPanel({ productId: picked }: { productId: string }) 
     <SelectionHead label={productHead} />
     {inlineResult}
     {notice}
-    {!check && !failed ? <>{name && <TaskHead name={name} />}{read.error || !name ? <ReadStatus label="상품 상세" error={read.error} onRetry={read.retry} /> : checking}</>
+    {!check && !failed ? <>{name && <TaskHead name={name} />}{checking}</>
       : product ? <ProductOverview product={product} /> : <ReadStatus label="상품 상세" error={read.error} onRetry={read.retry} />}
   </div>;
-  const single = tasks.length === 1 && !returnedFromDetail, view = single ? taskKindView(tasks[0]!) : null;
   const body = (task: typeof tasks[number]) => {
     if (rowState && !fresh && row !== null && taskInRow(task, row) && inFilter(task, homeFilter)) return <TaskResolved />;
-    const { Body, Actions } = taskKindView(task);
-    const props: TaskBodyProps = { task, productId, product: read.value, recent: period.size ? recent.value : read.value, single, now, round, fresh };
-    return <><Body key={taskIdentity(task)} {...props} />{fresh && Actions && <TaskActions><Actions {...props} /></TaskActions>}</>;
+    return <ProductTaskContents key={taskIdentity(task)} task={task} productId={productId} view={taskKindView(task)} single={single}
+      now={now} round={round} fresh={fresh} headerProduct={photo ? read : undefined} />;
   };
   return <div ref={panel} data-behind={behind}>
     <SelectionHead label={view?.head ?? productHead} />
-    <TaskHead name={success?.name ?? view?.title?.(tasks[0]!) ?? name!} photo={view?.photo ? product?.thumbnailUrl : null} />
+    <TaskHead name={success?.name ?? view?.title?.(tasks[0]!) ?? name!} photo={photo ? product?.thumbnailUrl : null} />
     {success && <ClaimDetailResult entry={success} />}
     {notice}
     {checkingEvidence && checking}
     {single ? <div key={productId} className="task-single" tabIndex={-1}>{body(tasks[0]!)}</div>
       : tasks.length > 0 && <TaskFolds key={JSON.stringify([productId, homeFilter, row, initialTask])} initialTask={initialTask} startCollapsed={returnedFromDetail} onOpen={onFoldOpen} onChoose={clear} items={tasks.map(task => ({ id: taskIdentity(task), name: `${taskName(task)} · 1건`, due: isClosedTask(task.state) ? { at: null, label: closedTaskLabel(task.state)! } : taskDue(task, now), urgent: task.urgent && !isClosedTask(task.state), body: body(task) }))} />}
   </div>;
+}
+
+function ProductTaskContents({ view: { Body, Actions, productRead, legacyChannels }, headerProduct, ...props }:
+  Omit<TaskBodyProps, "product" | "recent"> & { view: TaskKindView; headerProduct?: CheckedRead<IndexProduct> }) {
+  const { task, productId, round, fresh } = props;
+  const detail = useTaskProduct(!headerProduct && (productRead || legacyChannels && task.salesChannels === undefined) ? productId : null, round);
+  const read = headerProduct ?? detail;
+  const body = { ...props, product: read.value, recent: read.value };
+  return <><Body {...body} />{fresh && Actions && <TaskActions><Actions {...body} /></TaskActions>}
+    <ReadRecheck target={productRead === "recent" ? "recentSales" : "productDetails"} reads={[read]} /></>;
 }

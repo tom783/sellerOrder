@@ -2,13 +2,13 @@
 import "./task-list.css";
 import "./task-badges.css";
 import Link from "next/link";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { z } from "zod";
 import { Button, controlClass } from "../controls/button.tsx";
 import type { ReadFailure } from "../api.ts";
 import { homeTaskRowPageSchema, sameHomeSnapshot, staleZero, taskCheck, type HomeSummary, type TaskRow } from "../home-api.ts";
-import { IndexFrame, ProductIndexContent, productFrame, type ProductIndexProps } from "../product-index.tsx";
+import { IndexFrame } from "../product-index.tsx";
 import { ReadStatus } from "../read-status.tsx";
 import { usePagedRead } from "../use-paged-read.ts";
 import { useWorkData } from "../work-data.tsx";
@@ -34,7 +34,7 @@ const unsupportedServer = "BAD_REQUEST";
 const batchIds = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
 
 /** 손대야 할 일 목록(T277-230). */
-export function TaskList({ products }: { products: ProductIndexProps }) {
+export function TaskList({ search, legacy }: { search: ReactNode; legacy: ReactNode }) {
   const { home, productQuery: query } = useWorkData();
   const { homeFilter } = useHomeFilter();
   const { productId, batchId, taskKey, addressedTask, row: opened, rowState, selectedRowName, settleRow, unrelatedSelected, selectUnrelated, clearUnrelated, undecided, suggest, expanded, setExpanded, missed, returnedFromDetail, awaitingTaskChoice } = useHomeSelection();
@@ -150,8 +150,8 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
     if (target && target.tagName === "H2") target.tabIndex = -1;
     restoreClaimFocus(outcome, target);
   }, [outcome, live]);
-  if (old) return <IndexFrame {...productFrame(products)}><ProductIndexContent {...products} /></IndexFrame>;
-  return <IndexFrame label="할 일 표시줄" search={products.search} top={<div className="task-list-top">
+  if (old) return legacy;
+  return <IndexFrame label="할 일 표시줄" search={search} top={<div className="task-list-top">
     {outcome?.phase.kind === "list" && <p className="task-list-checking" role="status">{outcome.phase.text}</p>}
     {!outcome && (missed !== null || awaitingTaskChoice) && <p className="task-list-checking" role="status">보던 할 일은 처리됐거나 없어졌어요</p>}
     {checking && (any || query) && <p className="task-list-checking" role="status">확인한 할 일부터 보여 드려요. 나머지는 확인하고 있어요</p>}

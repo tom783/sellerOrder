@@ -1,4 +1,4 @@
-import { fixtureProductId } from "./fixtures.ts";
+import { fixtureProductId, problem, productPage } from "./fixtures.ts";
 import { expect, test, type Page } from "@playwright/test";
 import { future } from "./dispatch-fixture.ts";
 import { afterDueRow, allRows, batchRow, batches, cancelRow, deadlineRow, due, id, listApi, longRow, lowStockRow, manyBatches, otherRow, productRow, sharedRow, soldOutRow, supplierNameRow, tasks, unlinkedClaimRow, unlinkedSaleRow } from "./task-list-data.ts";
@@ -429,4 +429,43 @@ for (const width of [1440, 1024, 768, 390, 360, 320]) test(`${width}에서 긴 �
   await page.goto("/"); await expect(rows(page)).toHaveCount(12);
   const wait = rows(page).filter({ hasText: "해남예시농산" }).locator("strong"); expect(await wait.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true); // 공급처 줄의 건수와 까닭은 잘리지 않는다.
   expect(await page.evaluate(() => [document.documentElement, ...document.querySelectorAll(".work-surface, .work-list, .task-results, .task-row, .task-note, .task-fold-row, .task-unrelated, .task-normal")].filter(element => element.scrollWidth > element.clientWidth).map(element => `${element.className} ${element.scrollWidth} ${element.clientWidth}`))).toEqual([]);
+});
+
+
+test("할 일 목록은 대시보드와 상품 목록 없이 열리고 구형 목록은 표시할 때 불러온다", async ({ page }) => {
+  let release!: () => void;
+  const scene = await listApi(page, { items: [deadlineRow, soldOutRow], hold: new Promise<void>(resolve => { release = resolve; }) });
+  const reads: string[] = [];
+  page.on("request", request => {
+    const path = new URL(request.url()).pathname;
+    if (path === "/v1/dashboard" || path === "/v1/products") reads.push(path);
+  });
+  await page.goto("/");
+  try {
+    await expect(list(page).getByText("할 일을 확인하고 있어요").first()).toBeVisible();
+    expect(reads).toEqual([]);
+  } finally { scene.hold = undefined; release(); }
+  await expect(rows(page)).toHaveCount(2);
+  await expect(opened(page)).toHaveText(/하우스 고당도 감귤/);
+  await expect(page.locator(".metric-value")).toHaveText(["4", "3", "0", "1"]);
+  expect(reads).toEqual([]);
+
+  scene.status = 400;
+  let attempt = 0, resume!: () => void;
+  const held = new Promise<void>(resolve => { resume = resolve; });
+  await page.route("**/v1/products?*", async route => {
+    if (++attempt === 1) {
+      await held;
+      return route.fulfill({ status: 503, json: problem("TEMPORARILY_UNAVAILABLE", 503, true) });
+    }
+    return route.fulfill({ json: productPage });
+  });
+  await page.reload();
+  const products = page.getByRole("region", { name: "상품 목록", exact: true });
+  try { await expect(products.getByRole("status")).toContainText("상품 목록 불러오는 중"); }
+  finally { resume(); }
+  await expect(products.getByRole("alert")).toBeVisible();
+  await products.getByRole("button", { name: "다시 시도" }).click();
+  await expect(products.locator(".product-index-row").first()).toBeVisible();
+  expect(reads).toEqual(["/v1/products", "/v1/products"]);
 });

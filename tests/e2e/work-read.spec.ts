@@ -159,13 +159,12 @@ test("홈 요약과 메뉴 읽기는 같은 수를 내고 각 화면에서 필�
   await expect(page.getByRole("region", { name: "보낼 발주", exact: true })).toContainText("주문 63건");
   const home = page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name: /^홈/ });
   await expect(home).toHaveText("홈");
-  await expect.poll(() => dashboards).toBe(1); // 판매처 상태는 홈 요약보다 늦게 물을 수 있다.
-  expect([dashboards, summaries, menus]).toEqual([1, 1, 0]);
+  expect([dashboards, summaries, menus]).toEqual([0, 1, 0]);
   for (const name of ["상품", "주문·발주", "설정"]) {
     await page.getByRole("navigation", { name: "주 메뉴", exact: true }).getByRole("link", { name, exact: true }).click();
     await expect(home.locator(".urgent-count")).toContainText("127");
   }
-  expect([dashboards, summaries, menus]).toEqual([1, 1, 1]); // 홈을 떠날 때 메뉴 수를 한 번 읽는다.
+  expect([dashboards, summaries, menus]).toEqual([0, 1, 1]); // 홈을 떠날 때 메뉴 수를 한 번 읽는다.
   await home.click();
   await expect(page.locator(".metric-value").nth(1)).toHaveText("127");
   await expect(home).toHaveText("홈");

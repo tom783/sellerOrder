@@ -48,7 +48,7 @@ test("표시줄이 없는 옛 서버의 홈은 같은 제품 목록을 쓰고 �
   const listQueries = requests.filter(url => url.pathname === "/v1/products");
   expect(new Set(listQueries.map(url => url.search)).size).toBe(1);
   expect(listQueries.every(url => url.searchParams.get("sort") === "work_priority")).toBe(true);
-  expect(requests.filter(url => url.pathname === "/v1/dashboard")).toHaveLength(2); // 최초 진입과 새로고침
+  expect(requests.filter(url => url.pathname === "/v1/dashboard")).toHaveLength(0); // 상세가 상품을 표시하는 동안에는 대시보드가 필요 없다.
 });
 
 test("홈 검색은 선택 상품과 독립이며 풀기·제품 화면 전환에도 검색과 순서를 유지한다", async ({ page }) => {
