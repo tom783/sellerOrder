@@ -22,12 +22,12 @@ jobs:
           persist-credentials: false
       - name: 측정 대상 확인
         run: |
-          git merge-base --is-ancestor b42307020844082912d6eab7ef38e489f28ef7f7 HEAD
-          test -z "$(git diff --name-only b42307020844082912d6eab7ef38e489f28ef7f7 HEAD | sed '\|^scripts/perf/remeasure/|d;\|^\.github/workflows/perf-remeasure-t277-383\.yml$|d')"
+          git merge-base --is-ancestor 480739b8bfefb08ab818fdeb1cc98d147e54b56e HEAD
+          test -z "$(git diff --name-only 480739b8bfefb08ab818fdeb1cc98d147e54b56e HEAD | sed '\|^scripts/perf/remeasure/|d;\|^\.github/workflows/perf-remeasure-t277-383\.yml$|d')"
           echo "CI_DEADLINE=$(( $(date +%s) + 870 ))" >> "$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/t277383-raw"
           git rev-parse HEAD > "$RUNNER_TEMP/t277383-raw/workflow-head.txt"
-          git rev-parse b42307020844082912d6eab7ef38e489f28ef7f7 > "$RUNNER_TEMP/t277383-raw/application-head.txt"
+          git rev-parse 480739b8bfefb08ab818fdeb1cc98d147e54b56e > "$RUNNER_TEMP/t277383-raw/application-head.txt"
       - uses: ./.github/actions/pnpm
       - name: 웹 빌드와 Chromium 준비
         run: |
