@@ -35,6 +35,7 @@
   "HomeTaskCheckState": [],
   "HomeTaskClaim": ["shipped", "type"],
   "HomeTaskClaimKind": [],
+  "HomeTaskClosedState": [],
   "HomeTaskConnectionCheck": ["optionName", "previousProduct", "previousProduct/optionName", "previousProduct/productName", "productName", "productName/before", "reason"],
   "HomeTaskConnectionScope": ["jobKind", "kind", "readKind"],
   "HomeTaskDeadline": ["kind", "when", "when/precision"],

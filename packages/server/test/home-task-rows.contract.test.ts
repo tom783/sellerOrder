@@ -75,6 +75,21 @@ describe("홈 표시줄과 확인 상태 계약", () => {
       }
     }
   });
+  it("종료 값은 표시줄의 선택 필드이고 종료 처리 줄에는 조치가 없다", () => {
+    const row = rows(facts)[0]!;
+    const task: S["HomeTask"] = {
+      id: "done", processingAction: "connection", target: { kind: "connection", id: "source", salesSourceId: null, listingIdentity: null },
+      category: "연결·실행기", urgent: false, relation: "unrelated", products: [], state: "해결됨",
+      dueAt: null, reason: "연결을 확인해 주세요", affectedCount: 1, actions: [],
+    };
+    for (const state of ["해결됨", "자동해소됨"] as const) {
+      check("HomeTaskRow", { ...row, state });
+      check("HomeTask", { ...task, state });
+      check("HomeTask", { ...task, state, actions: ["resolve"] }, false);
+    }
+    check("HomeTaskRow", row);
+    check("HomeTaskRow", { ...row, state: "열림" }, false);
+  });
   it("공통 일과 상품 전용 일은 별도 두 줄·두 건이고 비대표 검색은 대표를 유지한다", () => {
     const all = rows(facts);
     expect(all).toHaveLength(2);
