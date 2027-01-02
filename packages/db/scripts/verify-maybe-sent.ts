@@ -1,5 +1,8 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { one } from "./dispatch-calendar-fixture.ts";
 import { GONE, LASTONLY, LEFT, ORDERS, type Scene } from "./line-left-unsent-fixture.ts";
+import * as h from "./manual-handoff-fixture.ts";
 import { LEAVING, maybeGround } from "./maybe-sent-fixture.ts";
 import type { Edit } from "./supplier-switch-fixture.ts";
 
@@ -59,6 +62,29 @@ try {
     { // 앞의 차수에서 이미 빠진 주문은 지금 차수를 보내는 중이어도 옮기는 검사가 앞의 차수를 보고 막는다
       const v = await t.leave(await unsure(), "줄만 끝냄"); await t.load(v, "검토대기"); await t.move(db, v.y!, "PO-04", ",frozen_at=clock_timestamp()"); await step(); await deny("다음 발주를 보내는 중에 공급처만 바꾸고 옮기는 검사를 당김", gone, pulled(v)); await needed("앞의 차수를 마지막 실패만 보면 지금 차수의 줄만 남음", [LASTONLY], pulled(v), STRAY); }
     ok("MS07 받은 차수의 보류 주문과 보내는 중인 주문: 줄을 끝내는 쪽은 결과를 기다리는 검사가, 공급처만 바꾸는 쪽은 줄과 공급처를 견주는 검사가 먼저 막고, 옮기는 검사만 당겨도 거부");
+  }
+  { // 확인 창의 "이미 받았을 수 있는 주문 {n}건"은 고르는 조회가 두기로 한 주문에서 DB.md §27.6.1의 조회로 센다. 파일을 받은 주문과 겹치면 여기에만 센다
+    const contract = await readFile(new URL("../../../docs/contracts/DB.md", import.meta.url), "utf8"), found = contract.split("<!-- sql:count-maybe-received -->\n```sql\n"); assert.equal(found.length, 2); const sql = found[1]!.split("\n```")[0]!;
+    const count = async (runs: string[], text = sql) => (await db.query(text, [runs])).rows[0].maybe_received as number, file = async (v: Scene, x = v.x, s = v.g.s) => { await h.download(db, await t.sheetOf(s, x)); await step(); };
+    /** 같은 공급처의 다음 발주가 직접 전달로 끝나 파일을 받는다. */
+    const beyond = async (v: Scene) => { const w = { ...v, how: "줄만 끝냄" as const }, y = await t.onward(w); await t.sendOff(y); await t.lost(y, "manual_handoff"); await file(v, y); return v; };
+    const scenes: [name: string, fate: "sent" | "move", n: number, v: Scene][] = [
+      ["모르는 실패", "sent", 1, await failed(nil)],
+      ["모르는 실패 뒤 확실한 실패", "sent", 1, await unsure()],
+      ["그 차수에서 뺌", "sent", 1, await t.leave(await unsure(), "줄만 끝냄")],
+      ["그 차수에서 빠져 다음 발주에서 파일을 받음", "sent", 1, await beyond(await t.leave(await unsure(), "줄만 끝냄"))],
+      ["파일을 받음", "sent", 0, await (async () => { const v = await failed("manual_handoff"); await file(v); return v; })()],
+      ["모르는 실패 뒤 직접 전달로 파일을 받음", "sent", 1, await (async () => { const v = await t.again(await failed(nil), "manual_handoff"); await file(v); return v; })()],
+      ["모르는 실패 전에 빠져 다음 발주에서 파일을 받음", "sent", 0, await (async () => { const v = await t.ended(await t.make()); await t.start(v); await step(); await t.fail(v, nil); await step(); return beyond(v); })()],
+      ["재확인에서 제외돼 나가지 않은 차수가 모르는 실패, 다음 발주에서 파일을 받음", "sent", 0, await (async () => { const v = await t.make({ frozen: false }); await t.exclude(v); await step(); await t.start(v); await step(); await t.fail(v, nil); await step(); await end(v); await step(); return beyond(v); })()],
+      ["모르는 실패 뒤 받고 품절로 답해 대체 공급처로 간 뒤 거기서 파일을 받음", "sent", 0, await (async () => { const v = await unsure(); await t.resend(v.x); await t.got(v); await t.soldOut(v); await step(); await t.substitute(v, v.g.to); await step(); const w = { ...v, g: { ...v.g, s: v.g.to, to: v.g.s } }; return beyond(w); })()],
+      ["확실한 실패", "move", 0, await failed()],
+    ];
+    const pick = async (v: Scene) => (await t.attempt(db, async () => (await t.change(db, t.supplierPlan(v.g))).fates[v.i.item])).value;
+    for (const [name, fate, n, v] of scenes) { same(`${name}: 고르는 조회`, fate, await pick(v)); same(`${name}: 센 수`, n, await count([v.i.run])); }
+    const sent = scenes.filter(([, fate]) => fate === "sent"), runs = sent.map(([, , , v]) => v.i.run), want = sent.reduce((n, [, , k]) => n + k, 0); same("함께 센 수", want, await count(runs)); same("둠에서 뺀 나머지는 파일을 받은 주문", 4, runs.length - want);
+    for (const [label, cut] of [["공급처", " AND l.supplier_id = f.supplier_id"], ["모르는 실패 전에 빠진 줄", " AND l.left_unsent IS NOT TRUE"], ["받았는지 모르는 까닭", /\n {2}AND \(k\.transition_id[^\n]*/], ["재확인에서 제외된 줄", /\n {2}AND NOT EXISTS \(SELECT 1 FROM po_exclusions[\s\S]*'전송중'\)\)/]] as const) { const less = sql.replace(cut, ""); assert.notEqual(less, sql, `${label}: 뺄 자리`); assert.notEqual(await count(runs, less), want, `변이 ${label}: 수가 그대로`); process.stdout.write(`변이 세는 조회에서 ${label} 조건을 뺌: 수가 달라짐\n`); }
+    ok(`MS08 앱 역할이 새 함수 없이 이미 받았을 수 있는 주문을 셈: 둔 주문 ${runs.length}건 가운데 ${want}건, 나머지 ${runs.length - want}건은 파일을 받은 주문`);
   }
   await db.query("ROLLBACK"); process.stdout.write(`T277-401 받았는지 모르는 실패가 있던 차수 ${t.total()}건 통과, 변이 ${t.kills()}가지\n`);
 } finally { await t.e.close(); }

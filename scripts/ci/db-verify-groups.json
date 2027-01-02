@@ -402,6 +402,18 @@
     [
       "node",
       "scripts/verify-po-line-number-concurrency.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-send-event-order.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-maybe-sent.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-maybe-sent-substitute.ts"
     ]
   ]
 }
