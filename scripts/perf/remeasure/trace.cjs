@@ -4,23 +4,28 @@ const { Socket } = require("node:net");
 const { AsyncLocalStorage } = require("node:async_hooks");
 const { createHash } = require("node:crypto");
 const { performance } = require("node:perf_hooks");
+const { requestCpu, loopWindows, poolTiming } = require("./runtime.cjs");
 const contexts = new AsyncLocalStorage();
 const connections = new WeakMap();
 const dbPort = Number(process.env.PERF_PG_PORT);
 const log = value => process.stdout.write("PERF " + JSON.stringify(value) + "\n");
+const cpu = requestCpu(contexts);
+loopWindows(log);
+poolTiming(contexts, log, require(process.env.PERF_PG_MODULE).Pool);
 
 const httpEmit = http.Server.prototype.emit;
 http.Server.prototype.emit = function (name, ...args) {
   const id = name === "request" ? args[0].headers["x-perf-sample"] : null;
   if (!id || !/^m[0-9]{1,6}$/.test(id) || !args[0].url.startsWith("/v1/")) return httpEmit.call(this, name, ...args);
   const started = performance.now();
-  const entry = { id, sqlCount: 0, pids: new Set(), pidsAt: {}, sqlErrors: [] };
+  const entry = { id, cpuUs: 0, sqlCount: 0, pids: new Set(), pidsAt: {}, sqlErrors: [] };
   args[1].once("finish", () => {
-    log({ type: "http", id, status: args[1].statusCode, trace: args[1].getHeader("x-request-id"),
-      at: Date.now(), ms: performance.now() - started, sqlCount: entry.sqlCount,
+    const ended = performance.now(), cpuMs = cpu.finish(entry);
+    log({ type: "http", id, started, ended, cpuMs, firstSql: entry.firstSql, status: args[1].statusCode, trace: args[1].getHeader("x-request-id"),
+      at: Date.now(), ms: ended - started, sqlCount: entry.sqlCount,
       pids: [...entry.pids], pidsAt: entry.pidsAt, sqlErrors: entry.sqlErrors });
   });
-  return contexts.run(entry, () => httpEmit.call(this, name, ...args));
+  return contexts.run(entry, () => cpu.scope(entry, () => httpEmit.call(this, name, ...args)));
 };
 
 function sqlstate(payload) {
@@ -43,12 +48,14 @@ function finish(state) {
   const { entry, statement, start, at, error } = current;
   const ms = performance.now() - start;
   if (error) entry.sqlErrors.push(error);
-  if (error || ms >= 60) {
+  const work = /so_option_cost_at\s*\(/i.test(statement) ? "revenue"
+    : /insert\s+into\s+"?read_snapshot_tasks"?/i.test(statement) ? "snapshot-tasks" : null;
+  if (error || ms >= 60 || work) {
     const refs = [...statement.matchAll(/\b(?:from|join|into|update|delete from|set role)\s+("?\w+"?(?:\."?\w+"?)?)/gi)]
       .map(match => match[1].replaceAll('"', ''));
     const calls = [...statement.matchAll(/\b(so_[a-z_]+)\s*\(/gi)].map(match => match[1]);
     log({ type: "sql", id: entry.id, pid: state.pid, at, ms, sqlstate: error ?? null,
-      digest: createHash("sha256").update(statement).digest("hex").slice(0, 12),
+      work, digest: createHash("sha256").update(statement).digest("hex").slice(0, 12),
       refs: [...new Set([...refs, ...calls])], leading: statement.match(/^\s*(\w+)/)?.[1] ?? "" });
   }
 }
@@ -94,7 +101,8 @@ Socket.prototype.emit = function (name, ...args) {
     this.prependListener("data", chunk => receive(state, chunk));
     this.prependOnceListener("close", () => finish(state));
   }
-  return emit.call(this, name, ...args);
+  const active = name === "data" ? connections.get(this)?.active : null;
+  return active ? cpu.scope(active.entry, () => emit.call(this, name, ...args)) : emit.call(this, name, ...args);
 };
 
 const write = Socket.prototype.write;
@@ -110,8 +118,10 @@ Socket.prototype.write = function (chunk, ...args) {
         entry.pids.add(state.pid);
         entry.pidsAt[state.pid] = at;
       }
+      const startAt = performance.now();
+      entry.firstSql ??= startAt;
       entry.sqlCount++;
-      state.active = { entry, statement: chunk.toString("utf8", start, end), start: performance.now(), at };
+      state.active = { entry, statement: chunk.toString("utf8", start, end), start: startAt, at };
     }
   }
   return write.call(this, chunk, ...args);

@@ -1,8 +1,8 @@
-name: T277-383 화면 시간
+name: T277-406 홈 동시 접속
 
 on:
   push:
-    branches: [tom783/perf-remeasure-t277-383]
+    branches: [tom783/perf-home-load-t277-406]
 
 permissions:
   contents: read
@@ -31,6 +31,8 @@ jobs:
       - uses: ./.github/actions/pnpm
       - name: 웹 빌드와 Chromium 준비
         run: |
+          git clean -fdX -- apps/web/.next apps/web/dist packages/*/dist
+          find apps packages -name node_modules -prune -o -name "*.tsbuildinfo" -type f -exec rm -f {} +
           pnpm --filter @sellerorder/web build
           cp -R apps/web/.next/static apps/web/.next/standalone/apps/web/.next/static
           pnpm exec playwright install --with-deps chromium
@@ -51,15 +53,15 @@ jobs:
           test "$(cat /sys/fs/cgroup/t277383.slice/cpu.max)" = '200000 100000'
           test "$(cat /sys/fs/cgroup/t277383.slice/cpuset.cpus.effective)" = '0-1'
           test "$(cat /sys/fs/cgroup/t277383.slice/memory.max)" = 8589934592
-      - name: 화면·첫 접속·동시 접속 측정
+      - name: 홈 화면과 첫 HTTP 묶음 측정
         timeout-minutes: 30
         env:
           PERF_DATASET: ${{ matrix.dataset }}
-          PERF_PROFILE: concurrency-rtt
+          PERF_PROFILE: home-load
         run: taskset -c 2-3 node scripts/perf/remeasure/run.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: t277383-${{ matrix.dataset }}
+          name: t277406-${{ matrix.dataset }}
           path: ${{ runner.temp }}/t277383-raw/
           if-no-files-found: error

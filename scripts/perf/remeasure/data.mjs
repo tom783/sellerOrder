@@ -51,7 +51,7 @@ export async function withDataset(label, use) {
   const { port } = reserved.address();
   await new Promise((resolve, reject) => reserved.close(error => error ? reject(error) : resolve()));
   docker("run", "--detach", "--name", name, "--publish", "127.0.0.1:" + port + ":5432",
-    "--cgroup-parent", "t277383.slice", "--env", `POSTGRES_PASSWORD=${password}`,
+    "--cgroup-parent", "t277383.slice", "--pid=host", "--env", `POSTGRES_PASSWORD=${password}`,
     "--env", `POSTGRES_DB=${base}`, "postgres:17.12-alpine", "-c", "log_lock_waits=on", "-c", "log_line_prefix=%m [%p] %e ");
   const previousUrl = process.env.DATABASE_URL;
   try {

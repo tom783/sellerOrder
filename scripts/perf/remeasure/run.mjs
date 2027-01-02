@@ -4,12 +4,12 @@ import { mkdir, readFile, writeFile, unlink } from "node:fs/promises";
 import { createServer } from "node:net";
 import { createRequire } from "node:module";
 import { cpus, loadavg, totalmem } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "@playwright/test";
 import { withDataset } from "./data.mjs";
-import { screens, placeholders, addRoundTrip, requestPath, prepareScreen } from "./browser.mjs";
+import { screens, addRoundTrip, requestPath, prepareScreen } from "./browser.mjs";
 
 const label = process.env.PERF_DATASET;
 if (!["S", "H"].includes(label)) throw new Error("합성 자료 판을 지정해야 합니다.");
@@ -17,14 +17,13 @@ const temp = process.env.RUNNER_TEMP, repo = process.cwd(), out = join(temp, "t2
 const standalone = join(repo, "apps/web/.next/standalone/apps/web");
 const groupPath = "/sys/fs/cgroup/t277383.slice";
 const unit = "t277383-web.service", origin = "https://perf.invalid", rtt = 80;
-const idleMs = 300_000, repeats = 20;
-const focused = process.env.PERF_PROFILE === "concurrency-rtt";
+const repeats = 5;
 const { Client } = createRequire(join(repo, "packages/server/package.json"))("pg");
 const load = () => loadavg().map(value => Number(value.toFixed(2)));
 const shell = (bin, args) => execFileSync(bin, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 32 * 1024 * 1024 }).trim();
 const sudo = (...args) => shell("sudo", args);
-const report = { label, profile: focused ? "concurrency-rtt" : "full", node: process.version, chrome: null, cpu: cpus()[0].model, hostCpuCount: cpus().length,
-  hostMemory: totalmem(), loadStart: load(), groups: [], placeholders, rtt, idleMs, runtime: [], requests: [] };
+const report = { label, profile: "home-load", node: process.version, chrome: null, cpu: cpus()[0].model, hostCpuCount: cpus().length,
+  hostMemory: totalmem(), loadStart: load(), groups: [], rtt, runtime: [], requests: [] };
 let next = 0;
 const id = () => "m" + ++next;
 const persist = () => writeFile(join(out, "samples.json"), JSON.stringify(report, null, 1) + "\n");
@@ -49,15 +48,17 @@ async function port() {
 async function startWeb(dataset, manifest, pg, trace = true) {
   const webPort = await port(), base = "http://127.0.0.1:" + webPort;
   const environment = join(temp, "t277383-runtime.env");
+  const standalonePg = trace ? shell("find", [dirname(dirname(standalone)), "-type", "f", "-path", "*/pg/lib/index.js"]) : "";
+  if (trace && (!standalonePg || standalonePg.includes("\n"))) throw new Error("독립 빌드의 PG 모듈을 하나로 찾지 못했습니다");
   const values = { NODE_ENV: "production", HOSTNAME: "127.0.0.1", PORT: webPort, DATABASE_URL: dataset.appUrl,
     CONSENT_MANIFEST_DIGEST: manifest, PUBLIC_ORIGIN: origin, NEXT_TELEMETRY_DISABLED: "1",
     PERF_PG_PORT: new URL(dataset.appUrl).port,
-    ...(trace ? { NODE_OPTIONS: "--require=" + join(repo, "scripts/perf/remeasure/trace.cjs") } : {}) };
+    ...(trace ? { PERF_PG_MODULE: standalonePg, NODE_OPTIONS: "--require=" + join(repo, "scripts/perf/remeasure/trace.cjs") } : {}) };
   await writeFile(environment, Object.entries(values).map(([k, v]) => k + '="' + v + '"').join("\n"), { mode: 0o600 });
   try {
     sudo("systemd-run", "--quiet", "--collect", "--unit=" + unit, "--slice=t277383.slice",
       "--uid=" + shell("id", ["-u"]), "--working-directory=" + standalone,
-      "--property=EnvironmentFile=" + environment, process.execPath, join(standalone, "server.js"));
+      "--property=EnvironmentFile=" + environment, "--property=LogRateLimitIntervalSec=0", process.execPath, join(standalone, "server.js"));
     for (let attempt = 0; attempt < 100; attempt++) {
       const health = await fetch(base + "/health", { signal: AbortSignal.timeout(700) }).catch(() => null);
       if (health?.ok && (await health.json()).service === "web") {
@@ -156,34 +157,43 @@ async function api(base, owner, path) {
   }
 }
 
-async function httpBurst(base, dataset, owners) {
-  const group = { name: "http-20-sellers", loadStart: load(), cgroupStart: await readGroupStats(), samples: [], locks: [] };
+async function httpBurst(base, dataset, owners, name, arrivalSpanMs, rounds = 2) {
+  const group = { name, arrivalSpanMs, loadStart: load(), cgroupStart: await readGroupStats(), samples: [], locks: [] };
   report.groups.push(group);
-  const stop = await startLockObserver(dataset.adminUrl);
   try {
-    await Promise.all(owners.slice(0, 20).map(async (owner, seller) => {
-      const start = performance.now(), before = load(), requests = [];
-      async function get(path) {
-        const result = await api(base, owner, path);
-        requests.push(result.measure);
-        return result;
-      }
-      let first = null;
-      await Promise.all([
-        get("/v1/seller/business-name"),
-        get("/v1/dashboard"),
-        get("/v1/products?sort=work_priority&limit=100"),
-        get("/v1/home/summary").then(async summary => {
-          if (summary.measure.status !== 200 || !summary.body?.snapshot) return;
-          const tasks = await get("/v1/home/tasks?view=rows&expandDispatch=false&homeSnapshot=" + encodeURIComponent(summary.body.snapshot));
-          if (tasks.measure.status === 200) first = performance.now() - start;
-        }),
-      ]);
-      group.samples.push({ screen: "홈 첫 HTTP 묶음", seller, first, all: requests.every(req => req.status === 200) && first !== null ? performance.now() - start : null,
-        before, load: load(), api: requests });
-    }));
+    for (let round = 0; round < rounds; round++) {
+      const stop = await startLockObserver(dataset.adminUrl);
+      const burstStart = performance.now();
+      try {
+        const samples = await Promise.all(owners.slice(0, 20).map(async (owner, seller) => {
+          const plannedMs = Math.round(seller * arrivalSpanMs / 19);
+          if (plannedMs) await delay(plannedMs);
+          const start = performance.now(), before = load(), requests = [];
+          async function get(path) {
+            const result = await api(base, owner, path);
+            requests.push(result.measure);
+            return result;
+          }
+          let first = null;
+          await Promise.all([
+            get("/v1/seller/business-name"),
+            get("/v1/dashboard"),
+            get("/v1/products?sort=work_priority&limit=100"),
+            get("/v1/home/summary").then(async summary => {
+              if (summary.measure.status !== 200 || !summary.body?.snapshot) return;
+              const tasks = await get("/v1/home/tasks?view=rows&expandDispatch=false&homeSnapshot=" + encodeURIComponent(summary.body.snapshot));
+              if (tasks.measure.status === 200) first = performance.now() - start;
+            }),
+          ]);
+          return { screen: "홈 첫 HTTP 묶음", seller, round, first, arrivalMs: start - burstStart, plannedMs,
+            all: requests.every(req => req.status === 200) && first !== null ? performance.now() - start : null,
+            before, load: load(), api: requests };
+        }));
+        group.samples.push(...samples);
+      } finally { group.locks.push(...await stop()); }
+    }
+    console.log(name, "회차", rounds, "표본", group.samples.length);
   } finally {
-    group.locks = await stop();
     group.loadEnd = load();
     group.cgroupEnd = await readGroupStats();
     await persist();
@@ -224,49 +234,43 @@ try {
     report.pgVersion = pgVersion;
     let base, wan;
     try {
-      report.stage = "자료 직후";
+      report.stage = "브라우저 대조와 계측 확인";
       base = await startWeb(dataset, manifest, pg);
-      await runScreens(browser, base, dataset, owners, "fresh-seed", [screens[0]]);
-      report.requests = journal();
-      await persist();
-      if (!report.requests.some(entry => entry.type === "http" && entry.sqlCount > 0)) throw new Error("합성 읽기의 DB 계측을 확인하지 못했습니다");
-      stopWeb();
-      report.stage = "웹·DB 재시작 직후";
-      await pg.restart();
-      base = await startWeb(dataset, manifest, pg);
-      await runScreens(browser, base, dataset, owners, "restart", [screens[0]]);
-      report.stage = "단독 대조·80ms 왕복";
       wan = await addRoundTrip(base, rtt);
       report.rttProbe = await rttProbe(base, wan.base);
-      const selected = focused ? screens.filter(screen => ["/", "/products/mapping", "/products/@product"].includes(screen[1])) : screens;
-      await runScreens(browser, base, dataset, owners, "loopback", selected, [0], repeats);
-      await runScreens(browser, wan.base, dataset, owners, "rtt80", selected, [0], repeats);
-      report.stage = "동시 접속";
-      await runScreens(browser, base, dataset, owners, "same-seller-5", [screens[0]], [0, 0, 0, 0, 0], 4, true);
-      await runScreens(browser, base, dataset, owners, "five-plus-five", [screens[0]], [0, 0, 0, 0, 0, 1, 2, 3, 4, 5], 2, true);
-      await httpBurst(base, dataset, owners);
-      if (focused) {
-        await runScreens(browser, wan.base, dataset, owners, "five-plus-five-rtt80", [screens[0]], [0, 0, 0, 0, 0, 1, 2, 3, 4, 5], 2, true);
+      await runScreens(browser, base, dataset, owners, "solo-0", [screens[0]], [0], repeats);
+      const probe = journal();
+      if (!probe.some(entry => entry.type === "http" && entry.sqlCount > 0 && entry.cpuMs > 0)
+        || !probe.some(entry => entry.type === "pool" && entry.pgCpuMs > 0)) {
+        throw new Error("요청별 연결 풀·앱·DB CPU 계측을 확인하지 못했습니다");
       }
+      await runScreens(browser, wan.base, dataset, owners, "solo-80", [screens[0]], [0], repeats);
+      report.stage = "홈 동시 접속과 분산 접속";
+      const mixed = [0, 0, 0, 0, 0, 1, 2, 3, 4, 5];
+      // Separate two repetitions and reverse the condition order for the second.
+      const cases = [
+        () => runScreens(browser, base, dataset, owners, "mixed-0", [screens[0]], mixed, 1, true),
+        () => httpBurst(wan.base, dataset, owners, "burst-80", 0, 1),
+        () => httpBurst(base, dataset, owners, "spread-0", 10_000, 1),
+        () => runScreens(browser, wan.base, dataset, owners, "mixed-80", [screens[0]], mixed, 1, true),
+        () => httpBurst(base, dataset, owners, "burst-0", 0, 1),
+        () => httpBurst(wan.base, dataset, owners, "spread-80", 10_000, 1),
+      ];
+      for (const run of [...cases, ...cases.toReversed()]) await run();
+      report.stage = "상세 계측 없는 부하 대조";
       await wan.close();
       wan = null;
+      stopWeb();
       report.requests = journal();
-      report.pgEvidence = pgEvidence(pg);
       await persist();
-      report.stage = "오래 쉰 뒤";
-      const idleStarted = Date.now();
-      await delay(idleMs);
-      report.actualIdleMs = Date.now() - idleStarted;
-      await runScreens(browser, base, dataset, owners, "idle", [screens[0]]);
-      report.stage = "계측 유무 짝 비교";
-      for (let i = 0; i < 2; i++) {
-        for (const trace of i % 2 === 0 ? [false, true] : [true, false]) {
-          stopWeb();
-          base = await startWeb(dataset, manifest, pg, trace);
-          await runScreens(browser, base, dataset, owners, "overhead-warmup", [screens[0]]);
-          await runScreens(browser, base, dataset, owners, trace ? "overhead-on" : "overhead-off", [screens[0]], [0], 5);
-        }
-      }
+      base = await startWeb(dataset, manifest, pg, false);
+      wan = await addRoundTrip(base, rtt);
+      await runScreens(browser, base, dataset, owners, "solo-off-0", [screens[0]], [0], repeats);
+      await runScreens(browser, wan.base, dataset, owners, "solo-off-80", [screens[0]], [0], repeats);
+      await runScreens(browser, base, dataset, owners, "mixed-off-0", [screens[0]], mixed, 2, true);
+      await runScreens(browser, wan.base, dataset, owners, "mixed-off-80", [screens[0]], mixed, 2, true);
+      await httpBurst(base, dataset, owners, "burst-off-0", 0);
+      await httpBurst(wan.base, dataset, owners, "burst-off-80", 0);
       report.stage = "완료";
     } finally {
       await wan?.close();
