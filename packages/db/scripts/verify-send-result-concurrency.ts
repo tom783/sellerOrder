@@ -48,6 +48,12 @@ try {
     { name: "확실한 실패 ↔ CAN-01", base: sent, send: ["PO-07:link_inactive"], other: whole, want: [[ok, ok], [hold, ok]] },
     { name: "확실한 실패 ↔ CAN-03", base: sent, send: ["PO-07:post_failed"], other: o => play(o, "CAN-03"), want: [[ok, refused(words.notSent)], [cancel, ok]] },
     ...([["보류", t.hold, hold], ["CAN-02", handed, cancel], ["CAN-01", whole, hold], ["CAN-03", (o: Order) => play(o, "CAN-03"), cancel], ["빼기", out, leave]] as [string, (o: Order) => Run, string][]).map(([n, other, w]): Pair => ({ name: `모르는 실패 ↔ ${n}`, base: sent, send: ["PO-07"], other, want: [[ok, w], [w, ok]] })),
+    // 줄 끝내기는 나중에 오면 결과를 보고 정한다. 모르는 실패가 있던 차수도 마지막 실패만 본다(T277-401)
+    { name: "다시 보내기 시작 ↔ 빼기", base: [...sent, "PO-07:post_failed"], send: ["PO-08"], other: out, want: [[ok, leave], [ok, ok]] },
+    { name: "모르는 실패 뒤 다시 보내기 시작 ↔ 빼기", base: [...sent, "PO-07"], send: ["PO-08"], other: out, want: [[ok, leave], [leave, ok]] },
+    { name: "확실한 실패 ↔ 빼기", base: sent, send: ["PO-07:post_failed"], other: out, want: [[ok, ok], [leave, ok]] },
+    ...([["빼기", out, leave], ["보류하고 빼기", held, hold], ["CAN-02", handed, cancel]] as [string, (o: Order) => Run, string][]).map(([n, other, w]): Pair => ({ name: `모르는 실패 뒤 다시 보낸 차수의 확실한 실패 ↔ ${n}`, base: [...sent, "PO-07", "PO-08"], send: ["PO-07:post_failed"], other, want: [[ok, ok], [w, ok]] })),
+    { name: "확실한 실패 뒤 다시 보낸 차수의 모르는 실패 ↔ 빼기", base: [...sent, "PO-07:post_failed", "PO-08"], send: ["PO-07"], other: out, want: [[ok, leave], [leave, ok]] },
   ];
   const lay = async (base: string[]) => { const o = await t.make("manual", ...base); o.claim = await b.save(a, play(o, "감지")) as string; return o; };
   let ran = 0;

@@ -3,7 +3,7 @@ import { GONE, LASTONLY, LEFT, ORDERS, type Scene } from "./line-left-unsent-fix
 import { LEAVING, maybeGround } from "./maybe-sent-fixture.ts";
 import type { Edit } from "./supplier-switch-fixture.ts";
 
-// T277-401 받았는지 모르는 실패가 한 번이라도 있던 차수에 들었던 주문은 뒤에 확실히 실패해도 전 공급처에 둔다(DB.md §31.2). 격리 PG17 전용.
+// T277-401 받았는지 모르는 실패가 한 번이라도 있던 차수에 들었던 주문은 뒤에 확실히 실패해도 전 공급처에 둔다(DB.md §31.2). 품절 뒤의 대체 공급처는 verify-maybe-sent-substitute.ts가 본다. 격리 PG17 전용.
 const t = await maybeGround("maybesent"), { db, ok, same, deny, allow, step, plant, needed, killedBy, unsure, failed, answered, shift, go, end } = t, nil = null as unknown as string;
 const gone = { by: GONE.by, message: GONE.message }, RESULT = { by: "so_send_result_guard", message: "보내기의 결과가 나오기 전에는 발주서에서 뺄 수 없음" };
 

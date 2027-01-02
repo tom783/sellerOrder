@@ -72,5 +72,15 @@ try {
     }
     ok("LC08 줄 끝내기와 그 전에 만든 발주 파일 받기의 두 순서, READ COMMITTED와 REPEATABLE READ");
   }
+  { // 모르는 실패가 있던 차수(T277-401). 결과 적기나 다시 보내기와 옮기기가 겹쳐도 어느 순서든 전 공급처에 남는다. 확실한 실패만 있었으면 기다렸다가 옮긴다
+    for (const [reason, maybe] of [[null, true], ["post_failed", false]] as [string | null, boolean][]) {
+      const was = maybe ? "모르는 실패가 있던 차수" : "확실한 실패만 있던 차수", take = (v: Scene) => locked(v, async c => { await end(v, c); await go(v, v.g.to, c); }), fate = maybe ? "sent" : "move", to = (v: Scene) => maybe ? v.g.s : v.g.to, rule = maybe ? GONE : undefined;
+      const resent = async () => { const v = await failed(reason as string); await start(v, "PO-08"); await step(); return v; }, sure = (v: Scene) => locked(v, c => t.move(c, v.x, "PO-07", "", { reason_code: "post_failed" })), out = async () => { const v = await resent(); await sure(v)(db); await step(); await end(v); await step(); return v; };
+      const v = await resent(); await pair(`${was}: 확실한 실패 적기, 빼고 옮기기`, sure(v), take(v), rule); same(`${was}: 확실한 실패를 기다린 뒤`, to(v), await t.supplierOf(v.i));
+      const w = await resent(); await pair(`${was}: 확실한 실패 적기, 상품의 공급처 바꾸기`, sure(w), change(w), again); same(`${was}: 다시 하면`, [fate, to(w)], [(await t.change(db, t.supplierPlan(w.g))).fates[w.i.item], await t.supplierOf(w.i)]); await step();
+      const x = await out(); await pair(`${was}: 뺀 주문, 다시 보내기와 옮기기`, on(x, "PO-08"), leave(x), rule); same(`${was}: 뺀 주문, 다시 보내는 중에`, to(x), await t.supplierOf(x.i));
+      const y = await out(); if (maybe) { const r = await outcome(pair(`${was}: 뺀 주문, 옮기기와 다시 보내기`, leave(y), on(y, "PO-08"))); h.rejected(r.error, `${was}: 먼저 온 옮기기`, GONE); for (const c of [app, rival]) await c.query("ROLLBACK"); await t.begin(); } else await pair(`${was}: 뺀 주문, 옮기기와 다시 보내기`, leave(y), on(y, "PO-08")); same(`${was}: 뺀 주문, 옮기기가 먼저`, to(y), await t.supplierOf(y.i)); }
+    ok("LC09 모르는 실패가 있던 차수의 결과 적기·다시 보내기와 옮기기의 두 순서");
+  }
   await db.query("ROLLBACK"); process.stdout.write(`T277-295 보내기 전에 빠진 줄의 두 세션 ${t.total()}건 통과\n`);
 } finally { await t.e.close(); }
