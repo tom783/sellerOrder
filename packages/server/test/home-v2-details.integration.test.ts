@@ -246,6 +246,71 @@ describe("새로 아는 기한과 가장 가까운 마감", () => {
     });
     expect(result).toEqual({ state: "uncollected", deadline: null });
   });
+  const seedDeadlineOrders = async (label: string) => {
+    const o = await pg.owner(label), v = homeValues(pg, o);
+    const run = await v.build(async () => {
+      await v.source();
+      const { option } = await v.product("발송 기한이 있는 상품");
+      const listing = await v.listing("연결된 판매 줄", "연결됨", option);
+      const first = await v.order(option, "발주전송됨", { due: hours(-1), item: { listing_id: listing } });
+      await v.order(null, "매칭필요", { due: hours(9), item: { listing_id: listing } });
+      await v.exception("listing", listing, "상품", hours(-1), true);
+      return first.run;
+    });
+    return { o, v, run };
+  };
+  const readDeadlineSummary = (token: string, snapshot?: string) => get<S["HomeSummary"]>("HomeSummary",
+    snapshot ? `/home/summary?homeSnapshot=${snapshot}` : "/home/summary", token);
+  const writeFulfillment = async <T>(o: Awaited<ReturnType<typeof pg.owner>>, write: () => Promise<T>) => {
+    await pg.setup.query("BEGIN; SET LOCAL ROLE sellerorder_app");
+    try {
+      await pg.setup.query("SELECT set_config('app.seller_id',$1,true),set_config('app.user_id',$2,true)", [o.sellerId, o.userId]);
+      const result = await write();
+      await pg.setup.query("COMMIT");
+      return result;
+    } catch (error) {
+      await pg.setup.query("ROLLBACK");
+      throw error;
+    }
+  };
+  const recordDispatch = async (v: Values, run: string) => {
+    const { rows } = await pg.setup.query<{ version: string; state_changed_at: Date }>(`UPDATE fulfillment_runs
+      SET state='발송처리완료',version=version+1,dispatched_confirmed_at=$2,marketplace_close_basis='dispatch_status'
+      WHERE id=$1 RETURNING version,state_changed_at`, [run, hours(-2)]);
+    const saved = rows[0]!;
+    await event(v, "fulfillment_id", run, "TRN-ORD-53", "발송처리완료", hours(-2),
+      { from_state: "발주전송됨", aggregate_version: saved.version, terminal_time_source: "shipment_confirmation" });
+    return saved.state_changed_at;
+  };
+  it("발송 종결을 쓴 거래가 홈 스냅숏을 만든 뒤 확정돼도 같은 마감을 읽는다", async () => {
+    const { o, v, run } = await seedDeadlineOrders("스냅숏과 겹친 발송 종결");
+    const summary = await writeFulfillment(o, async () => {
+      const changedAt = await recordDispatch(v, run);
+      // 읽기 연결이 별도 REPEATABLE READ 거래로 토큰을 만들 때 쓰기 연결은 아직 커밋하지 않았다.
+      const first = await readDeadlineSummary(o.token);
+      expect(changedAt.getTime()).toBeLessThanOrEqual(Date.parse(first.asOf));
+      return first;
+    });
+    expect(summary.nearestDeadline).toEqual({ state: "uncollected", deadline: null });
+    expect((await readDeadlineSummary(o.token)).nearestDeadline).toEqual({ state: "none", deadline: null });
+    expect((await readDeadlineSummary(o.token, summary.snapshot)).nearestDeadline).toEqual(summary.nearestDeadline);
+  });
+  it("끝난 이행에 TRN-ORD-60을 기록해도 같은 홈 스냅숏의 마감을 읽는다", async () => {
+    const { o, v, run } = await seedDeadlineOrders("발송 뒤 공급처 미발송 표시");
+    const closedAt = await writeFulfillment(o, () => recordDispatch(v, run));
+    const summary = await readDeadlineSummary(o.token);
+    expect(summary.nearestDeadline).toEqual({ state: "none", deadline: null });
+    await writeFulfillment(o, async () => {
+      const { rows } = await pg.setup.query<{ version: string; state_changed_at: Date }>(
+        "UPDATE fulfillment_runs SET version=version+1 WHERE id=$1 RETURNING version,state_changed_at", [run]);
+      const saved = rows[0]!;
+      expect(saved.state_changed_at.getTime()).toBeGreaterThan(closedAt.getTime());
+      await event(v, "fulfillment_id", run, "TRN-ORD-60", "발송처리완료", hours(-1),
+        { from_state: "발송처리완료", aggregate_version: saved.version, actor_type: "owner", actor_id: o.userId });
+    });
+    expect((await readDeadlineSummary(o.token)).nearestDeadline).toEqual(summary.nearestDeadline);
+    expect((await readDeadlineSummary(o.token, summary.snapshot)).nearestDeadline).toEqual(summary.nearestDeadline);
+  });
   it("늦게 기록한 과거 종결이 바로 가려져도 같은 홈의 임박 기한을 바꾸지 않는다", async () => {
     let item = "", run = "";
     const { o, v, summary } = await seeded("늦게 들어온 종결과 가림", async v => {
