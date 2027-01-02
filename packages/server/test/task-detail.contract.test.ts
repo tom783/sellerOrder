@@ -268,8 +268,8 @@ describe("판매처에서 처리할 할 일의 상세(T277-284)", () => {
     ]);
     const description = schemas.HomeTaskDetail.properties.cancelReplacementRecovery.description;
     expect(description).toContain("recorded와 not_applicable에서만 기존 승인 조건을 평가한다");
-    expect(guide).toContain("교환할 물건을 돌려받았는지 확인하지 못했어요.");
-    expect(guide).toContain("`판매처에서 확인하기` / `지금 확인` 버튼");
+    expect(guide.includes("교환할 물건을 돌려받았는지 확인하지 못했어요.")).toBe(true);
+    expect(guide.includes("버튼은 `판매처에서 확인하기` / `지금 확인`이다.")).toBe(true);
   });
 
   it("TRN-RET-27 교환의 재발송 취소는 회수 기록 확인 여부와 공급처 숨김 근거를 함께 준다", () => {
