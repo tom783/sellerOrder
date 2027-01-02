@@ -8,7 +8,7 @@ import pg from "pg";
 import { one } from "./dispatch-calendar-fixture.ts";
 import { environment, outcome } from "./g11-test-env.ts";
 import { GONE, ORDERS, type Scene } from "./line-left-unsent-fixture.ts";
-import { delivered, rejected, type Rule } from "./manual-handoff-fixture.ts";
+import { delivered, move, now, rejected, type Rule } from "./manual-handoff-fixture.ts";
 import { maybeGround } from "./maybe-sent-fixture.ts";
 
 // T277-401 받았는지 모르는 실패가 있던 차수의 주문을 전 공급처에 두는 판의 올리기와 되돌리기(DB.md §31.7·§31.10). 이 판까지만 본다. 격리 PG17 전용.
@@ -26,9 +26,9 @@ const stored = async () => { const all: Record<string, unknown> = {}; for (const
 const find = async (label: string, key: string, c = db) => (await c.query(documented(label))).rows.map(r => r[key] as string).sort();
 try {
   { // 시험 자료가 함수 하나를 시험용으로 바꿔 두므로 구조는 빈 DB끼리 견준다
-    await empty.migrate(before); const c = await empty.client(), old = await dump(empty.target), was = await functions(c); await empty.migrate(through); const fresh = await dump(empty.target), now = await functions(c);
-    assert.deepEqual([...now.keys()].sort(), [...was.keys()].sort(), "함수의 수와 oid가 그대로"); for (const [k, v] of was) assert.deepEqual(now.get(k)!.facts, v.facts, `${k}: 소유자·권한·설정`);
-    assert.deepEqual([...was].filter(([k, v]) => now.get(k)!.prosrc !== v.prosrc).map(([k]) => k.split(" ")[1]).sort(), CHANGED, "본문이 바뀐 함수"); assert.notEqual(fresh, old);
+    await empty.migrate(before); const c = await empty.client(), old = await dump(empty.target), was = await functions(c); await empty.migrate(through); const fresh = await dump(empty.target), after = await functions(c);
+    assert.deepEqual([...after.keys()].sort(), [...was.keys()].sort(), "함수의 수와 oid가 그대로"); for (const [k, v] of was) assert.deepEqual(after.get(k)!.facts, v.facts, `${k}: 소유자·권한·설정`);
+    assert.deepEqual([...was].filter(([k, v]) => after.get(k)!.prosrc !== v.prosrc).map(([k]) => k.split(" ")[1]).sort(), CHANGED, "본문이 바뀐 함수"); assert.notEqual(fresh, old);
     for (const q of ["find-batch-missing-events", "find-moved-after-unsure"]) assert.equal((await c.query(documented(q))).rowCount, 0, `빈 DB의 ${q}`);
     await back(empty.env); assert.equal(await dump(empty.target), old, "되돌린 구조"); assert.deepEqual(await functions(c), was, "되돌린 함수"); await empty.migrate(through); assert.equal(await dump(empty.target), fresh, "다시 올린 구조");
     process.stdout.write(`통과 MU01 함수 ${CHANGED.length}개의 본문만 바뀌고 oid·소유자·권한·설정은 그대로, 되돌린 구조는 직전 판과 글자까지 같고 다시 올린 구조도 같음\n`);
@@ -69,9 +69,12 @@ try {
   { // 이미 옮긴 주문은 새 공급처로 그대로 보낼 수 있고, 한 번 더 옮기지는 못한다. 사건이 빠진 차수는 다시 보내 받거나 빠진 사건을 채우면 이어 간다
     await t.begin(); const v = moved[0]!, c = (await t.shop()).s; rejected((await t.attempt(db, () => shift(v, c))).error, "이미 옮긴 주문을 또 옮김", GONE);
     const y = await t.open(db, v.g.to, t.past()); await t.assign(db, v.g.to, y, v.i); await step(); await t.move(db, y, "PO-01"); await t.move(db, y, "PO-02"); await step(); await t.sendOff(y); await delivered(db, await t.sheetOf(v.g.to, y)); await step(); assert.equal(await one(db, "SELECT state FROM fulfillment_runs WHERE id=$1", [v.i.run]), "발주전송됨", "이미 옮긴 주문을 새 공급처로 보냄");
+    // 앞 판에서 연결을 풀어 둔 주문은 공급처를 정하지 못한다. 전 공급처도 같다. 취소로 끝내는 길은 있다
+    for (const to of [p.s, v.g.to]) rejected((await t.attempt(db, () => t.move(db, loose.run, "ORD-03", `,supplier_id='${to}'`))).error, "앞 판에서 연결을 풀어 둔 주문의 공급처를 정함", { by: "so_run_supplier_guard", message: GONE.message });
+    const dropped = await t.attempt(db, async () => { const key = await t.claim(db, loose.item), at = await now(db); await db.query("UPDATE order_items SET external_observed_at=$2,cancel_confirmed_at=$2 WHERE id=$1", [loose.item, at]); await move(db, t.a.seller, "CAN-01", key, { at, set: { closed_at: at } }); await t.halt(db, loose.run, "ORD-34", at); }); assert.equal(dropped.error, undefined, `앞 판에서 연결을 풀어 둔 주문의 취소: ${dropped.error?.message}`);
     await t.start(other, "PO-08"); await step(); await t.arrive(other); assert.equal(await one(db, "SELECT state FROM fulfillment_runs WHERE id=$1", [other.i.run]), "발주전송됨", "사건이 빠진 차수를 다시 보내 받음");
     const filled = await t.attempt(db, async () => { await plant("INSERT INTO state_events SELECT * FROM jsonb_populate_record(NULL::state_events,$1)", [lost]); await shift(torn); }); assert.equal(filled.error, undefined, `빠진 사건을 채운 뒤 옮김: ${filled.error?.message}`); await db.query("ROLLBACK");
-    process.stdout.write("통과 MU05 이미 옮긴 주문은 새 공급처로 보낼 수 있고 또 옮기지는 못함, 사건이 빠진 차수는 다시 보내 받거나 빠진 사건을 채우면 이어 감\n");
+    process.stdout.write("통과 MU05 이미 옮긴 주문은 새 공급처로 보낼 수 있고 또 옮기지는 못함, 연결을 풀어 둔 주문은 공급처를 정하지 못하고 취소는 됨, 사건이 빠진 차수는 다시 보내 받거나 빠진 사건을 채우면 이어 감\n");
   }
   { // 이 판에서만 저장되던 것을 저장한 뒤 되돌린다
     await t.begin(); const kept = await answered("OES"); await t.download(kept); await t.mark(kept); await shift(kept); await db.query("COMMIT"); const facts = await stored(); await back(e.env); assert.deepEqual(await stored(), facts, "되돌려도 행은 그대로"); await cases("되돌린 판", false); await counts("되돌린 판"); await e.migrate(through); assert.deepEqual(await stored(), facts, "다시 올려도 행은 그대로"); await cases("다시 올린 판", true);
