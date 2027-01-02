@@ -1,0 +1,62 @@
+name: T277-383 화면 시간
+
+on:
+  push:
+    branches: [tom783/perf-remeasure-t277-383]
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    strategy:
+      fail-fast: false
+      matrix:
+        dataset: [S, H]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: 측정 대상 확인
+        run: |
+          git merge-base --is-ancestor 4b3bed11707a1afc069dd809686075c9f245486e HEAD
+          test -z "$(git diff --name-only 4b3bed11707a1afc069dd809686075c9f245486e HEAD | sed '\|^scripts/perf/remeasure/|d;\|^\.github/workflows/perf-remeasure-t277-383\.yml$|d')"
+          echo "CI_DEADLINE=$(( $(date +%s) + 870 ))" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/t277383-raw"
+          git rev-parse HEAD > "$RUNNER_TEMP/t277383-raw/workflow-head.txt"
+          git rev-parse 4b3bed11707a1afc069dd809686075c9f245486e > "$RUNNER_TEMP/t277383-raw/application-head.txt"
+      - uses: ./.github/actions/pnpm
+      - name: 웹 빌드와 Chromium 준비
+        run: |
+          pnpm --filter @sellerorder/web build
+          cp -R apps/web/.next/static apps/web/.next/standalone/apps/web/.next/static
+          pnpm exec playwright install --with-deps chromium
+      - name: 공용 CPU·메모리 제한 적용
+        run: |
+          test "$(stat -fc %T /sys/fs/cgroup)" = cgroup2fs
+          test "$(docker info --format '{{.CgroupDriver}}/{{.CgroupVersion}}')" = systemd/2
+          test "$(nproc)" -ge 4
+          cat <<'UNIT' | sudo tee /run/systemd/system/t277383.slice >/dev/null
+          [Slice]
+          AllowedCPUs=0-1
+          CPUQuota=200%
+          MemoryMax=8G
+          MemorySwapMax=0
+          UNIT
+          sudo systemctl daemon-reload
+          sudo systemctl start t277383.slice
+          test "$(cat /sys/fs/cgroup/t277383.slice/cpu.max)" = '200000 100000'
+          test "$(cat /sys/fs/cgroup/t277383.slice/cpuset.cpus.effective)" = '0-1'
+          test "$(cat /sys/fs/cgroup/t277383.slice/memory.max)" = 8589934592
+      - name: 화면·첫 접속·동시 접속 측정
+        env:
+          PERF_DATASET: ${{ matrix.dataset }}
+        run: taskset -c 2-3 node scripts/perf/remeasure/run.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: t277383-${{ matrix.dataset }}
+          path: ${{ runner.temp }}/t277383-raw/
+          if-no-files-found: error
