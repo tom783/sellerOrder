@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { fixtureProductId } from "./fixtures.ts";
-import { cancelUndelivered, connectionRequired, orderDelay, trackingInput } from "./task-kind-data.ts";
+import { cancelUndelivered, claimDelay, connectionRequired, orderDelay, trackingInput } from "./task-kind-data.ts";
 import { afterDueRow, batchRow, batches, counted, id, listApi, now, productRow, soldOutRow, tasks, unlinkedSaleRow } from "./task-list-data.ts";
 import { task } from "./task-detail-data.ts";
 
@@ -92,11 +92,14 @@ const reopenCases = [
 ];
 
 for (const example of reopenCases) {
-  for (const [mode, width] of [["보는 중", 1440], ["주소 새로고침", 390]] as const) {
-    test(`${example.name} 재열림 · ${mode}에 열린 줄의 화면으로 이동한다`, async ({ page }) => {
+  for (const [mode, width] of [["다음 쪽이 있는 목록 다시 읽기", 1440], ["다음 쪽이 있는 목록 다시 읽기", 390], ["주소 새로고침", 390]] as const) {
+    test(`${example.name} 재열림 · ${mode} (${width})`, async ({ page }) => {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      const fillers = mode === "주소 새로고침" ? [] : Array.from({ length: 50 }, (_, index) =>
+        productRow(index + 100, `${example.query} 합성 상품 ${index + 1}`, "other", null));
       const live = await listApi(page, {
-        items: [{ ...example.row, state: "자동해소됨" }], tasks: [{ ...example.task, state: "자동해소됨" }], unrelated: [0, 0],
+        items: [{ ...example.row, state: "자동해소됨" }, ...fillers], tasks: [{ ...example.task, state: "자동해소됨" }],
+        unrelated: [0, 0], rowPageSize: 50,
       });
       await page.goto("/");
       const row = page.locator(".task-row").filter({ hasText: example.row.displayName });
@@ -106,27 +109,39 @@ for (const example of reopenCases) {
       await expect(detail.getByText("이미 해소됐어요", { exact: true })).toBeVisible();
       await expect(detail.getByRole("definition").first()).toHaveText(example.name);
       const summaryReads = live.asked.summary, snapshot = live.snapshot;
-      Object.assign(live, { items: [example.row], tasks: [example.task] });
+      Object.assign(live, { items: [example.row, ...fillers], tasks: [example.task] });
       if (mode === "주소 새로고침") {
         live.snapshot = "reopened";
         await page.reload();
       } else {
+        const pagedRows = page.waitForResponse(response => {
+          const query = new URL(response.url()).searchParams;
+          return response.ok() && query.get("view") === "rows" && query.get("q") === example.query;
+        });
         const box = page.locator("input[type=search]:visible");
         await box.fill(example.query);
         await box.press("Enter");
+        expect(await (await pagedRows).json()).toMatchObject({ hasMore: true, nextCursor: "row-page:50" });
       }
       if (example.batchId) {
         await expect(page).toHaveURL(url => url.searchParams.get("batch") === example.batchId && !url.searchParams.has("task"));
         await expect(page.locator(".dispatch-summary [aria-current=true]")).toContainText(example.supplier!);
         await expect(row).toHaveAttribute("aria-current", "true");
       } else {
-        await expect(page).toHaveURL(url => url.pathname === "/products/mapping" && !url.searchParams.has("task"));
-        await expect(page.getByRole("heading", { name: "상품 연결", level: 1 })).toBeVisible();
+        await expect(detail.getByRole("heading", { level: 1 })).toHaveText(example.row.displayName);
+        await expect(detail.getByText("판매처 상품이 내 상품과 연결되지 않아 발주할 수 없어요", { exact: true })).toBeVisible();
+        await expect(row).toHaveAttribute("aria-current", "true");
+        await expect(page).toHaveURL(url => url.pathname === "/" && url.searchParams.has("task"));
+        await expect(detail.getByRole("link", { name: "상품 연결하기", exact: true })).toBeVisible();
       }
       await expect(page.getByText("이미 해소됐어요", { exact: true })).toHaveCount(0);
-      if (mode === "보는 중") {
+      if (mode !== "주소 새로고침") {
         expect(live.asked.summary).toBe(summaryReads);
         expect(live.asked.rows.some(params => params.get("q") === example.query && params.get("homeSnapshot") === snapshot)).toBe(true);
+      }
+      if (!example.batchId) {
+        await detail.getByRole("link", { name: "상품 연결하기", exact: true }).click();
+        await expect(page).toHaveURL(url => url.pathname === "/products/mapping" && !url.searchParams.has("task"));
       }
     });
   }
@@ -134,11 +149,11 @@ for (const example of reopenCases) {
 
 test("상품과 무관한 종료 줄은 키보드로 열고 목록의 이름을 상세에서 유지한다", async ({ page }) => {
   const closed = { ...orderDelay, state: "해결됨" } as const;
-  await listApi(page, { items: [soldOutRow], tasks: [closed], unrelated: [0, 1] });
+  const live = await listApi(page, { items: [soldOutRow], tasks: [closed, claimDelay], unrelated: [0, 2] });
   await page.route("**/v1/home/tasks?*scope=unrelated*", route => {
     const query = new URL(route.request().url()).searchParams;
-    return route.fulfill({ json: { items: [closed], snapshot: query.get("homeSnapshot"), asOf: now, filter: "all", scope: "unrelated",
-      category: null, coverage: "complete", nextCursor: null, hasMore: false, total: counted()(1) } });
+    return route.fulfill({ json: { items: live.tasks, snapshot: query.get("homeSnapshot"), asOf: now, filter: "all", scope: "unrelated",
+      category: null, coverage: "complete", nextCursor: null, hasMore: false, total: counted()(2) } });
   });
   await page.goto("/");
   await page.getByRole("button", { name: /상품과 무관한 할 일/ }).click();
@@ -150,11 +165,23 @@ test("상품과 무관한 종료 줄은 키보드로 열고 목록의 이름을 
   await expect(link).toHaveCSS("display", "block");
   await expect(link).toHaveCSS("outline-style", "solid");
   await expect(link).toHaveCSS("outline-width", "2px");
+  const left = (label: string) => page.locator(".unrelated-detail strong").filter({ hasText: label }).evaluate(el => el.getBoundingClientRect().left);
+  expect(await left(name)).toBe(await left("토스쇼핑 클레임 확인 지연"));
   await page.keyboard.press("Enter");
   const detail = page.locator(".home-product-detail");
   await expect(detail.getByRole("heading", { level: 1 })).toHaveText(name);
   await expect(detail.getByText("이미 해소됐어요", { exact: true })).toBeVisible();
   await expect(detail.getByText("수집 지연을 확인해 주세요.", { exact: true })).toHaveCount(0);
+
+  live.tasks = [orderDelay, claimDelay];
+  live.snapshot = "unrelated-reopened";
+  await page.reload();
+  await expect(detail.getByRole("heading", { level: 1 })).toHaveText(name);
+  await expect(detail.locator(".home-selection p")).toHaveText("상품과 무관한 할 일");
+  await expect(detail.getByText(/마지막으로 가져온 시각/)).toBeVisible();
+  await expect(detail.getByText("이미 해소됐어요", { exact: true })).toHaveCount(0);
+  await expect(detail.getByText("판매 옵션", { exact: true })).toHaveCount(0);
+  await expect(detail.getByText("처리할 일", { exact: true })).toHaveCount(0);
 });
 
 test("웹이 모르는 종류여도 종료 상태면 상세에 해소 안내를 표시한다", async ({ page }) => {

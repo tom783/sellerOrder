@@ -36,7 +36,7 @@ const batchIds = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
 export function TaskList({ products }: { products: ProductIndexProps }) {
   const { home, productQuery: query } = useWorkData();
   const { homeFilter } = useHomeFilter();
-  const { productId, batchId, taskKey, addressedTask, row: opened, rowState, closedRowName, settleRow, unrelated: unrelatedOpen, selectUnrelated, clearUnrelated, undecided, suggest, expanded, setExpanded, missed, returnedFromDetail, awaitingTaskChoice } = useHomeSelection();
+  const { productId, batchId, taskKey, addressedTask, row: opened, rowState, selectedRowName, settleRow, unrelated: unrelatedOpen, selectUnrelated, clearUnrelated, undecided, suggest, expanded, setExpanded, missed, returnedFromDetail, awaitingTaskChoice } = useHomeSelection();
   const { reportTasks } = useHomeTaskCheck();
   const { entry } = useClaimDelivery();
   const now = useNow();
@@ -81,13 +81,16 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
 
   // 주소가 할 일을 지정했거나 사라진 할 일에서 돌아왔으면 같은 상품의 다른 줄을 저절로 고르지 않는다(R493).
   const fallback = addressedTask === null && (opened === null || !data?.hasMore) ? own[0] : undefined;
-  const selected = returnedFromDetail ? undefined : own.find(row => rowKey(row) === opened) ?? fallback, selectedKey = selected ? taskKey ?? rowKey(selected) : null;
-  const selectedState = selected?.state, closedName = selectedState && selected ? rowName(selected).name : undefined;
+  // 처리 키는 상태가 바뀌어도 같은 줄을 가리킨다. 다음 쪽이 있어도 이 일치가 확정된다.
+  const selected = returnedFromDetail ? undefined : own.find(row => rowKey(row) === opened || taskKey !== null && rowProcessingTaskKey(row) === taskKey) ?? fallback;
+  const selectedKey = selected ? taskKey ?? rowKey(selected) : null;
+  const selectedState = selected?.state;
+  const selectedName = selected && (selectedState || taskKey !== null && rowProcessingTaskKey(selected) === taskKey) ? rowName(selected).name : undefined;
   useEffect(() => {
-    if (live && selectedKey !== null && (selectedKey !== opened || selectedState !== rowState || closedName !== closedRowName)) {
-      settleRow(selectedKey, selectedState, closedName);
+    if (live && selectedKey !== null && (selectedKey !== opened || selectedState !== rowState || selectedName !== selectedRowName)) {
+      settleRow(selectedKey, selectedState, selectedName);
     }
-  }, [live, selectedKey, selectedState, closedName, opened, rowState, closedRowName, settleRow]);
+  }, [live, selectedKey, selectedState, selectedName, opened, rowState, selectedRowName, settleRow]);
 
   // 처음 연 상세. 홈 안에서 열 수 있는 첫 줄, 없으면 상품과 무관한 할 일이다(R393).
   const first = live && !old ? rows.find(row => rowOpens(row).in !== "away") : undefined;

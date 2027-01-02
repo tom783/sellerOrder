@@ -51,15 +51,10 @@ export function rowProcessingTaskKey(row: TaskRow) {
   return null;
 }
 
-/** 종료 상세를 열었던 주소에서 현재 열린 할 일이 가는 곳. */
-export function reopenedTaskDestination(task: DetailTask): Extract<RowOpens, { in: "batch" | "away" }> | null {
-  if (task.target?.kind === "batch" && task.target.id && (task.processingAction === "send_batch" || task.taskKind === "dispatch_after_due")) {
-    return { in: "batch", batchId: task.target.id };
-  }
-  if (task.relation === "unlinked_sale" && task.processingAction === "mapping" && taskKey(task) === null) {
-    return { in: "away", path: "/products/mapping" };
-  }
-  return null;
+/** 다시 열린 발주는 홈의 발주 요약에서 그 발주서를 연다. */
+export function reopenedBatchId(task: DetailTask) {
+  return task.target?.kind === "batch" && (task.processingAction === "send_batch" || task.taskKind === "dispatch_after_due")
+    ? task.target.id ?? null : null;
 }
 
 /** 발주 요약에서 연결되지 않은 판매의 할 일 하나를 상세로 연다. */

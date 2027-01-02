@@ -14,9 +14,10 @@ import { ShippingDeadline } from "./shipping-deadline.tsx";
 import { StockCheck, StockDiscrepancy } from "./stock-tasks.tsx";
 import { sharedTitle, SupplierNoResponse } from "./supplier-no-response.tsx";
 import { SupplyChanged, SupplyRemoved } from "./supply-tasks.tsx";
-import { TaskResolved, TaskRows } from "./task-detail.tsx";
+import { TaskReason, TaskResolved, TaskRows } from "./task-detail.tsx";
 import { claimTaskOf, taskName } from "./task-format.ts";
 import { TrackingApplyCheck, TrackingCheck } from "./tracking-tasks.tsx";
+import { unrelatedTaskNote } from "./unrelated-tasks.tsx";
 import { UnbuiltTask } from "./unbuilt-task.tsx";
 import type { Value } from "./use-checked-read.ts";
 
@@ -114,7 +115,11 @@ function ClosedTask({ task, productId, single }: TaskBodyProps) {
 }
 const closed: TaskKindView = { Body: ClosedTask };
 const closedDispatch: TaskKindView = { ...closed, head: "발주 요약" };
-const closedUnrelated: TaskKindView = { ...closed, head: "상품과 무관한 할 일" };
+function OpenUnrelatedTask({ task, now }: TaskBodyProps) {
+  return <TaskReason urgent={task.urgent} icon="settings">{unrelatedTaskNote(task, now) ?? task.reason}</TaskReason>;
+}
+const unrelated: TaskKindView = { Body: OpenUnrelatedTask, head: "상품과 무관한 할 일" };
+const closedUnrelated: TaskKindView = { ...unrelated, Body: ClosedTask };
 
 /** 할 일의 종류를 고르는 한 곳. 새 종류는 여기에 더한다. */
 export function taskKindView(task: DetailTask): TaskKindView {
@@ -123,6 +128,7 @@ export function taskKindView(task: DetailTask): TaskKindView {
     return task.relation === "unrelated" ? closedUnrelated : closed;
   }
   if (task.newer) return unbuilt;
+  if (task.relation === "unrelated") return unrelated;
   const kind = task.taskKind ?? "", own = (kind === "inventory_out_of_stock" ? soldOutView(task) : stockViews[kind]) ?? (task.detail && supplyViews[kind]) ?? badgeView(task);
   if (own) return own;
   // 발송 기한을 넘기는 발주(send_batch)는 같은 묶음에 있어도 발주서의 할 일이다.
