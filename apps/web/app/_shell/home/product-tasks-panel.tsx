@@ -1,6 +1,6 @@
 "use client";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { IndexProduct } from "../api.ts";
 import { ProductOverview } from "../product-detail.tsx";
 import { ReadStatus } from "../read-status.tsx";
@@ -20,6 +20,7 @@ import { latest, type CheckedRead } from "./use-checked-read.ts";
 import { useNow } from "./use-now.ts";
 import { focusList, useRecheck } from "./use-recheck.tsx";
 import { useTaskProduct } from "./use-task-product.ts";
+import { UnbuiltTask } from "./unbuilt-task.tsx";
 import { useAddressedTask, useViewed } from "./use-viewed.ts";
 
 /** 고른 상품의 할 일 상세. 할 일이 없는 상품은 상품 화면과 같은 상세를 보인다. 할 일이 하나면 머리도 그 종류의 글을 쓴다. */
@@ -38,8 +39,16 @@ export function ProductTasksPanel({ productId: picked }: { productId: string }) 
   const waiting = !success && !returnedFromDetail && tasks.length > 1 && !rowSettled && !tasks.some(task => taskIdentity(task) === initialTask || row !== null && inFilter(task, homeFilter) && taskInRow(task, row));
   const single = tasks.length === 1 && !returnedFromDetail, view = single ? taskKindView(tasks[0]!) : null;
   const overview = !tasks.length && !success && shown.error?.httpStatus !== 404;
+  const foldScope = JSON.stringify([productId, homeFilter, row, initialTask]);
+  const [openedFold, setOpenedFold] = useState<{ scope: string; id: string | null }>();
+  const open = openedFold?.scope === foldScope ? openedFold.id : returnedFromDetail ? null : initialTask ?? undefined;
+  const visibleTask = single ? tasks[0] : open === null ? undefined : tasks.find(task => taskIdentity(task) === open) ?? tasks[0];
   const photo = view?.photo === true && !(rowState && !fresh && row !== null && taskInRow(tasks[0]!, row) && inFilter(tasks[0]!, homeFilter));
-  const read = useTaskProduct(validProduct && (overview && (directlyOpenedProduct || check !== null || failed) || photo) ? productId : null, round, overview);
+  // An open product detail displays the current product name. Share its read with the open task.
+  const showsCurrentName = visibleTask !== undefined && !isClosedTask(visibleTask.state) && !view?.title;
+  const headerUsesProduct = photo || showsCurrentName;
+  const needsProduct = overview && (directlyOpenedProduct || check !== null || failed) || headerUsesProduct;
+  const read = useTaskProduct(validProduct && needsProduct ? productId : null, round, overview);
   const product = latest(read.value) ?? null;
   const name = product?.name ?? selectedRowName ?? tasks[0]?.products.find(value => value.productId === productId)?.productName;
 
@@ -61,9 +70,10 @@ export function ProductTasksPanel({ productId: picked }: { productId: string }) 
     : shown;
   const { notice } = useRecheck(feedback, now, verifying ? checkingEvidence : (!unresolved || shown.busy) && check?.complete, panel);
   const onFoldOpen = useCallback((key: string | null, chosen: boolean) => {
+    setOpenedFold(previous => previous?.scope === foldScope && previous.id === key ? previous : { scope: foldScope, id: key });
     if (awaitingTaskChoice && chosen && key !== null) chooseAfterDetailReturn();
     onOpen(key, chosen);
-  }, [awaitingTaskChoice, chooseAfterDetailReturn, onOpen]);
+  }, [awaitingTaskChoice, chooseAfterDetailReturn, foldScope, onOpen]);
   useEffect(() => { if (result?.phase.kind === "list" && !tasks.length) dropProduct(); }, [result, tasks.length, dropProduct]);
   // 보이는 내용이 이번 확인의 것이 아니면 새 확인 시각을 그 위에 적지 않는다.
   const behind = check !== null && (!fresh || !tasks.length && read.value.status === "loading") ? "" : undefined;
@@ -86,7 +96,7 @@ export function ProductTasksPanel({ productId: picked }: { productId: string }) 
   const body = (task: typeof tasks[number]) => {
     if (rowState && !fresh && row !== null && taskInRow(task, row) && inFilter(task, homeFilter)) return <TaskResolved />;
     return <ProductTaskContents key={taskIdentity(task)} task={task} productId={productId} view={taskKindView(task)} single={single}
-      now={now} round={round} fresh={fresh} headerProduct={photo ? read : undefined} />;
+      now={now} round={round} fresh={fresh} read={read} />;
   };
   return <div ref={panel} data-behind={behind}>
     <SelectionHead label={view?.head ?? productHead} />
@@ -95,16 +105,13 @@ export function ProductTasksPanel({ productId: picked }: { productId: string }) 
     {notice}
     {checkingEvidence && checking}
     {single ? <div key={productId} className="task-single" tabIndex={-1}>{body(tasks[0]!)}</div>
-      : tasks.length > 0 && <TaskFolds key={JSON.stringify([productId, homeFilter, row, initialTask])} initialTask={initialTask} startCollapsed={returnedFromDetail} onOpen={onFoldOpen} onChoose={clear} items={tasks.map(task => ({ id: taskIdentity(task), name: `${taskName(task)} · 1건`, due: isClosedTask(task.state) ? { at: null, label: closedTaskLabel(task.state)! } : taskDue(task, now), urgent: task.urgent && !isClosedTask(task.state), body: body(task) }))} />}
+      : tasks.length > 0 && <TaskFolds key={foldScope} initialTask={initialTask} startCollapsed={returnedFromDetail} onOpen={onFoldOpen} onChoose={clear} items={tasks.map(task => ({ id: taskIdentity(task), name: `${taskName(task)} · 1건`, due: isClosedTask(task.state) ? { at: null, label: closedTaskLabel(task.state)! } : taskDue(task, now), urgent: task.urgent && !isClosedTask(task.state), body: body(task) }))} />}
   </div>;
 }
 
-function ProductTaskContents({ view: { Body, Actions, productRead, legacyChannels }, headerProduct, ...props }:
-  Omit<TaskBodyProps, "product" | "recent"> & { view: TaskKindView; headerProduct?: CheckedRead<IndexProduct> }) {
-  const { task, productId, round, fresh } = props;
-  const detail = useTaskProduct(!headerProduct && (productRead || legacyChannels && task.salesChannels === undefined) ? productId : null, round);
-  const read = headerProduct ?? detail;
-  const body = { ...props, product: read.value, recent: read.value };
-  return <><Body {...body} />{fresh && Actions && <TaskActions><Actions {...body} /></TaskActions>}
-    <ReadRecheck target={productRead === "recent" ? "recentSales" : "productDetails"} reads={[read]} /></>;
+function ProductTaskContents({ view: { Body, Actions, recentSales }, read, ...props }:
+  Omit<TaskBodyProps, "product" | "recent"> & { view: TaskKindView; read: CheckedRead<IndexProduct> }) {
+  const body = { ...props, product: read.value, recent: read.value, recentProductRead: read };
+  return <><Body {...body} />{props.fresh && Actions && <TaskActions><Actions {...body} /></TaskActions>}
+    {Body !== UnbuiltTask && <ReadRecheck target={recentSales ? "recentSales" : "productDetails"} reads={[read]} />}</>;
 }
