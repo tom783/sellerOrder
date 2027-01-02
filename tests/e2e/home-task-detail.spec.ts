@@ -154,11 +154,31 @@ test("모르는 값은 그 줄만 모른다고 하고 0이나 지난 값으로 �
   await expect.poll(async () => (await rows(page)).slice(2)).toEqual([["판매채널", "확인 못 함"], ["최근 30일 판매", "확인 못 함"]]);
 });
 
-test("최근 30일 판매는 주소에 고른 기간이 있어도 기간 없이 읽은 값이다", async ({ page }) => {
-  await detailApi(page, { tasks: [shipping] });
-  await page.route(`**/v1/products/${fixtureProductId(1)}*`, route => route.fulfill({ json: detailProduct({}, new URL(route.request().url()).searchParams.has("from") ? 5000 : 1248000) }));
-  await page.goto(`${home}&from=2026-12-20T15%3A00%3A00Z&to=2026-12-24T15%3A00%3A00Z`);
+test("펼친 상세의 최근 30일 판매만 읽고 실패한 표시를 다시 확인한다", async ({ page }) => {
+  await detailApi(page, { tasks: [shipping, { ...claim, state: "해결됨" }] });
+  const queries: string[] = [];
+  let answer!: () => void;
+  const pending = new Promise<void>(resolve => { answer = resolve; });
+  await page.route(`**/v1/products/${fixtureProductId(1)}*`, async route => {
+    queries.push(new URL(route.request().url()).search);
+    if (queries.length === 1) {
+      await pending;
+      return route.fulfill({ status: 503, json: problem("TEMPORARILY_UNAVAILABLE", 503, true) });
+    }
+    return route.fulfill({ json: detailProduct({}, 1248000) });
+  });
+  await page.goto(`${home}&taskDetail=${encodeURIComponent(taskIdentity(claim))}&from=2026-12-20T15%3A00%3A00Z&to=2026-12-24T15%3A00%3A00Z`);
+  await expect(detail(page).getByText("이미 해소됐어요", { exact: true })).toBeVisible();
+  expect(queries).toEqual([]);
+  const folded = detail(page).getByRole("button", { name: /^발송 마감 임박 · 1건/ });
+  try {
+    await folded.click();
+    await expect.poll(async () => (await rows(page)).at(-1)).toEqual(["최근 30일 판매", "확인 중"]);
+  } finally { answer(); }
+  await expect.poll(async () => (await rows(page)).at(-1)).toEqual(["최근 30일 판매", "확인 못 함"]);
+  await detail(page).getByRole("button", { name: "최근 30일 판매 다시 확인하기" }).click();
   await expect.poll(async () => (await rows(page)).at(-1)).toEqual(["최근 30일 판매", "1,248,000원"]);
+  expect(queries).toEqual(["", ""]);
 });
 
 test("할 일이 여럿이면 급한 하나만 펼치고 키보드로도 한 건씩 펼치고 접는다", async ({ page }) => {
