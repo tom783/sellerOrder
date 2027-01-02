@@ -63,6 +63,19 @@ try {
       const v = await t.leave(await unsure(), "줄만 끝냄"); await t.load(v, "검토대기"); await t.move(db, v.y!, "PO-04", ",frozen_at=clock_timestamp()"); await step(); await deny("다음 발주를 보내는 중에 공급처만 바꾸고 옮기는 검사를 당김", gone, pulled(v)); await needed("앞의 차수를 마지막 실패만 보면 지금 차수의 줄만 남음", [LASTONLY], pulled(v), STRAY); }
     ok("MS07 받은 차수의 보류 주문과 보내는 중인 주문: 줄을 끝내는 쪽은 결과를 기다리는 검사가, 공급처만 바꾸는 쪽은 줄과 공급처를 견주는 검사가 먼저 막고, 옮기는 검사만 당겨도 거부");
   }
+  { // 같은 판정을 쓰는 다른 저장도 함께 막힌다. 공급처가 받지 않았다고 보고 하는 일들이다. 연결 해제와 변경은 MS03이 본다
+    const owner = { actor_type: "owner", actor_id: t.a.user }, kept = { by: "so_unsent_return_guard", message: "공급처가 보냈을 수 있는" }, run = { by: "so_run_supplier_guard", message: GONE.message };
+    for (const maybe of [true, false]) { const ready = async () => t.leave(maybe ? await unsure() : await failed(), "줄만 끝냄"), was = maybe ? "모르는 실패가 있던 차수" : "확실한 실패만 있던 차수";
+      { const v = await ready(), back = async () => { await t.move(db, await t.claim(db, v.i.item, "return"), "RET-27"); }, name = `TRN-RET-27, ${was}`; if (maybe) { await deny(name, kept, back); await killedBy(name, [LASTONLY], back); } else await allow(name, back); }
+      { // 연결이 풀린 채 실린 옛 주문. 지금은 이런 주문을 실은 채 보내지 못한다(DB.md §31.4)
+        const g = await t.shop(), i = await t.order(db, g.s, null, g.option); await step(); await t.move(db, i.run, "ORD-35", "", owner); await step(); const x = await t.open(db, g.s, t.past()); await t.assign(db, g.s, x, i); const v = { g, x, i, rest: await t.order(db, g.s, x, (await t.option(db, g.s)).option), line: await t.lineOf(i) } as Scene; await step(); await t.move(db, x, "PO-01"); await t.move(db, x, "PO-02"); await step();
+        await t.before(() => t.start(v)); await step(); if (maybe) { await t.fail(v, nil); await step(); await t.before(() => t.start(v, "PO-08")); await step(); } await t.fail(v, "post_failed"); await step(); await end(v); await step();
+        const pick = () => t.move(db, i.run, "ORD-03", `,supplier_id='${g.to}'`), name = `공급처 처음 정하기, ${was}`; if (maybe) { await deny(name, run, pick); await killedBy(name, [LASTONLY], pick); } else await allow(name, pick); }
+      { const v = await ready(); await plant("UPDATE order_items SET mapping_rule_id=NULL WHERE id=$1", [v.i.item]); const y = await t.next0(v); await step();
+        const out = async () => { const r = (await db.query("SELECT p.excluded_order_item_ids o FROM purchase_orders b CROSS JOIN LATERAL so_exclude_unknown_order_quantities(b.id,b.mutation_revision,'T277-401',gen_random_uuid()) p WHERE b.id=$1", [y])).rows[0]; return [r.o, await one(db, "SELECT state FROM fulfillment_runs WHERE id=$1", [v.i.run])]; }, name = `배수 미상 제외, ${was}`, gone2 = [[v.i.item], "매칭필요"];
+        same(name, maybe ? [[], "발주대기"] : gone2, (await t.attempt(db, out)).value); if (maybe) await t.mutant(...LASTONLY, async () => same(`변이 ${name}: 마지막 실패만 보면 빠짐`, gone2, (await t.attempt(db, out)).value)); } }
+    ok("MS09 공급처가 보내지 않은 주문의 반품(TRN-RET-27), 공급처 처음 정하기, 배수 미상 제외도 모르는 실패가 있던 차수의 주문이면 막히거나 두고, 확실한 실패만 있었으면 전과 같음");
+  }
   { // 확인 창의 "이미 받았을 수 있는 주문 {n}건"은 고르는 조회가 두기로 한 주문에서 DB.md §27.6.1의 조회로 센다. 파일을 받은 주문과 겹치면 여기에만 센다
     const contract = await readFile(new URL("../../../docs/contracts/DB.md", import.meta.url), "utf8"), found = contract.split("<!-- sql:count-maybe-received -->\n```sql\n"); assert.equal(found.length, 2); const sql = found[1]!.split("\n```")[0]!;
     const count = async (runs: string[], text = sql) => (await db.query(text, [runs])).rows[0].maybe_received as number, file = async (v: Scene, x = v.x, s = v.g.s) => { await h.download(db, await t.sheetOf(s, x)); await step(); };
