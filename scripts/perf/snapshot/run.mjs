@@ -119,8 +119,8 @@ async function loadRun(arms, owners, manifest, pg, dataset) {
     const screen = async arm => { const jobs = await Promise.all(MIXED.map(s => prepareScreen(browser, arm.base, owners[s], dataset.product, screens[0], sampleId)));
       try { const from = await groupCpuMs(), samples = await Promise.all(jobs.map(j => j.sample())); return { from, homes: samples.map(s => ({ ms: s.all, first: s.first, ok: s.all !== null, requests: s.api.map(a => ({ path: a.path, status: a.status, ms: a.ms })) })) }; } finally { await Promise.allSettled(jobs.map(j => j.close())); } };
     const cases = { "고정 20명": http(FIXED, "bundle"), "혼합 10개 화면": screen, "고정 20명 #468 홈": http(FIXED, "web468"), "혼합 10개 #468 홈": http(MIXED, "web468") };
-    const rounds = Number(process.env.PERF_REPEATS ?? 5);
-    for (const [name, run] of Object.entries(cases)) for (let i = 0; i < rounds; i++) for (const arm of turn(arms, i)) {
+    const rounds = Number(process.env.PERF_REPEATS ?? 5), only = process.env.PERF_CASES?.split(",");
+    for (const [name, run] of Object.entries(cases).filter(([name]) => !only || only.includes(name))) for (let i = 0; i < rounds; i++) for (const arm of turn(arms, i)) {
       await settle(arm); const before = await groupCpuMs(), t = performance.now(), result = await run(arm); await settle(arm);
       const cpuSec = (await groupCpuMs() - (result.from ?? before)) / 1000, all = result.homes.flatMap(h => h.requests);
       const row = { name, arm: arm.name, round: i, cpuSec: +cpuSec.toFixed(3), wallMs: Math.round(performance.now() - t), done: result.homes.filter(h => h.ok).length, tried: result.homes.length, s503: all.filter(r => r.status === 503).length, requests: all.length,

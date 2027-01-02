@@ -1,0 +1,76 @@
+name: T277-410 부하 되풀이(다른 CPU 모델)
+
+on:
+  push:
+    branches: [tom783/perf-snapshot-cost-t277-410]
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    if: ${{ contains(github.event.head_commit.message, '[되풀이]') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { mode: load, dataset: S, arms: "main,p2", tag: again-load-S-1 }
+          - { mode: load, dataset: S, arms: "main,p2", tag: again-load-S-2 }
+          - { mode: load, dataset: S, arms: "main,p2", tag: again-load-S-3 }
+          - { mode: load, dataset: S, arms: "main,p2", tag: again-load-S-4 }
+          - { mode: load, dataset: H, arms: "main,p2", tag: again-load-H-1 }
+          - { mode: load, dataset: H, arms: "main,p2", tag: again-load-H-2 }
+          - { mode: rate, dataset: S, arms: "main,p2", home: bundle, tag: again-rate-S-bundle }
+          - { mode: rate, dataset: S, arms: "main,p2", home: web468, tag: again-rate-S-web468 }
+    name: ${{ matrix.tag }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: 측정 대상 확인
+        run: |
+          git merge-base --is-ancestor f6055b98cfa60fa7ba19a596ec1b53f19a18bd60 HEAD
+          test -z "$(git diff --name-only f6055b98cfa60fa7ba19a596ec1b53f19a18bd60 HEAD | sed '\|^scripts/perf/|d;\|^\.github/workflows/perf-|d;\|^packages/server/src/snapshot-write\.ts$|d;\|^packages/server/src/read-snapshot\.ts$|d;\|^packages/server/src/read-home\.ts$|d')"
+          echo "CI_DEADLINE=$(( $(date +%s) + 870 ))" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/t277383-raw"
+          git rev-parse HEAD > "$RUNNER_TEMP/t277383-raw/workflow-head.txt"
+      - uses: ./.github/actions/pnpm
+      - name: 웹 빌드
+        run: |
+          pnpm --filter @sellerorder/web build
+          cp -R apps/web/.next/static apps/web/.next/standalone/apps/web/.next/static
+          if [ "${{ matrix.mode }}" = load ]; then pnpm exec playwright install --with-deps chromium; fi
+      - name: 공용 CPU·메모리 제한 적용
+        run: |
+          test "$(stat -fc %T /sys/fs/cgroup)" = cgroup2fs
+          test "$(docker info --format '{{.CgroupDriver}}/{{.CgroupVersion}}')" = systemd/2
+          test "$(nproc)" -ge 4
+          cat <<'UNIT' | sudo tee /run/systemd/system/t277383.slice >/dev/null
+          [Slice]
+          AllowedCPUs=0-1
+          CPUQuota=200%
+          MemoryMax=8G
+          MemorySwapMax=0
+          UNIT
+          sudo systemctl daemon-reload
+          sudo systemctl start t277383.slice
+          test "$(cat /sys/fs/cgroup/t277383.slice/cpu.max)" = '200000 100000'
+          test "$(cat /sys/fs/cgroup/t277383.slice/cpuset.cpus.effective)" = '0-1'
+          test "$(cat /sys/fs/cgroup/t277383.slice/memory.max)" = 8589934592
+      - name: 측정
+        timeout-minutes: 28
+        env:
+          PERF_DATASET: ${{ matrix.dataset }}
+          PERF_MODE: ${{ matrix.mode }}
+          PERF_ARMS: ${{ matrix.arms }}
+          PERF_HOME: ${{ matrix.home }}
+          PERF_CASES: 고정 20명,혼합 10개 화면
+        run: taskset -c 2-3 node scripts/perf/snapshot/run.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: t277410-${{ matrix.tag }}
+          path: ${{ runner.temp }}/t277383-raw/
+          if-no-files-found: error
+

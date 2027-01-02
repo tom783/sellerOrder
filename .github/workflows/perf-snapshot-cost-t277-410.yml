@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   measure:
-    if: ${{ !contains(github.event.head_commit.message, '[시험만]') }}
+    if: ${{ !contains(github.event.head_commit.message, '[시험만]') && !contains(github.event.head_commit.message, '[되풀이]') && !contains(github.event.head_commit.message, '[정리]') }}
     strategy:
       fail-fast: false
       matrix:
@@ -77,6 +77,7 @@ jobs:
           if-no-files-found: error
 
   suites:
+    if: ${{ !contains(github.event.head_commit.message, '[되풀이]') && !contains(github.event.head_commit.message, '[정리]') }}
     strategy:
       fail-fast: false
       matrix:
