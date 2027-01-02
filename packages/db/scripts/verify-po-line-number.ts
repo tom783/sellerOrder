@@ -9,7 +9,7 @@ const t = await numberGround("linenumber"), { db, app, a, b, begin, ok, same, at
 const FULL = new RegExp(`^[${LETTERS}][${CHARS}]{7}$`), caught = (label: string) => { kills++; process.stdout.write(`변이 ${label}: 잡힘\n`); };
 /** 표나 trigger를 바꾼 판에서 돌리고 되돌린다. 바꾸는 문장은 반드시 구조를 바꿔야 한다. */
 async function bent<R>(sql: string, run: () => Promise<R>): Promise<R> {
-  const shape = () => one(db, "SELECT md5(string_agg(d,'|' ORDER BY d)) FROM (SELECT pg_get_constraintdef(oid)||conname d FROM pg_constraint WHERE conrelid='po_lines'::regclass UNION ALL SELECT pg_get_triggerdef(oid)||tgenabled::text FROM pg_trigger WHERE tgrelid='po_lines'::regclass) q") as Promise<string>;
+  const shape = () => one(db, "SELECT md5(string_agg(d,'|' ORDER BY d)) FROM (SELECT pg_get_constraintdef(oid)||conname d FROM pg_constraint WHERE conrelid='po_lines'::regclass UNION ALL SELECT pg_get_triggerdef(oid)||tgenabled::text FROM pg_trigger WHERE tgrelid='po_lines'::regclass UNION ALL SELECT pg_get_indexdef(indexrelid) FROM pg_index WHERE indrelid='po_lines'::regclass) q") as Promise<string>;
   await t.pull(); await db.query("SAVEPOINT bent"); const role = await one(db, "SELECT current_user"); try { await db.query("RESET ROLE"); const was = await shape(); await db.query(sql); assert.notEqual(await shape(), was, `바뀐 것이 없는 변이: ${sql}`); await db.query(`SET LOCAL ROLE ${role}`); return await run(); } finally { await db.query("ROLLBACK TO SAVEPOINT bent; RELEASE SAVEPOINT bent"); }
 }
 /** 그 규칙을 빼면 막히던 것이 저장된다. */
@@ -43,7 +43,7 @@ try {
   }
   { // 붙이기
     await begin(); const w = await waiting(600); await step(); const rows = await put(w); await step(); assert.equal(new Set(rows.map(r => r.n)).size, 600); assert(rows.every(r => FULL.test(r.n)));
-    const one1 = await waiting(1), line = (more: [string, string] | null) => () => put(one1, db, more); for (const v of ["NULL", "DEFAULT"]) { if (v === "DEFAULT") continue; assert.match((await allow(`값 ${v}`, line(["line_number", v])))![0]!.n, FULL); }
+    const one1 = await waiting(1), line = (more: [string, string] | null) => () => put(one1, db, more); const empty = await allow("번호에 NULL을 적음", line(["line_number", "NULL"])) as { n: string }[]; assert.match(empty[0]!.n, FULL);
     for (const role of ["app", "owner"] as const) for (const [label, v] of [["맞는 모양", "'C2345678'"], ["틀린 모양", "'x'"], ["빈 글", "''"]] as const) { await t.as(role); await deny(`${role}가 번호를 넣음(${label})`, { by: ASSIGN, constraint: OWNER, message: "DB가 붙임" }, line(["line_number", v])); await t.as("app"); }
     await opens("넣은 값을 거부하지 않음", await mutant(ASSIGN, "IF NEW.line_number IS NOT NULL THEN", "IF false THEN", () => attempt(db, line(["line_number", "'C2345678'"]))));
     // 고치기. 같은 값과 다른 열은 저장된다.
@@ -87,13 +87,13 @@ try {
     same("저장된 번호와 겹침", [free[0], free[1], 3], numbers(await drew([stored, ...free], two))); same("같은 문장의 앞 줄과 겹침", [free[0], free[1], 3], numbers(await drew([free[0]!, free[0]!, free[1]!], two)));
     const end = { code: "23505", by: ASSIGN, constraint: ONCE, message: "저장 전체를 다시 해야 함" }, single = () => put(w, db, null, rest.slice(0, 1)); same("아홉 번 겹친 뒤 열 번째", [free[0], 10], numbers(await drew([...Array(9).fill(stored), free[0]!], single)));
     await drawing(db, Array(10).fill(stored).concat(free)); const before = await one(db, "SELECT count(*)::int FROM po_lines"); await deny("열 번 모두 겹침", end, single); await drawing(db, [free[0]!, ...Array(10).fill(free[0]!)]); await deny("문장의 둘째 줄에서 끝남", end, two); assert.equal(await one(db, "SELECT count(*)::int FROM po_lines"), before, "거부된 문장의 줄은 남지 않음");
-    const seek = "NOT EXISTS(SELECT FROM public.po_lines l WHERE l.seller_id=NEW.seller_id AND l.line_number=c)"; { await drawing(db, [stored, ...free]); const r = await mutant(ASSIGN, seek, "true", () => attempt(db, single)); h.rejected(r.error, "찾아보지 않는 변이", { code: "23505", constraint: ONCE, message: "duplicate key" }); caught("넣기 전에 찾아보지 않음"); }
+    const seek = "NOT EXISTS(SELECT FROM public.po_lines l WHERE l.seller_id=NEW.seller_id AND l.line_number=c AND l.line_number>'')"; { await drawing(db, [stored, ...free]); const r = await mutant(ASSIGN, seek, "true", () => attempt(db, single)); h.rejected(r.error, "찾아보지 않는 변이", { code: "23505", constraint: ONCE, message: "duplicate key" }); caught("넣기 전에 찾아보지 않음"); }
     { await drawing(db, [stored, ...free]); const r = await mutant(ASSIGN, "FOR i IN 1..10 LOOP", "FOR i IN 1..1 LOOP", () => attempt(db, single)); h.rejected(r.error, "다시 뽑지 않는 변이", end); caught("다시 뽑지 않음"); }
     { await drawing(db, [stored]); const r = await mutant(ASSIGN, ",CONSTRAINT='po_lines_line_number_once'", "", () => attempt(db, single)); assert.throws(() => h.rejected(r.error, "", end)); caught("끝났을 때 UNIQUE와 같은 이름을 내지 않음"); }
     // 판매자마다 따로다. 남의 번호는 다시 뽑게 하지 않고, 저장되고, 보이지 않는다.
     await db.query("RESET ROLE"); await t.pull(); await begin0(b); const s2 = await t.supplier(db, "supplier", b), o2 = (await t.option(db, s2, b)).option, x2 = await t.open(db, s2, t.past(), {}, b), i2 = await t.order(db, s2, null, o2, null, b), theirs = () => put({ g: { s: s2 } as never, x: x2, items: [i2] }, db, null, [i2], b);
     same("다른 판매자의 같은 번호", [stored, 1], numbers(await drew([stored, ...free], theirs))); { await drawing(db, [stored, ...free]); const r = await mutant(ASSIGN, "l.seller_id=NEW.seller_id AND ", "", () => attempt(db, theirs)); assert.equal((r.value as { n: string }[])[0]!.n, free[0]); caught("모든 판매자에서 찾아봄"); }
-    await opens("UNIQUE를 뺌", await bent(`ALTER TABLE po_lines DROP CONSTRAINT ${ONCE}`, () => attempt(db, () => replica(async () => { await planted(free[2]!); await planted(free[2]!); })))); h.rejected((await attempt(db, () => replica(async () => { await planted(free[2]!); await planted(free[2]!); }))).error, "같은 번호 둘", { code: "23505", constraint: ONCE });
+    await opens("UNIQUE를 뺌", await bent(`DROP INDEX ${ONCE}`, () => attempt(db, () => replica(async () => { await planted(free[2]!); await planted(free[2]!); })))); h.rejected((await attempt(db, () => replica(async () => { await planted(free[2]!); await planted(free[2]!); }))).error, "같은 번호 둘", { code: "23505", constraint: ONCE });
     same("판매자마다 같은 번호", undefined, (await attempt(db, () => replica(async () => { await planted(free[2]!); await planted(free[2]!, b.seller); }))).error);
     await db.query("ROLLBACK"); ok("PN06 저장된 번호, 같은 문장의 앞 줄과 겹치면 다시 뽑고, 열 번 모두 겹치면 23505와 UNIQUE의 이름으로 저장 전체를 거부. 겹침은 판매자 안에서만 봄");
   }
@@ -110,7 +110,8 @@ try {
     // 앱 역할의 실행 계획. 번호가 색인 조건으로 내려가야 한다. LIKE는 내려가지 않는다(RLS가 먼저 걸러야 하는데 leakproof가 아님).
     await begin(app, a); await app.query("SET LOCAL enable_seqscan=off"); type Node = { "Index Cond"?: string; "Index Name"?: string; Plans?: Node[] }; const conds = (n: Node): string[] => [...n["Index Name"] === ONCE ? [n["Index Cond"] ?? ""] : [], ...(n.Plans ?? []).flatMap(conds)];
     const plan = async (sql: string, args: string) => { await app.query(`PREPARE q AS ${sql}`); const r = conds((await app.query(`EXPLAIN (FORMAT JSON) EXECUTE q(${args})`)).rows[0]["QUERY PLAN"][0].Plan); await app.query("DEALLOCATE q"); return r; };
-    for (const mode of ["force_custom_plan", "force_generic_plan"]) { await app.query(`SET LOCAL plan_cache_mode=${mode}`); for (const w of [mine, mine.slice(0, 4)]) { const r = await plan(FIND, `'${a.seller}','${w}'`); assert(r.length === 1 && /line_number >= .*line_number < /.test(r[0]!) && r[0]!.includes("seller_id ="), `${mode}: ${r}`); } const range = "l.line_number >= $2 AND l.line_number < $2 || 'Z'"; assert(FIND.includes(range)); const like = await plan(FIND.replace(range, "l.line_number LIKE $2 || '%'"), `'${a.seller}','${mine.slice(0, 4)}'`); assert(like.every(r => !r.includes("line_number")), `${mode} LIKE: ${like}`); }
+    for (const mode of ["force_custom_plan", "force_generic_plan"]) { await app.query(`SET LOCAL plan_cache_mode=${mode}`); for (const w of [mine, mine.slice(0, 4)]) { const r = await plan(FIND, `'${a.seller}','${w}'`); assert(r.length === 1 && /line_number >= .*line_number < /.test(r[0]!) && r[0]!.includes("seller_id ="), `${mode}: ${r}`); } const range = "l.line_number >= $2 AND l.line_number < $2 || 'Z'"; assert(FIND.includes(range)); const like = await plan(FIND.replace(range, "l.line_number LIKE $2 || '%'"), `'${a.seller}','${mine.slice(0, 4)}'`); assert(like.every(r => !r.includes("line_number")), `${mode} LIKE: ${like}`);
+      const open = " AND l.line_number > ''"; assert(FIND.includes(open)); assert.deepEqual(await plan(FIND.replace(open, ""), `'${a.seller}','${mine}'`), [], `${mode} 색인의 조건을 적지 않은 문장`); }
     await app.query("ROLLBACK"); assert.equal(await one(db, "SELECT attcollation::regcollation::text FROM pg_attribute WHERE attrelid='po_lines'::regclass AND attname='line_number'"), "\"C\"");
     ok("PN07 전체와 앞 네 글자 이상을 한 문장과 UNIQUE 색인 하나로 찾고, 끝난 줄의 번호로도 주문을 찾음. 남의 번호는 찾을 수도 있음을 알 수도 없음");
   }
@@ -123,7 +124,13 @@ try {
     const scanned = () => attempt(db, () => replica(async () => { await db.query("TRUNCATE po_lines CASCADE; ANALYZE po_lines"); await db.query(bare, [a.seller, 20]); const at = () => one(db, "SELECT coalesce(seq_tup_read,0)::int FROM pg_stat_xact_user_tables WHERE relname='po_lines'") as Promise<number>, was = await at(); await db.query(bare, [a.seller, 1000]); return await at() - was; }));
     await t.pull(); same("천 줄을 넣는 동안 표를 훑은 행", 0, (await scanned()).value);
     const slow = (await mutant(ASSIGN, "SET enable_seqscan TO 'off'", "", scanned)).value as number; assert(slow > 100_000, `훑은 행 ${slow}`); caught(`줄이 적을 때의 계획(천 줄에 ${slow}행을 훑음)`); await db.query("ROLLBACK");
-    ok("PN08 trigger를 끄고 자료를 넣는 자리에서도 번호가 붙고 적힌 번호는 그대로. 넣는 줄마다 표를 훑지 않음");
+    // 줄이 적을 때 통계를 모은 표에 줄이 늘면, 외래 키 검사는 판매자 칸이 맨 앞인 색인 가운데 가장 나중에 만든 것을 고른다. 이 색인은 고를 수 없어야 한다. 고르면 확정하는 COMMIT이 줄 수의 제곱으로 느려진다.
+    const checks = ["id=$2", "fulfillment_id=$2 AND id=$3", "batch_id=$2 AND order_item_id=$3 AND id=$4"], picked = () => attempt(db, () => replica(async () => {
+      await db.query("TRUNCATE po_lines CASCADE"); await db.query(bare, [b.seller, 2]); await db.query("ANALYZE po_lines"); await db.query(bare, [a.seller, 1500]); const names: string[] = [], walk = (n: { "Index Name"?: string; Plans?: unknown[] }) => { if (n["Index Name"]) names.push(n["Index Name"]); for (const p of n.Plans ?? []) walk(p as typeof n); };
+      for (const [n, where] of checks.entries()) { await db.query(`PREPARE fk AS SELECT 1 FROM ONLY po_lines x WHERE seller_id=$1 AND ${where} FOR KEY SHARE OF x`); walk((await db.query(`EXPLAIN (FORMAT JSON) EXECUTE fk(${Array(n + 2).fill(`'${a.seller}'`).join()})`)).rows[0]["QUERY PLAN"][0].Plan); await db.query("DEALLOCATE fk"); } return names; }));
+    await begin(); await t.pull(); const own = (await picked()).value as string[]; assert.equal(own.length, checks.length); assert(!own.includes(ONCE), `외래 키 검사가 고른 색인: ${own}`);
+    same("조건 없는 색인을 고른 외래 키 검사", checks.map(() => ONCE), (await bent(`DROP INDEX ${ONCE}; CREATE UNIQUE INDEX ${ONCE} ON po_lines(seller_id,line_number)`, picked)).value); caught("색인의 조건을 뺌(외래 키 검사 셋이 모두 이 색인을 판매자 칸만으로 훑음)"); await db.query("ROLLBACK");
+    ok("PN08 trigger를 끄고 자료를 넣는 자리에서도 번호가 붙고 적힌 번호는 그대로. 넣는 줄마다 표를 훑지 않고, 외래 키 검사는 번호의 색인을 고르지 않음");
   }
   process.stdout.write(`변이 ${kills}개 모두 잡힘\n`);
 } finally { await t.e.close(); }

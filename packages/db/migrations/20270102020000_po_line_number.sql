@@ -15,12 +15,13 @@ DECLARE k CONSTANT text:='CDFGHJKMNPQRTVWXY23456789'; h text:=gen_random_uuid();
   ||substr(k,(n/265625%25)::integer+1,1)||substr(k,(n/6640625%25)::integer+1,1)||substr(k,(n/166015625%25)::integer+1,1)||substr(k,(n/4150390625%25)::integer+1,1);
 END $$;
 
--- 있던 줄은 기본값으로 모두 채우고 기본값을 없앤다. 기본값이 남으면 앱이 넣은 값인지 가를 수 없다. 겹치면 UNIQUE를 만들 때 전체가 되돌아가고 다시 돌리면 된다.
--- 정렬 규칙이 C여야 UNIQUE 색인 하나로 앞 네 글자까지 찾는다.
+-- 있던 줄은 기본값으로 모두 채우고 기본값을 없앤다. 기본값이 남으면 앱이 넣은 값인지 가를 수 없다. 겹치면 UNIQUE 색인을 만들 때 전체가 되돌아가고 다시 돌리면 된다.
 ALTER TABLE public.po_lines ADD COLUMN line_number text COLLATE "C" NOT NULL DEFAULT public.so_line_number_draw(),
- ADD CONSTRAINT po_lines_line_number CHECK (line_number ~ '^[CDFGHJKMNPQRTVWXY][CDFGHJKMNPQRTVWXY23456789]{7}$'),
- ADD CONSTRAINT po_lines_line_number_once UNIQUE (seller_id,line_number);
+ ADD CONSTRAINT po_lines_line_number CHECK (line_number ~ '^[CDFGHJKMNPQRTVWXY][CDFGHJKMNPQRTVWXY23456789]{7}$');
 ALTER TABLE public.po_lines ALTER COLUMN line_number DROP DEFAULT;
+-- 정렬 규칙이 C여야 이 색인 하나로 앞 네 글자까지 찾는다.
+-- line_number>''는 모든 줄에서 참이다(CHECK). 이 조건을 적은 문장만 이 색인을 쓰게 하려는 것이다. 조건이 없으면 줄이 적을 때 계획을 세운 외래 키 검사가 이 색인을 판매자 칸만으로 훑어, 1,500건을 확정하는 COMMIT이 40% 느려진다.
+CREATE UNIQUE INDEX po_lines_line_number_once ON public.po_lines (seller_id,line_number) WHERE line_number>'';
 COMMENT ON COLUMN public.po_lines.line_number IS '우리 자체 발주 번호(DEC-051). 줄을 넣을 때 DB가 붙이고 바뀌지 않는다. 줄의 차례가 아니다. 보일 때만 가운데에 "-"를 넣는다. DB.md §16.6';
 
 -- 줄을 넣는 순간 붙인다. 같은 문장의 앞 줄도 보인다.
@@ -37,7 +38,7 @@ DECLARE c text; BEGIN
  -- enable_seqscan을 끄지 않으면 줄이 적을 때 세운 계획을 이어 쓰는 연결에서 넣는 줄마다 표를 다 훑는다.
  FOR i IN 1..10 LOOP
   c:=public.so_line_number_draw();
-  IF NOT EXISTS(SELECT FROM public.po_lines l WHERE l.seller_id=NEW.seller_id AND l.line_number=c) THEN NEW.line_number:=c; RETURN NEW; END IF;
+  IF NOT EXISTS(SELECT FROM public.po_lines l WHERE l.seller_id=NEW.seller_id AND l.line_number=c AND l.line_number>'') THEN NEW.line_number:=c; RETURN NEW; END IF;
  END LOOP;
  -- UNIQUE가 낸 것과 같은 번호와 이름이다. 서버는 둘을 한 가지로 다시 시도한다.
  RAISE EXCEPTION '겹치지 않는 발주 줄 번호를 정하지 못함: 저장 전체를 다시 해야 함' USING ERRCODE='23505',CONSTRAINT='po_lines_line_number_once';
