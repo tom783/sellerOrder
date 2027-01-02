@@ -1,5 +1,6 @@
 "use client";
 import "./task-list.css";
+import "./task-badges.css";
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -22,7 +23,7 @@ import { useHomeSelection } from "./selection-state.tsx";
 import { useHomeTaskCheck, useListNews } from "./task-check.tsx";
 import { confirmedLabel } from "./task-format.ts";
 import { TaskRecheck, TaskUnchecked } from "./task-recheck.tsx";
-import { foldText, listRowIdentity, rowKey, rowName, rowNote, rowOpens, taskGroups } from "./task-rows.ts";
+import { foldText, listRowIdentity, rowProcessingTaskKey, rowKey, rowName, rowNote, rowOpens, taskGroups } from "./task-rows.ts";
 import { useNow } from "./use-now.ts";
 
 type RowPage = z.infer<typeof homeTaskRowPageSchema>;
@@ -36,7 +37,7 @@ const batchIds = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
 export function TaskList({ products }: { products: ProductIndexProps }) {
   const { home, productQuery: query } = useWorkData();
   const { homeFilter } = useHomeFilter();
-  const { productId, batchId, taskKey, addressedTask, row: opened, settleRow, unrelated: unrelatedOpen, selectUnrelated, clearUnrelated, undecided, suggest, expanded, setExpanded, missed, returnedFromDetail, awaitingTaskChoice } = useHomeSelection();
+  const { productId, batchId, taskKey, addressedTask, row: opened, rowState, selectedRowName, settleRow, unrelatedSelected, selectUnrelated, clearUnrelated, undecided, suggest, expanded, setExpanded, missed, returnedFromDetail, awaitingTaskChoice } = useHomeSelection();
   const { reportTasks } = useHomeTaskCheck();
   const { entry } = useClaimDelivery();
   const now = useNow();
@@ -67,7 +68,11 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
   const old = read.state.status === "error" && read.state.error.code === unsupportedServer;
   // 보이는 순서대로 둔다. 저절로 여는 첫 줄이 화면의 첫 줄과 같아야 한다.
   const known = data?.items.filter((row): row is TaskRow & { unsupported: false } => !row.unsupported) ?? [], rows = taskGroups.flatMap(([group]) => known.filter(row => row.group === group));
-  const own = rows.filter(row => { const opens = rowOpens(row); return opens.in === "product" ? opens.productId === productId : opens.in === "batch" ? opens.batchId === batchId : opens.in === "task" && opens.key === taskKey; });
+  const own = rows.filter(row => {
+    if (taskKey !== null && rowProcessingTaskKey(row) === taskKey) return true;
+    const opens = rowOpens(row);
+    return opens.in === "product" ? opens.productId === productId : opens.in === "batch" ? opens.batchId === batchId : opens.in === "task" && opens.key === taskKey;
+  });
   // 고른 발주서가 접힌 자리에 있을 때만 서버에 접지 말라고 한다. 누를 때마다 보내면 목록을 처음부터 다시 읽는다.
   if (pin.place !== place) setPin({ place, batchId });
   else if (data && batchId !== null && pin.batchId !== batchId && !own.length) setPin({ place, batchId });
@@ -77,8 +82,16 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
 
   // 주소가 할 일을 지정했거나 사라진 할 일에서 돌아왔으면 같은 상품의 다른 줄을 저절로 고르지 않는다(R493).
   const fallback = addressedTask === null && (opened === null || !data?.hasMore) ? own[0] : undefined;
-  const selected = returnedFromDetail ? undefined : own.find(row => rowKey(row) === opened) ?? fallback, selectedKey = selected ? rowKey(selected) : null;
-  useEffect(() => { if (selectedKey !== null && selectedKey !== opened) settleRow(selectedKey); }, [selectedKey, opened, settleRow]);
+  // 처리 키는 상태가 바뀌어도 같은 줄을 가리킨다. 다음 쪽이 있어도 이 일치가 확정된다.
+  const selected = returnedFromDetail ? undefined : own.find(row => rowKey(row) === opened || taskKey !== null && rowProcessingTaskKey(row) === taskKey) ?? fallback;
+  const selectedKey = selected ? taskKey ?? rowKey(selected) : null;
+  const selectedState = selected?.state;
+  const selectedName = selected && (selectedState || taskKey !== null && rowProcessingTaskKey(selected) === taskKey) ? rowName(selected).name : undefined;
+  useEffect(() => {
+    if (live && selectedKey !== null && (selectedKey !== opened || selectedState !== rowState || selectedName !== selectedRowName)) {
+      settleRow(selectedKey, selectedState, selectedName);
+    }
+  }, [live, selectedKey, selectedState, selectedName, opened, rowState, selectedRowName, settleRow]);
 
   // 처음 연 상세. 홈 안에서 열 수 있는 첫 줄, 없으면 상품과 무관한 할 일이다(R393).
   const first = live && !old ? rows.find(row => rowOpens(row).in !== "away") : undefined;
@@ -121,7 +134,6 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
 
   // 새 요약이 온 뒤로는 앞의 목록에서 찾은 결과가 지금 것이 아니다. 새 요약에도 할 일이 하나도 없을 때만 없다고 한다. 요약까지 읽는 중이면 보던 말을 바꾸지 않는다.
   const incomplete = checking || partial || stale || !live && summary !== null && !zero;
-  const unrelatedSelected = unrelatedOpen && productId === null && batchId === null;
   const count = (group: typeof taskGroups[number][0]) => data!.groupCounts?.[group]?.value
     // 다 확인하기 전에는 다 읽은 묶음만 건수를 적는다. 보낼 발주는 홈 요약이 따로 확인한다.
     ?? (group === "pending_dispatch" && filter === "all" && !query ? summary?.pendingDispatch.pendingBatchCount ?? null : null);
@@ -180,7 +192,7 @@ function Row({ row, now, selected, onOpen }: { row: TaskRow; now: number; select
   const open = () => { onOpen(); if (opens.in === "batch") unfold(); };
   return <Link className={controlClass("row", "task-row")} data-kind={row.kind} data-claim-list-key={listRowIdentity(row)} href={href} scroll={false} aria-current={selected || undefined} onClick={opens.in === "away" ? undefined : open}>
     <span className="task-row-text"><strong>{name}{extra && <span> {extra}</span>}</strong>
-      {note && <span className="task-note" data-shape={note.shape} data-urgent={row.urgent || undefined}>{note.text}</span>}</span>
+      {note && <span className={note.shape === "closed" ? "task-note task-closed-badge" : "task-note"} data-shape={note.shape} data-urgent={row.urgent && note.shape !== "closed" || undefined}>{note.text}</span>}</span>
     {selected && <MenuIcon name="check" />}
     {/* 연결 필요처럼 판매 금액을 모르는 줄은 비운다. 0원으로 적지 않는다. */}
     {row.sortRevenue && <span className="task-amount">{row.sortRevenue.amount.toLocaleString("ko-KR")}원</span>}

@@ -68,11 +68,22 @@ test("클레임 줄을 모두 접은 뒤 마지막 일까지 끝나면 알리고
   await page.goto(path(taskKey({ ...unlinkedCancel, badgeKind: undefined })!));
   await detailPanel(page).locator(".task-fold button[aria-expanded=true]").click();
   await expect(detailPanel(page).locator(".task-fold button[aria-expanded=true]")).toHaveCount(0);
+  const errors = await page.evaluateHandle(() => {
+    const seen: string[] = [];
+    const target = document.querySelector(".home-product-detail")!;
+    new MutationObserver(records => {
+      for (const record of records) for (const node of record.addedNodes) {
+        if (node.textContent?.includes("할 일을 확인하지 못했어요")) seen.push(node.textContent);
+      }
+    }).observe(target, { subtree: true, childList: true });
+    return seen;
+  });
   Object.assign(live, { tasks: [], snapshot: "claims-done", asOf: "2026-12-24T05:30:00Z", items: [cancelRow] });
   await page.getByRole("button", { name: /다시 확인하기$/ }).first().click();
   await expect(page.getByText(gone, { exact: true })).toBeVisible();
   await expect(page).toHaveURL(url => !url.searchParams.has("task"));
   await expect(detailPanel(page).getByRole("heading", { level: 1, name: nextProduct })).toBeVisible();
+  expect(await errors.jsonValue()).toEqual([]);
 });
 
 for (const length of [200, 201]) test(`판매처 상품명 ${length}자도 미연결 클레임 상세를 연다`, async ({ page }) => {
@@ -90,6 +101,35 @@ for (const length of [200, 201]) test(`판매처 상품명 ${length}자도 미�
   await expect(page).toHaveURL(url => url.searchParams.get("task") === taskKey({ ...task, badgeKind: undefined }));
   await expect(detailPanel(page).getByText("TS-100244", { exact: true })).toBeVisible();
   expect(reads).toEqual([length === 200]);
+});
+
+test("201자 연결 확인의 부재와 재등장은 전체 처리 줄로 확인한다", async ({ page }) => {
+  const listingIdentity = { ...target.listingIdentity, productNameRaw: "가".repeat(201) };
+  const task = { ...checked, target: { ...target, listingIdentity } };
+  const row = { ...checkedRow, target: task.target, displayName: listingIdentity.productNameRaw };
+  const live = await listApi(page, { items: [row, cancelRow], tasks: [task], unknownRow: true });
+  const reads: { snapshot: string | null; selected: boolean }[] = [];
+  page.on("request", request => {
+    const { pathname, searchParams } = new URL(request.url());
+    if (pathname === "/v1/home/tasks" && searchParams.get("scope") === "all" && !searchParams.has("view") && !searchParams.has("productId")) {
+      reads.push({ snapshot: searchParams.get("homeSnapshot"), selected: picked(request.url()) });
+    }
+  });
+  await page.goto(path(taskKey(task)!));
+  await expect(detailPanel(page).getByRole("heading", { level: 1 })).toHaveText(listingIdentity.productNameRaw);
+  const retry = page.getByRole("button", { name: /다시 확인하기$/ }).first();
+  Object.assign(live, { items: [cancelRow], tasks: [], snapshot: "long-sale-gone", asOf: "2026-12-24T05:30:00Z" });
+  await retry.click();
+  await expect(page.getByText(gone, { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(url => !url.searchParams.has("task"));
+  await expect(detailPanel(page).getByRole("heading", { level: 1, name: nextProduct })).toBeVisible();
+  expect(reads.filter(read => read.snapshot === "long-sale-gone")).toHaveLength(2);
+
+  Object.assign(live, { items: [row, cancelRow], tasks: [task], snapshot: "long-sale-returned", asOf: "2026-12-24T05:40:00Z" });
+  await retry.click();
+  await expect.poll(() => reads.some(read => read.snapshot === "long-sale-returned")).toBe(true);
+  await expect(page.getByText(gone, { exact: true })).toHaveCount(0);
+  expect(reads.every(read => !read.selected)).toBe(true);
 });
 
 test("다른 미연결 줄에 있는 일을 가리킨 주소를 다시 읽는 동안 안내를 하나만 보인다", async ({ page }) => {
