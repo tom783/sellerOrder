@@ -67,7 +67,7 @@ try {
   // SC03: 판정하는 쪽이 스스로 잠그는지. 먼저 도는 trigger를 끄고 이름을 앞으로 바꿔도 결과가 같고, 거기서 잠그는 줄까지 빼면 어긋난 모습이 저장된다.
   const body = async (name: string) => (await db.query("SELECT pg_get_functiondef(oid) d FROM pg_proc WHERE proname=$1 AND pronamespace='public'::regnamespace", [name])).rows[0].d as string, GUARD = "so_send_result_guard", START = "so_send_start_guard";
   const itemLock = "PERFORM 1 FROM public.order_items i WHERE i.seller_id=s AND i.id=item FOR UPDATE;", batchLock = /PERFORM 1 FROM public\.purchase_orders p WHERE p\.seller_id=s AND p\.id=ANY[^\n]*FOR UPDATE;/.exec(await body(GUARD))![0], startLock = /PERFORM 1 FROM public\.order_items i [^\n]*FOR UPDATE;/.exec(await body(START))![0];
-  const earlier: Record<string, string[]> = { claims: ["aa_claim_retention_lock", "z_mutation_propagate", "z_self_dispatch", "zz_claim_retention"], fulfillment_runs: ["aa_fulfillment_retention_lock", "z_mutation_propagate", "z_self_dispatch", "zz_fulfillment_retention"], po_lines: ["po_line_freeze", "z_mutation_lock", "z_mutation_propagate_update", "z_self_dispatch", "zz_po_line_end_time"] };
+  const earlier: Record<string, string[]> = { claims: ["aa_claim_retention_lock", "z_mutation_propagate", "z_self_dispatch", "zz_claim_retention"], fulfillment_runs: ["aa_fulfillment_retention_lock", "z_mutation_propagate", "z_self_dispatch", "zz_fulfillment_retention"], po_lines: ["po_line_freeze", "po_line_left_unsent", "z_mutation_lock", "z_mutation_propagate_update", "z_self_dispatch", "zz_po_line_end_time"] };
   /** 확정할 때 줄에 연결 배수를 적는 것(DB.md §16.5)도 그 줄을 잠가, 줄을 빼는 쪽이 기다리게 한다. */
   const besides: Record<string, [string, string][]> = { po_lines: [["purchase_orders", "template_batch_multiplier"]] };
   /** 이 표의 판정이 맨 먼저 돌게 이름을 바꾼다. off면 앞서 잠그던 trigger도 끈다. */

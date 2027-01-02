@@ -69,8 +69,12 @@ try {
   // ER05 허용 값을 하나씩 뺀 변이 13개와 하나 더한 변이. 식의 글자가 정확히 한 곳에서 바뀐 것만 센다.
   const def = (await h.one(root, "SELECT pg_get_constraintdef(oid) d,convalidated v FROM pg_constraint WHERE conrelid='po_exclusions'::regclass AND conname='po_exclusions_reason'")) as { d: string; v: boolean }; assert.equal(def.v, true, "있던 행까지 확인한 제약"); let caught = 0;
   const expected = async (rule: string) => { await root.query("BEGIN"); await root.query("ALTER TABLE po_exclusions DROP CONSTRAINT po_exclusions_reason"); await root.query(`ALTER TABLE po_exclusions ADD CONSTRAINT po_exclusions_reason ${rule} NOT VALID`); await templateContext(root, c); try { const s = await sweep(root, free, c, [...REASONS, ...WRONG]); for (const [x, error] of s.refused) h.rejected(error, x, RULE); return s.taken; } finally { await root.query("ROLLBACK"); } };
+  // 넣어 본 글자 밖의 값이 더해져도 드러나게, 식에 적힌 값을 모두 꺼내 목록과 견준다.
+  const listed = (rule: string) => [...rule.matchAll(/'((?:[^']|'')*)'/g)].map(x => x[1]!.replaceAll("''", "'")); assert.deepEqual(listed(def.d), REASONS, "제약에 적힌 값과 이 시험의 목록");
   assert.deepEqual(await expected(def.d), REASONS, "바꾸지 않은 식");
   for (const x of REASONS) { const item = `'${x}'::text`, cut = def.d.includes(`${item}, `) ? `${item}, ` : `, ${item}`; assert.equal(def.d.split(cut).length, 2, `변이 위치 하나 필요: ${x}`); assert.deepEqual(await expected(def.d.replace(cut, "")), REASONS.filter(y => y !== x), `변이 ${x}`); caught++; process.stdout.write(`변이 ${x}을 뺌: 그 값만 거부됨\n`); }
-  { const from = "ARRAY["; assert.equal(def.d.split(from).length, 2); assert.deepEqual(await expected(def.d.replace(from, `${from}'합성'::text, `)), [...REASONS, "합성"], "변이 값을 더함"); caught++; process.stdout.write("변이 표에 없는 값을 더함: 저장됨\n"); }
-  assert.equal(caught, 14); ok("ER05 허용 값을 하나씩 뺀 변이 13개와 하나 더한 변이를 모두 잡음");
+  { const from = "ARRAY["; assert.equal(def.d.split(from).length, 2); assert.deepEqual(await expected(def.d.replace(from, `${from}'합성'::text, `)), [...REASONS, "합성"], "변이 값을 더함"); caught++; process.stdout.write("변이 표에 없는 값을 더함: 저장됨\n");
+    // 시험이 넣어 보지 않는 글자를 더하면 저장으로는 드러나지 않고, 식에서 꺼낸 값으로만 드러난다.
+    const more = def.d.replace(from, `${from}'재고 없음'::text, `); assert(!WRONG.includes("재고 없음")); assert.deepEqual(await expected(more), REASONS, "넣어 본 글자로는 드러나지 않음"); assert.notDeepEqual(listed(more), REASONS, "변이 넣어 보지 않는 값을 더함"); caught++; process.stdout.write("변이 넣어 보지 않는 값을 더함: 식의 값이 목록과 다름\n"); }
+  assert.equal(caught, 15); ok("ER05 제약에 적힌 값이 목록과 차례까지 같음. 허용 값을 하나씩 뺀 변이 13개와 하나 더한 변이 2개를 모두 잡음");
 } finally { await e.close(); }

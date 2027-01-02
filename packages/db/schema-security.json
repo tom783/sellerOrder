@@ -267,6 +267,10 @@
     {
       "file": "20261231040000_exclusion_write_transaction.sql",
       "sha256": "af9b20c5d52875f511d42bba39668877fbd2c415f8512cdd8dd375a4ec2bbdb1"
+    },
+    {
+      "file": "20270102010000_line_left_unsent.sql",
+      "sha256": "9a4c10b11fb4117dce1645fa329597eb78dd710d4b2ec01531c9d9e6012a95ee"
     }
   ],
   "schema": [
@@ -3088,6 +3092,14 @@
     {
       "proname": "so_line_left_out",
       "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_line_left_unsent",
+      "prosecdef": true,
       "owner": "sellerorder_owner",
       "acl": [
         "sellerorder_owner=X/sellerorder_owner"
