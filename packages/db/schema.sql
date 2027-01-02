@@ -10230,6 +10230,7 @@ CREATE TABLE public.read_snapshot_tasks (
     prior_return_supplier_id uuid,
     prior_return_self_ship boolean,
     send_back_self_ship boolean,
+    unfinished_order_count bigint,
     CONSTRAINT read_snapshot_task_answer CHECK ((((num_nonnulls(supplier_answer_result, supplier_answered_at) = 0) OR ((supplier_answer_state = 'answered'::text) AND ((supplier_answered_at IS NULL) OR isfinite(supplier_answered_at)))) IS TRUE)),
     CONSTRAINT read_snapshot_task_claim CHECK ((((num_nonnulls(claim_state, claim_shipped) = 0) OR ((claim_type IS NOT NULL) AND ((claim_state IS NULL) OR (claim_state = ANY (
 CASE claim_type
@@ -10276,6 +10277,7 @@ END)) IS TRUE)),
     CONSTRAINT read_snapshot_task_sent_outside CHECK ((((sent_outside_connection IS NULL) OR ((claim_task = ANY (ARRAY['cancel_before_shipping'::text, 'collection_notice'::text, 'shipment_resume_notice'::text])) AND ((NOT sent_outside_connection) OR ((detail_supplier_id IS NOT NULL) AND (COALESCE(supplier_answer_state, ''::text) <> ALL (ARRAY['before_order'::text, 'self_ship'::text])))))) IS TRUE)),
     CONSTRAINT read_snapshot_task_shipment CHECK ((num_nonnulls(shipment_id, order_revision) = ANY (ARRAY[0, 2]))),
     CONSTRAINT read_snapshot_task_stock CHECK (((((stock_causes IS NULL) OR ((action_key = 'inventory_out_of_stock'::text) AND ((stock_causes = ARRAY['own'::text]) OR (stock_causes = ARRAY['trading_partner'::text]) OR (stock_causes = ARRAY['own'::text, 'trading_partner'::text])))) AND ((action_key <> 'inventory_out_of_stock'::text) OR ((NOT urgent) AND (due_at IS NULL)) OR ('trading_partner'::text = ANY (stock_causes)))) IS TRUE)),
+    CONSTRAINT read_snapshot_task_unfinished CHECK ((((unfinished_order_count IS NULL) OR ((unfinished_order_count >= 0) AND (facts_version IS NOT NULL) AND (target_kind = 'mapping_group'::text) AND (due_at IS NOT NULL))) IS TRUE)),
     CONSTRAINT read_snapshot_task_unlinked_claim CHECK ((((relation <> 'unlinked_claim'::text) OR ((target_kind = 'claim'::text) AND (category = '클레임'::text) AND (claim_type IS NOT NULL))) IS TRUE)),
     CONSTRAINT read_snapshot_task_waiting CHECK ((((earliest_shipping_due_at IS NULL) OR ((waiting_order_count > 0) AND isfinite(earliest_shipping_due_at) AND ((date_trunc('second'::text, (earliest_shipping_due_at AT TIME ZONE 'Asia/Seoul'::text)) = (earliest_shipping_due_at AT TIME ZONE 'Asia/Seoul'::text)) OR (((earliest_shipping_due_at AT TIME ZONE 'Asia/Seoul'::text))::time without time zone = '23:59:59.999'::time without time zone)))) IS TRUE)),
     CONSTRAINT read_snapshot_tasks_action_key_check CHECK ((action_key ~ '^[a-z][a-z0-9_.:-]{0,99}$'::text)),
@@ -10314,6 +10316,13 @@ END),
 );
 
 ALTER TABLE ONLY public.read_snapshot_tasks FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: COLUMN read_snapshot_tasks.unfinished_order_count; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.read_snapshot_tasks.unfinished_order_count IS '홈을 만든 때 그 연결 할 일의 판매 줄에 붙은, 끝나지 않은 상품주문 수. due_at이 있는 연결 할 일의 NULL은 이 열을 모르는 서버가 만든 행이고 모름이다. DB.md §30.3';
 
 
 --
@@ -25029,4 +25038,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261231030000'),
     ('20261231030100'),
     ('20261231040000'),
-    ('20270102010000');
+    ('20270102010000'),
+    ('20270102030000');
