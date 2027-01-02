@@ -95,7 +95,7 @@ export async function unsentGround(label: string, through?: string) {
   }
   /** 미룬 검사를 지금 당긴다. */
   const pull = async () => { await db.query("SET CONSTRAINTS ALL IMMEDIATE"); await db.query("SET CONSTRAINTS ALL DEFERRED"); };
-  return { ...t, plant, needed, killedBy: killed, kills: tally, past, past0, lineOf, make, end, roots, start, fail, sheet, sheetOf: (s: string, x: string) => t.sheet(db, s, x), arrive, download, mark, sendRest, go, left, exclude, next0, failed, unsure, late, answered, replaced, kept, ended, sent, mixed, unwritten, installed, pull };
+  return { ...t, plant, needed, killedBy: killed, kills: tally, past, past0, lineOf, make, end, roots, start, fail, sheet, sheetOf: (s: string, x: string) => t.sheet(db, s, x), arrive, download, mark, sendRest, go, left, exclude, next0, failed, unsure, late, answered, replaced, kept, ended, sent, mixed, ahead, unwritten, installed, pull };
 }
 export type Unsent = Awaited<ReturnType<typeof unsentGround>>;
 export type Scene = Awaited<ReturnType<Unsent["make"]>>;
