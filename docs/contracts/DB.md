@@ -2582,16 +2582,21 @@ COMMIT;
 ```sql
 BEGIN;
 SET LOCAL ROLE sellerorder_owner;
-SELECT count(*) AS kept, count(l.id) AS restored, count(*) FILTER (WHERE l.line_number = k.line_number) AS same
+SELECT count(*) FILTER (WHERE l.id IS NULL) AS only_kept,
+       count(*) FILTER (WHERE k.id IS NULL) AS only_restored,
+       count(*) FILTER (WHERE l.id = k.id AND l.line_number IS DISTINCT FROM k.line_number) AS changed,
+       count(*) FILTER (WHERE l.line_number = k.line_number) AS same
 FROM po_line_numbers_kept k
-LEFT JOIN po_lines l ON l.id = k.id;
+FULL JOIN po_lines l ON l.id = k.id;
 COMMIT;
 ```
 
-`kept`는 원본의 줄, `restored`는 그 가운데 되살린 DB에 있는 줄, `same`은 번호까지 같은 줄의 수다. **셋이 모두 같고 0이 아니어야 번호가 그대로다.**
+양쪽의 줄을 빠짐없이 한 번씩 센다. 한 줄은 네 칸 가운데 하나에만 든다. **앞의 세 칸이 모두 0이고 `same`이 0이 아니어야 번호가 그대로다.**
 
-- `restored`가 `kept`보다 작으면 되살아나지 않은 줄이 있다. 백업한 뒤 원본에 생긴 줄도 여기에 든다. 0이면 줄을 하나도 읽지 못한 것이니 DB와 역할부터 다시 본다.
-- `same`이 `restored`보다 작으면 번호가 바뀐 줄이 있다. 위 4번의 문장을 돌리면 남긴 번호로 돌아간다.
+- `only_kept`는 남긴 표에만 있는 줄이다. 되살아나지 않은 줄이거나, 백업한 뒤 원본에 생긴 줄이다.
+- `only_restored`는 되살린 DB에만 있는 줄이다. 번호를 남긴 뒤에 들어왔거나 원본에서 지워진 줄이라 번호가 맞는지 알 수 없다. 복제가 돌고 있으면 열 목록에 `line_number`가 있는지 먼저 보고, 줄을 넣는 것을 멈춘 뒤 번호를 새로 남겨 다시 견준다.
+- `changed`는 양쪽에 다 있는데 번호가 다른 줄이다. 위 4번의 문장을 돌리면 남긴 번호로 돌아간다.
+- `same`이 0이면 번호가 맞는 줄을 하나도 찾지 못한 것이다. 네 칸이 모두 0이면 양쪽 다 줄이 없는 것이니 DB와 역할부터 다시 본다.
 - **superuser 연결에서 돌린다.** 문장이 `sellerorder_owner`로 바꿔 모든 판매자의 줄을 읽는다. 앱 역할은 역할을 바꾸지 못해 42501이다. 앱 역할로 `po_lines`만 읽어 견주면 행 수준 보안이 줄을 숨겨 견줄 줄이 없고, 그것을 "차이 없음"으로 잘못 읽을 수 있다. 그래서 다른 줄만 찾지 않고 줄 수를 함께 낸다.
 - 다 보면 두 DB에서 `po_line_numbers_kept`를 지운다. 4번의 문장은 돌린 DB의 것을 스스로 지운다.
 
