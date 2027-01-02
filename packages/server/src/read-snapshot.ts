@@ -3,6 +3,7 @@ import { sql, type Selectable } from "kysely";
 import type { Database, JsonValue } from "@sellerorder/db";
 import type { TenantContext } from "./transaction.ts";
 import { ApiError } from "./problem.ts";
+import { snapshotWrite } from "./snapshot-write.ts";
 import { ReadSourceRepository, type SourceFacts } from "./read-source.ts";
 import { HomeReadRepository, type HomeFacts } from "./read-home.ts";
 import { earliestNextDispatch } from "./home-next-dispatch.ts";
@@ -34,6 +35,11 @@ export interface SnapshotSelection {
 }
 
 const INSERT_BATCH_SIZE = 500;
+/** 줄이 수백인 표를 인자 하나로 넣는다. 열 목록은 첫 줄의 키다. 모든 줄이 같은 키를 가져야 한다. */
+async function insertJson(context: TenantContext, table: string, rows: Record<string, unknown>[], columns: string[]): Promise<void> {
+  const list = sql.join(columns.map(column => sql.ref(column)));
+  await sql`insert into ${sql.table(table)}(${list}) select ${list} from jsonb_populate_recordset(null::${sql.table(table)},${JSON.stringify(rows)}::jsonb)`.execute(context.tx);
+}
 
 function* batches<T>(rows: T[]): Generator<T[]> {
   for (let offset = 0; offset < rows.length; offset += INSERT_BATCH_SIZE) yield rows.slice(offset, offset + INSERT_BATCH_SIZE);
@@ -124,10 +130,12 @@ export class ReadSnapshotRepository {
     const registered = orderedProducts(population, "registered"), urgent = orderedProducts(population, "urgent_first"), work = orderedProducts(population, "work_priority");
     const positionMap = (items: typeof registered) => new Map(items.map((item, index) => [item.id, index + 1]));
     const registeredPositions = positionMap(registered), urgentPositions = positionMap(urgent), workPositions = positionMap(work);
+    const archivedIds = new Set((facts.archivedProducts ?? []).map(p => p.id));
     const rows = population.map(p => ({ seller_id: context.sellerId, snapshot_id: root.id, product_id: p.id,
       product_name: p.name, normalized_name: p.name.normalize("NFC").toLowerCase(), last_checked_at: p.lastCheckedAt ? new Date(p.lastCheckedAt) : null,
       registered_position: String(registeredPositions.get(p.id)!), urgent_position: String(urgentPositions.get(p.id)!),
       work_position: String(workPositions.get(p.id)!), work_revenue: p.workRevenue ? storedRevenue(p.workRevenue) : null,
+      ...(snapshotWrite && root.kind === "home" ? { archived: archivedIds.has(p.id) as never } : {}),
       ...(selling ? { on_sale: selling.onSale.get(p.id) ?? null, dispatch_ready: selling.ready.get(p.id) ?? null } : {}),
       ...(display ? { display_revenue: storedRevenue(display.get(p.id)!) } : {}) }));
     for (const batch of batches(rows)) await context.tx.insertInto("read_snapshot_products").values(batch).execute();
@@ -162,7 +170,8 @@ export class ReadSnapshotRepository {
         unfinished_order_count: t.unfinishedOrderCount === undefined ? null : String(t.unfinishedOrderCount),
         ...storedValues(t.values ?? unknownValues()),
       } : {}) }));
-    for (const batch of batches(taskRows)) await context.tx.insertInto("read_snapshot_tasks").values(batch).execute();
+    if (snapshotWrite === "json") { const columns = [...new Set(taskRows.flatMap(row => Object.keys(row)))]; for (const batch of batches(taskRows)) await insertJson(context, "read_snapshot_tasks", batch, columns); }
+    else for (const batch of batches(taskRows)) await context.tx.insertInto("read_snapshot_tasks").values(batch).execute();
     // Guarded source timestamps must keep PostgreSQL microseconds; a JS Date round trip
     // truncates them and breaks the equality with the original delivery facts.
     if (details.dispatches.length) await sql`with included as materialized (
@@ -176,7 +185,8 @@ export class ReadSnapshotRepository {
         from included x join order_items i on i.seller_id=b.seller_id and i.id=x.order_item_id where x.batch_id=b.id
       ) due on true where b.seller_id=${context.sellerId}::uuid and b.id=any(${details.dispatches.map(b => b.id)}::uuid[])`.execute(context.tx);
     const itemRows = details.items.map(i => ({ seller_id: context.sellerId, snapshot_id: root.id, ...i }));
-    for (const batch of batches(itemRows)) await context.tx.insertInto("read_snapshot_dispatch_items").values(batch).execute();
+    if (snapshotWrite === "json") for (const batch of batches(itemRows)) await insertJson(context, "read_snapshot_dispatch_items", batch, ["seller_id", "snapshot_id", "batch_id", "order_item_id", "product_id", "sale_option_id", "remaining"]);
+    else for (const batch of batches(itemRows)) await context.tx.insertInto("read_snapshot_dispatch_items").values(batch).execute();
     const excludedRows = (excluded ?? []).map(order => {
       const task = typeof order.task === "string" ? undefined : taskIds.get(order.task);
       // 예정 시각과 판매처의 이름은 DB가 채운다. 저장하지 못한 할 일은 갈 수 없는 것이 아니라 읽지 못한 것이다.

@@ -1,0 +1,121 @@
+name: T277-410 홈 스냅숏 저장 비용
+
+on:
+  push:
+    branches: [tom783/perf-snapshot-cost-t277-410]
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { mode: cost, dataset: S, arms: "main,p1,p2old,p2,p2json", tag: cost-S }
+          - { mode: cost, dataset: H, arms: "main,p1,p2old,p2,p2json", tag: cost-H }
+          - { mode: cost, dataset: S, arms: "main_nostat,p2_nostat", tag: nostat-S }
+          - { mode: explain, dataset: S, arms: "main,p1,p2", tag: explain-S }
+          - { mode: explain, dataset: H, arms: "main,p1,p2", tag: explain-H }
+    name: ${{ matrix.tag }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: 측정 대상 확인
+        run: |
+          git merge-base --is-ancestor f6055b98cfa60fa7ba19a596ec1b53f19a18bd60 HEAD
+          test -z "$(git diff --name-only f6055b98cfa60fa7ba19a596ec1b53f19a18bd60 HEAD | sed '\|^scripts/perf/|d;\|^\.github/workflows/perf-|d;\|^packages/server/src/snapshot-write\.ts$|d;\|^packages/server/src/read-snapshot\.ts$|d;\|^packages/server/src/read-home\.ts$|d')"
+          echo "CI_DEADLINE=$(( $(date +%s) + 870 ))" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/t277383-raw"
+          git rev-parse HEAD > "$RUNNER_TEMP/t277383-raw/workflow-head.txt"
+      - uses: ./.github/actions/pnpm
+      - name: 웹 빌드
+        run: |
+          pnpm --filter @sellerorder/web build
+          cp -R apps/web/.next/static apps/web/.next/standalone/apps/web/.next/static
+          if [ "${{ matrix.mode }}" = load ]; then pnpm exec playwright install --with-deps chromium; fi
+      - name: 공용 CPU·메모리 제한 적용
+        run: |
+          test "$(stat -fc %T /sys/fs/cgroup)" = cgroup2fs
+          test "$(docker info --format '{{.CgroupDriver}}/{{.CgroupVersion}}')" = systemd/2
+          test "$(nproc)" -ge 4
+          cat <<'UNIT' | sudo tee /run/systemd/system/t277383.slice >/dev/null
+          [Slice]
+          AllowedCPUs=0-1
+          CPUQuota=200%
+          MemoryMax=8G
+          MemorySwapMax=0
+          UNIT
+          sudo systemctl daemon-reload
+          sudo systemctl start t277383.slice
+          test "$(cat /sys/fs/cgroup/t277383.slice/cpu.max)" = '200000 100000'
+          test "$(cat /sys/fs/cgroup/t277383.slice/cpuset.cpus.effective)" = '0-1'
+          test "$(cat /sys/fs/cgroup/t277383.slice/memory.max)" = 8589934592
+      - name: 측정
+        timeout-minutes: 28
+        env:
+          PERF_DATASET: ${{ matrix.dataset }}
+          PERF_MODE: ${{ matrix.mode }}
+          PERF_ARMS: ${{ matrix.arms }}
+          PERF_HOME: ${{ matrix.home }}
+        run: taskset -c 2-3 node scripts/perf/snapshot/run.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: t277410-${{ matrix.tag }}
+          path: ${{ runner.temp }}/t277383-raw/
+          if-no-files-found: error
+
+  suites:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { variant: main, suite: db }
+          - { variant: p1, suite: db }
+          - { variant: p2, suite: db }
+          - { variant: main, suite: server }
+          - { variant: p1, suite: server }
+          - { variant: p2, suite: server }
+          - { variant: p2, suite: server, write: values }
+          - { variant: p2, suite: server, write: json }
+    name: 거부 시험 ${{ matrix.variant }} ${{ matrix.suite }} ${{ matrix.write }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      SOCKET: /tmp/sellerorder-t27726-ci-socket
+      VERIFY_TMP: /tmp/sellerorder-t27726-ci-tmp
+      PERF_PG: sellerorder-verify-pg
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with: { persist-credentials: false }
+      - run: echo "CI_DEADLINE=$(( $(date +%s) + 870 ))" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/pnpm
+      - name: 일회용 PG 준비
+        run: |
+          install -d -m 0777 "$SOCKET" "$VERIFY_TMP"
+          if [ "${{ matrix.suite }}" = db ]; then NET="--network none"; LISTEN="listen_addresses="; else NET="--publish 127.0.0.1:55432:5432"; LISTEN="listen_addresses=*"; fi
+          docker run -d --name "$PERF_PG" $NET -e POSTGRES_USER=sellerorder -e POSTGRES_PASSWORD=ci-only -e POSTGRES_DB=sellerorder_verify_ci \
+            -v "$SOCKET:/var/run/postgresql" -v "$SOCKET:$SOCKET" -v "$VERIFY_TMP:$VERIFY_TMP" postgres:17.12-alpine \
+            -c "$LISTEN" -c log_error_verbosity=verbose -c log_min_error_statement=panic -c 'log_line_prefix=%m [%p] %d %e ' -c fsync=off -c max_connections=200 >/dev/null
+          for _ in $(seq 1 60); do docker logs "$PERF_PG" 2>&1 | grep -q 'init process complete' && docker exec "$PERF_PG" pg_isready -q -U sellerorder -d sellerorder_verify_ci && break; sleep 1; done
+      - name: 기존 거부 시험
+        env:
+          PERF_VARIANT: ${{ matrix.variant }}
+          PERF_SUITE: ${{ matrix.suite }}
+          PERF_SNAPSHOT_WRITE: ${{ matrix.write }}
+          DB_VERIFY_ISOLATED: '1'
+        run: |
+          if [ "$PERF_SUITE" = db ]; then
+            export PGUSER=sellerorder DB_VERIFY_DATABASE_URL="postgresql:///sellerorder_verify_ci?host=$SOCKET&sslmode=disable"
+            DATABASE_URL="$DB_VERIFY_DATABASE_URL" pnpm --filter @sellerorder/db db:prepare:isolated
+          else export DATABASE_URL="postgresql://sellerorder:ci-only@127.0.0.1:55432/sellerorder_verify_ci?sslmode=disable"; fi
+          node scripts/perf/snapshot/suites.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: t277410-suites-${{ matrix.variant }}-${{ matrix.suite }}-${{ matrix.write || 'none' }}
+          path: ${{ runner.temp }}/t277383-raw/

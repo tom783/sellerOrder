@@ -11,6 +11,7 @@ import { cancelAnswer, claimTask, claimTaskUrgency, replacementState, selfShip, 
 import { collectionKey, currentShipments, lastClaimEvents, lastCollected, priorReturns, selfSuppliers, soldOutTimes, stopReplyTimes } from "./home-detail-source.ts";
 import { excludedOrders, type ExcludedGap, type ExcludedOrder } from "./home-excluded-orders.ts";
 import type { S } from "./read-model.ts";
+import { snapshotWrite } from "./snapshot-write.ts";
 import { readHomeHistory } from "./read-home-history.ts";
 
 export interface TaskFact {
@@ -30,7 +31,7 @@ export interface HomeFacts {
   dispatches: Selectable<Database["purchase_orders"]>[];
   retryDeliverySetsDiffer?: boolean;
   incompleteDispatchBatches?: string[];
-  items: { batch_id: string; order_item_id: string; product_id: string | null; sale_option_id: string | null }[];
+  items: { batch_id: string; order_item_id: string; product_id: string | null; sale_option_id: string | null; remaining?: boolean }[];
   deadlineItems: { batch_id: string; order_item_id: string }[];
   /** 이번 발주에서 빠진 주문. 빈 목록은 확인된 0건이고, 없거나 null이면 확인하지 못한 것이다. */
   excluded?: ExcludedOrder[] | null;
@@ -254,7 +255,8 @@ export class HomeReadRepository {
       const selected = waiting && !sentBeforeRetry ? remaining : sent;
       for (const orderId of selected) {
         const item = itemById.get(orderId), option = item?.sale_option_id ? optionById.get(item.sale_option_id) : undefined;
-        included.push({ batch_id: batch.id, order_item_id: orderId, product_id: option?.product_id ?? null, sale_option_id: item?.sale_option_id ?? null });
+        included.push({ batch_id: batch.id, order_item_id: orderId, product_id: option?.product_id ?? null, sale_option_id: item?.sale_option_id ?? null,
+          ...(snapshotWrite ? { remaining: remaining.has(orderId) } : {}) });
       }
       return selected.size > 0;
     });
