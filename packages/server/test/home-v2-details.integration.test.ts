@@ -274,40 +274,51 @@ describe("새로 아는 기한과 가장 가까운 마감", () => {
     }
   };
   const recordDispatch = async (v: Values, run: string) => {
-    const { rows } = await pg.setup.query<{ version: string; state_changed_at: Date }>(`UPDATE fulfillment_runs
+    const { rows } = await pg.setup.query<{ version: string }>(`UPDATE fulfillment_runs
       SET state='발송처리완료',version=version+1,dispatched_confirmed_at=$2,marketplace_close_basis='dispatch_status'
-      WHERE id=$1 RETURNING version,state_changed_at`, [run, hours(-2)]);
-    const saved = rows[0]!;
+      WHERE id=$1 RETURNING version`, [run, hours(-2)]);
     await event(v, "fulfillment_id", run, "TRN-ORD-53", "발송처리완료", hours(-2),
-      { from_state: "발주전송됨", aggregate_version: saved.version, terminal_time_source: "shipment_confirmation" });
-    return saved.state_changed_at;
+      { from_state: "발주전송됨", aggregate_version: rows[0]!.version, terminal_time_source: "shipment_confirmation" });
+  };
+  const deadlineVisibility = async (snapshot: string, run: string) => {
+    const { rows } = await pg.setup.query<{ transition: string; visible: boolean; changedByAsOf: boolean; state: string }>(`SELECT
+      e.transition_id AS transition, pg_visible_in_snapshot(e.transaction_id, r.mvcc_snapshot::pg_snapshot) AS visible,
+      f.state_changed_at <= r.as_of AS "changedByAsOf", f.state
+      FROM read_snapshot_tokens t JOIN read_snapshots r ON r.seller_id=t.seller_id AND r.id=t.snapshot_id
+      JOIN fulfillment_runs f ON f.seller_id=r.seller_id AND f.id=$2
+      JOIN state_events e ON e.seller_id=f.seller_id AND e.fulfillment_id=f.id
+      WHERE t.id=$1 ORDER BY e.aggregate_version`, [snapshot, run]);
+    return rows;
   };
   it("발송 종결을 쓴 거래가 홈 스냅숏을 만든 뒤 확정돼도 같은 마감을 읽는다", async () => {
     const { o, v, run } = await seedDeadlineOrders("스냅숏과 겹친 발송 종결");
     const summary = await writeFulfillment(o, async () => {
-      const changedAt = await recordDispatch(v, run);
+      await recordDispatch(v, run);
       // 읽기 연결이 별도 REPEATABLE READ 거래로 토큰을 만들 때 쓰기 연결은 아직 커밋하지 않았다.
-      const first = await readDeadlineSummary(o.token);
-      expect(changedAt.getTime()).toBeLessThanOrEqual(Date.parse(first.asOf));
-      return first;
+      return readDeadlineSummary(o.token);
     });
+    expect(await deadlineVisibility(summary.snapshot, run)).toEqual([
+      { transition: "TRN-ORD-53", visible: false, changedByAsOf: true, state: "발송처리완료" },
+    ]);
     expect(summary.nearestDeadline).toEqual({ state: "uncollected", deadline: null });
     expect((await readDeadlineSummary(o.token)).nearestDeadline).toEqual({ state: "none", deadline: null });
     expect((await readDeadlineSummary(o.token, summary.snapshot)).nearestDeadline).toEqual(summary.nearestDeadline);
   });
   it("끝난 이행에 TRN-ORD-60을 기록해도 같은 홈 스냅숏의 마감을 읽는다", async () => {
     const { o, v, run } = await seedDeadlineOrders("발송 뒤 공급처 미발송 표시");
-    const closedAt = await writeFulfillment(o, () => recordDispatch(v, run));
+    await writeFulfillment(o, () => recordDispatch(v, run));
     const summary = await readDeadlineSummary(o.token);
     expect(summary.nearestDeadline).toEqual({ state: "none", deadline: null });
     await writeFulfillment(o, async () => {
-      const { rows } = await pg.setup.query<{ version: string; state_changed_at: Date }>(
-        "UPDATE fulfillment_runs SET version=version+1 WHERE id=$1 RETURNING version,state_changed_at", [run]);
-      const saved = rows[0]!;
-      expect(saved.state_changed_at.getTime()).toBeGreaterThan(closedAt.getTime());
+      const { rows } = await pg.setup.query<{ version: string }>(
+        "UPDATE fulfillment_runs SET version=version+1 WHERE id=$1 RETURNING version", [run]);
       await event(v, "fulfillment_id", run, "TRN-ORD-60", "발송처리완료", hours(-1),
-        { from_state: "발송처리완료", aggregate_version: saved.version, actor_type: "owner", actor_id: o.userId });
+        { from_state: "발송처리완료", aggregate_version: rows[0]!.version, actor_type: "owner", actor_id: o.userId });
     });
+    expect(await deadlineVisibility(summary.snapshot, run)).toEqual([
+      { transition: "TRN-ORD-53", visible: true, changedByAsOf: false, state: "발송처리완료" },
+      { transition: "TRN-ORD-60", visible: false, changedByAsOf: false, state: "발송처리완료" },
+    ]);
     expect((await readDeadlineSummary(o.token)).nearestDeadline).toEqual(summary.nearestDeadline);
     expect((await readDeadlineSummary(o.token, summary.snapshot)).nearestDeadline).toEqual(summary.nearestDeadline);
   });
