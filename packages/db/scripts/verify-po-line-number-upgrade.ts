@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 import pg from "pg";
 import { one } from "./dispatch-calendar-fixture.ts";
 import { environment, outcome } from "./g11-test-env.ts";
-import { CHARS, LETTERS, numberGround, ONCE } from "./po-line-number-fixture.ts";
+import { ASSIGN, CHARS, LETTERS, numberGround, ONCE } from "./po-line-number-fixture.ts";
 import { written } from "./schedule-count-fixture.ts";
 
 // T277-365 발주 줄의 번호를 더하는 판의 올리기, 되돌리기, 백업 복원(DB.md §16.6). 이 판까지만 본다. 격리 PG17 전용.
@@ -36,7 +36,21 @@ try {
   // 논리 백업을 새 DB에 복원한다.
   const whole = await numbers(), file = join(work, "backup"); await execute("pg_dump", ["--format=custom", "--file", file, "-d", e.target.toString()]); await execute("pg_restore", ["--exit-on-error", "-d", restored.target.toString(), file]); const copy = new pg.Client({ connectionString: restored.target.toString() }); await copy.connect();
   try { assert.deepEqual(await numbers(copy), whole, "복원한 번호"); assert.equal(await one(copy, "SELECT string_agg(tgname||tgenabled::text,' ' ORDER BY tgname) FROM pg_trigger WHERE tgrelid='po_lines'::regclass AND tgname LIKE 'po\\_line\\_number%'"), "po_line_numberA po_line_number_fixedO", "복원한 trigger"); } finally { await copy.end(); }
-  process.stdout.write(`통과 NU04 논리 백업을 새 DB에 복원한 뒤 줄 ${whole.size}개의 번호가 모두 같음\n`);
+  // 자료만 되살린다. 그 자리는 trigger를 끄므로(replica) 적힌 번호는 그대로 두고, 번호가 없으면 오류 없이 새로 붙는다. DB.md §16.6의 견주는 문장이 둘을 가르는지 본다.
+  const data = new pg.Client({ connectionString: empty.target.toString() }), app = await empty.client("sellerorder_app"), n = String(whole.size), compare = async (c = data) => (await c.query(written("line-number-compare")) as unknown as pg.QueryResult[])[2]!.rows[0]; await data.connect();
+  try {
+    await data.query("DELETE FROM schema_migrations"); await execute("pg_restore", ["--data-only", "--exit-on-error", "-d", empty.target.toString(), file], { env: { ...process.env, PGOPTIONS: "-c session_replication_role=replica" } });
+    const kept = join(work, "kept"); await db.query(written("line-number-keep")); await execute("pg_dump", ["--format=custom", "--table=po_line_numbers_kept", "--file", kept, "-d", e.target.toString()]); await execute("pg_restore", ["--exit-on-error", "-d", empty.target.toString(), kept]); await db.query("DROP TABLE po_line_numbers_kept");
+    assert.deepEqual(await compare(), { kept: n, restored: n, same: n }, "자료만 되살린 번호"); assert.deepEqual(await numbers(data), whole);
+    // 앱 역할은 이 문장을 돌리지 못하고, 줄만 읽으면 하나도 보이지 않는다.
+    assert.equal((await outcome(compare(app))).error?.code, "42501", "앱 역할로 견주기"); await app.query("ROLLBACK; BEGIN; SET LOCAL ROLE sellerorder_app"); assert.equal(await one(app, "SELECT count(*)::int FROM po_lines"), 0, "앱 역할에 보이는 줄"); await app.query("ROLLBACK");
+    // 같은 줄을 모두 지우고 다시 넣는다. 적는 열만 다르다.
+    await data.query("CREATE TEMP TABLE source AS SELECT * FROM po_lines"); const cols = (await data.query("SELECT quote_ident(attname) c FROM pg_attribute WHERE attrelid='po_lines'::regclass AND attnum>0 AND NOT attisdropped AND attgenerated=''")).rows.map(x => x.c as string), again = async (list: string[]) => { await data.query(`BEGIN; SET LOCAL session_replication_role=replica; DELETE FROM po_lines; ${list.length ? `INSERT INTO po_lines(${list}) SELECT ${list} FROM source;` : ""} COMMIT`); return compare(); };
+    assert.deepEqual(await again([]), { kept: n, restored: "0", same: "0" }, "되살아난 줄이 없음"); assert.deepEqual(await again(cols), { kept: n, restored: n, same: n }, "번호를 적어 넣음"); const changed = { kept: n, restored: n, same: "0" };
+    const def = await one(data, "SELECT pg_get_functiondef($1::regproc)", [ASSIGN]) as string, from = "IF NEW.line_number IS NOT NULL THEN"; assert.equal(def.split(from).length, 2); await data.query(def.replace(from, "IF NEW.line_number IS NOT NULL AND current_setting('session_replication_role')<>'replica' THEN")); assert.deepEqual(await again(cols), changed, "적힌 번호를 버리는 변이"); await data.query(def); process.stdout.write("변이 replica에서 적힌 번호를 버리고 새로 붙임: 견주는 문장이 찾아냄\n");
+    assert.deepEqual(await again(cols.filter(c => c !== "line_number")), changed, "번호 열을 빼고 넣음"); await data.query(written("line-number-restore")); assert.deepEqual(await numbers(data), whole, "남긴 번호로 되돌림");
+  } finally { await data.end(); }
+  process.stdout.write(`통과 NU04 백업 전체를 복원해도, 자료만 replica로 되살려도 줄 ${n}개의 번호가 모두 같음. 번호 열을 빼고 넣으면 오류 없이 새 번호가 붙고, 견주는 문장이 찾아내며, 남긴 번호로 되돌릴 수 있음\n`);
   // 되돌리면 지워지고, 다시 올리면 다른 번호다. 따로 남긴 번호는 DB.md §16.6의 문장으로 되살린다.
   await db.query(written("line-number-keep")); await back(e.env); assert.deepEqual(await rows().then(x => x.length), whole.size); assert.equal(await one(db, "SELECT count(*)::int FROM pg_attribute WHERE attrelid='po_lines'::regclass AND attname='line_number' AND NOT attisdropped"), 0);
   // 되돌린 사이에도 줄이 생긴다. 번호가 없던 그 줄은 다시 올릴 때 새로 받은 번호를 그대로 쓴다.

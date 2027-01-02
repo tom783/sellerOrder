@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { isDeepStrictEqual } from "node:util";
 import { one } from "./dispatch-calendar-fixture.ts";
 import { id, insert } from "./g11-fixture.ts";
 import * as h from "./manual-handoff-fixture.ts";
@@ -39,7 +40,12 @@ try {
     same("2만 번 뽑아 나온 글자", [c(LETTERS), ...Array(7).fill(c(CHARS))], r.map(x => c(x.seen))); assert(r.every(x => x.lengths === 1));
     // 셋째 묶음은 글자마다 나온 수다. 자유도 24의 카이제곱이 60을 넘을 가능성은 십만분의 7이라, 16·24 같은 2의 거듭제곱에서 생기는 치우침(1,000을 넘음)과 갈린다.
     const counts = (await db.query("SELECT p,sum(power(n-$1::numeric/k,2)/($1::numeric/k))::float chi FROM (SELECT p,CASE WHEN p=1 THEN 17 ELSE 25 END k,substr(d,p,1) c,count(*) n FROM (SELECT so_line_number_draw() d FROM generate_series(1,$1::int)) q,generate_series(1,8) p GROUP BY 1,2,3) x GROUP BY p ORDER BY p", [50000])).rows.map(x => x.chi as number);
-    assert(counts.every(x => x < 90), `글자가 치우침: ${counts.map(x => x.toFixed(0)).join(" ")}`); ok(`PN02 7만 번 뽑아 자리마다 허용 글자가 모두 나오고 그 밖의 글자는 없음, 치우침 없음(카이제곱 최대 ${Math.max(...counts).toFixed(0)})`);
+    assert(counts.every(x => x < 90), `글자가 치우침: ${counts.map(x => x.toFixed(0)).join(" ")}`);
+    // 나간 번호로 다음 번호를 짐작하지 못하게 한다(DB.md §16.6). 씨앗을 같게 해도 같은 번호가 이어 나오지 않아야 한다.
+    await db.query("BEGIN"); const DRAW = "so_line_number_draw", three = async () => { await db.query("SELECT setseed(0.5)"); return (await db.query("SELECT so_line_number_draw() n FROM generate_series(1,3)")).rows.map(x => x.n as string); }, repeats = async () => isDeepStrictEqual(await three(), await three());
+    same("씨앗이 같으면 되풀이되는지", false, await repeats()); assert.match(await one(db, "SELECT prosrc FROM pg_proc WHERE oid=$1::regproc", [DRAW]) as string, /h text:=gen_random_uuid\(\);/, "난수의 원천");
+    assert(await mutant(DRAW, "('x'||substr(h,1,8)||substr(h,10,4)||substr(h,16,3))::bit(60)::bigint", "floor(random()*1152921504606846976)::bigint", repeats), "random()으로 뽑는 변이"); caught("random()으로 뽑음(씨앗이 같으면 같은 번호가 이어 나옴)"); await db.query("ROLLBACK");
+    ok(`PN02 7만 번 뽑아 자리마다 허용 글자가 모두 나오고 그 밖의 글자는 없음, 치우침 없음(카이제곱 최대 ${Math.max(...counts).toFixed(0)}). 씨앗이 같아도 번호가 되풀이되지 않음`);
   }
   { // 붙이기
     await begin(); const w = await waiting(600); await step(); const rows = await put(w); await step(); assert.equal(new Set(rows.map(r => r.n)).size, 600); assert(rows.every(r => FULL.test(r.n)));
@@ -82,10 +88,14 @@ try {
     await db.query("COMMIT"); ok("PN05 줄, 차수, 이행 어느 쪽에서 바꿔도 번호가 붙은 줄은 다른 공급처로 가지 않음");
   }
   { // 겹침
-    await begin(); const w = await waiting(3); await step(); const stored = "C2222222", free = ["D2222222", "F2222222", "G2222222"]; await drawing(db, [stored]); const first = (await put(w, db, null, w.items.slice(0, 1)))[0]!; assert.equal(first.n, stored); const rest = w.items.slice(1);
+    await begin(); const w = await waiting(3), old = await t.ended(await make()), past = await numberOf(old.line); const stored = "C2222222", free = ["D2222222", "F2222222", "G2222222"]; await drawing(db, [stored]); const first = (await put(w, db, null, w.items.slice(0, 1)))[0]!; assert.equal(first.n, stored); const rest = w.items.slice(1);
     const drew = async (list: string[], run: () => Promise<unknown>) => { await drawing(db, list); const r = await attempt(db, async () => ({ rows: await run(), n: await drawn(db) })); if (r.error) throw r.error; return r.value as { rows: { n: string }[]; n: number }; }, two = () => put(w, db, null, rest), numbers = (r: { rows: { n: string }[]; n: number }) => [...r.rows.map(x => x.n), r.n];
     same("저장된 번호와 겹침", [free[0], free[1], 3], numbers(await drew([stored, ...free], two))); same("같은 문장의 앞 줄과 겹침", [free[0], free[1], 3], numbers(await drew([free[0]!, free[0]!, free[1]!], two)));
-    const end = { code: "23505", by: ASSIGN, constraint: ONCE, message: "저장 전체를 다시 해야 함" }, single = () => put(w, db, null, rest.slice(0, 1)); same("아홉 번 겹친 뒤 열 번째", [free[0], 10], numbers(await drew([...Array(9).fill(stored), free[0]!], single)));
+    const single = () => put(w, db, null, rest.slice(0, 1));
+    // 끝난 줄의 번호도 다시 쓰지 않는다. 찾아보기가 살아 있는 줄만 보면 UNIQUE가 저장 전체를 거부한다.
+    assert(await one(db, "SELECT ended_at IS NOT NULL FROM po_lines WHERE id=$1", [old.line])); same("끝난 줄의 번호와 겹침", [free[0], 2], numbers(await drew([past, ...free], single)));
+    { await drawing(db, [past, ...free]); const r = await mutant(ASSIGN, "l.line_number>''", "l.line_number>'' AND l.ended_at IS NULL", () => attempt(db, single)); h.rejected(r.error, "살아 있는 줄만 찾아보는 변이", { code: "23505", constraint: ONCE, message: "duplicate key" }); caught("끝난 줄의 번호를 찾아보지 않음"); }
+    const end = { code: "23505", by: ASSIGN, constraint: ONCE, message: "저장 전체를 다시 해야 함" }; same("아홉 번 겹친 뒤 열 번째", [free[0], 10], numbers(await drew([...Array(9).fill(stored), free[0]!], single)));
     await drawing(db, Array(10).fill(stored).concat(free)); const before = await one(db, "SELECT count(*)::int FROM po_lines"); await deny("열 번 모두 겹침", end, single); await drawing(db, [free[0]!, ...Array(10).fill(free[0]!)]); await deny("문장의 둘째 줄에서 끝남", end, two); assert.equal(await one(db, "SELECT count(*)::int FROM po_lines"), before, "거부된 문장의 줄은 남지 않음");
     const seek = "NOT EXISTS(SELECT FROM public.po_lines l WHERE l.seller_id=NEW.seller_id AND l.line_number=c AND l.line_number>'')"; { await drawing(db, [stored, ...free]); const r = await mutant(ASSIGN, seek, "true", () => attempt(db, single)); h.rejected(r.error, "찾아보지 않는 변이", { code: "23505", constraint: ONCE, message: "duplicate key" }); caught("넣기 전에 찾아보지 않음"); }
     { await drawing(db, [stored, ...free]); const r = await mutant(ASSIGN, "FOR i IN 1..10 LOOP", "FOR i IN 1..1 LOOP", () => attempt(db, single)); h.rejected(r.error, "다시 뽑지 않는 변이", end); caught("다시 뽑지 않음"); }
@@ -95,7 +105,7 @@ try {
     same("다른 판매자의 같은 번호", [stored, 1], numbers(await drew([stored, ...free], theirs))); { await drawing(db, [stored, ...free]); const r = await mutant(ASSIGN, "l.seller_id=NEW.seller_id AND ", "", () => attempt(db, theirs)); assert.equal((r.value as { n: string }[])[0]!.n, free[0]); caught("모든 판매자에서 찾아봄"); }
     await opens("UNIQUE를 뺌", await bent(`DROP INDEX ${ONCE}`, () => attempt(db, () => replica(async () => { await planted(free[2]!); await planted(free[2]!); })))); h.rejected((await attempt(db, () => replica(async () => { await planted(free[2]!); await planted(free[2]!); }))).error, "같은 번호 둘", { code: "23505", constraint: ONCE });
     same("판매자마다 같은 번호", undefined, (await attempt(db, () => replica(async () => { await planted(free[2]!); await planted(free[2]!, b.seller); }))).error);
-    await db.query("ROLLBACK"); ok("PN06 저장된 번호, 같은 문장의 앞 줄과 겹치면 다시 뽑고, 열 번 모두 겹치면 23505와 UNIQUE의 이름으로 저장 전체를 거부. 겹침은 판매자 안에서만 봄");
+    await db.query("ROLLBACK"); ok("PN06 저장된 번호, 끝난 줄의 번호, 같은 문장의 앞 줄과 겹치면 다시 뽑고, 열 번 모두 겹치면 23505와 UNIQUE의 이름으로 저장 전체를 거부. 겹침은 판매자 안에서만 봄");
   }
   { // 판매자 격리와 찾기
     const mine = await one(db, "SELECT line_number FROM po_lines WHERE seller_id=$1 AND ended_at IS NOT NULL LIMIT 1", [a.seller]) as string, item = await one(db, "SELECT order_id FROM order_items i JOIN po_lines l ON l.order_item_id=i.id WHERE l.line_number=$1 AND l.seller_id=$2", [mine, a.seller]) as string;
