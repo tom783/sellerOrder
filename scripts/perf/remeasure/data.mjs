@@ -1,4 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
+import { once } from "node:events";
+import { createServer } from "node:net";
 import { createRequire } from "node:module";
 import { randomBytes } from "node:crypto";
 import process from "node:process";
@@ -43,13 +45,16 @@ async function waitForDatabase(address) {
 export async function withDataset(label, use) {
   const name = "sellerorder-loading-" + randomBytes(6).toString("hex"), password = randomBytes(24).toString("hex");
   const base = "sellerorder_verify_loading";
-  docker("run", "--detach", "--name", name, "--publish", "127.0.0.1::5432",
+  const reserved = createServer();
+  reserved.listen(0, "127.0.0.1");
+  await once(reserved, "listening");
+  const { port } = reserved.address();
+  await new Promise((resolve, reject) => reserved.close(error => error ? reject(error) : resolve()));
+  docker("run", "--detach", "--name", name, "--publish", "127.0.0.1:" + port + ":5432",
     "--cgroup-parent", "t277383.slice", "--env", `POSTGRES_PASSWORD=${password}`,
     "--env", `POSTGRES_DB=${base}`, "postgres:17.12-alpine", "-c", "log_lock_waits=on", "-c", "log_line_prefix=%m [%p] %e ");
   const previousUrl = process.env.DATABASE_URL;
   try {
-    const port = Number(docker("port", name, "5432/tcp").split(":").at(-1));
-    if (!port) throw new Error("격리 PostgreSQL의 포트를 찾지 못했습니다.");
     const address = `postgresql://postgres:${password}@127.0.0.1:${port}/${base}?sslmode=disable`;
     await waitForDatabase(address);
     process.env.DATABASE_URL = address;
@@ -120,7 +125,11 @@ export async function withDataset(label, use) {
         try {
           await use({ label, appUrl: dbUrl(pg.appUrl, database), adminUrl, ...counts }, owners, pg.manifestDigest, dbVersion, {
             pid: dockerPid, logs: () => spawnSync("docker", ["logs", name], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }).stderr,
-            restart: async () => { docker("restart", "--time", "5", name); await waitForDatabase(address); },
+            restart: async () => {
+              docker("restart", "--time", "5", name);
+              if (Number(docker("port", name, "5432/tcp").split(":").at(-1)) !== port) throw new Error("격리 DB 포트가 달라졌습니다");
+              await waitForDatabase(address);
+            },
           });
         } finally {
           const cleanup = new Client({ connectionString: address });

@@ -52,6 +52,7 @@ jobs:
           test "$(cat /sys/fs/cgroup/t277383.slice/cpuset.cpus.effective)" = '0-1'
           test "$(cat /sys/fs/cgroup/t277383.slice/memory.max)" = 8589934592
       - name: 화면·첫 접속·동시 접속 측정
+        timeout-minutes: 30
         env:
           PERF_DATASET: ${{ matrix.dataset }}
         run: taskset -c 2-3 node scripts/perf/remeasure/run.mjs

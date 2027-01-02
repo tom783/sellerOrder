@@ -20,7 +20,7 @@ const unit = "t277383-web.service", origin = "https://perf.invalid", rtt = 80;
 const idleMs = 300_000, repeats = 20;
 const { Client } = createRequire(join(repo, "packages/server/package.json"))("pg");
 const load = () => loadavg().map(value => Number(value.toFixed(2)));
-const shell = (bin, args) => execFileSync(bin, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+const shell = (bin, args) => execFileSync(bin, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 32 * 1024 * 1024 }).trim();
 const sudo = (...args) => shell("sudo", args);
 const report = { label, node: process.version, chrome: null, cpu: cpus()[0].model, hostCpuCount: cpus().length,
   hostMemory: totalmem(), loadStart: load(), groups: [], placeholders, rtt, idleMs, runtime: [], requests: [] };
@@ -48,10 +48,9 @@ async function port() {
 async function startWeb(dataset, manifest, pg, trace = true) {
   const webPort = await port(), base = "http://127.0.0.1:" + webPort;
   const environment = join(temp, "t277383-runtime.env");
-  const resolvers = [join(standalone, "server.js"), join(repo, "packages/db/package.json")].join(":");
   const values = { NODE_ENV: "production", HOSTNAME: "127.0.0.1", PORT: webPort, DATABASE_URL: dataset.appUrl,
     CONSENT_MANIFEST_DIGEST: manifest, PUBLIC_ORIGIN: origin, NEXT_TELEMETRY_DISABLED: "1",
-    PERF_PG_RESOLVERS: resolvers,
+    PERF_PG_PORT: new URL(dataset.appUrl).port,
     ...(trace ? { NODE_OPTIONS: "--require=" + join(repo, "scripts/perf/remeasure/trace.cjs") } : {}) };
   await writeFile(environment, Object.entries(values).map(([k, v]) => k + '="' + v + '"').join("\n"), { mode: 0o600 });
   try {
@@ -205,7 +204,7 @@ async function rttProbe(direct, wan) {
 
 function safeFailure(error) {
   const result = { name: error.name, sqlstate: /^[0-9A-Z]{5}$/.test(error.code) ? error.code : null,
-    stage: report.stage, source: error.stack?.match(/remeasure\/[a-z.]+:\d+/)?.[0] };
+    stage: report.stage, systemCode: /^(?:ECONNREFUSED|EPIPE|ETIMEDOUT|ENOBUFS)$/.test(error.code) ? error.code : null, source: error.stack?.match(/remeasure\/[a-z.]+:\d+/)?.[0] };
   if (typeof error.message === "string" && /^[가-힣·\s]+$/.test(error.message)) result.message = error.message;
   return result;
 }
@@ -227,6 +226,9 @@ try {
       report.stage = "자료 직후";
       base = await startWeb(dataset, manifest, pg);
       await runScreens(browser, base, dataset, owners, "fresh-seed", [screens[0]]);
+      report.requests = journal();
+      await persist();
+      if (!report.requests.some(entry => entry.type === "http" && entry.sqlCount > 0)) throw new Error("합성 읽기의 DB 계측을 확인하지 못했습니다");
       stopWeb();
       report.stage = "웹·DB 재시작 직후";
       await pg.restart();
