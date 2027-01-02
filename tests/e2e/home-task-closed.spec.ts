@@ -156,20 +156,24 @@ test("상품과 무관한 종료 줄은 키보드로 열고 목록의 이름을 
       category: null, coverage: "complete", nextCursor: null, hasMore: false, total: counted()(2) } });
   });
   await page.goto("/");
-  await page.getByRole("button", { name: /상품과 무관한 할 일/ }).click();
+  const group = page.getByRole("button", { name: /상품과 무관한 할 일/ });
+  await group.click();
   const name = "토스쇼핑 주문 수집 지연";
   const link = page.getByRole("link", { name: `${name} 해결됨` });
   await expect(link).toBeVisible();
   for (let step = 0; step < 40 && !await link.evaluate(el => document.activeElement === el); step++) await page.keyboard.press("Tab");
   await expect(link).toBeFocused();
-  await expect(link).toHaveCSS("display", "block");
   await expect(link).toHaveCSS("outline-style", "solid");
   await expect(link).toHaveCSS("outline-width", "2px");
+  await expect(link.locator(".task-closed-badge")).toHaveText("해결됨");
+  await expect(link.locator(".menu-icon-chevron-right")).toHaveCSS("width", "16px");
+  await expect(page.locator(".unrelated-detail .menu-icon-chevron-right")).toHaveCount(1);
   const left = (label: string) => page.locator(".unrelated-detail strong").filter({ hasText: label }).evaluate(el => el.getBoundingClientRect().left);
   expect(await left(name)).toBe(await left("토스쇼핑 클레임 확인 지연"));
   await page.keyboard.press("Enter");
   const detail = page.locator(".home-product-detail");
   await expect(detail.getByRole("heading", { level: 1 })).toHaveText(name);
+  await expect(group).toHaveAttribute("aria-current", "true");
   await expect(detail.getByText("이미 해소됐어요", { exact: true })).toBeVisible();
   await expect(detail.getByText("수집 지연을 확인해 주세요.", { exact: true })).toHaveCount(0);
 
@@ -178,10 +182,14 @@ test("상품과 무관한 종료 줄은 키보드로 열고 목록의 이름을 
   await page.reload();
   await expect(detail.getByRole("heading", { level: 1 })).toHaveText(name);
   await expect(detail.locator(".home-selection p")).toHaveText("상품과 무관한 할 일");
+  await expect(group).toHaveAttribute("aria-current", "true");
   await expect(detail.getByText(/마지막으로 가져온 시각/)).toBeVisible();
   await expect(detail.getByText("이미 해소됐어요", { exact: true })).toHaveCount(0);
   await expect(detail.getByText("판매 옵션", { exact: true })).toHaveCount(0);
   await expect(detail.getByText("처리할 일", { exact: true })).toHaveCount(0);
+  await group.click();
+  await expect(page.locator(".unrelated-detail").getByText(name, { exact: true })).toBeVisible();
+  await expect(detail).toHaveCount(0);
 });
 
 test("웹이 모르는 종류여도 종료 상태면 상세에 해소 안내를 표시한다", async ({ page }) => {

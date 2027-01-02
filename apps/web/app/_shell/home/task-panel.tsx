@@ -25,7 +25,7 @@ import { useAddressedTask, useViewed } from "./use-viewed.ts";
 const noProduct = { status: "failed" } as const;
 /** 상품으로 찾을 수 없는 할 일의 상세(R393): 발주 시각이 없어 기다리는 주문, 상품과 연결되지 않은 주문의 취소·반품, 내 상품이 삭제된 연결 확인. */
 export function TaskPanel({ taskKey }: { taskKey: string }) {
-  const { homeFilter } = useHomeFilter(), { rowState, selectedRowName, rowSettled, addressedTask: initialTask, dropTask } = useHomeSelection(), { home } = useWorkData(), now = useNow();
+  const { homeFilter } = useHomeFilter(), { rowState, selectedRowName, rowSettled, addressedTask: initialTask, dropTask, setUnrelatedTask } = useHomeSelection(), { home } = useWorkData(), now = useNow();
   const router = useRouter(), search = useSearchParams(), { unfold } = useDispatchState();
   const supplier = isSupplierKey(taskKey), shown = useShownTasks(taskKey, "all", rowState), { check, failed, fresh, round } = shown;
   const { clear } = useClaimDelivery(), { result, confirmation } = useClaimDeliveryResult(taskKey, shown);
@@ -59,6 +59,10 @@ export function TaskPanel({ taskKey }: { taskKey: string }) {
   const single = tasks.length === 1, view = !unresolved && single && !supplier ? taskKindView(tasks[0]!) : null;
   const head = supplier ? dispatchTimeMissingHead : view?.head ?? productHead;
   const first = tasks[0];
+  const relation = first?.relation;
+  useEffect(() => {
+    if (relation) setUnrelatedTask(taskKey, relation === "unrelated");
+  }, [relation, setUnrelatedTask, taskKey]);
   const reopenBatch = taskKey.startsWith(processingTaskPrefix) && fresh && !rowState && first?.state && !first.newer
     && !isClosedTask(first.state) ? reopenedBatchId(first) : null;
   useEffect(() => {

@@ -1,0 +1,14 @@
+.task-closed-badge {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: var(--size-badge);
+  padding-inline: var(--space-tight);
+  border-radius: var(--radius-badge);
+  box-shadow: inset 0 0 0 var(--border-width-default) var(--border-color-field);
+  background: var(--color-bg-surface);
+  color: var(--color-text-tertiary);
+  font-size: var(--typography-label-medium-font-size);
+  font-weight: var(--typography-label-medium-font-weight);
+  line-height: var(--typography-label-medium-line-height);
+}

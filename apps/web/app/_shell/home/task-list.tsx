@@ -1,5 +1,6 @@
 "use client";
 import "./task-list.css";
+import "./task-badges.css";
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -36,7 +37,7 @@ const batchIds = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
 export function TaskList({ products }: { products: ProductIndexProps }) {
   const { home, productQuery: query } = useWorkData();
   const { homeFilter } = useHomeFilter();
-  const { productId, batchId, taskKey, addressedTask, row: opened, rowState, selectedRowName, settleRow, unrelated: unrelatedOpen, selectUnrelated, clearUnrelated, undecided, suggest, expanded, setExpanded, missed, returnedFromDetail, awaitingTaskChoice } = useHomeSelection();
+  const { productId, batchId, taskKey, addressedTask, row: opened, rowState, selectedRowName, settleRow, unrelatedSelected, selectUnrelated, clearUnrelated, undecided, suggest, expanded, setExpanded, missed, returnedFromDetail, awaitingTaskChoice } = useHomeSelection();
   const { reportTasks } = useHomeTaskCheck();
   const { entry } = useClaimDelivery();
   const now = useNow();
@@ -133,7 +134,6 @@ export function TaskList({ products }: { products: ProductIndexProps }) {
 
   // 새 요약이 온 뒤로는 앞의 목록에서 찾은 결과가 지금 것이 아니다. 새 요약에도 할 일이 하나도 없을 때만 없다고 한다. 요약까지 읽는 중이면 보던 말을 바꾸지 않는다.
   const incomplete = checking || partial || stale || !live && summary !== null && !zero;
-  const unrelatedSelected = unrelatedOpen && productId === null && batchId === null;
   const count = (group: typeof taskGroups[number][0]) => data!.groupCounts?.[group]?.value
     // 다 확인하기 전에는 다 읽은 묶음만 건수를 적는다. 보낼 발주는 홈 요약이 따로 확인한다.
     ?? (group === "pending_dispatch" && filter === "all" && !query ? summary?.pendingDispatch.pendingBatchCount ?? null : null);
@@ -192,7 +192,7 @@ function Row({ row, now, selected, onOpen }: { row: TaskRow; now: number; select
   const open = () => { onOpen(); if (opens.in === "batch") unfold(); };
   return <Link className={controlClass("row", "task-row")} data-kind={row.kind} data-claim-list-key={listRowIdentity(row)} href={href} scroll={false} aria-current={selected || undefined} onClick={opens.in === "away" ? undefined : open}>
     <span className="task-row-text"><strong>{name}{extra && <span> {extra}</span>}</strong>
-      {note && <span className="task-note" data-shape={note.shape} data-urgent={row.urgent && note.shape !== "closed" || undefined}>{note.text}</span>}</span>
+      {note && <span className={note.shape === "closed" ? "task-note task-closed-badge" : "task-note"} data-shape={note.shape} data-urgent={row.urgent && note.shape !== "closed" || undefined}>{note.text}</span>}</span>
     {selected && <MenuIcon name="check" />}
     {/* 연결 필요처럼 판매 금액을 모르는 줄은 비운다. 0원으로 적지 않는다. */}
     {row.sortRevenue && <span className="task-amount">{row.sortRevenue.amount.toLocaleString("ko-KR")}원</span>}

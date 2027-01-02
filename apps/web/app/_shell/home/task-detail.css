@@ -4,7 +4,7 @@
 .task-reason { display: flex; align-items: flex-start; gap: var(--space-related); min-height: 24px; margin-top: var(--space-stack); padding-block: calc((24px - var(--typography-item-line-height)) / 2); color: var(--color-status-caution-fg); font-size: var(--typography-item-font-size); font-weight: var(--typography-item-font-weight); line-height: var(--typography-item-line-height); }
 .task-reason[data-urgent] { color: var(--color-status-urgent-fg); }
 .task-reason:is(.claim-delivery-result, .task-resolved) { color: var(--color-text-primary); }
-.claim-delivery-result .menu-icon { background: var(--color-status-ok); }
+.claim-delivery-result .menu-icon, .task-resolved .menu-icon-circle-check { background: var(--color-status-ok); }
 /* 두 줄이면 아이콘은 첫 줄에 맞춘다. */
 .task-reason .menu-icon { flex-basis: var(--size-icon-sm); width: var(--size-icon-sm); height: var(--size-icon-sm); margin-top: calc((var(--typography-item-line-height) - var(--size-icon-sm)) / 2); }
 /* 까닭에 딸린 설명 한 줄. 까닭의 글자가 시작하는 곳에 맞추고, 까닭이 급해도 색을 바꾸지 않는다. */
