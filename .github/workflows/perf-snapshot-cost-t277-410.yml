@@ -85,6 +85,7 @@ jobs:
           - { variant: p1, suite: db, patch: 1 }
           - { variant: p2, suite: db, patch: 1 }
           - { variant: main, suite: server }
+          - { variant: main, suite: server, write: values }
           - { variant: p1, suite: server }
           - { variant: p2, suite: server }
           - { variant: p2, suite: server, write: values }

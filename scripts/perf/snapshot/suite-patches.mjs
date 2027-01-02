@@ -12,14 +12,20 @@ const patches = [
   ["read-snapshot-identity", all, `{ ...good, members: JSON.stringify([{ listing_id: source, mapping_state: "발견됨", external_product_id: original }]) }`, `{ ...row(current.snapshot, raw, null, "", "합성 상품", 2), members: JSON.stringify([{ listing_id: raw, mapping_state: "발견됨", external_product_id: original }]) }`, "새 줄로"],
   ["read-snapshots", all, `{ ...task, target_key: hash("다른키"), position: 2,`, `{ ...task, action_key: "mapping.other", target_key: hash("다른키"), position: 5,`, "새 줄로"],
   ["read-snapshots", all, `{ ...task, target_key: hash("중복키"), position: 2,`, `{ ...task, action_key: "mapping.other", target_key: hash("중복키"), position: 5,`, "새 줄로"],
+  ["dispatch-slot", all, `task({ ...none, target_id: t.b.supplier, exception_ids: [] })`, `task({ ...none, target_id: t.b.supplier })`, "근거를 비우면 CHECK가 먼저 거부하므로 근거를 둔다"],
+  ["read-snapshot-identity", all, `{ ...row(exact.snapshot, foreign, original), external_product_id: original }`, `{ ...row(exact.snapshot, foreign, original, "", "합성 상품", options.length + domains.length + 1), external_product_id: original }`, "겹치지 않는 차례로"],
   // 먼저 걸리는 규칙만 다름
+  ["read-snapshot-identity", p2, `await refused(app, "P0002", () => insert(app, "read_snapshot_connection_rows", { ...row(exact.snapshot, foreign,`, `await refused(app, "23514", () => insert(app, "read_snapshot_connection_rows", { ...row(exact.snapshot, foreign,`, "없는 원천을 SQLSTATE P0002 대신 23514로 거부한다"],
+  ["home-unfinished-orders", p2, `mapping(b, count)), "23503", "같은 seller snapshot 필요")`, `mapping(b, count)), "42501", "row-level security")`, "행 보안이 먼저 거부한다"],
+  ["snapshot-remaining", p2, `h.rejected(mixed.error, "남의 차수를 내 스냅샷에", { code: "23503", message: "포함 상품주문 tenant 불일치" })`, `h.rejected(mixed.error, "남의 차수를 내 스냅샷에", { code: "23503", constraint: "read_snapshot_dispatch_items_seller_id_snapshot_id_batch_i_fkey" })`, "외래 키가 먼저 거부한다. SQLSTATE는 같다"],
   ["read-snapshots", p2, `negative("23514", () => insert(app, "read_snapshot_products", productRow(snapshot, { display_revenue: revenue(1000) })))`, `negative("23505", () => insert(app, "read_snapshot_products", productRow(snapshot, { display_revenue: revenue(1000) })))`, late],
   ["read-snapshots", p2, `negative("23514", () => insert(app, "read_snapshot_connection_rows", { ...group, key_digest: hash("잘못된 구성")`, `negative("23505", () => insert(app, "read_snapshot_connection_rows", { ...group, key_digest: hash("잘못된 구성")`, late],
   ["read-snapshots", p2, `await begin(); await negative("23514", () => insert(app, "read_snapshot_products", productRow(snapshot)));`, `await begin(); await negative("23505", () => insert(app, "read_snapshot_products", productRow(snapshot)));`, late],
   ["product-list-snapshot", p2, `await reject(app, "23514", () => insert(app, "read_snapshot_product_list_items", first.row));`, `await reject(app, "23505", () => insert(app, "read_snapshot_product_list_items", first.row));`, late],
-  ["claim-followup", p2, `"23503 할 일의 클레임 없음"`, `"23503 read_snapshot_task_claim_fk"`, "행 트리거가 없어 외래 키가 먼저 거부한다. SQLSTATE는 같다"],
+  ["home-snapshot-facts", p2, "[\"송장만\", { shipment_id: a.shipment }, `${facts}|송장과 상품주문의 판 불일치`]", "[\"송장만\", { shipment_id: a.shipment }, `${t}_shipment`]", "행 트리거가 없어 CHECK가 먼저 거부한다. SQLSTATE는 같다"],
+  ["home-snapshot-facts", p2, "[\"송장만\", { shipment_id: a.shipment }, `${facts}|판 불일치`]", "[\"송장만\", { shipment_id: a.shipment }, `${t}_shipment`]", "행 트리거가 없어 CHECK가 먼저 거부한다. SQLSTATE는 같다"],
+  ["home-snapshot-facts", p2, `"23514", facts, "판 불일치"`, `"23514", "${V}", "판 불일치"`, "문장 단위 함수의 이름"],
   ["home-snapshot-facts", p2, "error.where?.includes(`function ${name}(`)", "(error.where?.includes(`function ${name}(`) || name === \"so_read_snapshot_task_facts\" && error.where?.includes(\"function " + V + "(\"))", "문장 단위 함수의 이름"],
-  ["home-snapshot-facts", p2, "`${facts}|할 일의 클레임 없음|23503`", "`${t}_claim_fk`", "외래 키가 먼저 거부한다. SQLSTATE는 같다"],
   ["snapshot-remaining", p2, `differs = { by: "so_read_snapshot_remaining"`, `differs = { by: "so_read_snapshot_item_verify"`, "문장 단위 함수의 이름"],
   ["template-supplier", p2, `by: "so_read_snapshot_guard", message: "보낼 발주에 든 상품 누락"`, `by: "${V}", message: "보낼 발주에 든 상품 누락"`, "문장 단위 함수의 이름"],
   ["template-supplier", p2, `guard = "so_read_snapshot_guard", once`, `guard = "${V}", once`, "문장 단위 함수의 이름"],
@@ -46,7 +52,7 @@ export function patchSuites(variant) {
   for (const [name, arms, from, to, why] of patches) {
     if (!arms.includes(variant)) continue;
     const path = `packages/db/scripts/verify-${name}.ts`, text = readFileSync(path, "utf8"), count = text.split(from).length - 1;
-    if (count < 1 || count > 1 && !["claim-followup", "home-snapshot-facts"].includes(name)) throw new Error(`${name}: 바꿀 글이 ${count}번 나옴 · ${from.slice(0, 80)}`);
+    if (count < 1 || count > 1 && !["home-snapshot-facts"].includes(name)) throw new Error(`${name}: 바꿀 글이 ${count}번 나옴 · ${from.slice(0, 80)}`);
     writeFileSync(path, text.replaceAll(from, () => to)); done.push({ name, why, control: arms === all });
   }
   return done;
