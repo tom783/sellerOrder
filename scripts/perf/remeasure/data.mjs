@@ -53,7 +53,17 @@ export async function withDataset(label, use) {
     const address = `postgresql://postgres:${password}@127.0.0.1:${port}/${base}?sslmode=disable`;
     await waitForDatabase(address);
     process.env.DATABASE_URL = address;
-    const pg = await fixture();
+    // fixture() retains an admin connection for its normal drop-on-close path.
+    // The measurement restarts the cluster while retaining the role and datasets.
+    const retained = new Set();
+    const connect = Client.prototype.connect;
+    Client.prototype.connect = function (...args) {
+      retained.add(this);
+      return connect.apply(this, args);
+    };
+    let pg;
+    try { pg = await fixture(); }
+    finally { Client.prototype.connect = connect; }
     try {
       const owners = [];
       for (let index = 0; index < 21; index++) owners.push(await pg.owner(`성능 합성 판매자 ${index}`));
@@ -106,7 +116,7 @@ export async function withDataset(label, use) {
         const dockerPid = () => docker("inspect", "--format", "{{.State.Pid}}", name);
         // Release the admin connection before restart. The cluster's anonymous volume is kept until finally.
         const dbVersion = (await admin.query("SHOW server_version")).rows[0].server_version;
-        await admin.end();
+        await Promise.all([admin.end(), ...[...retained].map(client => client.end())]);
         try {
           await use({ label, appUrl: dbUrl(pg.appUrl, database), adminUrl, ...counts }, owners, pg.manifestDigest, dbVersion, {
             pid: dockerPid, logs: () => spawnSync("docker", ["logs", name], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }).stderr,

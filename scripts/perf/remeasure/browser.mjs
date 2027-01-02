@@ -7,6 +7,7 @@ const mainRow = label => '[aria-label="' + label + '"] li';
 export const screens = [
   ["홈", "/", ".task-row"],
   ["홈 긴급 칸", "/?homeFilter=urgent", ".task-row"],
+  ["홈 남은 할 일 칸", "/?homeFilter=remaining_todos", ".task-row"],
   ["홈 오늘 보낼 발주 칸", "/?homeFilter=today_dispatch", ".dispatch-row"],
   ["상품 목록", "/products", productFirst],
   ["상품 연결", "/products/mapping", productFirst, mainRow("연결 필요 결과")],
@@ -73,10 +74,10 @@ export async function prepareScreen(browser, base, owner, selectedProduct, scree
   const pageErrors = [];
   let lastActivity = 0;
   // Each real fetch gets a correlation id. Static assets retain Chromium's normal cache behavior.
-  await page.route("**/v1/**", route => {
+  await page.route("**/v1/**", async route => {
     const req = route.request(), id = nextId();
     ids.set(req, id);
-    return route.continue({ headers: { ...req.headers(), "x-perf-sample": id } });
+    return route.continue({ headers: { ...await req.allHeaders(), "x-perf-sample": id } });
   });
   const isApi = req => new URL(req.url()).pathname.startsWith("/v1/");
   page.on("request", req => {
