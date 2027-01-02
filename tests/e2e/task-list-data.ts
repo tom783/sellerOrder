@@ -68,7 +68,7 @@ export const tasks = {
   blank: (index = 1) => task("blank", index, { group: "other", badgeKind: "order_sheet_blank", deadline: null, reason: "발주서의 빈칸을 채워 주세요" }),
 };
 
-export type ListScene = DispatchScene & { items: Row[]; tasks: unknown[]; unrelated: [number, number]; automatic: number;
+export type ListScene = DispatchScene & { items: Row[]; tasks: unknown[]; unrelated: [number, number]; automatic: number; rowPageSize?: number;
   /** 홈의 목록·상세·발주 요약이 이 기준(snapshot)이면 만료로 답한다. "always"는 늘 만료다. */ expired?: string | "always"; /** 다음 답을 붙잡아 둔다. */ hold?: Promise<void>; status?: number; partial?: boolean; /** 할 일의 수가 최근 값이 아니다. */ stale?: boolean; unknownRow?: boolean; /** 상세가 읽는 할 일을 다 읽지 못했다. */ partialTasks?: boolean; legacySelection?: boolean; asOf?: string };
 /** 서버처럼 걸러서 준다: 고른 칸 → 검색어 → 세 장 뒤로 둘 이상이면 접기(고른 발주서는 접지 않는다). */
 export function rowsPage(scene: ListScene, params: URLSearchParams) {
@@ -80,7 +80,11 @@ export function rowsPage(scene: ListScene, params: URLSearchParams) {
   for (const item of matched) total[item.group] = (total[item.group] ?? 0) + item.taskCount;
   if (scene.unknownRow) { items.push({ ...soldOutRow, id: "row-new", kind: "brand_new_kind", displayName: "아직 모르는 줄" }); total.stock_claim = (total.stock_claim ?? 0) + 1; }
   const at = folded.map(item => item.dispatch!.scheduledAt), known = counted(scene.stale);
-  return { view: "rows", snapshot: params.get("homeSnapshot"), asOf: scene.asOf ?? now, filter, coverage: scene.partial ? "partial" : "complete", items, hasMore: false, nextCursor: null,
+  const offset = Number(params.get("cursor")?.match(/^row-page:(\d+)$/)?.[1] ?? 0);
+  const end = offset + (scene.rowPageSize ?? items.length);
+  const nextCursor = end < items.length ? `row-page:${end}` : null;
+  return { view: "rows", snapshot: params.get("homeSnapshot"), asOf: scene.asOf ?? now, filter, coverage: scene.partial ? "partial" : "complete",
+    items: items.slice(offset, end), hasMore: nextCursor !== null, nextCursor,
     total: scene.partial ? unknown : known(Object.values(total).reduce((sum, value) => sum + value, 0)), groupCounts: scene.partial ? null : Object.fromEntries(Object.entries(total).map(([group, value]) => [group, known(value)])),
     dispatchFold: scene.partial ? null : folded.length ? { foldedBatchCount: folded.length, overdueBatchCount: folded.filter(item => item.dispatch!.group === "overdue").length, earliestScheduledAt: at[0]!, sameScheduledAt: at.every(value => value === at[0]), hasUrgent: folded.some(item => item.urgent) }
       : { foldedBatchCount: 0, overdueBatchCount: 0, earliestScheduledAt: null, sameScheduledAt: null, hasUrgent: null } };

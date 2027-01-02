@@ -5,6 +5,7 @@ import { useClaimDelivery } from "./claim-delivery-state.tsx";
 import { useHomeSelection } from "./selection-state.tsx";
 import { useTaskEvidence } from "./task-evidence.tsx";
 import { taskIdentity } from "./task-rows.ts";
+import { isClosedTask } from "../home-api.ts";
 import { useWorkData } from "../work-data.tsx";
 
 type Checked = Pick<ShownTasks, "check" | "fresh">;
@@ -32,8 +33,8 @@ export function useAddressedTask(scope: string, initialTask: string | null, task
 export function ReturnCheck() {
   const { missed, miss } = useHomeSelection(), { home } = useWorkData();
   const newBasis = missed !== null && home.state.status === "ready" && home.state.data.snapshot !== missed.snapshot;
-  const { check } = useTaskEvidence(missed?.key ?? null, newBasis);
-  const returned = newBasis && missed.key !== null && check !== null && Date.parse(check.asOf) > Date.parse(missed.asOf) && has(check, missed.key);
+  const { check } = useTaskEvidence(missed?.key ?? null, newBasis && missed.key !== null);
+  const returned = newBasis && missed.key !== null && check !== null && Date.parse(check.asOf) > Date.parse(missed.asOf) && check.items.some(task => !task.newer && !isClosedTask(task.state) && taskIdentity(task) === missed.key);
   useEffect(() => { if (returned) miss(null); }, [returned, miss]);
   return null;
 }
@@ -52,7 +53,7 @@ export function useViewed(picked: string, tasks: DetailTask[], { check, fresh }:
   const missing = Boolean(!claimManaged && absent && fresh && sure && snapshot && snapshot !== before.check.snapshot
     && Date.parse(check.asOf) >= Date.parse(before.check.asOf));
   const key = before?.key ?? null;
-  const evidence = useTaskEvidence(key, missing);
+  const evidence = useTaskEvidence(key, missing && key !== null);
   // 모두 접었으면 특정 대상 대신 그 줄이 비었는지를 현재 조회에서 확인한다.
   const basis = key === null ? check : evidence.check;
   const confirmed = missing && complete(basis);

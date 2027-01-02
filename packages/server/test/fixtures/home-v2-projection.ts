@@ -65,9 +65,43 @@ function withoutTaskDetail(api: ReturnType<typeof parse>) {
     row["x-guard"] = row["x-guard"].replace(now, before);
   }
 }
+/** R538에서 승인한 응답 확장만 떼고 이전 상태와 제약을 대조한다. */
+function withoutClosedHomeTasks(api: ReturnType<typeof parse>) {
+  const { HomeTask: task, HomeTaskRow: row, HomeTaskClosedState: closed } = api.components.schemas;
+  const values = ["해결됨", "자동해소됨"];
+  deepStrictEqual(closed.type, "string");
+  deepStrictEqual(closed.enum, values);
+  const ref = "#/components/schemas/HomeTaskClosedState";
+  deepStrictEqual(row.required.includes("state"), false);
+  deepStrictEqual(row.properties.state.$ref, ref);
+  delete row.properties.state;
+  delete api.components.schemas.HomeTaskClosedState;
+
+  deepStrictEqual(task.properties.state.enum.splice(-2), values);
+  delete task.properties.state.description;
+  const actionGuard = task.allOf.findIndex((clause: { if: { properties?: { state?: { $ref?: string } } } }) => clause.if.properties?.state?.$ref === ref);
+  deepStrictEqual(task.allOf[actionGuard], { if: { required: ["state"], properties: { state: { $ref: ref } } }, then: { properties: { actions: { maxItems: 0 } } } });
+  task.allOf.splice(actionGuard, 1);
+  const states = task.allOf.flatMap((clause: { then?: { properties?: { state?: { enum?: string[]; const?: string } } } }) => {
+    const properties = clause.then?.properties;
+    return properties?.state?.enum ? [properties] : [];
+  });
+  deepStrictEqual(states.length, 5);
+  for (const properties of states) {
+    const states = properties.state.enum;
+    deepStrictEqual(states.splice(-2), values);
+    if (states.length === 1) properties.state = { const: states[0] };
+  }
+  const operation = api.paths["/home/tasks"].get;
+  const description = " R538에 따라 이어 읽는 처리 줄과 표시줄은 현재 종료 상태를 표시하되 최초 집합·순서·묶음·건수를 유지한다. 종료 줄은 처리할 수 없다.";
+  deepStrictEqual(operation.description.endsWith(description), true);
+  operation.description = operation.description.slice(0, -description.length);
+}
+
 /** T277-227과 T277-251의 추가분만 확인하고 뗀 계약. 나머지는 이전 기준과 계속 대조한다. 현재 모양은 home-v2.contract.test.ts가 검증한다. */
 export function withoutHomeV2(source: ReturnType<typeof parse>) {
   const api = structuredClone(source), all = api.components.schemas;
+  withoutClosedHomeTasks(api);
   // T277-357의 다섯 값과 표시 자료만 떼고 이전 BatchLine 계약을 대조한다.
   const exclusionReason = all.BatchLine.properties.exclusionReason;
   deepStrictEqual(exclusionReason.anyOf[0].enum.splice(-5), ["RECHECK_FAILED", "MARKETPLACE_SHIPPED", "SUPPLY_CONNECTION_REMOVED", "SUPPLY_PRODUCT_CHANGED", "SUPPLY_OUT_OF_STOCK"]);
