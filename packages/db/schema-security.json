@@ -275,6 +275,10 @@
     {
       "file": "20270102030000_home_unfinished_orders.sql",
       "sha256": "d164dbdfa4c9bb367bd2eb9d27ed28a91ee776e11a6b4eb444759f5d854e96b7"
+    },
+    {
+      "file": "20270102040000_po_line_number.sql",
+      "sha256": "96009520f7dc048fa3b699877df28453fa71dc982850031b02ff761e3ae09236"
     }
   ],
   "schema": [
@@ -3111,6 +3115,30 @@
     },
     {
       "proname": "so_line_multiplier_guard",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_line_number_assign",
+      "prosecdef": true,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_line_number_draw",
+      "prosecdef": false,
+      "owner": "sellerorder_owner",
+      "acl": [
+        "sellerorder_owner=X/sellerorder_owner"
+      ]
+    },
+    {
+      "proname": "so_line_number_guard",
       "prosecdef": false,
       "owner": "sellerorder_owner",
       "acl": [

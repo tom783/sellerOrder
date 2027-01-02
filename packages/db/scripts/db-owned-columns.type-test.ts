@@ -38,6 +38,12 @@ export function dbOwnedColumns(db: Kysely<Database>) {
     ends().set({ ended_at: at, left_unsent: true }),
     // @ts-expect-error 비우는 것도 같다.
     ends().set({ left_unsent: null }),
+    // 줄의 우리 발주 번호(T277-365)는 읽기만 한다.
+    db.selectFrom("po_lines").select("line_number"),
+    // @ts-expect-error 번호는 DB만 붙인다.
+    line().values({ ...placed, line_number: "C2345678" }),
+    // @ts-expect-error 붙은 번호는 고치지 않는다.
+    ends().set({ line_number: "C2345678" }),
     // @ts-expect-error 표에 없는 사유는 타입에서도 걸린다.
     insert().values({ ...row, reason: "재조회실패" }),
   ];

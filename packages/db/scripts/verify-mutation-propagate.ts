@@ -55,7 +55,7 @@ try {
     const to: Record<string, string> = { batch_id: `'${A3}'`, fulfillment_id: `'${A.items[1]!.run}'`, order_item_id: `'${a2}'`, quantity: "quantity+1", supplier_id: `'${B.s}'`, ended_at: "clock_timestamp()", product_snapshot: "'다른 이름'", option_snapshot: "'다른 옵션'", sku_snapshot: `'[{"다른":"구성"}]'`, line_id: "gen_random_uuid()" };
     for (const rel of ["po_lines", "po_assignments"]) for (const col of PINNED[rel]!.split(",")) {
       const op = q(`UPDATE ${rel} SET ${col}=${to[col]} WHERE order_item_id=$1`, [a4]), root = [...new Set(["a4", "A2", ...(col === "batch_id" ? ["A3"] : col === "order_item_id" ? ["a2", "A1"] : [])])].sort(), def = rows.find(x => x.rel === rel && x.name === "z_mutation_propagate_update")!.def as string, less = def.replace(PINNED[rel]!, PINNED[rel]!.split(",").filter(c => c !== col).join(","));
-      assert.notEqual(less, def); await mutation(`${rel}의 고정한 열에서 ${col} 뺌`, { missing: root }, op, async () => { await db.query(`DROP TRIGGER z_mutation_propagate_update ON ${rel}`); await db.query(less); }, rel === "po_assignments" && col === "order_item_id" ? q("DELETE FROM po_assignments WHERE order_item_id=$1", [a2]) : undefined);
+      assert.notEqual(less, def); await mutation(`${rel}의 고정한 열에서 ${col} 뺌`, { missing: root }, op, async () => { await db.query(`DROP TRIGGER z_mutation_propagate_update ON ${rel}`); await db.query(less); }, rel === "po_assignments" && col === "order_item_id" ? q("DELETE FROM po_assignments WHERE order_item_id=$1", [a2]) : rel === "po_lines" && col === "supplier_id" ? q("DROP TRIGGER po_line_number_fixed ON po_lines") : undefined); // 줄의 공급처는 이 trigger가 막는다(DB.md §16.6). 판을 올리는 목록은 그대로 본다
     }
     ok("고정한 열");
   }
