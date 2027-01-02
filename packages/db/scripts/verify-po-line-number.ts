@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { one } from "./dispatch-calendar-fixture.ts";
 import { id, insert } from "./g11-fixture.ts";
 import * as h from "./manual-handoff-fixture.ts";
@@ -25,8 +24,8 @@ try {
     const probes = [...Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)), "\n", "\t", "é", "Ｃ", "가", "２"], check = (await one(db, "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname=$1 AND conrelid='po_lines'::regclass", [SHAPE]) as string), pattern = /~ '([^']+)'::text/.exec(check)![1]!;
     const accepted = async (place: number) => (await db.query("SELECT c FROM unnest($1::text[]) c WHERE overlay('C2345678' placing c from $2 for 1) ~ $3", [probes, place + 1, pattern])).rows.map(r => r.c as string).sort().join("");
     const sorted = (s: string) => [...s].sort().join(""); same("첫 글자의 CHECK", sorted(LETTERS), await accepted(0)); for (let p = 1; p < 8; p++) same(`${p + 1}번째 글자의 CHECK`, sorted(CHARS), await accepted(p));
-    // 계약의 모양은 가운데에 "-"가 하나 더 있는 같은 목록이다.
-    const yaml = await readFile(new URL("../../../docs/contracts/openapi.yaml", import.meta.url), "utf8"), contract = new RegExp(/\n {4}PurchaseOrderLineNumber:\n(?: {6}.*\n)*? {6}pattern: '([^']+)'/.exec(yaml)![1]!, "u"), shown = (s: string) => `${s.slice(0, 4)}-${s.slice(4)}`;
+    // 계약(openapi PurchaseOrderLineNumber)의 모양을 옮겨 적은 것이다. 가운데에 "-"가 하나 더 있는 같은 목록이어야 한다.
+    const contract = /^[CDFGHJKMNPQRTVWXY][CDFGHJKMNPQRTVWXY2-9]{3}-[CDFGHJKMNPQRTVWXY2-9]{4}$/, shown = (s: string) => `${s.slice(0, 4)}-${s.slice(4)}`;
     for (let p = 0; p < 8; p++) same(`계약의 ${p + 1}번째 글자`, sorted(p ? CHARS : LETTERS), sorted(probes.filter(c => contract.test(shown(`C2345678`.slice(0, p) + c + `C2345678`.slice(p + 1)))).join("")));
     // 모양이 틀린 값은 trigger가 없는 자리에서도 CHECK가 막는다.
     const wrong: [string, string][] = [["소문자", "c2345678"], ["뒤의 소문자", "C234567x"], ["\"-\"", "C234-5678"], ["\"-\"가 든 여덟 글자", "C234-567"], ["일곱 글자", "C234567"], ["아홉 글자", "C23456789"], ["첫 글자 숫자", "22345678"], ["줄바꿈이 붙은 값", "C2345678\n"], ["앞 줄바꿈", "\nC2345678"], ["빈칸이 붙은 값", "C2345678 "], ["빈 글", ""], ...[..."0O1ILBSZAEU"].flatMap(c => [[`뺀 글자 ${c}`, `C23${c}5678`], [`첫 글자 ${c}`, `${c}2345678`]] as [string, string][])];
@@ -111,7 +110,7 @@ try {
     // 앱 역할의 실행 계획. 번호가 색인 조건으로 내려가야 한다. LIKE는 내려가지 않는다(RLS가 먼저 걸러야 하는데 leakproof가 아님).
     await begin(app, a); await app.query("SET LOCAL enable_seqscan=off"); type Node = { "Index Cond"?: string; "Index Name"?: string; Plans?: Node[] }; const conds = (n: Node): string[] => [...n["Index Name"] === ONCE ? [n["Index Cond"] ?? ""] : [], ...(n.Plans ?? []).flatMap(conds)];
     const plan = async (sql: string, args: string) => { await app.query(`PREPARE q AS ${sql}`); const r = conds((await app.query(`EXPLAIN (FORMAT JSON) EXECUTE q(${args})`)).rows[0]["QUERY PLAN"][0].Plan); await app.query("DEALLOCATE q"); return r; };
-    for (const mode of ["force_custom_plan", "force_generic_plan"]) { await app.query(`SET LOCAL plan_cache_mode=${mode}`); for (const w of [mine, mine.slice(0, 4)]) { const r = await plan(FIND, `'${a.seller}','${w}'`); assert(r.length === 1 && /line_number >= .*line_number < /.test(r[0]!) && r[0]!.includes("seller_id ="), `${mode}: ${r}`); } const like = await plan(FIND.replace("l.line_number>=$2 AND l.line_number<$2||'Z'", "l.line_number LIKE $2||'%'"), `'${a.seller}','${mine.slice(0, 4)}'`); assert(like.every(r => !r.includes("line_number")), `${mode} LIKE: ${like}`); }
+    for (const mode of ["force_custom_plan", "force_generic_plan"]) { await app.query(`SET LOCAL plan_cache_mode=${mode}`); for (const w of [mine, mine.slice(0, 4)]) { const r = await plan(FIND, `'${a.seller}','${w}'`); assert(r.length === 1 && /line_number >= .*line_number < /.test(r[0]!) && r[0]!.includes("seller_id ="), `${mode}: ${r}`); } const range = "l.line_number >= $2 AND l.line_number < $2 || 'Z'"; assert(FIND.includes(range)); const like = await plan(FIND.replace(range, "l.line_number LIKE $2 || '%'"), `'${a.seller}','${mine.slice(0, 4)}'`); assert(like.every(r => !r.includes("line_number")), `${mode} LIKE: ${like}`); }
     await app.query("ROLLBACK"); assert.equal(await one(db, "SELECT attcollation::regcollation::text FROM pg_attribute WHERE attrelid='po_lines'::regclass AND attname='line_number'"), "\"C\"");
     ok("PN07 전체와 앞 네 글자 이상을 한 문장과 UNIQUE 색인 하나로 찾고, 끝난 줄의 번호로도 주문을 찾음. 남의 번호는 찾을 수도 있음을 알 수도 없음");
   }

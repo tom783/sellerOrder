@@ -71,3 +71,5 @@ T277-358은 `20261231030000_exclusion_reason_check.sql`로 `po_exclusions.reason
 같은 카드의 `20261231040000_exclusion_write_transaction.sql`은 연결을 풀며 쓴 제외인지를 행의 `xmin` 대신 `po_exclusions.write_transaction_id`로 가르고, 검사를 먼저 당긴 뒤 넣는 길도 막는다(DB.md §34.3). 이 열은 DB만 적는다. `verify-unlink-exclusion-write.ts`와 `verify-exclusion-write-upgrade.ts`가 지킨다.
 
 T277-295는 `20270102010000_line_left_unsent.sql`로 발주 줄을 끝내는 순간 보내기 전에 빠진 줄인지를 `po_lines.left_unsent`에 적는다(DB.md §27.6.1). 이 열은 DB만 적고, 거짓과 NULL(이 판 전에 끝난 줄)은 판정이 같다. **확실한 실패의 까닭(`TRN-PO-07`의 세 값)을 바꾸면 이미 적힌 줄을 어떻게 볼지 함께 정한다.** `verify-line-left-unsent.ts`가 장면과 변이를, `verify-line-left-unsent-concurrency.ts`가 두 세션을, `verify-line-left-unsent-upgrade.ts`가 올리기와 되돌리기를 본다.
+
+T277-365는 `20270102020000_po_line_number.sql`로 발주 줄마다 우리 번호 여덟 글자를 `po_lines.line_number`에 적는다(DB.md §16.6). 번호는 DB만 붙이고, 이미 있는 줄에는 올릴 때 함께 붙는다. **`po_lines`에 줄을 넣는 시험은 이 열을 적지 않고, 번호가 붙은 줄의 `supplier_id`는 바꾸지 않는다.** 번호를 붙이는 trigger만 `ENABLE ALWAYS`라 `session_replication_role=replica`에서도 돈다. `verify-po-line-number.ts`가 글자와 거부와 찾기를, `verify-po-line-number-concurrency.ts`가 두 세션을, `verify-po-line-number-upgrade.ts`가 올리기와 되돌리기를 본다.

@@ -390,6 +390,14 @@
     [
       "node",
       "scripts/verify-home-history-indexes.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-po-line-number.ts"
+    ],
+    [
+      "node",
+      "scripts/verify-po-line-number-concurrency.ts"
     ]
   ]
 }

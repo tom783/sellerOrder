@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import type pg from "pg";
 import { one, type Placed } from "./dispatch-calendar-fixture.ts";
 import { unsentGround } from "./line-left-unsent-fixture.ts";
+import { written } from "./schedule-count-fixture.ts";
 
 // T277-365 발주 줄의 우리 번호(po_lines.line_number, DB.md §16.6)의 시험 동작. 서버가 쓸 문장을 흉내 내며 제품 코드가 아니다. 격리 PG17 전용.
 /** 허용 글자. DB나 계약에서 읽지 않고 확정한 값(R512)을 옮겨 적는다. */
@@ -10,8 +11,8 @@ export const ONCE = "po_lines_line_number_once", SHAPE = "po_lines_line_number",
 export const ASSIGN = "so_line_number_assign", GUARD = "so_line_number_guard";
 /** 줄 하나를 넣는 문장. 번호는 적지 않는다. */
 export const COLUMNS = "seller_id,batch_id,fulfillment_id,order_item_id,product_snapshot,option_snapshot,sku_snapshot,quantity,supplier_id";
-/** 번호로 찾는 문장(DB.md §16.6). 전체와 앞 네 글자 이상을 같은 문장으로 찾는다. 'Z'는 허용 글자보다 뒤에 온다. */
-export const FIND = "SELECT l.id,i.order_id FROM po_lines l JOIN order_items i ON i.seller_id=l.seller_id AND i.id=l.order_item_id WHERE l.seller_id=$1 AND l.line_number>=$2 AND l.line_number<$2||'Z' ORDER BY l.line_number";
+/** 번호로 찾는 문장. 전체와 앞 네 글자 이상을 같은 문장으로 찾는다. DB.md §16.6에서 읽어 그대로 돌린다. */
+export const FIND = written("line-number-find").replaceAll(":seller", "$1").replaceAll(":word", "$2");
 
 export async function numberGround(label: string, through?: string) {
   const t = await unsentGround(label, through), { db, a } = t;
