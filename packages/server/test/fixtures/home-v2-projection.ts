@@ -23,7 +23,8 @@ export const homeV2Guards: Record<string, number> = { HomeTask: 78, HomeTaskRow:
 const schemas = ["HomeTaskBadgeKind", "HomeTaskDeadline", "HomeTaskClaim", "HomeTaskBadge", "HomeSalesChannel", "HomeTaskListing", "HomeTaskSupplier", "HomeTaskSupplierAnswer",
   "HomeTaskInspection", "HomeTaskDetail", "HomeNearestDeadline", "HomeExcludedReason", "HomeExcludedOrderRow", "HomeExcludedOrders", "MarketplaceCheck",
   // T277-251 할 일 상세
-  "HomeTaskClaimKind", "HomeTaskShipment", "HomeTaskTrackingIssue", "HomeTaskTextChange", "HomeTaskConnectionCheck", "HomeTaskSupplyLink", "OrderTemplateValuesInput", "OrderTemplateValuesConflict", "OrderTemplateValuesResult"];
+  "HomeTaskClaimKind", "HomeTaskShipment", "HomeTaskTrackingIssue", "HomeTaskTextChange", "HomeTaskConnectionCheck", "HomeTaskSupplyLink", "OrderTemplateValuesInput", "OrderTemplateValuesConflict", "OrderTemplateValuesResult",
+  "HomeTaskSalesChannelConnectionIssue"];
 
 /** 메뉴의 홈 수를 getHomeSummary에서 읽는다고 고친 설명 두 곳만 이전 문구로 되돌린다(T277-229). */
 export function previousMenuCount(name: string, schema: { properties: Record<string, { description: string }> }) {
@@ -101,6 +102,14 @@ function withoutClosedHomeTasks(api: ReturnType<typeof parse>) {
 /** T277-227과 T277-251의 추가분만 확인하고 뗀 계약. 나머지는 이전 기준과 계속 대조한다. 현재 모양은 home-v2.contract.test.ts가 검증한다. */
 export function withoutHomeV2(source: ReturnType<typeof parse>) {
   const api = structuredClone(source), all = api.components.schemas;
+  // T277-284의 선택 상세 필드에만 적용되는 제약을 떼고 기존 상태 제약을 검증한다.
+  const taskClauses = all.HomeTask.allOf as (Clause & { if?: { properties?: { detail?: { required?: string[] } } } })[];
+  const detailGuards = taskClauses.filter(clause => clause["x-t277-284-guard"] === true);
+  deepStrictEqual(detailGuards.map(clause => clause.if?.properties?.detail?.required), [
+    ["marketplaceOrderUrl"], ["marketplaceProcessingReason"], ["cancelReplacementRecovery"], ["salesChannelConnectionIssue"],
+  ]);
+  deepStrictEqual(all.HomeTaskDetail.required, undefined);
+  all.HomeTask.allOf = taskClauses.filter(clause => !detailGuards.includes(clause));
   withoutClosedHomeTasks(api);
   // T277-357의 다섯 값과 표시 자료만 떼고 이전 BatchLine 계약을 대조한다.
   const exclusionReason = all.BatchLine.properties.exclusionReason;

@@ -2783,6 +2783,66 @@ SCR-01 "할 일의 상세" 표의 정보 줄마다 어디서 읽는지 적는다
 | 회수 안내, 회수 지연 | 앞 반품·교환의 물건이 아직 있을 수 있다는 줄 | **`detail.priorReturn`**(T277-285, §23). 주문 상세는 `OrderItem.priorReturn` |
 | 연락처가 있는 모든 할 일 | 연락처 | 취소 차단, 회수 안내, 다시 보내 달라고 알리기는 `getClaimManualMessage`의 자리, 나머지는 기존 `listSuppliers`의 `Supplier` 연락처다. 홈 응답에는 넣지 않는다. 읽는 worker(T277-63)가 들어오기 전에는 값을 받을 수 없다 |
 
+#### 판매처에서 처리할 할 일의 상세(T277-284)
+
+`listHomeTasks?view=tasks`(기본값)의 열린 `items[].detail`에 선택 필드를 더한다. 기존 답을 읽는 웹은 추가 키를 건너뛰며, 첫 배포는 새 웹·새 서버를 함께 내보낸다. 기존 `processingAction`, `claimTask`, `target`으로 같은 할 일을 찾는다.
+
+| 필드 | 필드 없음 | `null` |
+| --- | --- | --- |
+| `marketplaceOrderUrl` | 해당 상세에 판매처 주문을 여는 자리가 없거나 서버가 값을 아직 제공하지 않음 | 해당 주문 한 건의 판매자 화면 주소를 확인하지 못함. 둘 다 외부 버튼을 숨기고, 해당 상세의 `지금 확인`은 서버가 지원하면 처음부터 보임 |
+| `salesChannelConnectionIssue` | 해당 판매처 연결 할 일이 아니거나 서버가 값을 아직 제공하지 않음 | 연결의 까닭을 확인하지 못함. 둘 다 기존 `HomeTask.reason`을 표시 |
+| `marketplaceProcessingReason` | 해당 반품·교환이 아니거나 서버가 값을 아직 제공하지 않음 | R554의 재발송 품절, 근거 미확인 또는 이 필드에 분류하지 않은 까닭. 둘 다 `HomeTask.reason`을 표시 |
+| `cancelReplacementRecovery` | 승인 안내 자리가 아니거나 서버가 확인 값을 아직 제공하지 않음. 승인 안내 자리에 필드가 없으면 `HomeTask.reason`을 표시하고 승인을 권하지 않음 | 재발송 취소인지 확인하지 못함. `HomeTask.reason`을 표시하고 승인을 권하지 않음 |
+| `cancelReplacementOriginalSupplierDidNotShip` | 같은 교환 회차의 TRN-RET-27 근거를 표시하지 않음 | 허용하지 않음. 해당 근거를 확인한 경우에만 `true` |
+
+**판매처 주문 주소(R550).** 품절, 취소 차단, 이미 출고됨(`already_shipped`), 회수 지연(`collection_delayed`), 판매처에서 처리할 반품·교환과 기존 주문 확인 자리는 검증된 `marketplaceOrderUrl`이 있을 때만 `판매처에서 품절 취소하기`, `판매처에서 처리하기` 또는 `판매처에서 확인하기`를 보인다. 서버는 로그인 후 해당 판매처·상점에서 그 주문 하나를 여는 것으로 검증된 2,048자 이하 HTTPS 주소만 준다. 받는 사람의 이름·전화·주소, 송장번호, 인증 정보는 URL 어느 부분에도 넣지 않는다. 파트너스 입구나 주문·클레임 목록, 주문 조회 API로 대신할 수 없다. 향후 목록 주소는 공식 문서와 로그인 뒤 실제 목적지를 확인한 경우에 별도 값으로 계약한다. 현재 토스쇼핑은 그 주문을 직접 여는 판매자 화면 주소가 확인되지 않아 `null`이다. [토스 주문 관리](https://shopping-docs.toss.im/shopping-operations/order/management) · [토스 주문 API](https://shopping-docs.toss.im/dev/api-2/order) · [R550 기획](https://github.com/tom783/sellerOrder/pull/469)
+
+- 주소가 없으면 `처리했어요 · 지금 확인`을 처음부터 보인다. 기존에 `판매처에서 확인하기`를 쓰던 자리에서는 `지금 확인`으로 보인다. 고를 공급처가 없는 상세와 `다시 올리기` 옆의 `지금 확인`도 판매처 화면을 먼저 열 필요가 없다. 상세별 원래 조건과 서버 지원 여부를 지킨다(§21 지금 확인, §22 송장 올리기).
+- 품절에서는 주소가 없을 때 까닭 아래에 “다른 공급처를 고르거나 판매처에서 품절 취소해 주세요”를 더한다. 취소 차단과 반품 확인의 기본 글에는 주소 없음만으로 문구를 더하지 않는다.
+- 서버 시험은 검증된 주소 규칙의 허용된 주문 식별자만 URL에 들어가는지 확인한다. 경로·쿼리·프래그먼트의 받는 사람 정보(예: `receiverName`, `phone`), 송장번호, 인증 정보는 인코딩된 경우도 응답에 나가지 않아야 한다. HTTPS 형식이 맞아도 다른 상점·주문으로 가거나 이 조건을 어긴 주소는 `null`로 응답하는지 시험한다.
+
+**판매처 연결 까닭.** `relation=unrelated`, `target.kind=connection`의 연결 할 일에만 `salesChannelConnectionIssue`를 쓴다. 문구의 `{판매처}`는 `salesChannels[0].name`에서 읽는다. 화면이 모르는 `salesChannelConnectionIssue.reason`이나 `marketplaceProcessingReason` 값은 `HomeTask.reason`으로 표시한다. 설정에서 그 판매처 연결을 연다.
+
+| `reason` | 서버의 확인 근거 | 화면 |
+| --- | --- | --- |
+| `disconnect_scheduled` | 판매자가 조치해야 할 단절 예고. 확인된 날짜만 `disconnectsOn`에 한국 날짜 `YYYY-MM-DD`로 제공 | 날짜를 알면 “{판매처} 연결이 {날짜 요일}에 끊겨요”. 날짜가 `null`이면 기존 서버 까닭 |
+| `disconnected` | 예기치 않은 인증 상실이나 단절 사건을 확인함. 판매자가 직접 연결을 해제한 건과 구분 | “{판매처} 연결이 끊겼어요” |
+| `access_restricted` | BR-006의 재시도 한도를 넘겨 남긴 확인된 판매처 접속 제한 | “{판매처}에서 접속을 제한했어요” |
+| `file_format_changed` | 대상 연결에서 검증된 판매처 파일 양식 변경 | “{판매처} 파일 양식이 바뀌었어요” |
+
+마지막 세 까닭의 `disconnectsOn`은 `null`이다. 앞 세 까닭에는 `연결 확인하기`, 파일 변경에는 `바뀐 양식 확인하기`를 쓴다. 토스는 실제 단절 날짜를 확인하지 못해 `disconnectsOn=null`이다. 발급 Access Token의 `expires_in`은 토큰 수명이므로 예정일이나 단절 예고를 만들 근거로 쓰지 않는다. [토스 인증 API](https://shopping-docs.toss.im/dev/api-2/auth)
+
+**공급처가 보내지 않은 주문의 반품·교환(TRN-RET-27).** 클레임이 지금 `판매처처리대기`이고 `claimTask=marketplace_processing`일 때 같은 클레임 회차의 전이에서 현재 까닭을 읽는다. `supplier_did_not_ship`은 TRN-RET-27로 확인된 경우다. 화면은 “반품 요청이 왔어요. 판매처에서 확인하고 처리해 주세요”(교환이면 교환)를 쓰고 공급처의 확인 결과를 표시하거나 회수를 알리지 않는다. 자체 출고는 TRN-RET-27에서 제외하며 뒤늦게 상품을 연결해도 이 까닭을 바꾸지 않는다. `inspection_recorded`는 실제 검수 전이(TRN-RET-03·19·20)로 현재 까닭이 확인된 경우고 기존 검수 안내를 쓴다.
+
+**재발송 품절 뒤 늦은 검수(R554).** 같은 교환 회차의 재발송 품절(TRN-RET-08)이 대체 공급처 선택(TRN-RET-21)이나 “보낼 수 있어요” 회신(TRN-RET-22)으로 풀리기 전에는 TRN-RET-20이 반복돼도 `marketplaceProcessingReason=null`과 `HomeTask.reason`의 품절 까닭을 유지한다. 기존 `detail.inspection`에 그 회차의 최신 검수 결과를 싣는다. `state=checked`면 `확인 결과` 줄에 정상 또는 이상 있음, 사진 장수, 시각을 COPY의 반품 확인과 같이 보여 준다. 사진이 0장이면 “사진 없음”이다. 검수가 온 적이 없는 것이 확인된 `state=not_checked`는 줄을 숨기고, 결과를 읽지 못한 `inspection=null`은 “확인 못 함”을 보인다.
+
+**재발송 송장 수령 전 취소(R444·R553·R555).** 서버는 취소가 가리키는 우리 재발송 이행에서 같은 교환 회차를 찾고, 스냅샷의 읽기 기준까지 기록된 그 회차 원 상품의 실제 도착 또는 검수 사건(TRN-RET-02·03·19·20)을 확인한다. 회수 접수, 기한 경과, 판매처의 교환 완료, 앞 회차와 다른 물건의 기록은 근거에서 뺀다.
+
+아래 안내 문구, 버튼, 공급처·연락처 숨김은 기존 승인 안내 자리(`claimState=판매처처리가능`)에만 적용한다. `판매자전달대기`·`출고확인중`·`판매자확인필요`에는 두 필드를 주지 않는다. 출고 중지를 전하거나 답을 기다리는 상세는 기존 화면·버튼·전할 문구와 재발송을 맡은 공급처·연락처를 유지한다(BEH-CANCEL).
+
+| `cancelReplacementRecovery` | 판정과 화면 |
+| --- | --- |
+| `recorded` | 같은 회차의 도착 또는 검수를 확인함. 기존 승인 조건을 평가한다 |
+| `not_applicable` | R444 대상이 아님을 확인함. 기존 승인 조건을 평가한다 |
+| `not_recorded` | 대상이며 같은 회차의 도착·검수 기록이 모두 없음을 확인함. “교환할 물건을 아직 돌려받지 못했어요. 돌려받은 것을 확인한 뒤 판매처에서 처리해 주세요” |
+| `unconfirmed` | 대상인 재발송 취소로 확인했지만 회수 기록을 확인하지 못함. “교환할 물건을 돌려받았는지 확인하지 못했어요. 돌려받은 것을 확인한 뒤 판매처에서 처리해 주세요” |
+| `null` | 재발송 취소인지 확인하지 못함. 서버의 까닭을 보여 준다 |
+
+- `not_recorded`와 `unconfirmed`의 이름표는 주문번호, 공급처, 연락처, 취소 처리 기한이다. 연락처가 없으면 “적어 둔 연락처 없음”을 쓰고, 취소 처리 기한을 모르면 발송 기한을 쓰고 둘 다 모르면 숨긴다. 버튼은 `판매처에서 확인하기` / `지금 확인`이다. 주소가 없으면 여는 버튼을 숨기고 서버가 지원하는 `지금 확인`을 처음부터 보인다(R550).
+- 같은 교환 회차가 TRN-RET-27로 시작한 경우도 R444 대상이다. 도착·검수 기록이 확인되면 `recorded`이고, 이 흐름에서 기록이 없거나 확인하지 못하면 `unconfirmed`다. `cancelReplacementOriginalSupplierDidNotShip=true`를 주고 화면은 공급처와 연락처 줄을 숨긴다.
+- 승인 안내 자리에서 필드가 없거나 화면이 모르는 값이면 `HomeTask.reason`을 보인다. 회수 기록이 없거나 대상·기록이 미확인인 경우 서버의 `reason`과 화면은 승인을 권하지 않는다. 취소 완료를 읽은 뒤의 TRN-CAN-48·49·51 및 반송 할 일 판정은 기존 기획을 따른다.
+
+**서버 인계.** 다음 열은 DB 설계에 전달하는 후보다. 같은 홈 토큰에서 상세의 상태와 까닭이 일치하도록 스냅샷 생성 시 판정해 열에 고정한다. 이어 읽을 때 원천 사건을 다시 읽어 까닭을 바꾸지 않는다. 새 열을 쓰기 이전의 스냅샷과 새 열이 `NULL`인 적용 대상 행은 저장 판과 해당 할 일 종류로 구분한다.
+
+- `marketplaceOrderUrl` — `read_snapshot_tasks` 새 열 없음. 기존 `target_kind`·`target_id`로 상품주문을 찾아 판매처·상점·외부 주문 식별자로 조립한다. 식별자의 저장과 홈 읽기 경로는 있고 토스 주문 직행 주소와 조립 경로는 없다. 서버 작업 없음.
+- `salesChannelConnectionIssue` — `read_snapshot_tasks.sales_channel_connection_issue_reason`(선택 문자열), `sales_channel_disconnects_on`(선택 날짜) 후보. 대상 연결과 단절 사건의 저장 근거는 있다. 단절 예정일·접속 제한·파일 양식 변경의 확정 적재 경로와 상세 투영은 없다. 서버 작업 없음.
+- `marketplaceProcessingReason` — `read_snapshot_tasks.marketplace_processing_reason`(선택 문자열) 후보. 같은 회차의 TRN-RET-27·03·08·19·20·21·22 원천 사건과 최근 전이 조회는 있고 새 까닭의 스냅샷 적재는 없다. 마지막 전이만 읽지 않고 같은 재발송의 품절 발생(TRN-RET-08) 뒤 TRN-RET-21·22가 있는지 스냅샷 기준으로 확인한다. 품절이 풀리지 않았으면 반복된 TRN-RET-20과 무관하게 품절 까닭을 고정한다(R554). 서버 작업 없음(T277-297의 완료 기준은 주문 목록·상세 읽기).
+- `inspection`(R554에서 기존 응답 필드 재사용) — 같은 스냅샷 기준에 속하는 최신 검수 사건을 클레임 판으로 고르고, 그 회신의 결과·사진 수·시각을 함께 읽는다. TRN-RET-20의 결과와 사진은 거래 검수 회신(`trade_replies`·`trade_reply_files`)에서 확인한다. 최신 결과를 읽지 못했을 때 앞선 검수로 대신하지 않는다. 홈 스냅샷 적재·투영 경로는 없다. 서버 작업 없음.
+- `cancelReplacementRecovery` — `read_snapshot_tasks.cancel_replacement_recovery`(선택 문자열) 후보. 취소의 `cancel_replacement_run_id` → 재발송의 `replacement_claim_id` → 같은 회차의 TRN-RET-02·03·19·20 원천 사건과 취소 완료의 DB 검사는 있고 열린 할 일의 조회·스냅샷 적재는 없다. 서버 작업 없음.
+- `cancelReplacementOriginalSupplierDidNotShip` — `read_snapshot_tasks.cancel_replacement_original_supplier_did_not_ship`(선택 참 표시) 후보. 같은 교환 회차의 TRN-RET-27 원천 사건과 재발송의 교환 연결은 있고 열린 취소 상세의 회차 판정·스냅샷 적재는 없다. 서버 작업 없음.
+
+**켜는 순서.** 웹이 먼저 누락·`null`·모르는 값을 처리하도록 준비한다. 서버는 그다음 적용 대상에 확인 결과 또는 `null`을 제공한다. 새 웹과 이 서버로 첫 배포를 연다. 취소 승인을 권할 수 있는 상세에는 서버가 `cancelReplacementRecovery`를 명시하며, 주소가 확인되지 않아도 기존 재확인 operation을 지원하는 때에만 `지금 확인`을 연다.
+
 **클레임 할 일의 종류(`detail.claimTask`).** 상태(`claimState`)만으로는 같은 `출고됨`이나 `감지됨`에 드는 할 일을 가를 수 없어 더했다.
 
 | `claimTask` | 할 일 | 구분 | 배지 | 급함과 기한 |
@@ -2963,7 +3023,7 @@ SCR-05의 `ListingConnectionRow.waitingOrderCount`는 이 규칙으로 세기로
 
 ### 지금 확인
 
-판매처 화면에서 처리한 뒤 그 상품주문 한 건을 바로 다시 읽는다(R380).
+판매처에서 처리한 뒤 그 상품주문 한 건을 바로 다시 읽는다(R380). 그 주문을 여는 주소가 없거나 `null`이면, 해당 상세에서 서버가 지원하는 `지금 확인`을 처음부터 보인다(R550). 고를 공급처가 없는 상세와 송장 반영 확인에서도 판매처 화면을 열었다는 조건을 두지 않는다.
 
 | `HomeTask.target.kind` | operation | 읽는 것 |
 | --- | --- | --- |

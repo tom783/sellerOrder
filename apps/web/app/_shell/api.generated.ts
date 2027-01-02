@@ -1466,7 +1466,7 @@ export interface components {
             listing?: components["schemas"]["HomeTaskListing"];
             /** @description 상세 정보 줄의 값. 필드가 없으면 옛 서버이거나 더 줄 값이 없는 할 일이다. */
             detail?: components["schemas"]["HomeTaskDetail"];
-        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
         /** @description 읽기용 처리 대상. listing_connection은 DB §3.2/Q03의 seller/source와 두 원문 정확값 영역을 재사용하며 저장행 UUID·parent 승인 UUID를 그룹 키로 쓰지 않는다. 다른 대상은 기존의 현재 인가된 실체 ID다. connection.id는 범위를 합성하지 않은 기존 연결 ID이며 범위가 필요한 원인에만 scope를 넣고 나머지는 null 대신 생략한다. 처리 action은 안정된 동작 분류이며 scope를 문자열에 붙이지 않는다. 새 영속 테이블이나 쓰기 capability가 아니다. */
         HomeTaskTarget: {
             /** @enum {string} */
@@ -1732,13 +1732,18 @@ export interface components {
         HomeTaskDetail: {
             /** @description 판매처 주문번호 원문(OrderItem.externalOrderId와 같은 값). 상품주문 하나가 걸린 할 일에만 준다. null은 판매처 주문번호가 없는 주문(직접·SNS)이고 모름이 아니다. 주문을 읽지 못했으면 그 할 일을 확인하지 못한 것이다(HomeCoverage). */
             orderNumber?: string | null;
+            /**
+             * Format: uri
+             * @description 열린 할 일의 판매처에서 그 주문 하나를 바로 여는 HTTPS 주소(R550, T277-284). 판매처와 상점, 해당 주문을 검증한 판매자 화면 주소만 준다. 받는 사람 정보, 송장번호, 인증 정보는 주소 어디에도 넣지 않는다. 확인하지 못했으면 null이다. 주문·클레임 목록, 파트너스 입구, 데이터 API 주소는 허용하지 않는다. 필드가 없으면 적용 대상이 아니거나 이 값을 아직 제공하지 않는 서버다. null 또는 누락이면 판매처로 나가는 버튼을 숨기고, 지금 확인이 있는 상세에서는 서버가 그 기능을 제공할 때 처음부터 지금 확인을 보인다.
+             */
+            marketplaceOrderUrl?: string | null;
             /** @description null은 공급처를 확인하지 못한 것이다. 발주 전 취소처럼 공급처가 없는 할 일에는 필드를 주지 않는다. */
             supplier?: components["schemas"]["HomeTaskSupplier"] | null;
             /** @description 품절과 클레임 할 일의 공급처 답. null은 확인하지 못한 것이고 답이 없는 것은 state=waiting이다. */
             supplierAnswer?: components["schemas"]["HomeTaskSupplierAnswer"] | null;
             /** @description 클레임 할 일의 지금 상태. 취소는 CancelState, 반품·교환은 ReturnState다. 까닭 한 줄과 버튼을 고르는 재료다. null은 모르는 것이다. */
             claimState?: components["schemas"]["CancelState"] | components["schemas"]["ReturnState"] | null;
-            /** @description null은 확인 결과를 읽지 못한 것이고 아직 확인하지 않은 것은 state=not_checked다. */
+            /** @description null은 확인 결과를 읽지 못한 것이고 아직 확인하지 않은 것은 state=not_checked다. 재발송 품절이 풀리기 전에도 같은 교환 회차의 최신 검수 결과는 state=checked로 별도 표시한다(R554). 이 때 state=not_checked면 확인 결과 줄을 숨기고 null이면 “확인 못 함”을 보인다. */
             inspection?: components["schemas"]["HomeTaskInspection"] | null;
             /** @description 비어 있는 칸 전부. 적은 순서(공급처, 발주 시각, 품목명, 상품 코드)로만 준다. 첫 칸이 badgeKind와 같다. null은 모르는 것이다. */
             missingFields?: ("supplier" | "order_time" | "item_name" | "sku")[] | null;
@@ -1754,6 +1759,21 @@ export interface components {
             shipCheck?: components["schemas"]["HomeTaskShipCheck"];
             /** @description 클레임 할 일의 종류. 필드가 없으면 옛 서버이거나 클레임이 아니거나 이 목록에 없는 종류다. null은 모르는 것이다. */
             claimTask?: components["schemas"]["HomeTaskClaimKind"] | null;
+            /**
+             * @description 판매처에서 처리할 반품·교환의 까닭(T277-284). 같은 클레임 회차의 현재 판매처처리대기 까닭이 TRN-RET-27이면 supplier_did_not_ship, 검수 결과(TRN-RET-03·19·20)면 inspection_recorded다. 재발송 품절(TRN-RET-08)이 TRN-RET-21·22로 풀리기 전에는 같은 회차에 검수(TRN-RET-20)가 몇 번 와도 null로 두고 HomeTask.reason에 품절 까닭을 유지한다(R554). 최신 검수 결과는 inspection으로 준다. 자체 출고는 TRN-RET-27에 포함하지 않으며, 뒤늦게 상품을 연결해도 당시 전이는 그대로 읽는다. 그 밖의 null은 까닭 근거 미확인 또는 이 목록에 없는 까닭이다. null 또는 화면이 모르는 값이면 HomeTask.reason을 쓴다. 필드가 없으면 적용 대상이 아니거나 이 값을 아직 제공하지 않는 서버다.
+             * @enum {string|null}
+             */
+            marketplaceProcessingReason?: "supplier_did_not_ship" | "inspection_recorded" | null;
+            /**
+             * @description 열린 취소에서 기존 승인 안내를 보이는 claimState=판매처처리가능에만 준다(R444·R553·R555, T277-284). 판매자전달대기·출고확인중·판매자확인필요에서는 이 값을 주지 않고 기존 화면·버튼·전할 문구와 재발송을 맡은 공급처·연락처를 유지한다. 우리가 만든 재발송의 송장 수령 전 취소가 회수 판단 대상이다. 읽기 기준까지 같은 교환 회차 원 상품의 실제 도착·검수 사건(TRN-RET-02·03·19·20)이 하나라도 있으면 recorded다. 기록이 없음을 확인했으면 not_recorded, 적용 대상은 확인했지만 기록을 확인할 수 없으면 unconfirmed다. TRN-RET-27로 시작한 교환은 도착·검수 기록이 있으면 recorded, 없거나 확인하지 못하면 unconfirmed다. 회수 접수, 기한 경과, 판매처 교환 완료, 앞 회차나 다른 물건의 기록은 근거에서 뺀다. R444 대상이 아님을 확인하면 not_applicable이다. 대상인지조차 확인하지 못하면 null이며 서버 까닭을 보인다. not_recorded이면 “교환할 물건을 아직 돌려받지 못했어요. 돌려받은 것을 확인한 뒤 판매처에서 처리해 주세요”를 보인다. unconfirmed이면 “교환할 물건을 돌려받았는지 확인하지 못했어요. 돌려받은 것을 확인한 뒤 판매처에서 처리해 주세요”를 보인다. 둘의 이름표와 버튼은 같으며 “판매처에서 확인하기 / 지금 확인”에 R550의 주소와 서버 지원 조건을 적용한다. 승인 안내 자리에서 필드가 없거나 화면이 모르는 값이면 HomeTask.reason을 보이고 승인을 권하지 않는다. recorded와 not_applicable에서만 기존 승인 조건을 평가한다. 서버도 그 외에는 승인을 권하는 reason을 주지 않는다.
+             * @enum {string|null}
+             */
+            cancelReplacementRecovery?: "recorded" | "not_recorded" | "unconfirmed" | "not_applicable" | null;
+            /**
+             * @description claimState=판매처처리가능에서 R444 대상인 같은 교환 회차가 TRN-RET-27로 시작했음을 확인한 때만 준다(R553). 화면은 이 자리에서 공급처와 연락처 줄을 숨긴다. 필드가 없으면 이 근거를 표시하지 않는다. 이 값은 취소 완료 전이나 완료 뒤의 상태 전이를 바꾸지 않는다.
+             * @constant
+             */
+            cancelReplacementOriginalSupplierDidNotShip?: true;
             /** @description 클레임 할 일의 클레임. 취소된 주문 출고처럼 target.kind가 claim이 아니어도 getClaim과 recordReturnHandling을 부를 수 있게 준다. 취소된 주문 출고의 target.kind가 order_item이면 필수다. 다시 보내 달라고 알리기와 돌려보내기는 이미 끝난 클레임이며 늘 필수이고, 문구와 닫는 요청의 경로에 넣는다. target.kind가 claim이면 target.id와 같다. 모르면 그 할 일을 확인하지 못한 것이다(HomeCoverage). */
             claimId?: string;
             /** @description 이미 출고됨, 취소된 주문 출고, 송장 확인, 송장 반영 확인의 송장. null은 송장을 읽지 못한 것이다. */
@@ -1777,6 +1797,8 @@ export interface components {
             trackingIssue?: components["schemas"]["HomeTaskTrackingIssue"] | null;
             /** @description 연결 확인의 까닭과 바뀐 것. null은 모르는 것이다. */
             connectionCheck?: components["schemas"]["HomeTaskConnectionCheck"] | null;
+            /** @description 상품과 무관한 판매처 연결 할 일에서 그 연결을 확인할 까닭(T277-284). 판매처 이름은 HomeTask.salesChannels[0].name에서 읽는다. null은 네 까닭 가운데 어느 것인지 확인하지 못했다는 뜻이다. 값이 없으면 해당 할 일이 아니거나 이 값을 아직 제공하지 않는 서버다. 화면은 null이나 필드 누락, 모르는 reason에서 HomeTask.reason을 쓴다. */
+            salesChannelConnectionIssue?: components["schemas"]["HomeTaskSalesChannelConnectionIssue"] | null;
             /**
              * @description 연결 필요의 까닭이 상품을 연결하지 않은 것이 아닐 때만 준다(R478, T277-322). quantity_unknown은 상품은 연결됐는데 연결한 수량을 확인하지 못한 주문이 기다리는 것이고, 화면은 "연결한 수량을 확인하지 못했어요. 연결을 해제하고 다시 연결해 주세요"를 보인다. 필드가 없으면 보통의 연결 필요이거나 옛 서버다. 줄에 재확인필요가 있으면 연결 확인이 먼저이고 이 필드를 주지 않는다. 연결을 해제한 뒤에는 기다리던 주문의 판매 옵션도 비우므로 보통의 연결 필요이고 이 필드를 주지 않는다.
              * @enum {string}
@@ -1789,7 +1811,7 @@ export interface components {
              * @description 수집 지연 할 일에서 마지막으로 성공한 읽기 시각. null은 아직 한 번도 성공하지 않은 것이고 모름이 아니다. 읽기 기록을 확인하지 못했으면 그 할 일을 확인하지 못한 것이다(HomeCoverage).
              */
             lastCollectedAt?: string | null;
-        } & (unknown & unknown & unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown & unknown & unknown);
         /** @description 공급처의 답과 답한 시각. 이 상품주문의 지금 유효한 답 하나이며 지난 답의 기록이 아니다. */
         HomeTaskSupplierAnswer: {
             /**
@@ -1939,6 +1961,16 @@ export interface components {
             /** @description 지금 값. 읽었는데 지금 값이 없으면 빈 문자열이다. 읽지 못했으면 빈 글이 아니라 connectionCheck나 changes를 null로 준다. 빈 글로 주면 화면이 옵션 없음으로 틀리게 보인다. */
             now: string;
         };
+        /** @description 상품과 무관한 판매처 연결 할 일의 확인된 까닭(T277-284). disconnect_scheduled는 연결 단절 예고, disconnected는 이미 끊김, access_restricted는 확인된 접속 제한, file_format_changed는 확인된 판매처 파일 양식 변경이다. 단절 예고에 날짜가 없으면 화면은 HomeTask.reason을 쓴다. */
+        HomeTaskSalesChannelConnectionIssue: {
+            /** @enum {string} */
+            reason: "disconnect_scheduled" | "disconnected" | "access_restricted" | "file_format_changed";
+            /**
+             * Format: date
+             * @description 판매자가 다시 연결해야 하는 것으로 확인된 연결 단절 예정일(한국 날짜). disconnect_scheduled에서만 날짜를 줄 수 있다. null은 예정일 미확인 또는 날짜 안내 대상 아님이다. 토스쇼핑의 예정일은 미확인이라 null이며, 발급 토큰의 expires_in으로 채우지 않는다.
+             */
+            disconnectsOn: string | null;
+        } & unknown;
         /** @description 거래처 상품 할 일의 상품 연결과 바뀐 내용(T277-251, BR-021). */
         HomeTaskSupplyLink: {
             /** @description 거래 연결. 거래처 상품 operation의 경로에 넣는다. */
