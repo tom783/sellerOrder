@@ -374,6 +374,21 @@ describe("getClaim과 전달함은 같은 Claim을 낸다", () => {
   });
 });
 
+it("끝난 취소의 전달 조치는 거부하고 같은 주문에 다시 생긴 전달은 따로 받는다", async () => {
+  const o = await asking(), revision = await version(o.claim), key = randomUUID(), action = "manual-delivered";
+  const first = await press(o.claim, action, revision, { key });
+  expect(first.status).toBe(200);
+  await save(walk(o, "ORD-30", "CAN-19"));
+  const before = [await around(o), await marks(o.claim), await events("claim_id", o.claim), await receipts()];
+  expect(await press(o.claim, action, await version(o.claim))).toMatchObject({ status: 409, body: { code: "INVALID_TRANSITION" } });
+  expect(await press(o.claim, action, revision, { key })).toEqual({ ...first, replayed: "true" });
+  expect([await around(o), await marks(o.claim), await events("claim_id", o.claim), await receipts()]).toEqual(before);
+  const next = { ...o, claim: await save(c => b.claim(c, seller.who, o, day(7))) };
+  await save(walk(next, "ORD-12", "CAN-23"));
+  expect(await press(next.claim, action, await version(next.claim))).toMatchObject({ status: 200, replayed: "false" });
+  expect(await events("claim_id", next.claim)).toContain("CAN-24");
+});
+
 describe("클레임이 끝난 뒤의 할 일", () => {
   const cases: [Action, Kind, (...steps: string[]) => Promise<{ o: Order; task: string }>][] = [["resume-delivered", "shipment_resume_notice", resumed], ["sent-back", "send_back_to_customer", goingBack]];
   describe.each(cases)("%s", (action, kind, make) => {
@@ -396,6 +411,18 @@ describe("클레임이 끝난 뒤의 할 일", () => {
       expect((await pg.setup.query("SELECT resolved_at,assignee_id FROM exceptions WHERE id=$1", [id])).rows).toEqual([{ resolved_at: null, assignee_id: null }]);
       const never = await asking();
       expect(await press(never.claim, action, await version(never.claim))).toMatchObject({ status: 409, body: { errors: [{ code: "STATE_NOT_ELIGIBLE" }] } });
+    });
+    it("저절로 닫힌 조치는 거부하고 같은 근거가 다시 열리면 한 번만 처리한다", async () => {
+      const { o, task: closed } = await make("EXC-04"), at = await version(o.claim), count = await receipts();
+      const before = [await around(o), await marks(o.claim), await events("exception_id", closed)];
+      expect(await press(o.claim, action, at)).toMatchObject({ status: 409, body: { errors: [{ code: "FOLLOWUP_AUTO_CLOSED" }] } });
+      expect([await around(o), await marks(o.claim), await events("exception_id", closed)]).toEqual(before);
+      expect(await receipts()).toBe(count);
+      const reopened = await task(o, kind), key = randomUUID();
+      const result = await press(o.claim, action, at, { key });
+      expect(result).toMatchObject({ status: 200, replayed: "false" });
+      expect(await press(o.claim, action, at, { key })).toEqual({ ...result, replayed: "true" });
+      expect(await events("exception_id", reopened)).toEqual(["EXC-01", "EXC-02"]);
     });
     it("다른 종류의 할 일은 닫지 않는다", async () => {
       const { o, task: id } = await make(), wrong = action === "sent-back" ? "resume-delivered" : "sent-back";

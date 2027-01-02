@@ -1,4 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { sql } from "kysely";
+import { StateChanges } from "../../src/state-changes.ts";
+import { TenantTransactions } from "../../src/transaction.ts";
 import type { fixture } from "../pg-fixture.ts";
 
 type Fixture = Awaited<ReturnType<typeof fixture>>;
@@ -71,4 +74,18 @@ export async function seedTodayDispatch(pg: Fixture, owner: Owner, data: Awaited
     }
     await pg.setup.query("COMMIT"); return { supplier, batch };
   } catch (error) { await pg.setup.query("ROLLBACK"); throw error; }
+}
+
+/** DB의 실제 경로로 배정과 포함 줄을 끝내고 보낼 차수를 닫는다. */
+export async function closePendingDispatch(pg: Fixture, owner: Owner, batch: string, system = false) {
+  const changes = new StateChanges();
+  return new TenantTransactions(pg.db).run({ sellerId: owner.sellerId, actor: { type: "owner", id: owner.userId } }, async context => {
+    const lines = await context.tx.updateTable("po_lines").set({ ended_at: sql<Date>`clock_timestamp()` })
+      .where("batch_id", "=", batch).where("ended_at", "is", null).returning("order_item_id").execute();
+    for (const line of lines) await sql`select so_release_ended_assignment(${batch}::uuid,${line.order_item_id}::uuid)`.execute(context.tx);
+    const { version } = await context.tx.selectFrom("purchase_orders").select("version").where("id", "=", batch).executeTakeFirstOrThrow();
+    const input = { targetId: batch, expectedRevision: version, transitionId: system ? "TRN-PO-35" : "TRN-PO-38",
+      policyRevision: "합성 이어 읽기", correlationId: randomUUID(), reasonCode: system ? "empty_batch" : "removed_from_home", outbox: [] };
+    return system ? changes.transitionAsSystem(context, input) : changes.transition(context, input);
+  });
 }
